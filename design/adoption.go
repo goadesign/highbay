@@ -318,19 +318,36 @@ var BriefWorkspaceAction = Type("BriefWorkspaceAction", func() {
 	Required("action")
 })
 
+// BriefChecksInProgress identifies the commit Highbay is checking on behalf of a submitted brief.
+var BriefChecksInProgress = Type("BriefChecksInProgress", func() {
+	Description("The submitted brief's repository checks are running against this commit.")
+	Attribute("commit", RepositoryCommit, "The exact commit Highbay is checking for this brief.")
+	Required("commit")
+})
+
+// ReadyToDraft is the ordinary next action for a brief in an established project.
+var ReadyToDraft = Type("ReadyToDraft", func() {
+	Description("The project is already ready for design work. The Architect can draft the first proposal for this brief.")
+})
+
 // BriefNextActionOutcome states who acts next for one brief and the exact step they take.
 var BriefNextActionOutcome = Type("BriefNextActionOutcome", func() {
-	Description("Who must act next for a brief's repository setup and the one step they take. The server derives actor from the action variant in the same derivation; callers never supply either field. Returned by begin_change and get_brief so the Architect acts from the result it just read.")
-	Attribute("actor", String, "Who must act next: the person, or the Architect.", func() {
-		Enum("person", "architect")
+	Description("Who acts next on a saved brief and the exact step. The server derives both fields together. The Architect uses this result when starting a change, reading a brief or saving outcomes.")
+	Attribute("actor", String, "The person, the Architect, or Highbay when the server is still finishing a check.", func() {
+		Enum("person", "architect", "highbay")
 	})
-	OneOf("action", "The single setup step that applies to this brief, derived by the server from the workspace adoption and the brief's saved scope. Exactly one variant is active.", func() {
+	OneOf("action", "The one available step, derived from the brief's saved inputs, scope and current repository checks.", func() {
 		TypeName("BriefNextAction")
 		Attribute("restart_for_current_commit", RestartForCurrentCommit)
 		Attribute("choose_service", ChooseService)
 		Attribute("continue_design", ContinueDesign)
+		Attribute("ready_to_draft", ReadyToDraft)
 		Attribute("initialize_project", InitializeProject)
 		Attribute("workspace", BriefWorkspaceAction)
+		Attribute("record_outcomes", BriefChecksInProgress, "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.")
+		Attribute("wait_for_checks", BriefChecksInProgress, "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.")
+		Attribute("address_correction", BriefCorrection, "Address the saved correction before continuing with the proposal.")
+		Attribute("clarify_correction", BriefCorrection, "The person needs to clarify or withdraw the saved correction before the first proposal.")
 	})
 	Required("actor", "action")
 })

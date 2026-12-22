@@ -42,7 +42,8 @@ func TestSubmitBriefHTTP(t *testing.T) {
 }
 
 // TestOldestUnopenedBrief selects the project's first eligible request and
-// skips it once the project Architect opens it.
+// skips it once the project Architect opens it, then checks the task order:
+// a correction, then a follow-up owed once checks pass, then a first read.
 func TestOldestUnopenedBrief(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, Options{})
@@ -82,6 +83,40 @@ func TestOldestUnopenedBrief(t *testing.T) {
 	task, err = cp.NextArchitectTask(guide)
 	require.NoError(t, err)
 	assert.Equal(t, ArchitectTask{}, task)
+
+	// A follow-up owed once checks pass comes before a newer unopened request,
+	// and a correction the Architect can address comes before both.
+	readAt := now.Add(4 * time.Second)
+	require.NoError(t, cp.cards.saveBrief(briefRecord{
+		ChangeID: "waiting", Owner: cp.team.Owner, SubmissionKey: "waiting",
+		Brief: "Describe the requested result", SubmittedAt: now.Add(4 * time.Second), ArchitectReadAt: &readAt,
+		Delivery:    &briefDelivery{briefRepositoryScope: queued.briefRepositoryScope, State: "sent", Resume: "owed"},
+		Attachments: []briefAttachment{},
+	}, nil))
+	require.NoError(t, cp.cards.saveBrief(briefRecord{
+		ChangeID: "newest", Owner: cp.team.Owner, SubmissionKey: "newest",
+		Brief: "Describe the requested result", SubmittedAt: now.Add(5 * time.Second), Attachments: []briefAttachment{},
+	}, nil))
+	task, err = cp.NextArchitectTask(guide)
+	require.NoError(t, err)
+	assert.Equal(t, ArchitectTask{Kind: ArchitectBriefReady, ChangeID: "waiting"}, task)
+	begun, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Track parcels."})
+	require.NoError(t, err)
+	recorded, err := cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
+		ChangeID: begun.ChangeID,
+		Direction: &genhighbay.BriefDesignDirection{
+			SystemScope: "Track parcels.", Outcomes: []string{"Anyone can see each parcel's scan."},
+		},
+	})
+	require.NoError(t, err)
+	person := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: "browser", Kind: CallerUser})
+	correction, err := cp.submitBriefCorrection(person, begun.ChangeID, briefCorrectionSubmission{
+		Revision: recorded.Revision, Target: 1, Words: "Only the parcel owner can see its scan.", RetryKey: "owner-only",
+	})
+	require.NoError(t, err)
+	task, err = cp.NextArchitectTask(guide)
+	require.NoError(t, err)
+	assert.Equal(t, ArchitectTask{Kind: ArchitectBriefCorrection, ChangeID: begun.ChangeID, CorrectionID: correction.ID}, task)
 }
 
 // TestBriefSurvivesWakeFailureAndRestart follows the original words and file through
@@ -210,7 +245,9 @@ func TestBriefSurvivesWakeFailureAndRestart(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, opened.Brief, inspected.Brief)
 	assert.Equal(t, opened.Attachments, inspected.Attachments)
-	assert.Equal(t, outcomes, opened.Outcomes)
+	require.NotNil(t, opened.Outcomes)
+	assert.Equal(t, outcomes.Revision, opened.Outcomes.Revision)
+	assert.Equal(t, outcomes.Direction, opened.Outcomes.Direction)
 	assert.Equal(t, payload.Brief, opened.Brief)
 	require.Len(t, opened.Attachments, 1)
 	data, err := os.ReadFile(opened.Attachments[0].Path)
@@ -323,7 +360,7 @@ func TestBriefOutcomesFollowAndReopen(t *testing.T) {
 	browser, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: id})
 	require.NoError(t, err)
 	assert.Equal(t, words, browser.Brief)
-	assert.Equal(t, saved, browser.Outcomes)
+	assert.Equal(t, &genhighbay.BriefOutcomes{Revision: saved.Revision, Direction: saved.Direction}, browser.Outcomes)
 	architect, err := reopened.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: id})
 	require.NoError(t, err)
 	assert.Equal(t, browser.Outcomes, architect.Outcomes)
@@ -351,14 +388,15 @@ func TestBriefOutcomesFollowAndReopen(t *testing.T) {
 	require.NoError(t, err)
 	replayed, err = reopened.RecordBriefOutcomes(guide, corrected)
 	require.NoError(t, err, "a lost reply can still be recovered after the proposal is saved")
-	assert.Equal(t, replacement, replayed)
+	assert.Equal(t, replacement.Revision, replayed.Revision)
+	assert.Equal(t, replacement.Direction, replayed.Direction)
 	report.PreviousRevision = replacement.Revision
 	_, err = reopened.RecordBriefOutcomes(guide, report)
 	assertServiceError(t, err, "conflict")
 	browser, err = reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: id})
 	require.NoError(t, err)
 	assert.Equal(t, words, browser.Brief)
-	assert.Equal(t, replacement, browser.Outcomes)
+	assert.Equal(t, &genhighbay.BriefOutcomes{Revision: replacement.Revision, Direction: replacement.Direction}, browser.Outcomes)
 	revision, err := reopened.GetChange(user, &genhighbay.GetChangePayload{ChangeID: id})
 	require.NoError(t, err)
 	snapshot, err := reopened.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
@@ -380,8 +418,10 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Track arrivals."})
 	require.NoError(t, err)
 	const locator = "/evidence/carrier-interface.yaml"
+	const correctionLocator = "/evidence/carrier-arrival-example.yaml"
+	const lateLocator = "/evidence/carrier-timestamp-notes.md"
 	const document = "docs/design/boundary/report.md"
-	_, err = cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
+	initial, err := cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
 		ChangeID: brief.ChangeID,
 		Direction: &genhighbay.BriefDesignDirection{
 			SystemScope: "Track arriving parcels.",
@@ -393,6 +433,48 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
+	correction, err := cp.SubmitBriefCorrection(user, &genhighbay.SubmitBriefCorrectionPayload{
+		ChangeID: brief.ChangeID, OutcomesRevision: initial.Revision,
+		Subject: briefCorrectionTarget(1).result(), Text: "Show arrival events.", IdempotencyKey: "arrival-events",
+	})
+	require.NoError(t, err)
+	covered, err := cp.AddressBriefCorrection(guide, &genhighbay.AddressBriefCorrectionPayload{
+		ChangeID: brief.ChangeID, PreviousRevision: correction.OutcomesRevision,
+		Response: genhighbay.NewBriefCorrectionResponseAlreadyCovered(&genhighbay.ExistingBriefWording{
+			Subject: briefCorrectionTarget(1).result(), Reason: "The outcome already covers arrival scans.",
+		}),
+		AdditionalSourceReads: []*genhighbay.BriefSourceRead{
+			initial.Direction.SourceReads[0],
+			{Label: "Arrival example", Locator: correctionLocator, Observed: "An arrival scan carries a timestamp."},
+		},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, initial.Direction.Outcomes, covered.Direction.Outcomes)
+	require.Len(t, covered.Direction.SourceReads, 3)
+	beforeRead, found, err := cp.lookupOwnedBrief(pageOwner, brief.ChangeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	lateRead := &genhighbay.RecordBriefSourceReadsPayload{
+		ChangeID: brief.ChangeID, SourceReads: []*genhighbay.BriefSourceRead{{
+			Label: "Timestamp notes", Locator: lateLocator, Observed: "A scan uses the carrier's local time.",
+		}},
+	}
+	added, err := cp.RecordBriefSourceReads(guide, lateRead)
+	require.NoError(t, err)
+	assert.Equal(t, 1, added.Added)
+	// A proposal may have read the brief before the new observation was saved.
+	cp.mu.Lock()
+	err = cp.checkProposalBrief(beforeRead, nil, map[string]string{document: lateLocator}, &covered.Revision)
+	cp.mu.Unlock()
+	assertServiceError(t, err, "unprocessable")
+	require.ErrorContains(t, err, document+" includes a private source reference")
+	assert.NotContains(t, err.Error(), lateLocator)
+	changeWording := *covered.Direction
+	changeWording.Outcomes = []string{"Show only departure scans."}
+	_, err = cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
+		ChangeID: brief.ChangeID, PreviousRevision: covered.Revision, Direction: &changeWording,
+	})
+	assertServiceError(t, err, "conflict")
 	workspace, dev, ino := cp.currentWorkspaceTarget()
 	const operationID = "abababababababababababababababab"
 	stageReport := func(report string) {
@@ -411,20 +493,29 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 			},
 		}
 	}
-	stageReport("The carrier documents its arrival scans in `" + locator + "`.")
 	proposal := &genhighbay.ProposeChangePayload{
-		ChangeID:         brief.ChangeID,
+		ChangeID: brief.ChangeID, OutcomesRevision: &covered.Revision,
 		StoryRefreshOpID: new(operationID), Analysis: studioCP1Analysis(),
 	}
-	_, err = cp.ProposeChange(guide, proposal)
-	assertServiceError(t, err, "unprocessable")
-	require.ErrorContains(t, err, document+" includes a private source reference")
-	assert.NotContains(t, err.Error(), locator)
+	for _, privateLocator := range []string{locator, correctionLocator, lateLocator} {
+		stageReport("The carrier documents its arrival scans in `" + privateLocator + "`.")
+		_, err = cp.ProposeChange(guide, proposal)
+		assertServiceError(t, err, "unprocessable")
+		require.ErrorContains(t, err, document+" includes a private source reference")
+		assert.NotContains(t, err.Error(), privateLocator)
+	}
 
 	stageReport("The carrier contract describes `/v1/arrivals`, as listed in `docs/design/index.md`.")
 	first, err := cp.ProposeChange(guide, proposal)
 	require.NoError(t, err)
 	assert.Equal(t, "Track arrivals.", first.Prompt)
+	afterProposal := &genhighbay.RecordBriefSourceReadsPayload{
+		ChangeID: brief.ChangeID, SourceReads: []*genhighbay.BriefSourceRead{{
+			Label: "Later scan", Locator: "/evidence/later-scan.md", Observed: "A later scan has a route code.",
+		}},
+	}
+	_, err = cp.RecordBriefSourceReads(guide, afterProposal)
+	assertServiceError(t, err, "conflict")
 	stageReport("Looked at " + locator + " for the carrier's arrival scan.")
 	revised := revisionPayload(brief.ChangeID, first.RequestRevision, "Find late arrivals", first.Examples[0].ID)
 	revised.StoryRefreshOpID = new(operationID)

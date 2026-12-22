@@ -24,13 +24,13 @@ import {
   repairStartingBaseline,
 } from "./domain/test-repair";
 import type {
-  RepositoryMigration, SubmittedBrief, TeamRoleState,
+  BriefCorrection, RepositoryMigration, SubmittedBrief, TeamRoleState,
   TeamSnapshot, TestRepair, WorkspaceAdoption, WorkspaceChange,
 } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { DesignNoteDraft } from "./workspace-route";
 import type { GuideStageWork } from "./workspace-stage-activity";
-import type { CorrectionRow } from "./domain/corrections";
+import type { CorrectionRow, DiscoverCorrectionTarget } from "./domain/corrections";
 
 export interface AdoptionCardsOptions {
   hideServiceNotice?: boolean;
@@ -311,7 +311,7 @@ export interface WorkspaceBriefStageProps {
     importCheckOpID?: string,
   ) => void;
   onSendBrief: (changeID: string) => void;
-  onCorrect: (row: CorrectionRow, revision: number) => void;
+  onCorrect: (row: CorrectionRow<DiscoverCorrectionTarget>, revision: number, replaces?: BriefCorrection) => void;
   onDraftNote: (words: string) => void;
   onCancelNote: () => void;
   onSendNote: () => void;
@@ -472,6 +472,13 @@ export function WorkspaceBriefStage({
         : undefined}
       onOpenModels={onOpenModels}
       onCorrect={onCorrect}
+      onWithdrawCorrection={async (correctionID, revision) => {
+        const result = await request("withdraw_brief_correction", {
+          change_id: changeID, correction_id: correctionID, outcomes_revision: revision,
+        });
+        if (result.ok || result.status === 409) await onRefresh();
+        return result.ok ? null : result.message;
+      }}
       onDraftNote={onDraftNote}
       onCancelNote={onCancelNote}
       onSendNote={onSendNote}

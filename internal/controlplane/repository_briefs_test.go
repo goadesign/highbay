@@ -32,16 +32,16 @@ type repositoryBriefTeam struct {
 
 // WakeArchitect exposes the in-flight change to the test before returning a delivery result.
 func (f *repositoryBriefTeam) WakeArchitect(
-	ctx context.Context, changeID string, adoption *genhighbay.WorkspaceAdoption,
+	ctx context.Context, task ArchitectTask, adoption *genhighbay.WorkspaceAdoption,
 ) error {
 	select {
-	case f.started <- changeID:
+	case f.started <- task.ChangeID:
 	case <-ctx.Done():
 		return ctx.Err()
 	}
 	select {
 	case <-f.release:
-		return f.teamServiceFixture.WakeArchitect(ctx, changeID, adoption)
+		return f.teamServiceFixture.WakeArchitect(ctx, task, adoption)
 	case <-ctx.Done():
 		return ctx.Err()
 	}
@@ -56,12 +56,12 @@ type failingFirstNotice struct {
 
 // WakeArchitect records which change's notification failed.
 func (f *failingFirstNotice) WakeArchitect(
-	ctx context.Context, changeID string, adoption *genhighbay.WorkspaceAdoption,
+	ctx context.Context, task ArchitectTask, adoption *genhighbay.WorkspaceAdoption,
 ) error {
-	if f.failed.CompareAndSwap(nil, &changeID) {
+	if f.failed.CompareAndSwap(nil, &task.ChangeID) {
 		return errors.New("the team call was interrupted")
 	}
-	return f.teamServiceFixture.WakeArchitect(ctx, changeID, adoption)
+	return f.teamServiceFixture.WakeArchitect(ctx, task, adoption)
 }
 
 // choiceSaveHook runs during as a request's model choices are saved: after
@@ -611,14 +611,25 @@ var _ = Service("shop", func() {})
 		require.NoError(t, err)
 		require.NotNil(t, recorded.Dependencies)
 		assert.Equal(t, "passed", recorded.Dependencies.State)
-		assert.EqualValues(t, "queued", delivery(t, cp, saved.ChangeID).State)
+		// The request reached the Architect while its dependency check ran, and
+		// the stopped follow-up leaves its checks authorized.
+		assert.EqualValues(t, "sent", delivery(t, cp, saved.ChangeID).State)
+		resume := func() string {
+			t.Helper()
+			stored, found, err := cp.cards.loadBrief(saved.ChangeID)
+			require.NoError(t, err)
+			require.True(t, found)
+			return stored.Delivery.Resume
+		}
+		assert.Equal(t, "checking", resume())
 
 		_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
 		require.NoError(t, err)
 		cp.work.wait(checkWork)
 		require.NotNil(t, baseline(t, cp))
 		assert.Equal(t, "passed", baseline(t, cp).State)
-		assert.EqualValues(t, "sent", delivery(t, cp, saved.ChangeID).State, "the owner's test resumes the request")
+		assert.EqualValues(t, "sent", delivery(t, cp, saved.ChangeID).State)
+		assert.Empty(t, resume(), "the owner's test settles the request's checks, owing no follow-up")
 	})
 
 	t.Run("a repeated submission is accepted while the checkout cannot be read", func(t *testing.T) {
@@ -817,9 +828,16 @@ var _ = Service("shop", func() {})
 			if tc.startOnNewCommit {
 				assert.Equal(t, current, latest.Baseline.Commit)
 				assert.NotEqual(t, baseline, latest.Baseline.OpID)
+				// The original request heard about its own check before the
+				// commit moved; the check refused afterwards sends nothing more.
 				firstAgain, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
 				require.NoError(t, err)
-				assert.EqualValues(t, "queued", firstAgain.Delivery.State)
+				assert.EqualValues(t, "sent", firstAgain.Delivery.State)
+				assert.EqualValues(t, "start", firstAgain.Action, "the person restarts it on the current commit")
+				fixture := team.Service.(*teamServiceFixture)
+				fixture.mu.Lock()
+				assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+saved.ChangeID))
+				fixture.mu.Unlock()
 			} else {
 				assert.Equal(t, baseline, latest.Baseline.OpID)
 			}
@@ -832,7 +850,9 @@ var _ = Service("shop", func() {})
 }
 
 // TestRepositoryBriefCompletesAfterBrowserDisconnect checks one HTTP acceptance,
-// exact baseline reuse, and one Architect notification per queued request.
+// exact baseline reuse, and one Architect notification per request: the
+// notice sent while the request's baseline runs is its only one through the
+// pass, and a pass on a commit the branch left behind sends nothing more.
 func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	goCommands := newFakeCheckGo(t)
 	repo := realTempDir(t)
@@ -924,6 +944,13 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	case <-time.After(15 * time.Second):
 		t.Fatal("the baseline did not start after accepting the request")
 	}
+	var inFlight string
+	select {
+	case inFlight = <-fixture.started:
+	case <-time.After(15 * time.Second):
+		t.Fatal("the Architect was not told about the request while its baseline ran")
+	}
+	require.Equal(t, first.ChangeID, inFlight)
 	second, err := client.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
 		Strategy:      new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		SubmissionKey: "ff4123ca-c7f7-4fb2-868d-1b1865d14e78", Commit: commit,
@@ -931,42 +958,39 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 		Service: newService,
 	})
 	require.NoError(t, err)
+	// The second request's own step reads the checkout, finds the baseline
+	// running for it, and then tells the Architect, so its notice also comes
+	// before the baseline is released.
+	select {
+	case told := <-fixture.started:
+		require.Equal(t, second.ChangeID, told)
+	case <-time.After(15 * time.Second):
+		t.Fatal("the second request did not reach the Architect while the shared baseline ran")
+	}
 	replay, err := client.StartRepositoryBrief(user, firstRequest)
 	require.NoError(t, err)
-	assert.Equal(t, first, replay)
-	// The second request's own step reads the checkout before it finds the
-	// slot busy. Once only the baseline is left, its follow-up is the one
-	// step that delivers, so exactly one request is in its initial delivery.
-	require.Eventually(t, func() bool {
-		cp.work.mu.Lock()
-		defer cp.work.mu.Unlock()
-		return cp.work.batches[checkWork].running == 1
-	}, time.Minute, 10*time.Millisecond, "only the baseline is left running")
+	inFlightReply, inFlightDelivery := *first, *first.Delivery
+	inFlightDelivery.State = "sending"
+	inFlightReply.Delivery = &inFlightDelivery
+	assert.Equal(t, &inFlightReply, replay, "a replay shows the notice in flight")
 	unblockCheck()
-	var inFlight string
-	select {
-	case inFlight = <-fixture.started:
-	case <-time.After(15 * time.Second):
-		t.Fatal("the baseline passed without notifying the Architect")
-	}
-	require.Contains(t, []string{first.ChangeID, second.ChangeID}, inFlight)
+	require.Eventually(t, func() bool {
+		saved, err := cp.cards.loadAdoption()
+		return err == nil && saved.Baseline != nil && saved.Baseline.State == "passed"
+	}, 15*time.Second, 10*time.Millisecond, "the baseline passed while the notice was in flight")
 	sending, err := client.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: inFlight})
 	require.NoError(t, err)
 	require.Equal(t, "sending", sending.Delivery.State)
+	newer, err := client.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: second.ChangeID})
+	require.NoError(t, err)
+	require.Equal(t, "sending", newer.Delivery.State)
 	work, err := cp.NextArchitectTask(guide)
 	require.NoError(t, err)
 	assert.Equal(t, ArchitectTask{Kind: ArchitectBrief, ChangeID: inFlight}, work,
-		"a cold launch must see the request during its initial delivery")
-	other := first.ChangeID
-	if inFlight == first.ChangeID {
-		other = second.ChangeID
-	}
-	behindInFlight, err := client.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: other})
-	require.NoError(t, err)
-	assert.Equal(t, "queued", behindInFlight.Delivery.State, "the follow-up delivers one request at a time")
+		"a cold launch reads the older of two requests in their initial delivery")
 	claimed, err := cp.claimRepositoryBrief(inFlight, commit, false)
 	require.NoError(t, err)
-	require.False(t, claimed, "an observer of a queued request cannot post after another sender claims it")
+	require.Zero(t, claimed, "an observer of a queued request cannot post after another sender claims it")
 	require.NoError(t, client.SendBriefToArchitect(user, &genhighbay.SendBriefToArchitectPayload{ChangeID: inFlight}))
 	unblockWake()
 	cp.work.wait(checkWork)
@@ -982,7 +1006,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 		assert.Nil(t, got.ArchitectReadAt)
 		claimed, err := cp.claimRepositoryBrief(id, commit, true)
 		require.NoError(t, err)
-		require.False(t, claimed, "a caller cannot claim a request already sent")
+		require.Zero(t, claimed, "a caller cannot claim a request already sent")
 		require.NoError(t, client.SendBriefToArchitect(user, &genhighbay.SendBriefToArchitectPayload{ChangeID: id}))
 		scope, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: id})
 		require.NoError(t, err)
@@ -1022,8 +1046,9 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	assert.Equal(t, pending.Brief, scoped.Brief)
 	cp.work.wait(checkWork)
 
-	// A check that passes after the branch advances cannot release a queued
-	// request against either the tested commit or the newly observed one.
+	// A request told while its own baseline runs gets nothing more from a pass
+	// after the branch advances, against either the tested commit or the
+	// newly observed one.
 	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Select a new baseline")
 	advanced, err := client.GetWorkspace(user, &genhighbay.GetWorkspacePayload{})
 	require.NoError(t, err)
@@ -1054,13 +1079,20 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	case <-time.After(15 * time.Second):
 		t.Fatal("the newly selected baseline did not start")
 	}
+	require.Eventually(t, func() bool {
+		fixture.mu.Lock()
+		defer fixture.mu.Unlock()
+		return slicesCount(fixture.calls, "wake:"+stale.ChangeID) == 1
+	}, 15*time.Second, 10*time.Millisecond, "the request reaches the Architect while its own baseline runs")
 	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance while checking")
 	unblockLaterCheck()
 	cp.work.wait(checkWork)
 	replay, err = client.StartRepositoryBrief(user, staleRequest)
 	require.NoError(t, err)
+	told := *stale.Delivery
+	told.State = "sent"
 	assert.Equal(t, stale.ChangeID, replay.ChangeID)
-	assert.Equal(t, stale.Delivery, replay.Delivery)
+	assert.Equal(t, &told, replay.Delivery)
 	assert.Equal(t, genhighbay.BriefAction("start"), replay.Action)
 	work, err = cp.NextArchitectTask(guide)
 	require.NoError(t, err)
@@ -1077,7 +1109,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
 	fixture.mu.Lock()
-	assert.Zero(t, slicesCount(fixture.calls, "wake:"+stale.ChangeID))
+	assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+stale.ChangeID), "the outdated pass sends nothing more")
 	assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+next.ChangeID))
 	fixture.mu.Unlock()
 
@@ -1099,10 +1131,10 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	cp.mu.Lock()
-	assert.ErrorContains(t, cp.checkProposalBrief(before, nil, nil), "repository scope")
+	assert.ErrorContains(t, cp.checkProposalBrief(before, nil, nil, nil), "repository scope")
 	assert.ErrorContains(t, cp.checkProposalBrief(after, &madeFromSnapshot{
 		ProjectCommit: string(newCommit),
-	}, nil), "older repository commit")
+	}, nil, nil), "older repository commit")
 	cp.mu.Unlock()
 
 	restarted, err := client.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
@@ -1159,11 +1191,11 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 	existing := genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."})
 	cp := newControlPlane(t, Options{})
 	for _, tc := range []struct {
-		name, state, next string
-		commit            genhighbay.RepositoryCommit
-		read              bool
-		action            genhighbay.BriefAction
-		refusal           string
+		name, state, next, resume string
+		commit                    genhighbay.RepositoryCommit
+		read, answered            bool
+		action                    genhighbay.BriefAction
+		refusal                   string
 	}{
 		{name: "no scope", next: "send_request", action: "start", refusal: "choose the service"},
 		{name: "stale queued", state: "queued", next: "send_request", commit: previous, action: "start", refusal: "commit changed"},
@@ -1181,13 +1213,26 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 		{name: "current sent", state: "sent", next: "send_request", commit: current, action: "none"},
 		{name: "current retry", state: "retry", next: "send_request", commit: current, action: "retry"},
 		{name: "opened after uncertain delivery", state: "retry", next: "send_request", commit: current, read: true, action: "none"},
+		{name: "earlier outcomes before a new scope's uncertain delivery", state: "retry", next: "send_request", commit: current, answered: true, action: "retry"},
+		{name: "uncertain delivery while checks run", state: "retry", next: "wait_for_baseline", commit: current, action: "retry", refusal: "Discover"},
+		{name: "uncertain delivery while imports are checked", state: "retry", next: "checking_service_imports", commit: current, action: "retry", refusal: "Discover"},
+		{name: "follow-up owed while checks run", state: "sent", resume: "owed", next: "wait_for_baseline", commit: current, read: true, answered: true, action: "none", refusal: "Discover"},
+		{name: "follow-up sending", state: "sent", resume: "sending", next: "send_request", commit: current, read: true, answered: true, action: "none"},
+		{name: "uncertain follow-up", state: "sent", resume: "retry", next: "send_request", commit: current, read: true, answered: true, action: "retry"},
+		{name: "uncertain follow-up while checks rerun", state: "sent", resume: "retry", next: "wait_for_baseline", commit: current, read: true, answered: true, action: "none", refusal: "Discover"},
 		{name: "workspace blocker", state: "retry", next: "resolve_findings", commit: previous, action: "none", refusal: "commit changed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var brief briefRecord
 			if tc.commit != "" {
 				brief.Delivery = queuedRepositoryDelivery(tc.commit, existing)
-				brief.Delivery.State = tc.state
+				brief.Delivery.State, brief.Delivery.Resume = tc.state, tc.resume
+			}
+			if tc.read {
+				brief.ArchitectReadAt = new(time.Now().UTC())
+			}
+			if tc.answered {
+				brief.Outcomes = &genhighbay.BriefOutcomes{Revision: 1}
 			}
 			adoption := &genhighbay.WorkspaceAdoption{
 				NextAction: genhighbay.WorkspaceNextAction(tc.next),
@@ -1195,7 +1240,7 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 					Commit: new(current), Findings: []*genhighbay.RepositoryFinding{{Code: "no_serving_entrypoint"}},
 				},
 			}
-			assert.Equal(t, tc.action, cp.briefNextAction(brief.Delivery.result(), tc.read, adoption, nil))
+			assert.Equal(t, tc.action, cp.briefNextAction(brief, adoption, nil))
 			err := requireBriefAdoption(brief, adoption)
 			if tc.refusal == "" {
 				require.NoError(t, err)

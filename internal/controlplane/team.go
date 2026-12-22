@@ -86,8 +86,9 @@ type (
 		// DismissPersonQuestion silently dismisses one open person question
 		// from Needs you without posting to Chorus or waking any agent.
 		DismissPersonQuestion(context.Context, string) error
-		// WakeArchitect starts a missing Architect and tells it which saved brief to open.
-		WakeArchitect(context.Context, string, *genhighbay.WorkspaceAdoption) error
+		// WakeArchitect starts a missing Architect and tells it which saved
+		// brief task to open: a first notice or the follow-up that checks passed.
+		WakeArchitect(context.Context, ArchitectTask, *genhighbay.WorkspaceAdoption) error
 		// WakeRepositoryMigration asks the Architect to frame a separate migration.
 		WakeRepositoryMigration(context.Context, string, genhighbay.RepositoryCommit) error
 		// StartTestRepairWorker binds and starts a credential for one isolated repair.
@@ -285,9 +286,9 @@ type (
 		Delivery AssignmentDelivery
 		// ChangeID identifies the change whose review needs the Architect.
 		ChangeID string
-		// DesignUpdate names the Architect's initial wake task when this
-		// generation belongs to a saved Design update.
-		DesignUpdate *ArchitectTask
+		// ArchitectTask names the Architect's wake task when this generation
+		// belongs to saved Architect work: a Design update or a brief correction.
+		ArchitectTask *ArchitectTask
 	}
 	// AssignmentDelivery describes what the owning read still expects.
 	AssignmentDelivery uint8
@@ -737,6 +738,22 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			}
 			if loadErr != nil {
 				break
+			}
+		}
+		// A saved correction wakes the Architect through the same task the
+		// startup read gives a new Architect; see architectBriefTask.
+		if loadErr == nil {
+			var briefs unevaluatedBriefs
+			briefs, loadErr = c.cards.readUnevaluatedBriefs(c.team.Owner, allCards, unreadable)
+			for _, brief := range briefs.pending {
+				if loadErr != nil {
+					break
+				}
+				var correction AssignmentGeneration
+				correction, loadErr = briefCorrectionGeneration(brief)
+				if correction.Generation != "" {
+					studioWork = append(studioWork, correction)
+				}
 			}
 		}
 		// The Skeptic's owed assignments come from the one derivation the

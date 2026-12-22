@@ -1868,8 +1868,8 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 		require.NoError(t, err)
 		pending := make(map[ArchitectTask]struct{})
 		for _, generation := range work.Unread {
-			if generation.DesignUpdate != nil {
-				pending[*generation.DesignUpdate] = struct{}{}
+			if generation.ArchitectTask != nil {
+				pending[*generation.ArchitectTask] = struct{}{}
 			}
 		}
 		return pending
@@ -1975,7 +1975,7 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, afterTake.Opened, 1, "taking the update leaves the Architect responsible for it")
 	pendingIndex := slices.IndexFunc(beforeTake.Unread, func(generation AssignmentGeneration) bool {
-		return generation.DesignUpdate != nil
+		return generation.ArchitectTask != nil
 	})
 	require.NotEqual(t, -1, pendingIndex)
 	assert.Equal(t, beforeTake.Unread[pendingIndex].Generation, afterTake.Opened[0].Generation)

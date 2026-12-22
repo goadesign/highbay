@@ -967,9 +967,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onChangeSavedStrategy={onChangeSavedStrategy}
         onStartSavedBrief={onStartSavedBrief}
         onSendBrief={onSendBrief}
-        onCorrect={({ subject, target }, revision) => companion.openDesignNote(changeID, subject, {
-          kind: "correction", version: { kind: "discover", revision }, target,
-        })}
+        onCorrect={({ subject, target }, revision, replaces) => companion.openDesignNote(changeID, subject, {
+          kind: "correction", version: { kind: "discover", revision }, target, replaces: replaces?.correction_id,
+        }, replaces?.text)}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}
         onSendNote={() => void companion.sendDesignNote()}

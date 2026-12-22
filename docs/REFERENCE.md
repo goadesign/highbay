@@ -1268,10 +1268,14 @@ all act for that owner.
 | [`check_legacy_cleanup`](#check_legacy_cleanup) |  |  | | | | | MCP tool and HTTP (`legacy_cleanup` worker) |
 | [`recover_brief_submission`](#recover_brief_submission) | ✓ |  | | | | | HTTP |
 | [`read_submitted_brief`](#read_submitted_brief) | ✓ |  | | | | | HTTP |
+| [`submit_brief_correction`](#submit_brief_correction) | ✓ |  | | | | | HTTP |
+| [`withdraw_brief_correction`](#withdraw_brief_correction) | ✓ |  | | | | | HTTP |
 | [`send_brief_to_architect`](#send_brief_to_architect) | ✓ |  | | | | | HTTP |
 | [`begin_change`](#begin_change) |  | ✓ | | | | | MCP tool and HTTP |
 | [`get_brief`](#get_brief) |  | ✓ | ✓ | | | | MCP tool and HTTP |
 | [`record_brief_outcomes`](#record_brief_outcomes) |  | ✓ | | | | | MCP tool and HTTP |
+| [`address_brief_correction`](#address_brief_correction) |  | ✓ | | | | | MCP tool and HTTP |
+| [`record_brief_source_reads`](#record_brief_source_reads) |  | ✓ | | | | | MCP tool and HTTP |
 | [`propose_change`](#propose_change) | | ✓ | | | | | MCP tool and HTTP |
 | [`revise_change`](#revise_change) | | ✓ | | | | | MCP tool and HTTP |
 | [`confirm_intent`](#confirm_intent) | ✓ | | | | | | MCP tool and HTTP |
@@ -2035,8 +2039,28 @@ accepted brief for that owner.
 `GET /changes/briefs/{change_id}`, the browser user. Returns the saved brief,
 the Architect's first read time, any outcomes and private source notes it
 recorded, any `delivery` scope/state, and the server-computed `action` (`start`,
-`retry`, or `none`). This read does not mark the brief as opened. Returns
-`not_found` if the caller has no such brief.
+`retry`, or `none`). With `correction_details=true`, the response includes
+the saved corrections and their current dispositions. This read does not
+mark the brief as opened. Returns `not_found` if the caller has no such brief.
+
+#### `submit_brief_correction`
+
+`POST /changes/briefs/{change_id}/corrections`, the browser user. Send the
+`outcomes_revision` you reviewed, the `subject` (scope or one-based outcome
+number), the requested `text`, and a stable `idempotency_key`. Include
+`replaces` to close an earlier open correction and submit new words in the
+same save. Highbay returns the saved correction and its disposition. A retry
+of identical input returns that correction. A stale revision, an existing
+proposal, or reuse of the key with different input returns `conflict`.
+
+#### `withdraw_brief_correction`
+
+`DELETE /changes/briefs/{change_id}/corrections/{correction_id}`, the browser
+user. Send the displayed `outcomes_revision` as a query parameter. Highbay
+closes an open correction and returns its withdrawn disposition. The saved
+direction stays intact. A retry of a successful withdrawal returns the same
+disposition. If the request has already been applied, reopen the brief to
+submit a new correction or request a change on the proposal.
 
 #### `send_brief_to_architect`
 
@@ -2066,9 +2090,11 @@ Architect and Skeptic can read the person's original words and local attachment
 paths. During first-use repository setup, the Architect also receives `adoption`,
 `next_action` (who acts next for this request's setup and the exact step,
 including both commits when the saved commit is stale), and the request's
-`repository_scope`. The browser records delivery when the
-Architect first opens the brief once repository setup permits design work for
-that request. The Architect also receives any saved outcome report and a window
+`repository_scope`. When Highbay is running the checks for an explicitly
+started feature, the Architect can receive `record_outcomes` before drafting
+is available. `address_correction` names the saved correction to address.
+The browser records when the Architect first opens the brief at its current
+scope. The Architect also receives any saved outcome report and a window
 of `repository_documents` from the saved repository scope or the current
 commit. The window gives the first 40 Markdown paths within 4 KiB and reports
 how many remain, including counts by folder. The Skeptic
@@ -2078,17 +2104,52 @@ state. A missing or unowned brief returns `not_found`.
 #### `record_brief_outcomes`
 
 `PUT /changes/briefs/{change_id}/outcomes` or MCP tool `record_brief_outcomes`,
-the Architect. Save what the design should cover while the first proposal is
-being drafted. Send the full scope and outcomes and the last saved report's
-`previous_revision`. Use zero for the first report. An identical retry returns
-the current report. Changing a report with an older revision or after the first
-proposal returns `conflict`. The person's brief and files remain available.
-The project's private report can include source reads. The evaluated design
+the Architect. Save what the first proposal should cover. Send the full scope
+and outcomes and the `previous_revision` from `get_brief`. Use zero for the
+first report. The revision covers the direction and its corrections. When
+`next_action` assigns a correction, use
+[`address_brief_correction`](#address_brief_correction). Highbay keeps saved
+private source reads and adds newly consulted sources from the report. The
+result names the next step, including when Highbay is still running checks.
+A stale report, a competing report after a correction, or a direction change
+after the first proposal returns `conflict`. The person's brief and files remain available.
+To report newly consulted private sources on their own, use
+[`record_brief_source_reads`](#record_brief_source_reads). The evaluated design
 document carries the facts the proposal relies on. Use repository-relative
 paths or shared URLs in design-document links. `refresh_story` refuses links to
 local files. `propose_change` and `revise_change` refuse design documents that
 include a machine-local path recorded with the brief and identify the document
 to edit.
+
+#### `address_brief_correction`
+
+`PUT /changes/briefs/{change_id}/correction-response` or MCP tool
+`address_brief_correction`, the Architect. When `next_action` assigns a
+correction, send the direction's current revision as `previous_revision`.
+Read it from `outcomes.revision` in `get_brief` or `revision` in the most
+recent direction write. Send one response. Reword the selected item, remove a
+selected outcome when another remains, identify the existing wording that
+covers the request, or ask for clarification. Highbay saves the response with
+the current direction and any `additional_source_reads`, then returns the saved
+revision and next step. The privately recorded sources remain available to
+the proposal checks. A stale answer, a correction that no longer needs a
+response, or a saved proposal returns `conflict`.
+A missing or unowned brief returns `not_found`. An unchanged rewording, an
+attempt to remove the scope or the only outcome, a reference to absent
+wording, or an unfinished migration returns `unprocessable`.
+
+#### `record_brief_source_reads`
+
+`POST /changes/briefs/{change_id}/source-reads` or MCP tool
+`record_brief_source_reads`, the Architect. After the first direction report
+and before saving the first proposal, send a nonempty `source_reads` list with
+the sources just consulted and the facts they establish. Highbay adds each
+distinct observation once and returns the number `added`. A replay during
+that interval returns zero. The saved wording, direction revision and next
+action stay the same, including while a correction or clarification is open.
+The first proposal checks the saved private locators before it can be written.
+A missing or unowned brief returns `not_found`. A brief that has no saved
+direction or already has a first proposal returns `conflict`.
 
 #### `list_changes`
 
@@ -2412,7 +2473,7 @@ when the release binaries cannot be read.
 #### `propose_change`
 
 `POST /changes/propose`. **Input:** `change_id`, `story_refresh_op_id?`,
-`analysis`. **Output:** `ChangeCard`.
+`outcomes_revision?`, `analysis`. **Output:** `ChangeCard`.
 
 Saves the Architect's analysis of a request as a Change Card waiting for the
 user, populating `ChangeCard.prompt` from the saved brief's words. Use a saved
@@ -2439,6 +2500,13 @@ design, Stories, architecture, `go.mod` and made-from record—without rereading
 the working draft. A project folder with a `go.mod` requires
 `story_refresh_op_id` for a new card. With neither a `go.mod` nor
 `story_refresh_op_id`, the card records no design.
+
+Send the `outcomes_revision` used for the analysis, or zero if the brief has
+no saved direction. Earlier callers can omit it until the brief has accepted
+a correction. Highbay refuses a superseded revision or an open correction,
+including one that needs clarification. Reopen `get_brief` to read the
+current direction. If addressing the correction changes the design, edit
+the draft and refresh the Story before submitting the proposal.
 
 When the evaluated design is a system's, Highbay compares it with the design
 at the project commit the draft started from. If that design cannot be

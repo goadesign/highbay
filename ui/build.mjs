@@ -58,6 +58,8 @@ const PAGE_OPERATIONS = [
   "highbay#submit_brief",
   "highbay#recover_brief_submission",
   "highbay#read_submitted_brief",
+  "highbay#submit_brief_correction",
+  "highbay#withdraw_brief_correction",
   "highbay#send_brief_to_architect",
   "highbay#confirm_intent",
   "highbay#get_change",

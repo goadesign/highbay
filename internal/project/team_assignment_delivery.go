@@ -64,8 +64,8 @@ func noticeKey(work controlplane.AssignmentGeneration) assignmentNoticeKey {
 func assignmentReminder(work controlplane.AssignmentGeneration) string {
 	switch work.Role {
 	case "guide":
-		if work.DesignUpdate != nil {
-			_, notice := architectLaunchTask(*work.DesignUpdate, nil)
+		if work.ArchitectTask != nil {
+			_, notice := architectLaunchTask(*work.ArchitectTask, nil)
 			return "Highbay reminder: " + notice
 		}
 	case "skeptic":

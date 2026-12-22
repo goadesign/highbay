@@ -1523,6 +1523,13 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(waitingHtml, /<h1>Your request<\/h1>/);
   assert.equal(waitingHtml.includes("Send to Architect"), false, "a reachable Architect already received the request");
   assert.equal(waitingHtml.includes("The Architect is idle"), false, "show one waiting cue");
+  const unsentHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: undefined,
+    brief: { ...sentBrief, action: "retry", delivery: undefined },
+  }));
+  assert.match(unsentHtml, />Send to Architect</);
+  assert.doesNotMatch(unsentHtml, /Retry test result notice/);
 
 
   // Queued on current commit after baseline passed (before automatic claim): action is "none" -> zero manual Send button.
@@ -1540,7 +1547,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.equal(queuedHtml.includes("Send to Architect"), false, "queued state must never show manual Send");
   assert.equal(queuedHtml.includes("Start designing"), false);
 
-  // Explicit retry: action is "retry" -> shows Send to Architect.
+  // An interrupted first delivery still has an explicit action for the saved request.
   const retryHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     brief: {
@@ -1552,7 +1559,53 @@ test("Discover views derive manual actions strictly from server brief.action and
       delivery: { commit: commitA, state: "retry" },
     },
   }));
-  assert.ok(retryHtml.includes("Send to Architect"), "retry action must show Send to Architect");
+  assert.match(retryHtml, /could not confirm that the Architect received your saved request\.[\s\S]*>Retry request delivery</);
+
+  const earlyDirection = {
+    revision: 1,
+    direction: { system_scope: "Refunds publish status.", outcomes: ["See the refund status."] },
+  };
+  const directReportHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: undefined,
+    brief: { ...sentBrief, delivery: undefined, outcomes: earlyDirection },
+  }));
+  assert.match(directReportHtml, /The Architect reported the scope and outcomes/);
+  assert.doesNotMatch(directReportHtml, /The Architect read this request|Send to Architect|Retry request delivery/);
+
+  const earlyRead = { ...sentBrief, architect_read_at: sentBrief.submitted_at, outcomes: earlyDirection };
+  const runningArchitect = { ...idleTeam, roles: [{
+    role: "guide", handle: "guide-1", state: "waiting", availability: "running",
+    attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
+  }] };
+  for (const architectReadAt of [earlyRead.architect_read_at, undefined]) {
+    const resumeHtml = renderToStaticMarkup(React.createElement(BriefView, {
+      ...baseBriefProps,
+      team: runningArchitect,
+      brief: { ...earlyRead, action: "retry", architect_read_at: architectReadAt },
+    }));
+    assert.match(resumeHtml, /could not confirm that the Architect was told your tests passed\.[\s\S]*>Retry test result notice</);
+    assert.doesNotMatch(resumeHtml, /Retry request delivery|Send to Architect/);
+    if (architectReadAt === undefined) assert.doesNotMatch(resumeHtml, /The Architect read this request/);
+  }
+  for (const acceptedProgress of [sentBrief, { ...sentBrief, outcomes: earlyDirection }]) {
+    const firstRetryDuringChecks = renderToStaticMarkup(React.createElement(BriefView, {
+      ...baseBriefProps,
+      team: runningArchitect,
+      adoption: { ...passingAdoption, next_action: "wait_for_baseline" },
+      brief: { ...acceptedProgress, action: "retry", delivery: { ...sentBrief.delivery, state: "retry" } },
+    }));
+    assert.match(firstRetryDuringChecks, /Retry request delivery/);
+    assert.doesNotMatch(firstRetryDuringChecks, /Retry test result notice/);
+  }
+  const runningChecksHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    team: runningArchitect,
+    adoption: { ...passingAdoption, next_action: "wait_for_baseline" },
+    brief: earlyRead,
+  }));
+  assert.match(runningChecksHtml, /The Architect waits for the project checks before drafting/);
+  assert.doesNotMatch(runningChecksHtml, /Retry test result notice|Send to Architect/);
 
   // Stale commit: action is "start" -> shows Start designing for the new commit even when previously read.
   const staleHtml = renderToStaticMarkup(React.createElement(BriefView, {
@@ -1591,14 +1644,10 @@ test("Discover views derive manual actions strictly from server brief.action and
       onOpenBaselineOutput() {},
     }),
   };
-  const direction = {
-    revision: 1,
-    direction: { system_scope: "Refunds publish status.", outcomes: ["See the refund status."] },
-  };
   for (const progress of [
     {},
     { architect_read_at: olderRequest.brief.architect_read_at },
-    { architect_read_at: olderRequest.brief.architect_read_at, outcomes: direction },
+    { architect_read_at: olderRequest.brief.architect_read_at, outcomes: earlyDirection },
   ]) {
     const failedHtml = renderToStaticMarkup(React.createElement(BriefView, {
       ...olderRequest,
@@ -1613,7 +1662,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     assert.match(failedHtml, /Your request is saved\./);
     assert.doesNotMatch(failedHtml, /The Architect read this request|Start designing|Send to Architect/);
     if (progress.outcomes !== undefined) {
-      assert.match(failedHtml, /aria-label="Correct system scope"/);
+      assert.match(failedHtml, /aria-label="Request a change to system scope"/);
       assert.match(failedHtml, /See the refund status/);
     }
   }
@@ -1627,10 +1676,10 @@ test("Discover views derive manual actions strictly from server brief.action and
   };
   const afterMergedRepair = renderToStaticMarkup(React.createElement(BriefView, {
     ...olderRequest,
-    brief: { ...olderRequest.brief, outcomes: direction },
+    brief: { ...olderRequest.brief, outcomes: earlyDirection },
     activeNote: {
-      key: "refund-correction", changeID: sentBrief.change_id, subject: direction.direction.system_scope,
-      context: { kind: "correction", version: { kind: "discover", revision: direction.revision }, target: ["scope"] },
+      key: "refund-correction", changeID: sentBrief.change_id, subject: earlyDirection.direction.system_scope,
+      context: { kind: "correction", version: { kind: "discover", revision: earlyDirection.revision }, target: ["scope"] },
       words: "Show who requested it.", error: null,
     },
     testRepair: mergedRepair,
@@ -1639,8 +1688,55 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(afterMergedRepair, /View test results[\s\S]*aria-label="Earlier repair"[\s\S]*Fix merged on branch/);
   assert.equal((afterMergedRepair.match(/View starting test results/g) ?? []).length, 1);
   assert.match(afterMergedRepair, /aria-label="Earlier repair"[\s\S]*Original tests against the fix/);
-  assert.match(afterMergedRepair, /Posts to Project channel\.[\s\S]*Show who requested it\./);
+  assert.match(afterMergedRepair, /The Architect addresses saved corrections before the first proposal\.[\s\S]*Show who requested it\.[\s\S]*Save correction/);
   assert.doesNotMatch(afterMergedRepair, /A revised proposal comes back for review/);
+
+  const scope = { target: { type: "scope", value: {} } };
+  const outcome = { target: { type: "outcome", value: { number: 1 } } };
+  const savedFeedback = renderToStaticMarkup(React.createElement(BriefView, {
+    ...olderRequest,
+    brief: { ...earlyRead, outcomes: { ...earlyDirection, revision: 5 }, feedback: { corrections: [
+      { correction_id: "waiting", subject: outcome, original: "See the refund status.",
+        text: "Show who requested it.", outcomes_revision: 4, disposition: { type: "pending", value: { subject: outcome } } },
+      { correction_id: "edited", subject: scope, original: "Check all payments.", text: "Limit it to refunds.",
+        outcomes_revision: 3, disposition: { type: "reworded", value: { wording: earlyDirection.direction.system_scope } } },
+      { correction_id: "question", subject: scope, original: "Check all payments.", text: "Refund card payments only.",
+        outcomes_revision: 5, disposition: { type: "clarification_requested", value: { reason: "Should gift cards be included?" } } },
+    ] } },
+  }));
+  assert.match(savedFeedback, /aria-label="Request a change to system scope"[^>]*>Request a change<\/button>/);
+  assert.doesNotMatch(savedFeedback, /aria-label="Request a change to outcome 1/);
+  assert.match(savedFeedback, /<strong>Requested correction<\/strong><p data-brief-correction-words="true">Show who requested it\.<\/p>/);
+  assert.match(savedFeedback, /See the refund status[\s\S]*Outcome 1 correction[\s\S]*Waiting for the Architect[\s\S]*Show who requested it\.[\s\S]*Withdraw correction/);
+  assert.match(savedFeedback, /Check all payments\.[\s\S]*Limit it to refunds\.[\s\S]*Updated to/);
+  assert.match(savedFeedback, /Needs clarification[\s\S]*Refund card payments only\.[\s\S]*Should gift cards be included\?/);
+  assert.doesNotMatch(savedFeedback, /Read full wording/);
+
+  const longCorrection = "Explain how to treat refunds initiated by a store.\n".repeat(30);
+  const longOriginal = "Show each refund and the store that initiated it. ".repeat(8).trimEnd();
+  const originalSubject = { target: { type: "outcome", value: { number: 2 } } };
+  const renderLongFeedback = (disposition, currentWording = longOriginal) => renderToStaticMarkup(React.createElement(BriefView, {
+    ...olderRequest,
+    brief: {
+      ...earlyRead,
+      outcomes: { ...earlyDirection, direction: { ...earlyDirection.direction, outcomes: [currentWording] } },
+      feedback: {
+        corrections: [{ correction_id: "long", subject: originalSubject, original: longOriginal, text: longCorrection,
+          outcomes_revision: 2, disposition }],
+      },
+    },
+  }));
+  const clarificationFeedback = renderLongFeedback({
+    type: "clarification_requested", value: { reason: "Should gift cards be included?" },
+  });
+  assert.match(clarificationFeedback, /Outcome 2 correction[\s\S]*Needs clarification\. Should gift cards be included\?[\s\S]*Original wording[\s\S]*Requested correction[\s\S]*Replace correction[\s\S]*Withdraw correction[\s\S]*Read full wording/);
+  const pending = { type: "pending", value: { subject: outcome } };
+  const pendingFeedback = renderLongFeedback(pending);
+  assert.equal((pendingFeedback.match(/Show each refund and the store that initiated it/g) ?? []).length, 1);
+  assert.match(pendingFeedback, /Outcome 1 correction[\s\S]*Requested correction<\/strong><p data-brief-correction-preview="true">Explain how to treat refunds initiated by a store\. …<\/p>[\s\S]*Read full wording/);
+  assert.ok(!pendingFeedback.includes(longOriginal) && !pendingFeedback.includes(longCorrection));
+  const changedWording = "Show pending amounts until the card issuer confirms each refund. ".repeat(8).trimEnd();
+  assert.ok(renderLongFeedback(pending, changedWording).includes(changedWording));
 
   const showEarlier = (requestCommit, baseline, testRepair = mergedRepair) =>
     renderToStaticMarkup(React.createElement(BriefView, {
@@ -7867,6 +7963,46 @@ test("inspection questions preserve existing drafts and send the selected source
   });
 });
 
+test("Discover resumes the same saved correction submission without posting a chat note", async () => {
+  const storage = new Map();
+  let sequence = 0;
+  const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", storage, {
+    crypto: { randomUUID: () => "correction-" + ++sequence },
+  });
+  const sent = [];
+  let reloads = 0;
+  function controller() {
+    return createCompanionController({
+      draftScope: "original", canAct: () => true, render() {}, announceStatus() {},
+      agents: { openChannel() { assert.fail("a saved correction stays in Discover"); } },
+      async refresh() { reloads++; return true; },
+      async request(op, payload) {
+        assert.equal(op, "submit_brief_correction");
+        sent.push(JSON.parse(JSON.stringify(payload)));
+        return sent.length === 1 ? { ok: false, kind: "network", status: 0, message: "Response interrupted." }
+          : { ok: true, result: { correction_id: "saved" } };
+      },
+    });
+  }
+  const context = { kind: "correction", version: { kind: "discover", revision: 2 }, target: ["outcome", 3], replaces: "earlier" };
+  const first = controller();
+  first.openDesignNote("orders", "Anyone can read the report.", context);
+  first.draftDesignNote("Only its owner can read it.");
+  await first.sendDesignNote();
+  assert.equal(first.state.designNote.error, "Response interrupted.");
+  const reopened = controller();
+  reopened.openDesignNote("orders", "Anyone can read the report.", context);
+  assert.equal(reopened.state.designNote.words, "Only its owner can read it.");
+  await reopened.sendDesignNote();
+  assert.deepEqual(sent, Array(2).fill({
+    change_id: "orders", outcomes_revision: 2, subject: { target: { type: "outcome", value: { number: 3 } } },
+    text: "Only its owner can read it.", idempotency_key: "correction-1", replaces: "earlier",
+  }));
+  assert.equal(reopened.state.designNote, null);
+  assert.equal(storage.size, 0);
+  assert.equal(reloads, 1);
+});
+
 test("proposal feedback keeps exact question threads and retries a change request with the same words and subject", async () => {
   const storage = new Map();
   const team = { team: "team-original", channel: "#design" };
@@ -8492,7 +8628,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     snapshot: { ...snap, flows: duplicate },
     questionsToAnswer: new Set(),
     activeNote: { key: "one-draft", changeID: "chg-1", subject: "Checkout · Order checkout · flow-retry",
-      context: { kind: "correction", version: { kind: "proposal", revision: "rev-1" }, target: ["flow", "flow-retry"] },
+      context: { kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["flow", "flow-retry"] },
       words: "Show who was charged.", error: null },
   }));
   assert.match(correctionsHtml, /aria-label="Checkout · Order checkout · flow-checkout"/);

@@ -296,6 +296,22 @@ type Client struct {
 	// record_brief_outcomes endpoint.
 	RecordBriefOutcomesDoer goahttp.Doer
 
+	// RecordBriefSourceReads Doer is the HTTP client used to make requests to the
+	// record_brief_source_reads endpoint.
+	RecordBriefSourceReadsDoer goahttp.Doer
+
+	// AddressBriefCorrection Doer is the HTTP client used to make requests to the
+	// address_brief_correction endpoint.
+	AddressBriefCorrectionDoer goahttp.Doer
+
+	// SubmitBriefCorrection Doer is the HTTP client used to make requests to the
+	// submit_brief_correction endpoint.
+	SubmitBriefCorrectionDoer goahttp.Doer
+
+	// WithdrawBriefCorrection Doer is the HTTP client used to make requests to the
+	// withdraw_brief_correction endpoint.
+	WithdrawBriefCorrectionDoer goahttp.Doer
+
 	// BeginMigrationChange Doer is the HTTP client used to make requests to the
 	// begin_migration_change endpoint.
 	BeginMigrationChangeDoer goahttp.Doer
@@ -648,6 +664,10 @@ func NewClient(
 		BeginChangeDoer:                   doer,
 		GetBriefDoer:                      doer,
 		RecordBriefOutcomesDoer:           doer,
+		RecordBriefSourceReadsDoer:        doer,
+		AddressBriefCorrectionDoer:        doer,
+		SubmitBriefCorrectionDoer:         doer,
+		WithdrawBriefCorrectionDoer:       doer,
 		BeginMigrationChangeDoer:          doer,
 		SkipLegacyCleanupDoer:             doer,
 		StartLegacyCleanupDoer:            doer,
@@ -2191,10 +2211,15 @@ func (c *Client) RecoverBriefSubmission() goa.Endpoint {
 // highbay service read_submitted_brief server.
 func (c *Client) ReadSubmittedBrief() goa.Endpoint {
 	var (
+		encodeRequest  = EncodeReadSubmittedBriefRequest(c.encoder)
 		decodeResponse = DecodeReadSubmittedBriefResponse(c.decoder, c.RestoreResponseBody)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildReadSubmittedBriefRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
 		if err != nil {
 			return nil, err
 		}
@@ -2287,6 +2312,102 @@ func (c *Client) RecordBriefOutcomes() goa.Endpoint {
 		resp, err := c.RecordBriefOutcomesDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "record_brief_outcomes", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RecordBriefSourceReads returns an endpoint that makes HTTP requests to the
+// highbay service record_brief_source_reads server.
+func (c *Client) RecordBriefSourceReads() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeRecordBriefSourceReadsRequest(c.encoder)
+		decodeResponse = DecodeRecordBriefSourceReadsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRecordBriefSourceReadsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RecordBriefSourceReadsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "record_brief_source_reads", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// AddressBriefCorrection returns an endpoint that makes HTTP requests to the
+// highbay service address_brief_correction server.
+func (c *Client) AddressBriefCorrection() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeAddressBriefCorrectionRequest(c.encoder)
+		decodeResponse = DecodeAddressBriefCorrectionResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildAddressBriefCorrectionRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.AddressBriefCorrectionDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "address_brief_correction", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SubmitBriefCorrection returns an endpoint that makes HTTP requests to the
+// highbay service submit_brief_correction server.
+func (c *Client) SubmitBriefCorrection() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSubmitBriefCorrectionRequest(c.encoder)
+		decodeResponse = DecodeSubmitBriefCorrectionResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSubmitBriefCorrectionRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SubmitBriefCorrectionDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "submit_brief_correction", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// WithdrawBriefCorrection returns an endpoint that makes HTTP requests to the
+// highbay service withdraw_brief_correction server.
+func (c *Client) WithdrawBriefCorrection() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeWithdrawBriefCorrectionRequest(c.encoder)
+		decodeResponse = DecodeWithdrawBriefCorrectionResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildWithdrawBriefCorrectionRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.WithdrawBriefCorrectionDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "withdraw_brief_correction", err)
 		}
 		return decodeResponse(resp)
 	}

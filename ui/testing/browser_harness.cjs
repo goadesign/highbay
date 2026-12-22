@@ -2845,6 +2845,7 @@ async function runFirstBriefScenario(dt, input, facts) {
       }),
     });
     if (!reported.ok) throw new Error("The Architect could not record outcomes: " + reported.status);
+    const initialDirection = await reported.json();
     const outcomes = await until(tab, "document.querySelector('.ui-ledger')?.textContent.includes('Find parcels with a missing scan.')");
     if (outcomes.timed_out) throw new Error("The saved outcomes did not appear on the open Brief");
     const sourceAction = `Array.from(document.querySelectorAll('main button')).find((button) =>
@@ -2872,10 +2873,12 @@ async function runFirstBriefScenario(dt, input, facts) {
     if (evidence.timed_out) throw new Error("The source evidence could not be reopened on the project page");
     await evaluate(tab, `document.querySelector('#workspace-private-source-reads-close').click(), true`);
     await until(tab, `!document.querySelector('#workspace-private-source-reads[open]')`);
-    const correctOutcome = `document.querySelector('[aria-label^="Correct outcome 2: Find parcels with a missing scan."]')`;
+    const correctOutcome = `document.querySelector('[aria-label^="Request a change to outcome 2: Find parcels with a missing scan."]')`;
     if ((await until(tab, `Boolean(${correctOutcome})`)).timed_out) {
       throw new Error("The second outcome did not offer its correction action");
     }
+    await setViewport(tab, 320, 844, true);
+    await dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
     await evaluate(tab, `(${correctOutcome}).click(), true`);
     const correction = `(${correctOutcome})?.closest('li')?.querySelector('.row-request')`;
     const noteOpened = await until(tab, `Boolean((${correction})?.querySelector('textarea'))`);
@@ -2888,54 +2891,257 @@ async function runFirstBriefScenario(dt, input, facts) {
       return true;
     })()`);
     const sendCorrection = `(${correction})?.querySelector('button[type="submit"]:enabled')`;
-    if ((await until(tab, `Boolean(${sendCorrection})`)).timed_out) throw new Error("The second outcome's correction could not be sent");
+    if ((await until(tab, `Boolean(${sendCorrection})`)).timed_out) throw new Error("The second outcome's correction could not be saved");
+    const beforeCorrection = tab.requests.length;
     const outgoing = dt.waitForEvent((event) => event.sessionId === tab.sessionId &&
       event.method === "Network.requestWillBeSent" && event.params.request.method === "POST" &&
-      event.params.request.url === input.origin + "/team/messages", "sending the long Discover correction");
-    await evaluate(tab, `(${sendCorrection}).click(), true`);
+      event.params.request.url === input.origin + "/changes/briefs/" + encodeURIComponent(id) + "/corrections",
+      "saving the long Discover correction");
+    await evaluate(tab, `(${sendCorrection}).focus(), true`);
+    const enterCorrection = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+    if (!await evaluate(tab, `document.activeElement === (${sendCorrection})`)) {
+      throw new Error("Could not focus Save correction before submitting with Enter");
+    }
+    await dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...enterCorrection, text: "\r", unmodifiedText: "\r" }, tab.sessionId);
+    await dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...enterCorrection }, tab.sessionId);
     const requestId = (await outgoing).params.requestId;
     const { postData } = await dt.send("Network.getRequestPostData", { requestId }, tab.sessionId);
-    const { text, context } = JSON.parse(postData);
-    const reference = `Discover v1, outcome 2 (${id})`;
-    if (text !== correctionWords || context.type !== "design_note" ||
-      context.value.reference !== reference || context.value.quotation !== correctedOutcome) {
-      throw new Error("The Discover request did not keep the complete note and exact outcome separate");
+    const correctionInput = JSON.parse(postData);
+    if (correctionInput.text !== correctionWords || correctionInput.outcomes_revision !== initialDirection.revision ||
+      correctionInput.subject?.target?.type !== "outcome" || correctionInput.subject.target.value.number !== 2 ||
+      !correctionInput.idempotency_key) {
+      throw new Error("Discover did not save the complete words against the exact viewed outcome revision");
     }
-    const sent = await until(tab, `document.querySelector('#highbay-workspace-status')?.textContent === "Correction sent to the Architect."`);
-    if (sent.timed_out) throw new Error("The browser did not confirm sending the correction");
+    const outcomeRow = `Array.from(document.querySelectorAll('main .ui-ledger-row')).find(row =>
+      row.querySelector('.ui-ledger-index')?.textContent === '2' &&
+      row.querySelector('.ui-ledger-body')?.textContent.includes('Find parcels with a missing scan.'))`;
+    const receipt = `(${outcomeRow})?.querySelector('.brief-correction-receipt')`;
+    const wordingButton = `(${receipt})?.querySelector('button[aria-haspopup="dialog"]')`;
+    const requestedPreview = `(${receipt})?.querySelector('[data-brief-correction-preview]')`;
+    const compactReceipt = `(${receipt})?.textContent.includes("Outcome 2 correction") &&
+      (${receipt})?.textContent.includes("Waiting for the Architect") &&
+      (${requestedPreview})?.textContent === "Include only missed arrival scans. …" &&
+      (${outcomeRow})?.querySelector('.ui-ledger-body')?.textContent.includes("Find parcels with a missing scan. …") &&
+      (${outcomeRow})?.querySelector('.ui-ledger-body')?.textContent.split("Find parcels with a missing scan.").length === 2 &&
+      !(${receipt})?.querySelector('[data-brief-correction-words]') && Boolean(${wordingButton})`;
+    const visibleReceipt = `(() => {
+      const receipt = ${receipt};
+      if (!receipt) return false;
+      const status = document.getElementById(receipt.getAttribute('aria-describedby'));
+      const elements = [receipt.querySelector('strong'), status, ${requestedPreview}, ...receipt.querySelectorAll('button')];
+      return elements.every(element => {
+        const bounds = element?.getBoundingClientRect();
+        if (!bounds || bounds.top < 0 || bounds.bottom > innerHeight) return false;
+        return element.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2));
+      });
+    })()`;
+    const saved = await until(tab, `${compactReceipt} && document.activeElement === (${receipt}) && ${visibleReceipt}`);
+    if (saved.timed_out) {
+      if (input.capture_directory) {
+        await captureScreenshot(tab, path.join(input.capture_directory, "brief-correction-landing-failure.png"));
+      }
+      const landing = await evaluate(tab, `({
+        focused: document.activeElement?.getAttribute('id') || document.activeElement?.tagName,
+        bounds: (${receipt})?.getBoundingClientRect().toJSON(),
+        visible: ${visibleReceipt},
+      })`);
+      throw new Error("Saving a long correction did not land on the visible outcome, status and actions: " + JSON.stringify(landing));
+    }
+    if (input.capture_directory) {
+      await captureScreenshot(tab, path.join(input.capture_directory, "brief-correction-landing-small-phone-light.png"));
+    }
     const { body } = await dt.send("Network.getResponseBody", { requestId }, tab.sessionId);
     const received = JSON.parse(body);
-    const exactContext = reference + "\n" + correctedOutcome;
-    if (!received.text.includes(correctionWords + "\n\nDesign reference:\n\n> Discover v1") ||
-      !received.text.includes("\\`&#64;all\\` &amp; &#64;Skeptic") || [...received.text].length > 16000) {
-      throw new Error("The Architect's message lost the note or its exact Discover outcome during channel formatting");
+    if (received.text !== correctionWords || received.original !== correctedOutcome ||
+      received.outcomes_revision !== initialDirection.revision + 1 || received.disposition?.type !== "pending") {
+      throw new Error("The saved correction did not preserve the exact person input and original outcome");
     }
-    if (received.mentions.length !== 1 || received.mentions[0].role !== "guide" || received.text.includes("@all")) {
-      throw new Error("The saved Discover words routed the correction to another role");
+    if (tab.requests.slice(beforeCorrection).some((request) => request.method === "POST" && request.url === input.origin + "/team/messages")) {
+      throw new Error("Saving in Discover also posted a Project channel message");
     }
-    const posted = await until(tab, `Array.from(document.querySelectorAll('.workspace-messages .channel-body')).some(body =>
-      body.textContent.includes('Include only missed arrival scans.') &&
-      body.querySelector('.message-markdown-quote')?.innerText === ${JSON.stringify(exactContext)})`);
-    if (posted.timed_out) throw new Error("The Project channel did not show the correction and its subject");
-    const copiedContext = await evaluate(tab, `(() => {
-      const quote = Array.from(document.querySelectorAll('.workspace-messages .message-markdown-quote'))
-        .find(node => node.innerText === ${JSON.stringify(exactContext)});
-      const range = document.createRange();
-      range.selectNodeContents(quote);
-      const selection = window.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      const words = selection.toString();
-      selection.removeAllRanges();
-      quote.scrollIntoView({ block: 'start' });
-      return words;
+    await evaluate(tab, `(${wordingButton}).focus(), (${wordingButton}).click(), true`);
+    const wordingDialog = `document.querySelector('dialog[open]')`;
+    if ((await until(tab, `(${wordingDialog})?.querySelector('.brief-correction-words strong')?.textContent === "Requested correction" &&
+      (${wordingDialog})?.querySelector('[data-brief-correction-words]')?.textContent === ${JSON.stringify(correctionWords)} &&
+      (${wordingDialog})?.textContent.includes(${JSON.stringify(correctedOutcome)})`)).timed_out) {
+      throw new Error("Reading the full correction did not show the exact original and requested wording");
+    }
+    await captureBriefScreens(tab, input.capture_directory, "brief-correction-full-wording");
+    await evaluate(tab, `(${wordingDialog}).querySelector('[aria-label="Close Outcome 2 correction"]').click(), true`);
+    if ((await until(tab, `!(${wordingDialog}) && document.activeElement === (${wordingButton})`)).timed_out) {
+      throw new Error("Closing the full wording did not return focus to its action");
+    }
+    await setViewport(tab, 320, 844, true);
+    await reload(tab);
+    const requestOptionsBelowWordings = `(() => {
+      const requests = [...document.querySelectorAll('main .ui-ledger-row > button[aria-label^="Request a change to "]')];
+      return requests.length === 2 && requests.every(button => button.getBoundingClientRect().top >=
+        button.parentElement.querySelector('.ui-ledger-body').getBoundingClientRect().bottom);
+    })()`;
+    if ((await until(tab, `${compactReceipt} && !(${correctOutcome}) &&
+      ${visibleReceipt} && ${requestOptionsBelowWordings}`)).timed_out) {
+      if (input.capture_directory) {
+        await captureScreenshot(tab, path.join(input.capture_directory, "brief-correction-reload-failure.png"));
+      }
+      throw new Error("Discover did not reopen the correction and its actions above the long original on the phone");
+    }
+    if (input.capture_directory) {
+      await captureScreenshot(tab, path.join(input.capture_directory, "brief-correction-reloaded-small-phone.png"));
+    }
+    await captureBriefScreens(tab, input.capture_directory, "brief-correction-saved", async () => {
+      await evaluate(tab, `(${receipt})?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }), true`);
+    });
+    await setViewport(tab, 1440, 900);
+    const correctScope = `document.querySelector('main button[aria-label="Request a change to system scope"]')`;
+    const scopeEditor = `(${correctScope})?.closest('li')?.querySelector('.row-request')`;
+    const scopeField = `(${scopeEditor})?.querySelector('textarea')`;
+    const scopeDraft = "Include scans that come from international carriers.";
+    await evaluate(tab, `(${correctScope}).click(), true`);
+    // Chrome may report the active textarea even when :focus does not match in
+    // the test window. Require that exact field, then type without refocusing it.
+    if ((await until(tab, `(() => {
+      const field = ${scopeField};
+      return field instanceof HTMLTextAreaElement && document.activeElement === field;
+    })()`)).timed_out) {
+      const focus = await evaluate(tab, `({
+        editorPresent: Boolean(${scopeField}),
+        activeTag: document.activeElement?.tagName,
+        activeRole: document.activeElement?.getAttribute('role'),
+      })`);
+      throw new Error("Request a change did not focus the system scope editor: " + JSON.stringify(focus));
+    }
+    await dt.send("Input.insertText", { text: scopeDraft }, tab.sessionId);
+    if (!await evaluate(tab, `(${scopeField})?.value === ${JSON.stringify(scopeDraft)}`)) {
+      throw new Error("Typing after Request a change did not reach the system scope editor");
+    }
+    const replace = `Array.from((${receipt})?.querySelectorAll('button') ?? []).find(button => button.textContent.trim() === 'Replace correction')`;
+    const replacedReceiptID = await evaluate(tab, `(${receipt}).id`);
+    await evaluate(tab, `(${replace}).click(), true`);
+    const replacementEditor = `(${outcomeRow})?.querySelector('.row-request')`;
+    if ((await until(tab, `(${replacementEditor})?.querySelector('textarea')?.value === ${JSON.stringify(correctionWords)} &&
+      (${replacementEditor})?.querySelector('button[type="submit"]')?.textContent.trim() === 'Save replacement'`)).timed_out) {
+      throw new Error("Replace correction did not reopen the accepted words on the outcome");
+    }
+    await evaluate(tab, `Array.from((${replacementEditor}).querySelectorAll('button')).find(button => button.textContent.trim() === 'Cancel').click(), true`);
+    await evaluate(tab, `(${correctScope}).click(), true`);
+    if ((await until(tab, `(${scopeField})?.value === ${JSON.stringify(scopeDraft)}`)).timed_out) {
+      throw new Error("Replacing an outcome removed the unsent scope words");
+    }
+    await evaluate(tab, `Array.from((${scopeEditor}).querySelectorAll('button')).find(button => button.textContent.trim() === 'Cancel').click(), true`);
+
+    await evaluate(tab, `(${replace}).click(), true`);
+    const replacementWords = "Include only the last confirmed carrier scan.";
+    await evaluate(tab, `(() => {
+      const field = (${replacementEditor}).querySelector('textarea');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, ${JSON.stringify(replacementWords)});
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      const fetch = window.fetch;
+      window.fetch = (input, options) => {
+        if (typeof input !== "string" || !input.endsWith("/corrections") || options?.method !== "POST") {
+          return fetch(input, options);
+        }
+        window.fetch = fetch;
+        return new Promise(resolve => { window.__releaseCorrection = () => resolve(fetch(input, options)); });
+      };
+      return true;
     })()`);
-    if (copiedContext !== exactContext) throw new Error("Selecting the saved context changed its wording");
-    await captureBriefScreens(tab, input.capture_directory, "brief-correction-sent");
+    await evaluate(tab, `(${replacementEditor}).querySelector('button[type="submit"]').focus(), true`);
+    await dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...enterCorrection, text: "\r", unmodifiedText: "\r" }, tab.sessionId);
+    await dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...enterCorrection }, tab.sessionId);
+    if ((await until(tab, 'typeof window.__releaseCorrection === "function"')).timed_out) {
+      throw new Error("The replacement did not start saving");
+    }
+    const readingAnchor = `document.querySelector(".workspace-where a")`;
+    await evaluate(tab, `(${readingAnchor}).focus(), window.__releaseCorrection(), true`);
+    if ((await until(tab, `(${receipt})?.id && (${receipt}).id !== ${JSON.stringify(replacedReceiptID)} &&
+      document.activeElement === (${readingAnchor})`)).timed_out) {
+      throw new Error("Saving the replacement did not preserve the reader's focus on the project link");
+    }
+
+    const briefURL = input.origin + "/changes/briefs/" + encodeURIComponent(id);
+    const architectHeaders = { Authorization: "Bearer " + input.brief_guide, "Content-Type": "application/json" };
+    const opened = await fetch(briefURL + "/open", { method: "POST", headers: architectHeaders });
+    if (!opened.ok) throw new Error("The Architect could not reopen the direction: " + opened.status);
+    const currentBrief = await opened.json();
+    const clarification = await fetch(briefURL + "/correction-response", {
+      method: "PUT",
+      headers: architectHeaders,
+      body: JSON.stringify({
+        previous_revision: currentBrief.outcomes.revision,
+        response: { type: "needs_clarification", value: { reason: "Which scan should warehouse staff see?" } },
+      }),
+    });
+    if (!clarification.ok) throw new Error("The Architect could not request clarification: " + clarification.status);
+    const { revision: clarificationRevision } = await clarification.json();
+    const clarificationReceipt = `Array.from(document.querySelectorAll('section[aria-label="Corrections to this request"] .brief-correction-receipt'))
+      .find(receipt => receipt.textContent.includes('Needs clarification'))`;
+    const retarget = `Array.from((${clarificationReceipt})?.querySelectorAll('button') ?? [])
+      .find(button => button.textContent.trim() === 'Replace correction')`;
+    if ((await until(tab, `Boolean(${retarget})`)).timed_out) {
+      throw new Error("The clarification did not offer a replacement in Corrections");
+    }
+    await evaluate(tab, `(${sourceAction}).click(), true`);
+    const privateSources = `document.querySelector('#workspace-private-source-reads[open]')`;
+    if ((await until(tab, `Boolean(${privateSources})`)).timed_out) {
+      throw new Error("Discover did not open the private observations");
+    }
+    const lateSource = await fetch(briefURL + "/source-reads", {
+      method: "POST",
+      headers: architectHeaders,
+      body: JSON.stringify({ source_reads: [{
+        label: "Carrier timestamps", locator: "/evidence/carrier-timestamps.md",
+        observed: "The carrier reports scans in local time.",
+      }] }),
+    });
+    if (!lateSource.ok || (await lateSource.json()).added !== 1) {
+      throw new Error("The Architect could not add a private source while waiting for clarification: " + lateSource.status);
+    }
+    if ((await until(tab, `(${privateSources})?.textContent.includes('/evidence/carrier-timestamps.md')`)).timed_out) {
+      throw new Error("Discover did not show the new private observation");
+    }
+    await evaluate(tab, `document.querySelector('#workspace-private-source-reads-close').click(), true`);
+    const clarificationReceiptID = await evaluate(tab, `(${clarificationReceipt}).id`);
+    const correctionID = clarificationReceiptID.replace("highbay-brief-correction-", "");
+    await evaluate(tab, `(${retarget}).click(), true`);
+    const useScope = `document.querySelector('main button[aria-label="Use scope for the replacement correction"]')`;
+    const useOutcome = `document.querySelector('main button[aria-label^="Use outcome 1: See which parcels should arrive today."]')`;
+    if ((await until(tab, `(${useScope})?.textContent.trim() === 'Use scope' &&
+      (${useOutcome})?.textContent.trim() === 'Use outcome'`)).timed_out) {
+      throw new Error("The replacement choices did not include their visible words in their accessible names");
+    }
+    await captureBriefScreens(tab, input.capture_directory, "brief-replacement-target");
+    await evaluate(tab, `(${useOutcome}).click(), true`);
+    const newTargetRow = `Array.from(document.querySelectorAll('main .ui-ledger-row')).find(row =>
+      row.querySelector('.ui-ledger-index')?.textContent === '1' &&
+      row.querySelector('.ui-ledger-body')?.textContent.includes('See which parcels should arrive today.'))`;
+    const newTargetEditor = `(${newTargetRow})?.querySelector('.row-request')`;
+    const saveRetarget = `(${newTargetEditor})?.querySelector('button[type="submit"]:enabled')`;
+    if ((await until(tab, `(${newTargetEditor})?.querySelector('textarea')?.value === ${JSON.stringify(replacementWords)} &&
+      (${saveRetarget})?.textContent.trim() === 'Save replacement'`)).timed_out) {
+      throw new Error("Choosing outcome 1 did not keep the earlier correction words in its editor");
+    }
+    const retargeted = dt.waitForEvent((event) => event.sessionId === tab.sessionId &&
+      event.method === "Network.requestWillBeSent" && event.params.request.method === "POST" &&
+      event.params.request.url === briefURL + "/corrections", "saving the replacement on outcome 1");
+    await evaluate(tab, `(${saveRetarget}).click(), true`);
+    const retargetedRequestID = (await retargeted).params.requestId;
+    const { postData: retargetedData } = await dt.send("Network.getRequestPostData",
+      { requestId: retargetedRequestID }, tab.sessionId);
+    const retargetedInput = JSON.parse(retargetedData);
+    if (retargetedInput.replaces !== correctionID || retargetedInput.outcomes_revision !== clarificationRevision ||
+      retargetedInput.text !== replacementWords || retargetedInput.subject?.target?.type !== "outcome" ||
+      retargetedInput.subject.target.value.number !== 1) {
+      throw new Error("The replacement did not use the selected outcome and the saved clarification revision");
+    }
+    if ((await until(tab, `(${newTargetRow})?.querySelector('.brief-correction-receipt')?.textContent.includes('Waiting for the Architect') &&
+      document.getElementById(${JSON.stringify(clarificationReceiptID)})?.textContent.includes('Replaced by a later correction')`)).timed_out) {
+      throw new Error("Discover did not show the saved replacement on outcome 1 and keep the earlier receipt");
+    }
 
     // Long quoted parents must ellipsize inside .channel-body without pushing
     // the reply prose into horizontal overflow at mid-width viewports (756px).
     await setViewport(tab, 756, 820, false);
+    await openChannelFromAgents();
     const longParentText = "Long parent context describing parcel arrival scan rules and warehouse transfer checkpoints in detail. ".repeat(3).trim();
     await evaluate(tab, `(() => {
       const field = document.querySelector('.workspace-channel textarea');
@@ -4154,7 +4360,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
   const manualSendShown = await evaluate(tab,
-    `Array.from(document.querySelectorAll('main button')).some((b) => b.textContent.trim() === 'Send to Architect')`);
+    `Array.from(document.querySelectorAll('main button')).some(button =>
+      ['Send to Architect', 'Retry request delivery', 'Retry test result notice'].includes(button.textContent.trim()))`);
   const autoSentNoManual = !autoSent.timed_out && !manualSendShown;
   if (await evaluate(tab, `document.querySelector('main')?.textContent.includes(${JSON.stringify(baselinePurpose)})`)) {
     throw new Error("The saved request still explained the test check after it passed");

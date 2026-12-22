@@ -181,13 +181,15 @@ func init() {
 	assert.Contains(t, out.Text, source)
 	assert.NoFileExists(t, filepath.Join(repo, importguard.InventoryPath))
 	assert.Len(t, daemon.recorded(), 3)
+	// The start told the Architect while the design ran, seconds before that
+	// check failed; neither the failure nor the restarts told it again.
 	teamCalls := team.Service.(*teamServiceFixture)
-	assert.NotContains(t, teamCalls.calls, "wake:"+brief.ChangeID)
+	assert.Equal(t, 1, slicesCount(teamCalls.calls, "wake:"+brief.ChangeID))
 	request.Strategy = new(genhighbay.RepositoryStrategy("leave_as_is"))
 	_, err = cp.StartSavedRepositoryBrief(user, request)
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
-	assert.Equal(t, 1, slicesCount(teamCalls.calls, "wake:"+brief.ChangeID))
+	assert.Equal(t, 2, slicesCount(teamCalls.calls, "wake:"+brief.ChangeID), "the newly chosen scope sends its own first notice")
 	approved, err := cp.approvedServiceImports(user, repo, "", string(commit))
 	require.NoError(t, err, "review evidence carries into Build without a committed inventory")
 	require.Len(t, approved, 1)
