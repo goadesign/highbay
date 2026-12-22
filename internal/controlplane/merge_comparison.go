@@ -194,3 +194,9 @@ func prepareMergeCommits(
 	}
 	return tip, nil
 }
+
+// files lets Validate read the two prepared versions through the shared file
+// reader. Its patch inputs stay inside the private object store.
+func (c mergeComparison) files() committedFileComparison {
+	return committedFileComparison{repo: c.repo, scratch: c.repo, before: c.base, after: c.tree}
+}

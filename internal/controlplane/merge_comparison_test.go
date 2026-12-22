@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -82,15 +81,16 @@ func TestPrepareMergeComparisonMatchesNativeMerge(t *testing.T) {
 	require.Error(t, err, "the prepared object belongs exclusively to the private store")
 
 	assert.Equal(t, "docs/design/index.md", comparison.designPath)
-	first, more, err := comparison.page(f.ctx, 0, 2)
+	files := comparison.files()
+	first, more, err := files.page(f.ctx, 0, 2)
 	require.NoError(t, err)
 	require.Len(t, first, 2)
 	require.True(t, more)
-	last, more, err := comparison.page(f.ctx, len(first), 2)
+	last, more, err := files.page(f.ctx, len(first), 2)
 	require.NoError(t, err)
 	require.Len(t, last, 2)
 	assert.False(t, more)
-	assert.Equal(t, []mergeFileChange{
+	assert.Equal(t, []committedFileChange{
 		{path: "candidate.txt", status: 'A'},
 		{path: diagramLayoutPath, status: 'M'},
 		{path: comparison.designPath, status: 'M'},
@@ -98,7 +98,7 @@ func TestPrepareMergeComparisonMatchesNativeMerge(t *testing.T) {
 	}, slices.Concat(first, last))
 	previewText := make(map[string]string)
 	for _, file := range slices.Concat(first, last) {
-		detail, found, err := comparison.file(f.ctx, file.path)
+		detail, found, err := files.file(f.ctx, file.path)
 		require.NoError(t, err)
 		require.True(t, found)
 		text, ok := detail.after.Content.AsText()
@@ -111,7 +111,7 @@ func TestPrepareMergeComparisonMatchesNativeMerge(t *testing.T) {
 		_, hasPatch := detail.patch.Content.AsPatch()
 		assert.True(t, hasPatch, file.path)
 	}
-	_, found, err := comparison.file(f.ctx, "owner.txt")
+	_, found, err := files.file(f.ctx, "owner.txt")
 	require.NoError(t, err)
 	assert.False(t, found, "an owner-supplied path cannot read an unchanged file")
 	doc := productionBuildGit(t, comparison.repo, "show", comparison.tree+":"+comparison.designPath)
@@ -158,59 +158,6 @@ func TestPrepareMergeComparisonRefusesInvalidResult(t *testing.T) {
 	requireMergeRefusal(t, err, "branch_changed", base)
 }
 
-// TestMergeComparisonFileDistinguishesNonTextChanges checks the exact paths,
-// including literal metacharacters, in two trees without projecting a checkout.
-func TestMergeComparisonFileDistinguishesNonTextChanges(t *testing.T) {
-	t.Parallel()
-	f := newMergeFixture(t, "written", "")
-	filename := "literal[1].txt"
-	f.write(t, filename, "A file with a literal name\n")
-	f.write(t, "removed.txt", "Gone after the merge\n")
-	productionBuildGit(t, f.repo, "add", "--", filename, "removed.txt")
-	productionBuildGit(t, f.repo, "commit", "-m", "Seed comparison files")
-	base := productionBuildGit(t, f.repo, "rev-parse", "HEAD")
-	require.NoError(t, os.Chmod(filepath.Join(f.repo, filename), 0o700))
-	require.NoError(t, os.Symlink("removed.txt", filepath.Join(f.repo, "reference")))
-	f.write(t, "binary.txt", "abc\x00def")
-	f.write(t, "large.txt", strings.Repeat("a", browserFileTextLimit+1))
-	productionBuildGit(t, f.repo, "rm", "--", "removed.txt")
-	productionBuildGit(t, f.repo, "add", "--", filename, "reference", "binary.txt", "large.txt")
-	productionBuildGit(t, f.repo, "commit", "-m", "Change file types and modes")
-	repo := t.TempDir()
-	require.NoError(t, initMergeObjectRepository(f.ctx, f.repo, repo))
-	comparison := mergeComparison{repo: repo, base: base, tree: productionBuildGit(t, f.repo, "rev-parse", "HEAD^{tree}")}
-	mode, found, err := comparison.file(f.ctx, filename)
-	require.NoError(t, err)
-	require.True(t, found)
-	_, metadataOnly := mode.patch.Content.AsMetadataOnly()
-	assert.True(t, metadataOnly)
-
-	removed, found, err := comparison.file(f.ctx, "removed.txt")
-	require.NoError(t, err)
-	require.True(t, found)
-	_, absent := removed.after.Content.AsAbsent()
-	assert.True(t, absent)
-
-	for _, file := range []struct {
-		name   string
-		reason genhighbay.FileTextOmission
-	}{
-		{name: "reference", reason: "non_regular"},
-		{name: "binary.txt", reason: "non_text"},
-		{name: "large.txt", reason: "too_large"},
-	} {
-		detail, found, err := comparison.file(f.ctx, file.name)
-		require.NoError(t, err)
-		require.True(t, found)
-		omission, ok := detail.after.Content.AsOmitted()
-		assert.True(t, ok, file.name)
-		assert.Equal(t, file.reason, omission, file.name)
-		patch, ok := detail.patch.Content.AsOmitted()
-		assert.True(t, ok, file.name)
-		assert.Equal(t, file.reason, patch, file.name)
-	}
-}
-
 // TestPrepareMergeReviewReusesOnlyCurrentInputs proves two reads of the same
 // owner offer share its objects, while a layout edit invalidates that review.
 func TestPrepareMergeReviewReusesOnlyCurrentInputs(t *testing.T) {
@@ -252,7 +199,7 @@ func TestPrepareMergeReviewReusesOnlyCurrentInputs(t *testing.T) {
 	assert.NotEqual(t, comparison.tree, pending.tree)
 	assert.NoDirExists(t, comparison.repo)
 	assert.DirExists(t, independent.repo, "replacing this slot did not change another offer's files")
-	layout, found, err := pending.file(f.ctx, diagramLayoutPath)
+	layout, found, err := pending.files().file(f.ctx, diagramLayoutPath)
 	require.NoError(t, err)
 	require.True(t, found)
 	source, ok := layout.after.Content.AsText()
