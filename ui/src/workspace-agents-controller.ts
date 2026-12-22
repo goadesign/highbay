@@ -8,16 +8,17 @@ import {
   teamMessageRefKey, teamMessageRefMatches,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "./domain/conversation";
-import { modelForSave, type AgentChoices, type AgentRestartFailure, type ModelAction, type ModelActionFailure } from "./domain/launch-choices";
+import type { AgentChoices, AgentRestartFailure, ModelAction, ModelActionFailure } from "./domain/launch-choices";
 import type { WorkspaceAddress } from "./domain/journey";
 import { hasProposalQuestions } from "./domain/proposal-feedback";
 import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
+import { createModelActions } from "./features/agents/model-actions";
 import {
   isConfigurableAgentRole, roleOwesRestart, serverRoleAttentionByHandle,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "./domain/roles";
 import type {
-  ListTeamAgentOptionsResponseBody, Operations, PersonQuestionRequest, RoleAgentChoice,
+  ListTeamAgentOptionsResponseBody, ListTeamInstalledAgentsResponseBody, Operations, PersonQuestionRequest, RoleAgentChoice,
   TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot,
   WorkspaceActivity, WorkspaceAttention,
 } from "./types";
@@ -105,6 +106,12 @@ export function createAgentsController(host: AgentsControllerHost) {
     // session, so Project channel keeps their service posts visible after
     // the question settles.
     personQuestionMessageKeys: new Set<string>(),
+    installedChoices: null as ListTeamInstalledAgentsResponseBody | null,
+    checkingInstalledChoices: false,
+    installedChoicesError: null as string | null,
+    get waitingForInstalledChoices(): boolean {
+      return this.checkingInstalledChoices || (this.installedChoices === null && this.installedChoicesError === null);
+    },
     optionsChecked: false,
     options: null as ListTeamAgentOptionsResponseBody | null,
     refreshingOptions: false,
@@ -474,13 +481,14 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   // The floating summary opens the same Activity tab as the Agents control.
   function openActivity(trigger?: HTMLElement) {
+    const previousFocus = trigger?.ownerDocument.activeElement ?? null;
     state.terminal = null;
     state.terminalExpanded = false;
     reveal("activity", trigger);
     if (trigger === undefined) return;
     saveStoredValue(activityPreferenceKey, "open");
     window.requestAnimationFrame(() => {
-      if (state.open && state.tab === "activity") {
+      if (state.open && state.tab === "activity" && stillOwnsFocus(previousFocus)) {
         document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
       }
     });
@@ -525,7 +533,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   function openModels(opener: HTMLButtonElement) {
     state.modelsOpener = opener;
     host.render();
-    if (!state.optionsChecked) void refreshOptions();
+    loadPickerOptions();
   }
 
   function closeModels() {
@@ -570,9 +578,10 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function close(opener = state.opener) {
+    const previousFocus = document.activeElement;
     collapse();
     window.requestAnimationFrame(() => {
-      if (state.open) return;
+      if (state.open || !stillOwnsFocus(previousFocus)) return;
       const renderedOpener = opener?.isConnected ? opener
         : opener?.id === "highbay-activity-toggle" ? document.getElementById(opener.id) : null;
       (renderedOpener ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: true });
@@ -642,19 +651,6 @@ export function createAgentsController(host: AgentsControllerHost) {
       state.channelReadError = chat.message;
     }
     return true;
-  }
-
-  async function refreshOptions() {
-    if (state.refreshingOptions || !host.isSessionActive()) return;
-    state.optionsChecked = true;
-    state.refreshingOptions = true;
-    state.optionsError = null;
-    host.render();
-    const result = await host.request("list_team_agent_options", {});
-    state.refreshingOptions = false;
-    if (result.ok) state.options = result.result;
-    else state.optionsError = result.message;
-    host.render();
   }
 
   function setChannelWords(words: string, recipient?: ChannelRecipientTarget) {
@@ -841,65 +837,8 @@ export function createAgentsController(host: AgentsControllerHost) {
     void host.refresh();
   }
 
-  async function applyAgentChange<K extends "start_team_role" | "set_team_agent_choice" | "set_parallel_builder_limit">(
-    operation: K,
-    payload: Operations[K]["request"],
-    target: ModelAction,
-  ) {
-    if (state.pendingModelAction !== null || !host.canAct()) return false;
-    state.pendingModelAction = target;
-    state.modelActionFailure = null;
-    if (target.kind === "start" && state.restartFailure?.role === target.role &&
-      state.restartFailure.serviceKey === target.serviceKey) {
-      state.restartFailure = null;
-    }
-    host.render();
-    const result = await host.request(operation, payload);
-    if (result.ok || result.status === 409) await host.refresh();
-    if (!result.ok) state.modelActionFailure = { target, message: result.message };
-    state.pendingModelAction = null;
-    host.render();
-    return result.ok;
-  }
-
-  function setModelDraftChoice(role: ConfigurableAgentRole, choice: RoleAgentChoice) {
-    state.modelDraft = { ...state.modelDraft, [role]: choice };
-    if (state.restartFailure?.source === "models" && state.restartFailure.role === role) state.restartFailure = null;
-    host.render();
-  }
-
-  async function saveModelChoice(role: ConfigurableAgentRole, choice: RoleAgentChoice) {
-    const saved = await applyAgentChange("set_team_agent_choice", { role, choice: modelForSave(choice) }, { kind: "model", role });
-    if (saved && state.options?.suggested_choices[role]?.program !== choice.program) {
-      await refreshOptions();
-    }
-    if (saved && state.modelDraft[role] === choice) {
-      delete state.modelDraft[role];
-      host.render();
-    }
-    return saved;
-  }
-
-  function saveModelPermissions(role: ConfigurableAgentRole, choice: RoleAgentChoice, unattended: boolean) {
-    const { client, program } = choice;
-    return applyAgentChange("set_team_agent_choice", { role, choice: { client, program }, unattended }, { kind: "permissions", role });
-  }
-
-  async function startModelRole(
-    role: ConfigurableAgentRole, serviceKey?: string, choice?: RoleAgentChoice, deliveryMessageKey?: string,
-  ) {
-    if (choice !== undefined && !await saveModelChoice(role, choice)) return;
-    const started = await applyAgentChange("start_team_role", { role, service_key: serviceKey },
-      { kind: "start", role, serviceKey, deliveryMessageKey });
-    if (started && choice !== undefined && state.modelDraft[role] === choice) {
-      delete state.modelDraft[role];
-      host.render();
-    }
-  }
-
-  function setParallelBuilderLimit(limit: number) {
-    void applyAgentChange("set_parallel_builder_limit", { limit }, { kind: "builder-limit" });
-  }
+  const modelActions = createModelActions(state, host);
+  const { loadPickerOptions, saveModelChoice } = modelActions;
 
   const activityDrafts = createActivityDraftActions(state, {
     ...host,
@@ -955,7 +894,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     selectTab,
     askArchitect,
     refreshConversationIfNeeded,
-    refreshOptions,
     setChannelWords,
     setChannelFiles,
     setChannelReply,
@@ -972,12 +910,15 @@ export function createAgentsController(host: AgentsControllerHost) {
     consumeTerminalAutoFocus,
     createTerminalTicket,
     restartTerminal,
-    setModelDraftChoice,
-    saveModelChoice,
-    saveModelPermissions,
-    startModelRole,
-    setParallelBuilderLimit,
+    ...modelActions,
   };
 }
 
 export type AgentsController = ReturnType<typeof createAgentsController>;
+
+// stillOwnsFocus lets a pending move proceed when the old control kept or released focus.
+function stillOwnsFocus(previous: Element | null): boolean {
+  const current = document.activeElement;
+  return current === previous || (current === document.body && previous !== null &&
+    (!previous.isConnected || previous.closest("[hidden], [inert]") !== null));
+}

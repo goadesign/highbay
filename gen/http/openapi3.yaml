@@ -26216,6 +26216,66 @@ paths:
                                 name: forbidden
                                 temporary: false
                                 timeout: false
+    /team/installed-agents:
+        get:
+            tags:
+                - highbay
+            summary: list_team_installed_agents highbay
+            description: List the owner's installed coding agents and role choices before a design or build starts. Highbay resolves executable paths without running the clients. Launch still checks the selected executable and required switches.
+            operationId: highbay#list_team_installed_agents
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListTeamInstalledAgentsResponseBody'
+                            example:
+                                agents:
+                                    - client: cursor
+                                      program: Laboriosam rerum ipsam ea labore sunt.
+                                      title: Eaque facilis est quos ea dolorum.
+                                    - client: cursor
+                                      program: Laboriosam rerum ipsam ea labore sunt.
+                                      title: Eaque facilis est quos ea dolorum.
+                                    - client: cursor
+                                      program: Laboriosam rerum ipsam ea labore sunt.
+                                      title: Eaque facilis est quos ea dolorum.
+                                build_roles:
+                                    - builder
+                                suggested_choices:
+                                    skeptic:
+                                        client: antigravity
+                                        model: Et voluptates occaecati consequatur eos.
+                                        program: f
+                                        thinking: Sapiente vero ut impedit.
+                                        yolo: true
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'team_unavailable: Highbay could not read the installed coding-agent executables.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: team_unavailable
+                                temporary: false
+                                timeout: false
     /team/messages:
         post:
             tags:
@@ -45382,6 +45442,36 @@ components:
             type: object
             description: The bound folder is a clean new workspace. The Architect initializes the project in place; the owner has no setup step to finish first.
             example: {}
+        InstalledAgentExecutable:
+            type: object
+            properties:
+                client:
+                    type: string
+                    description: Coding-agent client family.
+                    example: cursor
+                    enum:
+                        - claude
+                        - codex
+                        - antigravity
+                        - cursor
+                        - opencode
+                program:
+                    type: string
+                    description: Resolved installed executable.
+                    example: Laboriosam rerum ipsam ea labore sunt.
+                title:
+                    type: string
+                    description: Human-readable client name.
+                    example: Eaque facilis est quos ea dolorum.
+            description: A coding-agent executable available on the project server's PATH. Presence alone does not establish model access, sign-in, or supported launch switches.
+            example:
+                client: cursor
+                program: Laboriosam rerum ipsam ea labore sunt.
+                title: Eaque facilis est quos ea dolorum.
+            required:
+                - client
+                - program
+                - title
         InstalledAgentModel:
             type: object
             properties:
@@ -46036,6 +46126,73 @@ components:
                         thinking: Sapiente vero ut impedit.
                         yolo: true
                     test_writer:
+                        client: antigravity
+                        model: Et voluptates occaecati consequatur eos.
+                        program: f
+                        thinking: Sapiente vero ut impedit.
+                        yolo: true
+            required:
+                - agents
+                - build_roles
+                - suggested_choices
+        ListTeamInstalledAgentsResponseBody:
+            type: object
+            properties:
+                agents:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/InstalledAgentExecutable'
+                    description: Installed coding-agent executables. Empty when none are on PATH.
+                    example:
+                        - client: cursor
+                          program: Laboriosam rerum ipsam ea labore sunt.
+                          title: Eaque facilis est quos ea dolorum.
+                        - client: cursor
+                          program: Laboriosam rerum ipsam ea labore sunt.
+                          title: Eaque facilis est quos ea dolorum.
+                        - client: cursor
+                          program: Laboriosam rerum ipsam ea labore sunt.
+                          title: Eaque facilis est quos ea dolorum.
+                build_roles:
+                    type: array
+                    items:
+                        type: string
+                        example: builder
+                        enum:
+                            - builder
+                            - test_writer
+                    description: Role choices for starting a build with the project's current verification settings.
+                    example:
+                        - builder
+                    minItems: 1
+                    maxItems: 2
+                suggested_choices:
+                    type: object
+                    description: Saved choices or installed defaults before checking launch switches. Empty when no suitable client is installed.
+                    example:
+                        skeptic:
+                            client: antigravity
+                            model: Et voluptates occaecati consequatur eos.
+                            program: f
+                            thinking: Sapiente vero ut impedit.
+                            yolo: true
+                    additionalProperties:
+                        $ref: '#/components/schemas/RoleAgentChoice'
+            example:
+                agents:
+                    - client: cursor
+                      program: Laboriosam rerum ipsam ea labore sunt.
+                      title: Eaque facilis est quos ea dolorum.
+                    - client: cursor
+                      program: Laboriosam rerum ipsam ea labore sunt.
+                      title: Eaque facilis est quos ea dolorum.
+                    - client: cursor
+                      program: Laboriosam rerum ipsam ea labore sunt.
+                      title: Eaque facilis est quos ea dolorum.
+                build_roles:
+                    - builder
+                suggested_choices:
+                    skeptic:
                         client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f

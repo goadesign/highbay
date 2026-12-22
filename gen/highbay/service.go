@@ -447,6 +447,10 @@ type Service interface {
 	// Upgrade to a bidirectional WebSocket attached to a role's live herdr-core
 	// PTY with 256 KiB credit flow control.
 	AttachRoleTerminal(context.Context, *AttachRoleTerminalPayload, AttachRoleTerminalServerStream) (err error)
+	// List the owner's installed coding agents and role choices before a design or
+	// build starts. Highbay resolves executable paths without running the clients.
+	// Launch still checks the selected executable and required switches.
+	ListTeamInstalledAgents(context.Context) (res *ListTeamInstalledAgentsResult, err error)
 	// List installed coding-agent executables and check their launch options when
 	// the user opens or refreshes the picker. A failed option check is reported
 	// beside the executable.
@@ -924,7 +928,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [134]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [135]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -3876,6 +3880,17 @@ type InitProjectResult struct {
 type InitializeProject struct {
 }
 
+// A coding-agent executable available on the project server's PATH. Presence
+// alone does not establish model access, sign-in, or supported launch switches.
+type InstalledAgentExecutable struct {
+	// Coding-agent client family.
+	Client string
+	// Resolved installed executable.
+	Program string
+	// Human-readable client name.
+	Title string
+}
+
 // A model advertised by an installed coding agent. The catalog is not an
 // account entitlement check.
 type InstalledAgentModel struct {
@@ -4040,6 +4055,19 @@ type ListTeamAgentOptionsResult struct {
 	BuildRoles []string
 	// Choices Highbay would use for newly started roles with this installed
 	// inventory. Empty when no suitable client is installed.
+	SuggestedChoices map[string]*RoleAgentChoice
+}
+
+// ListTeamInstalledAgentsResult is the result type of the highbay service
+// list_team_installed_agents method.
+type ListTeamInstalledAgentsResult struct {
+	// Installed coding-agent executables. Empty when none are on PATH.
+	Agents []*InstalledAgentExecutable
+	// Role choices for starting a build with the project's current verification
+	// settings.
+	BuildRoles []string
+	// Saved choices or installed defaults before checking launch switches. Empty
+	// when no suitable client is installed.
 	SuggestedChoices map[string]*RoleAgentChoice
 }
 
@@ -17658,6 +17686,38 @@ func validatejsonInitializeProjectTransport(value *jsonInitializeProjectTranspor
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// jsonInstalledAgentExecutableTransport stores JSON fields until they have been validated.
+type jsonInstalledAgentExecutableTransport struct {
+	// Coding-agent client family.
+	Client *string `json:"client"`
+	// Resolved installed executable.
+	Program *string `json:"program"`
+	// Human-readable client name.
+	Title *string `json:"title"`
+}
+
+// validatejsonInstalledAgentExecutableTransport checks decoded JSON before it becomes a service value.
+func validatejsonInstalledAgentExecutableTransport(value *jsonInstalledAgentExecutableTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
+	}
+	if value.Program == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Client != nil {
+		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
 	return err
 }
 
@@ -38715,6 +38775,14 @@ func validateInitProjectPayloadOriginal(value *InitProjectPayload) (err error) {
 // validateInitProjectResultOriginal checks the original typed value before JSON conversion.
 func validateInitProjectResultOriginal(value *InitProjectResult) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", value.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// validateInstalledAgentExecutableOriginal checks the original typed value before JSON conversion.
+func validateInstalledAgentExecutableOriginal(value *InstalledAgentExecutable) (err error) {
+	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+	}
 	return err
 }
 
@@ -76573,6 +76641,95 @@ func DecodeInitializeProject(data []byte) (out *InitializeProject, err error) {
 	}
 	{
 		out = &InitializeProject{}
+	}
+	return out, nil
+}
+
+// EncodeInstalledAgentExecutable turns a service value into JSON using the field names in the Goa design.
+func EncodeInstalledAgentExecutable(in *InstalledAgentExecutable) ([]byte, error) {
+	if err := checkInstalledAgentExecutableValue(in); err != nil {
+		return nil, fmt.Errorf("encode InstalledAgentExecutable JSON: %w", err)
+	}
+	if err := validateInstalledAgentExecutableOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate InstalledAgentExecutable value: %w", err)
+	}
+	var body *jsonInstalledAgentExecutableTransport
+	{
+		body = &jsonInstalledAgentExecutableTransport{
+			Client:  &in.Client,
+			Program: &in.Program,
+			Title:   &in.Title,
+		}
+	}
+	if err := validatejsonInstalledAgentExecutableTransport(body); err != nil {
+		return nil, fmt.Errorf("validate InstalledAgentExecutable JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode InstalledAgentExecutable JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateInstalledAgentExecutableValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateInstalledAgentExecutableValue(in *InstalledAgentExecutable) error {
+	if err := checkInstalledAgentExecutableValue(in); err != nil {
+		return fmt.Errorf("validate InstalledAgentExecutable value: %w", err)
+	}
+	if err := validateInstalledAgentExecutableOriginal(in); err != nil {
+		return fmt.Errorf("validate InstalledAgentExecutable value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "InstalledAgentExecutable")
+	}
+
+	var body *jsonInstalledAgentExecutableTransport
+	{
+		body = &jsonInstalledAgentExecutableTransport{
+			Client:  &in.Client,
+			Program: &in.Program,
+			Title:   &in.Title,
+		}
+	}
+	if err := validatejsonInstalledAgentExecutableTransport(body); err != nil {
+		return fmt.Errorf("validate InstalledAgentExecutable value: %w", err)
+	}
+	return nil
+}
+
+// DecodeInstalledAgentExecutable checks JSON field names from the Goa design and returns a service value.
+func DecodeInstalledAgentExecutable(data []byte) (out *InstalledAgentExecutable, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode InstalledAgentExecutable JSON: %w", err)
+	}
+	if err := validateInstalledAgentExecutableJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode InstalledAgentExecutable JSON: %w", err)
+	}
+	var body *jsonInstalledAgentExecutableTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode InstalledAgentExecutable JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode InstalledAgentExecutable JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode InstalledAgentExecutable JSON after first value: %w", err)
+	}
+	if err := validatejsonInstalledAgentExecutableTransport(body); err != nil {
+		return out, fmt.Errorf("validate InstalledAgentExecutable JSON: %w", err)
+	}
+	{
+		out = &InstalledAgentExecutable{
+			Client:  *body.Client,
+			Program: *body.Program,
+			Title:   *body.Title,
+		}
 	}
 	return out, nil
 }
@@ -153280,6 +153437,58 @@ func validateInitProjectResultJSONValue(path string, value any, description stri
 	return nil
 }
 
+// validateInstalledAgentExecutableJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateInstalledAgentExecutableJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "client":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Coding-agent client family.",
+			); err != nil {
+				return err
+			}
+		case "program":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Resolved installed executable.",
+			); err != nil {
+				return err
+			}
+		case "title":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Human-readable client name.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"client",
+				"program",
+				"title",
+			})
+		}
+	}
+	return nil
+}
+
 // validateInstalledAgentModelJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateInstalledAgentModelJSONValue(path string, value any, description string) error {
 	field := path
@@ -182478,6 +182687,42 @@ func checkInitializeProjectValue(in *InitializeProject) error {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
+}
+
+// checkInstalledAgentExecutableValue checks text and cycles before conversion.
+func checkInstalledAgentExecutableValue(in *InstalledAgentExecutable) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkInstalledAgentExecutableInstalledAgentExecutableValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkInstalledAgentExecutableInstalledAgentExecutableValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkInstalledAgentExecutableInstalledAgentExecutableValue(in *InstalledAgentExecutable, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Client)) {
+			return generatedJSONChildPath("", "client", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Program)) {
+			return generatedJSONChildPath("", "program", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Title)) {
+			return generatedJSONChildPath("", "title", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
 }
 
 // checkInstalledAgentModelValue checks text and cycles before conversion.

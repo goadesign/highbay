@@ -2125,9 +2125,53 @@ async function runFirstBriefScenario(dt, input, facts) {
   const designAgentsButton = `Array.from(document.querySelectorAll('[data-brief-form] button')).find((button) =>
     button.textContent.trim() === "Design agents")`;
   if ((await until(tab, designAgentsButton + " != null")).timed_out) throw new Error("Design agent settings were not available");
-  await evaluate(tab, `(${designAgentsButton}).focus(), (${designAgentsButton}).click(), true`);
+  const catalogReads = () => tab.requests.filter(({ url }) => new URL(url).pathname === "/team/agent-options");
+  const draft = "Show warehouse staff which parcels arrive today.";
+  const field = "document.querySelector('textarea[name=brief]')";
+  await evaluate(tab, `(${field}).focus(), true`);
+  await tab.dt.send("Input.insertText", { text: draft }, tab.sessionId);
+  const enabledDraft = `(${field})?.value === ${JSON.stringify(draft)} &&
+    (${field}).form.querySelector('button[type=submit]').disabled === false`;
+  if ((await until(tab, enabledDraft)).timed_out) throw new Error("Installed agents did not enable the draft");
+  const reopenStarted = performance.now();
+  await reload(tab);
+  if ((await until(tab, enabledDraft)).timed_out || catalogReads().length !== 0) {
+    throw new Error("Reopening Work did not enable the same draft without requesting the model catalog");
+  }
+  if (input.capture_directory) {
+    fs.writeFileSync(path.join(input.capture_directory, "work-action-reopen.json"),
+      JSON.stringify({ elapsed_ms: Math.round(performance.now() - reopenStarted), catalog_requests: catalogReads().length }) + "\n");
+  }
+  await evaluate(tab, `(() => {
+    const editor = ${field};
+    editor.focus();
+    editor.setSelectionRange(0, editor.value.length);
+    return true;
+  })()`);
+  for (const type of ["keyDown", "keyUp"]) {
+    await tab.dt.send("Input.dispatchKeyEvent", {
+      type, key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8,
+    }, tab.sessionId);
+  }
+  if ((await until(tab, `(${field})?.value === ''`)).timed_out) throw new Error("The draft did not clear");
+  await evaluate(tab, `(${designAgentsButton}).focus(), true`);
+  await pressEnter(tab);
   const designAgentsMenu = `document.querySelector('[role=dialog][aria-label="Design agents"]')`;
-  if ((await until(tab, `(${designAgentsMenu}) !== null`)).timed_out) throw new Error("Design agent settings did not open");
+  if ((await until(tab, `(${designAgentsMenu})?.querySelector('.model-picker') != null`)).timed_out ||
+      catalogReads().filter(({ status }) => status === 200).length !== 1) {
+    throw new Error("Opening Design agent settings did not read the model catalog once");
+  }
+  const pickerFields = `(${designAgentsMenu}).querySelector('.models-controls')`;
+  if (await evaluate(tab, `document.activeElement === ${pickerFields}`)) {
+    for (const type of ["keyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", {
+        type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+      }, tab.sessionId);
+    }
+  }
+  if (!await evaluate(tab, `document.activeElement === (${pickerFields}).querySelector('.model-picker button')`)) {
+    throw new Error("The first Tab into the loaded picker did not reach its first model");
+  }
   if (await evaluate(tab, `!!(${designAgentsMenu})?.querySelector('.model-permissions') ||
     /Permission (prompts|settings)/.test(document.querySelector('.model-launch')?.textContent ?? '')`)) {
     throw new Error("Discover showed permission settings outside Models");

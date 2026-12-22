@@ -4325,6 +4325,60 @@ func EncodeAttachRoleTerminalError(encoder func(context.Context, http.ResponseWr
 	}
 }
 
+// EncodeListTeamInstalledAgentsResponse returns an encoder for responses
+// returned by the highbay list_team_installed_agents endpoint.
+func EncodeListTeamInstalledAgentsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.ListTeamInstalledAgentsResult)
+		enc := encoder(ctx, w)
+		body := NewListTeamInstalledAgentsResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// EncodeListTeamInstalledAgentsError returns an encoder for errors returned by
+// the list_team_installed_agents highbay endpoint.
+func EncodeListTeamInstalledAgentsError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "team_unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListTeamInstalledAgentsTeamUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListTeamInstalledAgentsForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeListTeamAgentOptionsResponse returns an encoder for responses returned
 // by the highbay list_team_agent_options endpoint.
 func EncodeListTeamAgentOptionsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -17151,6 +17205,19 @@ func marshalTerminalFocusFrameStreamingBodyToHighbayTerminalFocusFrame(v *Termin
 func marshalTerminalCreditFrameStreamingBodyToHighbayTerminalCreditFrame(v *TerminalCreditFrameStreamingBody) *highbay.TerminalCreditFrame {
 	res := &highbay.TerminalCreditFrame{
 		Bytes: *v.Bytes,
+	}
+
+	return res
+}
+
+// marshalHighbayInstalledAgentExecutableToInstalledAgentExecutableResponseBody
+// builds a value of type *InstalledAgentExecutableResponseBody from a value of
+// type *highbay.InstalledAgentExecutable.
+func marshalHighbayInstalledAgentExecutableToInstalledAgentExecutableResponseBody(v *highbay.InstalledAgentExecutable) *InstalledAgentExecutableResponseBody {
+	res := &InstalledAgentExecutableResponseBody{
+		Client:  v.Client,
+		Program: v.Program,
+		Title:   v.Title,
 	}
 
 	return res

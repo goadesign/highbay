@@ -339,8 +339,9 @@ function openWorkspace(
     documentDrafts.resume();
     render(preserveStage || address !== current);
     const agreement = selected?.design?.snapshot.agreement?.state;
-    if (!agents.state.optionsChecked && (current.kind === "project" || agreement === "ready" || agreement === "skeptic_running")) {
-      void agents.refreshOptions();
+    if (agents.state.waitingForInstalledChoices &&
+        (current.kind === "project" || agreement === "ready" || agreement === "skeptic_running")) {
+      void agents.refreshInstalledChoices();
     }
     return true;
   }

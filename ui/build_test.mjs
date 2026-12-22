@@ -16,6 +16,7 @@ import postcss from "postcss";
 import { generateTypesModule, indentationStripIsSafe, inlineScriptText } from "./build.mjs";
 import { checkWorkspaceArchitecture } from "./arch_check.mjs";
 import buildHeadingCases from "./testing/build_heading_cases.cjs";
+import testAgentsFocus from "./testing/agents_focus.cjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
@@ -168,7 +169,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     getTeam: () => team,
     getAdoption: () => undefined,
     adoption: { isOutputOpen: () => false, openImportPath: () => undefined },
-    agents: { state: { options } },
+    agents: { state: { installedChoices: options, options: null } },
     canAct: () => true,
     render() {},
     request: async (operation, payload) => {
@@ -351,15 +352,12 @@ test("the Work brief shows saved Models choices and submits only draft overrides
 
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const launchNotice = () => renderToStaticMarkup(composer().launchOptions);
-  Object.assign(host.agents.state, { options: null, optionsChecked: false, refreshingOptions: false, optionsError: null });
+  Object.assign(host.agents.state, { installedChoices: null, waitingForInstalledChoices: true, installedChoicesError: null });
   assert.match(launchNotice(), /class="model-discovery-progress" role="status">Looking for installed coding agents/);
   assert.doesNotMatch(launchNotice(), /model-install|role="alert"|Check installed agents/);
-  Object.assign(host.agents.state, { optionsChecked: true, refreshingOptions: true });
-  assert.match(launchNotice(), /model-discovery-progress/);
-  assert.doesNotMatch(launchNotice(), /model-install|role="alert"/);
-  Object.assign(host.agents.state, { refreshingOptions: false, optionsError: "Could not check installed agents." });
+  Object.assign(host.agents.state, { waitingForInstalledChoices: false, installedChoicesError: "Could not check installed agents." });
   assert.match(launchNotice(), /role="alert">Could not check installed agents\.[\s\S]*Check installed agents/);
-  Object.assign(host.agents.state, { options: { ...options, agents: [] }, optionsError: null });
+  Object.assign(host.agents.state, { installedChoices: { ...options, agents: [] }, installedChoicesError: null });
   assert.match(launchNotice(), /class="model-install"[\s\S]*Highbay found no supported coding agents\.[\s\S]*Check installed agents/);
 });
 
@@ -10211,6 +10209,8 @@ test("startup comparison lists new, changed, removed, and unchanged entries with
   assert.deepEqual(result.unchanged.map(({ key }) => key), ["intake"]);
 });
 
+test("deferred Agents focus yields to a newer interaction", testAgentsFocus);
+
 test("workspace bar hides Needs you at zero, unifies project home link, and Needs you links back to project and build", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
@@ -12321,7 +12321,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       restartRequests.push({ op, payload });
       if (op === "restart_team_role" && failRestart) return { ok: false, kind: "server", message: "herdr-core refused restart" };
       if (op === "start_team_role" && failStart) return { ok: false, kind: "server", message: "Could not read launch options" };
-      if (op === "list_team_agent_options") return {
+      if (op === "list_team_agent_options" || op === "list_team_installed_agents") return {
         ok: true, result: { agents: [], build_roles: ["builder", "test_writer"], suggested_choices: {} },
       };
       return { ok: true, result: {} };
@@ -12373,7 +12373,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.equal(ctrl.state.pendingModelAction, null);
   const failedStart = { target: failedStartTarget, message: "Could not read launch options" };
   assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.modelActionFailure)), failedStart);
-  await ctrl.refreshOptions();
+  await ctrl.refreshPickerOptions();
   assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.modelActionFailure)), failedStart);
   failStart = false;
   await ctrl.startModelRole("builder", "billing");
