@@ -348,6 +348,19 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(controller.state.draft.words, "Add an order search before the fix.", "a reload while blocked keeps the words");
   host.getAdoption = () => ({ repository: { ...goRepository, commit: "d".repeat(40), findings: [] }, next_action: "run_baseline" });
   assert.equal(composer().draft.words, "Add an order search before the fix.", "the returning form holds the same words");
+
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const launchNotice = () => renderToStaticMarkup(composer().launchOptions);
+  Object.assign(host.agents.state, { options: null, optionsChecked: false, refreshingOptions: false, optionsError: null });
+  assert.match(launchNotice(), /class="model-discovery-progress" role="status">Looking for installed coding agents/);
+  assert.doesNotMatch(launchNotice(), /model-install|role="alert"|Check installed agents/);
+  Object.assign(host.agents.state, { optionsChecked: true, refreshingOptions: true });
+  assert.match(launchNotice(), /model-discovery-progress/);
+  assert.doesNotMatch(launchNotice(), /model-install|role="alert"/);
+  Object.assign(host.agents.state, { refreshingOptions: false, optionsError: "Could not check installed agents." });
+  assert.match(launchNotice(), /role="alert">Could not check installed agents\.[\s\S]*Check installed agents/);
+  Object.assign(host.agents.state, { options: { ...options, agents: [] }, optionsError: null });
+  assert.match(launchNotice(), /class="model-install"[\s\S]*Highbay found no supported coding agents\.[\s\S]*Check installed agents/);
 });
 
 // importReviewFixture describes a tested service with two uses of the same
@@ -1751,8 +1764,8 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.equal(firstCommitHtml.includes("out of the commit"), false, "nothing is committed yet");
   assert.equal(firstCommitHtml.includes("Commit the fix"), false, "the first commit is itself the step");
 
-  // Optional project assets need no decision here. Actionable findings and
-  // the purpose of a standalone check still reach the person.
+  // Optional project assets need no decision here. Findings and the primary
+  // test action remain available when the test is the next step.
   const missingAssetsHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
     adoption: {
       repository: {
@@ -1787,7 +1800,8 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.doesNotMatch(missingAssetsHtml, /Missing starting files|Missing Golden Path assets|diagram\/design\.json|verification set/);
   assert.match(missingAssetsHtml, /Existing eval directory needs review/);
   assert.match(missingAssetsHtml, />Existing Goa repository<\/h2>/);
-  assert.match(missingAssetsHtml, /Run the tests locally before submitting a request\.[\s\S]*>Test this commit</);
+  assert.match(missingAssetsHtml, /class="adoption-baseline"[\s\S]*Runs your tests locally\.[\s\S]*>Test this commit<\/button>/);
+  assert.doesNotMatch(missingAssetsHtml, /before submitting a request/);
 
   // When an inline service picker is visible, AdoptionPanel omits the duplicate
   // no_serving_entrypoint finding and keeps a single baseline badge (no header double badge).
@@ -1819,7 +1833,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   assert.equal(compactPanelHtml.includes("No serving entry point found"), false, "inline picker must prevent duplicate service notice");
   assert.equal(compactPanelHtml.includes("Baseline needed"), false, "baseline row already shows the single status badge");
-  assert.match(compactPanelHtml, /Run the tests locally before submitting a request\.[\s\S]*>Test this commit</);
+  assert.match(compactPanelHtml, /class="adoption-head"[\s\S]*Commit <code>aaaaaaa<\/code>[\s\S]*>Test this commit<\/button><\/div><\/header>/);
   assert.doesNotMatch(compactPanelHtml, />Baseline tests<|Not checked/);
   assert.doesNotMatch(compactPanelHtml, /catch existing failures|file and network access/);
   assert.match(compactPanelHtml, /aria-label="Repository notes" data-quiet="true"/);

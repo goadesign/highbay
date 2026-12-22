@@ -162,15 +162,12 @@ export function AdoptionPanel({
     !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design")));
   const summary = showBaseline ? baselineSummary(adoption) : undefined;
   const canRunBaseline = showBaseline && currentCommit !== undefined && next === "run_baseline";
+  const firstCommitTest = canRunBaseline && baseline === undefined && !requestSaved && !primaryBaselineAction;
   const continuesRequest = baselineContinuesRequest
     ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
     : undefined;
-  const baselineDetail = canRunBaseline
-    ? [
-      summary?.detail,
-      requestSaved ? "Runs your tests locally." : "Run the tests locally before submitting a request.",
-      continuesRequest,
-    ].filter(Boolean).join(" ")
+  const baselineDetail = firstCommitTest ? undefined : canRunBaseline
+    ? [summary?.detail, "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ")
     : summary?.detail;
   const baselineButtonLabel = startingBaseline
     ? "Starting check…"
@@ -179,6 +176,16 @@ export function AdoptionPanel({
       : summary?.stale
         ? `Check commit ${commitShort}`
         : "Test this commit";
+  const baselineAction = canRunBaseline ? (
+    <Button
+      variant={primaryBaselineAction ? "primary" : "secondary"}
+      disabled={disabled || startingBaseline}
+      aria-describedby={baselineNoticeID}
+      onClick={() => onRunBaseline(currentCommit)}
+    >
+      {baselineButtonLabel}
+    </Button>
+  ) : null;
   const openCheckOutput = baseline?.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput;
   const canViewOutput = baseline !== undefined && baseline.state !== "running" && baseline.op_id !== "" &&
     openCheckOutput !== undefined;
@@ -243,12 +250,15 @@ export function AdoptionPanel({
           <h2>{repositoryClassLabel(repository.class)}</h2>
           <div className="adoption-meta">
             {repository.module_path === undefined ? null : <code>{repository.module_path}</code>}
-            {commitShort === undefined ? null : <span>Commit <code>{commitShort}</code></span>}
+            {commitShort === undefined ? null : (
+              <span id={firstCommitTest ? baselineNoticeID : undefined}>Commit <code>{commitShort}</code></span>
+            )}
             {repository.dirty && !(committedGo && failedCheck) ? (
               <span>{committedGo ? "Uncommitted changes · Checks use committed files" : "Uncommitted changes"}</span>
             ) : null}
           </div>
         </div>
+        {firstCommitTest ? <div className="adoption-actions">{baselineAction}</div> : null}
         {(showBaseline && !showReview && !servicePending) || (requestSaved && headBadge.label === "Ready")
           ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
       </header>}
@@ -297,7 +307,7 @@ export function AdoptionPanel({
         </div>
       ) : null}
 
-      {showBaseline ? (
+      {showBaseline && (!firstCommitTest || baselineError !== null) ? (
         <div className="adoption-baseline" data-recovery={compactRecovery || undefined}>
           {compactRecovery ? (
             <p id={baselineNoticeID} className="adoption-baseline-copy">
@@ -336,16 +346,7 @@ export function AdoptionPanel({
                 {startingRepair ? "Starting repair…" : "Have Highbay fix tests"}
               </Button>
             ) : null}
-            {canRunBaseline && currentCommit !== undefined ? (
-              <Button
-                variant={primaryBaselineAction ? "primary" : "secondary"}
-                disabled={disabled || startingBaseline}
-                aria-describedby={baselineNoticeID}
-                onClick={() => onRunBaseline(currentCommit)}
-              >
-                {baselineButtonLabel}
-              </Button>
-            ) : null}
+            {firstCommitTest ? null : baselineAction}
             {recovery ? null : openOutput}
             {rerunnable === undefined ? null : (
               <Button

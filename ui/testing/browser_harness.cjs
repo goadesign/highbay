@@ -2313,14 +2313,53 @@ async function runFirstBriefScenario(dt, input, facts) {
   })()`);
   if (visibleEditor.timed_out) throw new Error("Opening Activity covered the focused request editor");
   await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
+  await setViewport(tab, 1280, 820);
+  const shortDraft = [
+    "Show warehouse staff which parcels arrive today.",
+    "Group the list by carrier and arrival window.",
+    "Show the tracking number for each parcel.",
+    "Flag parcels with missing scans.",
+    "Keep the last scan visible when the list refreshes.",
+    "Let staff open the shipment from the list.",
+  ].join("\n");
+  const longDraft = [
+    "Show warehouse staff which parcels arrive today, and flag parcels with missing scans.",
+    ...Array.from({ length: 30 }, (_, index) =>
+      `Parcel row ${index + 1}: carrier, tracking number, arrival window and scan exceptions for warehouse staff.`),
+  ].join("\n\n");
+  for (const [index, words] of [shortDraft, longDraft].entries()) {
+    const before = await evaluate(tab, `(() => {
+      const field = document.querySelector('textarea[name=brief]');
+      field.focus({ preventScroll: true });
+      field.setSelectionRange(0, field.value.length);
+      return { page: scrollY, stage: document.getElementById('highbay-workspace-view').scrollTop };
+    })()`);
+    await tab.dt.send("Input.insertText", { text: words }, tab.sessionId);
+    const after = await evaluate(tab, `(() => {
+      const field = document.querySelector('textarea[name=brief]');
+      const start = field.form.querySelector('button[type=submit]');
+      return {
+        page: scrollY,
+        stage: document.getElementById('highbay-workspace-view').scrollTop,
+        focused: document.activeElement === field,
+        caretAtEnd: field.selectionStart === field.value.length && field.selectionEnd === field.value.length,
+        wordsKept: field.value === ${JSON.stringify(words)},
+        fits: field.scrollHeight <= field.clientHeight + 1,
+        top: field.scrollTop,
+        startVisible: !start.disabled && start.getBoundingClientRect().bottom <= innerHeight,
+      };
+    })()`);
+    if (after.page !== before.page || after.stage !== before.stage || !after.focused || !after.caretAtEnd ||
+        !after.wordsKept || !after.startVisible || (index === 0 ? !after.fits || after.top !== 0 : after.fits || after.top <= 0)) {
+      throw new Error("The request editor did not fit the draft with stable focus, caret and Start: " + JSON.stringify(after));
+    }
+    if (index === 0) {
+      await captureBriefScreens(tab, input.capture_directory, "brief-six-lines");
+      await setViewport(tab, 1280, 820);
+    }
+  }
   await setViewport(tab, 1440, 900);
   await evaluate(tab, `(() => {
-    const field = document.querySelector('textarea[name=brief]');
-    const details = Array.from({ length: 30 }, (_, index) =>
-      "Parcel row " + (index + 1) + ": carrier, tracking number, arrival window and scan exceptions for warehouse staff.").join(String.fromCharCode(10, 10));
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field,
-      "Show warehouse staff which parcels arrive today, and flag parcels with missing scans." + String.fromCharCode(10, 10) + details);
-    field.dispatchEvent(new Event("input", { bubbles: true }));
     const picker = document.querySelector('[data-brief-form] input[type=file]');
     const files = new DataTransfer();
     files.items.add(new File(["Every parcel has a carrier and tracking number."], "parcel-notes.txt", { type: "text/plain" }));
@@ -3446,6 +3485,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   const startButton = "document.querySelector('[data-brief-form] button[type=submit]')";
   const baselineButton = "Array.from(document.querySelectorAll('.adoption-actions button')).find(button => button.textContent.trim() === 'Test this commit')";
   const baselinePurpose = "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
+  const firstCommit = await evaluate(tab, `document.querySelector('.adoption-meta span code')?.textContent`);
   const savedRequests = await evaluate(tab, `document.querySelectorAll('section[aria-label="Designing"] .workspace-rows > li').length`);
   if (savedRequests < 16) throw new Error("Discover did not show the previously saved requests");
   await captureBriefScreens(tab, input.capture_directory, "adoption-discover");
@@ -3455,7 +3495,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       features: [{ name: "prefers-color-scheme", value: theme }],
     }, tab.sessionId);
     for (const [name, button, copy] of [
-      ["check", baselineButton, "Run the tests locally before submitting a request."], ["start", startButton, baselinePurpose],
+      ["check", baselineButton, "Commit " + firstCommit], ["start", startButton, baselinePurpose],
     ]) {
       await evaluate(tab, `(${button})?.scrollIntoView({ block: 'center', behavior: 'instant' })`);
       const checkGuidance = await until(tab, `(() => {
@@ -3467,7 +3507,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
         };
         const guidance = Array.from(document.querySelectorAll('.brief-submit-note, .adoption-baseline-copy'))
           .filter(item => item.textContent.trim() === ${JSON.stringify(baselinePurpose)});
-        return guidance.length === 1 && (notice?.textContent.trim() ?? '') === ${JSON.stringify(copy)} &&
+        const nextToCommit = ${name === "check"} ? button?.closest('.adoption-head')?.contains(notice) : true;
+        return nextToCommit && guidance.length === 1 && notice?.textContent.trim() === ${JSON.stringify(copy)} &&
           (!notice || visible(notice)) && visible(button);
       })()`);
       if (checkGuidance.timed_out) throw new Error(`The ${name} action or its test guidance did not fit on the phone`);
@@ -3495,11 +3536,12 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     const composer = await evaluate(tab, `({
       words: document.querySelector('textarea[name=brief]')?.value,
       note: document.querySelector('[data-brief-form] .brief-submit-note')?.textContent ?? '',
+      canStart: (${startButton})?.disabled === false,
     })`);
     const submitted = tab.requests.slice(beforeStandalone).some(({ method, url }) =>
       method === "POST" && (url.endsWith("/workspace/adoption/briefs") || url.endsWith("/workspace/briefs")));
-    if (composer.words !== unsentWords || submitted || composer.note.includes(baselinePurpose)) {
-      throw new Error("Test this commit must keep the draft unsent while the tests run: " + JSON.stringify(composer));
+    if (composer.words !== unsentWords || submitted || composer.note.includes(baselinePurpose) || !composer.canStart) {
+      throw new Error("The standalone test must keep the draft unsent and Start designing available: " + JSON.stringify(composer));
     }
     await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-running");
     await setViewport(tab, 1440, 900);
