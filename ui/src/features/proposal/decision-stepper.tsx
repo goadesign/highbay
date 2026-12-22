@@ -11,7 +11,7 @@ import type {
   StudioFlow, StudioSnapshot, RevisionDecision, RevisionOption,
 } from "../../types";
 import {
-  Badge, Button, DesignDiagram, FlowTimeline, Icon, ModalDialog, ProjectChannelAudience, QuestionCard, WorkspaceLink,
+  Badge, Button, DesignDiagram, FlowTimeline, Icon, ModalDialog, QuestionCard, WorkspaceLink,
   useNarrowViewport, type QuestionDraft,
 } from "../../ui";
 
@@ -352,8 +352,7 @@ export function DecisionStepper({
         options={options}
         progress={localQuestions.length > 1 ? { position: localQuestions.indexOf(active) + 1, count: localQuestions.length } : undefined}
         headerAction={changedChoice ? undefined : reviewLater}
-        audience={answerPostsToChannel(active)
-          ? <ProjectChannelAudience notify="Architect and anyone you @mention" /> : undefined}
+        channelNotify={answerPostsToChannel(active) ? "Architect and anyone you @mention" : undefined}
         answer={active.answer} answerNotice={draftSource === undefined ? answerNotice : (
           <WorkspaceLink variant="quiet" onNavigate={onNavigate}
             address={{ kind: "change", id: draftSource.changeId, proposal: { revision: draftSource.revision, saved: true } }}>

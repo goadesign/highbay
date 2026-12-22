@@ -345,6 +345,9 @@ open.click();
 await until(() => page.$(panel) && page.text(panel).includes("A different result is running."), "the different running candidate was not distinguished");
 expect(!page.text(panel).includes("127.0.0.1") && !button("Stop running result", panel), "the trial exposed another candidate");
 const startAudience = page.text(panel + " .ui-channel-audience");
+const describedText = (control) => page.doc.getElementById(control?.getAttribute("aria-describedby") ?? "")?.textContent;
+expect(describedText(button("Ask a Builder to start it", panel)) === startAudience,
+  "the start request button was not described by who reads and is notified by the request");
 button("Ask a Builder to start it", panel).click();
 const request = await until(() => page.sent("POST", "/team/messages")[0], "the browser did not ask the Builder to start the result");
 const startedService = request.body.context.value.service_key;
@@ -368,8 +371,9 @@ setWords.call(message, "Try sending a receipt.");
 message.dispatchEvent(new page.win.Event("input", {bubbles: true}));
 const ask = await until(() => button("Ask Builder", panel), "the specific service request was unavailable");
 expect(page.text(panel + " .trial-form .ui-channel-audience") ===
-  "Notify Builder · receipts and anyone you @mention. Everyone in Project channel can read your message.",
-  "the request did not name the selected service's Builder");
+  "Notify Builder · receipts and anyone you @mention. Everyone in Project channel can read your message." &&
+  describedText(message) === page.text(panel + " .trial-form .ui-channel-audience"),
+  "the request did not name the selected service's Builder or describe the field with it");
 ask.click();
 const selected = await until(() => page.sent("POST", "/team/messages")[1], "the selected service was not sent");
 expect(selected.body.service_key === undefined && selected.body.context.value.service_key === "receipts",

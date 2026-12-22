@@ -93230,7 +93230,7 @@ onWords,
 onCancel,
 onSend
 }) {
-let fieldID = (0, import_react22.useId)(), helpID = (0, import_react22.useId)(), formRef = (0, import_react22.useRef)(null), textareaRef = (0, import_react22.useRef)(null), canSend = !disabled && !saving && words.trim() !== "", savingCorrection = saving && (intent === "correction" || intent === "replacement"), guidance = intent === "request" ? "".concat(help === void 0 ? "" : help + " ", "If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.") : help ?? (intent === void 0 ? "Sends your note to the Architect. A revised proposal comes back for review." : void 0);
+let fieldID = (0, import_react22.useId)(), helpID = (0, import_react22.useId)(), audienceID = (0, import_react22.useId)(), formRef = (0, import_react22.useRef)(null), textareaRef = (0, import_react22.useRef)(null), canSend = !disabled && !saving && words.trim() !== "", savingCorrection = saving && (intent === "correction" || intent === "replacement"), guidance = intent === "request" ? "".concat(help === void 0 ? "" : help + " ", "If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.") : help ?? (intent === void 0 ? "Sends your note to the Architect. A revised proposal comes back for review." : void 0);
 return (0, import_react22.useEffect)(() => {
 textareaRef.current?.focus(), (formRef.current ?? textareaRef.current)?.scrollIntoView({ block: "nearest" });
 }, []), /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(
@@ -93252,7 +93252,7 @@ Textarea,
 {
 ref: textareaRef,
 id: fieldID,
-"aria-describedby": guidance === void 0 ? void 0 : helpID,
+"aria-describedby": [guidance === void 0 ? void 0 : helpID, intent === "ask" ? audienceID : void 0].filter((value) => value !== void 0).join(" ") || void 0,
 value: words,
 rows: 2,
 maxLength: 3e3,
@@ -93264,7 +93264,7 @@ event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key =
 }
 }
 ),
-intent === "ask" ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(ProjectChannelAudience, { notify: "Architect and anyone you @mention" }) : null,
+intent === "ask" ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(ProjectChannelAudience, { id: audienceID, notify: "Architect and anyone you @mention" }) : null,
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { role: "alert", className: "workspace-error", children: error62 }),
 /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "row-request-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(
@@ -93291,7 +93291,7 @@ headerAction,
 options,
 answer,
 answerNotice,
-audience,
+channelNotify,
 draft,
 draftSaveFailed,
 disabled,
@@ -93368,7 +93368,7 @@ Textarea,
 "aria-label": "Your answer",
 placeholder: "Answer in your own words",
 rows: 1,
-"aria-describedby": draftSaveFailed ? "".concat(id, "-save-warning") : void 0,
+"aria-describedby": [channelNotify === void 0 ? void 0 : "".concat(id, "-audience"), draftSaveFailed ? "".concat(id, "-save-warning") : void 0].filter((value) => value !== void 0).join(" ") || void 0,
 value: draft.words,
 readOnly: disabled,
 onChange: (event) => onDraft({ choice: "custom", words: event.currentTarget.value }),
@@ -93379,7 +93379,7 @@ onKeyDown: (event) => {
 ),
 /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Button, { type: "submit", variant: "primary", disabled: disabled || words === "", children: "Send" })
 ] }),
-audience,
+channelNotify === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(ProjectChannelAudience, { id: "".concat(id, "-audience"), notify: channelNotify }),
 draftSaveFailed ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { id: "".concat(id, "-save-warning"), className: "workspace-error", role: "alert", children: "Your changes couldn\u2019t be saved. Copy your answer before leaving this page." }) : null
 ] }),
 onSkip === void 0 && onBack === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "ui-question-skip", children: [
@@ -128529,7 +128529,7 @@ expanded ? "Show fewer" : "Show ".concat(collapsed, " more")
 var import_react56 = __toESM(require_react());
 var import_jsx_runtime82 = __toESM(require_jsx_runtime());
 function UnsentAnswer({ draft, removed, currentRevision, changeID, disabled, onNavigate, onSend }) {
-let questionID = (0, import_react56.useId)(), [state, setState] = (0, import_react56.useState)("idle");
+let questionID = (0, import_react56.useId)(), audienceID = (0, import_react56.useId)(), [state, setState] = (0, import_react56.useState)("idle");
 if (state === "discarded") return null;
 let words = draft.words, discard = () => {
 clearProposalAnswer(draft), setState("discarded");
@@ -128541,7 +128541,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("section", { className: "p
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { className: "overview-status", children: removed ? "The Architect removed this question." : "You drafted this answer on an earlier proposal." }),
 draft.question === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("strong", { id: questionID, children: draft.question }),
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(UnsentAnswerQuote, { words, describedBy: draft.question === void 0 ? void 0 : questionID }),
-/* @__PURE__ */ (0, import_jsx_runtime82.jsx)(ProjectChannelAudience, { notify: "Architect and anyone you @mention" }),
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)(ProjectChannelAudience, { id: audienceID, notify: "Architect and anyone you @mention" }),
 state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { role: "alert", children: "Highbay could not send the message. Try again." }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "workspace-actions", children: [
 draft.revision === currentRevision ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
@@ -128553,7 +128553,7 @@ onNavigate,
 children: "Read the earlier proposal"
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime82.jsx)(Button, { variant: "secondary", disabled: disabled || state === "sending", onClick: () => void send2(), children: state === "sending" ? "Sending\u2026" : "Send to Architect" }),
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)(Button, { variant: "secondary", disabled: disabled || state === "sending", "aria-describedby": audienceID, onClick: () => void send2(), children: state === "sending" ? "Sending\u2026" : "Send to Architect" }),
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(Button, { variant: "ghost", disabled: state === "sending", onClick: discard, children: "Discard" })
 ] })
 ] });
@@ -129265,7 +129265,7 @@ form.current !== null && onReplySubmit?.(form.current), await send2(), agents.st
 return /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("form", { className: "activity-panel-composer", ref: form, onSubmit: (event) => {
 event.preventDefault(), submit();
 }, children: [
-/* @__PURE__ */ (0, import_jsx_runtime85.jsx)(ProjectChannelAudience, { id: audienceID, notify: name }),
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)(ProjectChannelAudience, { id: audienceID, notify: "".concat(name, " and anyone you @mention") }),
 !showParentLink || parent === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(LinkButton, { variant: "text", onClick: () => agents.focusChannelMessage(teamMessageRefID(parent)), children: "Earlier message you\u2019re replying to" }),
 /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("div", { className: "activity-panel-reply-row", children: [
 /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
@@ -129683,7 +129683,7 @@ children: companionState.sendingDesignNote ? "Sending\u2026" : "Send to Architec
 }
 ),
 children: designNote?.context.kind !== "inspection" ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)(import_jsx_runtime86.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime86.jsx)(ProjectChannelAudience, { notify: "Architect and anyone you @mention" }),
+/* @__PURE__ */ (0, import_jsx_runtime86.jsx)(ProjectChannelAudience, { id: "workspace-design-note-audience", notify: "Architect and anyone you @mention" }),
 /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)("figure", { className: "document-question-included", children: [
 /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)("figcaption", { id: "workspace-design-note-included", className: "overview-status", children: [
 designNote.context.position.kind === "document" ? "Selected passage" : "Selected contract",
@@ -129714,6 +129714,7 @@ children: /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(
 Textarea,
 {
 "aria-label": "Question",
+"aria-describedby": "workspace-design-note-audience workspace-design-note-included",
 placeholder: "Write your question",
 value: designNote.words,
 rows: 4,
@@ -134037,7 +134038,7 @@ explanation: decision?.architect_view ?? active.ambiguity?.explanation,
 options,
 progress: localQuestions.length > 1 ? { position: localQuestions.indexOf(active) + 1, count: localQuestions.length } : void 0,
 headerAction: changedChoice ? void 0 : reviewLater,
-audience: answerPostsToChannel(active) ? /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(ProjectChannelAudience, { notify: "Architect and anyone you @mention" }) : void 0,
+channelNotify: answerPostsToChannel(active) ? "Architect and anyone you @mention" : void 0,
 answer: active.answer,
 answerNotice: draftSource === void 0 ? answerNotice : /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(
 WorkspaceLink,
@@ -136232,7 +136233,7 @@ onAsk,
 onStop,
 onConfigure
 }) {
-let serviceKey = draft.serviceKey || selection.service_key || "", words = draft.words, modelDraft = draft.modelDraft, setServiceKey = (next) => onChangeDraft({ serviceKey: next }), setWords = (next) => onChangeDraft({ words: next }), setModelDraft = (next) => onChangeDraft({ modelDraft: next }), observed = live?.live_target, running = observed?.state === "running" && observed.candidate_commit === selection.candidate_commit ? observed : void 0, services = running?.services ?? [], availableServiceKeys = services.length > 0 ? services.map((item) => item.service_key) : [...builderServices], requestedSubject = availableServiceKeys.includes(serviceKey) ? serviceKey : availableServiceKeys.length > 1 && builderServices.length > 1 ? availableServiceKeys[0] : void 0, missingAssignedBuilder = builderServices.length > 1 && (requestedSubject === void 0 || !builderServices.includes(requestedSubject)), canAskBuilder = !missingAssignedBuilder, preparing = observed?.state === "starting" && observed.candidate_commit === selection.candidate_commit, askingStart = observed !== void 0 && running === void 0 && observed.state !== "not_confirmed_stopped" && !preparing;
+let askAudienceID = import_react75.default.useId(), startAudienceID = import_react75.default.useId(), serviceKey = draft.serviceKey || selection.service_key || "", words = draft.words, modelDraft = draft.modelDraft, setServiceKey = (next) => onChangeDraft({ serviceKey: next }), setWords = (next) => onChangeDraft({ words: next }), setModelDraft = (next) => onChangeDraft({ modelDraft: next }), observed = live?.live_target, running = observed?.state === "running" && observed.candidate_commit === selection.candidate_commit ? observed : void 0, services = running?.services ?? [], availableServiceKeys = services.length > 0 ? services.map((item) => item.service_key) : [...builderServices], requestedSubject = availableServiceKeys.includes(serviceKey) ? serviceKey : availableServiceKeys.length > 1 && builderServices.length > 1 ? availableServiceKeys[0] : void 0, missingAssignedBuilder = builderServices.length > 1 && (requestedSubject === void 0 || !builderServices.includes(requestedSubject)), canAskBuilder = !missingAssignedBuilder, preparing = observed?.state === "starting" && observed.candidate_commit === selection.candidate_commit, askingStart = observed !== void 0 && running === void 0 && observed.state !== "not_confirmed_stopped" && !preparing;
 return /* @__PURE__ */ (0, import_jsx_runtime106.jsx)("section", { id: "live-trial-panel", className: "trial-panel surface-card", "aria-label": "Try it live", children: /* @__PURE__ */ (0, import_jsx_runtime106.jsxs)("div", { className: "trial-content", children: [
 error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime106.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
 notice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime106.jsx)("p", { role: "status", children: notice }),
@@ -136308,6 +136309,7 @@ Textarea,
 {
 value: words,
 rows: 3,
+"aria-describedby": askAudienceID,
 disabled: !canAskBuilder,
 onChange: (event) => setWords(event.target.value),
 onKeyDown: (event) => {
@@ -136316,7 +136318,7 @@ event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key =
 }
 )
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime106.jsx)(ProjectChannelAudience, { notify: "".concat(trialBuilder(requestedSubject), " and anyone you @mention") }),
+/* @__PURE__ */ (0, import_jsx_runtime106.jsx)(ProjectChannelAudience, { id: askAudienceID, notify: "".concat(trialBuilder(requestedSubject), " and anyone you @mention") }),
 /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(Button, { type: "submit", variant: "primary", disabled: pending || !canAskBuilder || words.trim() === "", children: pending ? "Sending\u2026" : "Ask Builder" })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(Button, { variant: "ghost", disabled: pending, onClick: () => onStop(running.candidate_commit), children: pending ? "Stopping\u2026" : "Stop running result" })
@@ -136335,8 +136337,8 @@ onValueChange: setServiceKey
 }
 )
 ] }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime106.jsx)(ProjectChannelAudience, { notify: trialBuilder(requestedSubject) }),
-/* @__PURE__ */ (0, import_jsx_runtime106.jsx)(Button, { variant: "primary", disabled: pending || !canAskBuilder, onClick: () => void onAsk("Start this result so I can try it.", requestedSubject), children: pending ? "Sending\u2026" : "Ask a Builder to start it" })
+/* @__PURE__ */ (0, import_jsx_runtime106.jsx)(ProjectChannelAudience, { id: startAudienceID, notify: trialBuilder(requestedSubject) }),
+/* @__PURE__ */ (0, import_jsx_runtime106.jsx)(Button, { variant: "primary", disabled: pending || !canAskBuilder, "aria-describedby": startAudienceID, onClick: () => void onAsk("Start this result so I can try it.", requestedSubject), children: pending ? "Sending\u2026" : "Ask a Builder to start it" })
 ] }) : null,
 nextModel === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(
 TrialModel,

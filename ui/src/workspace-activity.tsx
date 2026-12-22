@@ -870,7 +870,7 @@ function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft
 
   return (
     <form className="activity-panel-composer" ref={form} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <ProjectChannelAudience id={audienceID} notify={name} />
+      <ProjectChannelAudience id={audienceID} notify={`${name} and anyone you @mention`} />
       {!showParentLink || parent === undefined ? null : (
         <LinkButton variant="text" onClick={() => agents.focusChannelMessage(teamMessageRefID(parent))}>
           Earlier message you’re replying to

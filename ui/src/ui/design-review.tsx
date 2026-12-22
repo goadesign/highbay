@@ -154,6 +154,7 @@ export function RowRequest({
 }: RowRequestProps) {
   const fieldID = useId();
   const helpID = useId();
+  const audienceID = useId();
   const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const canSend = !disabled && !saving && words.trim() !== "";
@@ -191,7 +192,8 @@ export function RowRequest({
       <Textarea
         ref={textareaRef}
         id={fieldID}
-        aria-describedby={guidance === undefined ? undefined : helpID}
+        aria-describedby={[guidance === undefined ? undefined : helpID, intent === "ask" ? audienceID : undefined]
+          .filter((value) => value !== undefined).join(" ") || undefined}
         value={words}
         rows={2}
         maxLength={3000}
@@ -206,7 +208,7 @@ export function RowRequest({
           }
         }}
       />
-      {intent === "ask" ? <ProjectChannelAudience notify="Architect and anyone you @mention" /> : null}
+      {intent === "ask" ? <ProjectChannelAudience id={audienceID} notify="Architect and anyone you @mention" /> : null}
       {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
       <div className="row-request-actions">
         <Button variant="secondary" type="submit" disabled={!canSend && !savingCorrection}
@@ -241,8 +243,10 @@ interface QuestionCardProps {
   options: readonly QuestionChoice[];
   answer?: string;
   answerNotice?: React.ReactNode;
-  // audience says who reads an answer the card posts to Project channel.
-  audience?: React.ReactNode;
+  // channelNotify names the agents an answer the card posts to Project
+  // channel notifies. Cards whose answers are saved on the proposal without
+  // posting leave it out.
+  channelNotify?: string;
   draft: QuestionDraft;
   draftSaveFailed: boolean;
   disabled: boolean;
@@ -261,7 +265,7 @@ export interface QuestionDraft {
 
 // QuestionCard sends an option on activation and keeps impact preview beside it.
 export function QuestionCard({
-  question, explanation, progress, headerAction, options, answer, answerNotice, audience, draft, draftSaveFailed, disabled,
+  question, explanation, progress, headerAction, options, answer, answerNotice, channelNotify, draft, draftSaveFailed, disabled,
   impactSummary, onDraft, onAnswer, onSkip, onBack,
 }: QuestionCardProps) {
   const id = useId();
@@ -327,7 +331,8 @@ export function QuestionCard({
         {impactSummary}
         <div className="ui-question-foot">
           <Textarea aria-label="Your answer" placeholder="Answer in your own words" rows={1}
-            aria-describedby={draftSaveFailed ? `${id}-save-warning` : undefined}
+            aria-describedby={[channelNotify === undefined ? undefined : `${id}-audience`, draftSaveFailed ? `${id}-save-warning` : undefined]
+              .filter((value) => value !== undefined).join(" ") || undefined}
             value={draft.words} readOnly={disabled}
             onChange={(event) => onDraft({ choice: "custom", words: event.currentTarget.value })}
             onKeyDown={(event) => {
@@ -338,7 +343,7 @@ export function QuestionCard({
             }} />
           <Button type="submit" variant="primary" disabled={disabled || words === ""}>Send</Button>
         </div>
-        {audience}
+        {channelNotify === undefined ? null : <ProjectChannelAudience id={`${id}-audience`} notify={channelNotify} />}
         {draftSaveFailed ? <p id={`${id}-save-warning`} className="workspace-error" role="alert">
           Your changes couldn’t be saved. Copy your answer before leaving this page.
         </p> : null}

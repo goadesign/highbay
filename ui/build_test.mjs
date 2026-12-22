@@ -8594,6 +8594,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     export { buildDecisionDiagramPreview, findContainingViewKey } from "./src/domain/decision-deltas.ts";
     export { DesignStudioHeader } from "./src/ui/design-studio-header.tsx";
     export { DesignDiagram } from "./src/ui/design-diagram.tsx";
+    export { RowRequest } from "./src/ui/design-review.tsx";
     export { DecisionImpactRail, DecisionStepper } from "./src/features/proposal/decision-stepper.tsx";
     export { ProposalView } from "./src/features/proposal/proposal-view.tsx";
     export { proposalDecisionStorageKey } from "./src/workspace-route.ts";
@@ -8648,7 +8649,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   });
   const {
     buildDecisionDiagramPreview, findContainingViewKey, DesignStudioHeader, DesignDiagram,
-    DecisionImpactRail, DecisionStepper, ProposalView, proposalDecisionStorageKey, React, renderToStaticMarkup,
+    DecisionImpactRail, DecisionStepper, ProposalView, proposalDecisionStorageKey, React, renderToStaticMarkup, RowRequest,
   } = module.exports;
   const deltasMod = { buildDecisionDiagramPreview, findContainingViewKey };
   const uiMod = { DesignStudioHeader, DesignDiagram };
@@ -8859,6 +8860,17 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   }));
   assert.ok(channelHtml.includes("Notify Architect and anyone you @mention. Everyone in Project channel can read your message."),
     "a Change Card question says its answer is posted to Project channel before the person answers");
+  // A screen reader hears the notice when the person tabs into the field they write in.
+  const describesWithAudience = (html) => {
+    const ids = /aria-describedby="([^"]+)"/.exec(html.match(/<textarea[^>]*>/)?.[0] ?? "")?.[1].split(" ") ?? [];
+    return ids.some((id) => html.includes(`<p id="${id}" class="ui-channel-audience">`));
+  };
+  assert.ok(describesWithAudience(channelHtml), "the answer field is not described by who reads and is notified by the answer");
+  const askHtml = renderToStaticMarkup(React.createElement(RowRequest, {
+    words: "", intent: "ask", saving: false, disabled: false, error: null, onWords() {}, onCancel() {}, onSend() {},
+  }));
+  assert.ok(askHtml.includes("Notify Architect and anyone you @mention. Everyone in Project channel can read your message.") &&
+    describesWithAudience(askHtml), "the question field is not described by who reads and is notified by the question");
   const [firstQuestion] = items;
   const changedQuestion = {
     ...firstQuestion,

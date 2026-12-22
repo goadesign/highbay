@@ -49,6 +49,8 @@ export function LiveTrialPanel({
   selection, live, nextModel, builderServices = [], checking, verified,
   pending, error, notice, draft, onChangeDraft, onOpenChannel, onAsk, onStop, onConfigure,
 }: LiveTrialPanelProps) {
+  const askAudienceID = React.useId();
+  const startAudienceID = React.useId();
   const serviceKey = draft.serviceKey || selection.service_key || "";
   const words = draft.words;
   const modelDraft = draft.modelDraft;
@@ -148,6 +150,7 @@ export function LiveTrialPanel({
                 <Textarea
                   value={words}
                   rows={3}
+                  aria-describedby={askAudienceID}
                   disabled={!canAskBuilder}
                   onChange={(event) => setWords(event.target.value)}
                   onKeyDown={(event) => {
@@ -159,7 +162,7 @@ export function LiveTrialPanel({
                   }}
                 />
               </label>
-              <ProjectChannelAudience notify={`${trialBuilder(requestedSubject)} and anyone you @mention`} />
+              <ProjectChannelAudience id={askAudienceID} notify={`${trialBuilder(requestedSubject)} and anyone you @mention`} />
               <Button type="submit" variant="primary" disabled={pending || !canAskBuilder || words.trim() === ""}>
                 {pending ? "Sending…" : "Ask Builder"}
               </Button>
@@ -186,8 +189,8 @@ export function LiveTrialPanel({
                 />
               </label>
             ) : null}
-            <ProjectChannelAudience notify={trialBuilder(requestedSubject)} />
-            <Button variant="primary" disabled={pending || !canAskBuilder} onClick={() => void onAsk("Start this result so I can try it.", requestedSubject)}>
+            <ProjectChannelAudience id={startAudienceID} notify={trialBuilder(requestedSubject)} />
+            <Button variant="primary" disabled={pending || !canAskBuilder} aria-describedby={startAudienceID} onClick={() => void onAsk("Start this result so I can try it.", requestedSubject)}>
               {pending ? "Sending…" : "Ask a Builder to start it"}
             </Button>
           </>

@@ -14,6 +14,7 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
   onSend: (draft: ProposalAnswerDraft) => Promise<boolean>;
 }) {
   const questionID = useId();
+  const audienceID = useId();
   const [state, setState] = useState<"idle" | "sending" | "failed" | "discarded">("idle");
   if (state === "discarded") return null;
   const words = draft.words;
@@ -32,13 +33,13 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
       <p className="overview-status">{removed ? "The Architect removed this question." : "You drafted this answer on an earlier proposal."}</p>
       {draft.question === undefined ? null : <strong id={questionID}>{draft.question}</strong>}
       <UnsentAnswerQuote words={words} describedBy={draft.question === undefined ? undefined : questionID} />
-      <ProjectChannelAudience notify="Architect and anyone you @mention" />
+      <ProjectChannelAudience id={audienceID} notify="Architect and anyone you @mention" />
       {state === "failed" ? <p role="alert">Highbay could not send the message. Try again.</p> : null}
       <div className="workspace-actions">
         {draft.revision === currentRevision ? null : <WorkspaceLink variant="quiet"
           address={{ kind: "change", id: changeID, proposal: { revision: draft.revision, saved: true } }}
           onNavigate={onNavigate}>Read the earlier proposal</WorkspaceLink>}
-        <Button variant="secondary" disabled={disabled || state === "sending"} onClick={() => void send()}>
+        <Button variant="secondary" disabled={disabled || state === "sending"} aria-describedby={audienceID} onClick={() => void send()}>
           {state === "sending" ? "Sending…" : "Send to Architect"}
         </Button>
         <Button variant="ghost" disabled={state === "sending"} onClick={discard}>Discard</Button>

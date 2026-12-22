@@ -465,7 +465,7 @@ export function WorkspaceOverlays({
       >
         {designNote?.context.kind !== "inspection" ? null : (
           <>
-            <ProjectChannelAudience notify="Architect and anyone you @mention" />
+            <ProjectChannelAudience id="workspace-design-note-audience" notify="Architect and anyone you @mention" />
             {/* The quoted passage or contract is part of the message the person sends. */}
             <figure className="document-question-included">
               <figcaption id="workspace-design-note-included" className="overview-status">
@@ -490,6 +490,7 @@ export function WorkspaceOverlays({
             >
               <Textarea
                 aria-label="Question"
+                aria-describedby="workspace-design-note-audience workspace-design-note-included"
                 placeholder="Write your question"
                 value={designNote.words}
                 rows={4}

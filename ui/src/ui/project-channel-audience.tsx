@@ -2,8 +2,10 @@
 // Project channel can read their message. Every message the person sends from
 // Highbay posts there, whichever agent it notifies.
 export function ProjectChannelAudience({ id, notify }: {
-  // id lets the editor that writes the message name this notice as its description.
-  id?: string;
+  // id names this notice as the description of the field the person writes
+  // the message in, or of the button that sends it, so the notice is read
+  // out when that control takes focus.
+  id: string;
   // notify names the agents a sending control with a fixed recipient
   // notifies, as the notification pickers name them: "Architect", or
   // "Architect and anyone you @mention" when the post carries words the

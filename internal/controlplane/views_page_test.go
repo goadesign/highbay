@@ -572,6 +572,8 @@ if (!input.keep) {
   expect(reopened.text('main section[aria-label="Unsent answer"] .ui-channel-audience') ===
     "Notify Architect and anyone you @mention. Everyone in Project channel can read your message.",
     "the unsent answer did not say who reads and is notified by the post");
+  expect(reopened.doc.getElementById(answerButton(reopened, "Send to Architect").getAttribute("aria-describedby"))
+    ?.classList.contains("ui-channel-audience"), "the unsent answer's send button was not described by its audience");
   answerButton(reopened, "Send to Architect").click();
   await until(() => !hasDraft(reopened), "posting the message did not clear the submitted draft");
   const [sent] = reopened.sent("POST", "/team/messages");
