@@ -63,9 +63,9 @@ export function createChannelDraft(scope: string) {
     return false;
   }
 
-  // selectReply either opens an empty composer, offers to move an existing
-  // draft, or remembers a destination while a submitted draft is immutable.
-  // When the composer should take focus directly, return true at selection.
+  // selectReply handles a person choosing Reply. An empty reply can change
+  // directly. Words and files need consent to move, and a send queues the
+  // next destination. Return true when the composer should take focus.
   function selectReply(reply: ChannelReply) {
     state.channelReplyChoice = null;
     state.channelDraftNotice = null;
@@ -74,7 +74,7 @@ export function createChannelDraft(scope: string) {
       return true;
     }
     if (sameRoute(state.channelDraft, reply)) return true;
-    if (occupied()) state.channelReplyChoice = { kind: "move", reply, focusPending: true };
+    if (hasDraftContent()) state.channelReplyChoice = { kind: "move", reply, focusPending: true };
     else if (anotherTabHasDraft()) state.channelDraftNotice = "other_tab";
     else {
       write({ ...emptyDraft, recipient: reply.recipient, replyTo: reply.replyTo });
@@ -139,7 +139,12 @@ export function createChannelDraft(scope: string) {
   }
 
   function occupied() {
-    return state.channelDraft.words !== "" || state.channelDraft.replyTo !== undefined || state.channelFiles.length > 0;
+    return hasDraftContent() || state.channelDraft.replyTo !== undefined;
+  }
+
+  // hasDraftContent identifies what needs consent before a person moves a reply.
+  function hasDraftContent() {
+    return state.channelDraft.words !== "" || state.channelFiles.length > 0;
   }
 
   function anotherTabHasDraft() {

@@ -1,5 +1,6 @@
 // Browser features share these primitives, page frames, and domain displays.
 export { Alert, Badge, Button, Checkbox, FileInput, LinkButton, Textarea, TextInput } from "./primitives";
+export { CopyRecoveryDialog, canFocusCopyRecovery, writeClipboardText } from "./clipboard-recovery";
 export { Select, type SelectOption } from "./select";
 export { useOpenListOrder } from "./open-list-order";
 export { DropdownItem, DropdownMenu } from "./dropdown";
@@ -11,7 +12,7 @@ export { renderMessageMarkdown } from "./message-markdown";
 export { headingIDs, resolveDocumentSection } from "./document-sections";
 export {
   documentReadingPlace, isReturningToDesignReading, restoreDocumentReadingPlace,
-  returningOverviewRevision, returningProposalLink, setDocumentReadingReturn,
+  restoreWorkReadingPlace, returningOverviewRevision, returningProposalLink, setDocumentReadingReturn,
 } from "./document-reading-place";
 export { DesignCheckLocation, type DocumentEdits } from "./design-check-location";
 export { DesignMarkdown, createDesignMarkdownResolvers } from "./design-markdown";

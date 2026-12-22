@@ -868,18 +868,20 @@ writable checkout with ordinary Unix permissions.
 Commit `gen/highbay_outputs.json` with the generated code. It records the
 paths and SHA-256 digests of the files Highbay generated under `gen/`.
 When a path disappears from the design, Highbay removes the file only if
-it still matches the recorded digest. It keeps edited files. On the first
-run without this record, Highbay recognizes obsolete files only by its own
-generation header or a Goa header that names `highbay gen` as the command.
-Highbay leaves obsolete files inside a nested Go module to that module.
+it still matches the recorded digest. Highbay keeps edited and unrecorded
+files at paths the current design no longer generates. A first generation
+without a record replaces the files the design generates and keeps other
+regular files. Highbay leaves obsolete files inside a nested Go module to
+that module.
 If the design would write a file inside another module, generation stops
 before replacing `gen/`. For example, if `gen/tools/go.mod` exists and a
 new service needs `gen/tools/service.go`, move the nested module or change
 the service name, then generate again.
-Review any unmarked files left by older versions. If the record is invalid,
-a path is blocked, or `gen/` contains a symbolic link or another special
-file, generation stops before replacing the directory. Restore the record
-from version control or move the conflicting file and rerun generation.
+
+If the record is invalid, a path is blocked, or `gen/` contains a symbolic
+link or another special file, generation stops before replacing the
+directory. Restore the record from version control or move the conflicting
+file and rerun generation.
 
 Highbay also updates the generated files it owns elsewhere in the module. If a
 handwritten file occupies one of those paths, it reports the conflict before
