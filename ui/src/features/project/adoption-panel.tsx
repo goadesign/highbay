@@ -924,6 +924,7 @@ export function BaselineOutputPane({
           <div hidden={showingLog || showingSource}>
             <BaselineTestFailures
               evidence={index}
+              viewport={body}
               disabled={disabled}
               returned={returned}
               onLoad={onLoadFailures}
