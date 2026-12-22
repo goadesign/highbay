@@ -3753,7 +3753,7 @@ type GetStudioSnapshotResponseBody struct {
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// Earlier design revisions Highbay recorded with this exact design, in design
 	// order. Empty for the project design and standalone changes.
-	BasedOn []*ChangeRevisionResponseBody `form:"based_on" json:"based_on" xml:"based_on"`
+	BasedOn []*EarlierRequestResponseBody `form:"based_on" json:"based_on" xml:"based_on"`
 	// The first earlier designs whose current agreements keep the reviewed design
 	// and commitments. Stops before the first predecessor that has no matching
 	// agreement.
@@ -6618,6 +6618,25 @@ type GetTeamConversationForbiddenResponseBody struct {
 // service "send_team_message" endpoint HTTP response body for the
 // "team_unavailable" error.
 type SendTeamMessageTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// SendTeamMessageDeliveryUnknownResponseBody is the type of the "highbay"
+// service "send_team_message" endpoint HTTP response body for the
+// "delivery_unknown" error.
+type SendTeamMessageDeliveryUnknownResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -16580,6 +16599,32 @@ type VerificationFailureResponseBody struct {
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
 	// Agreed service checked by the failure, when the run records an exact match.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Check represented by this row, when the reason comes from one public
+	// assertion.
+	Check *VerificationCheckLocationResponseBody `form:"check,omitempty" json:"check,omitempty" xml:"check,omitempty"`
+	// Builder who can receive a reply about this check. Omitted when there is no
+	// single current repair assignment.
+	Builder *VerificationRepairBuilderResponseBody `form:"builder,omitempty" json:"builder,omitempty" xml:"builder,omitempty"`
+}
+
+// VerificationCheckLocationResponseBody is used to define fields on response
+// body types.
+type VerificationCheckLocationResponseBody struct {
+	// Identifier of the public scenario that ran the check.
+	ScenarioID string `form:"scenario_id" json:"scenario_id" xml:"scenario_id"`
+	// Zero-based position in the saved scenario's complete, unfiltered check list.
+	CheckIndex int `form:"check_index" json:"check_index" xml:"check_index"`
+}
+
+// VerificationRepairBuilderResponseBody is used to define fields on response
+// body types.
+type VerificationRepairBuilderResponseBody struct {
+	// Registered Builder handle that owns the repair.
+	Handle string `form:"handle" json:"handle" xml:"handle"`
+	// Service the Builder is repairing.
+	ServiceKey string `form:"service_key" json:"service_key" xml:"service_key"`
+	// Identity derived from the saved repair assignment.
+	Generation string `form:"generation" json:"generation" xml:"generation"`
 }
 
 // ServiceStartupStatusResponseBody is used to define fields on response body
@@ -18226,6 +18271,41 @@ type RunApprovalBlockedResponseBody struct {
 	Reason string `form:"reason" json:"reason" xml:"reason"`
 }
 
+// EarlierRequestResponseBody is used to define fields on response body types.
+type EarlierRequestResponseBody struct {
+	// What the earlier request's Change Card shows now, read with this snapshot.
+	// Present on every item exactly when get_studio_snapshot is called with
+	// earlier_request_states.
+	State *EarlierRequestStateResponseBody `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Identifier of the Change Card.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+}
+
+// EarlierRequestAgreementResponseBody is used to define fields on response
+// body types.
+type EarlierRequestAgreementResponseBody struct {
+	// The request_revision of that agreement. It can differ from the recorded
+	// revision when the agreement was saved as a later revision. Open it to read
+	// what Agree relies on.
+	AgreedRevision string `form:"agreed_revision" json:"agreed_revision" xml:"agreed_revision"`
+}
+
+// EarlierProposalResponseBody is used to define fields on response body types.
+type EarlierProposalResponseBody struct {
+}
+
+// RevisedEarlierRequestResponseBody is used to define fields on response body
+// types.
+type RevisedEarlierRequestResponseBody struct {
+}
+
+// UnavailableEarlierRequestResponseBody is used to define fields on response
+// body types.
+type UnavailableEarlierRequestResponseBody struct {
+}
+
 // StudioModelViewResponseBody is used to define fields on response body types.
 type StudioModelViewResponseBody struct {
 	// Exact key to pass to the Model viewer.
@@ -19435,6 +19515,37 @@ type LiveTargetTrialRefRequestBody struct {
 	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
 	// Service the owner chose when asking about one service.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+}
+
+// VerificationFailureReplyRequestBody is used to define fields on request body
+// types.
+type VerificationFailureReplyRequestBody struct {
+	// Identifier of the saved verification attempt.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// Check the person is replying to.
+	Check *VerificationCheckLocationRequestBody `form:"check,omitempty" json:"check,omitempty" xml:"check,omitempty"`
+	// Repair assignment the person saw when opening their reply.
+	Builder *VerificationRepairBuilderRequestBody `form:"builder,omitempty" json:"builder,omitempty" xml:"builder,omitempty"`
+}
+
+// VerificationCheckLocationRequestBody is used to define fields on request
+// body types.
+type VerificationCheckLocationRequestBody struct {
+	// Identifier of the public scenario that ran the check.
+	ScenarioID *string `form:"scenario_id,omitempty" json:"scenario_id,omitempty" xml:"scenario_id,omitempty"`
+	// Zero-based position in the saved scenario's complete, unfiltered check list.
+	CheckIndex *int `form:"check_index,omitempty" json:"check_index,omitempty" xml:"check_index,omitempty"`
+}
+
+// VerificationRepairBuilderRequestBody is used to define fields on request
+// body types.
+type VerificationRepairBuilderRequestBody struct {
+	// Registered Builder handle that owns the repair.
+	Handle *string `form:"handle,omitempty" json:"handle,omitempty" xml:"handle,omitempty"`
+	// Service the Builder is repairing.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Identity derived from the saved repair assignment.
+	Generation *string `form:"generation,omitempty" json:"generation,omitempty" xml:"generation,omitempty"`
 }
 
 // RoleAgentModelRequestBody is used to define fields on request body types.
@@ -27549,6 +27660,270 @@ func (u *DesignUpdateWorkResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// EarlierRequestStateResponseBody holds exactly one of its branch values.
+type EarlierRequestStateResponseBody struct {
+	kind        EarlierRequestStateResponseBodyKind
+	agreed      *EarlierRequestAgreementResponseBody
+	proposal    *EarlierProposalResponseBody
+	revised     *RevisedEarlierRequestResponseBody
+	unavailable *UnavailableEarlierRequestResponseBody
+}
+
+// EarlierRequestStateResponseBodyKind records which EarlierRequestStateResponseBody branch is selected.
+type EarlierRequestStateResponseBodyKind string
+
+const (
+	// EarlierRequestStateResponseBodyKindAgreed identifies the agreed branch.
+	EarlierRequestStateResponseBodyKindAgreed EarlierRequestStateResponseBodyKind = "agreed"
+	// EarlierRequestStateResponseBodyKindProposal identifies the proposal branch.
+	EarlierRequestStateResponseBodyKindProposal EarlierRequestStateResponseBodyKind = "proposal"
+	// EarlierRequestStateResponseBodyKindRevised identifies the revised branch.
+	EarlierRequestStateResponseBodyKindRevised EarlierRequestStateResponseBodyKind = "revised"
+	// EarlierRequestStateResponseBodyKindUnavailable identifies the unavailable branch.
+	EarlierRequestStateResponseBodyKindUnavailable EarlierRequestStateResponseBodyKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u EarlierRequestStateResponseBody) Kind() EarlierRequestStateResponseBodyKind {
+	return u.kind
+}
+
+// NewEarlierRequestStateResponseBodyAgreed constructs EarlierRequestStateResponseBody with the agreed branch set.
+func NewEarlierRequestStateResponseBodyAgreed(v *EarlierRequestAgreementResponseBody) EarlierRequestStateResponseBody {
+	return EarlierRequestStateResponseBody{
+		kind:   EarlierRequestStateResponseBodyKindAgreed,
+		agreed: v,
+	}
+}
+
+// AsAgreed returns the value when the agreed branch is selected.
+func (u EarlierRequestStateResponseBody) AsAgreed() (_ *EarlierRequestAgreementResponseBody, ok bool) {
+	if u.kind != EarlierRequestStateResponseBodyKindAgreed {
+		return
+	}
+	return u.agreed, true
+}
+
+// SetAgreed selects the agreed branch and stores v.
+func (u *EarlierRequestStateResponseBody) SetAgreed(v *EarlierRequestAgreementResponseBody) {
+	*u = EarlierRequestStateResponseBody{
+		kind:   EarlierRequestStateResponseBodyKindAgreed,
+		agreed: v,
+	}
+}
+
+// NewEarlierRequestStateResponseBodyProposal constructs EarlierRequestStateResponseBody with the proposal branch set.
+func NewEarlierRequestStateResponseBodyProposal(v *EarlierProposalResponseBody) EarlierRequestStateResponseBody {
+	return EarlierRequestStateResponseBody{
+		kind:     EarlierRequestStateResponseBodyKindProposal,
+		proposal: v,
+	}
+}
+
+// AsProposal returns the value when the proposal branch is selected.
+func (u EarlierRequestStateResponseBody) AsProposal() (_ *EarlierProposalResponseBody, ok bool) {
+	if u.kind != EarlierRequestStateResponseBodyKindProposal {
+		return
+	}
+	return u.proposal, true
+}
+
+// SetProposal selects the proposal branch and stores v.
+func (u *EarlierRequestStateResponseBody) SetProposal(v *EarlierProposalResponseBody) {
+	*u = EarlierRequestStateResponseBody{
+		kind:     EarlierRequestStateResponseBodyKindProposal,
+		proposal: v,
+	}
+}
+
+// NewEarlierRequestStateResponseBodyRevised constructs EarlierRequestStateResponseBody with the revised branch set.
+func NewEarlierRequestStateResponseBodyRevised(v *RevisedEarlierRequestResponseBody) EarlierRequestStateResponseBody {
+	return EarlierRequestStateResponseBody{
+		kind:    EarlierRequestStateResponseBodyKindRevised,
+		revised: v,
+	}
+}
+
+// AsRevised returns the value when the revised branch is selected.
+func (u EarlierRequestStateResponseBody) AsRevised() (_ *RevisedEarlierRequestResponseBody, ok bool) {
+	if u.kind != EarlierRequestStateResponseBodyKindRevised {
+		return
+	}
+	return u.revised, true
+}
+
+// SetRevised selects the revised branch and stores v.
+func (u *EarlierRequestStateResponseBody) SetRevised(v *RevisedEarlierRequestResponseBody) {
+	*u = EarlierRequestStateResponseBody{
+		kind:    EarlierRequestStateResponseBodyKindRevised,
+		revised: v,
+	}
+}
+
+// NewEarlierRequestStateResponseBodyUnavailable constructs EarlierRequestStateResponseBody with the unavailable branch set.
+func NewEarlierRequestStateResponseBodyUnavailable(v *UnavailableEarlierRequestResponseBody) EarlierRequestStateResponseBody {
+	return EarlierRequestStateResponseBody{
+		kind:        EarlierRequestStateResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u EarlierRequestStateResponseBody) AsUnavailable() (_ *UnavailableEarlierRequestResponseBody, ok bool) {
+	if u.kind != EarlierRequestStateResponseBodyKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *EarlierRequestStateResponseBody) SetUnavailable(v *UnavailableEarlierRequestResponseBody) {
+	*u = EarlierRequestStateResponseBody{
+		kind:        EarlierRequestStateResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u EarlierRequestStateResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u EarlierRequestStateResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(EarlierRequestStateResponseBodyKindAgreed),
+			string(EarlierRequestStateResponseBodyKindProposal),
+			string(EarlierRequestStateResponseBodyKindRevised),
+			string(EarlierRequestStateResponseBodyKindUnavailable),
+		})
+	case EarlierRequestStateResponseBodyKindAgreed:
+		if u.agreed == nil {
+			return nil, goa.MissingFieldError("value", "EarlierRequestStateResponseBody")
+		}
+		return u.agreed, nil
+	case EarlierRequestStateResponseBodyKindProposal:
+		if u.proposal == nil {
+			return nil, goa.MissingFieldError("value", "EarlierRequestStateResponseBody")
+		}
+		return u.proposal, nil
+	case EarlierRequestStateResponseBodyKindRevised:
+		if u.revised == nil {
+			return nil, goa.MissingFieldError("value", "EarlierRequestStateResponseBody")
+		}
+		return u.revised, nil
+	case EarlierRequestStateResponseBodyKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "EarlierRequestStateResponseBody")
+		}
+		return u.unavailable, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(EarlierRequestStateResponseBodyKindAgreed),
+			string(EarlierRequestStateResponseBodyKindProposal),
+			string(EarlierRequestStateResponseBodyKindRevised),
+			string(EarlierRequestStateResponseBodyKindUnavailable),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u EarlierRequestStateResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("EarlierRequestStateResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *EarlierRequestStateResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "EarlierRequestStateResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(EarlierRequestStateResponseBodyKindAgreed):
+		var v *EarlierRequestAgreementResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAgreed(v)
+	case string(EarlierRequestStateResponseBodyKindProposal):
+		var v *EarlierProposalResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProposal(v)
+	case string(EarlierRequestStateResponseBodyKindRevised):
+		var v *RevisedEarlierRequestResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRevised(v)
+	case string(EarlierRequestStateResponseBodyKindUnavailable):
+		var v *UnavailableEarlierRequestResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "EarlierRequestStateResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(EarlierRequestStateResponseBodyKindAgreed),
+			string(EarlierRequestStateResponseBodyKindProposal),
+			string(EarlierRequestStateResponseBodyKindRevised),
+			string(EarlierRequestStateResponseBodyKindUnavailable),
+		})
+	}
+	return nil
+}
+
 // ExampleReviewResponseResponseBody holds exactly one of its branch values.
 type ExampleReviewResponseResponseBody struct {
 	kind   ExampleReviewResponseResponseBodyKind
@@ -34056,6 +34431,7 @@ type TeamMessageSubjectRequestBody struct {
 	storyFlow           *StoryFlowRefRequestBody
 	designNote          *DesignNoteReferenceRequestBody
 	liveTarget          *LiveTargetTrialRefRequestBody
+	verificationFailure *VerificationFailureReplyRequestBody
 }
 
 // TeamMessageSubjectRequestBodyKind records which TeamMessageSubjectRequestBody branch is selected.
@@ -34074,6 +34450,8 @@ const (
 	TeamMessageSubjectRequestBodyKindDesignNote TeamMessageSubjectRequestBodyKind = "design_note"
 	// TeamMessageSubjectRequestBodyKindLiveTarget identifies the live_target branch.
 	TeamMessageSubjectRequestBodyKindLiveTarget TeamMessageSubjectRequestBodyKind = "live_target"
+	// TeamMessageSubjectRequestBodyKindVerificationFailure identifies the verification_failure branch.
+	TeamMessageSubjectRequestBodyKindVerificationFailure TeamMessageSubjectRequestBodyKind = "verification_failure"
 )
 
 // Kind returns the selected branch.
@@ -34225,6 +34603,30 @@ func (u *TeamMessageSubjectRequestBody) SetLiveTarget(v *LiveTargetTrialRefReque
 	}
 }
 
+// NewTeamMessageSubjectRequestBodyVerificationFailure constructs TeamMessageSubjectRequestBody with the verification_failure branch set.
+func NewTeamMessageSubjectRequestBodyVerificationFailure(v *VerificationFailureReplyRequestBody) TeamMessageSubjectRequestBody {
+	return TeamMessageSubjectRequestBody{
+		kind:                TeamMessageSubjectRequestBodyKindVerificationFailure,
+		verificationFailure: v,
+	}
+}
+
+// AsVerificationFailure returns the value when the verification_failure branch is selected.
+func (u TeamMessageSubjectRequestBody) AsVerificationFailure() (_ *VerificationFailureReplyRequestBody, ok bool) {
+	if u.kind != TeamMessageSubjectRequestBodyKindVerificationFailure {
+		return
+	}
+	return u.verificationFailure, true
+}
+
+// SetVerificationFailure selects the verification_failure branch and stores v.
+func (u *TeamMessageSubjectRequestBody) SetVerificationFailure(v *VerificationFailureReplyRequestBody) {
+	*u = TeamMessageSubjectRequestBody{
+		kind:                TeamMessageSubjectRequestBodyKindVerificationFailure,
+		verificationFailure: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u TeamMessageSubjectRequestBody) Validate() error {
 	_, err := u.Value()
@@ -34243,6 +34645,7 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
 			string(TeamMessageSubjectRequestBodyKindDesignNote),
 			string(TeamMessageSubjectRequestBodyKindLiveTarget),
+			string(TeamMessageSubjectRequestBodyKindVerificationFailure),
 		})
 	case TeamMessageSubjectRequestBodyKindRefineChange:
 		if u.refineChange == nil {
@@ -34274,6 +34677,11 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
 		}
 		return u.liveTarget, nil
+	case TeamMessageSubjectRequestBodyKindVerificationFailure:
+		if u.verificationFailure == nil {
+			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
+		}
+		return u.verificationFailure, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(TeamMessageSubjectRequestBodyKindRefineChange),
@@ -34282,6 +34690,7 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
 			string(TeamMessageSubjectRequestBodyKindDesignNote),
 			string(TeamMessageSubjectRequestBodyKindLiveTarget),
+			string(TeamMessageSubjectRequestBodyKindVerificationFailure),
 		})
 	}
 }
@@ -34353,6 +34762,12 @@ func (u *TeamMessageSubjectRequestBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetLiveTarget(v)
+	case string(TeamMessageSubjectRequestBodyKindVerificationFailure):
+		var v *VerificationFailureReplyRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetVerificationFailure(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "TeamMessageSubjectRequestBody")
@@ -34364,6 +34779,7 @@ func (u *TeamMessageSubjectRequestBody) UnmarshalJSON(data []byte) error {
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
 			string(TeamMessageSubjectRequestBodyKindDesignNote),
 			string(TeamMessageSubjectRequestBodyKindLiveTarget),
+			string(TeamMessageSubjectRequestBodyKindVerificationFailure),
 		})
 	}
 	return nil
@@ -43187,16 +43603,16 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		body.RepositoryDocumentCommit = &repositoryDocumentCommit
 	}
 	if res.BasedOn != nil {
-		body.BasedOn = make([]*ChangeRevisionResponseBody, len(res.BasedOn))
+		body.BasedOn = make([]*EarlierRequestResponseBody, len(res.BasedOn))
 		for i, val := range res.BasedOn {
 			if val == nil {
 				body.BasedOn[i] = nil
 				continue
 			}
-			body.BasedOn[i] = marshalHighbayChangeRevisionToChangeRevisionResponseBody(val)
+			body.BasedOn[i] = marshalHighbayEarlierRequestToEarlierRequestResponseBody(val)
 		}
 	} else {
-		body.BasedOn = []*ChangeRevisionResponseBody{}
+		body.BasedOn = []*EarlierRequestResponseBody{}
 	}
 	if res.AgreedPredecessors != nil {
 		body.AgreedPredecessors = make([]*BuildAgreementResponseBody, len(res.AgreedPredecessors))
@@ -46848,6 +47264,20 @@ func NewGetTeamConversationForbiddenResponseBody(res *goa.ServiceError) *GetTeam
 // from the result of the "send_team_message" endpoint of the "highbay" service.
 func NewSendTeamMessageTeamUnavailableResponseBody(res *goa.ServiceError) *SendTeamMessageTeamUnavailableResponseBody {
 	body := &SendTeamMessageTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewSendTeamMessageDeliveryUnknownResponseBody builds the HTTP response body
+// from the result of the "send_team_message" endpoint of the "highbay" service.
+func NewSendTeamMessageDeliveryUnknownResponseBody(res *goa.ServiceError) *SendTeamMessageDeliveryUnknownResponseBody {
+	body := &SendTeamMessageDeliveryUnknownResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -53247,6 +53677,15 @@ func NewSendTeamMessagePayload(body *SendTeamMessageRequestBody) *highbay.SendTe
 			u := v.Context
 			u.SetLiveTarget((*highbay.LiveTargetTrialRef)(obj))
 			v.Context = u
+		case "verification_failure":
+			actual, _ := body.Context.AsVerificationFailure()
+			var obj *highbay.VerificationFailureReply
+			if actual != nil {
+				obj = unmarshalVerificationFailureReplyRequestBodyToHighbayVerificationFailureReply(actual)
+			}
+			u := v.Context
+			u.SetVerificationFailure((*highbay.VerificationFailureReply)(obj))
+			v.Context = u
 		}
 	}
 
@@ -54288,10 +54727,11 @@ func NewGetRevisionRepositoryDocumentPayload(changeID string, requestRevision st
 
 // NewGetStudioSnapshotPayload builds a highbay service get_studio_snapshot
 // endpoint payload.
-func NewGetStudioSnapshotPayload(changeID *string, requestRevision *string) *highbay.GetStudioSnapshotPayload {
+func NewGetStudioSnapshotPayload(changeID *string, requestRevision *string, earlierRequestStates *bool) *highbay.GetStudioSnapshotPayload {
 	v := &highbay.GetStudioSnapshotPayload{}
 	v.ChangeID = changeID
 	v.RequestRevision = requestRevision
+	v.EarlierRequestStates = earlierRequestStates
 
 	return v
 }
@@ -54935,6 +55375,13 @@ func ValidateSendTeamMessageRequestBody(body *SendTeamMessageRequestBody) (err e
 				actual, _ := body.Context.AsLiveTarget()
 				if actual != nil {
 					if err2 := validateLiveTargetTrialRefRequestBody(actual, "body.context.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "verification_failure":
+				actual, _ := body.Context.AsVerificationFailure()
+				if actual != nil {
+					if err2 := validateVerificationFailureReplyRequestBody(actual, "body.context.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -57406,6 +57853,164 @@ func validateLiveTargetTrialRefRequestBody(body *LiveTargetTrialRefRequestBody, 
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
+	}
+	return
+}
+
+// ValidateVerificationFailureReplyRequestBody runs the validations defined on
+// VerificationFailureReply
+func ValidateVerificationFailureReplyRequestBody(body *VerificationFailureReplyRequestBody) (err error) {
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if body.Builder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("builder", "body"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	if body.Check != nil {
+		if err2 := validateVerificationCheckLocationRequestBody(body.Check, "body.check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Builder != nil {
+		if err2 := validateVerificationRepairBuilderRequestBody(body.Builder, "body.builder"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateVerificationFailureReplyRequestBody checks VerificationFailureReply
+// and reports errors using the path supplied by its caller
+func validateVerificationFailureReplyRequestBody(body *VerificationFailureReplyRequestBody, path string) (err error) {
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
+	}
+	if body.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", path))
+	}
+	if body.Builder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("builder", path))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	if body.Check != nil {
+		if err2 := validateVerificationCheckLocationRequestBody(body.Check, path+".check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Builder != nil {
+		if err2 := validateVerificationRepairBuilderRequestBody(body.Builder, path+".builder"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateVerificationCheckLocationRequestBody runs the validations defined on
+// VerificationCheckLocation
+func ValidateVerificationCheckLocationRequestBody(body *VerificationCheckLocationRequestBody) (err error) {
+	if body.ScenarioID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_id", "body"))
+	}
+	if body.CheckIndex == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check_index", "body"))
+	}
+	if body.ScenarioID != nil {
+		if utf8.RuneCountInString(*body.ScenarioID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.scenario_id", *body.ScenarioID, utf8.RuneCountInString(*body.ScenarioID), 1, true))
+		}
+	}
+	if body.CheckIndex != nil {
+		if *body.CheckIndex < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.check_index", *body.CheckIndex, 0, true))
+		}
+	}
+	return
+}
+
+// validateVerificationCheckLocationRequestBody checks
+// VerificationCheckLocation and reports errors using the path supplied by its
+// caller
+func validateVerificationCheckLocationRequestBody(body *VerificationCheckLocationRequestBody, path string) (err error) {
+	if body.ScenarioID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_id", path))
+	}
+	if body.CheckIndex == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check_index", path))
+	}
+	if body.ScenarioID != nil {
+		if utf8.RuneCountInString(*body.ScenarioID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".scenario_id", *body.ScenarioID, utf8.RuneCountInString(*body.ScenarioID), 1, true))
+		}
+	}
+	if body.CheckIndex != nil {
+		if *body.CheckIndex < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".check_index", *body.CheckIndex, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateVerificationRepairBuilderRequestBody runs the validations defined on
+// VerificationRepairBuilder
+func ValidateVerificationRepairBuilderRequestBody(body *VerificationRepairBuilderRequestBody) (err error) {
+	if body.Handle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("handle", "body"))
+	}
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if body.Generation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("generation", "body"))
+	}
+	if body.Handle != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.handle", *body.Handle, "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.Generation != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.generation", *body.Generation, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// validateVerificationRepairBuilderRequestBody checks
+// VerificationRepairBuilder and reports errors using the path supplied by its
+// caller
+func validateVerificationRepairBuilderRequestBody(body *VerificationRepairBuilderRequestBody, path string) (err error) {
+	if body.Handle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("handle", path))
+	}
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", path))
+	}
+	if body.Generation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("generation", path))
+	}
+	if body.Handle != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".handle", *body.Handle, "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.Generation != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".generation", *body.Generation, "^[0-9a-f]{64}$"))
 	}
 	return
 }

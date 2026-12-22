@@ -905,13 +905,34 @@ paths:
                                             latest_attempt:
                                                 accepted_at: "1999-02-10T21:46:09Z"
                                                 failure_reasons:
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
@@ -931,13 +952,34 @@ paths:
                                             repair_attempt:
                                                 accepted_at: "1999-02-10T21:46:09Z"
                                                 failure_reasons:
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
@@ -1854,13 +1896,34 @@ paths:
                                             latest_attempt:
                                                 accepted_at: "1999-02-10T21:46:09Z"
                                                 failure_reasons:
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
@@ -1880,13 +1943,34 @@ paths:
                                             repair_attempt:
                                                 accepted_at: "1999-02-10T21:46:09Z"
                                                 failure_reasons:
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
@@ -2441,13 +2525,34 @@ paths:
                                     latest_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -2467,13 +2572,34 @@ paths:
                                     repair_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -2771,13 +2897,34 @@ paths:
                                     latest_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -2797,13 +2944,34 @@ paths:
                                     repair_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -2960,13 +3128,34 @@ paths:
                                     latest_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -2986,13 +3175,34 @@ paths:
                                     repair_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -3153,13 +3363,34 @@ paths:
                                     latest_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -3179,13 +3410,34 @@ paths:
                                     repair_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -3339,13 +3591,34 @@ paths:
                                     latest_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -3365,13 +3638,34 @@ paths:
                                     repair_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -3547,13 +3841,34 @@ paths:
                                     latest_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -3573,13 +3888,34 @@ paths:
                                     repair_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -4117,13 +4453,34 @@ paths:
                                     latest_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -4143,13 +4500,34 @@ paths:
                                     repair_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -4723,13 +5101,34 @@ paths:
                                     latest_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -4749,13 +5148,34 @@ paths:
                                     repair_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -7178,13 +7598,34 @@ paths:
                                             latest_attempt:
                                                 accepted_at: "1999-02-10T21:46:09Z"
                                                 failure_reasons:
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
@@ -7204,13 +7645,34 @@ paths:
                                             repair_attempt:
                                                 accepted_at: "1999-02-10T21:46:09Z"
                                                 failure_reasons:
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
@@ -7609,13 +8071,34 @@ paths:
                                             latest_attempt:
                                                 accepted_at: "1999-02-10T21:46:09Z"
                                                 failure_reasons:
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
@@ -7635,13 +8118,34 @@ paths:
                                             repair_attempt:
                                                 accepted_at: "1999-02-10T21:46:09Z"
                                                 failure_reasons:
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
@@ -8014,13 +8518,34 @@ paths:
                                             latest_attempt:
                                                 accepted_at: "1999-02-10T21:46:09Z"
                                                 failure_reasons:
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
@@ -8040,13 +8565,34 @@ paths:
                                             repair_attempt:
                                                 accepted_at: "1999-02-10T21:46:09Z"
                                                 failure_reasons:
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
@@ -8704,13 +9250,34 @@ paths:
                                             latest_attempt:
                                                 accepted_at: "1999-02-10T21:46:09Z"
                                                 failure_reasons:
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
@@ -8730,13 +9297,34 @@ paths:
                                             repair_attempt:
                                                 accepted_at: "1999-02-10T21:46:09Z"
                                                 failure_reasons:
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
@@ -22537,6 +23125,15 @@ paths:
                     description: Exact saved revision on change_id. Omit to open the latest revision.
                     example: Labore nesciunt dolor incidunt autem provident.
                   example: Labore nesciunt dolor incidunt autem provident.
+                - name: earlier_request_states
+                  in: query
+                  description: Return the state of every earlier request in based_on. Omit to receive based_on without states.
+                  allowEmptyValue: true
+                  schema:
+                    type: boolean
+                    description: Return the state of every earlier request in based_on. Omit to receive based_on without states.
+                    example: true
+                  example: true
             responses:
                 "200":
                     description: OK response.
@@ -22586,14 +23183,26 @@ paths:
                                       title: "8"
                                 base_commit: e9f99b4f5bdf6e95c4e4130f6b9ce92731603a2d
                                 based_on:
-                                    - change_id: q
-                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                    - change_id: q
-                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                    - change_id: q
-                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                    - change_id: q
-                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    - change_id: psv
+                                      request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                                      state:
+                                        agreed_revision: 28v
+                                        kind: agreed
+                                    - change_id: psv
+                                      request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                                      state:
+                                        agreed_revision: 28v
+                                        kind: agreed
+                                    - change_id: psv
+                                      request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                                      state:
+                                        agreed_revision: 28v
+                                        kind: agreed
+                                    - change_id: psv
+                                      request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                                      state:
+                                        agreed_revision: 28v
+                                        kind: agreed
                                 baseline_layout_dirty: true
                                 change_id: Est saepe nulla vitae sit.
                                 changes:
@@ -26880,7 +27489,7 @@ paths:
             tags:
                 - highbay
             summary: send_team_message highbay
-            description: Post a message from the user in the browser workspace to the project's Chorus channel. Highbay resolves role mentions to registered handles and addresses a plain team message to the Architect when it does not reply to a present agent. Highbay starts a missing Architect when addressed or when the user writes @all. It starts a missing Skeptic when directly addressed, or when a registered Skeptic is included in @all. Attached files and screenshots are saved in the project's isolated attachment folder for coding agents to read. A revise_answers context has its answers checked against the change's latest revision, and once the message is posted Highbay records them on that revision, each replacing the answer recorded earlier for its question, so get_change reports them as draft_answers and pending_answers and revise_change is held to them; on an agreed revision an answer equal to the confirmed one is recorded only when it replaces a recorded answer. A message that cannot be posted records nothing. Such messages are handled one at a time.
+            description: Post a message from the user in the browser workspace to the project's Chorus channel. Highbay resolves role mentions to registered handles and addresses a plain team message to the Architect when it does not reply to a present agent. Highbay starts a missing Architect when addressed or when the user writes @all. It starts a missing Skeptic when directly addressed, or when a registered Skeptic is included in @all. Attached files and screenshots are saved in the project's isolated attachment folder for coding agents to read. A verification_failure context addresses only the Builder who still owns the repair assignment and quotes the public failed check from the named run. A revise_answers context has its answers checked against the change's latest revision, and once the message is posted Highbay records them on that revision, each replacing the answer recorded earlier for its question, so get_change reports them as draft_answers and pending_answers and revise_change is held to them; on an agreed revision an answer equal to the confirmed one is recorded only when it replaces a recorded answer. A message that cannot be posted records nothing. Such messages are handled one at a time.
             operationId: highbay#send_team_message
             requestBody:
                 description: Request body for send_team_message.
@@ -26901,12 +27510,11 @@ paths:
                                   media_type: xj9
                                   name: i76
                             context:
-                                type: revise_answers
+                                type: architecture_element
                                 value:
-                                    answers:
-                                        Nihil ullam non culpa perspiciatis sit aut.: "\U000925D8"
-                                    change_id: o
-                                    request_revision: ad2
+                                    change_id: Corrupti non quia nam recusandae et.
+                                    element_id: 48x
+                                    element_name: dl
                             guide_choice:
                                 client: antigravity
                                 model: Et voluptates occaecati consequatur eos.
@@ -26978,7 +27586,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: The person question was already answered or was closed during this send. A revise_answers context may also name a request_revision that is not the change''s latest revision, or another revision may have become latest during the post, in which case the message was sent and no answer was recorded.'
+                    description: 'conflict: The person question was already answered or was closed during this send, or a verification check no longer has the repair assignment the person saw. A revise_answers context may also name a request_revision that is not the change''s latest revision, or another revision may have become latest during the post, in which case the message was sent and no answer was recorded.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -26991,7 +27599,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The message lacks text or an attachment, a design note lacks the person''s words, the selected guide client cannot launch, a worker recipient or mention does not identify one worker, the composed message exceeds its limit (4,000 characters, or Chorus''s 16,000 characters for a design note), an authoring or design note context targets someone other than the Architect, or a revise_answers context answers no question or a question the revision does not ask.'
+                    description: 'unprocessable: The message lacks text or an attachment, a design note lacks the person''s words, the selected guide client cannot launch, a worker recipient or mention does not identify one worker, the composed message exceeds its limit (4,000 characters, or Chorus''s 16,000 characters for a design note or verification reply), an authoring or design note context targets someone other than the Architect, a verification reply supplies a second recipient or subject, or a revise_answers context answers no question or a question the revision does not ask.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -27039,6 +27647,19 @@ paths:
                                     seq: 5256674202862748998
                                     target: Rerum vel aspernatur corrupti.
                                     text: Occaecati ut quia laborum.
+                "502":
+                    description: 'delivery_unknown: Highbay sent the request to Chorus and could not confirm whether it posted. Check Project channel before sending again.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: delivery_unknown
+                                temporary: false
+                                timeout: false
                 "503":
                     description: 'team_unavailable: Highbay could not check the chosen client''s launch options, accept the message in Chorus, or start the addressed design agent.'
                     content:
@@ -32623,13 +33244,34 @@ paths:
                                             latest_attempt:
                                                 accepted_at: "1999-02-10T21:46:09Z"
                                                 failure_reasons:
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
@@ -32649,13 +33291,34 @@ paths:
                                             repair_attempt:
                                                 accepted_at: "1999-02-10T21:46:09Z"
                                                 failure_reasons:
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
-                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                    - builder:
+                                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                        handle: 3Ec
+                                                        service_key: "5"
+                                                      check:
+                                                        check_index: 7608521113380483
+                                                        scenario_id: "76"
+                                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                                       reason: "7"
                                                       service_key: Delectus quod sint unde.
                                                 inputs_current: false
@@ -37134,13 +37797,34 @@ components:
                     latest_attempt:
                         accepted_at: "1999-02-10T21:46:09Z"
                         failure_reasons:
-                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                            - builder:
+                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                handle: 3Ec
+                                service_key: "5"
+                              check:
+                                check_index: 7608521113380483
+                                scenario_id: "76"
+                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                               reason: "7"
                               service_key: Delectus quod sint unde.
-                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                            - builder:
+                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                handle: 3Ec
+                                service_key: "5"
+                              check:
+                                check_index: 7608521113380483
+                                scenario_id: "76"
+                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                               reason: "7"
                               service_key: Delectus quod sint unde.
-                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                            - builder:
+                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                handle: 3Ec
+                                service_key: "5"
+                              check:
+                                check_index: 7608521113380483
+                                scenario_id: "76"
+                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                               reason: "7"
                               service_key: Delectus quod sint unde.
                         inputs_current: false
@@ -37160,13 +37844,34 @@ components:
                     repair_attempt:
                         accepted_at: "1999-02-10T21:46:09Z"
                         failure_reasons:
-                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                            - builder:
+                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                handle: 3Ec
+                                service_key: "5"
+                              check:
+                                check_index: 7608521113380483
+                                scenario_id: "76"
+                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                               reason: "7"
                               service_key: Delectus quod sint unde.
-                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                            - builder:
+                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                handle: 3Ec
+                                service_key: "5"
+                              check:
+                                check_index: 7608521113380483
+                                scenario_id: "76"
+                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                               reason: "7"
                               service_key: Delectus quod sint unde.
-                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                            - builder:
+                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                handle: 3Ec
+                                service_key: "5"
+                              check:
+                                check_index: 7608521113380483
+                                scenario_id: "76"
+                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                               reason: "7"
                               service_key: Delectus quod sint unde.
                         inputs_current: false
@@ -37574,13 +38279,34 @@ components:
                 latest_attempt:
                     accepted_at: "1999-02-10T21:46:09Z"
                     failure_reasons:
-                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                        - builder:
+                            generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                            handle: 3Ec
+                            service_key: "5"
+                          check:
+                            check_index: 7608521113380483
+                            scenario_id: "76"
+                          flow_key: Qui sit molestiae est eaque cupiditate labore.
                           reason: "7"
                           service_key: Delectus quod sint unde.
-                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                        - builder:
+                            generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                            handle: 3Ec
+                            service_key: "5"
+                          check:
+                            check_index: 7608521113380483
+                            scenario_id: "76"
+                          flow_key: Qui sit molestiae est eaque cupiditate labore.
                           reason: "7"
                           service_key: Delectus quod sint unde.
-                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                        - builder:
+                            generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                            handle: 3Ec
+                            service_key: "5"
+                          check:
+                            check_index: 7608521113380483
+                            scenario_id: "76"
+                          flow_key: Qui sit molestiae est eaque cupiditate labore.
                           reason: "7"
                           service_key: Delectus quod sint unde.
                     inputs_current: false
@@ -37600,13 +38326,34 @@ components:
                 repair_attempt:
                     accepted_at: "1999-02-10T21:46:09Z"
                     failure_reasons:
-                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                        - builder:
+                            generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                            handle: 3Ec
+                            service_key: "5"
+                          check:
+                            check_index: 7608521113380483
+                            scenario_id: "76"
+                          flow_key: Qui sit molestiae est eaque cupiditate labore.
                           reason: "7"
                           service_key: Delectus quod sint unde.
-                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                        - builder:
+                            generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                            handle: 3Ec
+                            service_key: "5"
+                          check:
+                            check_index: 7608521113380483
+                            scenario_id: "76"
+                          flow_key: Qui sit molestiae est eaque cupiditate labore.
                           reason: "7"
                           service_key: Delectus quod sint unde.
-                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                        - builder:
+                            generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                            handle: 3Ec
+                            service_key: "5"
+                          check:
+                            check_index: 7608521113380483
+                            scenario_id: "76"
+                          flow_key: Qui sit molestiae est eaque cupiditate labore.
                           reason: "7"
                           service_key: Delectus quod sint unde.
                     inputs_current: false
@@ -39784,13 +40531,34 @@ components:
                                 latest_attempt:
                                     accepted_at: "1999-02-10T21:46:09Z"
                                     failure_reasons:
-                                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                        - builder:
+                                            generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                            handle: 3Ec
+                                            service_key: "5"
+                                          check:
+                                            check_index: 7608521113380483
+                                            scenario_id: "76"
+                                          flow_key: Qui sit molestiae est eaque cupiditate labore.
                                           reason: "7"
                                           service_key: Delectus quod sint unde.
-                                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                        - builder:
+                                            generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                            handle: 3Ec
+                                            service_key: "5"
+                                          check:
+                                            check_index: 7608521113380483
+                                            scenario_id: "76"
+                                          flow_key: Qui sit molestiae est eaque cupiditate labore.
                                           reason: "7"
                                           service_key: Delectus quod sint unde.
-                                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                        - builder:
+                                            generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                            handle: 3Ec
+                                            service_key: "5"
+                                          check:
+                                            check_index: 7608521113380483
+                                            scenario_id: "76"
+                                          flow_key: Qui sit molestiae est eaque cupiditate labore.
                                           reason: "7"
                                           service_key: Delectus quod sint unde.
                                     inputs_current: false
@@ -39810,13 +40578,34 @@ components:
                                 repair_attempt:
                                     accepted_at: "1999-02-10T21:46:09Z"
                                     failure_reasons:
-                                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                        - builder:
+                                            generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                            handle: 3Ec
+                                            service_key: "5"
+                                          check:
+                                            check_index: 7608521113380483
+                                            scenario_id: "76"
+                                          flow_key: Qui sit molestiae est eaque cupiditate labore.
                                           reason: "7"
                                           service_key: Delectus quod sint unde.
-                                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                        - builder:
+                                            generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                            handle: 3Ec
+                                            service_key: "5"
+                                          check:
+                                            check_index: 7608521113380483
+                                            scenario_id: "76"
+                                          flow_key: Qui sit molestiae est eaque cupiditate labore.
                                           reason: "7"
                                           service_key: Delectus quod sint unde.
-                                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                        - builder:
+                                            generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                            handle: 3Ec
+                                            service_key: "5"
+                                          check:
+                                            check_index: 7608521113380483
+                                            scenario_id: "76"
+                                          flow_key: Qui sit molestiae est eaque cupiditate labore.
                                           reason: "7"
                                           service_key: Delectus quod sint unde.
                                     inputs_current: false
@@ -40496,13 +41285,34 @@ components:
                                     latest_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -40522,13 +41332,34 @@ components:
                                     repair_attempt:
                                         accepted_at: "1999-02-10T21:46:09Z"
                                         failure_reasons:
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
-                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                            - builder:
+                                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                                handle: 3Ec
+                                                service_key: "5"
+                                              check:
+                                                check_index: 7608521113380483
+                                                scenario_id: "76"
+                                              flow_key: Qui sit molestiae est eaque cupiditate labore.
                                               reason: "7"
                                               service_key: Delectus quod sint unde.
                                         inputs_current: false
@@ -40934,13 +41765,34 @@ components:
                             latest_attempt:
                                 accepted_at: "1999-02-10T21:46:09Z"
                                 failure_reasons:
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
                                 inputs_current: false
@@ -40960,13 +41812,34 @@ components:
                             repair_attempt:
                                 accepted_at: "1999-02-10T21:46:09Z"
                                 failure_reasons:
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
                                 inputs_current: false
@@ -46012,6 +46885,80 @@ components:
             required:
                 - previous
                 - current
+        EarlierRequest:
+            type: object
+            properties:
+                change_id:
+                    type: string
+                    description: Identifier of the Change Card.
+                    example: psv
+                    minLength: 1
+                    maxLength: 128
+                request_revision:
+                    type: string
+                    description: Identifier of the exact saved revision.
+                    example: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                    pattern: ^[0-9a-f]{64}$
+                state:
+                    type: object
+                    description: What the earlier request's Change Card shows now, read with this snapshot. Present on every item exactly when get_studio_snapshot is called with earlier_request_states.
+                    example:
+                        agreed_revision: 28v
+                        kind: agreed
+                    anyOf:
+                        - type: object
+                          properties:
+                            agreed_revision:
+                                type: string
+                                description: The request_revision of that agreement. It can differ from the recorded revision when the agreement was saved as a later revision. Open it to read what Agree relies on.
+                                example: q
+                                minLength: 1
+                            kind:
+                                type: string
+                                enum:
+                                    - agreed
+                          example:
+                            agreed_revision: q
+                          required:
+                            - agreed_revision
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - proposal
+                          example: {}
+                          required:
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - revised
+                          example: {}
+                          required:
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - unavailable
+                          example: {}
+                          required:
+                            - kind
+            description: An earlier request this design was made on, at the exact revision Highbay recorded with the design. Agreeing to the design needs each earlier request agreed with the commitments of that revision.
+            example:
+                change_id: psv
+                request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                state:
+                    agreed_revision: 28v
+                    kind: agreed
+            required:
+                - change_id
+                - request_revision
         EarlyAgreementReview:
             type: object
             properties:
@@ -48716,13 +49663,34 @@ components:
                             latest_attempt:
                                 accepted_at: "1999-02-10T21:46:09Z"
                                 failure_reasons:
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
                                 inputs_current: false
@@ -48742,13 +49710,34 @@ components:
                             repair_attempt:
                                 accepted_at: "1999-02-10T21:46:09Z"
                                 failure_reasons:
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
                                 inputs_current: false
@@ -54280,12 +55269,11 @@ components:
                     type: object
                     description: Optional structured workspace context formatted into the Chorus message by the server.
                     example:
-                        type: revise_answers
+                        type: architecture_element
                         value:
-                            answers:
-                                Nihil ullam non culpa perspiciatis sit aut.: "\U000925D8"
-                            change_id: o
-                            request_revision: ad2
+                            change_id: Corrupti non quia nam recusandae et.
+                            element_id: 48x
+                            element_name: dl
                     anyOf:
                         - type: object
                           properties:
@@ -54353,6 +55341,17 @@ components:
                           required:
                             - type
                             - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - verification_failure
+                            value:
+                                $ref: '#/components/schemas/VerificationFailureReply'
+                          required:
+                            - type
+                            - value
                 guide_choice:
                     $ref: '#/components/schemas/RoleAgentChoice'
                 reply_to:
@@ -54395,12 +55394,11 @@ components:
                       media_type: xj9
                       name: i76
                 context:
-                    type: revise_answers
+                    type: architecture_element
                     value:
-                        answers:
-                            Nihil ullam non culpa perspiciatis sit aut.: "\U000925D8"
-                        change_id: o
-                        request_revision: ad2
+                        change_id: Corrupti non quia nam recusandae et.
+                        element_id: 48x
+                        element_name: dl
                 guide_choice:
                     client: antigravity
                     model: Et voluptates occaecati consequatur eos.
@@ -57224,13 +58222,34 @@ components:
                         latest_attempt:
                             accepted_at: "1999-02-10T21:46:09Z"
                             failure_reasons:
-                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                - builder:
+                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                    handle: 3Ec
+                                    service_key: "5"
+                                  check:
+                                    check_index: 7608521113380483
+                                    scenario_id: "76"
+                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
                                   reason: "7"
                                   service_key: Delectus quod sint unde.
-                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                - builder:
+                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                    handle: 3Ec
+                                    service_key: "5"
+                                  check:
+                                    check_index: 7608521113380483
+                                    scenario_id: "76"
+                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
                                   reason: "7"
                                   service_key: Delectus quod sint unde.
-                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                - builder:
+                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                    handle: 3Ec
+                                    service_key: "5"
+                                  check:
+                                    check_index: 7608521113380483
+                                    scenario_id: "76"
+                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
                                   reason: "7"
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
@@ -57250,13 +58269,34 @@ components:
                         repair_attempt:
                             accepted_at: "1999-02-10T21:46:09Z"
                             failure_reasons:
-                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                - builder:
+                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                    handle: 3Ec
+                                    service_key: "5"
+                                  check:
+                                    check_index: 7608521113380483
+                                    scenario_id: "76"
+                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
                                   reason: "7"
                                   service_key: Delectus quod sint unde.
-                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                - builder:
+                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                    handle: 3Ec
+                                    service_key: "5"
+                                  check:
+                                    check_index: 7608521113380483
+                                    scenario_id: "76"
+                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
                                   reason: "7"
                                   service_key: Delectus quod sint unde.
-                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                - builder:
+                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                    handle: 3Ec
+                                    service_key: "5"
+                                  check:
+                                    check_index: 7608521113380483
+                                    scenario_id: "76"
+                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
                                   reason: "7"
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
@@ -63202,17 +64242,29 @@ components:
                 based_on:
                     type: array
                     items:
-                        $ref: '#/components/schemas/ChangeRevision'
+                        $ref: '#/components/schemas/EarlierRequest'
                     description: Earlier design revisions Highbay recorded with this exact design, in design order. Empty for the project design and standalone changes.
                     example:
-                        - change_id: q
-                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                        - change_id: q
-                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                        - change_id: q
-                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                        - change_id: q
-                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: psv
+                          request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                          state:
+                            agreed_revision: 28v
+                            kind: agreed
+                        - change_id: psv
+                          request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                          state:
+                            agreed_revision: 28v
+                            kind: agreed
+                        - change_id: psv
+                          request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                          state:
+                            agreed_revision: 28v
+                            kind: agreed
+                        - change_id: psv
+                          request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                          state:
+                            agreed_revision: 28v
+                            kind: agreed
                 baseline_layout_dirty:
                     type: boolean
                     description: True when viewing repository_head with unsaved drags in baseline_layout.json ready to write to diagram/layout.json.
@@ -66570,14 +67622,26 @@ components:
                       title: "8"
                 base_commit: e9f99b4f5bdf6e95c4e4130f6b9ce92731603a2d
                 based_on:
-                    - change_id: q
-                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                    - change_id: q
-                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                    - change_id: q
-                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                    - change_id: q
-                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: psv
+                      request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                      state:
+                        agreed_revision: 28v
+                        kind: agreed
+                    - change_id: psv
+                      request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                      state:
+                        agreed_revision: 28v
+                        kind: agreed
+                    - change_id: psv
+                      request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                      state:
+                        agreed_revision: 28v
+                        kind: agreed
+                    - change_id: psv
+                      request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                      state:
+                        agreed_revision: 28v
+                        kind: agreed
                 baseline_layout_dirty: true
                 change_id: Est saepe nulla vitae sit.
                 changes:
@@ -76310,13 +77374,34 @@ components:
                         $ref: '#/components/schemas/VerificationFailure'
                     description: A bounded summary for a failed or unfinished attempt. Open the result for the full report.
                     example:
-                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                        - builder:
+                            generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                            handle: 3Ec
+                            service_key: "5"
+                          check:
+                            check_index: 7608521113380483
+                            scenario_id: "76"
+                          flow_key: Qui sit molestiae est eaque cupiditate labore.
                           reason: "7"
                           service_key: Delectus quod sint unde.
-                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                        - builder:
+                            generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                            handle: 3Ec
+                            service_key: "5"
+                          check:
+                            check_index: 7608521113380483
+                            scenario_id: "76"
+                          flow_key: Qui sit molestiae est eaque cupiditate labore.
                           reason: "7"
                           service_key: Delectus quod sint unde.
-                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                        - builder:
+                            generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                            handle: 3Ec
+                            service_key: "5"
+                          check:
+                            check_index: 7608521113380483
+                            scenario_id: "76"
+                          flow_key: Qui sit molestiae est eaque cupiditate labore.
                           reason: "7"
                           service_key: Delectus quod sint unde.
                     maxItems: 3
@@ -76381,13 +77466,34 @@ components:
             example:
                 accepted_at: "1999-02-10T21:46:09Z"
                 failure_reasons:
-                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                    - builder:
+                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                        handle: 3Ec
+                        service_key: "5"
+                      check:
+                        check_index: 7608521113380483
+                        scenario_id: "76"
+                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                       reason: "7"
                       service_key: Delectus quod sint unde.
-                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                    - builder:
+                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                        handle: 3Ec
+                        service_key: "5"
+                      check:
+                        check_index: 7608521113380483
+                        scenario_id: "76"
+                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                       reason: "7"
                       service_key: Delectus quod sint unde.
-                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                    - builder:
+                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                        handle: 3Ec
+                        service_key: "5"
+                      check:
+                        check_index: 7608521113380483
+                        scenario_id: "76"
+                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                       reason: "7"
                       service_key: Delectus quod sint unde.
                 inputs_current: false
@@ -76435,6 +77541,27 @@ components:
             required:
                 - name
                 - passed
+        VerificationCheckLocation:
+            type: object
+            properties:
+                check_index:
+                    type: integer
+                    description: Zero-based position in the saved scenario's complete, unfiltered check list.
+                    example: 7608521113380483
+                    format: int64
+                    minimum: 0
+                scenario_id:
+                    type: string
+                    description: Identifier of the public scenario that ran the check.
+                    example: "76"
+                    minLength: 1
+            description: Identifies one check in a saved report by its public scenario and position in that scenario's original check order.
+            example:
+                check_index: 7608521113380483
+                scenario_id: "76"
+            required:
+                - scenario_id
+                - check_index
         VerificationCompleted:
             type: object
             properties:
@@ -76543,6 +77670,10 @@ components:
         VerificationFailure:
             type: object
             properties:
+                builder:
+                    $ref: '#/components/schemas/VerificationRepairBuilder'
+                check:
+                    $ref: '#/components/schemas/VerificationCheckLocation'
                 flow_key:
                     type: string
                     description: Agreed flow checked by the failed scenario, when the run records an exact match.
@@ -76559,11 +77690,44 @@ components:
                     example: Delectus quod sint unde.
             description: A concise explanation safe to share with the team. Hidden test names and diagnostics never appear.
             example:
+                builder:
+                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                    handle: 3Ec
+                    service_key: "5"
+                check:
+                    check_index: 7608521113380483
+                    scenario_id: "76"
                 flow_key: Qui sit molestiae est eaque cupiditate labore.
                 reason: "7"
                 service_key: Delectus quod sint unde.
             required:
                 - reason
+        VerificationFailureReply:
+            type: object
+            properties:
+                builder:
+                    $ref: '#/components/schemas/VerificationRepairBuilder'
+                check:
+                    $ref: '#/components/schemas/VerificationCheckLocation'
+                run_id:
+                    type: string
+                    description: Identifier of the saved verification attempt.
+                    example: j
+                    minLength: 1
+            description: Addresses a Project channel post to the Builder repairing a particular public failed check. Highbay verifies the current assignment and derives the quoted text from the saved result.
+            example:
+                builder:
+                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                    handle: 3Ec
+                    service_key: "5"
+                check:
+                    check_index: 7608521113380483
+                    scenario_id: "76"
+                run_id: j
+            required:
+                - run_id
+                - check
+                - builder
         VerificationListResult:
             type: object
             properties:
@@ -76795,6 +77959,33 @@ components:
                 stage: checkout
             required:
                 - stage
+        VerificationRepairBuilder:
+            type: object
+            properties:
+                generation:
+                    type: string
+                    description: Identity derived from the saved repair assignment.
+                    example: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                    pattern: ^[0-9a-f]{64}$
+                handle:
+                    type: string
+                    description: Registered Builder handle that owns the repair.
+                    example: 3Ec
+                    pattern: ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$
+                service_key:
+                    type: string
+                    description: Service the Builder is repairing.
+                    example: "5"
+                    minLength: 1
+            description: A Builder's current repair assignment. The workspace repeats this identity when sending from the check so Highbay can refuse a send after reassignment.
+            example:
+                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                handle: 3Ec
+                service_key: "5"
+            required:
+                - handle
+                - service_key
+                - generation
         VerificationReview:
             type: object
             properties:
@@ -80062,13 +81253,34 @@ components:
                         latest_attempt:
                             accepted_at: "1999-02-10T21:46:09Z"
                             failure_reasons:
-                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                - builder:
+                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                    handle: 3Ec
+                                    service_key: "5"
+                                  check:
+                                    check_index: 7608521113380483
+                                    scenario_id: "76"
+                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
                                   reason: "7"
                                   service_key: Delectus quod sint unde.
-                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                - builder:
+                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                    handle: 3Ec
+                                    service_key: "5"
+                                  check:
+                                    check_index: 7608521113380483
+                                    scenario_id: "76"
+                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
                                   reason: "7"
                                   service_key: Delectus quod sint unde.
-                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                - builder:
+                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                    handle: 3Ec
+                                    service_key: "5"
+                                  check:
+                                    check_index: 7608521113380483
+                                    scenario_id: "76"
+                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
                                   reason: "7"
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
@@ -80088,13 +81300,34 @@ components:
                         repair_attempt:
                             accepted_at: "1999-02-10T21:46:09Z"
                             failure_reasons:
-                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                - builder:
+                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                    handle: 3Ec
+                                    service_key: "5"
+                                  check:
+                                    check_index: 7608521113380483
+                                    scenario_id: "76"
+                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
                                   reason: "7"
                                   service_key: Delectus quod sint unde.
-                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                - builder:
+                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                    handle: 3Ec
+                                    service_key: "5"
+                                  check:
+                                    check_index: 7608521113380483
+                                    scenario_id: "76"
+                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
                                   reason: "7"
                                   service_key: Delectus quod sint unde.
-                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                - builder:
+                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                    handle: 3Ec
+                                    service_key: "5"
+                                  check:
+                                    check_index: 7608521113380483
+                                    scenario_id: "76"
+                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
                                   reason: "7"
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
@@ -80779,13 +82012,34 @@ components:
                             latest_attempt:
                                 accepted_at: "1999-02-10T21:46:09Z"
                                 failure_reasons:
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
                                 inputs_current: false
@@ -80805,13 +82059,34 @@ components:
                             repair_attempt:
                                 accepted_at: "1999-02-10T21:46:09Z"
                                 failure_reasons:
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
-                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                    - builder:
+                                        generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
+                                        handle: 3Ec
+                                        service_key: "5"
+                                      check:
+                                        check_index: 7608521113380483
+                                        scenario_id: "76"
+                                      flow_key: Qui sit molestiae est eaque cupiditate labore.
                                       reason: "7"
                                       service_key: Delectus quod sint unde.
                                 inputs_current: false

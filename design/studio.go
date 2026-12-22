@@ -439,80 +439,6 @@ var StudioPulsePool = Type("StudioPulsePool", func() {
 	Required("key", "max_queued_jobs", "jobs", "types")
 })
 
-// SkepticFindingKind determines who acts on an independent review finding.
-var SkepticFindingKind = Type("SkepticFindingKind", String, func() {
-	Description("A passed check is reviewed. A defect needs an Architect repair and a Skeptic recheck. The Architect decides how to respond to a dissent. A needs_decision finding needs a linked choice from the person.")
-	Enum("reviewed", "defect", "dissent", "needs_decision")
-})
-
-// ReportedSkepticFinding is one finding submitted by the read-only Skeptic via submit_design_review.
-var ReportedSkepticFinding = Type("ReportedSkepticFinding", func() {
-	Description("One adversarial domain, failure-mode, or trust-boundary finding submitted by the Skeptic for a reviewed revision.")
-	Attribute("target_key", String, "Key of the Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool examined.", func() {
-		Pattern(nonBlank)
-	})
-	Attribute("kind", SkepticFindingKind, "What the review found and who acts on it.")
-	Attribute("title", String, "A short title that names the consequence in everyday product language.", func() {
-		Pattern(nonBlank)
-		MaxLength(200)
-	})
-	Attribute("skeptic_view", String, "Explain when the problem can happen and what it means for the user in one or two plain sentences. For a check that passed, say what you verified. The note appears with any linked Decision.", func() {
-		Pattern(nonBlank)
-		MaxLength(1200)
-	})
-	Required("target_key", "kind", "title", "skeptic_view")
-})
-
-// SkepticRecheckOutcome says whether the assigned repair addresses the defect.
-var SkepticRecheckOutcome = Type("SkepticRecheckOutcome", String, func() {
-	Description("A passed recheck confirms the repair addresses the original defect. A failed recheck leaves the defect open.")
-	Enum("passed", "failed")
-})
-
-// ReportedSkepticRecheck is the Skeptic's result for a previously filed defect.
-var ReportedSkepticRecheck = Type("ReportedSkepticRecheck", func() {
-	Description("The result of checking one assigned defect on the proposal under review.")
-	Attribute("finding_id", String, "Server-assigned ID of the open defect check.", func() { MinLength(1) })
-	Attribute("outcome", SkepticRecheckOutcome, "Whether the repair addresses the defect.")
-	Attribute("observation", String, "What the Skeptic checked and what still fails, if anything.", func() {
-		Pattern(nonBlank)
-	})
-	Required("finding_id", "outcome", "observation")
-})
-
-// SkepticRecheck preserves one result alongside the original observation.
-var SkepticRecheck = Type("SkepticRecheck", func() {
-	Description("A saved result of a Skeptic recheck of this finding on one exact proposal.")
-	Attribute("reviewed_revision", String, "Proposal revision inspected by the Skeptic.", func() { MinLength(1) })
-	Attribute("outcome", SkepticRecheckOutcome, "Whether the repair addressed the defect.")
-	Attribute("observation", String, "What the Skeptic verified or what still failed.", func() { MinLength(1) })
-	Required("reviewed_revision", "outcome", "observation")
-})
-
-// SkepticDissentResponse records the Architect's reason for keeping the proposal.
-var SkepticDissentResponse = Type("SkepticDissentResponse", func() {
-	Description("The Architect's reason for keeping the design as proposed in response to a dissent.")
-	Attribute("request_revision", String, "Proposal revision the Architect decided to keep.", func() { MinLength(1) })
-	Attribute("reason", String, "Why the Architect kept the proposal.", func() { MinLength(1) })
-	Required("request_revision", "reason")
-})
-
-// SkepticFinding is the server-owned Skeptic finding record stored on a Change Card revision.
-var SkepticFinding = Type("SkepticFinding", func() {
-	Description("Saved Skeptic review note for a revision, shown with linked Decisions and other review notes.")
-	Attribute("id", String, "Server-assigned identifier that follows the finding across proposal revisions.", func() { MinLength(1) })
-	Attribute("target_key", String, "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.", func() { MinLength(1) })
-	Attribute("kind", SkepticFindingKind, "What the Skeptic first observed and who acts on it.")
-	Attribute("title", String, "A short title that names the consequence in everyday product language.", func() { MinLength(1) })
-	Attribute("skeptic_view", String, "Plain-English failure scenario or review note.", func() { MinLength(1) })
-	Attribute("reviewed_revision", String, "request_revision the Skeptic originally inspected.", func() { MinLength(1) })
-	Attribute("addressed_by_decision_key", String, "Decision key whose AddressesFinding(id) links to this finding, when present.")
-	Attribute("rechecks", ArrayOfRequired(SkepticRecheck), "Results checked against the original defect, in the order the server saved them.")
-	Attribute("kept_as_designed", SkepticDissentResponse, "The Architect's recorded reason for keeping the design in response to this dissent.")
-	Attribute("stale_target", Boolean, "True when carry-forward detected that target_key was modified or removed after reviewed_revision.")
-	Required("id", "target_key", "kind", "title", "skeptic_view", "reviewed_revision", "rechecks", "stale_target")
-})
-
 // DecisionAnswerState records the revision-bound state of a user's answer to one Studio Decision.
 var DecisionAnswerState = Type("DecisionAnswerState", func() {
 	Description("Revision-bound resolution state of one Studio Decision.")
@@ -619,6 +545,46 @@ var StudioModelView = Type("StudioModelView", func() {
 	Required("view_key")
 })
 
+// EarlierRequestAgreement is the agreement an earlier request has now.
+var EarlierRequestAgreement = Type("EarlierRequestAgreement", func() {
+	Description("The earlier request's current agreement keeps the commitments of the recorded revision, so Agree on this design can rely on it.")
+	Attribute("agreed_revision", String, "The request_revision of that agreement. It can differ from the recorded revision when the agreement was saved as a later revision. Open it to read what Agree relies on.", func() {
+		MinLength(1)
+	})
+	Required("agreed_revision")
+})
+
+// EarlierProposal is an earlier request still waiting at the recorded revision.
+var EarlierProposal = Type("EarlierProposal", func() {
+	Description("The earlier request's latest revision is the recorded one, and it still waits for agreement.")
+})
+
+// RevisedEarlierRequest is an earlier request revised after this design.
+var RevisedEarlierRequest = Type("RevisedEarlierRequest", func() {
+	Description("The earlier request's latest design is a different revision, so this design needs an update before the person can agree.")
+})
+
+// UnavailableEarlierRequest is an earlier request the caller cannot read.
+var UnavailableEarlierRequest = Type("UnavailableEarlierRequest", func() {
+	Description("The caller cannot read the earlier request, and nothing more is said about it.")
+})
+
+// EarlierRequest is one earlier request a design was made on, at the revision
+// Highbay recorded with the design, and what its Change Card shows now.
+var EarlierRequest = Type("EarlierRequest", func() {
+	Description("An earlier request this design was made on, at the exact revision Highbay recorded with the design. Agreeing to the design needs each earlier request agreed with the commitments of that revision.")
+	Extend(ChangeRevision)
+	OneOf("state", "What the earlier request's Change Card shows now, read with this snapshot. Present on every item exactly when get_studio_snapshot is called with earlier_request_states.", func() {
+		TypeName("EarlierRequestState")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("agreed", EarlierRequestAgreement)
+		Attribute("proposal", EarlierProposal)
+		Attribute("revised", RevisedEarlierRequest)
+		Attribute("unavailable", UnavailableEarlierRequest)
+	})
+})
+
 // StudioSnapshot is the complete live twin payload rendered by the System Studio.
 var StudioSnapshot = Type("StudioSnapshot", func() {
 	Description("Complete System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.")
@@ -627,7 +593,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	})
 	Attribute("change_id", String, "Bound Change Card ID when subject_kind is proposal or confirmed.")
 	Attribute("request_revision", String, "Bound request_revision when subject_kind is proposal or confirmed.")
-	Attribute("based_on", ArrayOf(ChangeRevision), "Earlier design revisions Highbay recorded with this exact design, in design order. Empty for the project design and standalone changes.")
+	Attribute("based_on", ArrayOf(EarlierRequest), "Earlier design revisions Highbay recorded with this exact design, in design order. Empty for the project design and standalone changes.")
 	Attribute("agreed_predecessors", ArrayOf(BuildAgreement), "The first earlier designs whose current agreements keep the reviewed design and commitments. Stops before the first predecessor that has no matching agreement.")
 	Attribute("head_commit", String, "Repository HEAD commit when subject_kind is repository_head.")
 	Attribute("repository_documents", RepositoryDocumentCatalog, "Read-only repository Markdown paths at head_commit for the user in Current design.")
@@ -813,6 +779,11 @@ func studioMethods() {
 		Payload(func() {
 			Attribute("change_id", String, "Optional Change Card identifier; omit to read repository HEAD.")
 			Attribute("request_revision", String, "Exact saved revision on change_id. Omit to open the latest revision.")
+			// Pages built before earlier request states omit this and keep the
+			// response shape their closed validators accept. Remove it, and make
+			// EarlierRequest.state required, once Highbay requires those earlier
+			// pages to reload before they can read an updated snapshot.
+			Attribute("earlier_request_states", Boolean, "Return the state of every earlier request in based_on. Omit to receive based_on without states.")
 		})
 		Result(StudioSnapshot)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
@@ -823,6 +794,7 @@ func studioMethods() {
 			GET("/studio/snapshot")
 			Param("change_id")
 			Param("request_revision")
+			Param("earlier_request_states")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)

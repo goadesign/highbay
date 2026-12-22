@@ -13,6 +13,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -487,6 +488,45 @@ page.close();
 `)
 }
 
+// TestViewsPageFollowsARevisedEarlierRequest keeps a proposal open while the
+// request it was designed on gets a new revision. The next workspace change
+// rereads the proposal, and Agree waits for an update, without a reload.
+func TestViewsPageFollowsARevisedEarlierRequest(t *testing.T) {
+	t.Parallel()
+	fixture := newBuildProposalPageFixture(t, false)
+	fixture.earlier = saveBuildPageProposal(t, fixture.ControlPlane, "pickup", "Send a pickup receipt", "b")
+	latest, earlier := fixture.latest, fixture.earlier
+	ps := startPageServer(t, fixture)
+	ps.act("revise-earlier", func() {
+		_, err := fixture.ReviseChange(asCaller(pageOwner, CallerGuide), revisionPayload(
+			earlier.ChangeID, earlier.RequestRevision, "Send a pickup receipt by text message", earlier.Examples[0].ID))
+		assert.NoError(t, err)
+	})
+	runPageScript(t, ps, map[string]any{
+		"change": latest.ChangeID, "revision": latest.RequestRevision, "earlierTitle": earlier.Summary,
+	}, `
+const search = "?change=" + input.change + "&revision=" + input.revision;
+const page = await openPage(origin, {link: input.link, search});
+const agree = () => page.$$("main button").find(button => button.textContent === "Agree and build");
+await until(() => agree() && !agree().disabled, "the design built on a ready proposal did not offer agreement");
+expect(page.$$(".proposal-agreement a").some(link => link.textContent === input.earlierTitle),
+  "Agree did not include the earlier proposal");
+const reads = () => page.sent("GET", "/studio/snapshot").filter(read => read.search.includes(input.change));
+const before = reads().length;
+await control(origin, "act", {key: "revise-earlier"});
+await until(() => page.text(".proposal-agreement-earlier").includes("Revised since this design"),
+  "the open proposal did not show that its earlier request was revised");
+expect(reads().length > before && reads().slice(before).every(read => read.search.includes("earlier_request_states=true")),
+  "the workspace change did not reread the proposal with its earlier request states");
+expect(agree()?.disabled === true, "Agree stayed available after the earlier request was revised");
+expect(page.text(".proposal-agreement-earlier").includes("The Architect needs to update this design before you can agree."),
+  "the panel did not say what Agree now waits for");
+expect(page.win.location.search === search && page.sent("POST", "/changes/confirm").length === 0,
+  "the reader left the proposal or the page agreed on its own");
+page.close();
+`)
+}
+
 // TestViewsPageRetriesARefusedStartWithoutAgreeingAgain checks that a known
 // pre-admission refusal keeps the saved design and retries only Add.
 func TestViewsPageRetriesARefusedStartWithoutAgreeingAgain(t *testing.T) {
@@ -791,8 +831,10 @@ func saveBuildPageProposal(t *testing.T, cp *ControlPlane, id, title, key string
 	return card
 }
 
-// GetStudioSnapshot describes the earlier proposal included by the exact
-// combined design without making the test run the Architect.
+// GetStudioSnapshot describes the latest proposal as designed on the earlier
+// proposal's exact revision without making the test run the Architect. The
+// control plane reads that earlier request as it is now, as it does for a
+// design recorded on it.
 func (fixture *buildProposalPageFixture) GetStudioSnapshot(
 	ctx context.Context, payload *genhighbay.GetStudioSnapshotPayload,
 ) (*genhighbay.StudioSnapshot, error) {
@@ -802,9 +844,21 @@ func (fixture *buildProposalPageFixture) GetStudioSnapshot(
 	}
 	if fixture.earlier != nil && payload.ChangeID != nil && *payload.ChangeID == fixture.latest.ChangeID &&
 		snapshot.SubjectKind == "proposal" {
-		snapshot.BasedOn = []*genhighbay.ChangeRevision{{
+		basis := []*genhighbay.ChangeRevision{{
 			ChangeID: fixture.earlier.ChangeID, RequestRevision: fixture.earlier.RequestRevision,
 		}}
+		fixture.ControlPlane.mu.RLock()
+		agreed, earlier, err := fixture.designPredecessors(pageOwner, basis)
+		fixture.ControlPlane.mu.RUnlock()
+		if err != nil {
+			return nil, err
+		}
+		if payload.EarlierRequestStates == nil || !*payload.EarlierRequestStates {
+			for _, request := range earlier {
+				request.State = genhighbay.EarlierRequestState{}
+			}
+		}
+		snapshot.BasedOn, snapshot.AgreedPredecessors = earlier, agreed
 	}
 	return snapshot, nil
 }

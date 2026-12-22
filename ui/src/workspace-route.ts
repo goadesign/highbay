@@ -3,6 +3,7 @@ import type { QuestionDraft } from "./ui";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import type { CorrectionTarget, CorrectionVersion, DiscoverCorrectionTarget } from "./domain/corrections";
+import type { SubjectReadError } from "./domain/subject-read";
 import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
 import type {
@@ -73,7 +74,7 @@ export function verdictRunKey(address: VerdictAddress): string {
   const selectedRun = address.tab === "evidence" && address.evidenceRunID !== undefined
     ? address.evidenceRunID
     : address.runID;
-  return JSON.stringify([address.id, address.runID, selectedRun]);
+  return JSON.stringify([address.id, address.runID, selectedRun, address.checkLink]);
 }
 
 // verdictAgreementFor reads the addressed member from the originating run
@@ -619,7 +620,7 @@ export async function readOpenBuild(
   const [read, design] = await Promise.all([
     openBuild.target_progress === undefined ? null : request("get_build", { change_id: openBuild.change_id }, signal),
     targetID === undefined || cachedDesign?.targetID === targetID ? null : request("get_studio_snapshot", {
-      change_id: openBuild.change_id, request_revision: openBuild.request_revision,
+      change_id: openBuild.change_id, request_revision: openBuild.request_revision, earlier_request_states: true,
     }, signal),
   ]);
   if (signal.aborted || (read !== null && !read.ok && read.kind === "session")) return { aborted: true };
@@ -670,14 +671,29 @@ export async function readBookmarkedVerdict(
   current: VerdictAddress,
   signal: AbortSignal,
   request: WorkspaceRequest,
-  openBuild?: WorkspaceOverview["open_build"],
+  workspace: Pick<WorkspaceOverview, "team" | "open_build">,
 ): Promise<{ ok: true; read: VerdictRead } | { ok: false; aborted: boolean; error?: string }> {
+  const link = current.checkLink;
+  if (link?.kind === "invalid") {
+    return { ok: false, aborted: false, error: "This link does not identify a saved verification check." };
+  }
+  if (link !== undefined && link.project !== workspace.team.team) {
+    return { ok: false, aborted: false, error: "This verification check belongs to a different project." };
+  }
   const origin = await request("review_verification", { run_id: current.runID }, signal);
   if (signal.aborted || (!origin.ok && origin.kind === "session")) return { ok: false, aborted: true };
   if (!origin.ok) return { ok: false, aborted: false, error: verificationReadError(origin) };
   let run = origin.result;
   if (run.run_id !== current.runID || !run.agreements.some((agreement) => agreement.change_id === current.id)) {
     return { ok: false, aborted: false, error: "This result belongs to a different request." };
+  }
+  if (link !== undefined) {
+    const report = run.state.type === "completed" ? run.state.value.report : undefined;
+    const scenario = report?.scenarios.find((item) => item.id === link.location.scenario_id);
+    if (run.change_id !== current.id || report?.passed !== false || scenario?.outcome !== "failed" ||
+        scenario.error?.trim() || scenario.checks?.[link.location.check_index]?.passed !== false) {
+      return { ok: false, aborted: false, error: "Highbay could not find this failed check in the saved result." };
+    }
   }
   const history = await request("list_target_verifications", { target_id: run.target_id }, signal);
   if (signal.aborted || (!history.ok && history.kind === "session")) return { ok: false, aborted: true };
@@ -693,7 +709,7 @@ export async function readBookmarkedVerdict(
     }
     return { ok: false, aborted: false, error };
   }
-  const attempt = openBuild?.target_progress?.verification?.latest_attempt;
+  const attempt = workspace.open_build?.target_progress?.verification?.latest_attempt;
   // A link to a saved approval must still open its exact record after a rerun.
   if ((current.tab === undefined || current.tab === "overview") && attempt !== undefined &&
       history.result.current_target_id === run.target_id && attempt.target_id === run.target_id &&
@@ -755,12 +771,16 @@ export async function readSelectedChange(
   | { kind: "retry"; message: string }
   | { kind: "verdict"; changeID: string; runID: string }
   | {
-    kind: "ok"; selected?: SelectedChangeContent; subjectError: string | null;
+    kind: "ok"; selected?: SelectedChangeContent; subjectError: SubjectReadError | null;
     followAddress?: WorkspaceAddress;
   }
 > {
-  if (latest.unreadable.some((item) => item.change_id === current.id)) {
-    return { kind: "ok", subjectError: "Retry or ask the Architect to check the saved design." };
+  const unreadable = latest.unreadable.find((item) => item.change_id === current.id);
+  if (unreadable !== undefined) {
+    const message = unreadable.summary === undefined
+      ? `Highbay couldn’t read the saved request ${current.id}.`
+      : `Highbay couldn’t read the saved request “${unreadable.summary}”.`;
+    return { kind: "ok", subjectError: { message, failure: { kind: "unreadable" } } };
   }
   const opened = current.proposal;
   const hasProposal = opened !== undefined ||
@@ -776,14 +796,14 @@ export async function readSelectedChange(
   if (issue !== null && retryableRead(issue)) return { kind: "retry", message: issue.message };
   if (issue?.kind === "session") return { kind: "aborted" };
   if (!briefRead.ok) {
-    const subjectError = briefRead.body?.name === "not_found"
+    const message = briefRead.body?.name === "not_found"
       ? "Highbay could not find a saved request at this link."
       : briefRead.message;
-    return { kind: "ok", subjectError };
+    return { kind: "ok", subjectError: { message } };
   }
   const missingDesign = "Highbay could not find a saved design for this request.";
   if (proposal !== null && !proposal.ok) {
-    return { kind: "ok", subjectError: proposal.body?.name === "not_found" ? missingDesign : proposal.message };
+    return { kind: "ok", subjectError: { message: proposal.body?.name === "not_found" ? missingDesign : proposal.message } };
   }
   if (proposal === null) return { kind: "ok", selected: { brief: briefRead.result }, subjectError: null };
 
@@ -826,7 +846,7 @@ export async function readSelectedChange(
   const requested = changed && (opened.saved || pinEarlierDesign || keepDraft())
     ? opened.revision : published.request_revision;
   const snapshot = await request("get_studio_snapshot", {
-    change_id: current.id, request_revision: requested,
+    change_id: current.id, request_revision: requested, earlier_request_states: true,
   }, signal);
   if (signal.aborted || (!snapshot.ok && snapshot.kind === "session")) return { kind: "aborted" };
   if (!snapshot.ok && retryableRead(snapshot)) return { kind: "retry", message: snapshot.message };
@@ -840,20 +860,27 @@ export async function readSelectedChange(
     };
   }
   if (resolved === undefined) {
-    if (snapshot.ok) return { kind: "ok", subjectError: "The design changed while you were opening it." };
-    let subjectError = snapshot.message;
+    if (snapshot.ok) return { kind: "ok", subjectError: { message: "The design changed while you were opening it." } };
+    if (snapshot.body !== undefined && "fault" in snapshot.body && snapshot.body.fault) {
+      // Only the Change Card's own record of the requested revision says what
+      // it builds on; an older revision has no such record here.
+      const basedOn = requested === published.request_revision ? published.based_on
+        : requested === card.request_revision ? card.based_on : undefined;
+      return { kind: "ok", subjectError: { message: snapshot.message, failure: { kind: "fault", basedOn } } };
+    }
+    let message = snapshot.message;
     switch (snapshot.body?.name) {
       case "not_found":
-        subjectError = missingDesign;
+        message = missingDesign;
         break;
       case "conflict":
         return {
           kind: "ok",
           selected: { ...(retain ?? { brief: briefRead.result }), card },
-          subjectError: "This link points to a design version that Highbay could not find.",
+          subjectError: { message: "This link points to a design version that Highbay could not find." },
         };
     }
-    return { kind: "ok", subjectError };
+    return { kind: "ok", subjectError: { message } };
   }
   const revision = requested === published.request_revision ? published :
     requested === card.request_revision ? card : undefined;
@@ -870,31 +897,6 @@ export async function readSelectedChange(
     ? { ...current, proposal: { ...opened, saved: true } } satisfies WorkspaceAddress
     : changed && !opened.saved ? followProposal(current, published, resolved) : undefined;
   return { kind: "ok", selected: nextSelected, subjectError: null, followAddress };
-}
-
-// agreementRowFor formats a confirmed agreement into a row linked to its saved overview.
-export function agreementRowFor(agreement: BuildAgreement, titles: ReadonlyMap<string, string>) {
-  const id = changeRevisionKey(agreement);
-  const address: WorkspaceAddress = {
-    kind: "change",
-    id: agreement.change_id,
-    proposal: { revision: agreement.request_revision, saved: true, design: { kind: "overview" } },
-  };
-  return { id, title: titles.get(id) ?? "Request title unavailable", address };
-}
-
-// hasMissingAgreementTitle reports whether any active, queued, or mergeable
-// agreement is missing its title in workspace.agreement_summaries.
-export function hasMissingAgreementTitle(
-  workspace: WorkspaceOverview,
-  targetAgreements: readonly BuildAgreement[] | undefined,
-  titles: ReadonlyMap<string, string>,
-): boolean {
-  return [
-    ...(targetAgreements ?? []), ...workspace.waiting_agreements, ...workspace.preparing_agreements,
-    ...workspace.set_aside_agreements, ...workspace.ready_agreements,
-    ...workspace.checkable_merges.flatMap((merge) => merge.agreements),
-  ].some((agreement) => !titles.has(changeRevisionKey(agreement)));
 }
 
 // StageKey is the canonical lowercase stage identifier shared by live work cards
@@ -932,37 +934,6 @@ export async function collectPendingConfirmations(
     confirmations.push(confirmationFor(expected.change_id, proposed));
   }
   return { ok: true, confirmations };
-}
-
-// buildWorkspaceAgreementLists derives the included, waiting, preparing, and
-// set-aside build membership rows from the saved workspace overview.
-export function buildWorkspaceAgreementLists(
-  workspace: WorkspaceOverview,
-  agreementTitles: ReadonlyMap<string, string>,
-  missingAgreementTitle: boolean,
-  onSetAside: (targetID: string, agreement: BuildAgreement) => void,
-  onRestore: (agreement: BuildAgreement) => void,
-) {
-  const agreementRow = (agreement: BuildAgreement) => agreementRowFor(agreement, agreementTitles);
-  const activeTarget = workspace.open_build?.target_progress?.target;
-  const readyKeys = new Set(workspace.ready_agreements.map(changeRevisionKey));
-  return {
-    agreementRow,
-    included: activeTarget === undefined ? [] : activeTarget.agreements.map((agreement) => ({
-      ...agreementRow(agreement),
-      setAside: missingAgreementTitle ? undefined : () => onSetAside(activeTarget.id, agreement),
-    })),
-    waitingAgreements: workspace.waiting_agreements.map((agreement) => ({
-      ...agreementRow(agreement),
-      detail: workspace.ready_agreements.length < workspace.waiting_agreements.length && readyKeys.has(changeRevisionKey(agreement))
-        ? "Ready to add" : undefined,
-    })),
-    preparingAgreements: workspace.preparing_agreements.map(agreementRow),
-    setAsideAgreements: workspace.set_aside_agreements.map((agreement) => ({
-      ...agreementRow(agreement),
-      restore: () => onRestore(agreement),
-    })),
-  };
 }
 
 // browserPause lets a hidden tab or an ended session interrupt a wait.

@@ -459,6 +459,15 @@ var LiveTargetTrialRef = Type("LiveTargetTrialRef", func() {
 	Required("candidate_commit")
 })
 
+// VerificationFailureReply names the check and repair assignment the person saw.
+var VerificationFailureReply = Type("VerificationFailureReply", func() {
+	Description("Addresses a Project channel post to the Builder repairing a particular public failed check. Highbay verifies the current assignment and derives the quoted text from the saved result.")
+	Attribute("run_id", String, "Identifier of the saved verification attempt.", func() { MinLength(1) })
+	Attribute("check", VerificationCheckLocation, "Check the person is replying to.")
+	Attribute("builder", VerificationRepairBuilder, "Repair assignment the person saw when opening their reply.")
+	Required("run_id", "check", "builder")
+})
+
 // SendTeamMessagePayload is the user's browser request to message the team or a specific role.
 var SendTeamMessagePayload = Type("SendTeamMessagePayload", func() {
 	Description("User-authored message posted from the browser workspace to the project's Chorus channel. Address it with a recipient, a role mention or a reply to a message from a present agent. A plain team message goes to the Architect.")
@@ -485,6 +494,7 @@ var SendTeamMessagePayload = Type("SendTeamMessagePayload", func() {
 		Attribute("story_flow", StoryFlowRef)
 		Attribute("design_note", DesignNoteReference)
 		Attribute("live_target", LiveTargetTrialRef)
+		Attribute("verification_failure", VerificationFailureReply)
 	})
 	Required("to", "text")
 })
@@ -594,18 +604,20 @@ func teamMethods() {
 		})
 	})
 	Method("send_team_message", func() {
-		Description("Post a message from the user in the browser workspace to the project's Chorus channel. Highbay resolves role mentions to registered handles and addresses a plain team message to the Architect when it does not reply to a present agent. Highbay starts a missing Architect when addressed or when the user writes @all. It starts a missing Skeptic when directly addressed, or when a registered Skeptic is included in @all. Attached files and screenshots are saved in the project's isolated attachment folder for coding agents to read. A revise_answers context has its answers checked against the change's latest revision, and once the message is posted Highbay records them on that revision, each replacing the answer recorded earlier for its question, so get_change reports them as draft_answers and pending_answers and revise_change is held to them; on an agreed revision an answer equal to the confirmed one is recorded only when it replaces a recorded answer. A message that cannot be posted records nothing. Such messages are handled one at a time.")
+		Description("Post a message from the user in the browser workspace to the project's Chorus channel. Highbay resolves role mentions to registered handles and addresses a plain team message to the Architect when it does not reply to a present agent. Highbay starts a missing Architect when addressed or when the user writes @all. It starts a missing Skeptic when directly addressed, or when a registered Skeptic is included in @all. Attached files and screenshots are saved in the project's isolated attachment folder for coding agents to read. A verification_failure context addresses only the Builder who still owns the repair assignment and quotes the public failed check from the named run. A revise_answers context has its answers checked against the change's latest revision, and once the message is posted Highbay records them on that revision, each replacing the answer recorded earlier for its question, so get_change reports them as draft_answers and pending_answers and revise_change is held to them; on an agreed revision an answer equal to the confirmed one is recorded only when it replaces a recorded answer. A message that cannot be posted records nothing. Such messages are handled one at a time.")
 		Payload(SendTeamMessagePayload)
 		Result(TeamMessage)
 		Error("team_unavailable", ErrorResult, "Highbay could not check the chosen client's launch options, accept the message in Chorus, or start the addressed design agent.")
+		Error("delivery_unknown", ErrorResult, "Highbay sent the request to Chorus and could not confirm whether it posted. Check Project channel before sending again.")
 		Error("answer_not_recorded", UnrecordedPersonAnswer, "Chorus accepted the reply to a person question, but Highbay could not save it as the answer.")
 		Error("not_found", ErrorResult, "A revise_answers context names a change_id with no Change Card.")
-		Error("conflict", ErrorResult, "The person question was already answered or was closed during this send. A revise_answers context may also name a request_revision that is not the change's latest revision, or another revision may have become latest during the post, in which case the message was sent and no answer was recorded.")
-		Error("unprocessable", ErrorResult, "The message lacks text or an attachment, a design note lacks the person's words, the selected guide client cannot launch, a worker recipient or mention does not identify one worker, the composed message exceeds its limit (4,000 characters, or Chorus's 16,000 characters for a design note), an authoring or design note context targets someone other than the Architect, or a revise_answers context answers no question or a question the revision does not ask.")
+		Error("conflict", ErrorResult, "The person question was already answered or was closed during this send, or a verification check no longer has the repair assignment the person saw. A revise_answers context may also name a request_revision that is not the change's latest revision, or another revision may have become latest during the post, in which case the message was sent and no answer was recorded.")
+		Error("unprocessable", ErrorResult, "The message lacks text or an attachment, a design note lacks the person's words, the selected guide client cannot launch, a worker recipient or mention does not identify one worker, the composed message exceeds its limit (4,000 characters, or Chorus's 16,000 characters for a design note or verification reply), an authoring or design note context targets someone other than the Architect, a verification reply supplies a second recipient or subject, or a revise_answers context answers no question or a question the revision does not ask.")
 		HTTP(func() {
 			POST("/team/messages")
 			Response(StatusCreated)
 			Response("team_unavailable", StatusServiceUnavailable)
+			Response("delivery_unknown", StatusBadGateway)
 			Response("answer_not_recorded", StatusInternalServerError)
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)

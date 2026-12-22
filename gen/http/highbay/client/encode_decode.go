@@ -4750,6 +4750,7 @@ func EncodeSendTeamMessageRequest(encoder func(*http.Request) goahttp.Encoder) f
 // response body should be restored after having been read.
 // DecodeSendTeamMessageResponse may return the following errors:
 //   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "delivery_unknown" (type *goa.ServiceError): http.StatusBadGateway
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
@@ -4806,6 +4807,20 @@ func DecodeSendTeamMessageResponse(decoder func(*http.Response) goahttp.Decoder,
 				return nil, goahttp.ErrValidationError("highbay", "send_team_message", err)
 			}
 			return nil, NewSendTeamMessageTeamUnavailable(&body)
+		case http.StatusBadGateway:
+			var (
+				body SendTeamMessageDeliveryUnknownResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "send_team_message", err)
+			}
+			err = ValidateSendTeamMessageDeliveryUnknownResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "send_team_message", err)
+			}
+			return nil, NewSendTeamMessageDeliveryUnknown(&body)
 		case http.StatusNotFound:
 			var (
 				body SendTeamMessageNotFoundResponseBody
@@ -17470,6 +17485,9 @@ func EncodeGetStudioSnapshotRequest(encoder func(*http.Request) goahttp.Encoder)
 		if p.RequestRevision != nil {
 			values.Add("request_revision", *p.RequestRevision)
 		}
+		if p.EarlierRequestStates != nil {
+			values.Add("earlier_request_states", strconv.FormatBool(*p.EarlierRequestStates))
+		}
 		req.URL.RawQuery = values.Encode()
 		return nil
 	}
@@ -23197,6 +23215,48 @@ func marshalHighbayLiveTargetTrialRefToLiveTargetTrialRefRequestBody(v *highbay.
 	return res
 }
 
+// marshalHighbayVerificationFailureReplyToVerificationFailureReplyRequestBody
+// builds a value of type *VerificationFailureReplyRequestBody from a value of
+// type *highbay.VerificationFailureReply.
+func marshalHighbayVerificationFailureReplyToVerificationFailureReplyRequestBody(v *highbay.VerificationFailureReply) *VerificationFailureReplyRequestBody {
+	res := &VerificationFailureReplyRequestBody{
+		RunID: v.RunID,
+	}
+	if v.Check != nil {
+		res.Check = marshalHighbayVerificationCheckLocationToVerificationCheckLocationRequestBody(v.Check)
+	}
+	if v.Builder != nil {
+		res.Builder = marshalHighbayVerificationRepairBuilderToVerificationRepairBuilderRequestBody(v.Builder)
+	}
+
+	return res
+}
+
+// marshalHighbayVerificationCheckLocationToVerificationCheckLocationRequestBody
+// builds a value of type *VerificationCheckLocationRequestBody from a value of
+// type *highbay.VerificationCheckLocation.
+func marshalHighbayVerificationCheckLocationToVerificationCheckLocationRequestBody(v *highbay.VerificationCheckLocation) *VerificationCheckLocationRequestBody {
+	res := &VerificationCheckLocationRequestBody{
+		ScenarioID: v.ScenarioID,
+		CheckIndex: v.CheckIndex,
+	}
+
+	return res
+}
+
+// marshalHighbayVerificationRepairBuilderToVerificationRepairBuilderRequestBody
+// builds a value of type *VerificationRepairBuilderRequestBody from a value of
+// type *highbay.VerificationRepairBuilder.
+func marshalHighbayVerificationRepairBuilderToVerificationRepairBuilderRequestBody(v *highbay.VerificationRepairBuilder) *VerificationRepairBuilderRequestBody {
+	res := &VerificationRepairBuilderRequestBody{
+		Handle:     v.Handle,
+		ServiceKey: v.ServiceKey,
+		Generation: v.Generation,
+	}
+
+	return res
+}
+
 // marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice builds a value of
 // type *highbay.RoleAgentChoice from a value of type
 // *RoleAgentChoiceRequestBody.
@@ -23305,6 +23365,48 @@ func marshalLiveTargetTrialRefRequestBodyToHighbayLiveTargetTrialRef(v *LiveTarg
 	if v.TargetID != nil {
 		targetID := highbay.BuildTargetID(*v.TargetID)
 		res.TargetID = &targetID
+	}
+
+	return res
+}
+
+// marshalVerificationFailureReplyRequestBodyToHighbayVerificationFailureReply
+// builds a value of type *highbay.VerificationFailureReply from a value of
+// type *VerificationFailureReplyRequestBody.
+func marshalVerificationFailureReplyRequestBodyToHighbayVerificationFailureReply(v *VerificationFailureReplyRequestBody) *highbay.VerificationFailureReply {
+	res := &highbay.VerificationFailureReply{
+		RunID: v.RunID,
+	}
+	if v.Check != nil {
+		res.Check = marshalVerificationCheckLocationRequestBodyToHighbayVerificationCheckLocation(v.Check)
+	}
+	if v.Builder != nil {
+		res.Builder = marshalVerificationRepairBuilderRequestBodyToHighbayVerificationRepairBuilder(v.Builder)
+	}
+
+	return res
+}
+
+// marshalVerificationCheckLocationRequestBodyToHighbayVerificationCheckLocation
+// builds a value of type *highbay.VerificationCheckLocation from a value of
+// type *VerificationCheckLocationRequestBody.
+func marshalVerificationCheckLocationRequestBodyToHighbayVerificationCheckLocation(v *VerificationCheckLocationRequestBody) *highbay.VerificationCheckLocation {
+	res := &highbay.VerificationCheckLocation{
+		ScenarioID: v.ScenarioID,
+		CheckIndex: v.CheckIndex,
+	}
+
+	return res
+}
+
+// marshalVerificationRepairBuilderRequestBodyToHighbayVerificationRepairBuilder
+// builds a value of type *highbay.VerificationRepairBuilder from a value of
+// type *VerificationRepairBuilderRequestBody.
+func marshalVerificationRepairBuilderRequestBodyToHighbayVerificationRepairBuilder(v *VerificationRepairBuilderRequestBody) *highbay.VerificationRepairBuilder {
+	res := &highbay.VerificationRepairBuilder{
+		Handle:     v.Handle,
+		ServiceKey: v.ServiceKey,
+		Generation: v.Generation,
 	}
 
 	return res
@@ -24903,6 +25005,37 @@ func unmarshalVerificationFailureResponseBodyToHighbayVerificationFailure(v *Ver
 		Reason:     *v.Reason,
 		FlowKey:    v.FlowKey,
 		ServiceKey: v.ServiceKey,
+	}
+	if v.Check != nil {
+		res.Check = unmarshalVerificationCheckLocationResponseBodyToHighbayVerificationCheckLocation(v.Check)
+	}
+	if v.Builder != nil {
+		res.Builder = unmarshalVerificationRepairBuilderResponseBodyToHighbayVerificationRepairBuilder(v.Builder)
+	}
+
+	return res
+}
+
+// unmarshalVerificationCheckLocationResponseBodyToHighbayVerificationCheckLocation
+// builds a value of type *highbay.VerificationCheckLocation from a value of
+// type *VerificationCheckLocationResponseBody.
+func unmarshalVerificationCheckLocationResponseBodyToHighbayVerificationCheckLocation(v *VerificationCheckLocationResponseBody) *highbay.VerificationCheckLocation {
+	res := &highbay.VerificationCheckLocation{
+		ScenarioID: *v.ScenarioID,
+		CheckIndex: *v.CheckIndex,
+	}
+
+	return res
+}
+
+// unmarshalVerificationRepairBuilderResponseBodyToHighbayVerificationRepairBuilder
+// builds a value of type *highbay.VerificationRepairBuilder from a value of
+// type *VerificationRepairBuilderResponseBody.
+func unmarshalVerificationRepairBuilderResponseBodyToHighbayVerificationRepairBuilder(v *VerificationRepairBuilderResponseBody) *highbay.VerificationRepairBuilder {
+	res := &highbay.VerificationRepairBuilder{
+		Handle:     *v.Handle,
+		ServiceKey: *v.ServiceKey,
+		Generation: *v.Generation,
 	}
 
 	return res
@@ -28830,6 +28963,96 @@ func unmarshalRunApprovalBlockedResponseBodyToHighbayRunApprovalBlocked(v *RunAp
 	res := &highbay.RunApprovalBlocked{
 		Reason: *v.Reason,
 	}
+
+	return res
+}
+
+// unmarshalEarlierRequestResponseBodyToHighbayEarlierRequest builds a value of
+// type *highbay.EarlierRequest from a value of type
+// *EarlierRequestResponseBody.
+func unmarshalEarlierRequestResponseBodyToHighbayEarlierRequest(v *EarlierRequestResponseBody) *highbay.EarlierRequest {
+	res := &highbay.EarlierRequest{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+	if v.State != nil {
+		switch string(v.State.Kind()) {
+		case "agreed":
+			actual, _ := v.State.AsAgreed()
+			var obj *highbay.EarlierRequestAgreement
+			if actual != nil {
+				obj = unmarshalEarlierRequestAgreementResponseBodyToHighbayEarlierRequestAgreement(actual)
+			}
+			u := res.State
+			u.SetAgreed((*highbay.EarlierRequestAgreement)(obj))
+			res.State = u
+		case "proposal":
+			actual, _ := v.State.AsProposal()
+			var obj *highbay.EarlierProposal
+			if actual != nil {
+				obj = unmarshalEarlierProposalResponseBodyToHighbayEarlierProposal(actual)
+			}
+			u := res.State
+			u.SetProposal((*highbay.EarlierProposal)(obj))
+			res.State = u
+		case "revised":
+			actual, _ := v.State.AsRevised()
+			var obj *highbay.RevisedEarlierRequest
+			if actual != nil {
+				obj = unmarshalRevisedEarlierRequestResponseBodyToHighbayRevisedEarlierRequest(actual)
+			}
+			u := res.State
+			u.SetRevised((*highbay.RevisedEarlierRequest)(obj))
+			res.State = u
+		case "unavailable":
+			actual, _ := v.State.AsUnavailable()
+			var obj *highbay.UnavailableEarlierRequest
+			if actual != nil {
+				obj = unmarshalUnavailableEarlierRequestResponseBodyToHighbayUnavailableEarlierRequest(actual)
+			}
+			u := res.State
+			u.SetUnavailable((*highbay.UnavailableEarlierRequest)(obj))
+			res.State = u
+		}
+	}
+
+	return res
+}
+
+// unmarshalEarlierRequestAgreementResponseBodyToHighbayEarlierRequestAgreement
+// builds a value of type *highbay.EarlierRequestAgreement from a value of type
+// *EarlierRequestAgreementResponseBody.
+func unmarshalEarlierRequestAgreementResponseBodyToHighbayEarlierRequestAgreement(v *EarlierRequestAgreementResponseBody) *highbay.EarlierRequestAgreement {
+	res := &highbay.EarlierRequestAgreement{
+		AgreedRevision: *v.AgreedRevision,
+	}
+
+	return res
+}
+
+// unmarshalEarlierProposalResponseBodyToHighbayEarlierProposal builds a value
+// of type *highbay.EarlierProposal from a value of type
+// *EarlierProposalResponseBody.
+func unmarshalEarlierProposalResponseBodyToHighbayEarlierProposal(v *EarlierProposalResponseBody) *highbay.EarlierProposal {
+	res := &highbay.EarlierProposal{}
+
+	return res
+}
+
+// unmarshalRevisedEarlierRequestResponseBodyToHighbayRevisedEarlierRequest
+// builds a value of type *highbay.RevisedEarlierRequest from a value of type
+// *RevisedEarlierRequestResponseBody.
+func unmarshalRevisedEarlierRequestResponseBodyToHighbayRevisedEarlierRequest(v *RevisedEarlierRequestResponseBody) *highbay.RevisedEarlierRequest {
+	res := &highbay.RevisedEarlierRequest{}
+
+	return res
+}
+
+// unmarshalUnavailableEarlierRequestResponseBodyToHighbayUnavailableEarlierRequest
+// builds a value of type *highbay.UnavailableEarlierRequest from a value of
+// type *UnavailableEarlierRequestResponseBody.
+func unmarshalUnavailableEarlierRequestResponseBodyToHighbayUnavailableEarlierRequest(v *UnavailableEarlierRequestResponseBody) *highbay.UnavailableEarlierRequest {
+	res := &highbay.UnavailableEarlierRequest{}
 
 	return res
 }

@@ -59,9 +59,13 @@ export function channelMessageContent(text: string): { prose: string; files: Cha
   if (manifest === null) return { prose: text, files: [] };
   const files: ChannelAttachment[] = [];
   for (const line of manifest[1].split("\n")) {
-    const attachment = /^- `([^`]+)` \(([^,)]+),\s*([^)]+)\)\s*—\s*saved at `[^`]+`$/.exec(line);
+    const attachment = /^- `([^`]+)` \(([^,)]+),\s*([^)]+)\)\s*—\s*saved at `([^`]+)`$/.exec(line);
     if (attachment === null) return { prose: text, files: [] };
-    files.push({ name: attachment[1], mediaType: attachment[2], size: attachment[3] });
+    // Saved file URIs mark names escaped before Chorus checks for mentions.
+    const name = attachment[4].startsWith("file:///")
+      ? attachment[1].replace(/&amp;|&#64;/g, (value) => value === "&amp;" ? "&" : "@")
+      : attachment[1];
+    files.push({ name, mediaType: attachment[2], size: attachment[3] });
   }
   return { prose: text.slice(0, manifest.index).trim(), files };
 }

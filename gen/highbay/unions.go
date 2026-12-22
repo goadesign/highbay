@@ -7253,6 +7253,270 @@ func (u *DesignUpdateWork) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// EarlierRequestState holds exactly one of its branch values.
+type EarlierRequestState struct {
+	kind        EarlierRequestStateKind
+	agreed      *EarlierRequestAgreement
+	proposal    *EarlierProposal
+	revised     *RevisedEarlierRequest
+	unavailable *UnavailableEarlierRequest
+}
+
+// EarlierRequestStateKind records which EarlierRequestState branch is selected.
+type EarlierRequestStateKind string
+
+const (
+	// EarlierRequestStateKindAgreed identifies the agreed branch.
+	EarlierRequestStateKindAgreed EarlierRequestStateKind = "agreed"
+	// EarlierRequestStateKindProposal identifies the proposal branch.
+	EarlierRequestStateKindProposal EarlierRequestStateKind = "proposal"
+	// EarlierRequestStateKindRevised identifies the revised branch.
+	EarlierRequestStateKindRevised EarlierRequestStateKind = "revised"
+	// EarlierRequestStateKindUnavailable identifies the unavailable branch.
+	EarlierRequestStateKindUnavailable EarlierRequestStateKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u EarlierRequestState) Kind() EarlierRequestStateKind {
+	return u.kind
+}
+
+// NewEarlierRequestStateAgreed constructs EarlierRequestState with the agreed branch set.
+func NewEarlierRequestStateAgreed(v *EarlierRequestAgreement) EarlierRequestState {
+	return EarlierRequestState{
+		kind:   EarlierRequestStateKindAgreed,
+		agreed: v,
+	}
+}
+
+// AsAgreed returns the value when the agreed branch is selected.
+func (u EarlierRequestState) AsAgreed() (_ *EarlierRequestAgreement, ok bool) {
+	if u.kind != EarlierRequestStateKindAgreed {
+		return
+	}
+	return u.agreed, true
+}
+
+// SetAgreed selects the agreed branch and stores v.
+func (u *EarlierRequestState) SetAgreed(v *EarlierRequestAgreement) {
+	*u = EarlierRequestState{
+		kind:   EarlierRequestStateKindAgreed,
+		agreed: v,
+	}
+}
+
+// NewEarlierRequestStateProposal constructs EarlierRequestState with the proposal branch set.
+func NewEarlierRequestStateProposal(v *EarlierProposal) EarlierRequestState {
+	return EarlierRequestState{
+		kind:     EarlierRequestStateKindProposal,
+		proposal: v,
+	}
+}
+
+// AsProposal returns the value when the proposal branch is selected.
+func (u EarlierRequestState) AsProposal() (_ *EarlierProposal, ok bool) {
+	if u.kind != EarlierRequestStateKindProposal {
+		return
+	}
+	return u.proposal, true
+}
+
+// SetProposal selects the proposal branch and stores v.
+func (u *EarlierRequestState) SetProposal(v *EarlierProposal) {
+	*u = EarlierRequestState{
+		kind:     EarlierRequestStateKindProposal,
+		proposal: v,
+	}
+}
+
+// NewEarlierRequestStateRevised constructs EarlierRequestState with the revised branch set.
+func NewEarlierRequestStateRevised(v *RevisedEarlierRequest) EarlierRequestState {
+	return EarlierRequestState{
+		kind:    EarlierRequestStateKindRevised,
+		revised: v,
+	}
+}
+
+// AsRevised returns the value when the revised branch is selected.
+func (u EarlierRequestState) AsRevised() (_ *RevisedEarlierRequest, ok bool) {
+	if u.kind != EarlierRequestStateKindRevised {
+		return
+	}
+	return u.revised, true
+}
+
+// SetRevised selects the revised branch and stores v.
+func (u *EarlierRequestState) SetRevised(v *RevisedEarlierRequest) {
+	*u = EarlierRequestState{
+		kind:    EarlierRequestStateKindRevised,
+		revised: v,
+	}
+}
+
+// NewEarlierRequestStateUnavailable constructs EarlierRequestState with the unavailable branch set.
+func NewEarlierRequestStateUnavailable(v *UnavailableEarlierRequest) EarlierRequestState {
+	return EarlierRequestState{
+		kind:        EarlierRequestStateKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u EarlierRequestState) AsUnavailable() (_ *UnavailableEarlierRequest, ok bool) {
+	if u.kind != EarlierRequestStateKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *EarlierRequestState) SetUnavailable(v *UnavailableEarlierRequest) {
+	*u = EarlierRequestState{
+		kind:        EarlierRequestStateKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u EarlierRequestState) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u EarlierRequestState) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(EarlierRequestStateKindAgreed),
+			string(EarlierRequestStateKindProposal),
+			string(EarlierRequestStateKindRevised),
+			string(EarlierRequestStateKindUnavailable),
+		})
+	case EarlierRequestStateKindAgreed:
+		if u.agreed == nil {
+			return nil, goa.MissingFieldError("value", "EarlierRequestState")
+		}
+		return u.agreed, nil
+	case EarlierRequestStateKindProposal:
+		if u.proposal == nil {
+			return nil, goa.MissingFieldError("value", "EarlierRequestState")
+		}
+		return u.proposal, nil
+	case EarlierRequestStateKindRevised:
+		if u.revised == nil {
+			return nil, goa.MissingFieldError("value", "EarlierRequestState")
+		}
+		return u.revised, nil
+	case EarlierRequestStateKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "EarlierRequestState")
+		}
+		return u.unavailable, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(EarlierRequestStateKindAgreed),
+			string(EarlierRequestStateKindProposal),
+			string(EarlierRequestStateKindRevised),
+			string(EarlierRequestStateKindUnavailable),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u EarlierRequestState) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("EarlierRequestState branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *EarlierRequestState) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "EarlierRequestState")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(EarlierRequestStateKindAgreed):
+		var v *EarlierRequestAgreement
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAgreed(v)
+	case string(EarlierRequestStateKindProposal):
+		var v *EarlierProposal
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProposal(v)
+	case string(EarlierRequestStateKindRevised):
+		var v *RevisedEarlierRequest
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRevised(v)
+	case string(EarlierRequestStateKindUnavailable):
+		var v *UnavailableEarlierRequest
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "EarlierRequestState")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(EarlierRequestStateKindAgreed),
+			string(EarlierRequestStateKindProposal),
+			string(EarlierRequestStateKindRevised),
+			string(EarlierRequestStateKindUnavailable),
+		})
+	}
+	return nil
+}
+
 // ExampleReviewResponse holds exactly one of its branch values.
 type ExampleReviewResponse struct {
 	kind   ExampleReviewResponseKind
@@ -13023,6 +13287,7 @@ type TeamMessageSubject struct {
 	storyFlow           *StoryFlowRef
 	designNote          *DesignNoteReference
 	liveTarget          *LiveTargetTrialRef
+	verificationFailure *VerificationFailureReply
 }
 
 // TeamMessageSubjectKind records which TeamMessageSubject branch is selected.
@@ -13041,6 +13306,8 @@ const (
 	TeamMessageSubjectKindDesignNote TeamMessageSubjectKind = "design_note"
 	// TeamMessageSubjectKindLiveTarget identifies the live_target branch.
 	TeamMessageSubjectKindLiveTarget TeamMessageSubjectKind = "live_target"
+	// TeamMessageSubjectKindVerificationFailure identifies the verification_failure branch.
+	TeamMessageSubjectKindVerificationFailure TeamMessageSubjectKind = "verification_failure"
 )
 
 // Kind returns the selected branch.
@@ -13192,6 +13459,30 @@ func (u *TeamMessageSubject) SetLiveTarget(v *LiveTargetTrialRef) {
 	}
 }
 
+// NewTeamMessageSubjectVerificationFailure constructs TeamMessageSubject with the verification_failure branch set.
+func NewTeamMessageSubjectVerificationFailure(v *VerificationFailureReply) TeamMessageSubject {
+	return TeamMessageSubject{
+		kind:                TeamMessageSubjectKindVerificationFailure,
+		verificationFailure: v,
+	}
+}
+
+// AsVerificationFailure returns the value when the verification_failure branch is selected.
+func (u TeamMessageSubject) AsVerificationFailure() (_ *VerificationFailureReply, ok bool) {
+	if u.kind != TeamMessageSubjectKindVerificationFailure {
+		return
+	}
+	return u.verificationFailure, true
+}
+
+// SetVerificationFailure selects the verification_failure branch and stores v.
+func (u *TeamMessageSubject) SetVerificationFailure(v *VerificationFailureReply) {
+	*u = TeamMessageSubject{
+		kind:                TeamMessageSubjectKindVerificationFailure,
+		verificationFailure: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u TeamMessageSubject) Validate() error {
 	_, err := u.Value()
@@ -13210,6 +13501,7 @@ func (u TeamMessageSubject) Value() (any, error) {
 			string(TeamMessageSubjectKindStoryFlow),
 			string(TeamMessageSubjectKindDesignNote),
 			string(TeamMessageSubjectKindLiveTarget),
+			string(TeamMessageSubjectKindVerificationFailure),
 		})
 	case TeamMessageSubjectKindRefineChange:
 		if u.refineChange == nil {
@@ -13241,6 +13533,11 @@ func (u TeamMessageSubject) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubject")
 		}
 		return u.liveTarget, nil
+	case TeamMessageSubjectKindVerificationFailure:
+		if u.verificationFailure == nil {
+			return nil, goa.MissingFieldError("value", "TeamMessageSubject")
+		}
+		return u.verificationFailure, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(TeamMessageSubjectKindRefineChange),
@@ -13249,6 +13546,7 @@ func (u TeamMessageSubject) Value() (any, error) {
 			string(TeamMessageSubjectKindStoryFlow),
 			string(TeamMessageSubjectKindDesignNote),
 			string(TeamMessageSubjectKindLiveTarget),
+			string(TeamMessageSubjectKindVerificationFailure),
 		})
 	}
 }
@@ -13320,6 +13618,12 @@ func (u *TeamMessageSubject) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetLiveTarget(v)
+	case string(TeamMessageSubjectKindVerificationFailure):
+		var v *VerificationFailureReply
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetVerificationFailure(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "TeamMessageSubject")
@@ -13331,6 +13635,7 @@ func (u *TeamMessageSubject) UnmarshalJSON(data []byte) error {
 			string(TeamMessageSubjectKindStoryFlow),
 			string(TeamMessageSubjectKindDesignNote),
 			string(TeamMessageSubjectKindLiveTarget),
+			string(TeamMessageSubjectKindVerificationFailure),
 		})
 	}
 	return nil

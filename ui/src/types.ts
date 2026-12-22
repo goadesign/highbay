@@ -562,6 +562,12 @@ export interface EarlierPreservedReview {
   previous: RecordedPreservedBehavior;
 }
 
+export interface EarlierRequest {
+  change_id: string;
+  request_revision: string;
+  state?: ({ "agreed_revision": string; "kind": "agreed" } | { "kind": "proposal" } | { "kind": "revised" } | { "kind": "unavailable" });
+}
+
 export interface EarlyAgreementReview {
   late_findings: SkepticFinding[];
   proposal_revision: string;
@@ -1152,7 +1158,7 @@ export interface SavedAgentChoice {
 
 export interface SendTeamMessagePayload {
   attachments?: TeamMessageAttachment[];
-  context?: ({ "type": "refine_change"; "value": ChangeRevisionRef } | { "type": "revise_answers"; "value": DraftAmbiguityAnswers } | { "type": "architecture_element"; "value": ArchitectureElementRef } | { "type": "story_flow"; "value": StoryFlowRef } | { "type": "design_note"; "value": DesignNoteReference } | { "type": "live_target"; "value": LiveTargetTrialRef });
+  context?: ({ "type": "refine_change"; "value": ChangeRevisionRef } | { "type": "revise_answers"; "value": DraftAmbiguityAnswers } | { "type": "architecture_element"; "value": ArchitectureElementRef } | { "type": "story_flow"; "value": StoryFlowRef } | { "type": "design_note"; "value": DesignNoteReference } | { "type": "live_target"; "value": LiveTargetTrialRef } | { "type": "verification_failure"; "value": VerificationFailureReply });
   guide_choice?: RoleAgentChoice;
   reply_to?: number;
   service_key?: string;
@@ -1721,7 +1727,7 @@ export interface StudioSnapshot {
   agreement?: StudioAgreementReadiness;
   areas: StudioArea[];
   base_commit?: string;
-  based_on: ChangeRevision[];
+  based_on: EarlierRequest[];
   baseline_layout_dirty: boolean;
   change_id?: string;
   changes: StudioChange[];
@@ -2099,6 +2105,11 @@ export interface VerificationCheck {
   passed: boolean;
 }
 
+export interface VerificationCheckLocation {
+  check_index: number;
+  scenario_id: string;
+}
+
 export interface VerificationCompleted {
   environment: string;
   report: BuilderVerificationReport;
@@ -2114,9 +2125,17 @@ export interface VerificationCounts {
 }
 
 export interface VerificationFailure {
+  builder?: VerificationRepairBuilder;
+  check?: VerificationCheckLocation;
   flow_key?: string;
   reason: string;
   service_key?: string;
+}
+
+export interface VerificationFailureReply {
+  builder: VerificationRepairBuilder;
+  check: VerificationCheckLocation;
+  run_id: string;
 }
 
 export interface VerificationNotCompleted {
@@ -2128,6 +2147,12 @@ export interface VerificationNotCompleted {
 
 export interface VerificationPreparation {
   stage: "checkout" | "build" | "compile" | "describe";
+}
+
+export interface VerificationRepairBuilder {
+  generation: string;
+  handle: string;
+  service_key: string;
 }
 
 export interface VerificationReview {
@@ -2595,6 +2620,7 @@ export type ConfigureModelRequest = ConfigureModelPayload;
 export interface GetStudioSnapshotRequest {
   "change_id"?: string;
   "request_revision"?: string;
+  "earlier_request_states"?: boolean;
 }
 
 export type GetStudioSourceIndexRequest = StudioSourceSelection;
@@ -3182,6 +3208,9 @@ function encodeGetStudioSnapshot(request: GetStudioSnapshotRequest): EncodedRequ
   }
   if (request.request_revision !== undefined) {
     query.set("request_revision", String(request.request_revision));
+  }
+  if (request.earlier_request_states !== undefined) {
+    query.set("earlier_request_states", String(request.earlier_request_states));
   }
   const search = query.toString();
   return { path: "/studio/snapshot" + (search === "" ? "" : "?" + search), body: undefined };
@@ -7838,6 +7867,91 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "EarlierRequest": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "request_revision"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "state": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "agreed_revision",
+              "kind"
+            ],
+            "properties": {
+              "agreed_revision": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "agreed"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "proposal"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "revised"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "unavailable"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "EarlyAgreementReview": {
     "type": "object",
     "required": [
@@ -10804,6 +10918,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               }
             },
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "verification_failure"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationFailureReply"
+              }
+            },
+            "additionalProperties": false
           }
         ]
       },
@@ -13614,7 +13747,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "based_on": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/ChangeRevision"
+          "$ref": "#/$defs/EarlierRequest"
         }
       },
       "baseline_layout_dirty": {
@@ -15715,6 +15848,23 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "VerificationCheckLocation": {
+    "type": "object",
+    "required": [
+      "scenario_id",
+      "check_index"
+    ],
+    "properties": {
+      "check_index": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "scenario_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "VerificationCompleted": {
     "type": "object",
     "required": [
@@ -15769,6 +15919,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "reason"
     ],
     "properties": {
+      "builder": {
+        "$ref": "#/$defs/VerificationRepairBuilder"
+      },
+      "check": {
+        "$ref": "#/$defs/VerificationCheckLocation"
+      },
       "flow_key": {
         "type": "string"
       },
@@ -15776,6 +15932,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "service_key": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationFailureReply": {
+    "type": "object",
+    "required": [
+      "run_id",
+      "check",
+      "builder"
+    ],
+    "properties": {
+      "builder": {
+        "$ref": "#/$defs/VerificationRepairBuilder"
+      },
+      "check": {
+        "$ref": "#/$defs/VerificationCheckLocation"
+      },
+      "run_id": {
         "type": "string"
       }
     },
@@ -15832,6 +16008,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "compile",
           "describe"
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationRepairBuilder": {
+    "type": "object",
+    "required": [
+      "handle",
+      "service_key",
+      "generation"
+    ],
+    "properties": {
+      "generation": {
+        "type": "string"
+      },
+      "handle": {
+        "type": "string"
+      },
+      "service_key": {
+        "type": "string"
       }
     },
     "additionalProperties": false

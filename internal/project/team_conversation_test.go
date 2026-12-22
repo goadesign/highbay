@@ -4,13 +4,18 @@ package project
 
 import (
 	"cmp"
+	"context"
 	"errors"
+	"io"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
+	genchorusclient "github.com/goadesign/chorus/gen/http/view/client"
 	genchorusserver "github.com/goadesign/chorus/gen/http/view/server"
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -19,6 +24,8 @@ import (
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	goahttp "goa.design/goa/v3/http"
+	goa "goa.design/goa/v3/pkg"
 )
 
 // observeChorus gives the server's observation the stand-in's current swarm,
@@ -693,8 +700,10 @@ func TestSendMessageRefusals(t *testing.T) {
 		{
 			name:    "Chorus refuses the post",
 			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "Hello"},
-			arrange: func(_ *testing.T, _ *Server, fakes *teamFakes) { fakes.chorus.fail(errors.New("handle in use")) },
-			want:    "team_unavailable", cause: "chorus",
+			arrange: func(_ *testing.T, _ *Server, fakes *teamFakes) {
+				fakes.chorus.fail(genchorus.MakeHandleInUse(errors.New("handle in use")))
+			},
+			want: "team_unavailable", cause: "chorus",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -822,11 +831,79 @@ func TestReadConversation(t *testing.T) {
 	}, snapshot.RecentMessages, "Highbay and membership notices stay out of the channel preview")
 }
 
+// TestSendVerificationReply posts only after the source confirms the current
+// assignment, preserving the line as text rather than enabling its mentions or links.
+func TestSendVerificationReply(t *testing.T) {
+	const fileName = "verification-notes-for-the-reservation-availability-check-with-@all.txt"
+	const fileText = "Synthetic notes about the failing check."
+	server, fakes := teamServer(t)
+	record, _ := server.currentTeam()
+	handle := builderSlotHandle(1, record.ID)
+	_, err := server.registerSlotAgent(handle, false, agentRecord{
+		Role: "builder", ServiceKey: "catalog", Folder: t.TempDir(),
+	})
+	require.NoError(t, err)
+	p := &genhighbay.SendTeamMessagePayload{
+		To: "builder", Text: "Can you take a look, @all?",
+		Context: genhighbay.NewTeamMessageSubjectVerificationFailure(&genhighbay.VerificationFailureReply{
+			RunID: "run-1", Check: &genhighbay.VerificationCheckLocation{ScenarioID: "catalog_inventory", CheckIndex: 2},
+			Builder: &genhighbay.VerificationRepairBuilder{Handle: handle, ServiceKey: "catalog", Generation: strings.Repeat("1", 64)},
+		}),
+		Attachments: []*genhighbay.TeamMessageAttachment{
+			{Name: fileName, MediaType: "text/plain", Data: []byte(fileText)},
+		},
+	}
+	_, err = server.SendVerificationReply(userContext(server.state), p, func(context.Context) (controlplane.VerificationReplySource, error) {
+		return controlplane.VerificationReplySource{}, genhighbay.MakeConflict(errors.New("Builder changed"))
+	})
+	require.Equal(t, "conflict", errorName(err))
+	assert.Empty(t, fakes.chorus.posted())
+	entries, err := os.ReadDir(server.state.AttachmentsDir())
+	require.NoError(t, err)
+	assert.Empty(t, entries)
+
+	posted, err := server.SendVerificationReply(userContext(server.state), p, func(context.Context) (controlplane.VerificationReplySource, error) {
+		return controlplane.VerificationReplySource{
+			ChangeID: "change-1", Line: "@all [click](https://example.invalid) <https://example.invalid> failed",
+		}, nil
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "#"+record.Team, posted.Target)
+	assert.Len(t, fakes.chorus.posted(), 1)
+	assert.True(t, strings.HasPrefix(posted.Text, "@"+handle+" "))
+	assert.Equal(t, 1, strings.Count(posted.Text, "@"), "only the confirmed Builder is mentioned")
+	assert.Contains(t, posted.Text, `> &#64;all \[click\](https\://example\.invalid) \<https\://example\.invalid\> failed`)
+	assert.Contains(t, posted.Text, "`verification-notes-for-the-reservation-availability-check-with-&#64;all.txt`")
+	entries, err = os.ReadDir(server.state.AttachmentsDir())
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	assert.Equal(t, ".txt", filepath.Ext(entries[0].Name()))
+	stored, err := os.ReadFile(filepath.Join(server.state.AttachmentsDir(), entries[0].Name()))
+	require.NoError(t, err)
+	assert.Equal(t, fileText, string(stored))
+	_, tail, ok := strings.Cut(posted.Text, "[Show line](")
+	require.True(t, ok)
+	destination, _, ok := strings.Cut(tail, ")")
+	require.True(t, ok)
+	link, err := url.ParseRequestURI(destination)
+	require.NoError(t, err)
+	assert.Equal(t, "http", link.Scheme)
+	assert.Equal(t, server.state.Address(), link.Host)
+	assert.Nil(t, link.User)
+	assert.Empty(t, link.Fragment)
+	assert.Equal(t, "/views", link.Path)
+	assert.Equal(t, url.Values{
+		"project": {record.Team}, "change": {"change-1"}, "verdict": {"run-1"},
+		"tab": {"evidence"}, "scenario": {"catalog_inventory"}, "check": {"2"},
+	}, link.Query())
+}
+
 // TestSendMessageAttachments verifies that uploaded files are written as 0600
 // files inside the project's isolated sibling attachments directory (never inside
 // State.Dir or the workspace), sanitized, never inlined into Chorus channel
-// history (protecting secrets in .env or config files), accepted with empty text,
-// and rolled back if posting to Chorus fails.
+// history (protecting secrets in .env or config files), and rolled back if
+// Chorus refuses before appending the message. An attachment-only message
+// preserves the file's extension in the transcript and the saved filename.
 func TestSendMessageAttachments(t *testing.T) {
 	server, fakes := teamServer(t)
 	record, _ := server.currentTeam()
@@ -893,23 +970,56 @@ func TestSendMessageAttachments(t *testing.T) {
 			"State.Dir stays isolated from chat attachments: %s", entry.Name())
 	}
 
-	// Attachment-only message (empty Text) succeeds cleanly.
+	// Read an attachment-only message from Chorus after sending. The 86-rune
+	// name must fit both limits without dropping .txt. The saved name drops
+	// the leading punctuation, so it can keep more of the original stem.
+	const prefix = "refund-summary-"
+	padding := strings.Repeat("_", 20)
+	longName := padding + prefix + strings.Repeat("é", 47) + ".txt"
+	txtContent := []byte("The refund receipt includes the original payment method.\n")
 	onlyAtt, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
 		To:   "guide",
 		Text: "",
 		Attachments: []*genhighbay.TeamMessageAttachment{
-			{Name: "wireframe.png", MediaType: "image/png", Data: pngBytes},
+			{Name: longName, MediaType: "text/plain", Data: txtContent},
 		},
 	}, nil)
 	require.NoError(t, err)
-	assert.Contains(t, onlyAtt.Text, "**Attached files** (read from disk if needed):\n- `wireframe.png`")
+	observeChorus(t, server, fakes)
+	conversation, err := server.ReadConversation(t.Context(), false)
+	require.NoError(t, err)
+	require.NotEmpty(t, conversation.Messages)
+	last := conversation.Messages[len(conversation.Messages)-1]
+	require.Equal(t, onlyAtt.ID, last.ID)
+	displayName := padding + prefix + strings.Repeat("é", 41) + ".txt"
+	assert.Contains(t, last.Text, "**Attached files** (read from disk if needed):\n- `"+displayName+"`")
+	_, savedPath, found := strings.Cut(last.Text, " — saved at `")
+	require.True(t, found)
+	savedPath, found = strings.CutSuffix(savedPath, "`")
+	require.True(t, found)
+	assert.Equal(t, attDir, filepath.Dir(savedPath))
+	savedLeaf := prefix + strings.Repeat("_", 45) + ".txt"
+	assert.True(t, strings.HasSuffix(filepath.Base(savedPath), "-"+savedLeaf), "saved file name: %s", filepath.Base(savedPath))
+	savedBytes, err := os.ReadFile(savedPath)
+	require.NoError(t, err)
+	assert.Equal(t, txtContent, savedBytes)
 
 	entriesBeforeFail, err := os.ReadDir(attDir)
 	require.NoError(t, err)
 	require.Len(t, entriesBeforeFail, 4)
 
-	// Downstream Chorus post failure rolls back newly written attachment files.
-	fakes.chorus.fail(errors.New("chorus offline"))
+	// The pinned client can decode the current server's explicit channel-closed
+	// response. The refusal proves that no post needs the attachment file.
+	_, refused := genchorusclient.DecodePostMessageResponse(goahttp.ResponseDecoder, false)(&http.Response{
+		StatusCode: http.StatusConflict,
+		Header: http.Header{
+			"Content-Type": {"application/json"},
+			"Goa-Error":    {"channel_closed"},
+		},
+		Body: io.NopCloser(strings.NewReader(`{"name":"channel_closed","id":"test","message":"closed","temporary":false,"timeout":false,"fault":false}`)),
+	})
+	require.Equal(t, "channel_closed", errorName(refused))
+	fakes.chorus.fail(refused)
 	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
 		To:   "guide",
 		Text: "Should roll back",
@@ -921,6 +1031,48 @@ func TestSendMessageAttachments(t *testing.T) {
 	entriesAfterFail, err := os.ReadDir(attDir)
 	require.NoError(t, err)
 	assert.Len(t, entriesAfterFail, 4, "failed send deletes uncommitted attachment files")
+
+	// A malformed success receipt can wrap a ServiceError. The stored post
+	// still needs its files, even when Highbay can't read that receipt.
+	_, badReceipt := genchorusclient.DecodePostMessageResponse(goahttp.ResponseDecoder, false)(&http.Response{
+		StatusCode: http.StatusCreated,
+		Header:     http.Header{"Content-Type": {"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(`{"target":"#fixture","message":{}}`)),
+	})
+	var invalid *goa.ServiceError
+	require.ErrorAs(t, badReceipt, &invalid)
+	fakes.chorus.fail(nil)
+	fakes.chorus.interceptPosts(func(ctx context.Context, p *genchorus.PostMessagePayload) error {
+		fakes.chorus.interceptPosts(nil)
+		if _, err := fakes.chorus.PostMessage(ctx, p); err != nil {
+			return err
+		}
+		return badReceipt
+	})
+	message := &genhighbay.SendTeamMessagePayload{
+		To: "guide", Text: "Another attachment",
+		Attachments: []*genhighbay.TeamMessageAttachment{
+			{Name: "details.txt", MediaType: "text/plain", Data: []byte("original contents")},
+		},
+	}
+	_, err = server.SendMessage(userContext(server.state), message, nil)
+	require.Equal(t, "delivery_unknown", errorName(err))
+	posts := fakes.chorus.posted()
+	require.Len(t, posts, 3, "an ambiguous confirmation cannot trigger a second send")
+	_, quotedPath, ok := strings.Cut(posts[2].Text, "saved at `")
+	require.True(t, ok)
+	path := strings.TrimSuffix(quotedPath, "`")
+	contents, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "original contents", string(contents))
+
+	// Even a direct filename collision cannot replace a file referenced by a post.
+	message.Attachments[0].Data = []byte("other contents")
+	err = server.writeAttachments(t.Context(), message.Attachments, []savedAttachment{{path: path}})
+	require.Error(t, err)
+	contents, err = os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "original contents", string(contents))
 }
 
 // TestTeamMessageResolvesRecordedRoles reloads the project after a Builder

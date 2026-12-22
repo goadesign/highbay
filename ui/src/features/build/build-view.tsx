@@ -13,8 +13,9 @@ import type {
   TeamRoleState, WorkspaceAgentActivity,
 } from "../../types";
 import {
-  BuildDetailPane, BuildStatusMark, type BuildServiceDetailRow, type BuildWorkerActions,
+  BuildDetailPane, BuildStatusMark, type BuildFlowLabel, type BuildServiceDetailRow, type BuildWorkerActions,
 } from "./build-detail";
+import type { VerificationReplyActions } from "./verification-failure-reply";
 import {
   buildVerifySummary, buildWorkerStep, buildWorkerSummary, defaultSelectedBuildRow,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
@@ -91,6 +92,7 @@ interface BuildViewProps {
   testerReport?: WorkspaceAgentActivity;
   testerBlocker?: BuildWorkerBlocker;
   verification?: BuildVerificationProgress;
+  verificationReplies?: VerificationReplyActions;
   autoVerifyFailure?: AutoVerifyFailure;
   included: readonly BuildAgreementRow[];
   waiting: readonly BuildAgreementRow[];
@@ -102,7 +104,7 @@ interface BuildViewProps {
   activityFocusHandle?: string;
   onActivityFocused?: () => void;
   serviceTitles?: ReadonlyMap<string, string>;
-  flowLabels?: ReadonlyMap<string, string>;
+  flowLabels?: ReadonlyMap<string, BuildFlowLabel>;
   flowServices?: ReadonlyMap<string, ReadonlySet<string>>;
   singleServiceKey?: string;
   onFocusAgent?: (role: TeamRoleState, opener: HTMLButtonElement) => void;
@@ -331,7 +333,7 @@ export function PauseBuildDialog({ build, busy, onClose }: {
 // BuildView renders the fixed-geometry List-Detail Build workspace.
 export function BuildView({
   targetID, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
-  services, testerStatus, testerRole, testerActivity, testerReport, testerBlocker, verification, autoVerifyFailure,
+  services, testerStatus, testerRole, testerActivity, testerReport, testerBlocker, verification, verificationReplies, autoVerifyFailure,
   serviceStartup, focusStartupReview,
   included, waiting, proposals, discarded, onNavigate,
   offline = false, workerActions, activityFocusHandle, onActivityFocused,
@@ -712,6 +714,7 @@ export function BuildView({
             testerReport={testerReport}
             testerBlocker={testerBlocker}
             verification={verification}
+            verificationReplies={verificationReplies}
             serviceStartup={serviceStartup}
             startupChanges={startupChanges}
             autoVerifyFailure={autoVerifyFailure}

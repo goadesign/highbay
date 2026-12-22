@@ -316,6 +316,15 @@ forward when its promise still matches. If the proposal changes that promise,
 **Needs you** asks you to choose again. If it leaves the choice out, you can
 remove the question or ask the Architect to restore your earlier choice.
 
+**Agree and build** also agrees each earlier proposal the design builds on,
+in order, when they are all ready. Otherwise the agreement lists what it waits
+for. When an earlier request changed after this design,
+**Request this update** asks the Architect to build on its current version.
+When a request you already agreed to follows one you have not, **Agree first**
+names the request to agree to on its own. This proposal's agreement then
+includes both. **Already agreed** opens the agreement you made, even when a
+newer proposal for that request waits beside it.
+
 When Highbay evaluates a draft for the open proposal, the activity panel
 shows that work while you keep reading the saved design. If the checks block
 agreement, use **View design checks** beside **Agree and build** to see why.
@@ -587,13 +596,26 @@ startup before the first run or when its inputs change. **Try it live** uses the
 same approved startup. A configured external evaluator starts services itself.
 
 If a scenario fails, the Builder uses the evidence to fix the affected
-service. **Check again** starts another run for the current candidate.
+service. In **Build**, choose **Reply** beside a failed check to address its
+assigned Builder. **Send** posts the check, your reply, and any attached files
+in **Project channel**. **Close** keeps your draft on the check. **Check again**
+starts another run for the current candidate.
 **Overview** marks the current step and shows the scenario total once the test
 suite declares it. The previous result stays available while the check runs.
 When the check ends, **Overview** shows the new result.
 Open an earlier run to compare its evidence. A run can finish after you close
 the browser or add another request to the build. It still belongs to the
 target it checked.
+
+If the check’s Builder changes, choose **Open saved reply** in **Build** to read
+your words and download the files you attached. The draft still shows the
+Builder you originally addressed. Use **Discard draft** to remove the saved
+words and files after confirming. You can then start a new reply to the current
+Builder from the same check.
+
+If the failed check leaves **Build**, open **Evidence & runs**, choose the
+earlier run marked **Saved reply**, and select **Open saved reply** beside the
+check. The same controls recover or discard your draft.
 
 ## Approving and merging
 

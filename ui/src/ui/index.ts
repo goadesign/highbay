@@ -16,7 +16,10 @@ export {
 export { DesignCheckLocation, type DocumentEdits } from "./design-check-location";
 export { DesignMarkdown, createDesignMarkdownResolvers } from "./design-markdown";
 export { SplitPane } from "./split-pane";
-export { EarlierCorrectionDrafts, Ledger, LedgerRow, QuestionCard, RowRequest, type QuestionDraft } from "./design-review";
+export {
+  EarlierCorrectionDrafts, Ledger, LedgerRow, QuestionCard, RowRequest, RowRequestLegend, type QuestionDraft,
+} from "./design-review";
+export { SavedVerificationReply } from "./saved-verification-reply";
 export { DesignDiagram, type AgreedDiagramExport } from "./design-diagram";
 export { DesignStudioHeader, type DesignStudioHeaderProps, type DesignStudioTab } from "./design-studio-header";
 export { FlowStepLane } from "./flow-lane";
@@ -26,6 +29,7 @@ export { ModalDialog } from "./dialog";
 export { DetailPane, type DetailPanePlace, type DetailPaneProps } from "./detail-pane";
 export { SourceCode } from "./source-code";
 export { CheckLogText } from "./check-log-text";
+export { TechnicalDetails } from "./technical-details";
 export { patchLines } from "./patch-lines";
 export { tokenizeSource } from "./source-text";
 export {

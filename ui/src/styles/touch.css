@@ -11,4 +11,9 @@
     min-block-size: 44px;
     min-inline-size: 44px;
   }
+
+  /* Icon-only row actions get a square target. */
+  :where(.ui-ledger-row > .ui-button, .overview-lane-edit .ui-button) {
+    min-inline-size: 44px;
+  }
 }

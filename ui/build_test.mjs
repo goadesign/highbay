@@ -940,10 +940,10 @@ test("workspace reads explain known recovery failures and preserve other errors"
     design: async (request) => (await readSelectedChange(
       change, { unreadable: [], designing: [] }, null, signal, request,
       { editingProposal: () => false, observeUpdates: () => {} },
-    )).subjectError,
+    )).subjectError.message,
     build: async (request) => (await readOpenBuild(build, { targetID: "target" }, signal, request)).subjectError,
     findings: async (request) => (await readOpenBuild(build, { targetID: "target" }, signal, request)).testFindingsError,
-    verification: async (request) => (await readBookmarkedVerdict(verdict, signal, request)).error,
+    verification: async (request) => (await readBookmarkedVerdict(verdict, signal, request, { team: { team: "library" } })).error,
   };
   for (const [view, operation, status, name, expected] of [
     ["design", "get_change", 404, "not_found", "Highbay could not find a saved design for this request."],
@@ -965,6 +965,77 @@ test("workspace reads explain known recovery failures and preserve other errors"
       assert.equal(await read[view](request), expected);
     });
   }
+  await t.test("design read failure keeps what the requested revision builds on", async () => {
+    const basedOn = [{ change_id: "earlier", request_revision: "earlier-1" }];
+    const card = { ...result.get_change, based_on: basedOn };
+    // Goa encodes an error the service did not name as a fault (500).
+    let body = { name: "fault", id: "a1", message: diagnostics, fault: true, temporary: false, timeout: false };
+    const failing = async (op) => op === "get_studio_snapshot"
+      ? { ok: false, kind: "server", status: body.fault ? 500 : 400, message: diagnostics, body }
+      : { ok: true, result: op === "get_change" ? card : result[op] };
+    const designRead = (address, latest) => readSelectedChange(address, latest, null, signal, failing,
+      { editingProposal: () => false, observeUpdates: () => {} });
+    const current = await designRead(change, { unreadable: [], designing: [] });
+    assert.equal(current.subjectError.message, diagnostics);
+    assert.equal(current.subjectError.failure.kind, "fault");
+    assert.deepEqual(JSON.parse(JSON.stringify(current.subjectError.failure.basedOn)), basedOn,
+      "the card names what this revision builds on");
+    const older = await designRead({ ...change, proposal: { revision: "older", saved: true } }, { unreadable: [], designing: [] });
+    assert.equal(older.subjectError.message, diagnostics);
+    assert.equal(older.subjectError.failure.kind, "fault");
+    assert.ok(older.subjectError.failure.basedOn === undefined, "the card's record is not an older revision's");
+    body = { ...body, name: "invalid_request", fault: false };
+    const refused = await designRead(change, { unreadable: [], designing: [] });
+    assert.equal(refused.subjectError.message, diagnostics, "a named refusal keeps its words for the person");
+    assert.equal(refused.subjectError.failure, undefined);
+    for (const [row, words] of [
+      [{ change_id: change.id, summary: "Cap refunds" }, "Highbay couldn’t read the saved request “Cap refunds”."],
+      [{ change_id: change.id }, "Highbay couldn’t read the saved request refunds."],
+    ]) {
+      const unreadable = await designRead(change, { unreadable: [row], designing: [] });
+      assert.equal(unreadable.subjectError.message, words, "an unreadable request is named on its own page");
+      assert.equal(unreadable.subjectError.failure.kind, "unreadable");
+    }
+  });
+  await t.test("an earlier agreement opens at its own revision", async () => {
+    // A design recorded "pickup@1" before a waiting proposal. The person
+    // agreed "pickup@2", so the Agreement panel lists it under Already agreed.
+    const { earlierRequestStates } = bundleChannelModule("src/domain/earlier-requests.ts");
+    const agreement = { change_id: "pickup", request_revision: "pickup@2", summary: "Email a pickup code" };
+    const listed = { designing: [], agreement_summaries: [agreement], merged: [], unreadable: [] };
+    const [{ address }] = earlierRequestStates([
+      { change_id: "lookup", request_revision: "lookup@1", state: { kind: "proposal" } },
+      { change_id: "pickup", request_revision: "pickup@1", state: { kind: "agreed", agreed_revision: "pickup@2" } },
+    ], { ...listed, ready_proposals: [] }).alreadyAgreed;
+    const agreed = { change_id: "pickup", request_revision: "pickup@2", status: "confirmed", based_on: [] };
+    const newer = { change_id: "pickup", request_revision: "pickup@3", status: "needs_confirmation", based_on: [] };
+    for (const [name, card, latest, bare] of [
+      ["a newer proposal waits beside the agreement", { ...agreed, proposed_revision: newer }, {
+        ...listed, waiting: [], designing: [{ change_id: "pickup", summary: "Email a pickup code, revised", state: "proposal", request_revision: "pickup@3" }],
+      }, { kind: "ok", revision: "pickup@3" }],
+      ["a verification result waits for the agreement", agreed, {
+        ...listed, waiting: [{ request: { type: "verdict", value: { change_id: "pickup", request_revision: "pickup@2", run_id: "run-1" } } }],
+      }, { kind: "verdict" }],
+    ]) {
+      const requested = [];
+      const reading = async (op, payload) => {
+        if (op === "get_change") return { ok: true, result: card };
+        if (op !== "get_studio_snapshot") return { ok: true, result: {} };
+        requested.push(payload.request_revision);
+        return { ok: true, result: { request_revision: payload.request_revision, based_on: [], agreed_predecessors: [] } };
+      };
+      const open = (at) => readSelectedChange(at, latest, null, signal, reading,
+        { editingProposal: () => false, observeUpdates: () => {} });
+      const opened = await open(address);
+      assert.equal(opened.kind, "ok", name);
+      assert.equal(opened.selected.design.revision.request_revision, "pickup@2", name);
+      assert.deepEqual(requested, ["pickup@2"], `${name}: the link reads the agreement it names`);
+      requested.length = 0;
+      const plain = await open({ kind: "change", id: "pickup" });
+      assert.equal(plain.kind, bare.kind, `${name}: the change's own address opens what the change shows now`);
+      if (bare.revision !== undefined) assert.equal(plain.selected.design.revision.request_revision, bare.revision, name);
+    }
+  });
 });
 
 test("terminal OSC 52 decoder accepts UTF-8 writes, rejects read queries, and requires terminal focus", () => {
@@ -1704,7 +1775,21 @@ test("Discover views derive manual actions strictly from server brief.action and
         outcomes_revision: 5, disposition: { type: "clarification_requested", value: { reason: "Should gift cards be included?" } } },
     ] } },
   }));
-  assert.match(savedFeedback, /aria-label="Request a change to system scope"[^>]*>Request a change<\/button>/);
+  assert.match(savedFeedback, /aria-label="Request a change to system scope"[^>]*><svg class="icon" data-icon="request"/);
+  assert.equal((savedFeedback.match(/class="row-request-legend"/g) ?? []).length, 1,
+    "one line names the request icon while a row offers it");
+  // With a saved request on every row, no row offers the icon, so no line names it.
+  const everyRowWaiting = renderToStaticMarkup(React.createElement(BriefView, {
+    ...olderRequest,
+    brief: { ...earlyRead, outcomes: { ...earlyDirection, revision: 5 }, feedback: { corrections: [
+      { correction_id: "waiting", subject: outcome, original: "See the refund status.",
+        text: "Show who requested it.", outcomes_revision: 4, disposition: { type: "pending", value: { subject: outcome } } },
+      { correction_id: "waiting-scope", subject: scope, original: "Refunds publish status.",
+        text: "Limit it to refunds.", outcomes_revision: 4, disposition: { type: "pending", value: { subject: scope } } },
+    ] } },
+  }));
+  assert.doesNotMatch(everyRowWaiting, /data-icon="request"|row-request-legend/,
+    "no line names an icon that no row offers");
   assert.doesNotMatch(savedFeedback, /aria-label="Request a change to outcome 1/);
   assert.match(savedFeedback, /<strong>Requested correction<\/strong><p data-brief-correction-words="true">Show who requested it\.<\/p>/);
   assert.match(savedFeedback, /See the refund status[\s\S]*Outcome 1 correction[\s\S]*Waiting for the Architect[\s\S]*Show who requested it\.[\s\S]*Withdraw correction/);
@@ -6001,7 +6086,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onDraft: () => {},
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
-      updating: false, includes: [], newServiceCode: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+      updating: false, includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, onNavigate: () => {}, onAgree: () => {},
       coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-1", revision: "rev-1" },
     },
     walkFlows: [],
@@ -6369,13 +6454,16 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     team: "dispatch", channel: "#dispatch", roles: [], recent_messages: [],
     conversation_version: "1", saved_choices: {}, dismissed_notices: [], chorus_status: "connected", parallel_builder_limit: 1,
   };
-  const stageEl = WorkspaceStageBody({
+  const stageProps = {
     workspace: {
       project: "dispatch",
       changes: [],
+      designing: [],
       ready_proposals: [],
       ready_agreements: [],
+      agreement_summaries: [],
       merged: [],
+      unreadable: [],
       waiting: [],
       team: stageTeam,
     },
@@ -6480,7 +6568,18 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onRefresh: noop,
     onRender: noop,
     onUpdateBuild: noop,
-  });
+  };
+  const stageEl = WorkspaceStageBody(stageProps);
+  assert.equal(typeof stageEl.props.agreement.onRequestUpdate, "function", "a current readable proposal can request an update");
+  const refusedReread = WorkspaceStageBody({ ...stageProps, subjectError: { message: "Server diagnostic." } }).props;
+  const afterFailedReread = refusedReread.agreement;
+  assert.ok(afterFailedReread !== undefined && afterFailedReread.onRequestUpdate === undefined,
+    "the design left on screen by a failed reread offers no update");
+  assert.equal(refusedReread.error, "Server diagnostic.", "a refusal keeps its words on the design left on screen");
+  assert.equal(refusedReread.errorDetails, undefined);
+  const faultedReread = WorkspaceStageBody({ ...stageProps, subjectError: { message: "Server diagnostic.", failure: { kind: "fault" } } }).props;
+  assert.equal(faultedReread.error, "Highbay couldn’t read the latest version of this design.");
+  assert.equal(faultedReread.errorDetails, "Server diagnostic.", "a fault keeps its output for Technical details");
   const firstChoice = { decision_key: "q1", answer: { type: "selected_option", value: "Yes" } };
   const secondChoice = { decision_key: "q2", answer: { type: "selected_option", value: "No" } };
   stageEl.props.onAnswer({ key: "q1", fromFlow: true }, firstChoice.answer, "q2", recordedAnswers[0][3]);
@@ -8150,6 +8249,215 @@ test("Activity focuses a reply receipt when it renders without taking focus from
   }
 });
 
+test("a flow title starts the reader at that flow's heading and All flows returns to that flow's title", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const dom = new JSDOM("<div id='root'></div>", { url: "http://localhost/" });
+  const { window } = dom;
+  const { document } = window;
+  const frames = [];
+  window.requestAnimationFrame = (callback) => frames.push(callback);
+  window.cancelAnimationFrame = () => {};
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const scrolled = [];
+  window.HTMLElement.prototype.scrollIntoView = function (options) { scrolled.push([this, options?.block]); };
+  const runtime = {
+    window, document, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+    MutationObserver: window.MutationObserver, getComputedStyle: window.getComputedStyle,
+    requestAnimationFrame: window.requestAnimationFrame, cancelAnimationFrame: window.cancelAnimationFrame,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  try {
+    const { ProposalFlows } = bundleChannelModule("src/features/proposal/proposal-preview.tsx", new Map(), runtime);
+    const { flowTitleQualifiers } = bundleChannelModule("src/domain/flow-titles.ts", new Map(), runtime);
+    const step = (key, summary) => ({ key, kind: "happens", summary, is_outcome: false, requires_confirmation: false,
+      after: [], assumptions: [], calls: [], dispatches: [], processes: [], publishes: [] });
+    // Fifteen flows, the last of them fifteen steps long, reach well past one
+    // screen. The last two read alike: flow 14's own title is "Review · Returns",
+    // and flow 15's "Review" is qualified by its Returns story because flow 1
+    // is also titled "Review".
+    // Flow 2 is a draft with no steps yet, so it offers no icon.
+    const named = { 0: ["Review", "Orders"], 13: ["Review · Returns", "Parcel arrivals"], 14: ["Review", "Returns"] };
+    const flows = Array.from({ length: 15 }, (_, index) => ({
+      key: `flow-${index + 1}`, title: named[index]?.[0] ?? `Parcel flow ${index + 1}`,
+      story: named[index]?.[1] ?? "Parcel arrivals", complete: index !== 1, decisions: [], branches: [], examples: [],
+      steps: Array.from({ length: index === 14 ? 15 : index === 1 ? 0 : 1 }, (_, n) => step(`step-${n + 1}`, `Check arrival group ${n + 1}.`)),
+    }));
+    const legends = () => document.querySelectorAll(".row-request-legend").length;
+    const root = createRoot(document.getElementById("root"));
+    const runFrames = () => React.act(() => { for (const frame of frames.splice(0)) frame(0); });
+    const flowTitles = () => [...document.querySelectorAll('ul[aria-label="Flows"] .ui-ledger-body button')];
+    await React.act(() => root.render(React.createElement(ProposalFlows, {
+      flows, qualifiers: flowTitleQualifiers(flows, (flow) => flow.key), disabled: false, isCorrectionOpen: () => false,
+      onToggleCorrection: () => {}, renderCorrectionBox: () => undefined,
+    })));
+    try {
+      assert.equal(flowTitles().length, 15);
+      assert.deepEqual(flowTitles().slice(13).map((title) => title.getAttribute("aria-label")),
+        ["Review · Returns", "Review · Returns"]);
+      await React.act(() => flowTitles()[14].click());
+      await runFrames();
+      const heading = document.querySelector(".section-heading > h2");
+      assert.equal(heading.textContent, "Review · Returns");
+      assert.equal(document.querySelectorAll('ul[aria-label="Review · Returns"] > li').length, 15);
+      assert.ok(document.activeElement === heading, "the last flow's title starts the reader at its heading");
+      assert.deepEqual(scrolled.splice(0).map(([element, block]) => [element === heading, block]), [[true, "start"]]);
+      const allFlows = [...document.querySelectorAll(".section-heading button")].find((button) => button.textContent === "All flows");
+      await React.act(() => allFlows.click());
+      await runFrames();
+      const opened = flowTitles()[14];
+      assert.ok(document.activeElement === opened, "All flows returns to the title of the flow the reader opened");
+      assert.deepEqual(scrolled.splice(0).map(([element, block]) => [element === opened, block]), [[true, "center"]]);
+      assert.equal(legends(), 1, "the flow list names its icon once");
+      await React.act(() => flowTitles()[1].click());
+      await runFrames();
+      assert.equal(document.querySelector(".section-heading > h2").textContent, "Parcel flow 2");
+      assert.equal(legends(), 0, "a flow without steps offers no icon, so it shows no legend");
+    } finally {
+      await React.act(() => root.unmount());
+    }
+  } finally {
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  }
+});
+
+test("a Builder assignment update keeps focus with the failed check or the person's other work", async (t) => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const { window } = new JSDOM("<button id='other'>Other work</button><div id='root'></div>", {
+    url: "http://localhost/views", pretendToBeVisual: true,
+  });
+  const { document } = window;
+  const globals = { window, document, IS_REACT_ACT_ENVIRONMENT: true };
+  const previous = Object.fromEntries(Object.keys(globals).map(key => [key, globalThis[key]]));
+  Object.assign(globalThis, globals);
+  // React can load before jsdom and select its legacy focus event shim.
+  window.HTMLElement.prototype.attachEvent = () => {};
+  window.HTMLElement.prototype.detachEvent = () => {};
+
+  const original = { handle: "builder-1", service_key: "loans", generation: "1".repeat(64) };
+  const replacement = { ...original, generation: "2".repeat(64) };
+  const cases = [
+    { name: "focused words become read-only", words: "Please inspect this failed check.", next: replacement },
+    { name: "another control keeps focus", words: "Please inspect this failed check.", next: replacement, other: true },
+    { name: "no focus is reclaimed after the person leaves", words: "Please inspect this failed check.", next: replacement, other: true, blur: true },
+    { name: "the check takes focus when an empty composer loses its Builder" },
+    { name: "an empty composer closes without interrupting other work", other: true },
+  ];
+  const host = document.getElementById("root");
+  const other = document.getElementById("other");
+  let saved;
+  const indexedDB = {
+    open() {
+      const open = {};
+      queueMicrotask(() => {
+        open.result = {
+          close() {},
+          transaction() {
+            const transaction = {
+              objectStore: () => ({
+                get() {
+                  const read = { result: saved };
+                  queueMicrotask(() => {
+                    read.onsuccess();
+                    transaction.oncomplete();
+                  });
+                  return read;
+                },
+                delete() { saved = undefined; },
+                put(draft) { saved = draft; },
+              }),
+            };
+            return transaction;
+          },
+        };
+        open.onsuccess();
+      });
+      return open;
+    },
+  };
+  try {
+    await t.test("erasing the last words leaves no saved assignment", async () => {
+      const { readVerificationReplyDraft, writeVerificationReplyDraft } = bundleChannelModule(
+        "src/domain/verification-reply-drafts.ts", new Map(), { indexedDB, crypto: globalThis.crypto },
+      );
+      saved = { revision: "draft-1", builder: original, recipientLabel: "Builder · Loans",
+        words: "Words I will erase.", files: [], delivery: "draft" };
+      const key = "demo:run-1:check-loans";
+      const opened = await readVerificationReplyDraft(key);
+      assert.equal(opened.builder.generation, original.generation);
+      const erased = await writeVerificationReplyDraft(key, opened.revision, { ...opened, words: "" });
+      assert.equal(erased.written, true);
+      assert.equal(await readVerificationReplyDraft(key), undefined);
+    });
+    const { VerificationFailureReply } = bundleChannelModule(
+      "src/features/build/verification-failure-reply.tsx", new Map(), { ...globals, indexedDB },
+    );
+    const actions = {
+      draftScope: "demo", disabled: false, request: () => assert.fail("a workspace update must never send a reply"),
+      rememberPost: () => {}, viewChannel: () => {},
+    };
+    function Check({ builder }) {
+      const [open, setOpen] = React.useState(false);
+      const line = React.useRef(null);
+      return React.createElement("li", { ref: line, tabIndex: -1 },
+        React.createElement(VerificationFailureReply, {
+          actions, runID: "run-1", check: { scenario_id: "check-loans", check_index: 0 }, checkLabel: "Loans",
+          checkLine: () => line.current, builder, nameBuilder: () => "Builder · Loans", open,
+          onOpen: () => setOpen(true), onClose: () => setOpen(false),
+        }));
+    }
+    for (const scenario of cases) await t.test(scenario.name, async () => {
+      saved = scenario.words === undefined ? undefined : {
+        revision: "draft-1", builder: original, recipientLabel: "Builder · Loans", words: scenario.words,
+        files: [], delivery: "draft",
+      };
+      const root = createRoot(host);
+      const update = (builder) => React.act(async () => root.render(React.createElement(Check, { builder })));
+      try {
+        await update(original);
+        await React.act(() => host.querySelector("button").click());
+        const editor = host.querySelector("textarea");
+        assert.equal(editor.value, scenario.words ?? "");
+        assert.ok(document.activeElement === editor, "the open composer must own focus before the workspace update");
+        if (scenario.other) other.focus();
+        if (scenario.blur) other.blur();
+        await update(scenario.next);
+        if (scenario.words !== undefined) {
+          const reader = host.querySelector(".verification-reply");
+          const close = reader?.querySelector("button");
+          assert.equal(reader?.querySelector("textarea")?.value, scenario.words);
+          assert.ok(reader?.querySelector("textarea")?.readOnly, "the original words remain readable");
+          assert.ok(!reader?.querySelector('button[type="submit"]'), "the old recipient cannot receive this draft");
+          const expected = scenario.blur ? document.body : scenario.other ? other : close;
+          assert.ok(document.activeElement === expected, "the assignment update should only move focus from the removed composer");
+          assert.match(document.getElementById(close.getAttribute("aria-describedby"))?.textContent ?? "",
+            /original Builder assignment is no longer available/, "the focused control describes why the draft became read-only");
+        } else {
+          assert.equal(host.querySelector(".verification-reply"), null, "the empty composer closes when its Builder disappears");
+          const expected = scenario.other ? other : host.querySelector("li");
+          assert.ok(document.activeElement === expected, "focus only returns to the failed check when its composer owned focus");
+          await update(replacement);
+          assert.equal(host.querySelector("button")?.textContent, "Reply", "a new Builder gets a fresh action");
+          assert.ok(document.activeElement === expected, "the returned assignment should keep the reader's place");
+        }
+      } finally {
+        await React.act(() => root.unmount());
+      }
+    });
+  } finally {
+    Object.assign(globalThis, previous);
+    window.close();
+  }
+});
+
 test("inspection questions preserve existing drafts and send the selected source separately", async () => {
   const passage = "Budget `@all` requests & record the outcome.\n\n".repeat(14);
   const question = "How does this work after a retry?\n".repeat(100).slice(0, 3000);
@@ -8776,7 +9084,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     onDraft: () => {},
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
-      updating: false, includes: [], newServiceCode: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+      updating: false, includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, onNavigate: () => {}, onAgree: () => {},
       coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-1", revision: "rev-1" },
     },
     walkFlows: [],
@@ -8871,9 +9179,11 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       words: "Show who was charged.", error: null },
   }));
   assert.match(correctionsHtml, /aria-label="Checkout · Order checkout · flow-checkout"/);
-  assert.match(correctionsHtml, /aria-label="Correct Checkout · Order checkout · flow-retry" aria-expanded="true"/);
-  assert.match(correctionsHtml, /aria-label="Correct Checkout · Returns" aria-expanded="false"/);
-  assert.match(correctionsHtml, /aria-label="Correct Review an order" aria-expanded="false"/);
+  assert.match(correctionsHtml, /aria-label="Request a change to Checkout · Order checkout · flow-retry" aria-expanded="true"/);
+  assert.match(correctionsHtml, /aria-label="Request a change to Checkout · Returns" aria-expanded="false"/);
+  assert.match(correctionsHtml, /aria-label="Request a change to Review an order" aria-expanded="false"[^>]*><svg class="icon" data-icon="request"/);
+  assert.equal((correctionsHtml.match(/class="row-request-legend"/g) ?? []).length, 1,
+    "the flow list names the request icon once");
   assert.equal((correctionsHtml.match(/class="row-request"/g) ?? []).length, 1,
     "the identical title opens a composer only under the addressed flow");
 
@@ -10501,7 +10811,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   }));
   assert.ok(verifyingHtml.includes('data-build-row="verify"') && verifyingHtml.includes("Running verification · Run #2"),
     "running verification auto-selects Verify and displays current attempt number");
-  assert.ok(verifyingHtml.includes("Verifying fix for Run #1") && verifyingHtml.includes("Catalog stock check returned 500"),
+  assert.ok(verifyingHtml.includes("Run #1 failed · Verifying the fix") && verifyingHtml.includes("Catalog stock check returned 500"),
     "running re-verification keeps the Run #1 failure reason visible until it passes");
 
   // Passing build renders its exact run with one primary Review result action
@@ -11083,7 +11393,7 @@ test("early agreement closes when the review finishes or the proposal changes", 
   ];
   const render = (state, revision) => React.act(() => root.render(React.createElement(ProposalAgreement, {
     state, prominent: true, disabled: false, launchUnavailable: false, updating: false,
-    includes: [], newServiceCode: [], waitingForProposals: false, holdFirst: false,
+    includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, holdFirst: false,
     coverage: { flows, affectedFlowKeys: new Set(flows.map(({ key }) => key)), changeID: "alerts", revision },
     onNavigate: () => {}, onAgree: () => assert.fail("review transitions must never agree to a proposal"),
   })));
@@ -11113,6 +11423,265 @@ test("early agreement closes when the review finishes or the proposal changes", 
     openEarly();
     render("skeptic_running", "revision-three");
     assertClosed();
+  } finally {
+    React.act(() => root.unmount());
+    window.close();
+    Object.assign(globalThis, previous);
+  }
+});
+
+test("earlier requests say what Agree needs and what a failed design read builds on", () => {
+  const { earlierRequestStates, earlierRequestUpdateWords, unavailableEarlierRequests } =
+    bundleChannelModule("src/domain/earlier-requests.ts");
+  const key = (change, revision) => JSON.stringify([change, revision]);
+  // Saved change IDs are "change-" and 32 hex digits.
+  const change = (seed) => "change-" + seed.repeat(32 / seed.length);
+  const [lookup, holds, refunds, partial, notes, broken, untitled, gone] =
+    ["0a1b", "1c2d", "2e3f", "3a4b", "4c5d", "5e6f", "6a7b", "7c8d"].map(change);
+  const refundTitle = "Let a support agent refund a cancelled order that was paid with two cards and a gift balance";
+  // Design order, with the state the server read for each: a ready proposal,
+  // one blocked at the recorded revision, two revised since with the same
+  // long title, one sent back for redesign, two unreadable (one without a
+  // summary), and one Highbay no longer lists, whose state is absent.
+  const recorded = [lookup, holds, refunds, partial, notes, broken, untitled, gone]
+    .map((id) => ({ change_id: id, request_revision: id + "@1" }));
+  const serverStates = ["proposal", "proposal", "revised", "revised", "revised", "unavailable", "unavailable", undefined];
+  const pending = recorded.map((request, index) => serverStates[index] === undefined ? request
+    : { ...request, state: { kind: serverStates[index] } });
+  const workspace = {
+    ready_proposals: [
+      { change_id: refunds, request_revision: refunds + "@2", summary: refundTitle },
+      { change_id: lookup, request_revision: lookup + "@1", summary: "Look up an order" },
+      { change_id: partial, request_revision: partial + "@2", summary: refundTitle },
+    ],
+    designing: [
+      { change_id: notes, summary: "Add delivery notes", state: "reading" },
+      { change_id: holds, summary: "Hold an order for review", state: "proposal", request_revision: holds + "@1" },
+    ],
+    agreement_summaries: [], merged: [],
+    unreadable: [{ change_id: broken, summary: "Split an order" }, { change_id: untitled }],
+  };
+  const states = earlierRequestStates(pending, workspace);
+  const at = (id) => ({ kind: "change", id, proposal: { revision: id + "@1" } });
+  assert.deepEqual(JSON.parse(JSON.stringify(states)), {
+    included: [{ id: key(lookup, lookup + "@1"), changeID: lookup, title: "Look up an order", address: at(lookup) }],
+    notReady: [{ id: key(holds, holds + "@1"), changeID: holds, title: "Hold an order for review", address: at(holds) }],
+    agreeFirst: [],
+    alreadyAgreed: [],
+    changed: [
+      { id: key(refunds, refunds + "@1"), changeID: refunds, title: refundTitle, address: { kind: "change", id: refunds } },
+      { id: key(partial, partial + "@1"), changeID: partial, title: refundTitle, address: { kind: "change", id: partial } },
+      { id: key(notes, notes + "@1"), changeID: notes, title: "Add delivery notes", address: { kind: "change", id: notes } },
+    ],
+    unreadable: [
+      { id: key(broken, broken + "@1"), changeID: broken, title: "Split an order", address: { kind: "change", id: broken } },
+      { id: key(untitled, untitled + "@1"), changeID: untitled, address: { kind: "change", id: untitled } },
+    ],
+    missing: [{ id: key(gone, gone + "@1"), changeID: gone }],
+  }, "only a request still at the recorded revision can become ready; an unreadable one is not assumed changed");
+  assert.deepEqual(JSON.parse(JSON.stringify(earlierRequestStates([
+    { change_id: lookup, request_revision: lookup + "@1", state: { kind: "revised" } },
+  ], workspace).changed)), [
+    { id: key(lookup, lookup + "@1"), changeID: lookup, title: "Look up an order", address: { kind: "change", id: lookup } },
+  ], "the server's state decides, even when the workspace lists a ready proposal at the recorded revision");
+
+  // A request agreed after one the person has not agreed to: Agree here
+  // includes it only once the request before it is agreed on its own. The
+  // design recorded @1, the person agreed @2, and a newer proposal @3 waits
+  // beside that agreement.
+  const [later, after] = ["8e9f", "9a0b"].map(change);
+  const laterPending = [
+    { change_id: lookup, request_revision: lookup + "@1", state: { kind: "proposal" } },
+    { change_id: later, request_revision: later + "@1", state: { kind: "agreed", agreed_revision: later + "@2" } },
+    { change_id: after, request_revision: after + "@1", state: { kind: "proposal" } },
+  ];
+  const laterWorkspace = {
+    ...workspace,
+    ready_proposals: [...workspace.ready_proposals, { change_id: after, request_revision: after + "@1", summary: "Print a packing slip" }],
+    designing: [{ change_id: later, summary: "Email a pickup code, revised", state: "proposal", request_revision: later + "@3" }],
+    agreement_summaries: [
+      { change_id: later, request_revision: later + "@0", summary: "Email a code" },
+      { change_id: later, request_revision: later + "@2", summary: "Email a pickup code" },
+    ],
+  };
+  const agreedLater = earlierRequestStates(laterPending, laterWorkspace);
+  const savedAgreement = { kind: "change", id: later, proposal: { revision: later + "@2", saved: true, design: { kind: "overview" } } };
+  assert.deepEqual(JSON.parse(JSON.stringify(agreedLater)), {
+    included: [{ id: key(after, after + "@1"), changeID: after, title: "Print a packing slip", address: at(after) }],
+    notReady: [],
+    agreeFirst: [{ id: key(lookup, lookup + "@1"), changeID: lookup, title: "Look up an order", address: at(lookup) }],
+    alreadyAgreed: [{ id: key(later, later + "@1"), changeID: later, title: "Email a pickup code", address: savedAgreement }],
+    changed: [], unreadable: [], missing: [],
+  }, "a ready proposal before an agreement is agreed on its own first; the agreement opens and is named at its own revision");
+  assert.equal(earlierRequestStates(laterPending, {
+    ...laterWorkspace, agreement_summaries: laterWorkspace.agreement_summaries.slice(0, 1),
+  }).alreadyAgreed[0].title, undefined,
+  "without the agreement's own saved title, neither another revision's title nor the newer proposal's names it");
+  assert.equal(earlierRequestUpdateWords(states.changed), [
+    "Update this design to use the current version of these earlier requests:",
+    `- “${refundTitle}” (${refunds})`,
+    `- “${refundTitle}” (${partial})`,
+    `- “Add delivery notes” (${notes})`,
+  ].join("\n"), "the Architect matches each revised request by its exact change ID");
+
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = uiRequire("jsdom");
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { window } = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
+  const { document } = window;
+  const runtime = { window, document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
+  const previous = Object.fromEntries(Object.keys(runtime).map((name) => [name, globalThis[name]]));
+  Object.assign(globalThis, runtime);
+  const { ProposalAgreement } = bundleChannelModule("src/features/proposal/proposal-agreement.tsx", new Map(), runtime);
+  const host = document.getElementById("root");
+  const root = createRoot(host);
+  const opened = [];
+  let requested = 0;
+  const { included, ...blocked } = states;
+  const none = { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] };
+  const render = (waiting, editable = true) => React.act(() => root.render(React.createElement(ProposalAgreement, {
+    state: "ready", prominent: true, disabled: true, launchUnavailable: false, updating: false,
+    includes: included, newServiceCode: [], waiting, holdFirst: false,
+    coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "returns", revision: "returns-1" },
+    onNavigate: (address) => opened.push(address), onAgree: () => assert.fail("Agree waits for the earlier requests"),
+    onRequestUpdate: editable ? () => { requested += 1; } : undefined,
+  })));
+  const consequence = () => host.querySelector(".proposal-agreement-earlier > .proposal-agreement-note");
+  const groups = () => [...host.querySelectorAll(".proposal-agreement-earlier-group")];
+  const label = (group) => group.querySelector(".proposal-agreement-earlier-label");
+  const shown = (group) => [...group.querySelectorAll("li")].filter((item) => !item.hidden).map((item) => item.textContent);
+  const button = (text) => [...host.querySelectorAll("button")].find((item) => item.textContent === text);
+  const describedBy = () => button("Agree and build").getAttribute("aria-describedby");
+  try {
+    render(blocked);
+    assert.equal(consequence().textContent, "The Architect needs to update this design before you can agree.",
+      "the consequence shows once for every kind");
+    assert.equal(host.querySelectorAll(".proposal-agreement-earlier .proposal-agreement-note").length, 1);
+    assert.deepEqual(groups().map((group) => label(group).textContent),
+      ["Not ready yet", "Revised since this design", "Can’t be read", "Not listed in this workspace"]);
+    assert.deepEqual(groups().map(shown), [
+      ["Hold an order for review"], [refundTitle + refunds, refundTitle + partial, "Add delivery notes"],
+      ["Split an order", untitled], [gone],
+    ], "a request without a title, or with a repeated one, shows its exact change ID");
+    assert.equal(button("Agree and build").disabled, true);
+    assert.equal(describedBy(), [consequence().id, ...groups().map((group) => label(group).id)].join(" "),
+      "the disabled Agree is described by what it waits for and each kind shown");
+    for (const link of host.querySelectorAll(".proposal-agreement-earlier a")) React.act(() => link.click());
+    assert.deepEqual(JSON.parse(JSON.stringify(opened)), [
+      at(holds), { kind: "change", id: refunds }, { kind: "change", id: partial }, { kind: "change", id: notes },
+      { kind: "change", id: broken }, { kind: "change", id: untitled },
+    ], "a request at the recorded revision opens there; a changed or unreadable one opens as it is now; a missing one has no link");
+    React.act(() => button("Request this update").click());
+    assert.equal(requested, 1);
+    render(blocked, false);
+    assert.ok(button("Request this update") === undefined, "a proposal that cannot change offers no request");
+
+    const unavailable = "You can’t agree while Highbay can’t read or find an earlier request below.";
+    for (const [waiting, line] of [
+      [{ ...none, notReady: blocked.notReady }, "You can agree once each earlier request below is ready."],
+      [{ ...none, unreadable: blocked.unreadable }, unavailable],
+      [{ ...none, missing: blocked.missing }, unavailable],
+      [{ ...none, notReady: blocked.notReady, unreadable: blocked.unreadable }, unavailable],
+    ]) {
+      render(waiting);
+      assert.equal(consequence().textContent, line);
+      assert.ok(button("Request this update") === undefined, "only a revised request is an update the Architect can make");
+    }
+
+    const changed = ["One", "Two", "Three", "Four"].map((title) => ({ id: title, changeID: change(title.length + "f"),
+      title, address: { kind: "change", id: title } }));
+    render({ ...none, changed: changed.slice(0, 3) });
+    assert.deepEqual(shown(groups()[0]), ["One", "Two", "Three"], "one more than the short list shows whole");
+    assert.ok(host.querySelector("[aria-expanded]") === null, "a short list has nothing to expand");
+    render({ ...none, changed });
+    assert.deepEqual(shown(groups()[0]), ["One", "Two"]);
+    const more = button("Show 2 more");
+    assert.equal(more.getAttribute("aria-expanded"), "false");
+    assert.equal(more.getAttribute("aria-controls"), groups()[0].querySelector("ul").id);
+    assert.ok(more.querySelector("svg") !== null, "the disclosure shows its chevron");
+    React.act(() => more.click());
+    assert.deepEqual(shown(groups()[0]), ["One", "Two", "Three", "Four"]);
+    assert.equal(button("Show fewer").getAttribute("aria-expanded"), "true");
+
+    const { included: alsoIncluded, ...waitingFirst } = agreedLater;
+    render(waitingFirst);
+    assert.equal(consequence().textContent, "Agree to “Look up an order” on its own, then agree here.",
+      "the panel names the request to agree to first, not an automatic inclusion");
+    assert.deepEqual(groups().map((group) => label(group).textContent), ["Agree first", "Already agreed"]);
+    assert.deepEqual(groups().map(shown), [["Look up an order"], ["Email a pickup code"]]);
+    assert.equal(button("Agree and build").disabled, true);
+    assert.equal(alsoIncluded.map(({ title }) => title).join(), "Print a packing slip",
+      "a proposal after the agreement stays included once the requests before it are agreed");
+    render({ ...waitingFirst, agreeFirst: [...waitingFirst.agreeFirst, waitingFirst.alreadyAgreed[0]] });
+    assert.equal(consequence().textContent, "Agree to each request under Agree first on its own, then agree here.");
+
+    render(none);
+    assert.ok(host.querySelector(".proposal-agreement-earlier") === null, "no earlier request leaves nothing to explain");
+    assert.equal(describedBy(), null);
+
+    // A design read that failed in the server announces its heading, lists
+    // only what this workspace read cannot open or list, and keeps the server's
+    // own output behind Technical details until the person opens it.
+    const { ProposalReadFallback } = bundleChannelModule("src/features/proposal/proposal-read-fallback.tsx", new Map(), runtime);
+    let retried = 0;
+    const readError = `decode change card "${broken}": unexpected EOF`;
+    const fault = { kind: "fault" };
+    const fallback = (earlierRequests, error, failure) => React.act(() =>
+      root.render(React.createElement(ProposalReadFallback, {
+        error: { message: error, failure }, answers: [], earlierRequests, onNavigate: (address) => opened.push(address),
+        onRetry: () => { retried += 1; }, onAsk: () => {},
+      })));
+    const headings = () => [...host.querySelectorAll("h1")].map((item) => item.textContent);
+    const details = () => host.querySelector(".technical-details pre");
+    const announced = () => [...host.querySelectorAll("[role=alert]")].map((item) => item.textContent);
+    const unlisted = unavailableEarlierRequests(recorded, workspace);
+    fallback(unlisted, readError, fault);
+    assert.deepEqual(headings(), ["Could not read the design for this request."]);
+    assert.deepEqual(announced(), ["Could not read the design for this request."],
+      "a server fault announces the summary, not its output");
+    assert.equal(host.querySelector("[role=alert] h1") !== null, true, "the announced summary stays the page heading");
+    const alertNode = host.querySelector("[role=alert]");
+    fallback(unlisted, readError, { kind: "fault" });
+    assert.equal(host.querySelector("[role=alert]") === alertNode, true, "the same failure read again is not announced again");
+    assert.deepEqual([...host.querySelectorAll("button")].map((item) => item.textContent),
+      ["Retry", "Ask the Architect", "Technical details"], "recovery comes before the server's output");
+    assert.equal(Boolean(host.querySelector(".proposal-agreement-earlier")
+      ?.compareDocumentPosition(button("Retry")) & 4), true, "the earlier requests come before the actions");
+    assert.equal(button("Technical details")?.getAttribute("aria-expanded"), "false");
+    assert.equal(details()?.hidden, true);
+    React.act(() => button("Technical details").click());
+    assert.equal(button("Technical details")?.getAttribute("aria-expanded"), "true");
+    assert.equal(details()?.hidden, false);
+    assert.equal(details()?.textContent, readError);
+    assert.equal(button("Technical details")?.getAttribute("aria-controls"), details()?.id);
+    assert.deepEqual(groups().map((group) => label(group).textContent), ["Can’t be read", "Not listed in this workspace"],
+      "a ready, waiting or revised request is not listed on a failed read");
+    assert.deepEqual(groups().map(shown), [["Split an order", untitled], [gone]]);
+    opened.length = 0;
+    for (const link of host.querySelectorAll(".proposal-agreement-earlier a")) React.act(() => link.click());
+    assert.deepEqual(JSON.parse(JSON.stringify(opened)), [{ kind: "change", id: broken }, { kind: "change", id: untitled }],
+      "an unreadable request opens its own page; an unlisted one has no link");
+    React.act(() => button("Retry").click());
+    assert.equal(retried, 1);
+    assert.ok(button("Ask the Architect") !== undefined, "help is offered without promising a repair");
+    fallback({ unreadable: [], missing: [] }, readError, fault);
+    assert.ok(host.querySelector(".proposal-agreement-earlier") === null, "without a match the failed read lists nothing more");
+    assert.ok(button("Retry") !== undefined);
+
+    // A refusal written for the person stays in view as the alert.
+    const refusal = "This link points to a design version that Highbay could not find.";
+    fallback(undefined, refusal, undefined);
+    assert.deepEqual(announced(), [refusal]);
+    assert.equal(button("Technical details") === undefined, true);
+
+    // A saved request Highbay cannot read is named once, by its announced heading.
+    const unreadablePage = "Highbay couldn’t read the saved request “Split an order”.";
+    fallback(undefined, unreadablePage, { kind: "unreadable" });
+    assert.deepEqual(headings(), [unreadablePage]);
+    assert.deepEqual(announced(), [unreadablePage]);
+    assert.equal(host.querySelector(".stage-lead p, [role=alert] h1 ~ *") === null, true, "the heading is the whole failure message");
+    assert.ok(button("Retry") !== undefined && button("Ask the Architect") !== undefined);
   } finally {
     React.act(() => root.unmount());
     window.close();
@@ -11658,7 +12227,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       updating: false,
       includes: [],
       newServiceCode: [],
-      waitingForProposals: false,
+      waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
       coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-orders", revision: "rev-1" },
       onNavigate: () => {},
       onAgree: () => {},
@@ -12192,7 +12761,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
         command_dir: "services/refudns-api/cmd/run",
         code: "new",
       }],
-      waitingForProposals: false,
+      waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
       coverage: { flows: baseSnapshot.flows, affectedFlowKeys: new Set(baseSnapshot.flows.map((flow) => flow.key)), changeID: "chg-orders", revision: "rev-1" },
       onNavigate: noop,
       onAgree: noop,
@@ -15488,8 +16057,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         phase: "verification_failed",
         serviceTitles: new Map([["catalog", "Library"], ["loans", "Library"]]),
         flowLabels: new Map([
-          ["catalog_flow_2", "Library · Check book availability"],
-          ["loans_flow_1", "Library · Check book availability"],
+          ["catalog_flow_2", { title: "Check book availability", qualifier: "Library" }],
+          ["loans_flow_1", { title: "Check book availability", qualifier: "Library" }],
         ]),
         verification: {
           latest_attempt: {
@@ -15520,21 +16089,64 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       "raw snake_case flow_key never leaks into Build verification attempts");
     React.act(() => {
       root.render(React.createElement(BuildView, {
+        ...baseProps, targetID: "tgt-checked-failures", phase: "verification_failed",
+        serviceTitles: new Map([["catalog", "Catalog"], ["loans", "Loans"]]),
+        flowLabels: new Map([
+          ["catalog_flow_2", { title: "Check book availability", qualifier: "Catalog" }],
+          ["loans_flow_1", { title: "Check book availability", qualifier: "Loans" }],
+        ]),
+        verification: {
+          latest_attempt: {
+            number: 1, run_id: "run-checked", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
+            inputs_current: true,
+            failure_reasons: [
+              { reason: "Expected Available.", service_key: "catalog", flow_key: "catalog_flow_2",
+                check: { scenario_id: "catalog_availability", check_index: 0 } },
+              { reason: "Expected Available.", service_key: "catalog", flow_key: "catalog_flow_2",
+                check: { scenario_id: "member_approval", check_index: 1 } },
+              { reason: "Expected Available.", flow_key: "loans_flow_1",
+                check: { scenario_id: "loan_availability", check_index: 0 } },
+            ],
+          },
+        },
+      }));
+    });
+    const group = detail().querySelector("[data-verification-summary]");
+    assert.ok(group, "exact check rows share a summary");
+    const reason = group.querySelector("[data-verification-reason]");
+    assert.equal(reason.textContent, "Expected Available.");
+    assert.equal(detail().querySelectorAll("[data-verification-reason]").length, 1,
+      "adjacent exact checks share their complete evidence");
+    assert.equal(group.querySelector(".build-failure-flow").textContent, "Check book availability");
+    assert.equal((group.textContent.match(/Check book availability/g) ?? []).length, 1,
+      "separate flows with the same authored title share display text even when one has only a flow qualifier");
+    const checkRows = [...group.querySelectorAll("[data-verification-check]")];
+    assert.deepEqual(checkRows.map(row => row.firstElementChild.textContent),
+      ["Catalog · Catalog availability, check 1", "Catalog · Member approval, check 2", "Loans"]);
+    assert.deepEqual(checkRows.map(row => [row.dataset.verificationRun, row.dataset.verificationScenario, row.dataset.verificationCheck]),
+      [["run-checked", "catalog_availability", "0"], ["run-checked", "member_approval", "1"], ["run-checked", "loan_availability", "0"]]);
+    assert.ok(checkRows.every(row => row.getAttribute("aria-describedby") === reason.id && !row.closest('[role="alert"]')),
+      "each check points to the shared evidence and stays outside the live announcement");
+    assert.equal(detail().querySelector('.build-attempt-title [role="alert"]').textContent, "Run #1 failed");
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
         ...baseProps, targetID: "tgt-bounded-failures", phase: "verification_failed",
         verification: {
           latest_attempt: {
             number: 1, run_id: "run-bounded", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
             inputs_current: true,
             failure_reasons: [
-              { reason: "The diagnostic was shortened…", service_key: "catalog" },
-              { reason: "The diagnostic was shortened…", service_key: "loans" },
+              { reason: "The diagnostic was shortened…", service_key: "catalog",
+                check: { scenario_id: "catalog_availability", check_index: 0 } },
+              { reason: "The diagnostic was shortened…", service_key: "loans",
+                check: { scenario_id: "loan_availability", check_index: 0 } },
               { reason: "A private acceptance test did not pass." },
             ],
           },
         },
       }));
     });
-    const boundedReasons = [...detail().querySelectorAll(".build-failure-list li > span:first-child")];
+    const boundedReasons = [...detail().querySelectorAll("[data-verification-reason]")];
     assert.deepEqual(boundedReasons.map(reason => reason.textContent),
       ["The diagnostic was shortened…", "The diagnostic was shortened…", "A private acceptance test did not pass."],
       "Verify preserves separate truncated summaries and the safe unattributed failure in order");
@@ -16056,7 +16668,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   };
 
   // 1. Clean Validate URLs round-trip Overview, Try it live, and Evidence & runs (with optional earlier run).
-  const { addressFromURL, workspaceURL } = bundleModule("src/domain/journey.ts");
+  const { addressFromURL, workspaceURL, verificationReplyAddress } = bundleModule("src/domain/journey.ts");
   assert.equal(workspaceURL({ kind: "verdict", id: "chg-1", runID: "run-2" }), "/views?change=chg-1&verdict=run-2");
   assert.equal(workspaceURL({ kind: "verdict", id: "chg-1", runID: "run-2", tab: "try" }), "/views?change=chg-1&verdict=run-2&tab=try");
   assert.equal(
@@ -16071,6 +16683,21 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     JSON.parse(JSON.stringify(addressFromURL("?change=chg-1&verdict=run-2&tab=evidence&run=run-1"))),
     { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence", evidenceRunID: "run-1" },
   );
+  const origin = "http://127.0.0.1:8160";
+  const replyLink = "/views?change=chg-1&verdict=run-1&tab=evidence&project=shop&scenario=checkout%2Frefuse&check=0";
+  assert.equal(workspaceURL(verificationReplyAddress(origin + replyLink, origin)), replyLink);
+  for (const destination of [
+    "http://127.0.0.1:8161" + replyLink,
+    "http://localhost:8160" + replyLink,
+    origin + replyLink + "&run=run-2",
+    origin + replyLink + "&check=1",
+    origin + replyLink.replace("tab=evidence", "tab=overview"),
+    origin + replyLink.replace("check=0", "check=-1"),
+    origin + replyLink.replace("/views?", "/other?"),
+    origin + replyLink + "#link=unrelated",
+  ]) {
+    assert.equal(verificationReplyAddress(destination, origin), undefined, destination);
+  }
 
   // 2. ProjectTabsHeader & post-merge confirmation banner on Project Home.
   const { ProjectHome, ProjectTabsHeader } = bundleModule("src/features/project/project-view.tsx");
@@ -18011,6 +18638,33 @@ test("person-facing copy removes internal plumbing words", () => {
   );
   assert.ok(mixedHtml.includes("Alpha reason"), mixedHtml);
   assert.ok(mixedHtml.includes("2 more checks passed"), mixedHtml);
+
+  const replyResult = structuredClone(mixedResult);
+  replyResult.state.value.report.passed = false;
+  replyResult.state.value.report.scenarios[0] = {
+    id: "scenario-alpha",
+    outcome: "failed",
+    checks: [
+      { name: "Passed check", passed: true },
+      { name: "First failed check", passed: false },
+      { name: "Second failed check", passed: false },
+    ],
+  };
+  const replyHtml = renderToStaticMarkup(React.createElement(VerificationGroups, {
+    result: replyResult,
+    onNavigate: () => {},
+    savedReplies: {
+      scope: "fixture-project",
+      keys: new Set([
+        'highbay.fixture-project.verification-reply.["other-run","scenario-alpha",1]',
+        'highbay.fixture-project.verification-reply.["run-1","scenario-alpha",2]',
+      ]),
+      forget: () => {},
+    },
+  }));
+  assert.equal(Array.from(replyHtml.matchAll(/Open saved reply/g)).length, 1);
+  assert.ok(replyHtml.indexOf("Second failed check") < replyHtml.indexOf("Open saved reply"),
+    "recovery belongs to the exact run and saved check index, including earlier passed checks");
 });
 
 // B93: the Current design landing carries no tab, resolves to the first tab

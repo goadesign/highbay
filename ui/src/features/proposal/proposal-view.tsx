@@ -3,7 +3,8 @@
 import React, { useId, useRef, useState } from "react";
 import {
   Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
-  PillSwitch, RowRequest, SplitPane, StageLead, StageRail, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
+  PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceStage, renderMessageMarkdown,
+  type QuestionDraft,
   type DocumentEdits,
 } from "../../ui";
 import { rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
@@ -24,7 +25,7 @@ import {
 } from "./decision-stepper";
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
 import { ProposalCarriedAnswers } from "./proposal-carried-answers";
-import { ProposalFlow, ProposalPreview, ProposalWalkLink } from "./proposal-preview";
+import { ProposalFlows, ProposalPreview, ProposalWalkLink } from "./proposal-preview";
 import { proposalAnswerDrafts } from "./proposal-answer-drafts";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./answer-receipt";
 import { UnsentAnswer } from "./unsent-answer";
@@ -61,6 +62,8 @@ interface ProposalViewProps {
   privateSources?: React.ReactNode;
   disabled: boolean;
   error: string | null;
+  // errorDetails is a server's own output for error, behind Technical details.
+  errorDetails?: string;
   draft: StoredProposalAnswer;
   activeNote: DesignNoteDraft | null;
   sendingNote: boolean;
@@ -199,7 +202,7 @@ export function ProposalView({
   draftScope, showEarlierDrafts, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates,
   questionsToAnswer, deferred, original, feedback,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
-  disabled, error, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
+  disabled, error, errorDetails, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel, onOpenUpdate,
   onDecision, reviewOpen, onToggleReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
@@ -225,7 +228,6 @@ export function ProposalView({
     }
     onToggleReview();
   };
-  const [flowKey, setFlowKey] = useState<string>();
   const [inlineDrafts, setInlineDrafts] = useState<Record<string, StoredProposalAnswer>>({});
   const [answerEdit, setAnswerEdit] = useState<{
     scope: string; key: string; later?: DecisionSubmission; error?: string;
@@ -285,10 +287,6 @@ export function ProposalView({
   const questionFlowKey = activeQuestion?.decision?.flow_key;
   const questionFlow = questionFlowKey === undefined ? undefined
     : snapshot.flows.find((item) => item.key === questionFlowKey);
-  // The flow list opens only the flow the person picked. The question's flow
-  // stays beside the question, so the list never repeats it and All flows
-  // always returns to the list.
-  const flow = snapshot.flows.find((item) => item.key === flowKey);
   const questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey);
   const followingQuestion = questionIndex < 0 ? undefined : unanswered[questionIndex + 1];
   const skipQuestion = followingQuestion === undefined ? undefined : () => onDecision(followingQuestion.key);
@@ -608,9 +606,9 @@ export function ProposalView({
                 <h3>{item.text}</h3>
                 <p>{location}</p>
                 <div className="dp-actions">
-                  <LinkButton variant="text" aria-label={`Correct ${item.text}, ${location}`}
+                  <LinkButton variant="text" aria-label={`Request a change to ${item.text}, ${location}`}
                     aria-expanded={rowCorrection(activeNote, changeID, version, row.target) !== null} disabled={disabled}
-                    onClick={() => toggleCorrection(row)}>Correct</LinkButton>
+                    onClick={() => toggleCorrection(row)}><Icon name="request" /> Request a change</LinkButton>
                 </div>
                 {renderCorrectionBox(row.target)}
               </article>
@@ -657,6 +655,7 @@ export function ProposalView({
         {focusedReview}
       </div>
     )}
+    {errorDetails === undefined ? null : <TechnicalDetails output={errorDetails} />}
     {changedDocs.length === 0 ? null : <div className="workspace-actions">
       <span>Changed documents</span>
       {changedDocs.map((change) => <WorkspaceLink key={change.key}
@@ -837,47 +836,14 @@ export function ProposalView({
           ) : null}
           {agreementLeads || receipt !== undefined ? null : feedback}
           {snapshot.flows.length > 0 ? (
-            <section className="proposal-section">
-              <div className="section-heading">
-                <h2>{flow === undefined ? "Flows" : flowName(flow)}</h2>
-                {flow === undefined ? null : (
-                  <LinkButton variant="text" onClick={() => setFlowKey(undefined)}>All flows</LinkButton>
-                )}
-              </div>
-              {flow === undefined ? (
-                <Ledger label="Flows">
-                  {snapshot.flows.map((item) => {
-                    const row: CorrectionRow = { target: ["flow", item.key], subject: flowName(item) };
-                    const qualifier = qualifiers.get(item);
-                    return (
-                      <LedgerRow
-                        key={item.key}
-                        correction={{
-                          label: "Correct " + row.subject,
-                          expanded: rowCorrection(activeNote, changeID, version, row.target) !== null,
-                          disabled,
-                          onClick: () => toggleCorrection(row),
-                        }}
-                        request={renderCorrectionBox(row.target)}
-                      >
-                        <LinkButton variant="text" aria-label={row.subject} onClick={() => setFlowKey(item.key)}>{item.title}</LinkButton>
-                        {qualifier === undefined ? null : <p className="highbay-muted">{qualifier}</p>}
-                        {item.description === undefined ? null : <p>{item.description}</p>}
-                      </LedgerRow>
-                    );
-                  })}
-                </Ledger>
-              ) : (
-                <ProposalFlow
-                  flow={flow}
-                  flowName={flowName(flow)}
-                  disabled={disabled}
-                  isCorrectionOpen={(target) => rowCorrection(activeNote, changeID, version, target) !== null}
-                  onToggleCorrection={toggleCorrection}
-                  renderCorrectionBox={renderCorrectionBox}
-                />
-              )}
-            </section>
+            <ProposalFlows
+              flows={snapshot.flows}
+              qualifiers={qualifiers}
+              disabled={disabled}
+              isCorrectionOpen={(target) => rowCorrection(activeNote, changeID, version, target) !== null}
+              onToggleCorrection={toggleCorrection}
+              renderCorrectionBox={renderCorrectionBox}
+            />
           ) : null}
           {boundary === undefined ? null : (
             <section className="proposal-section">
