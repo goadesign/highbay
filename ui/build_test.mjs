@@ -7474,10 +7474,14 @@ test("Project channel shortcuts preserve the draft until the person chooses wher
     const { open } = fixture();
     const controller = open();
     controller.replyToMessage(parent, []);
-    controller.setChannelWords("Keep this answer.");
     const file = new File(["amount"], "limits.txt");
     controller.setChannelFiles([file]);
+    controller.replyToMessage(direct, []);
+    assert.equal(controller.state.channelReplyChoice?.kind, "move", "an attachment alone needs confirmation");
+    assert.equal(controller.state.channelDraft.replyTo, 1);
+    assert.equal(controller.state.channelFiles[0], file);
 
+    controller.setChannelWords("Keep this answer.");
     controller.replyToMessage(direct, []);
     assert.equal(controller.state.channelDraft.replyTo, 1);
     assert.equal(controller.state.channelDraft.recipient.to, "team");
@@ -7544,6 +7548,27 @@ test("Project channel shortcuts preserve the draft until the person chooses wher
     assert.equal(controller.state.channelDraft.words, "");
     assert.equal(open().state.channelDraft.replyTo, 1);
     assert.equal(open().state.channelDraft.words, "The other tab owns these words.");
+  });
+
+  await t.test("an empty reply keeps its parent through a shortcut and refuses a stale switch", () => {
+    const { open, storage } = fixture();
+    const controller = open();
+    controller.replyToMessage(parent, []);
+    controller.openQuickMessage({ to: "skeptic" });
+    assert.equal(controller.state.channelDraft.replyTo, 1);
+    assert.equal(controller.state.channelDraftNotice, "existing_draft");
+
+    const otherTab = open();
+    otherTab.setChannelWords("Saved from the other tab.");
+    const saved = [...storage];
+    const focusBefore = controller.state.focusComposerSeq;
+    controller.replyToMessage(direct, []);
+    assert.equal(controller.state.channelDraftNotice, "other_tab");
+    assert.equal(controller.state.channelReplyChoice, null);
+    assert.equal(controller.state.channelDraft.replyTo, 1);
+    assert.equal(controller.state.focusComposerSeq, focusBefore);
+    assert.deepEqual([...storage], saved);
+    assert.equal(open().state.channelDraft.words, "Saved from the other tab.");
   });
 });
 
