@@ -28,7 +28,8 @@ const view = `
   const conversation = { ...team, messages: [message(1, "First message")] };
   const workspace = { team, activity: [], agreement_summaries: [], checkable_merges: [], designing: [],
     has_current_design: false, merged: [], preparing_agreements: [], ready_agreements: [], ready_proposals: [],
-    set_aside_agreements: [], unreadable: [], version: "fixture", waiting_agreements: [] };
+    set_aside_agreements: [], unreadable: [], version: "fixture", waiting_agreements: [],
+    waiting_agreement_details: { approval_blockers: [] } };
   let detailsOpen = false;
   let detailOpener;
   let waiting = [];
@@ -266,7 +267,7 @@ module.exports = async function testWaitingChannel() {
     assert.ok(win.document.querySelector(".channel-reply-message button") === null, "unavailable messages have no inspection link");
     assert.match(find(".channel-reply-draft").textContent, /Replying to an earlier message/);
     assert.match(find(".channel-draft-feedback").textContent, /The selected message is no longer available/);
-    assert.equal(moveDraft().textContent, "Keep current draft", "an unavailable target cannot be accepted");
+    assert.equal(moveDraft().textContent, "Keep draft", "an unavailable target cannot be accepted");
     const keep = find(".channel-draft-feedback .workspace-actions button:last-child");
     await act(() => keep.click());
     assert.equal(find('textarea[aria-label="Message the agents"]').value, "Keep this draft");

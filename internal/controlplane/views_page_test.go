@@ -1774,8 +1774,8 @@ const projectChannel = await until(() => page.$('#highbay-agents [role=tab][aria
 projectChannel.focus();
 const composer = await until(() => page.$(".workspace-channel textarea"),
   "Project channel did not open the composer");
-expect(page.text('.channel-recipient-select [role="combobox"]') === "To: Project channel",
-  "fresh composer did not name Project channel as the route");
+expect(page.text('.channel-recipient-select [role="combobox"]') === "Notify automatically",
+  "the fresh composer did not offer the default notification choice");
 page.type(composer, "@Skeptic double-check the error rate");
 composer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
 const freshReq = await until(() => page.sent("POST", "/team/messages")[0], "fresh composer manual @Skeptic message did not send");
@@ -1793,8 +1793,8 @@ const departedReply = await until(() => page.$('[id="channel-message-' + input.c
 departedReply.click();
 await until(() => page.text(".channel-reply-draft " + replyParentButton) === builderReplyQuote,
   "the reply banner did not quote the departed Builder's post");
-expect(page.text('.channel-recipient-select [role="combobox"]') === "To: Project channel",
-  "reply to a departed Builder did not keep the Project channel route");
+expect(page.text('.channel-recipient-select [role="combobox"]') === "Notify automatically",
+  "reply to a departed Builder did not keep the default notification choice");
 page.type(composer, "Following up @ar");
 composer.selectionStart = composer.value.length;
 composer.selectionEnd = composer.value.length;
@@ -1899,11 +1899,11 @@ await until(() => page.text(".channel-reply-draft " + replyParentButton) === bui
 const recipientPicker = page.$('.channel-recipient-select [role="combobox"]');
 recipientPicker.focus();
 recipientPicker.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-const selectSkeptic = await until(() => page.$$('[role="option"]').find(el => el.textContent.startsWith("To: Skeptic")),
+const selectSkeptic = await until(() => page.$$('[role="option"]').find(el => el.textContent.startsWith("Notify Skeptic")),
   "the explicit Skeptic recipient did not appear");
 selectSkeptic.focus();
 selectSkeptic.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-await until(() => recipientPicker.textContent === "To: Skeptic", "the recipient picker did not select Skeptic");
+await until(() => recipientPicker.textContent === "Notify Skeptic", "the recipient picker did not select Skeptic");
 page.type(page.$(".workspace-channel textarea"), "Keep these words.");
 page.$("#highbay-dock-close").click();
 await until(() => page.$(".workspace-channel") === null, "the channel dock did not close");
@@ -1917,7 +1917,7 @@ const cancelReply = Array.from(quickReply.querySelectorAll("button")).find(butto
 expect(cancelReply, "Quick message did not offer Cancel reply");
 cancelReply.click();
 await until(() => page.$(".quick-message-popover .channel-reply-draft") === null, "Quick message did not cancel the reply");
-expect(quickComposer.value === "Keep these words." && page.text('.quick-message-popover [role="combobox"]') === "Skeptic" &&
+expect(quickComposer.value === "Keep these words." && page.text('.quick-message-popover [role="combobox"]') === "Notify Skeptic" &&
   page.sent("POST", "/team/messages").length === messagesBeforeDismiss,
   "canceling the reply changed the words or recipient, or sent the draft");
 page.close();

@@ -274,12 +274,9 @@ func (c *ControlPlane) requirePendingAdoption() error {
 	return nil
 }
 
-// readWorkspaceAdoption returns first-use readiness. Only a workspace read
-// that requests baseline details receives the newer failure reason field.
-func (c *ControlPlane) readWorkspaceAdoption(
-	ctx context.Context, baselineDetails bool,
-) (*genhighbay.WorkspaceAdoption, error) {
-	reading, err := c.readAdoption(ctx, baselineDetails)
+// readWorkspaceAdoption returns first-use readiness and the selected baseline outcome.
+func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (*genhighbay.WorkspaceAdoption, error) {
+	reading, err := c.readAdoption(ctx)
 	return reading.adoption, err
 }
 
@@ -287,7 +284,7 @@ func (c *ControlPlane) readWorkspaceAdoption(
 // from. A caller that acts on it under the card lock compares that slot with
 // the current one (see current) instead of trusting a reading taken before
 // a check finished or started.
-func (c *ControlPlane) readAdoption(ctx context.Context, baselineDetails bool) (adoptionReading, error) {
+func (c *ControlPlane) readAdoption(ctx context.Context) (adoptionReading, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	c.mu.RLock()
@@ -301,7 +298,7 @@ func (c *ControlPlane) readAdoption(ctx context.Context, baselineDetails bool) (
 	if err != nil {
 		return adoptionReading{}, err
 	}
-	return c.inspectedWorkspaceAdoption(insp, target, baselineDetails)
+	return c.inspectedWorkspaceAdoption(insp, target)
 }
 
 // inspectedWorkspaceAdoption returns first-use readiness for an inspection the
@@ -311,7 +308,7 @@ func (c *ControlPlane) readAdoption(ctx context.Context, baselineDetails bool) (
 // that admitted it. The caller holds the workspace read lock across the
 // inspection and this call.
 func (c *ControlPlane) inspectedWorkspaceAdoption(
-	insp repoclass.Inspection, target adoptionTarget, baselineDetails bool,
+	insp repoclass.Inspection, target adoptionTarget,
 ) (adoptionReading, error) {
 	c.mu.RLock()
 	active := c.activeAdoptionBaseline
@@ -325,15 +322,6 @@ func (c *ControlPlane) inspectedWorkspaceAdoption(
 		return adoptionReading{}, err
 	}
 	state := c.adoptionForDesign(insp, target, saved, active)
-	if !baselineDetails {
-		// These records belong to this read. Earlier closed response shapes
-		// omit the reason without changing the saved check.
-		for _, baseline := range []*genhighbay.BaselineCheck{state.Baseline, state.PreviousBaseline} {
-			if baseline != nil {
-				baseline.FailureReason = nil
-			}
-		}
-	}
 	return adoptionReading{adoption: state, slot: active}, nil
 }
 
@@ -562,7 +550,7 @@ func (c *ControlPlane) workspaceAdoption(
 // requireAdoptionReady holds design work until the currently bound repository
 // is ready. Saving or reading the user's words remains available during setup.
 func (c *ControlPlane) requireAdoptionReady(ctx context.Context) error {
-	state, err := c.readWorkspaceAdoption(ctx, false)
+	state, err := c.readWorkspaceAdoption(ctx)
 	if errors.Is(err, errCardsClosed) {
 		return genhighbay.MakeUnavailable(errors.New("the control plane is shutting down"))
 	}

@@ -523,7 +523,7 @@ func TestViewsPageAsksBeforeDroppingAChosenQuestion(t *testing.T) {
 	require.NotNil(t, proposal)
 	assert.Equal(t, "Nobody", revised.Answers[notice])
 
-	workspace, err := cp.GetWorkspace(agreedUser, nil)
+	workspace, err := cp.GetWorkspace(agreedUser)
 	require.NoError(t, err)
 	var questions []*genhighbay.WorkspaceQuestion
 	for _, entry := range workspace.Waiting {
@@ -567,7 +567,7 @@ expect(submission.decision_key === input.decision && submission.answer.type === 
   submission.answer.value.action === "remove", "the browser sent a different response");
 view.close();
 `)
-	workspace, err = cp.GetWorkspace(agreedUser, nil)
+	workspace, err = cp.GetWorkspace(agreedUser)
 	require.NoError(t, err)
 	for _, entry := range workspace.Waiting {
 		question, ok := entry.Request.AsQuestion()

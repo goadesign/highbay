@@ -52,7 +52,7 @@ func TestAddBuildTargetKeepsTheBuilderCopy(t *testing.T) {
 
 	second := confirmStudioChange(t, cp, "chg-second", project, files, module, deps, evaluated)
 	secondRef := &genhighbay.BuildAgreement{ChangeID: second.ChangeID, RequestRevision: second.RequestRevision}
-	workspace, err := cp.GetWorkspace(ctx, nil)
+	workspace, err := cp.GetWorkspace(ctx)
 	require.NoError(t, err)
 	require.Equal(t, []*genhighbay.BuildAgreement{secondRef}, workspace.ReadyAgreements)
 	entered, release := make(chan struct{}), make(chan struct{})
@@ -77,7 +77,7 @@ func TestAddBuildTargetKeepsTheBuilderCopy(t *testing.T) {
 	}
 	require.Equal(t, []*genhighbay.BuildAgreement{firstRef, secondRef}, accepted.Target.Agreements)
 	assert.Equal(t, opened.Target, accepted.PreviousTarget)
-	workspace, err = cp.GetWorkspace(ctx, nil)
+	workspace, err = cp.GetWorkspace(ctx)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.OpenBuild)
 	assert.Equal(t, secondRef.ChangeID, workspace.OpenBuild.ChangeID)
@@ -90,7 +90,7 @@ func TestAddBuildTargetKeepsTheBuilderCopy(t *testing.T) {
 
 	unblock()
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
-		view, err := cp.GetWorkspace(ctx, nil)
+		view, err := cp.GetWorkspace(ctx)
 		if !assert.NoError(c, err) || !assert.NotNil(c, view.OpenBuild) || !assert.NotNil(c, view.OpenBuild.TargetProgress) {
 			return
 		}

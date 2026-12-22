@@ -16,17 +16,16 @@
   overflow-wrap: break-word;
 }
 
-.channel-audience,
 .workspace-messages,
 .workspace-channel-compose {
   inline-size: min(100%, var(--channel-column-w));
   margin-inline: auto;
 }
 
-.channel-audience {
-  padding-block: var(--s3);
+.channel-composer-audience {
+  margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .channel-offline,
@@ -109,6 +108,15 @@
   min-block-size: 28px;
 }
 
+.channel-message-byline {
+  display: flex;
+  flex: 1 1 min-content;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s2);
+  min-inline-size: 0;
+}
+
 .channel-from {
   min-inline-size: 0;
   color: var(--text);
@@ -134,7 +142,7 @@
   color: var(--accent);
 }
 
-.channel-message-head time {
+.channel-message-head :is(time, .channel-direct-label) {
   color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
@@ -165,7 +173,8 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .channel-line:not(:hover):not(:focus-within):not([data-needs-you="true"]) .channel-reply-action {
+  /* Replies to direct messages publish in Project channel. Keep that action visible. */
+  .channel-line:not(:hover):not(:focus-within):not([data-needs-you="true"]) .channel-reply-action:not([data-direct-reply]) {
     opacity: 0;
   }
 }

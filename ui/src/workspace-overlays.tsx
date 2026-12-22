@@ -17,8 +17,8 @@ import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import {
-  ArrivalToast, Button, ChannelPostAudience, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, Select, TerminalPane, Textarea,
-  TextInput, finishLiveLayout, useAgentsWaiting,
+  ArrivalToast, Button, ChannelPostAudience, CopyRecoveryDialog, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, Select,
+  TerminalPane, Textarea, finishLiveLayout, useAgentsWaiting,
 } from "./ui";
 import { baselineEvidenceForOperation } from "./domain/adoption";
 import { channelReplyParent, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
@@ -397,19 +397,14 @@ export function WorkspaceOverlays({
         onClose={adoption.closeCleanupStoryReport}
       />
       <SetAsideDialog selection={verdictSetAside} busy={buildBusy} onClose={onCloseVerdictSetAside} />
-      <ModalDialog
+      <CopyRecoveryDialog
         id="highbay-workspace-editable-file"
-        open={companionState.editablePath?.path !== undefined}
-        title="Editable file"
+        title="Copy file path"
+        label="Editable file path"
+        text={companionState.editablePath?.path}
+        opener={companionState.editablePath?.opener}
         onClose={() => { companionState.editablePath = null; onRender(); }}
-      >
-        <TextInput
-          aria-label="Editable file path"
-          value={companionState.editablePath?.path ?? ""}
-          readOnly
-          onFocus={(event) => event.currentTarget.select()}
-        />
-      </ModalDialog>
+      />
       {card === undefined || changeUpdates === undefined || latestRevision === undefined ? null : (
         <DesignUpdates
           key={card.change_id}

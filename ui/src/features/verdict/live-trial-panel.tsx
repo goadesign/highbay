@@ -174,7 +174,7 @@ export function LiveTrialPanel({
             {observed.state === "running" ? <p>A different result is running.</p>
               : observed.state === "ended" ? <p>{observed.message}</p>
               : observed.state === "starting" ? <p>Another result is starting.</p>
-              : <p>The result isn’t running.</p>}
+              : <p>This build isn’t running.</p>}
             {availableServiceKeys.length > 1 ? (
               <label className="trial-service-choice">
                 Service
