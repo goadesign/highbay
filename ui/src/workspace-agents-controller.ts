@@ -435,24 +435,22 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   // openNewMessages opens Project channel on the first post the person hasn't
-  // read. A loaded transcript that already holds it lands there now;
-  // otherwise the transcript that opening the channel loads does, and until
-  // then Project channel marks nothing read.
+  // read. It lands once the refresh that opening the channel starts confirms
+  // the transcript is current: a transcript loaded earlier can predate a
+  // replaced stream. Until then Project channel marks nothing read.
   function openNewMessages(trigger: HTMLElement) {
     state.landOnUnread = true;
-    landOnFirstUnread(false);
     reveal("channel", trigger);
   }
 
-  // landOnFirstUnread focuses the first unread post in the loaded transcript,
-  // through the same request an explicit message link uses. A current
-  // transcript settles the landing: without an unread post in it, as when
-  // another tab read them, Project channel opens where the reader left it.
-  function landOnFirstUnread(current: boolean) {
+  // landOnFirstUnread focuses the first unread post in the current
+  // transcript, through the same request an explicit message link uses.
+  // Without an unread post in it, as when another tab read them, Project
+  // channel opens where the reader left it.
+  function landOnFirstUnread() {
     if (!state.landOnUnread) return;
-    const first = state.conversation === null ? undefined : firstUnread(readMarks.marks, state.conversation.messages);
-    if (first === undefined && !current) return;
     state.landOnUnread = false;
+    const first = state.conversation === null ? undefined : firstUnread(readMarks.marks, state.conversation.messages);
     if (first === undefined) return;
     state.focusMessageID = first.id;
     state.focusMessageSeq++;
@@ -461,6 +459,13 @@ export function createAgentsController(host: AgentsControllerHost) {
   // unreadIn counts the posts in messages the person hasn't read.
   function unreadIn(messages: readonly TeamMessage[]): number {
     return unreadCount(readMarks.marks, messages);
+  }
+
+  // storageChanged re-renders the page when another tab saved this project's
+  // read marks, so posts the person read there stop counting here. The
+  // closed Agents row subscribes for as long as it is on the page.
+  function storageChanged(key: string | null) {
+    if (readMarks.changedBy(key)) host.render();
   }
 
   // markRead records that the person has read every post Project channel
@@ -681,7 +686,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     if ((!state.open || state.tab === "activity" && state.terminal !== null) && !needsMessage && !readingProposalQuestions) return true;
     if (state.conversation?.team === team.team && state.conversation.chorus_status === team.chorus_status &&
       version !== undefined && version === state.readConversationVersion) {
-      landOnFirstUnread(true);
+      landOnFirstUnread();
       return true;
     }
     const chat = await host.request("get_team_conversation", { conversation_activity: true }, signal);
@@ -689,7 +694,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     if (chat.ok) {
       state.conversation = chat.result;
       state.readConversationVersion = version;
-      landOnFirstUnread(true);
+      landOnFirstUnread();
       const loadedIDs = new Set(chat.result.messages.map((item) => item.id));
       state.acceptedMessages = state.acceptedMessages.filter(
         (item) => (item.target === chat.result.channel || item.target.startsWith("@")) && !loadedIDs.has(item.id),
@@ -699,7 +704,8 @@ export function createAgentsController(host: AgentsControllerHost) {
         : null;
     } else {
       state.channelReadError = chat.message;
-      landOnFirstUnread(true);
+      // A failed read lands nowhere: the loaded transcript may be stale.
+      state.landOnUnread = false;
     }
     return true;
   }
@@ -914,6 +920,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     openNewMessages,
     markRead,
     unreadIn,
+    storageChanged,
     replyToPersonQuestion,
     openActivity,
     openAgentActivity,

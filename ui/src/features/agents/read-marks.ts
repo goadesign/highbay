@@ -2,15 +2,17 @@
 // for this project. A mark is the highest Chorus number the person has seen in
 // one conversation (domain/unread.ts names the marks), so the closed Agents
 // row can say "New messages" after a reload and land the reader on the first
-// post they haven't seen. Marks only move forward: another tab can move one
-// forward, never back, and a tab whose storage is blocked keeps its own marks
-// for as long as it stays open.
+// post they haven't seen. Each tab moves marks only forward and merges what
+// other tabs saved, and a tab whose storage is blocked keeps its own marks for
+// as long as it stays open. Saves are not atomic across tabs: when two tabs
+// save at nearly the same moment, the saved mark can be the older one until
+// the tab that read further saves again.
 import { draftKey, saveStoredValue, storedValue } from "../../browser-storage";
 import type { ReadMarks } from "../../domain/unread";
 
-// createReadMarks keeps this project's marks. Every read merges the marks
-// other tabs saved, so a tab shows another tab's reading the next time it
-// renders, as when it becomes visible again.
+// createReadMarks keeps this project's marks for the page's lifetime. Every
+// read merges the marks other tabs saved, so a render after changedBy reports
+// another tab's save stops showing posts the person read elsewhere.
 export function createReadMarks(scope: string) {
   const key = draftKey(scope, "read-marks");
   let marks: ReadMarks = parse(storedValue(key));
@@ -33,6 +35,9 @@ export function createReadMarks(scope: string) {
   return {
     get marks() { return current(); },
     advance,
+    // changedBy reports whether another tab's storage change, named by its
+    // key, may have moved these marks. A null key means storage was cleared.
+    changedBy: (changed: string | null) => changed === key || changed === null,
   };
 }
 

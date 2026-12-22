@@ -120993,7 +120993,10 @@ return {
 get marks() {
 return current();
 },
-advance
+advance,
+// changedBy reports whether another tab's storage change, named by its
+// key, may have moved these marks. A null key means storage was cleared.
+changedBy: (changed) => changed === key || changed === null
 };
 }
 function forward(base, next) {
@@ -121458,15 +121461,19 @@ function focusChannelMessage(messageID, opener) {
 state.focusMessageID = messageID, state.focusMessageSeq++, state.quickMessageOpen = !1, state.quickMessageOpener = null, cancelQuickMessageRestore(), state.open && opener !== void 0 && (state.opener = opener), reveal("channel", opener);
 }
 function openNewMessages(trigger) {
-state.landOnUnread = !0, landOnFirstUnread(!1), reveal("channel", trigger);
+state.landOnUnread = !0, reveal("channel", trigger);
 }
-function landOnFirstUnread(current) {
+function landOnFirstUnread() {
 if (!state.landOnUnread) return;
+state.landOnUnread = !1;
 let first = state.conversation === null ? void 0 : firstUnread(readMarks.marks, state.conversation.messages);
-first === void 0 && !current || (state.landOnUnread = !1, first !== void 0 && (state.focusMessageID = first.id, state.focusMessageSeq++));
+first !== void 0 && (state.focusMessageID = first.id, state.focusMessageSeq++);
 }
 function unreadIn(messages) {
 return unreadCount(readMarks.marks, messages);
+}
+function storageChanged(key) {
+readMarks.changedBy(key) && host.render();
 }
 function markRead(shown2) {
 state.landOnUnread || typeof document > "u" || document.visibilityState !== "visible" || readMarks.advance(readThrough(shown2)) && host.render();
@@ -121560,17 +121567,17 @@ return !team.recent_messages.some((item) => teamMessageRefMatches(item, ref)) &&
 }), readingProposalQuestions = current?.kind === "change" && !current.discover && hasProposalQuestions(host.draftScope, team, current.id);
 if ((!state.open || state.tab === "activity" && state.terminal !== null) && !needsMessage && !readingProposalQuestions) return !0;
 if (state.conversation?.team === team.team && state.conversation.chorus_status === team.chorus_status && version2 !== void 0 && version2 === state.readConversationVersion)
-return landOnFirstUnread(!0), !0;
+return landOnFirstUnread(), !0;
 let chat = await host.request("get_team_conversation", { conversation_activity: !0 }, signal);
 if (signal.aborted || !chat.ok && chat.kind === "session") return !1;
 if (chat.ok) {
-state.conversation = chat.result, state.readConversationVersion = version2, landOnFirstUnread(!0);
+state.conversation = chat.result, state.readConversationVersion = version2, landOnFirstUnread();
 let loadedIDs = new Set(chat.result.messages.map((item) => item.id));
 state.acceptedMessages = state.acceptedMessages.filter(
 (item) => (item.target === chat.result.channel || item.target.startsWith("@")) && !loadedIDs.has(item.id)
 ), state.channelReadError = state.conversation.chorus_status === "unavailable" ? "Project channel is offline. Run highbay up in your terminal. Your unsent message is kept." : null;
 } else
-state.channelReadError = chat.message, landOnFirstUnread(!0);
+state.channelReadError = chat.message, state.landOnUnread = !1;
 return !0;
 }
 function setChannelWords(words, recipient) {
@@ -121696,6 +121703,7 @@ focusChannelMessage,
 openNewMessages,
 markRead,
 unreadIn,
+storageChanged,
 replyToPersonQuestion,
 openActivity,
 openAgentActivity,
@@ -127686,10 +127694,10 @@ function WorkspaceActivity(props) {
 let restoreActivity = (0, import_react54.useRef)(storedValue(activityPreferenceKey) === "open"), offeredRepair = (0, import_react54.useRef)(void 0), keyboard = useStageKeyboard(), waitingForSlot = useAgentsWaiting(), [openedResult, setOpenedResult] = (0, import_react54.useState)(() => storedValue(openedResultKey)), handoffDot = (0, import_react54.useRef)(null), [questionVisit, setQuestionVisit] = (0, import_react54.useState)({ address: "" });
 (0, import_react54.useEffect)(() => {
 function onStorage(event) {
-(event.key === openedResultKey || event.key === null) && setOpenedResult(storedValue(openedResultKey));
+(event.key === openedResultKey || event.key === null) && setOpenedResult(storedValue(openedResultKey)), props.agents.storageChanged(event.key);
 }
 return window.addEventListener("storage", onStorage), () => window.removeEventListener("storage", onStorage);
-}, []);
+}, [props.agents]);
 let { address, displayedChangeID, workspace, observed, delivery, onNavigate, agents } = props, { open: expanded, tab } = agents.state, terminalSelected = agents.state.terminal !== null, url2 = workspaceURL(address), target = workspace.open_build?.target_progress?.target, onBuild = target !== void 0 && showsOpenBuild(address, workspace.open_build), openRunID = address.kind === "verdict" ? address.evidenceRunID ?? address.runID : void 0, visible = openRunID !== void 0 ? "verification:" + openRunID : onBuild ? "build:" + target.id : address.kind === "change" ? "change:" + address.id : "project";
 (0, import_react54.useEffect)(() => {
 let handoff2 = props.answerHandoff;

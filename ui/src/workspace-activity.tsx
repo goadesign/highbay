@@ -84,10 +84,11 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   useEffect(() => {
     function onStorage(event: StorageEvent) {
       if (event.key === openedResultKey || event.key === null) setOpenedResult(storedValue(openedResultKey));
+      props.agents.storageChanged(event.key);
     }
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, []);
+  }, [props.agents]);
 
   const { address, displayedChangeID, workspace, observed, delivery, onNavigate, agents } = props;
   const { open: expanded, tab } = agents.state;

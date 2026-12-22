@@ -4935,7 +4935,7 @@ function bundleChannelModule(entry, stored = new Map(), runtime = {}) {
     getItem: (key) => stored.get(key) ?? null,
     setItem: (key, value) => stored.set(key, value),
     removeItem: (key) => stored.delete(key),
-  } };
+  }, addEventListener: () => {}, removeEventListener: () => {} };
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const external = ["react", "react/jsx-runtime", "react-dom", "@xterm/*", "../model-viewer/model-viewer.js"];
   if (runtime.window === undefined) external.push("@radix-ui/*");
@@ -5104,6 +5104,46 @@ test("Project channel read marks count only unread incoming posts and land New m
     }).createReadMarks("project-a");
     assert.equal(blocked.advance(new Map([["#team\ng1", 4]])), true);
     assert.equal(blocked.marks.get("#team\ng1"), 4, "blocked storage keeps the marks while the tab stays open");
+
+    assert.equal(tab.changedBy("highbay.project-b.read-marks"), false, "another project's marks are not these");
+    assert.equal(tab.changedBy("highbay.project-a.read-marks"), true, "another tab saved these marks");
+    assert.equal(tab.changedBy(null), true, "cleared storage may have moved them");
+  });
+
+  await t.test("a stale transcript from a replaced stream cannot take the landing", async () => {
+    const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", new Map(), {
+      document: { activeElement: null, visibilityState: "visible" },
+    });
+    const replaced = [1, 2].map((seq) => ({ ...post(seq, "builder"), incoming_generation: "g2" }));
+    let transcript = [6, 7, 8].map((seq) => post(seq, "architect"));
+    let version = "v1";
+    let current = activity({ generation, latest_incoming_seq: 5 });
+    let ctrl;
+    let refreshing;
+    const team = () => ({
+      team: "team", channel: "#team", chorus_status: "connected", roles: [], recent_messages: [], conversation_version: version,
+    });
+    const signal = new AbortController().signal;
+    ctrl = createAgentsController({
+      draftScope: "project-a",
+      request: async () => ({ ok: true, result: { team: "team", channel: "#team", chorus_status: "connected", messages: transcript } }),
+      refresh: () => (refreshing = ctrl.refreshConversationIfNeeded(team(), [], signal, current)),
+      render: () => {},
+      canAct: () => true,
+      isSessionActive: () => true,
+    });
+    ctrl.openChannel();
+    await refreshing;
+    ctrl.collapse();
+    version = "v2";
+    transcript = replaced;
+    current = activity({ generation: "g2", latest_incoming_seq: 2 });
+    await ctrl.refreshConversationIfNeeded(team(), [], signal, current);
+    assert.equal(ctrl.state.newMessages, true, "the replaced stream's posts are new");
+    ctrl.openNewMessages({});
+    assert.equal(ctrl.state.focusMessageID ?? null, null, "the earlier transcript's unread post does not take the landing");
+    await refreshing;
+    assert.equal(ctrl.state.focusMessageID, "#team:1", "the current transcript lands on the replaced stream's first post");
   });
 
   await t.test("only a visible page reads, and New messages lands on the first unread post", async () => {
@@ -5159,6 +5199,17 @@ test("Project channel read marks count only unread incoming posts and land New m
     assert.equal(ctrl.unreadIn(messages), 1, "only the posts shown are read");
     ctrl.markRead(messages);
     assert.equal(ctrl.state.newMessages, false);
+
+    let renders = 0;
+    const otherTab = createAgentsController({ ...host, render: () => renders++ });
+    await otherTab.refreshConversationIfNeeded(team("v2"), [], signal, activity({ generation, latest_incoming_seq: 7 }));
+    assert.equal(otherTab.state.newMessages, true, "posts 6 and 7 are new in the other tab");
+    ctrl.markRead([...messages, post(6, "architect"), post(7, "builder")]);
+    otherTab.storageChanged("highbay.project-b.read-marks");
+    assert.equal(renders, 0, "another project's save does not re-render");
+    otherTab.storageChanged("highbay.project-a.read-marks");
+    assert.equal(renders, 1, "this project's save in another tab re-renders");
+    assert.equal(otherTab.state.newMessages, false, "the re-render no longer shows what the first tab read");
     const reloaded = createAgentsController({ ...host, refresh: async () => true });
     await reloaded.refreshConversationIfNeeded(team("v2"), [], signal, after);
     assert.equal(reloaded.state.newMessages, false, "the read position survives a reload");
