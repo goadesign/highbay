@@ -149,6 +149,12 @@ export function workingAgentHandles(activity: readonly WorkspaceActivity[]): Rea
   return handles;
 }
 
+// terminalActivityNotice describes a working terminal without attributing its
+// activity to a particular request or message.
+export function terminalActivityNotice(role: TeamRoleState): string | undefined {
+  return role.has_terminal && role.state === "working" ? "Terminal active" : undefined;
+}
+
 // hasAgentAttentionWaiting reports whether server GetWorkspace.Waiting holds
 // an active agent request (permission/auth/question prompt, active role error
 // not already settled, or an open person question). Driving the top-bar

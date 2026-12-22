@@ -554,14 +554,780 @@ func (u *BoundaryMigration) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// BriefCorrectionDisposition holds exactly one of its branch values.
+type BriefCorrectionDisposition struct {
+	kind                   BriefCorrectionDispositionKind
+	pending                *PendingBriefCorrection
+	clarificationRequested *BriefCorrectionClarification
+	alreadyCovered         *BriefCorrectionCoverage
+	reworded               *RevisedBriefWording
+	outcomeRemoved         *RemovedBriefOutcome
+	withdrawn              *ClosedBriefCorrection
+	replaced               *ClosedBriefCorrection
+}
+
+// BriefCorrectionDispositionKind records which BriefCorrectionDisposition branch is selected.
+type BriefCorrectionDispositionKind string
+
+const (
+	// BriefCorrectionDispositionKindPending identifies the pending branch.
+	BriefCorrectionDispositionKindPending BriefCorrectionDispositionKind = "pending"
+	// BriefCorrectionDispositionKindClarificationRequested identifies the clarification_requested branch.
+	BriefCorrectionDispositionKindClarificationRequested BriefCorrectionDispositionKind = "clarification_requested"
+	// BriefCorrectionDispositionKindAlreadyCovered identifies the already_covered branch.
+	BriefCorrectionDispositionKindAlreadyCovered BriefCorrectionDispositionKind = "already_covered"
+	// BriefCorrectionDispositionKindReworded identifies the reworded branch.
+	BriefCorrectionDispositionKindReworded BriefCorrectionDispositionKind = "reworded"
+	// BriefCorrectionDispositionKindOutcomeRemoved identifies the outcome_removed branch.
+	BriefCorrectionDispositionKindOutcomeRemoved BriefCorrectionDispositionKind = "outcome_removed"
+	// BriefCorrectionDispositionKindWithdrawn identifies the withdrawn branch.
+	BriefCorrectionDispositionKindWithdrawn BriefCorrectionDispositionKind = "withdrawn"
+	// BriefCorrectionDispositionKindReplaced identifies the replaced branch.
+	BriefCorrectionDispositionKindReplaced BriefCorrectionDispositionKind = "replaced"
+)
+
+// Kind returns the selected branch.
+func (u BriefCorrectionDisposition) Kind() BriefCorrectionDispositionKind {
+	return u.kind
+}
+
+// NewBriefCorrectionDispositionPending constructs BriefCorrectionDisposition with the pending branch set.
+func NewBriefCorrectionDispositionPending(v *PendingBriefCorrection) BriefCorrectionDisposition {
+	return BriefCorrectionDisposition{
+		kind:    BriefCorrectionDispositionKindPending,
+		pending: v,
+	}
+}
+
+// AsPending returns the value when the pending branch is selected.
+func (u BriefCorrectionDisposition) AsPending() (_ *PendingBriefCorrection, ok bool) {
+	if u.kind != BriefCorrectionDispositionKindPending {
+		return
+	}
+	return u.pending, true
+}
+
+// SetPending selects the pending branch and stores v.
+func (u *BriefCorrectionDisposition) SetPending(v *PendingBriefCorrection) {
+	*u = BriefCorrectionDisposition{
+		kind:    BriefCorrectionDispositionKindPending,
+		pending: v,
+	}
+}
+
+// NewBriefCorrectionDispositionClarificationRequested constructs BriefCorrectionDisposition with the clarification_requested branch set.
+func NewBriefCorrectionDispositionClarificationRequested(v *BriefCorrectionClarification) BriefCorrectionDisposition {
+	return BriefCorrectionDisposition{
+		kind:                   BriefCorrectionDispositionKindClarificationRequested,
+		clarificationRequested: v,
+	}
+}
+
+// AsClarificationRequested returns the value when the clarification_requested branch is selected.
+func (u BriefCorrectionDisposition) AsClarificationRequested() (_ *BriefCorrectionClarification, ok bool) {
+	if u.kind != BriefCorrectionDispositionKindClarificationRequested {
+		return
+	}
+	return u.clarificationRequested, true
+}
+
+// SetClarificationRequested selects the clarification_requested branch and stores v.
+func (u *BriefCorrectionDisposition) SetClarificationRequested(v *BriefCorrectionClarification) {
+	*u = BriefCorrectionDisposition{
+		kind:                   BriefCorrectionDispositionKindClarificationRequested,
+		clarificationRequested: v,
+	}
+}
+
+// NewBriefCorrectionDispositionAlreadyCovered constructs BriefCorrectionDisposition with the already_covered branch set.
+func NewBriefCorrectionDispositionAlreadyCovered(v *BriefCorrectionCoverage) BriefCorrectionDisposition {
+	return BriefCorrectionDisposition{
+		kind:           BriefCorrectionDispositionKindAlreadyCovered,
+		alreadyCovered: v,
+	}
+}
+
+// AsAlreadyCovered returns the value when the already_covered branch is selected.
+func (u BriefCorrectionDisposition) AsAlreadyCovered() (_ *BriefCorrectionCoverage, ok bool) {
+	if u.kind != BriefCorrectionDispositionKindAlreadyCovered {
+		return
+	}
+	return u.alreadyCovered, true
+}
+
+// SetAlreadyCovered selects the already_covered branch and stores v.
+func (u *BriefCorrectionDisposition) SetAlreadyCovered(v *BriefCorrectionCoverage) {
+	*u = BriefCorrectionDisposition{
+		kind:           BriefCorrectionDispositionKindAlreadyCovered,
+		alreadyCovered: v,
+	}
+}
+
+// NewBriefCorrectionDispositionReworded constructs BriefCorrectionDisposition with the reworded branch set.
+func NewBriefCorrectionDispositionReworded(v *RevisedBriefWording) BriefCorrectionDisposition {
+	return BriefCorrectionDisposition{
+		kind:     BriefCorrectionDispositionKindReworded,
+		reworded: v,
+	}
+}
+
+// AsReworded returns the value when the reworded branch is selected.
+func (u BriefCorrectionDisposition) AsReworded() (_ *RevisedBriefWording, ok bool) {
+	if u.kind != BriefCorrectionDispositionKindReworded {
+		return
+	}
+	return u.reworded, true
+}
+
+// SetReworded selects the reworded branch and stores v.
+func (u *BriefCorrectionDisposition) SetReworded(v *RevisedBriefWording) {
+	*u = BriefCorrectionDisposition{
+		kind:     BriefCorrectionDispositionKindReworded,
+		reworded: v,
+	}
+}
+
+// NewBriefCorrectionDispositionOutcomeRemoved constructs BriefCorrectionDisposition with the outcome_removed branch set.
+func NewBriefCorrectionDispositionOutcomeRemoved(v *RemovedBriefOutcome) BriefCorrectionDisposition {
+	return BriefCorrectionDisposition{
+		kind:           BriefCorrectionDispositionKindOutcomeRemoved,
+		outcomeRemoved: v,
+	}
+}
+
+// AsOutcomeRemoved returns the value when the outcome_removed branch is selected.
+func (u BriefCorrectionDisposition) AsOutcomeRemoved() (_ *RemovedBriefOutcome, ok bool) {
+	if u.kind != BriefCorrectionDispositionKindOutcomeRemoved {
+		return
+	}
+	return u.outcomeRemoved, true
+}
+
+// SetOutcomeRemoved selects the outcome_removed branch and stores v.
+func (u *BriefCorrectionDisposition) SetOutcomeRemoved(v *RemovedBriefOutcome) {
+	*u = BriefCorrectionDisposition{
+		kind:           BriefCorrectionDispositionKindOutcomeRemoved,
+		outcomeRemoved: v,
+	}
+}
+
+// NewBriefCorrectionDispositionWithdrawn constructs BriefCorrectionDisposition with the withdrawn branch set.
+func NewBriefCorrectionDispositionWithdrawn(v *ClosedBriefCorrection) BriefCorrectionDisposition {
+	return BriefCorrectionDisposition{
+		kind:      BriefCorrectionDispositionKindWithdrawn,
+		withdrawn: v,
+	}
+}
+
+// AsWithdrawn returns the value when the withdrawn branch is selected.
+func (u BriefCorrectionDisposition) AsWithdrawn() (_ *ClosedBriefCorrection, ok bool) {
+	if u.kind != BriefCorrectionDispositionKindWithdrawn {
+		return
+	}
+	return u.withdrawn, true
+}
+
+// SetWithdrawn selects the withdrawn branch and stores v.
+func (u *BriefCorrectionDisposition) SetWithdrawn(v *ClosedBriefCorrection) {
+	*u = BriefCorrectionDisposition{
+		kind:      BriefCorrectionDispositionKindWithdrawn,
+		withdrawn: v,
+	}
+}
+
+// NewBriefCorrectionDispositionReplaced constructs BriefCorrectionDisposition with the replaced branch set.
+func NewBriefCorrectionDispositionReplaced(v *ClosedBriefCorrection) BriefCorrectionDisposition {
+	return BriefCorrectionDisposition{
+		kind:     BriefCorrectionDispositionKindReplaced,
+		replaced: v,
+	}
+}
+
+// AsReplaced returns the value when the replaced branch is selected.
+func (u BriefCorrectionDisposition) AsReplaced() (_ *ClosedBriefCorrection, ok bool) {
+	if u.kind != BriefCorrectionDispositionKindReplaced {
+		return
+	}
+	return u.replaced, true
+}
+
+// SetReplaced selects the replaced branch and stores v.
+func (u *BriefCorrectionDisposition) SetReplaced(v *ClosedBriefCorrection) {
+	*u = BriefCorrectionDisposition{
+		kind:     BriefCorrectionDispositionKindReplaced,
+		replaced: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BriefCorrectionDisposition) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BriefCorrectionDisposition) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(BriefCorrectionDispositionKindPending),
+			string(BriefCorrectionDispositionKindClarificationRequested),
+			string(BriefCorrectionDispositionKindAlreadyCovered),
+			string(BriefCorrectionDispositionKindReworded),
+			string(BriefCorrectionDispositionKindOutcomeRemoved),
+			string(BriefCorrectionDispositionKindWithdrawn),
+			string(BriefCorrectionDispositionKindReplaced),
+		})
+	case BriefCorrectionDispositionKindPending:
+		if u.pending == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionDisposition")
+		}
+		return u.pending, nil
+	case BriefCorrectionDispositionKindClarificationRequested:
+		if u.clarificationRequested == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionDisposition")
+		}
+		return u.clarificationRequested, nil
+	case BriefCorrectionDispositionKindAlreadyCovered:
+		if u.alreadyCovered == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionDisposition")
+		}
+		return u.alreadyCovered, nil
+	case BriefCorrectionDispositionKindReworded:
+		if u.reworded == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionDisposition")
+		}
+		return u.reworded, nil
+	case BriefCorrectionDispositionKindOutcomeRemoved:
+		if u.outcomeRemoved == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionDisposition")
+		}
+		return u.outcomeRemoved, nil
+	case BriefCorrectionDispositionKindWithdrawn:
+		if u.withdrawn == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionDisposition")
+		}
+		return u.withdrawn, nil
+	case BriefCorrectionDispositionKindReplaced:
+		if u.replaced == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionDisposition")
+		}
+		return u.replaced, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(BriefCorrectionDispositionKindPending),
+			string(BriefCorrectionDispositionKindClarificationRequested),
+			string(BriefCorrectionDispositionKindAlreadyCovered),
+			string(BriefCorrectionDispositionKindReworded),
+			string(BriefCorrectionDispositionKindOutcomeRemoved),
+			string(BriefCorrectionDispositionKindWithdrawn),
+			string(BriefCorrectionDispositionKindReplaced),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u BriefCorrectionDisposition) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *BriefCorrectionDisposition) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "BriefCorrectionDisposition")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(BriefCorrectionDispositionKindPending):
+		var v *PendingBriefCorrection
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPending(v)
+	case string(BriefCorrectionDispositionKindClarificationRequested):
+		var v *BriefCorrectionClarification
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetClarificationRequested(v)
+	case string(BriefCorrectionDispositionKindAlreadyCovered):
+		var v *BriefCorrectionCoverage
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAlreadyCovered(v)
+	case string(BriefCorrectionDispositionKindReworded):
+		var v *RevisedBriefWording
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReworded(v)
+	case string(BriefCorrectionDispositionKindOutcomeRemoved):
+		var v *RemovedBriefOutcome
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOutcomeRemoved(v)
+	case string(BriefCorrectionDispositionKindWithdrawn):
+		var v *ClosedBriefCorrection
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWithdrawn(v)
+	case string(BriefCorrectionDispositionKindReplaced):
+		var v *ClosedBriefCorrection
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReplaced(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "BriefCorrectionDisposition")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(BriefCorrectionDispositionKindPending),
+			string(BriefCorrectionDispositionKindClarificationRequested),
+			string(BriefCorrectionDispositionKindAlreadyCovered),
+			string(BriefCorrectionDispositionKindReworded),
+			string(BriefCorrectionDispositionKindOutcomeRemoved),
+			string(BriefCorrectionDispositionKindWithdrawn),
+			string(BriefCorrectionDispositionKindReplaced),
+		})
+	}
+	return nil
+}
+
+// BriefCorrectionResponse holds exactly one of its branch values.
+type BriefCorrectionResponse struct {
+	kind               BriefCorrectionResponseKind
+	reword             *BriefWordingEdit
+	removeOutcome      *BriefOutcomeRemoval
+	alreadyCovered     *ExistingBriefWording
+	needsClarification *BriefCorrectionClarification
+}
+
+// BriefCorrectionResponseKind records which BriefCorrectionResponse branch is selected.
+type BriefCorrectionResponseKind string
+
+const (
+	// BriefCorrectionResponseKindReword identifies the reword branch.
+	BriefCorrectionResponseKindReword BriefCorrectionResponseKind = "reword"
+	// BriefCorrectionResponseKindRemoveOutcome identifies the remove_outcome branch.
+	BriefCorrectionResponseKindRemoveOutcome BriefCorrectionResponseKind = "remove_outcome"
+	// BriefCorrectionResponseKindAlreadyCovered identifies the already_covered branch.
+	BriefCorrectionResponseKindAlreadyCovered BriefCorrectionResponseKind = "already_covered"
+	// BriefCorrectionResponseKindNeedsClarification identifies the needs_clarification branch.
+	BriefCorrectionResponseKindNeedsClarification BriefCorrectionResponseKind = "needs_clarification"
+)
+
+// Kind returns the selected branch.
+func (u BriefCorrectionResponse) Kind() BriefCorrectionResponseKind {
+	return u.kind
+}
+
+// NewBriefCorrectionResponseReword constructs BriefCorrectionResponse with the reword branch set.
+func NewBriefCorrectionResponseReword(v *BriefWordingEdit) BriefCorrectionResponse {
+	return BriefCorrectionResponse{
+		kind:   BriefCorrectionResponseKindReword,
+		reword: v,
+	}
+}
+
+// AsReword returns the value when the reword branch is selected.
+func (u BriefCorrectionResponse) AsReword() (_ *BriefWordingEdit, ok bool) {
+	if u.kind != BriefCorrectionResponseKindReword {
+		return
+	}
+	return u.reword, true
+}
+
+// SetReword selects the reword branch and stores v.
+func (u *BriefCorrectionResponse) SetReword(v *BriefWordingEdit) {
+	*u = BriefCorrectionResponse{
+		kind:   BriefCorrectionResponseKindReword,
+		reword: v,
+	}
+}
+
+// NewBriefCorrectionResponseRemoveOutcome constructs BriefCorrectionResponse with the remove_outcome branch set.
+func NewBriefCorrectionResponseRemoveOutcome(v *BriefOutcomeRemoval) BriefCorrectionResponse {
+	return BriefCorrectionResponse{
+		kind:          BriefCorrectionResponseKindRemoveOutcome,
+		removeOutcome: v,
+	}
+}
+
+// AsRemoveOutcome returns the value when the remove_outcome branch is selected.
+func (u BriefCorrectionResponse) AsRemoveOutcome() (_ *BriefOutcomeRemoval, ok bool) {
+	if u.kind != BriefCorrectionResponseKindRemoveOutcome {
+		return
+	}
+	return u.removeOutcome, true
+}
+
+// SetRemoveOutcome selects the remove_outcome branch and stores v.
+func (u *BriefCorrectionResponse) SetRemoveOutcome(v *BriefOutcomeRemoval) {
+	*u = BriefCorrectionResponse{
+		kind:          BriefCorrectionResponseKindRemoveOutcome,
+		removeOutcome: v,
+	}
+}
+
+// NewBriefCorrectionResponseAlreadyCovered constructs BriefCorrectionResponse with the already_covered branch set.
+func NewBriefCorrectionResponseAlreadyCovered(v *ExistingBriefWording) BriefCorrectionResponse {
+	return BriefCorrectionResponse{
+		kind:           BriefCorrectionResponseKindAlreadyCovered,
+		alreadyCovered: v,
+	}
+}
+
+// AsAlreadyCovered returns the value when the already_covered branch is selected.
+func (u BriefCorrectionResponse) AsAlreadyCovered() (_ *ExistingBriefWording, ok bool) {
+	if u.kind != BriefCorrectionResponseKindAlreadyCovered {
+		return
+	}
+	return u.alreadyCovered, true
+}
+
+// SetAlreadyCovered selects the already_covered branch and stores v.
+func (u *BriefCorrectionResponse) SetAlreadyCovered(v *ExistingBriefWording) {
+	*u = BriefCorrectionResponse{
+		kind:           BriefCorrectionResponseKindAlreadyCovered,
+		alreadyCovered: v,
+	}
+}
+
+// NewBriefCorrectionResponseNeedsClarification constructs BriefCorrectionResponse with the needs_clarification branch set.
+func NewBriefCorrectionResponseNeedsClarification(v *BriefCorrectionClarification) BriefCorrectionResponse {
+	return BriefCorrectionResponse{
+		kind:               BriefCorrectionResponseKindNeedsClarification,
+		needsClarification: v,
+	}
+}
+
+// AsNeedsClarification returns the value when the needs_clarification branch is selected.
+func (u BriefCorrectionResponse) AsNeedsClarification() (_ *BriefCorrectionClarification, ok bool) {
+	if u.kind != BriefCorrectionResponseKindNeedsClarification {
+		return
+	}
+	return u.needsClarification, true
+}
+
+// SetNeedsClarification selects the needs_clarification branch and stores v.
+func (u *BriefCorrectionResponse) SetNeedsClarification(v *BriefCorrectionClarification) {
+	*u = BriefCorrectionResponse{
+		kind:               BriefCorrectionResponseKindNeedsClarification,
+		needsClarification: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BriefCorrectionResponse) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BriefCorrectionResponse) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(BriefCorrectionResponseKindReword),
+			string(BriefCorrectionResponseKindRemoveOutcome),
+			string(BriefCorrectionResponseKindAlreadyCovered),
+			string(BriefCorrectionResponseKindNeedsClarification),
+		})
+	case BriefCorrectionResponseKindReword:
+		if u.reword == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionResponse")
+		}
+		return u.reword, nil
+	case BriefCorrectionResponseKindRemoveOutcome:
+		if u.removeOutcome == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionResponse")
+		}
+		return u.removeOutcome, nil
+	case BriefCorrectionResponseKindAlreadyCovered:
+		if u.alreadyCovered == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionResponse")
+		}
+		return u.alreadyCovered, nil
+	case BriefCorrectionResponseKindNeedsClarification:
+		if u.needsClarification == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionResponse")
+		}
+		return u.needsClarification, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(BriefCorrectionResponseKindReword),
+			string(BriefCorrectionResponseKindRemoveOutcome),
+			string(BriefCorrectionResponseKindAlreadyCovered),
+			string(BriefCorrectionResponseKindNeedsClarification),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u BriefCorrectionResponse) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *BriefCorrectionResponse) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "BriefCorrectionResponse")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(BriefCorrectionResponseKindReword):
+		var v *BriefWordingEdit
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReword(v)
+	case string(BriefCorrectionResponseKindRemoveOutcome):
+		var v *BriefOutcomeRemoval
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRemoveOutcome(v)
+	case string(BriefCorrectionResponseKindAlreadyCovered):
+		var v *ExistingBriefWording
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAlreadyCovered(v)
+	case string(BriefCorrectionResponseKindNeedsClarification):
+		var v *BriefCorrectionClarification
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNeedsClarification(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "BriefCorrectionResponse")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(BriefCorrectionResponseKindReword),
+			string(BriefCorrectionResponseKindRemoveOutcome),
+			string(BriefCorrectionResponseKindAlreadyCovered),
+			string(BriefCorrectionResponseKindNeedsClarification),
+		})
+	}
+	return nil
+}
+
+// BriefCorrectionTarget holds exactly one of its branch values.
+type BriefCorrectionTarget struct {
+	kind    BriefCorrectionTargetKind
+	scope   *BriefScope
+	outcome *BriefOutcomeNumber
+}
+
+// BriefCorrectionTargetKind records which BriefCorrectionTarget branch is selected.
+type BriefCorrectionTargetKind string
+
+const (
+	// BriefCorrectionTargetKindScope identifies the scope branch.
+	BriefCorrectionTargetKindScope BriefCorrectionTargetKind = "scope"
+	// BriefCorrectionTargetKindOutcome identifies the outcome branch.
+	BriefCorrectionTargetKindOutcome BriefCorrectionTargetKind = "outcome"
+)
+
+// Kind returns the selected branch.
+func (u BriefCorrectionTarget) Kind() BriefCorrectionTargetKind {
+	return u.kind
+}
+
+// NewBriefCorrectionTargetScope constructs BriefCorrectionTarget with the scope branch set.
+func NewBriefCorrectionTargetScope(v *BriefScope) BriefCorrectionTarget {
+	return BriefCorrectionTarget{
+		kind:  BriefCorrectionTargetKindScope,
+		scope: v,
+	}
+}
+
+// AsScope returns the value when the scope branch is selected.
+func (u BriefCorrectionTarget) AsScope() (_ *BriefScope, ok bool) {
+	if u.kind != BriefCorrectionTargetKindScope {
+		return
+	}
+	return u.scope, true
+}
+
+// SetScope selects the scope branch and stores v.
+func (u *BriefCorrectionTarget) SetScope(v *BriefScope) {
+	*u = BriefCorrectionTarget{
+		kind:  BriefCorrectionTargetKindScope,
+		scope: v,
+	}
+}
+
+// NewBriefCorrectionTargetOutcome constructs BriefCorrectionTarget with the outcome branch set.
+func NewBriefCorrectionTargetOutcome(v *BriefOutcomeNumber) BriefCorrectionTarget {
+	return BriefCorrectionTarget{
+		kind:    BriefCorrectionTargetKindOutcome,
+		outcome: v,
+	}
+}
+
+// AsOutcome returns the value when the outcome branch is selected.
+func (u BriefCorrectionTarget) AsOutcome() (_ *BriefOutcomeNumber, ok bool) {
+	if u.kind != BriefCorrectionTargetKindOutcome {
+		return
+	}
+	return u.outcome, true
+}
+
+// SetOutcome selects the outcome branch and stores v.
+func (u *BriefCorrectionTarget) SetOutcome(v *BriefOutcomeNumber) {
+	*u = BriefCorrectionTarget{
+		kind:    BriefCorrectionTargetKindOutcome,
+		outcome: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BriefCorrectionTarget) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BriefCorrectionTarget) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(BriefCorrectionTargetKindScope),
+			string(BriefCorrectionTargetKindOutcome),
+		})
+	case BriefCorrectionTargetKindScope:
+		if u.scope == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionTarget")
+		}
+		return u.scope, nil
+	case BriefCorrectionTargetKindOutcome:
+		if u.outcome == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionTarget")
+		}
+		return u.outcome, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(BriefCorrectionTargetKindScope),
+			string(BriefCorrectionTargetKindOutcome),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u BriefCorrectionTarget) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *BriefCorrectionTarget) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "BriefCorrectionTarget")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(BriefCorrectionTargetKindScope):
+		var v *BriefScope
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetScope(v)
+	case string(BriefCorrectionTargetKindOutcome):
+		var v *BriefOutcomeNumber
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOutcome(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "BriefCorrectionTarget")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(BriefCorrectionTargetKindScope),
+			string(BriefCorrectionTargetKindOutcome),
+		})
+	}
+	return nil
+}
+
 // BriefNextAction holds exactly one of its branch values.
 type BriefNextAction struct {
 	kind                    BriefNextActionKind
 	restartForCurrentCommit *RestartForCurrentCommit
 	chooseService           *ChooseService
 	continueDesign          *ContinueDesign
+	readyToDraft            *ReadyToDraft
 	initializeProject       *InitializeProject
 	workspace               *BriefWorkspaceAction
+	recordOutcomes          *BriefChecksInProgress
+	waitForChecks           *BriefChecksInProgress
+	addressCorrection       *BriefCorrection
+	clarifyCorrection       *BriefCorrection
 }
 
 // BriefNextActionKind records which BriefNextAction branch is selected.
@@ -574,10 +1340,20 @@ const (
 	BriefNextActionKindChooseService BriefNextActionKind = "choose_service"
 	// BriefNextActionKindContinueDesign identifies the continue_design branch.
 	BriefNextActionKindContinueDesign BriefNextActionKind = "continue_design"
+	// BriefNextActionKindReadyToDraft identifies the ready_to_draft branch.
+	BriefNextActionKindReadyToDraft BriefNextActionKind = "ready_to_draft"
 	// BriefNextActionKindInitializeProject identifies the initialize_project branch.
 	BriefNextActionKindInitializeProject BriefNextActionKind = "initialize_project"
 	// BriefNextActionKindWorkspace identifies the workspace branch.
 	BriefNextActionKindWorkspace BriefNextActionKind = "workspace"
+	// BriefNextActionKindRecordOutcomes identifies the record_outcomes branch.
+	BriefNextActionKindRecordOutcomes BriefNextActionKind = "record_outcomes"
+	// BriefNextActionKindWaitForChecks identifies the wait_for_checks branch.
+	BriefNextActionKindWaitForChecks BriefNextActionKind = "wait_for_checks"
+	// BriefNextActionKindAddressCorrection identifies the address_correction branch.
+	BriefNextActionKindAddressCorrection BriefNextActionKind = "address_correction"
+	// BriefNextActionKindClarifyCorrection identifies the clarify_correction branch.
+	BriefNextActionKindClarifyCorrection BriefNextActionKind = "clarify_correction"
 )
 
 // Kind returns the selected branch.
@@ -657,6 +1433,30 @@ func (u *BriefNextAction) SetContinueDesign(v *ContinueDesign) {
 	}
 }
 
+// NewBriefNextActionReadyToDraft constructs BriefNextAction with the ready_to_draft branch set.
+func NewBriefNextActionReadyToDraft(v *ReadyToDraft) BriefNextAction {
+	return BriefNextAction{
+		kind:         BriefNextActionKindReadyToDraft,
+		readyToDraft: v,
+	}
+}
+
+// AsReadyToDraft returns the value when the ready_to_draft branch is selected.
+func (u BriefNextAction) AsReadyToDraft() (_ *ReadyToDraft, ok bool) {
+	if u.kind != BriefNextActionKindReadyToDraft {
+		return
+	}
+	return u.readyToDraft, true
+}
+
+// SetReadyToDraft selects the ready_to_draft branch and stores v.
+func (u *BriefNextAction) SetReadyToDraft(v *ReadyToDraft) {
+	*u = BriefNextAction{
+		kind:         BriefNextActionKindReadyToDraft,
+		readyToDraft: v,
+	}
+}
+
 // NewBriefNextActionInitializeProject constructs BriefNextAction with the initialize_project branch set.
 func NewBriefNextActionInitializeProject(v *InitializeProject) BriefNextAction {
 	return BriefNextAction{
@@ -705,6 +1505,102 @@ func (u *BriefNextAction) SetWorkspace(v *BriefWorkspaceAction) {
 	}
 }
 
+// NewBriefNextActionRecordOutcomes constructs BriefNextAction with the record_outcomes branch set.
+func NewBriefNextActionRecordOutcomes(v *BriefChecksInProgress) BriefNextAction {
+	return BriefNextAction{
+		kind:           BriefNextActionKindRecordOutcomes,
+		recordOutcomes: v,
+	}
+}
+
+// AsRecordOutcomes returns the value when the record_outcomes branch is selected.
+func (u BriefNextAction) AsRecordOutcomes() (_ *BriefChecksInProgress, ok bool) {
+	if u.kind != BriefNextActionKindRecordOutcomes {
+		return
+	}
+	return u.recordOutcomes, true
+}
+
+// SetRecordOutcomes selects the record_outcomes branch and stores v.
+func (u *BriefNextAction) SetRecordOutcomes(v *BriefChecksInProgress) {
+	*u = BriefNextAction{
+		kind:           BriefNextActionKindRecordOutcomes,
+		recordOutcomes: v,
+	}
+}
+
+// NewBriefNextActionWaitForChecks constructs BriefNextAction with the wait_for_checks branch set.
+func NewBriefNextActionWaitForChecks(v *BriefChecksInProgress) BriefNextAction {
+	return BriefNextAction{
+		kind:          BriefNextActionKindWaitForChecks,
+		waitForChecks: v,
+	}
+}
+
+// AsWaitForChecks returns the value when the wait_for_checks branch is selected.
+func (u BriefNextAction) AsWaitForChecks() (_ *BriefChecksInProgress, ok bool) {
+	if u.kind != BriefNextActionKindWaitForChecks {
+		return
+	}
+	return u.waitForChecks, true
+}
+
+// SetWaitForChecks selects the wait_for_checks branch and stores v.
+func (u *BriefNextAction) SetWaitForChecks(v *BriefChecksInProgress) {
+	*u = BriefNextAction{
+		kind:          BriefNextActionKindWaitForChecks,
+		waitForChecks: v,
+	}
+}
+
+// NewBriefNextActionAddressCorrection constructs BriefNextAction with the address_correction branch set.
+func NewBriefNextActionAddressCorrection(v *BriefCorrection) BriefNextAction {
+	return BriefNextAction{
+		kind:              BriefNextActionKindAddressCorrection,
+		addressCorrection: v,
+	}
+}
+
+// AsAddressCorrection returns the value when the address_correction branch is selected.
+func (u BriefNextAction) AsAddressCorrection() (_ *BriefCorrection, ok bool) {
+	if u.kind != BriefNextActionKindAddressCorrection {
+		return
+	}
+	return u.addressCorrection, true
+}
+
+// SetAddressCorrection selects the address_correction branch and stores v.
+func (u *BriefNextAction) SetAddressCorrection(v *BriefCorrection) {
+	*u = BriefNextAction{
+		kind:              BriefNextActionKindAddressCorrection,
+		addressCorrection: v,
+	}
+}
+
+// NewBriefNextActionClarifyCorrection constructs BriefNextAction with the clarify_correction branch set.
+func NewBriefNextActionClarifyCorrection(v *BriefCorrection) BriefNextAction {
+	return BriefNextAction{
+		kind:              BriefNextActionKindClarifyCorrection,
+		clarifyCorrection: v,
+	}
+}
+
+// AsClarifyCorrection returns the value when the clarify_correction branch is selected.
+func (u BriefNextAction) AsClarifyCorrection() (_ *BriefCorrection, ok bool) {
+	if u.kind != BriefNextActionKindClarifyCorrection {
+		return
+	}
+	return u.clarifyCorrection, true
+}
+
+// SetClarifyCorrection selects the clarify_correction branch and stores v.
+func (u *BriefNextAction) SetClarifyCorrection(v *BriefCorrection) {
+	*u = BriefNextAction{
+		kind:              BriefNextActionKindClarifyCorrection,
+		clarifyCorrection: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u BriefNextAction) Validate() error {
 	_, err := u.Value()
@@ -720,8 +1616,13 @@ func (u BriefNextAction) Value() (any, error) {
 			string(BriefNextActionKindRestartForCurrentCommit),
 			string(BriefNextActionKindChooseService),
 			string(BriefNextActionKindContinueDesign),
+			string(BriefNextActionKindReadyToDraft),
 			string(BriefNextActionKindInitializeProject),
 			string(BriefNextActionKindWorkspace),
+			string(BriefNextActionKindRecordOutcomes),
+			string(BriefNextActionKindWaitForChecks),
+			string(BriefNextActionKindAddressCorrection),
+			string(BriefNextActionKindClarifyCorrection),
 		})
 	case BriefNextActionKindRestartForCurrentCommit:
 		if u.restartForCurrentCommit == nil {
@@ -738,6 +1639,11 @@ func (u BriefNextAction) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BriefNextAction")
 		}
 		return u.continueDesign, nil
+	case BriefNextActionKindReadyToDraft:
+		if u.readyToDraft == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextAction")
+		}
+		return u.readyToDraft, nil
 	case BriefNextActionKindInitializeProject:
 		if u.initializeProject == nil {
 			return nil, goa.MissingFieldError("value", "BriefNextAction")
@@ -748,13 +1654,38 @@ func (u BriefNextAction) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BriefNextAction")
 		}
 		return u.workspace, nil
+	case BriefNextActionKindRecordOutcomes:
+		if u.recordOutcomes == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextAction")
+		}
+		return u.recordOutcomes, nil
+	case BriefNextActionKindWaitForChecks:
+		if u.waitForChecks == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextAction")
+		}
+		return u.waitForChecks, nil
+	case BriefNextActionKindAddressCorrection:
+		if u.addressCorrection == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextAction")
+		}
+		return u.addressCorrection, nil
+	case BriefNextActionKindClarifyCorrection:
+		if u.clarifyCorrection == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextAction")
+		}
+		return u.clarifyCorrection, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(BriefNextActionKindRestartForCurrentCommit),
 			string(BriefNextActionKindChooseService),
 			string(BriefNextActionKindContinueDesign),
+			string(BriefNextActionKindReadyToDraft),
 			string(BriefNextActionKindInitializeProject),
 			string(BriefNextActionKindWorkspace),
+			string(BriefNextActionKindRecordOutcomes),
+			string(BriefNextActionKindWaitForChecks),
+			string(BriefNextActionKindAddressCorrection),
+			string(BriefNextActionKindClarifyCorrection),
 		})
 	}
 }
@@ -808,6 +1739,12 @@ func (u *BriefNextAction) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetContinueDesign(v)
+	case string(BriefNextActionKindReadyToDraft):
+		var v *ReadyToDraft
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReadyToDraft(v)
 	case string(BriefNextActionKindInitializeProject):
 		var v *InitializeProject
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -820,6 +1757,30 @@ func (u *BriefNextAction) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetWorkspace(v)
+	case string(BriefNextActionKindRecordOutcomes):
+		var v *BriefChecksInProgress
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecordOutcomes(v)
+	case string(BriefNextActionKindWaitForChecks):
+		var v *BriefChecksInProgress
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWaitForChecks(v)
+	case string(BriefNextActionKindAddressCorrection):
+		var v *BriefCorrection
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAddressCorrection(v)
+	case string(BriefNextActionKindClarifyCorrection):
+		var v *BriefCorrection
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetClarifyCorrection(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "BriefNextAction")
@@ -828,8 +1789,13 @@ func (u *BriefNextAction) UnmarshalJSON(data []byte) error {
 			string(BriefNextActionKindRestartForCurrentCommit),
 			string(BriefNextActionKindChooseService),
 			string(BriefNextActionKindContinueDesign),
+			string(BriefNextActionKindReadyToDraft),
 			string(BriefNextActionKindInitializeProject),
 			string(BriefNextActionKindWorkspace),
+			string(BriefNextActionKindRecordOutcomes),
+			string(BriefNextActionKindWaitForChecks),
+			string(BriefNextActionKindAddressCorrection),
+			string(BriefNextActionKindClarifyCorrection),
 		})
 	}
 	return nil

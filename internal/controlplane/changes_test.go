@@ -65,7 +65,7 @@ func TestListChangesKeepsBriefOrder(t *testing.T) {
 	assert.NotEqual(t, empty.Version, list.Version)
 
 	user := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "user-1", Kind: CallerUser})
-	workspace, err := cp.GetWorkspace(user)
+	workspace, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.Len(t, workspace.Designing, 2)
 	assert.Equal(t, "chg-b", workspace.Designing[0].ChangeID)
@@ -78,7 +78,7 @@ func TestListChangesKeepsBriefOrder(t *testing.T) {
 		require.True(t, found)
 		require.NoError(t, cp.cards.save(record))
 	}()
-	workspace, err = cp.GetWorkspace(user)
+	workspace, err = cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.Len(t, workspace.Designing, 2)
 	assert.Equal(t, "chg-b", workspace.Designing[0].ChangeID)
@@ -174,7 +174,7 @@ func TestListChangesDegradesHeldBuildDamagePerChange(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, approved.Approval)
 	assert.Equal(t, "verified", readBuild().Approval)
-	before, err := f.cp.GetWorkspace(user)
+	before, err := f.cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.NotNil(t, before.OpenBuild)
 	require.NotNil(t, before.OpenBuild.TargetProgress)
@@ -188,7 +188,7 @@ func TestListChangesDegradesHeldBuildDamagePerChange(t *testing.T) {
 	assert.True(t, list.Changes[0].VerificationUnreadable)
 	assert.Nil(t, list.Changes[0].LatestVerification)
 
-	workspace, err := f.cp.GetWorkspace(user)
+	workspace, err := f.cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	if assert.NotNil(t, workspace.OpenBuild, "the browser needs the same open target to offer verification again") {
 		if assert.NotNil(t, workspace.OpenBuild.TargetProgress) {
@@ -223,7 +223,7 @@ func TestOpenBuildRemainsVisibleWhenRunsCannotBeListed(t *testing.T) {
 	require.NoError(t, os.Rename(f.cfg.RunsDir, keptRuns))
 	require.NoError(t, os.WriteFile(f.cfg.RunsDir, []byte("not a directory"), 0o600))
 
-	workspace, err := f.cp.GetWorkspace(user)
+	workspace, err := f.cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.OpenBuild)
 	require.NotNil(t, workspace.OpenBuild.TargetProgress)
@@ -609,7 +609,7 @@ func TestWaitForChangesFollowsTheWorkspaceBuild(t *testing.T) {
 	cp := newControlPlane(t, Options{})
 	cp.changesWait = 50 * time.Millisecond
 	user := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "session", Kind: CallerUser})
-	before, err := cp.GetWorkspace(user)
+	before, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	payload := &genhighbay.WaitForChangesPayload{Since: before.Version}
 
@@ -622,7 +622,7 @@ func TestWaitForChangesFollowsTheWorkspaceBuild(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEqual(t, before.Version, updated.Version, "a different script wakes the open workspace")
 
-	current, err := cp.GetWorkspace(user)
+	current, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	assert.Equal(t, current.Version, updated.Version, "the follow-up workspace read acknowledges the new script")
 }

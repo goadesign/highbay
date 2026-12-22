@@ -323,18 +323,28 @@ authenticates with its role's credential file.
 
 An inline correction draft belongs to the displayed version of a request and
 the row the person selected. The browser saves it under that version and the
-row's identity. When the person sends the correction, the Architect receives
-the readable subject and its exact reference. The affected request keeps
-earlier drafts available to copy, including drafts for paths in a previous Walk
-and drafts saved before the browser recorded a row.
+row's identity. Earlier drafts remain available to copy, including drafts for
+paths in a previous Walk and drafts saved before the browser recorded a row.
 
 The control plane stores the person's brief and attachments before a Change
 Card exists. The Architect can save the intended outcomes and private source
-reads on that brief while drafting. The browser reads this report with the same
-brief ID. The evaluated proposal carries the authored boundary document in
-`docs/design/boundary/report.md` when the draft includes one. Its scope and
-claims travel with the design revision. The private brief record owns local
-source locators and recorded read times.
+reads on that brief. A Discover correction and its disposition use the same
+brief record. A single revision covers the direction and its corrections, so
+the owner can check that revision under the lock that saves the first
+proposal. The team reads the saved correction to wake the Architect along the
+existing assignment route. The Architect answers through
+[`address_brief_correction`](REFERENCE.md#address_brief_correction).
+The control plane applies the answer to the selected item and adds any newly
+consulted private sources in the same save. After an initial direction exists,
+the Architect can also add newly consulted sources through
+[`record_brief_source_reads`](REFERENCE.md#record_brief_source_reads).
+That write keeps the direction revision and the next action. It shares the
+card lock with the first proposal, so the proposal checks every source saved
+before it and later reports receive a conflict. The workspace refreshes the
+open request when new sources are added. The evaluated proposal carries the
+authored boundary document in `docs/design/boundary/report.md` when the draft
+includes one. Its scope and claims travel with the design revision. The
+private brief record owns local source locators and recorded read times.
 
 For an accepted in-place release update, the project server verifies the
 selected release through `internal/selfupdate`. It refreshes setup and
@@ -983,8 +993,8 @@ The work under the turns has one five-minute limit; starting the agents has its 
 
 **Slices.** A Builder reads its slice with `get_builder_assignment`, which
 joins its copy to the slice branch. The Builder edits the service's
-project-owned files under `implementation_dir` and, when assigned,
-`writable_command_dir`. For example, the Builder can maintain an existing
+project-owned files under `implementation_dir` and, when assigned, in the
+`writable_command_dir` package. For example, the Builder can maintain an existing
 command package's `wire_gen.go` if the project owns it. The agreed design,
 Go module files and Highbay's generated files are read-only.
 `generate_code` refreshes the external client mocks. The Tester owns

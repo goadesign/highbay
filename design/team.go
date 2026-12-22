@@ -728,6 +728,21 @@ func teamMethods() {
 			Response("unprocessable", StatusUnprocessableEntity)
 		})
 	})
+	Method("list_team_installed_agents", func() {
+		Description("List the owner's installed coding agents and role choices before a design or build starts. Highbay resolves executable paths without running the clients. Launch still checks the selected executable and required switches.")
+		Result(func() {
+			Attribute("agents", ArrayOf(InstalledAgentExecutable), "Installed coding-agent executables. Empty when none are on PATH.")
+			Attribute("build_roles", ArrayOf(String, func() { Enum("builder", "test_writer") }), "Role choices for starting a build with the project's current verification settings.", func() { MinLength(1); MaxLength(2) })
+			Attribute("suggested_choices", MapOf(String, RoleAgentChoice, roleAgentChoices), "Saved choices or installed defaults before checking launch switches. Empty when no suitable client is installed.")
+			Required("agents", "build_roles", "suggested_choices")
+		})
+		Error("team_unavailable", ErrorResult, "Highbay could not read the installed coding-agent executables.")
+		HTTP(func() {
+			GET("/team/installed-agents")
+			Response(StatusOK)
+			Response("team_unavailable", StatusServiceUnavailable)
+		})
+	})
 	Method("list_team_agent_options", func() {
 		Description("List installed coding-agent executables and check their launch options when the user opens or refreshes the picker. A failed option check is reported beside the executable.")
 		Result(func() {

@@ -5,6 +5,7 @@
 import React, { useRef } from "react";
 import { DropdownItem, DropdownMenu } from "./dropdown";
 import { Icon } from "./icon";
+import { useAgentsWaiting } from "./right-slot";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
 
 const stages = ["Discover", "Design", "Build", "Validate"] as const;
@@ -49,6 +50,9 @@ export function WorkspaceBar({
   onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
   const pendingOption = useRef<(() => void) | undefined>(undefined);
+  // An open panel waiting behind a detail pane is not shown; the button brings it back.
+  const agentsWaiting = useAgentsWaiting();
+  const agentsShown = agentsOpen && !agentsWaiting;
   const crewTone = agentsAttention ? "attention" : !disconnected && agentsWorking ? "working" : "idle";
   const showLocation = address.kind !== "project-design" && (subject !== undefined || earlierProposalLatest !== undefined);
   return (
@@ -109,12 +113,12 @@ export function WorkspaceBar({
             className="workspace-crew"
             id="highbay-agents-toggle"
             type="button"
-            data-open={agentsOpen || undefined}
+            data-open={agentsShown || undefined}
             data-attention={agentsAttention || undefined}
             data-working={crewTone === "working" || undefined}
             aria-describedby={crewTone === "working" || agentsAttention ? "highbay-agents-status" : undefined}
-            aria-expanded={agentsOpen}
-            aria-controls={agentsOpen ? "highbay-agents" : undefined}
+            aria-expanded={agentsShown}
+            aria-controls={agentsShown ? "highbay-agents" : undefined}
             onClick={onAgents}
           >
             <span

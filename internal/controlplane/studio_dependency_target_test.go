@@ -63,7 +63,7 @@ func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
 	dependencies, err := cp.UpdateDependencies(builder)
 	require.NoError(t, err)
 	require.Contains(t, dependencies.FilesWritten, "go.mod", dependencies.Message)
-	view, err := cp.GetWorkspace(owner)
+	view, err := cp.GetWorkspace(owner, nil)
 	require.NoError(t, err)
 	dependencyTarget := view.OpenBuild.TargetProgress.Target
 	require.NotEqual(t, initialID, dependencyTarget.ID)
@@ -85,7 +85,7 @@ func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
-		view, err := cp.GetWorkspace(owner)
+		view, err := cp.GetWorkspace(owner, nil)
 		if !assert.NoError(c, err) || !assert.NotNil(c, view.OpenBuild) {
 			return
 		}

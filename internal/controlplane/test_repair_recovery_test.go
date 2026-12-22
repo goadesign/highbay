@@ -117,7 +117,7 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 					require.NoError(t, os.Rename(link, link+".saved"))
 					_, err = cp.DiscardTestRepair(user, discard)
 					require.Error(t, err)
-					view, err := cp.GetWorkspace(user)
+					view, err := cp.GetWorkspace(user, nil)
 					require.NoError(t, err)
 					require.NotNil(t, view.TestRepair)
 					assert.Equal(t, genhighbay.TestRepairState("discarding"), view.TestRepair.State)
@@ -138,7 +138,7 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 					assert.Nil(t, result.Message)
 				}
 			}
-			view, err := cp.GetWorkspace(user)
+			view, err := cp.GetWorkspace(user, nil)
 			require.NoError(t, err)
 			require.NotNil(t, view.TestRepair)
 			assert.Equal(t, repair.ID, view.TestRepair.RepairID)
@@ -271,7 +271,7 @@ exec sleep 60
 	cp = newControlPlane(t, options)
 	cp.work.wait(checkWork)
 
-	view, err := cp.GetWorkspace(user)
+	view, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.NotNil(t, view.TestRepair)
 	wantState, wantMessage := genhighbay.TestRepairState("working"), "time limit of 3s"

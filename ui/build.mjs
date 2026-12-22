@@ -58,6 +58,8 @@ const PAGE_OPERATIONS = [
   "highbay#submit_brief",
   "highbay#recover_brief_submission",
   "highbay#read_submitted_brief",
+  "highbay#submit_brief_correction",
+  "highbay#withdraw_brief_correction",
   "highbay#send_brief_to_architect",
   "highbay#confirm_intent",
   "highbay#get_change",
@@ -112,6 +114,7 @@ const PAGE_OPERATIONS = [
   "highbay#set_parallel_builder_limit",
   "highbay#set_team_agent_choice",
   "highbay#list_team_agent_options",
+  "highbay#list_team_installed_agents",
   "highbay#create_terminal_ticket",
   "highbay#list_traces",
 ];

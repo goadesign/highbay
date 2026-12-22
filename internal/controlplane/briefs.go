@@ -29,7 +29,7 @@ func (c *ControlPlane) SubmitBrief(ctx context.Context, p *genhighbay.SubmitBrie
 	}
 	key := strings.ToLower(p.SubmissionKey)
 	changeID := briefIdentity(principal.ID, "browser", key, 0)
-	brief, created, err := c.acceptBrowserBrief(ctx, principal.ID, changeID, key, p, nil, nil)
+	brief, created, err := c.acceptBrowserBrief(ctx, principal.ID, changeID, key, p, nil, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +71,11 @@ func (c *ControlPlane) ReadSubmittedBrief(ctx context.Context, p *genhighbay.Rea
 	if err != nil {
 		return nil, err
 	}
-	return c.submittedBriefResponse(ctx, brief), nil
+	result := c.submittedBriefResponse(ctx, brief)
+	if p.CorrectionDetails != nil && *p.CorrectionDetails {
+		result.Feedback = brief.feedback()
+	}
+	return result, nil
 }
 
 // SendBriefToArchitect wakes an Architect for an existing change, without resubmitting it.
@@ -93,7 +97,7 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 	if !ok || principal.CallerID == "" || principal.Kind != CallerGuide {
 		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
 	}
-	adoption, err := c.readWorkspaceAdoption(ctx)
+	adoption, err := c.readWorkspaceAdoption(ctx, false)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +144,8 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 }
 
 // GetBrief returns the change owner's original inputs to the Architect or
-// Skeptic. Only the Architect's first read advances the browser's delivery state.
+// Skeptic. Only the Architect's read advances delivery: its first read records
+// the read time, and the step it is given updates the follow-up Highbay owes.
 func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPayload) (
 	*genhighbay.ArchitectBrief, error,
 ) {
@@ -148,60 +153,94 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 	if !ok || (principal.Kind != CallerGuide && principal.Kind != CallerSkeptic) {
 		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect or Skeptic session is required"))
 	}
-	var adoption *genhighbay.WorkspaceAdoption
-	if principal.Kind == CallerGuide && principal.ID == c.team.Owner {
-		var err error
-		adoption, err = c.readWorkspaceAdoption(ctx)
-		if err != nil {
-			return nil, err
+	owner := principal.Kind == CallerGuide && principal.ID == c.team.Owner
+	for {
+		var reading adoptionReading
+		if owner {
+			var err error
+			if reading, err = c.readAdoption(ctx, false); err != nil {
+				return nil, err
+			}
+		}
+		result, current, err := c.readCurrentBrief(ctx, principal, p.ChangeID, reading, owner)
+		if err != nil || current {
+			return result, err
 		}
 	}
+}
+
+// readCurrentBrief returns the brief from a reading that is still current
+// under the card lock, and the repository documents under the same
+// workspace lock. A stale reading returns current false and changes nothing.
+func (c *ControlPlane) readCurrentBrief(
+	ctx context.Context, principal Principal, changeID string, reading adoptionReading, owner bool,
+) (*genhighbay.ArchitectBrief, bool, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
-	result, err := c.readBriefForRole(ctx, principal, p.ChangeID, adoption)
-	if err != nil {
-		return nil, err
+	result, current, err := c.readBriefForRole(ctx, principal, changeID, reading, owner)
+	if err != nil || !current {
+		return nil, current, err
 	}
 	if principal.Kind == CallerGuide {
 		result.RepositoryDocuments, err = c.briefRepositoryDocuments(ctx, c.activeWorkspaceDir, result.RepositoryScope)
 	}
-	return result, err
+	return result, true, err
 }
 
 // readBriefForRole checks ownership and records delivery before the read-only
 // repository lookup. The workspace lock keeps its directory stable throughout.
+// owner reports that reading belongs to the owner's Architect, whose step and
+// follow-up are derived from it once it is current.
 func (c *ControlPlane) readBriefForRole(
-	ctx context.Context, principal Principal, changeID string, adoption *genhighbay.WorkspaceAdoption,
-) (*genhighbay.ArchitectBrief, error) {
+	ctx context.Context, principal Principal, changeID string, reading adoptionReading, owner bool,
+) (*genhighbay.ArchitectBrief, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if owner && !c.current(reading) {
+		return nil, false, nil
+	}
 	brief, found, err := c.cards.loadBrief(changeID)
 	if err != nil {
-		return nil, err
+		return nil, true, err
 	}
 	if !found || brief.Owner != principal.ID {
-		return nil, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
+		return nil, true, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
 	}
 	if briefNeedsMigration(brief) {
-		return nil, migrationHoldsFeature()
+		return nil, true, migrationHoldsFeature()
 	}
 	if brief.Delivery != nil && brief.Delivery.Migration != nil {
 		if err := c.requireMigrationCheckout(ctx, *brief.Delivery.Migration, brief.Delivery.Commit); err != nil {
-			return nil, err
+			return nil, true, err
 		}
 	}
+	adoption := reading.adoption
 	var outcomes *genhighbay.BriefOutcomes
 	var scope *genhighbay.RepositoryScope
 	if brief.Delivery != nil {
 		scope = brief.Delivery.briefRepositoryScope.result()
 	}
+	nextAction := briefSetupAction(adoption, scope)
 	if principal.Kind == CallerGuide {
 		outcomes = brief.Outcomes
-		if brief.ArchitectReadAt == nil && requireBriefAdoption(brief, adoption) == nil {
+		nextAction = brief.architectNextAction(adoption)
+		changed := brief.confirmFirstNotice()
+		if brief.noteArchitectStep(nextAction) {
+			changed = true
+		}
+		// The first read whose step belongs to the Architect, or to Highbay's
+		// running checks, is the read the owner sees as the Architect working
+		// on the request. A read while the owner must act still settles the
+		// first notice above.
+		if brief.ArchitectReadAt == nil &&
+			(requireBriefAdoption(brief, adoption) == nil || briefChecksInProgress(adoption, brief.Delivery) != nil) {
 			readAt := time.Now().UTC()
 			brief.ArchitectReadAt = &readAt
+			changed = true
+		}
+		if changed {
 			if err := c.cards.replaceBriefManifest(brief); err != nil {
-				return nil, err
+				return nil, true, err
 			}
 		}
 	}
@@ -214,15 +253,27 @@ func (c *ControlPlane) readBriefForRole(
 	}
 	return &genhighbay.ArchitectBrief{
 		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files, Outcomes: outcomes,
-		Adoption: adoption, NextAction: briefSetupAction(adoption, scope), RepositoryScope: scope,
-	}, nil
+		Adoption: adoption, NextAction: nextAction, RepositoryScope: scope,
+	}, true, nil
 }
 
 // RecordBriefOutcomes lets the Architect publish a correctable plan for the brief.
-// A revision mismatch or an existing proposal refuses a change to the saved plan.
+// A stale revision, existing proposal, or correction that protects the saved
+// direction refuses a replacement. The result names the next step.
 func (c *ControlPlane) RecordBriefOutcomes(
 	ctx context.Context, p *genhighbay.RecordBriefOutcomesPayload,
-) (*genhighbay.BriefOutcomes, error) {
+) (*genhighbay.BriefDirectionStatus, error) {
+	return c.updateBriefDirection(ctx, p.ChangeID, func(brief *briefRecord) (bool, error) {
+		return c.recordBriefDirection(brief, p)
+	})
+}
+
+// RecordBriefSourceReads adds private observations to the Architect's saved
+// direction before its first proposal. The proposal and this write share the
+// card lock. An exact replay before the proposal adds nothing.
+func (c *ControlPlane) RecordBriefSourceReads(
+	ctx context.Context, p *genhighbay.RecordBriefSourceReadsPayload,
+) (*genhighbay.RecordBriefSourceReadsResult, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok || principal.Kind != CallerGuide {
 		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
@@ -236,41 +287,102 @@ func (c *ControlPlane) RecordBriefOutcomes(
 	if !found || brief.Owner != principal.ID {
 		return nil, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
 	}
-	if briefNeedsMigration(brief) {
-		return nil, migrationHoldsFeature()
+	if brief.Outcomes == nil {
+		return nil, genhighbay.MakeConflict(errors.New("include the first source reads in record_brief_outcomes"))
 	}
-	var revision int64
-	if saved := brief.Outcomes; saved != nil {
-		if saved.Direction.SystemScope == p.Direction.SystemScope &&
-			slices.Equal(saved.Direction.Outcomes, p.Direction.Outcomes) &&
-			slices.EqualFunc(saved.Direction.SourceReads, p.Direction.SourceReads, func(a, b *genhighbay.BriefSourceRead) bool {
-				return reflect.DeepEqual(a, b)
-			}) {
-			return saved, nil
-		}
-		revision = saved.Revision
-	}
-	if p.PreviousRevision != revision {
-		return nil, genhighbay.MakeConflict(errors.New("the brief has newer outcomes; reopen it with get_brief"))
-	}
-	_, hasProposal, err := c.cards.load(p.ChangeID)
+	_, proposed, err := c.cards.loadWorkflow(brief.ChangeID)
 	if err != nil {
 		return nil, err
 	}
-	if hasProposal {
-		return nil, genhighbay.MakeConflict(errors.New("the brief already has a proposal; use revise_change"))
+	if proposed {
+		return nil, genhighbay.MakeConflict(errors.New("report private source reads before saving the first proposal"))
 	}
-	brief.Outcomes = &genhighbay.BriefOutcomes{Revision: revision + 1, Direction: p.Direction}
-	if err := c.cards.replaceBriefManifest(brief); err != nil {
-		return nil, err
+	direction := brief.Outcomes.Direction
+	reads := includeBriefSourceReads(direction.SourceReads, p.SourceReads)
+	added := len(reads) - len(direction.SourceReads)
+	if added > 0 {
+		direction.SourceReads = reads
+		if err := c.cards.replaceBriefManifest(brief); err != nil {
+			return nil, err
+		}
 	}
-	return brief.Outcomes, nil
+	return &genhighbay.RecordBriefSourceReadsResult{Added: added}, nil
 }
 
-// acceptBrowserBrief validates a replay against the immutable request under the store lock.
+// updateBriefDirection reads adoption and publishes the Architect's direction
+// or correction with the next-step obligation from that same revision.
+// Rechecking adoption under the card lock ensures a check wait gets its notice.
+func (c *ControlPlane) updateBriefDirection(
+	ctx context.Context, changeID string, apply func(*briefRecord) (bool, error),
+) (*genhighbay.BriefDirectionStatus, error) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok || principal.Kind != CallerGuide {
+		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
+	}
+	owner := principal.ID == c.team.Owner
+	for {
+		var reading adoptionReading
+		if owner {
+			var err error
+			if reading, err = c.readAdoption(ctx, false); err != nil {
+				return nil, err
+			}
+		}
+		result, current, err := c.saveBriefDirection(principal, changeID, reading, owner, apply)
+		if err != nil || current {
+			return result, err
+		}
+	}
+}
+
+// saveBriefDirection saves the direction, any correction result and the
+// follow-up together from a reading that is still current; see current.
+func (c *ControlPlane) saveBriefDirection(
+	principal Principal, changeID string, reading adoptionReading, owner bool,
+	apply func(*briefRecord) (bool, error),
+) (*genhighbay.BriefDirectionStatus, bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if owner && !c.current(reading) {
+		return nil, false, nil
+	}
+	brief, found, err := c.cards.loadBrief(changeID)
+	if err != nil {
+		return nil, true, err
+	}
+	if !found || brief.Owner != principal.ID {
+		return nil, true, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
+	}
+	if briefNeedsMigration(brief) {
+		return nil, true, migrationHoldsFeature()
+	}
+	changed, err := apply(&brief)
+	if err != nil {
+		return nil, true, err
+	}
+	result := brief.directionStatus(reading.adoption)
+	// A report is the Architect holding the request, even without a read.
+	if brief.confirmFirstNotice() {
+		changed = true
+	}
+	if brief.noteArchitectStep(result.NextAction) {
+		changed = true
+	}
+	if changed {
+		if err := c.cards.replaceBriefManifest(brief); err != nil {
+			return nil, true, err
+		}
+	}
+	return result, true, nil
+}
+
+// acceptBrowserBrief validates a replay against the immutable request under the
+// store lock. A repository request passes admit, which refuses it before
+// anything is saved, and claim, which starts its first check after the save in
+// the same lock hold and cannot fail the saved request.
 func (c *ControlPlane) acceptBrowserBrief(
 	ctx context.Context, owner, changeID, key string, p *genhighbay.SubmitBriefPayload,
-	delivery *briefDelivery, admit func() error,
+	delivery *briefDelivery, admit func() error, claim func(),
 ) (briefRecord, bool, error) {
 	attachments := briefAttachmentInfo(p.Attachments)
 	choices := make(map[string]*genhighbay.RoleAgentModel, 2)
@@ -288,9 +400,8 @@ func (c *ControlPlane) acceptBrowserBrief(
 		return briefRecord{}, false, err
 	}
 	if found {
-		if brief.Owner != owner || brief.SubmissionKey != key || brief.Brief != p.Brief ||
-			!slices.Equal(brief.Attachments, attachments) || !sameSubmissionScope(brief, delivery) {
-			return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this submission key already saved different input"))
+		if err := matchBrowserSubmission(brief, owner, key, p.Brief, attachments, delivery); err != nil {
+			return briefRecord{}, false, err
 		}
 		return brief, false, nil
 	}
@@ -317,7 +428,23 @@ func (c *ControlPlane) acceptBrowserBrief(
 	if err := c.acceptDesignCheckRetry(delivery); err != nil {
 		return briefRecord{}, false, err
 	}
+	if claim != nil {
+		claim()
+	}
 	return brief, true, nil
+}
+
+// matchBrowserSubmission accepts a repeated submission of the saved request
+// and refuses one whose key already saved a different owner, words, files or
+// repository scope.
+func matchBrowserSubmission(
+	brief briefRecord, owner, key, words string, attachments []briefAttachment, delivery *briefDelivery,
+) error {
+	if brief.Owner != owner || brief.SubmissionKey != key || brief.Brief != words ||
+		!slices.Equal(brief.Attachments, attachments) || !sameSubmissionScope(brief, delivery) {
+		return genhighbay.MakeConflict(errors.New("this submission key already saved different input"))
+	}
+	return nil
 }
 
 // readOwnedBrief admits reads only for the authenticated project owner.
@@ -347,7 +474,7 @@ func (c *ControlPlane) lookupOwnedBrief(owner, changeID string) (briefRecord, bo
 // checkProposalBrief verifies the scope the Architect read before publishing
 // the proposal. The caller holds the card lock through the proposal write.
 func (c *ControlPlane) checkProposalBrief(
-	before briefRecord, madeFrom *madeFromSnapshot, authored map[string]string,
+	before briefRecord, madeFrom *madeFromSnapshot, authored map[string]string, outcomesRevision *int64,
 ) error {
 	current, found, err := c.cards.loadBrief(before.ChangeID)
 	if err != nil {
@@ -355,6 +482,9 @@ func (c *ControlPlane) checkProposalBrief(
 	}
 	if !found {
 		return genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
+	}
+	if err := current.checkProposalOutcomes(outcomesRevision); err != nil {
+		return err
 	}
 	if (before.Delivery == nil) != (current.Delivery == nil) || before.Delivery != nil &&
 		!reflect.DeepEqual(before.Delivery.briefRepositoryScope, current.Delivery.briefRepositoryScope) {
@@ -419,9 +549,13 @@ func (c *ControlPlane) wakeArchitect(ctx context.Context, brief briefRecord) err
 	if brief.Delivery != nil && brief.Delivery.Migration != nil {
 		return c.deliverMigratedFeature(ctx, brief, true)
 	}
-	adoption, err := c.readWorkspaceAdoption(ctx)
+	adoption, err := c.readWorkspaceAdoption(ctx, false)
 	if err != nil {
 		return err
+	}
+	// A retry offered while checks still run sends the notice before drafting is allowed.
+	if brief.Delivery != nil && c.briefNextAction(brief, adoption, nil) == "retry" {
+		return c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, adoption, true)
 	}
 	if err := requireBriefAdoption(brief, adoption); err != nil {
 		if brief.Delivery != nil && (brief.Delivery.State == "sent" || brief.Delivery.State == "sending") {
@@ -430,22 +564,22 @@ func (c *ControlPlane) wakeArchitect(ctx context.Context, brief briefRecord) err
 		return err
 	}
 	if brief.Delivery != nil {
-		if c.briefNextAction(brief.Delivery.result(), brief.ArchitectReadAt != nil, adoption, nil) != "retry" {
-			return nil
-		}
-		return c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, adoption, true)
+		return nil
 	}
-	return c.notifyArchitect(ctx, brief.ChangeID, adoption)
+	return c.notifyArchitect(ctx, ArchitectTask{Kind: ArchitectBrief, ChangeID: brief.ChangeID}, adoption)
 }
 
-// notifyArchitect passes the saved brief ID to the team after the caller authorizes its delivery.
+// notifyArchitect passes the saved brief task to the team after the caller
+// authorizes its delivery. The task's kind tells a first notice from the
+// follow-up that the request's checks passed.
 func (c *ControlPlane) notifyArchitect(
-	ctx context.Context, changeID string, adoption *genhighbay.WorkspaceAdoption,
+	ctx context.Context, task ArchitectTask, adoption *genhighbay.WorkspaceAdoption,
 ) error {
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.wake_architect",
-		trace.WithAttributes(attribute.String("highbay.change_id", changeID)))
+		trace.WithAttributes(attribute.String("highbay.change_id", task.ChangeID),
+			attribute.String("highbay.architect_task", string(task.Kind))))
 	defer span.End()
-	if err := c.team.Service.WakeArchitect(ctx, changeID, adoption); err != nil {
+	if err := c.team.Service.WakeArchitect(ctx, task, adoption); err != nil {
 		var refusal *TeamPolicyRefusal
 		if errors.As(err, &refusal) {
 			err = genhighbay.MakeUnprocessable(errors.New(refusal.Step("then send the brief to the Architect again.")))
@@ -457,9 +591,22 @@ func (c *ControlPlane) notifyArchitect(
 	return nil
 }
 
-// submittedBriefResponse keeps the accepted request readable even if current
-// workspace readiness cannot be observed. A proposal closes the brief's actions.
+// submittedBriefResponse answers with the action the workspace allows now,
+// reading the checkout for it: a replayed submission, a saved request's
+// start, or a later read of the request can come long after it was accepted.
 func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRecord) *genhighbay.SubmittedBrief {
+	return c.briefResponse(ctx, brief, func() (*genhighbay.WorkspaceAdoption, error) {
+		return c.readWorkspaceAdoption(ctx, false)
+	})
+}
+
+// briefResponse keeps the accepted request readable even if workspace
+// readiness cannot be observed. readiness yields the readiness its action
+// reflects, and runs only when that action depends on it. A proposal closes
+// the brief's actions.
+func (c *ControlPlane) briefResponse(
+	ctx context.Context, brief briefRecord, readiness func() (*genhighbay.WorkspaceAdoption, error),
+) *genhighbay.SubmittedBrief {
 	action := genhighbay.BriefAction("none")
 	c.mu.RLock()
 	_, proposed, err := c.cards.load(brief.ChangeID)
@@ -473,10 +620,10 @@ func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRe
 			migration, err = c.readRepositoryMigrationProgress(ctx, brief)
 		}
 		if err == nil && (migration == nil || migration.State == "waiting_for_baseline") {
-			adoption, err = c.readWorkspaceAdoption(ctx)
+			adoption, err = readiness()
 		}
 		if err == nil {
-			action = c.briefNextAction(brief.Delivery.result(), brief.ArchitectReadAt != nil, adoption, migration)
+			action = c.briefNextAction(brief, adoption, migration)
 		}
 	}
 	if err != nil {

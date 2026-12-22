@@ -58,7 +58,7 @@ an operation, who may call it, what it returns and how it refuses.
 | **Go 1.27.3 or later** | `highbay` is a Go program, and the project's checks use Go. Highbay runs Goa with each module's own versions, so no `goa` binary is needed. | [go.dev/dl](https://go.dev/dl/) |
 | **Highbay** | The `highbay` command. | [Install](../README.md#install) lists Homebrew, npm, shell, and Go installation. |
 | **Herdr Core 0.1.22 or later** (`hc`) | Runs the agents' interactive terminals. | `highbay up` verifies and installs it if needed. |
-| **Chorus 1.11.3 or later** | Carries project messages and keeps agent handles through terminal replacements. An agent receives waiting messages when it calls Chorus `read`, `send` or `join`. A running `chorus watch` exits with a one-line notice as soon as a message addressed to it arrives; whether that starts the agent's next turn depends on its coding client. If a read fails partway, remaining messages stay available. | Installed by Homebrew or npm with Highbay. `highbay up` installs it if needed. |
+| **Chorus 1.17.0 or later** | Carries project messages and keeps agent handles through terminal replacements. An agent receives waiting messages when it calls Chorus `read`, `send` or `join`. A running `chorus watch` exits with a one-line notice as soon as a message addressed to it arrives; whether that starts the agent's next turn depends on its coding client. If a read fails partway, remaining messages stay available. | Installed by Homebrew or npm with Highbay. `highbay up` installs it if needed. |
 | **A coding agent** | The Architect helps you design a change. One installed agent family can fill every role; when another family is installed, Highbay prefers it for the Skeptic (other than the Architect's) and for the Tester (other than the Builder's). | Run `highbay up` to register Highbay with installed clients. |
 | **Git 2.45 or newer**, with a name and address | Startup requires support for `--no-lazy-fetch`, so Highbay's Git reads do not download missing objects. Every build needs the project in a Git repository with a first commit and a Git name and address, with or without stored verification settings, and so does verification, which needs the build. Without stored verification settings, live targets need the repository too. Highbay records accepted tests, and any uncommitted files a working copy holds when it joins a new build, as commits under your Git identity. | Install Git 2.45 or newer on `PATH`; `git config --global user.name …` and `user.email …` configure its identity. |
 | **Docker** (Docker Desktop, or another local engine on a `unix://` socket) | Only declared verification service dependencies backed by an approved image run in Docker. Baseline, Builder, repair and dependency checks run natively with your Go toolchain and need no Docker. | [docker.com](https://www.docker.com/) |
@@ -121,12 +121,12 @@ downloads verify the publisher's release checksums (and macOS Developer ID
 signature for Herdr Core) before replacing an executable.
 
 The command then runs [`highbay setup -global`](#highbay-setup--global) and starts
-the companion services. Highbay can connect to a running Chorus v1.11.3 or
-later. Starting or upgrading the daemon requires an installed Chorus v1.14.1
-or later. An explicit `highbay up` can upgrade an older daemon and reuse its
-saved settings. Chorus checks the running version again before making changes
-and preserves a daemon on an equal or newer version. Watches reconnect after
-an upgrade.
+the companion services. Both the installed Chorus command and the running
+daemon must be v1.17.0 or later. If Project channel is offline because an older
+daemon is still running, run `highbay up` to upgrade it with its saved settings,
+even if you already installed a current Chorus command. Chorus checks the
+running version again before making changes and preserves a daemon on an equal
+or newer version. Watches reconnect after an upgrade.
 Run `highbay` in a project folder to open the workspace.
 If you added a coding agent, rerun `highbay up` and reload the client.
 
@@ -143,7 +143,7 @@ later on `PATH` (see [Prerequisites](#prerequisites)).
 
 | Setting | Effect |
 | --- | --- |
-| `HIGHBAY_NO_DEPS=1` | Skip dependency setup and installation. To start or upgrade the Chorus daemon, install Chorus v1.14.1 or later before running `highbay up`. |
+| `HIGHBAY_NO_DEPS=1` | Skip dependency setup and installation. Install the Chorus version listed under [Prerequisites](#prerequisites) before running `highbay up`. |
 | `HIGHBAY_NO_SETUP=1` | Skip global coding agent registration. |
 | `HIGHBAY_NO_START=1` | Finish after checking and installing dependencies, before global registration or service startup. |
 | `HIGHBAY_VERSION` | Select the shell installer's stable release tag. The installer defaults to the latest release. |
@@ -1268,10 +1268,14 @@ all act for that owner.
 | [`check_legacy_cleanup`](#check_legacy_cleanup) |  |  | | | | | MCP tool and HTTP (`legacy_cleanup` worker) |
 | [`recover_brief_submission`](#recover_brief_submission) | ✓ |  | | | | | HTTP |
 | [`read_submitted_brief`](#read_submitted_brief) | ✓ |  | | | | | HTTP |
+| [`submit_brief_correction`](#submit_brief_correction) | ✓ |  | | | | | HTTP |
+| [`withdraw_brief_correction`](#withdraw_brief_correction) | ✓ |  | | | | | HTTP |
 | [`send_brief_to_architect`](#send_brief_to_architect) | ✓ |  | | | | | HTTP |
 | [`begin_change`](#begin_change) |  | ✓ | | | | | MCP tool and HTTP |
 | [`get_brief`](#get_brief) |  | ✓ | ✓ | | | | MCP tool and HTTP |
 | [`record_brief_outcomes`](#record_brief_outcomes) |  | ✓ | | | | | MCP tool and HTTP |
+| [`address_brief_correction`](#address_brief_correction) |  | ✓ | | | | | MCP tool and HTTP |
+| [`record_brief_source_reads`](#record_brief_source_reads) |  | ✓ | | | | | MCP tool and HTTP |
 | [`propose_change`](#propose_change) | | ✓ | | | | | MCP tool and HTTP |
 | [`revise_change`](#revise_change) | | ✓ | | | | | MCP tool and HTTP |
 | [`confirm_intent`](#confirm_intent) | ✓ | | | | | | MCP tool and HTTP |
@@ -1334,6 +1338,7 @@ all act for that owner.
 | [`attach_role_terminal`](#terminal-stream) | ✓ | | | | | | WebSocket |
 | [`start_team_agents`](#start_team_agents) | ✓ | | | | | | HTTP |
 | [`list_team_agent_options`](#list_team_agent_options) | ✓ | | | | | | HTTP |
+| [`list_team_installed_agents`](#list_team_installed_agents) | ✓ | | | | | | HTTP |
 | [`dismiss_team_notice`](#dismiss_team_notice) | ✓ | | | | | | HTTP |
 | [`report_progress`](#report_progress) | | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP (plus `test_repair` and `legacy_cleanup` workers) |
 | [`ask_person`](#ask_person) | | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP (plus `test_repair` and `legacy_cleanup` workers) |
@@ -1485,8 +1490,11 @@ committed `commit` returned by [`get_workspace`](#get_workspace). Starts or
 rejoins a server-owned baseline check (`GOWORK=off go test ./...`) on an
 immutable snapshot of the selected Go module at that commit and returns
 `BaselineCheck` (`op_id`, `commit`, `module_path`, `state`, and optional
-`message`). Before running Go tests, if the snapshot contains a regular
-committed `gen/highbay_imports.json`, Highbay scans service sources against that
+`message`). A completed failure reports `tests_failed`. An interrupted run
+or a check that couldn't produce a complete result remains available for a
+retry on the same commit. The check details retain the original diagnostic
+and link to any saved output. Before running Go tests, if the snapshot contains
+a regular committed `gen/highbay_imports.json`, Highbay scans service sources against that
 inventory (applying [shared constants](#shared-constants) eligibility), saves
 any service-source findings with the check, and writes every finding
 (`Service import "<file>": <message>`) at the start of the captured output ahead
@@ -1551,6 +1559,9 @@ summaries. Discover and the repair worker both read it with `read_check_output`.
 `capture` reports whether the named evidence is complete, partial, or
 unavailable. A package may fail to build without any named test failures.
 An older check can still have readable output even when it saved no names.
+Pass `log_details=true` to receive `log_status` (`available`, `absent`, or
+`unreadable`). Highbay checks the saved files without reading the log text.
+The named failures and their source remain available if the log is unreadable.
 Use its original check ID to read the whole available log. Reading the
 evidence never starts another check. An unknown check returns `not_found`,
 a caller outside the project owner session gets `forbidden`, and an invalid
@@ -2028,8 +2039,28 @@ accepted brief for that owner.
 `GET /changes/briefs/{change_id}`, the browser user. Returns the saved brief,
 the Architect's first read time, any outcomes and private source notes it
 recorded, any `delivery` scope/state, and the server-computed `action` (`start`,
-`retry`, or `none`). This read does not mark the brief as opened. Returns
-`not_found` if the caller has no such brief.
+`retry`, or `none`). With `correction_details=true`, the response includes
+the saved corrections and their current dispositions. This read does not
+mark the brief as opened. Returns `not_found` if the caller has no such brief.
+
+#### `submit_brief_correction`
+
+`POST /changes/briefs/{change_id}/corrections`, the browser user. Send the
+`outcomes_revision` you reviewed, the `subject` (scope or one-based outcome
+number), the requested `text`, and a stable `idempotency_key`. Include
+`replaces` to close an earlier open correction and submit new words in the
+same save. Highbay returns the saved correction and its disposition. A retry
+of identical input returns that correction. A stale revision, an existing
+proposal, or reuse of the key with different input returns `conflict`.
+
+#### `withdraw_brief_correction`
+
+`DELETE /changes/briefs/{change_id}/corrections/{correction_id}`, the browser
+user. Send the displayed `outcomes_revision` as a query parameter. Highbay
+closes an open correction and returns its withdrawn disposition. The saved
+direction stays intact. A retry of a successful withdrawal returns the same
+disposition. If the request has already been applied, reopen the brief to
+submit a new correction or request a change on the proposal.
 
 #### `send_brief_to_architect`
 
@@ -2059,9 +2090,11 @@ Architect and Skeptic can read the person's original words and local attachment
 paths. During first-use repository setup, the Architect also receives `adoption`,
 `next_action` (who acts next for this request's setup and the exact step,
 including both commits when the saved commit is stale), and the request's
-`repository_scope`. The browser records delivery when the
-Architect first opens the brief once repository setup permits design work for
-that request. The Architect also receives any saved outcome report and a window
+`repository_scope`. When Highbay is running the checks for an explicitly
+started feature, the Architect can receive `record_outcomes` before drafting
+is available. `address_correction` names the saved correction to address.
+The browser records when the Architect first opens the brief at its current
+scope. The Architect also receives any saved outcome report and a window
 of `repository_documents` from the saved repository scope or the current
 commit. The window gives the first 40 Markdown paths within 4 KiB and reports
 how many remain, including counts by folder. The Skeptic
@@ -2071,17 +2104,52 @@ state. A missing or unowned brief returns `not_found`.
 #### `record_brief_outcomes`
 
 `PUT /changes/briefs/{change_id}/outcomes` or MCP tool `record_brief_outcomes`,
-the Architect. Save what the design should cover while the first proposal is
-being drafted. Send the full scope and outcomes and the last saved report's
-`previous_revision`. Use zero for the first report. An identical retry returns
-the current report. Changing a report with an older revision or after the first
-proposal returns `conflict`. The person's brief and files remain available.
-The project's private report can include source reads. The evaluated design
+the Architect. Save what the first proposal should cover. Send the full scope
+and outcomes and the `previous_revision` from `get_brief`. Use zero for the
+first report. The revision covers the direction and its corrections. When
+`next_action` assigns a correction, use
+[`address_brief_correction`](#address_brief_correction). Highbay keeps saved
+private source reads and adds newly consulted sources from the report. The
+result names the next step, including when Highbay is still running checks.
+A stale report, a competing report after a correction, or a direction change
+after the first proposal returns `conflict`. The person's brief and files remain available.
+To report newly consulted private sources on their own, use
+[`record_brief_source_reads`](#record_brief_source_reads). The evaluated design
 document carries the facts the proposal relies on. Use repository-relative
 paths or shared URLs in design-document links. `refresh_story` refuses links to
 local files. `propose_change` and `revise_change` refuse design documents that
 include a machine-local path recorded with the brief and identify the document
 to edit.
+
+#### `address_brief_correction`
+
+`PUT /changes/briefs/{change_id}/correction-response` or MCP tool
+`address_brief_correction`, the Architect. When `next_action` assigns a
+correction, send the direction's current revision as `previous_revision`.
+Read it from `outcomes.revision` in `get_brief` or `revision` in the most
+recent direction write. Send one response. Reword the selected item, remove a
+selected outcome when another remains, identify the existing wording that
+covers the request, or ask for clarification. Highbay saves the response with
+the current direction and any `additional_source_reads`, then returns the saved
+revision and next step. The privately recorded sources remain available to
+the proposal checks. A stale answer, a correction that no longer needs a
+response, or a saved proposal returns `conflict`.
+A missing or unowned brief returns `not_found`. An unchanged rewording, an
+attempt to remove the scope or the only outcome, a reference to absent
+wording, or an unfinished migration returns `unprocessable`.
+
+#### `record_brief_source_reads`
+
+`POST /changes/briefs/{change_id}/source-reads` or MCP tool
+`record_brief_source_reads`, the Architect. After the first direction report
+and before saving the first proposal, send a nonempty `source_reads` list with
+the sources just consulted and the facts they establish. Highbay adds each
+distinct observation once and returns the number `added`. A replay during
+that interval returns zero. The saved wording, direction revision and next
+action stay the same, including while a correction or clarification is open.
+The first proposal checks the saved private locators before it can be written.
+A missing or unowned brief returns `not_found`. A brief that has no saved
+direction or already has a first proposal returns `conflict`.
 
 #### `list_changes`
 
@@ -2159,6 +2227,16 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `has_current_design`, `waiting`, and `unreadable`, plus optional `open_build`,
 `target_branch`, `target_branch_commit`, `initializing_phase`, `adoption`,
 `test_repair`, `migration`, and `current_design_source`.
+
+Pass `baseline_details=true` to receive the cause of an incomplete baseline
+when Highbay recorded it. `time_limit` means an `interrupted` check reached
+its own configured deadline. `dependency_preparation` and
+`service_imports_unreadable` identify a `setup_failed` check for which Highbay
+recorded that specific cause. Earlier results can have no recorded
+cause. Requests that omit the parameter or pass `false` receive the original
+response shape so a page open across an update can keep reading the project.
+Highbay can remove this compatibility choice once it requires those earlier
+pages to reload before they can read an updated workspace.
 
 The running server returns `workspace_replaced` (`422`) when it confirms
 the project folder was replaced. Discover shows how the owner can reopen the
@@ -2395,7 +2473,7 @@ when the release binaries cannot be read.
 #### `propose_change`
 
 `POST /changes/propose`. **Input:** `change_id`, `story_refresh_op_id?`,
-`analysis`. **Output:** `ChangeCard`.
+`outcomes_revision?`, `analysis`. **Output:** `ChangeCard`.
 
 Saves the Architect's analysis of a request as a Change Card waiting for the
 user, populating `ChangeCard.prompt` from the saved brief's words. Use a saved
@@ -2422,6 +2500,13 @@ design, Stories, architecture, `go.mod` and made-from record—without rereading
 the working draft. A project folder with a `go.mod` requires
 `story_refresh_op_id` for a new card. With neither a `go.mod` nor
 `story_refresh_op_id`, the card records no design.
+
+Send the `outcomes_revision` used for the analysis, or zero if the brief has
+no saved direction. Earlier callers can omit it until the brief has accepted
+a correction. Highbay refuses a superseded revision or an open correction,
+including one that needs clarification. Reopen `get_brief` to read the
+current direction. If addressing the correction changes the design, edit
+the draft and refresh the Story before submitting the proposal.
 
 When the evaluated design is a system's, Highbay compares it with the design
 at the project commit the draft started from. If that design cannot be
@@ -3502,7 +3587,8 @@ or a separate copy when the original tests need a separate run.
    slice's targets and those changed replacement packages.
 5. It records the verdict on the slice. The Builder may change project-owned
    files under the assigned implementation directory and in the command
-   package if the assignment includes `writable_command_dir`. Highbay's
+   package if the assignment includes `writable_command_dir` (at the module
+   root, only the files Go builds into that package). Highbay's
    generated files and Go module files are read-only.
    The message names paths outside the Builder's scope. A failed check
    sets the slice to `needs_changes` and adds its latest
@@ -4814,7 +4900,11 @@ For a Studio slice, `service_key` names the service whose
 implementation the Builder can edit. `implementation_dir` names it relative
 to the working copy. When this service has an existing project-owned command,
 `writable_command_dir` names the package whose project-owned files the
-Builder can edit. `highbay_generated_files` lists the read-only files
+Builder can edit. When it is `.`, the command sits at the module root beside
+repository files, so only the files Go builds into that package are editable:
+Go sources and tests for any platform, cgo and assembly sources, and `.syso`
+objects. `README.md`, `AGENTS.md`, a `Dockerfile` and other root files stay
+read-only. `highbay_generated_files` lists the read-only files
 Highbay generates in these assigned directories, sorted by path relative to
 `working_folder` and read from `base_commit`. For example, a generated
 client appears in the list. A project-owned `dependencies_gen.go` stays
@@ -5234,6 +5324,17 @@ Architect. An attempt to replace a running Architect or use an invalid client
 option returns `422`. A failed launch can leave saved registration and
 choices for the next request.
 
+### `list_team_installed_agents`
+
+`GET /team/installed-agents` gives the project owner the choices needed to
+start design or a build. Highbay looks up supported executables on PATH.
+Each entry in `agents` gives its `client`, `program`, and `title`.
+`suggested_choices` gives saved choices or installed defaults by role.
+`build_roles` gives the role choices for a new build under the current
+verification settings. A caller who needs model suggestions, supported
+switches, or sign-in status can use [`list_team_agent_options`](#list_team_agent_options).
+Highbay checks the selected executable and required switches at launch.
+
 ### `list_team_agent_options`
 
 `GET /team/agent-options` reports installed executables and supported launch
@@ -5535,16 +5636,23 @@ an existing Go or Goa repository; saved requests needing a service scope or a
 newer commit use [`start_saved_repository_brief`](#start_saved_repository_brief).
 **Check service boundaries** and **Retry boundary check** use
 [`start_saved_repository_brief`](#start_saved_repository_brief) with the tested
-commit. **Check baseline tests** uses [`run_baseline_check`](#run_baseline_check).
-**Rerun baseline tests** uses [`rerun_baseline_check`](#rerun_baseline_check).
+commit. **Test this commit** uses [`run_baseline_check`](#run_baseline_check).
+**Rerun tests** uses [`rerun_baseline_check`](#rerun_baseline_check).
 **View test results** on a failed baseline and **View starting test results**
 in its repair use [`get_baseline_test_failures`](#get_baseline_test_failures) to
 list reported tests by package. A test opens the log at its saved position.
 **Full check log** reads all retained output via [`read_check_output`](#read_check_output).
-When a check has no named failures, the log opens directly.
+When a completed failure has no named tests, the log opens directly.
+For an incomplete baseline, Work shows a known cause or the first line of the
+diagnostic. **View check details** shows the failures Go reported before the
+check ended and can open the original diagnostic. **View saved log** appears
+when Highbay has readable output. This partial evidence leaves the check incomplete,
+so retry the check for a verdict before starting a repair or using that baseline
+for new work.
 **View source** uses
 [`get_baseline_test_source`](#get_baseline_test_source) to open the reported
-line and test declaration from the checked commit. **Have Highbay fix tests**
+line and test declaration from the checked commit when the saved run can
+identify them. **Have Highbay fix tests**
 starts an isolated repair via [`start_test_repair`](#start_test_repair), **View
 diff** reads commit-bound diff pages via
 [`get_test_repair_diff`](#get_test_repair_diff), whose file headings (or, in a

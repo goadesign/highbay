@@ -47,10 +47,11 @@ func TestWorkspaceReportsOutsideServiceDesignPackages(t *testing.T) {
 		server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	client := &genhighbay.Client{GetWorkspaceEndpoint: transport.GetWorkspace()}
 	ctx := WithPrincipal(t.Context(), owner)
-	plain, err := client.GetWorkspace(ctx)
+	plain, err := client.GetWorkspace(ctx, &genhighbay.GetWorkspacePayload{})
 	require.NoError(t, err)
 	require.NotNil(t, plain.Adoption)
 	assert.Nil(t, plain.Adoption.Repository.OutsideServiceDesignPackages)
+	assertBaselineDetailsOptIn(t, cp, client, ctx)
 
 	writeWorkspaceFiles(t, repo, map[string]string{
 		"legacy/pricing/design.go": "package pricing\nimport . \"goa.design/goa/v3/dsl\"\n" +
@@ -61,7 +62,7 @@ func TestWorkspaceReportsOutsideServiceDesignPackages(t *testing.T) {
 	adoptionTestGit(t, repo, "add", "design/design.go", "legacy/pricing/design.go")
 	adoptionTestGit(t, repo, "commit", "-m", "Existing Goa designs")
 
-	current, err := client.GetWorkspace(ctx)
+	current, err := client.GetWorkspace(ctx, &genhighbay.GetWorkspacePayload{})
 	require.NoError(t, err)
 	require.NotNil(t, current.Adoption)
 	observed := current.Adoption.Repository
@@ -70,6 +71,52 @@ func TestWorkspaceReportsOutsideServiceDesignPackages(t *testing.T) {
 	assert.Equal(t, &genhighbay.OutsideServiceDesignPackages{Count: 2, ExampleDir: "design"},
 		observed.OutsideServiceDesignPackages)
 	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), current.Adoption.NextAction)
+}
+
+// assertBaselineDetailsOptIn reads the same saved operation with and without
+// the browser capability. The ordinary read cannot change the saved result.
+func assertBaselineDetailsOptIn(
+	t *testing.T, cp *ControlPlane, client *genhighbay.Client, ctx context.Context,
+) {
+	t.Helper()
+	cp.workspaceMu.RLock()
+	_, target, err := cp.inspectAdoption(ctx)
+	cp.workspaceMu.RUnlock()
+	require.NoError(t, err)
+	reason := genhighbay.BaselineFailureReason("time_limit")
+	baseline := &genhighbay.BaselineCheck{
+		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module,
+		State: "interrupted", FailureReason: &reason, Message: new("original test diagnostic"),
+	}
+	cp.mu.Lock()
+	err = cp.cards.saveAdoption(savedAdoption{BaselineTarget: target, Baseline: baseline})
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	legacy, err := client.GetWorkspace(ctx, &genhighbay.GetWorkspacePayload{})
+	require.NoError(t, err)
+	require.NotNil(t, legacy.Adoption.Baseline)
+	assert.Nil(t, legacy.Adoption.Baseline.FailureReason)
+	current, err := client.GetWorkspace(ctx, &genhighbay.GetWorkspacePayload{BaselineDetails: new(true)})
+	require.NoError(t, err)
+	require.NotNil(t, current.Adoption.Baseline)
+	assert.Equal(t, baseline, current.Adoption.Baseline)
+	assert.Equal(t, legacy.Version, current.Version)
+	assert.Equal(t, "interrupted", legacy.Adoption.Baseline.State)
+	assert.Equal(t, baseline.Message, legacy.Adoption.Baseline.Message)
+}
+
+// TestLoadAdoptionRefusesAnImpossibleFailureReason keeps invalid saved
+// outcomes from reaching callers that consume the closed result.
+func TestLoadAdoptionRefusesAnImpossibleFailureReason(t *testing.T) {
+	store := &cardStore{dir: t.TempDir()}
+	opID := newOperationID()
+	require.NoError(t, store.saveAdoption(savedAdoption{
+		Baseline: &genhighbay.BaselineCheck{
+			OpID: opID, State: "passed", FailureReason: new(genhighbay.BaselineFailureReason("time_limit")),
+		},
+	}))
+	_, err := store.loadAdoption()
+	require.ErrorContains(t, err, "saved baseline operation "+opID+" has an invalid failure reason")
 }
 
 // TestAdoptionBaselineFollowsTheInspectedCommit exercises both Discover
@@ -125,7 +172,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 		SubmitBriefEndpoint:      transport.SubmitBrief(),
 		WaitForChangesEndpoint:   transport.WaitForChanges(),
 	}
-	start, err := client.GetWorkspace(user)
+	start, err := client.GetWorkspace(user, &genhighbay.GetWorkspacePayload{})
 	require.NoError(t, err)
 	require.NotNil(t, start.Adoption)
 	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), start.Adoption.NextAction)
@@ -171,7 +218,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.ErrorContains(t, err, "finish repository setup")
 	_, err = cp.RefreshStory(guide)
 	require.ErrorContains(t, err, "finish repository setup")
-	running, err := cp.GetWorkspace(user)
+	running, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.WorkspaceNextAction("wait_for_baseline"), running.Adoption.NextAction)
 	beforeWait := inspections.Load()
@@ -191,7 +238,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEqual(t, advanced.Version, changed.Version)
 	assert.Equal(t, beforeWait, inspections.Load(), "a changed baseline wakes the browser without parsing")
-	after, err := cp.GetWorkspace(user)
+	after, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.Equal(t, "passed", after.Adoption.Baseline.State)
 	assert.Equal(t, base, after.Adoption.Baseline.Commit)
@@ -222,7 +269,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 
 	require.NoError(t, cp.Close())
 	reopened := newControlPlane(t, opts)
-	resumed, err := reopened.GetWorkspace(user)
+	resumed, err := reopened.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	assert.Equal(t, after.Adoption, resumed.Adoption)
 	output, err := reopened.ReadCheckOutput(user, &genhighbay.ReadCheckOutputPayload{OpID: &started.OpID})
@@ -239,7 +286,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEqual(t, started.OpID, latest.OpID)
 	reopened.work.wait(checkWork)
-	blocked, err := reopened.GetWorkspace(user)
+	blocked, err := reopened.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	assert.Equal(t, "passed", blocked.Adoption.Baseline.State)
 	assert.Equal(t, genhighbay.WorkspaceNextAction("resolve_findings"), blocked.Adoption.NextAction)
@@ -250,7 +297,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	})
 	require.ErrorContains(t, reopened.SendBriefToArchitect(user, input), "finish repository setup")
 	require.NoError(t, os.Remove(draftInput))
-	review, err := reopened.GetWorkspace(user)
+	review, err := reopened.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), review.Adoption.NextAction)
 	require.NotNil(t, review.Adoption.ServiceImports)
@@ -409,7 +456,7 @@ func TestIntentAndDamagedCardsLeaveRepositorySetupAvailable(t *testing.T) {
 	adoptionTestGit(t, dir, "add", "go.mod", "main.go")
 	adoptionTestGit(t, dir, "commit", "-m", "Existing Go app")
 
-	view, err := cp.GetWorkspace(user)
+	view, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.NotNil(t, view.Adoption)
 	require.Len(t, view.Unreadable, 1)
@@ -442,7 +489,7 @@ func TestInitOnCommittedDocumentation(t *testing.T) {
 			cp := newControlPlane(t, opts)
 			require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("Dirty"), 0o600))
 			user := WithPrincipal(t.Context(), Principal{ID: opts.Team.Owner, Kind: CallerUser})
-			view, err := cp.GetWorkspace(user)
+			view, err := cp.GetWorkspace(user, nil)
 			require.NoError(t, err)
 			require.NotNil(t, view.Adoption)
 			assert.Equal(t, genhighbay.WorkspaceNextAction("resolve_findings"), view.Adoption.NextAction)
@@ -516,7 +563,7 @@ func TestInitOnUnbornRepository(t *testing.T) {
 			require.NoError(t, os.WriteFile(hook, []byte("#!/bin/sh\nexit 98\n"), 0o700))
 			cp := newControlPlane(t, opts)
 			user := WithPrincipal(t.Context(), Principal{ID: opts.Team.Owner, Kind: CallerUser})
-			view, err := cp.GetWorkspace(user)
+			view, err := cp.GetWorkspace(user, nil)
 			require.NoError(t, err)
 			require.NotNil(t, view.Adoption)
 			assert.Equal(t, genhighbay.WorkspaceNextAction("write_request"), view.Adoption.NextAction)
@@ -622,7 +669,7 @@ func TestUnbornRepositoryStagingBlocksInitialization(t *testing.T) {
 	cp := newControlPlane(t, opts)
 	cp.changesWait, cp.changesPoll = 400*time.Millisecond, 20*time.Millisecond
 	user := WithPrincipal(t.Context(), Principal{ID: opts.Team.Owner, Kind: CallerUser})
-	view, err := cp.GetWorkspace(user)
+	view, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.NotNil(t, view.Adoption)
 	assert.Equal(t, genhighbay.WorkspaceNextAction("resolve_findings"), view.Adoption.NextAction)
@@ -643,7 +690,7 @@ func TestUnbornRepositoryStagingBlocksInitialization(t *testing.T) {
 		changed, err := cp.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: version})
 		require.NoError(t, err)
 		assert.NotEqual(t, version, changed.Version)
-		ready, err := cp.GetWorkspace(user)
+		ready, err := cp.GetWorkspace(user, nil)
 		require.NoError(t, err)
 		assert.Equal(t, changed.Version, ready.Version)
 		assert.Equal(t, genhighbay.WorkspaceNextAction("write_request"), ready.Adoption.NextAction)
@@ -652,7 +699,7 @@ func TestUnbornRepositoryStagingBlocksInitialization(t *testing.T) {
 	// A working .gitmodules can hide the only staged entry from Git diffs.
 	writeTree(t, root, map[string]string{".gitmodules": "[submodule \"lib\"]\n path = lib\n ignore = all\n"})
 	adoptionTestGit(t, root, "update-index", "--add", "--cacheinfo", "160000,"+strings.Repeat("1", 40)+",lib")
-	view, err = cp.GetWorkspace(user)
+	view, err = cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.NotNil(t, view.Adoption)
 	assert.Equal(t, genhighbay.WorkspaceNextAction("resolve_findings"), view.Adoption.NextAction)

@@ -14,7 +14,8 @@ system should do and which verified result to merge.
 flowchart LR
     Request["You submit a request"] --> Saved["Highbay saves the request and files"]
     Saved --> Architect["The Architect opens the request"]
-    Architect --> Proposal["The Architect saves a proposal"]
+    Architect --> Outcomes["You can correct the scope and outcomes"]
+    Outcomes --> Proposal["The Architect saves a proposal"]
     Proposal --> Review["The Skeptic reviews the design"]
     Review --> Agreement["You agree to a version of the proposal"]
     Agreement --> Build["Builders and Tester work in parallel"]
@@ -50,6 +51,11 @@ it reports after opening it. **Project channel** shows the
 conversation with the agents. If the project channel or Architect is
 unavailable, the page offers **Send to Architect** on the same saved request. A
 reopened tab can recover a request whose save reply was lost.
+
+When the Architect records the scope and outcomes, select **Request a change**
+beside the item you want to change. Discover shows your saved correction and its
+result. The first proposal waits while a correction still needs a response. You
+can replace or withdraw an open correction from the same request.
 
 ### Existing Go and Goa repositories
 
@@ -90,9 +96,10 @@ observed repository class, module path, commit, and any readiness findings:
   the owning declaration so the agent can correct it
   on the same branch. Review the diff, design check, and test results before
   choosing **Approve and merge**.
-- **Check baseline tests** runs `GOWORK=off go test ./...` with your installed
+- **Test this commit** runs `GOWORK=off go test ./...` with your installed
   Go toolchain on a copy of the selected commit to find test failures before
   you change the repository. You can run this check before writing a request.
+  A passing result can also advance a request already waiting on the same check.
   If a required command is missing, Highbay reports which command to install.
   [Commands required by Go tests](REFERENCE.md#test-commands)
 - **Start designing** saves your request, files, and selected commit first.
@@ -107,7 +114,9 @@ observed repository class, module path, commit, and any readiness findings:
   Highbay generates the list in a temporary copy. If the check fails, open
   the saved request and select **Retry boundary check** to try the same commit
   again. If you changed the design, commit the fix and start on the new commit.
-  Highbay contacts the Architect once the checks and any review are complete.
+  The Architect can read your request and report what the change should cover
+  while Highbay runs the checks. Drafting and proposing start after the checks
+  pass and you finish any required review.
 - When you start designing in a project that has no test module or configured
   evaluator, Highbay prepares `eval/` in the Architect's draft. Highbay
   resolves the test module's dependencies when it checks the design, and the
@@ -165,10 +174,10 @@ observed repository class, module path, commit, and any readiness findings:
   reopen the check that prompted it. This action also appears under **Earlier
   repair** when a later repository check is current and the saved request is
   scoped to the repair's starting commit or merged fix. To fix the tests
-  yourself, commit the fix and select **Check for repository changes**. Run the
-  check on the new commit, then select **Start designing** once it passes.
+  yourself, commit the fix. The new commit appears automatically in Discover.
+  Select **Check commit** to run its tests, then select **Start designing** once they pass.
   If you fixed the test runner and the committed code is the same, select
-  **Rerun baseline tests** on the current failure. Highbay runs that commit's
+  **Rerun tests** on the current failure. Highbay runs that commit's
   tests again with your file and network access. The earlier output and
   source stay available. If the passing run finds service boundary issues,
   review them before continuing.
@@ -203,9 +212,8 @@ observed repository class, module path, commit, and any readiness findings:
   Go confirmed and keeps the saved output. Approval stays unavailable until
   both checks finish.
 - **Service boundary exceptions:** When the checked code violates a service
-  boundary policy, Discover pauses before waking the
-  Architect and shows **Service boundary exceptions** (**Review boundaries** on
-  a draft, or **Review existing service boundaries** on an already saved
+  boundary policy, Discover pauses drafting and shows **Service boundary exceptions**
+  (**Review boundaries** on a draft, or **Review existing service boundaries** on a saved
   request). Each policy group lists the files its findings name. Select a file
   to open it beside the decision: Highbay shows why each finding refuses it and
   the file as the check read it at that commit, with the line of each refused
@@ -235,19 +243,19 @@ saves your request and returns the current setup state. Finish any baseline
 check, boundary review, or service selection in Discover before the Architect
 saves its first proposal.
 
-Before starting, **Design agents** shows the coding client, model, and effort for
-the Architect and Skeptic. The Architect starts when needed after the request
-is saved. The Skeptic uses its choice when there is a proposal to review.
+Before starting, open **Design agents** to choose the coding client, model, and
+effort for the Architect and Skeptic. Highbay checks which clients are installed
+before you start. It reads model choices and sign-in status when you open the
+picker or **Models**. The Architect starts when needed after the request is
+saved. The Skeptic uses its choice when there is a proposal to review.
 Open **Models** to read what **Skip permission prompts** allows for that client
 and change the permission setting for its next managed start. If Highbay finds
 no installed client, install one and select **Check installed agents**.
 
 Open the project name to return to the project list and start another request.
 Open **Your request** to read your original words and files while you follow
-the design. When the Architect posts its first outcomes, use the edit
-action beside an outcome to open an inline correction box beneath that row. The
-Architect continues drafting while the outcomes are visible. Open **Project
-channel** to read the agents' messages, pick or mention a recipient with `@`,
+the design. Open **Project channel** to read the agents' messages, pick or
+mention a recipient with `@`,
 or send a note with `Command+Enter` (`Ctrl+Enter`). From any workspace screen,
 press `Command+J` (`Ctrl+J`) to open quick messaging without opening the full
 dock. The Architect receives a plain note. Use `@Skeptic` or `@Tester` to

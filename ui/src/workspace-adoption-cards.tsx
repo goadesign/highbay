@@ -7,7 +7,7 @@ import { RepositoryFindingFiles } from "./features/project/repository-finding-fi
 import { RepositoryMigrationPanel } from "./features/project/migration-panel";
 import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
-  adoptionReadinessBadge, currentServiceImports, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
+  adoptionReadinessBadge, currentBaselineRecovery, currentServiceImports, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
   needsAdoptionStrategy, needsServiceChoice,
   resolveServiceSelection, resolveStrategySelection, serviceCheckStep, shortCommit,
   type AdoptionService, type AdoptionStrategy,
@@ -24,18 +24,19 @@ import {
   repairStartingBaseline,
 } from "./domain/test-repair";
 import type {
-  RepositoryMigration, SubmittedBrief, TeamRoleState,
+  BriefCorrection, RepositoryMigration, SubmittedBrief, TeamRoleState,
   TeamSnapshot, TestRepair, WorkspaceAdoption, WorkspaceChange,
 } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { DesignNoteDraft } from "./workspace-route";
 import type { GuideStageWork } from "./workspace-stage-activity";
-import type { CorrectionRow } from "./domain/corrections";
+import type { CorrectionRow, DiscoverCorrectionTarget } from "./domain/corrections";
 
 export interface AdoptionCardsOptions {
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
   requestSaved?: boolean;
+  baselineContinuesRequest?: boolean;
   hasUnsavedRequest?: boolean;
   inFeatureBrief?: boolean;
   migrationDetailsShown?: boolean;
@@ -197,6 +198,7 @@ export function WorkspaceAdoptionCards({
           error={adoption.state.cleanup.error}
           confirmedKey={adoption.state.confirmedCleanupKey}
           failedBaselineCommit={workspaceAdoption?.next_action === "fix_tests" ? workspaceAdoption.baseline?.commit : undefined}
+          incompleteBaseline={workspaceAdoption?.next_action === "run_baseline" ? currentBaselineRecovery(workspaceAdoption) : undefined}
           serviceCheck={migrationCheck === undefined || migrationCheckAction === undefined
             ? undefined
             : {
@@ -243,6 +245,7 @@ export function WorkspaceAdoptionCards({
           hideServiceNotice={options?.hideServiceNotice}
           strategyChoiceShown={options?.strategyChoiceShown}
           requestSaved={options?.requestSaved}
+          baselineContinuesRequest={options?.baselineContinuesRequest}
           hasUnsavedRequest={options?.hasUnsavedRequest}
           serviceCheckAction={homeServiceAction}
           outputOpen={workspaceAdoption.baseline !== undefined && adoption.isOutputOpen(workspaceAdoption.baseline.op_id)}
@@ -308,7 +311,7 @@ export interface WorkspaceBriefStageProps {
     importCheckOpID?: string,
   ) => void;
   onSendBrief: (changeID: string) => void;
-  onCorrect: (row: CorrectionRow, revision: number) => void;
+  onCorrect: (row: CorrectionRow<DiscoverCorrectionTarget>, revision: number, replaces?: BriefCorrection) => void;
   onDraftNote: (words: string) => void;
   onCancelNote: () => void;
   onSendNote: () => void;
@@ -384,6 +387,8 @@ export function WorkspaceBriefStage({
               brief.delivery.commit === workspaceAdoption.repository.commit)),
           strategyChoiceShown: strategyRepository !== undefined,
           requestSaved: true,
+          baselineContinuesRequest: migrationForBrief === undefined && brief.action === "none" &&
+            brief.delivery?.state === "queued" && brief.delivery.commit === currentCommit,
           inFeatureBrief: true,
           migrationDetailsShown: canStartSaved && postMigrationReady && migrationForBrief.migration_commit !== undefined,
           placement: canStartSaved ? "below" : "above",
@@ -467,6 +472,13 @@ export function WorkspaceBriefStage({
         : undefined}
       onOpenModels={onOpenModels}
       onCorrect={onCorrect}
+      onWithdrawCorrection={async (correctionID, revision) => {
+        const result = await request("withdraw_brief_correction", {
+          change_id: changeID, correction_id: correctionID, outcomes_revision: revision,
+        });
+        if (result.ok || result.status === 409) await onRefresh();
+        return result.ok ? null : result.message;
+      }}
       onDraftNote={onDraftNote}
       onCancelNote={onCancelNote}
       onSendNote={onSendNote}

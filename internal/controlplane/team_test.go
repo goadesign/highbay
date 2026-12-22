@@ -64,6 +64,7 @@ type teamServiceFixture struct {
 	start            func(context.Context) (*genhighbay.ProjectTeam, error)
 	ensureSkeptic    func(context.Context) error
 	options          func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
+	installedOptions func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
 	dismiss          func(context.Context, string) error
 	askPerson        func(context.Context, string, string, string, string, *genhighbay.PersonQuestionSubject) (*genhighbay.AskPersonResult, error)
 	withdrawQuestion func(context.Context, string, string, string, string) (*genhighbay.WithdrawQuestionResult, error)
@@ -229,11 +230,19 @@ func (f *teamServiceFixture) SendMessage(
 	return fixtureTeamMessage(p.Text), nil
 }
 
-// WakeArchitect records an attempt to deliver a saved brief to the fixture's Architect.
-func (f *teamServiceFixture) WakeArchitect(_ context.Context, changeID string, _ *genhighbay.WorkspaceAdoption) error {
+// WakeArchitect records an attempt to deliver a saved brief task to the
+// fixture's Architect: "wake:<change>" for a first notice and
+// "wake-<kind>:<change>" for any other task.
+func (f *teamServiceFixture) WakeArchitect(
+	_ context.Context, task ArchitectTask, _ *genhighbay.WorkspaceAdoption,
+) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls = append(f.calls, "wake:"+changeID)
+	call := "wake:" + task.ChangeID
+	if task.Kind != ArchitectBrief {
+		call = "wake-" + string(task.Kind) + ":" + task.ChangeID
+	}
+	f.calls = append(f.calls, call)
 	return f.wakeErr
 }
 
@@ -475,6 +484,39 @@ func (f *teamServiceFixture) ListAgentOptions(ctx context.Context) (*genhighbay.
 			return nil, err
 		}
 	}
+	return &genhighbay.ListTeamAgentOptionsResult{
+		Agents: agents, SuggestedChoices: fixtureAgentChoices(agents),
+	}, nil
+}
+
+// ListInstalledAgents returns fixture executables without requesting probe results.
+func (f *teamServiceFixture) ListInstalledAgents(
+	ctx context.Context,
+) (*genhighbay.ListTeamInstalledAgentsResult, error) {
+	f.mu.Lock()
+	list := f.installedOptions
+	f.mu.Unlock()
+	options := fixtureAgentOptions()
+	if list != nil {
+		var err error
+		options, err = list(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	agents := make([]*genhighbay.InstalledAgentExecutable, 0, len(options))
+	for _, option := range options {
+		agents = append(agents, &genhighbay.InstalledAgentExecutable{
+			Client: option.Client, Program: option.Program, Title: option.Title,
+		})
+	}
+	return &genhighbay.ListTeamInstalledAgentsResult{
+		Agents: agents, SuggestedChoices: fixtureAgentChoices(options),
+	}, nil
+}
+
+// fixtureAgentChoices assigns the fixture's first and last agents to distinct roles.
+func fixtureAgentChoices(agents []*genhighbay.InstalledAgentOption) map[string]*genhighbay.RoleAgentChoice {
 	choices := make(map[string]*genhighbay.RoleAgentChoice)
 	if len(agents) > 0 {
 		first, last := agents[0], agents[len(agents)-1]
@@ -483,9 +525,7 @@ func (f *teamServiceFixture) ListAgentOptions(ctx context.Context) (*genhighbay.
 		choices["builder"] = choices["guide"]
 		choices["test_writer"] = choices["skeptic"]
 	}
-	return &genhighbay.ListTeamAgentOptionsResult{
-		Agents: agents, SuggestedChoices: choices,
-	}, nil
+	return choices
 }
 
 // ListInstalledAgentClients provides family names for the review workflow.
@@ -795,6 +835,16 @@ func TestTeamAgentOptionsReturnsBuildRoles(t *testing.T) {
 			require.Len(t, claude.Models, 1)
 			assert.Equal(t, "default", *claude.Models[0].ID)
 			assert.Equal(t, []string{"low", "high"}, claude.Models[0].Efforts)
+
+			response = httptest.NewRecorder()
+			handler.ServeHTTP(response, httptest.NewRequest("GET", "/team/installed-agents", nil))
+			require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+			var installed genclient.ListTeamInstalledAgentsResponseBody
+			require.NoError(t, json.Unmarshal(response.Body.Bytes(), &installed))
+			require.NoError(t, genclient.ValidateListTeamInstalledAgentsResponseBody(&installed))
+			assert.Equal(t, want, installed.BuildRoles)
+			require.Len(t, installed.Agents, 2)
+			assert.Equal(t, *result.Agents[0].Program, *installed.Agents[0].Program)
 		})
 	}
 }
@@ -813,6 +863,7 @@ func TestTeamUserTransport(t *testing.T) {
 		{"POST", "/team/roles/builder/restart", `{}`},
 		{"POST", "/team/roles/builder/terminal-ticket?agent_handle=builder-fixture", ""},
 		{"GET", "/team/agent-options", ""},
+		{"GET", "/team/installed-agents", ""},
 		{"POST", "/team/notices/dismiss", `{"notice":"single_agent_family"}`},
 	}
 	for _, kind := range []CallerKind{CallerUser, CallerGuide, CallerBuilder, CallerTestWriter, CallerManagement} {

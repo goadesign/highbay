@@ -4,7 +4,8 @@
 
 import type { TeamMessage, TeamMessageMention, TeamMessageRef, TeamRoleState } from "../types";
 import {
-  formatMessageSender, formatSenderName, roleAttentionKind, type RoleAttentionMap, type ServerRoleAttentionKind,
+  formatSenderName, roleAttentionKind, terminalActivityNotice, type RoleAttentionMap,
+  type ServerRoleAttentionKind,
 } from "./roles";
 
 interface ChannelAttachment {
@@ -135,16 +136,18 @@ export function teamMessageRefMatches(
   return message.target === ref.channel && message.seq === ref.seq && message.sent_at_ms === ref.sent_at_ms;
 }
 
-// channelReplyName describes the parent of the shared draft. A person
-// question names its asker even if Highbay posted its channel message.
-export function channelReplyName(
+// showsChannelMessage keeps service posts private to their normal surface
+// except for the posts that carry a person's question in Project channel.
+export function showsChannelMessage(message: TeamMessage, questionKeys: ReadonlySet<string> | undefined): boolean {
+  return message.sender_role !== "service" || questionKeys?.has(teamMessageRefKey(teamMessageToRef(message))) === true;
+}
+
+// channelReplyParent finds the loaded channel message addressed by a saved reply.
+export function channelReplyParent(
   messages: readonly TeamMessage[], channel: string | undefined, seq: number | undefined,
-  questions?: ReadonlyMap<string, { askerName: string }>,
-): string | undefined {
+): TeamMessage | undefined {
   if (seq === undefined) return undefined;
-  const reply = messages.find((message) => message.target === channel && message.seq === seq);
-  if (reply === undefined) return "an earlier message";
-  return questions?.get(teamMessageRefKey(teamMessageToRef(reply)))?.askerName ?? formatMessageSender(reply);
+  return messages.find((message) => message.target === channel && message.seq === seq);
 }
 
 // teamMessageToRef extracts the server-verified TeamMessageRef from a TeamMessage.
@@ -176,6 +179,7 @@ export interface MessageDeliveryTracker {
   readonly agent: TeamRoleState;
   readonly queuedCount: number;
   readonly readByAgent: boolean;
+  readonly terminalActivity?: string;
   readonly blockedReason?: ServerRoleAttentionKind;
 }
 
@@ -196,11 +200,9 @@ function sameHandle(a: string, b: string): boolean {
 }
 
 // messageDeliveryStatus computes the truthful delivery state of the user's
-// newest unanswered message in channel using Chorus Channel.Positions
-// (channel_read_seq) and observed role state. Once the addressed agent posts a
-// reply after sent.seq, tracking clears cleanly; if the agent reads the message
-// and returns to waiting without posting, it settles to "read" rather than
-// spinning indefinitely.
+// newest unanswered project-channel message. Chorus's read position confirms
+// reading and a reply from the addressed agent ends the receipt. Current
+// project work and terminal activity describe the agent independently.
 export function messageDeliveryStatus(
   messages: readonly TeamMessage[],
   roles: readonly TeamRoleState[],
@@ -271,7 +273,13 @@ export function messageDeliveryStatus(
   if (blockedReason !== undefined) {
     return { phase: "blocked", sent, agent, queuedCount, readByAgent: true, blockedReason };
   }
-  return { phase: agent.state === "working" ? "working" : "read", sent, agent, queuedCount, readByAgent: true };
+  // For an attached agent outside Herdr, the server reports working only
+  // during a pending Highbay operation. A terminal's state is independent.
+  const projectWork = !agent.has_terminal && agent.availability === "connected" && agent.state === "working";
+  return {
+    phase: projectWork ? "working" : "read", sent, agent, queuedCount, readByAgent: true,
+    terminalActivity: terminalActivityNotice(agent),
+  };
 }
 
 // QuickPromptSuggestion is a contextual starter chip shown in the quick-message

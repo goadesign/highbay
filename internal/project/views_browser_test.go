@@ -427,6 +427,7 @@ func checkRepositoryAdoptionInBrowser(t *testing.T) {
 
 	helperDir := t.TempDir()
 	modeFile := filepath.Join(helperDir, "mode.txt")
+	releaseFile := filepath.Join(helperDir, "finish-baseline")
 	require.NoError(t, os.WriteFile(modeFile, []byte("hold-fail\n"), 0o600))
 	helperScript := filepath.Join(helperDir, "baseline_helper.cjs")
 	require.NoError(t, os.WriteFile(helperScript, []byte(`"use strict";
@@ -441,22 +442,24 @@ rl.once("line", async (line) => {
   const mode = fs.readFileSync(modeFile, "utf8").trim();
   const passing = mode === "pass" || mode === "hold-pass";
   if (mode === "hold-fail" || mode === "hold-pass") {
-    // Let the browser inspect the active check before the helper reports its verdict.
-    const release = passing ? "pass" : "fail";
+    // Releasing the verdict leaves the saved test data selected by mode intact.
+    const releaseFile = process.argv[3];
     await new Promise((resolve) => {
       const finish = () => {
-        if (fs.readFileSync(modeFile, "utf8").trim() !== release) return;
-        fs.unwatchFile(modeFile, finish);
+        if (!fs.existsSync(releaseFile)) return;
+        fs.unwatchFile(releaseFile, finish);
         resolve();
       };
-      fs.watchFile(modeFile, { interval: 25 }, finish);
+      fs.watchFile(releaseFile, { interval: 25 }, finish);
       finish();
     });
   }
   const beforeTest = "Running Go tests in the selected module\n";
   const unnamed = mode === "unnamed-fail";
+  const single = mode === "single-fail";
   const damagedLog = mode === "setup-damaged-log";
   const setupFailed = mode === "setup-fail" || damagedLog;
+  const incomplete = mode === "incomplete";
   let output = passing
     ? "ok  example.com/orders/cmd/worker 0.01s\n"
     : unnamed ? beforeTest : beforeTest + "--- FAIL: TestOrdersBaseline (0.00s)\n" +
@@ -467,7 +470,7 @@ rl.once("line", async (line) => {
     reported_site: { path: "cmd/worker/main_test.go", line: 4 },
   }];
   if (!passing) {
-    for (const [index, pkg] of (unnamed ? [] : ["cmd/worker", "inventory", "shipping"]).entries()) {
+    for (const [index, pkg] of (unnamed || single ? [] : ["cmd/worker", "inventory", "shipping"]).entries()) {
       for (let item = 0; item < 11; item++) {
         const test = item === 0 && index === 0 ? "TestOrdersBaseline/missing_order" : "TestReport" + item +
           "/when_the_order_has_several_shipments_in_different_warehouses" +
@@ -477,6 +480,34 @@ rl.once("line", async (line) => {
         failures.push(failure);
         output += "--- FAIL: " + test + " (0.00s)\n";
       }
+      if (mode === "partial-fail" && index === 0) {
+        // Related subtests include repeated leaf names and a test whose
+        // committed source cannot be located.
+        for (const subtest of [
+          "missing_order/when_the_customer_changes_the_delivery_window_and_pickup_address",
+          "first_attempt/network_timeout", "retry/network_timeout",
+          "retry/missing_currency", "retry/carrier_closed", "retry/invalid_address",
+          "pickup/no_window", "pickup/window_expired", "pickup/unknown_depot",
+          "delivery/no_driver", "delivery/duplicate_scan", "delivery/missing_signature",
+          "shipment/incorrect_weight", "shipment/no_tracking_number", "shipment/already_delivered",
+          "return/no_label", "return/unknown_shipment",
+        ]) {
+          const test = "TestReconcileDelivery/" + subtest;
+          const failure = { package: "example.com/orders/" + pkg, test };
+          if (!subtest.startsWith("missing_order/")) failure.output_offset = Buffer.byteLength(output);
+          failures.push(failure);
+          output += "--- FAIL: " + test + " (0.00s)\n";
+        }
+      }
+    }
+    if (mode === "partial-fail") {
+      // The first page has one TestReport2 failure in cmd/worker.
+      // Its second report is stored after the first page boundary.
+      const test = "TestReport2/after_another_attempt";
+      failures.push({
+        package: "example.com/orders/cmd/worker", test, output_offset: Buffer.byteLength(output),
+      });
+      output += "--- FAIL: " + test + " (0.00s)\n";
     }
     if (mode === "hold-fail") {
       // Put diagnostic text across the direct-browser page boundary.
@@ -501,14 +532,17 @@ rl.once("line", async (line) => {
   }
   if (!passing && !setupFailed) {
     fs.writeFileSync(path.join(spec.dir, "baseline-test-failures.json"), JSON.stringify({
-      complete: mode !== "partial-fail",
+      complete: mode !== "partial-fail" && !incomplete,
       failures,
     }));
   }
+  const diagnostic = incomplete ? "Go test ended before reporting a verdict."
+    : damagedLog ? "The preparation command stopped.\n" + "Additional command output.\n".repeat(64) + "End of the original diagnostic."
+    : "Go toolchain unavailable.\nInstall a Go toolchain and try again.";
   const result = passing
     ? { baseline: { state: "passed", message: "The selected Go module passed go test ./... with GOWORK=off." } }
-    : setupFailed
-      ? { baseline: { state: "setup_failed", message: "Go toolchain unavailable.\nInstall a Go toolchain and try again." } }
+    : setupFailed || incomplete
+      ? { error: { message: diagnostic } }
       : { baseline: { state: "tests_failed", message: "Go tests failed in the selected module.\n" + output.slice(-6000) } };
   process.stdin.destroy();
   process.stdout.write(JSON.stringify(result) + "\n", () => process.exit(0));
@@ -519,11 +553,10 @@ rl.once("line", async (line) => {
 		WorkspaceDir:     repo,
 		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
 
-		CheckHelper:  func() *exec.Cmd { return exec.Command(node, helperScript, modeFile) },
+		CheckHelper:  func() *exec.Cmd { return exec.Command(node, helperScript, modeFile, releaseFile) },
 		CheckTimeout: time.Minute,
 	})
-	// Leave the current commit unchecked and put saved requests between the
-	// composer and the repository's manual check on the Discover page.
+	// Leave the current commit unchecked and fill Designing with saved requests.
 	for i := range 16 {
 		_, err := vp.cp.Load().SubmitBrief(userContext(vp.state), &genhighbay.SubmitBriefPayload{
 			SubmissionKey: fmt.Sprintf("bfa08ea4-0134-412a-a293-%012d", i),
@@ -619,14 +652,16 @@ rl.once("line", async (line) => {
 			return
 		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/finish-baseline" {
-			mode := "fail"
-			switch r.URL.Query().Get("rerun") {
-			case "hold":
-				mode = "hold-pass"
-			case "finish":
-				mode = "pass"
-			}
-			if err := os.WriteFile(modeFile, []byte(mode+"\n"), 0o600); err != nil {
+			if r.URL.Query().Get("rerun") == "hold" {
+				if err := os.Remove(releaseFile); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+				if err := os.WriteFile(modeFile, []byte("hold-pass\n"), 0o600); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+			} else if err := os.WriteFile(releaseFile, nil, 0o600); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
@@ -648,6 +683,10 @@ rl.once("line", async (line) => {
 				mode = "unnamed-fail"
 			case "partial":
 				mode = "partial-fail"
+			case "single":
+				mode = "single-fail"
+			case "incomplete":
+				mode = "incomplete"
 			case "setup":
 				mode = "setup-fail"
 			case "damaged":
@@ -670,7 +709,11 @@ rl.once("line", async (line) => {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
-			if err := os.WriteFile(filepath.Join(repo, "cmd/worker/main.go"), []byte("package main\n// fixed\nfunc main() {}\n"), 0o600); err != nil {
+			fix := "package main\n// fixed\nfunc main() {}\n"
+			if r.URL.Query().Get("standalone") == "true" {
+				fix = "package main\n// follow-up fix\nfunc main() {}\n"
+			}
+			if err := os.WriteFile(filepath.Join(repo, "cmd/worker/main.go"), []byte(fix), 0o600); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
@@ -837,7 +880,7 @@ func stopBrowserArchitect(t *testing.T, vp *viewsProject) {
 		}, nil,
 	))
 	observeCore(t, server, &teamFakes{core: core})
-	work, err := vp.cp.Load().GetWorkspace(user)
+	work, err := vp.cp.Load().GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.Len(t, work.Activity, 1)
 	require.Len(t, work.Activity[0].Work, 2)

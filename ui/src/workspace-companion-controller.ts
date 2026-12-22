@@ -4,8 +4,9 @@ import type {
   LiveTargetStatus, ModelConnection, Operations, StudioSnapshot, TraceSpan,
 } from "./types";
 import type { LiveTrialDraft, TrialModelDraft } from "./features/verdict/live-trial-panel";
+import { briefCorrectionReceiptID } from "./features/brief/brief-feedback";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
-import { correctionDraftKey, correctionReference } from "./domain/corrections";
+import { briefCorrectionSubject, correctionDraftKey } from "./domain/corrections";
 import { designChangeSubject, proposalQuestionDraftKey, rememberProposalQuestion, type ProposalFeedbackSubject } from "./domain/proposal-feedback";
 import { workspaceURL, type DesignPosition } from "./domain/journey";
 import type { DesignNoteContext, DesignNoteDraft, WorkspaceRequest } from "./workspace-route";
@@ -158,11 +159,12 @@ export function createCompanionController(host: CompanionControllerHost) {
     return updated.ok;
   }
 
-  function openDesignNote(changeID: string, subject: string, context: DesignNoteContext) {
+  function openDesignNote(changeID: string, subject: string, context: DesignNoteContext, initialWords = "") {
     let key: string;
     switch (context.kind) {
       case "correction":
         key = correctionDraftKey(host.draftScope, changeID, context.version, context.target);
+        if (context.replaces !== undefined) key += ":" + JSON.stringify(context.replaces);
         break;
       case "proposal_feedback":
         key = context.mode === "ask"
@@ -182,14 +184,18 @@ export function createCompanionController(host: CompanionControllerHost) {
         break;
       }
     }
-    state.designNote = { key, changeID, subject, words: storedValue(key) ?? "", error: null, context };
+    state.designNote = { key, changeID, subject, words: storedValue(key) ?? initialWords, error: null, context };
     host.render();
   }
 
   function draftDesignNote(words: string) {
     if (state.designNote === null) return;
-    if (state.designNote.context.kind === "proposal_feedback" && state.designNote.context.mode === "request" &&
-      state.designNote.words !== words) saveStoredValue(proposalRequestRetryKey(state.designNote.key), null);
+    if (state.designNote.words !== words) {
+      if (state.designNote.context.kind === "correction") saveStoredValue(briefCorrectionRetryKey(state.designNote.key), null);
+      if (state.designNote.context.kind === "proposal_feedback" && state.designNote.context.mode === "request") {
+        saveStoredValue(proposalRequestRetryKey(state.designNote.key), null);
+      }
+    }
     state.designNote = { ...state.designNote, words };
     saveStoredValue(state.designNote.key, words === "" ? null : words);
     host.render();
@@ -204,16 +210,18 @@ export function createCompanionController(host: CompanionControllerHost) {
     const note = state.designNote;
     if (note === null || note.words.trim() === "" || state.sendingDesignNote || !host.canAct()) return;
     const context = note.context;
+    if (context.kind === "correction") {
+      await saveBriefCorrection(note, context);
+      return;
+    }
     if (context.kind === "proposal_feedback" && context.mode === "request") {
       await sendProposalRequest(note, { changeID: note.changeID, revision: context.revision, target: context.target });
       return;
     }
-    const asking = context.kind === "proposal_feedback";
     state.sendingDesignNote = true;
     note.error = null;
     host.render();
-    const reference = context.kind === "correction" ? correctionReference(note.changeID, context.version, context.target, note.subject) :
-      context.kind === "proposal_feedback" ? { reference: `Design in view: ${context.location}`, quotation: note.subject } : {
+    const reference = context.kind === "proposal_feedback" ? { reference: `Design in view: ${context.location}`, quotation: note.subject } : {
         reference: (context.position.kind === "document" ? "Design document: " : "Contract: ") + workspaceURL({
           kind: "change", id: note.changeID, proposal: { revision: context.revision, saved: true, design: context.position },
         }),
@@ -229,7 +237,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     if (result.ok) {
       if (storedValue(note.key) === note.words) saveStoredValue(note.key, null);
       if (state.designNote === note) state.designNote = null;
-      host.announceStatus(asking || context.kind === "inspection" ? "Question sent to the Architect." : "Correction sent to the Architect.");
+      host.announceStatus("Question sent to the Architect.");
       if (context.kind === "proposal_feedback") {
         rememberProposalQuestion(host.draftScope, context.team, {
           changeID: note.changeID, revision: context.revision, target: context.target, location: context.location,
@@ -239,6 +247,48 @@ export function createCompanionController(host: CompanionControllerHost) {
       } else host.agents.openChannel();
     } else note.error = result.message;
     host.render();
+  }
+
+  // saveBriefCorrection keeps the exact text until Highbay confirms the saved correction.
+  async function saveBriefCorrection(note: DesignNoteDraft, context: Extract<DesignNoteContext, { kind: "correction" }>) {
+    const editor = document.activeElement?.closest<HTMLFormElement>("form.row-request");
+    const retry = briefCorrectionRetryKey(note.key);
+    const idempotencyKey = storedValue(retry) ?? crypto.randomUUID();
+    saveStoredValue(retry, idempotencyKey);
+    state.sendingDesignNote = true;
+    note.error = null;
+    host.render();
+    const result = await host.request("submit_brief_correction", {
+      change_id: note.changeID, outcomes_revision: context.version.revision, subject: briefCorrectionSubject(context.target),
+      text: note.words, idempotency_key: idempotencyKey, replaces: context.replaces,
+    });
+    state.sendingDesignNote = false;
+    if (result.ok) {
+      const focusReceipt = state.designNote === note && editor?.contains(document.activeElement);
+      if (storedValue(note.key) === note.words && storedValue(retry) === idempotencyKey) {
+        saveStoredValue(note.key, null);
+        saveStoredValue(retry, null);
+      }
+      if (state.designNote === note) state.designNote = null;
+      host.announceStatus("Correction saved.");
+      if (await host.refresh() && focusReceipt) {
+        window.requestAnimationFrame(() => {
+          if (document.activeElement !== document.body && !editor?.contains(document.activeElement)) return;
+          const receipt = document.getElementById(briefCorrectionReceiptID(result.result.correction_id));
+          receipt?.focus({ preventScroll: true });
+          receipt?.scrollIntoView({ block: "center", inline: "nearest" });
+        });
+      }
+    } else {
+      note.error = result.message;
+      if (result.status === 409) await host.refresh();
+    }
+    host.render();
+  }
+
+  // briefCorrectionRetryKey is separate from the draft words shown in Earlier correction drafts.
+  function briefCorrectionRetryKey(noteKey: string): string {
+    return draftKey(host.draftScope, "brief-correction-submission:") + noteKey;
   }
 
   // sendProposalRequest keeps the retry identity until the same subject and

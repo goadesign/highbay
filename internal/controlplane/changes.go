@@ -56,6 +56,13 @@ type projectChanges struct {
 // briefSubmissionTimes orders the changes in one read by their original submission.
 type briefSubmissionTimes map[string]time.Time
 
+// briefDirectionVersion lets the workspace follow new private source reads
+// without treating them as a new revision of the direction or its corrections.
+type briefDirectionVersion struct {
+	Revision        int64 `json:"revision"`
+	SourceReadCount int   `json:"source_read_count"`
+}
+
 const (
 	// defaultChangesWait bounds one wait_for_changes call when nothing changes.
 	// It stays below the project server's five-second ordered-shutdown grace,
@@ -482,7 +489,7 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	designing := make([]*genhighbay.DesigningChange, 0, len(briefs.pending))
 	deliveries := make(map[string]*briefDelivery)
-	briefOutcomes := make(map[string]int64)
+	briefOutcomes := make(map[string]briefDirectionVersion)
 	for _, brief := range briefs.pending {
 		designing = append(designing, &genhighbay.DesigningChange{
 			ChangeID: brief.ChangeID, Summary: briefSummary(brief.Brief),
@@ -492,7 +499,10 @@ func (c *ControlPlane) readProjectChanges(
 			deliveries[brief.ChangeID] = brief.Delivery
 		}
 		if brief.Outcomes != nil {
-			briefOutcomes[brief.ChangeID] = brief.Outcomes.Revision
+			briefOutcomes[brief.ChangeID] = briefDirectionVersion{
+				Revision:        brief.Outcomes.Revision,
+				SourceReadCount: len(brief.Outcomes.Direction.SourceReads),
+			}
 		}
 	}
 	unknown := make([]*genhighbay.UnreadableWorkspaceChange, 0, len(unreadable)+len(briefs.unreadable)+1)
@@ -532,13 +542,15 @@ func (c *ControlPlane) readProjectChanges(
 	if team != nil {
 		facts := milestoneContext{
 			build: saved, buildFound: activeFound, runs: heldRuns,
-			records: make(map[string]storedChangeCard, len(records)),
+			records:           make(map[string]storedChangeCard, len(records)),
+			pendingActivities: workspaceTeam.PendingActivities,
 		}
 		for _, record := range records {
 			if record.card != nil {
 				facts.records[record.card.ChangeID] = record
 			}
 		}
+		facts.skepticRecords = facts.records
 		c.composeProgressMilestoneEntries(team, facts)
 	}
 	var agreements agreementPlacements
@@ -634,7 +646,7 @@ func (c *ControlPlane) readProjectChanges(
 		Migration          *genhighbay.RepositoryMigration         `json:"migration,omitempty"`
 		Designing          []*genhighbay.DesigningChange           `json:"designing"`
 		Deliveries         map[string]*briefDelivery               `json:"brief_deliveries,omitempty"`
-		BriefOutcomes      map[string]int64                        `json:"brief_outcomes,omitempty"`
+		BriefOutcomes      map[string]briefDirectionVersion        `json:"brief_outcomes,omitempty"`
 		Changes            []json.RawMessage                       `json:"changes"`
 		Builds             []string                                `json:"builds"`
 		Studio             []string                                `json:"studio,omitempty"`

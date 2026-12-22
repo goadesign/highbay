@@ -223,7 +223,9 @@ func (f *workflowTeamFixture) SendMessage(
 }
 
 // WakeArchitect refuses because the test host has no channel or managed agent.
-func (f *workflowTeamFixture) WakeArchitect(context.Context, string, *genhighbay.WorkspaceAdoption) error {
+func (f *workflowTeamFixture) WakeArchitect(
+	context.Context, controlplane.ArchitectTask, *genhighbay.WorkspaceAdoption,
+) error {
 	return errors.New("the test host runs no agents")
 }
 
@@ -322,6 +324,16 @@ func (f *workflowTeamFixture) AssignmentNotified(controlplane.AssignmentGenerati
 func (f *workflowTeamFixture) ListAgentOptions(context.Context) (*genhighbay.ListTeamAgentOptionsResult, error) {
 	return &genhighbay.ListTeamAgentOptionsResult{
 		Agents:           []*genhighbay.InstalledAgentOption{},
+		SuggestedChoices: map[string]*genhighbay.RoleAgentChoice{},
+	}, nil
+}
+
+// ListInstalledAgents reports no installed executables or launch choices.
+func (f *workflowTeamFixture) ListInstalledAgents(
+	context.Context,
+) (*genhighbay.ListTeamInstalledAgentsResult, error) {
+	return &genhighbay.ListTeamInstalledAgentsResult{
+		Agents:           []*genhighbay.InstalledAgentExecutable{},
 		SuggestedChoices: map[string]*genhighbay.RoleAgentChoice{},
 	}, nil
 }

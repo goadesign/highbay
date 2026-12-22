@@ -110,6 +110,7 @@ export interface AutoVerifyFailure {
 
 export interface BaselineCheck {
   commit: string;
+  failure_reason?: "time_limit" | "dependency_preparation" | "service_imports_unreadable";
   message?: string;
   module_path: string;
   op_id: string;
@@ -131,6 +132,7 @@ export interface BaselineTestFailurePage {
   capture: "complete" | "partial" | "unavailable";
   commit: string;
   failures: BaselineTestFailure[];
+  log_status?: "available" | "absent" | "unreadable";
   next_cursor?: string;
   op_id: string;
 }
@@ -157,6 +159,28 @@ export interface BriefAttachmentInfo {
   size_bytes: number;
 }
 
+export interface BriefCorrection {
+  correction_id: string;
+  disposition: ({ "type": "pending"; "value": PendingBriefCorrection } | { "type": "clarification_requested"; "value": BriefCorrectionClarification } | { "type": "already_covered"; "value": BriefCorrectionCoverage } | { "type": "reworded"; "value": RevisedBriefWording } | { "type": "outcome_removed"; "value": RemovedBriefOutcome } | { "type": "withdrawn"; "value": ClosedBriefCorrection } | { "type": "replaced"; "value": ClosedBriefCorrection });
+  original: string;
+  outcomes_revision: number;
+  subject: BriefCorrectionSubject;
+  text: string;
+}
+
+export interface BriefCorrectionClarification {
+  reason: string;
+}
+
+export interface BriefCorrectionCoverage {
+  reason: string;
+  wording: string;
+}
+
+export interface BriefCorrectionSubject {
+  target: ({ "type": "scope"; "value": BriefScope } | { "type": "outcome"; "value": BriefOutcomeNumber });
+}
+
 export interface BriefDelivery {
   commit: string;
   kept_service_imports?: number;
@@ -171,10 +195,20 @@ export interface BriefDesignDirection {
   system_scope: string;
 }
 
+export interface BriefFeedback {
+  corrections: BriefCorrection[];
+}
+
+export interface BriefOutcomeNumber {
+  number: number;
+}
+
 export interface BriefOutcomes {
   direction: BriefDesignDirection;
   revision: number;
 }
+
+export type BriefScope = Record<string, never>;
 
 export interface BriefSourceRead {
   label: string;
@@ -370,6 +404,8 @@ export interface ClientPackageNaming {
   calling_services: string[];
   system_names: string[];
 }
+
+export type ClosedBriefCorrection = Record<string, never>;
 
 export interface ConfigureModelPayload {
   gateway_addr?: string;
@@ -600,6 +636,12 @@ export interface GoaTypeSource {
 
 export type IdleAgentActivity = Record<string, never>;
 
+export interface InstalledAgentExecutable {
+  client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
+  program: string;
+  title: string;
+}
+
 export interface InstalledAgentModel {
   default_effort?: string;
   display_name: string;
@@ -645,6 +687,12 @@ export interface LegacyCleanupCandidate {
 
 export interface ListTeamAgentOptionsResponseBody {
   agents: InstalledAgentOption[];
+  build_roles: ("builder" | "test_writer")[];
+  suggested_choices: Record<string, RoleAgentChoice>;
+}
+
+export interface ListTeamInstalledAgentsResponseBody {
+  agents: InstalledAgentExecutable[];
   build_roles: ("builder" | "test_writer")[];
   suggested_choices: Record<string, RoleAgentChoice>;
 }
@@ -748,6 +796,10 @@ export interface OpenDesignDocumentRequestBody {
 export interface OutsideServiceDesignPackages {
   count: number;
   example_dir: string;
+}
+
+export interface PendingBriefCorrection {
+  subject: BriefCorrectionSubject;
 }
 
 export interface PersonQuestionRequest {
@@ -871,6 +923,8 @@ export interface RefusedImport {
   imported: string;
 }
 
+export type RemovedBriefOutcome = Record<string, never>;
+
 export type RepairApprovalAvailable = Record<string, never>;
 
 export interface RepairApprovalUnavailable {
@@ -944,7 +998,7 @@ export interface RepositoryDocumentCatalog {
 }
 
 export interface RepositoryFinding {
-  code: "no_git_head" | "uncommitted_changes" | "uncommitted_go_mod" | "go_work_present" | "local_replace" | "no_serving_entrypoint" | "legacy_goa" | "missing_goa_project_design" | "missing_goa_service_design" | "custom_protoc_cmd" | "unmarked_gen_files" | "non_highbay_eval_dir" | "unadopted_go_services" | "missing_golden_path_assets" | "existing_git_head_on_new" | "unreadable_go_mod" | "missing_go_mod" | "unreadable_go_file" | "scan_incomplete" | "dependency_resolution";
+  code: "no_git_head" | "uncommitted_changes" | "uncommitted_go_mod" | "go_work_present" | "local_replace" | "no_serving_entrypoint" | "legacy_goa" | "missing_goa_project_design" | "missing_goa_service_design" | "custom_protoc_cmd" | "unmarked_gen_files" | "non_highbay_eval_dir" | "missing_golden_path_assets" | "existing_git_head_on_new" | "unreadable_go_mod" | "missing_go_mod" | "unreadable_go_file" | "scan_incomplete" | "dependency_resolution";
   detail: string;
   files: ({ "type": "none"; "value": NoRepositoryFindingFiles } | { "type": "listed"; "value": RepositoryFindingFileSummary });
   severity: "blocker" | "warning" | "info";
@@ -1020,6 +1074,10 @@ export interface RestoreDesignRevisionRequestBody {
   base_revision: string;
   idempotency_key: string;
   target_revision: string;
+}
+
+export interface RevisedBriefWording {
+  wording: string;
 }
 
 export interface RevisionDecision {
@@ -1726,6 +1784,14 @@ export interface StudioWireResponse {
   when_value?: string;
 }
 
+export interface SubmitBriefCorrectionRequestBody {
+  idempotency_key: string;
+  outcomes_revision: number;
+  replaces?: string;
+  subject: BriefCorrectionSubject;
+  text: string;
+}
+
 export interface SubmitBriefRequestBody {
   architect_choice?: RoleAgentModel;
   attachments: TeamMessageAttachment[];
@@ -1755,6 +1821,7 @@ export interface SubmittedBrief {
   brief: string;
   change_id: string;
   delivery?: BriefDelivery;
+  feedback?: BriefFeedback;
   outcomes?: BriefOutcomes;
   submitted_at: string;
 }
@@ -2291,7 +2358,9 @@ export type GetUpdateStatusRequest = Record<string, never>;
 
 export type ApplyUpdateRequest = ApplyUpdateRequestBody;
 
-export type GetWorkspaceRequest = Record<string, never>;
+export interface GetWorkspaceRequest {
+  "baseline_details"?: boolean;
+}
 
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
 
@@ -2300,6 +2369,7 @@ export type RerunBaselineCheckRequest = RerunBaselineCheckRequestBody;
 export interface GetBaselineTestFailuresRequest {
   "op_id": string;
   "cursor"?: string;
+  "log_details"?: boolean;
 }
 
 export interface GetBaselineTestSourceRequest {
@@ -2397,7 +2467,16 @@ export interface RecoverBriefSubmissionRequest {
 }
 
 export interface ReadSubmittedBriefRequest {
+  "correction_details"?: boolean;
   "change_id": string;
+}
+
+export type SubmitBriefCorrectionRequest = SubmitBriefCorrectionRequestBody & { "change_id": string };
+
+export interface WithdrawBriefCorrectionRequest {
+  "outcomes_revision": number;
+  "change_id": string;
+  "correction_id": string;
 }
 
 export interface SendBriefToArchitectRequest {
@@ -2567,6 +2646,8 @@ export type SetTeamAgentChoiceRequest = SetTeamAgentChoiceRequestBody & { "role"
 
 export type ListTeamAgentOptionsRequest = Record<string, never>;
 
+export type ListTeamInstalledAgentsRequest = Record<string, never>;
+
 export interface CreateTerminalTicketRequest {
   "agent_handle": string;
   "service_key"?: string;
@@ -2623,6 +2704,8 @@ export interface Operations {
   submit_brief: { request: SubmitBriefRequest; result: SubmittedBrief; failure: ServerError };
   recover_brief_submission: { request: RecoverBriefSubmissionRequest; result: BriefSubmissionRecord; failure: ServerError };
   read_submitted_brief: { request: ReadSubmittedBriefRequest; result: SubmittedBrief; failure: ServerError };
+  submit_brief_correction: { request: SubmitBriefCorrectionRequest; result: BriefCorrection; failure: ServerError };
+  withdraw_brief_correction: { request: WithdrawBriefCorrectionRequest; result: BriefCorrection; failure: ServerError };
   send_brief_to_architect: { request: SendBriefToArchitectRequest; result: undefined; failure: ServerError };
   confirm_intent: { request: ConfirmIntentRequest; result: ChangeCard; failure: ServerError };
   get_change: { request: GetChangeRequest; result: ChangeCard; failure: ServerError };
@@ -2677,6 +2760,7 @@ export interface Operations {
   set_parallel_builder_limit: { request: SetParallelBuilderLimitRequest; result: undefined; failure: ServerError };
   set_team_agent_choice: { request: SetTeamAgentChoiceRequest; result: undefined; failure: ServerError };
   list_team_agent_options: { request: ListTeamAgentOptionsRequest; result: ListTeamAgentOptionsResponseBody; failure: ServerError };
+  list_team_installed_agents: { request: ListTeamInstalledAgentsRequest; result: ListTeamInstalledAgentsResponseBody; failure: ServerError };
   create_terminal_ticket: { request: CreateTerminalTicketRequest; result: TerminalTicketResult; failure: ServerError };
   list_traces: { request: ListTracesRequest; result: TraceList; failure: ServerError };
 }
@@ -2746,8 +2830,13 @@ function encodeApplyUpdate(request: ApplyUpdateRequest): EncodedRequest {
   return { path: "/project/update", body: JSON.stringify(request) };
 }
 
-function encodeGetWorkspace(_request: GetWorkspaceRequest): EncodedRequest {
-  return { path: "/workspace/overview", body: undefined };
+function encodeGetWorkspace(request: GetWorkspaceRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  if (request.baseline_details !== undefined) {
+    query.set("baseline_details", String(request.baseline_details));
+  }
+  const search = query.toString();
+  return { path: "/workspace/overview" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedRequest {
@@ -2762,6 +2851,9 @@ function encodeGetBaselineTestFailures(request: GetBaselineTestFailuresRequest):
   const query = new URLSearchParams();
   if (request.cursor !== undefined) {
     query.set("cursor", String(request.cursor));
+  }
+  if (request.log_details !== undefined) {
+    query.set("log_details", String(request.log_details));
   }
   const search = query.toString();
   return { path: "/workspace/adoption/baseline/" + encodeURIComponent(String(request.op_id)) + "/failures" + (search === "" ? "" : "?" + search), body: undefined };
@@ -2914,7 +3006,24 @@ function encodeRecoverBriefSubmission(request: RecoverBriefSubmissionRequest): E
 }
 
 function encodeReadSubmittedBrief(request: ReadSubmittedBriefRequest): EncodedRequest {
-  return { path: "/changes/briefs/" + encodeURIComponent(String(request.change_id)), body: undefined };
+  const query = new URLSearchParams();
+  if (request.correction_details !== undefined) {
+    query.set("correction_details", String(request.correction_details));
+  }
+  const search = query.toString();
+  return { path: "/changes/briefs/" + encodeURIComponent(String(request.change_id)) + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeSubmitBriefCorrection(request: SubmitBriefCorrectionRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/changes/briefs/" + encodeURIComponent(String(request.change_id)) + "/corrections", body: JSON.stringify(payload) };
+}
+
+function encodeWithdrawBriefCorrection(request: WithdrawBriefCorrectionRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("outcomes_revision", String(request.outcomes_revision));
+  const search = query.toString();
+  return { path: "/changes/briefs/" + encodeURIComponent(String(request.change_id)) + "/corrections/" + encodeURIComponent(String(request.correction_id)) + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeSendBriefToArchitect(request: SendBriefToArchitectRequest): EncodedRequest {
@@ -3190,6 +3299,10 @@ function encodeListTeamAgentOptions(_request: ListTeamAgentOptionsRequest): Enco
   return { path: "/team/agent-options", body: undefined };
 }
 
+function encodeListTeamInstalledAgents(_request: ListTeamInstalledAgentsRequest): EncodedRequest {
+  return { path: "/team/installed-agents", body: undefined };
+}
+
 function encodeCreateTerminalTicket(request: CreateTerminalTicketRequest): EncodedRequest {
   const query = new URLSearchParams();
   query.set("agent_handle", String(request.agent_handle));
@@ -3359,6 +3472,14 @@ function decodeRecoverBriefSubmissionFailure(_status: number, value: unknown): v
 }
 
 function decodeReadSubmittedBriefFailure(_status: number, value: unknown): value is Operations["read_submitted_brief"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeSubmitBriefCorrectionFailure(_status: number, value: unknown): value is Operations["submit_brief_correction"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeWithdrawBriefCorrectionFailure(_status: number, value: unknown): value is Operations["withdraw_brief_correction"]["failure"] {
   return isServerError(value);
 }
 
@@ -3590,6 +3711,10 @@ function decodeListTeamAgentOptionsFailure(_status: number, value: unknown): val
   return isServerError(value);
 }
 
+function decodeListTeamInstalledAgentsFailure(_status: number, value: unknown): value is Operations["list_team_installed_agents"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeCreateTerminalTicketFailure(_status: number, value: unknown): value is Operations["create_terminal_ticket"]["failure"] {
   return isServerError(value);
 }
@@ -3644,6 +3769,8 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   submit_brief: { method: "POST", success: 201, encode: encodeSubmitBrief, decode: isSubmittedBrief, decodeFailure: decodeSubmitBriefFailure },
   recover_brief_submission: { method: "GET", success: 200, encode: encodeRecoverBriefSubmission, decode: isBriefSubmissionRecord, decodeFailure: decodeRecoverBriefSubmissionFailure },
   read_submitted_brief: { method: "GET", success: 200, encode: encodeReadSubmittedBrief, decode: isSubmittedBrief, decodeFailure: decodeReadSubmittedBriefFailure },
+  submit_brief_correction: { method: "POST", success: 202, encode: encodeSubmitBriefCorrection, decode: isBriefCorrection, decodeFailure: decodeSubmitBriefCorrectionFailure },
+  withdraw_brief_correction: { method: "DELETE", success: 200, encode: encodeWithdrawBriefCorrection, decode: isBriefCorrection, decodeFailure: decodeWithdrawBriefCorrectionFailure },
   send_brief_to_architect: { method: "POST", success: 204, encode: encodeSendBriefToArchitect, decode: isNoContent, decodeFailure: decodeSendBriefToArchitectFailure },
   confirm_intent: { method: "POST", success: 200, encode: encodeConfirmIntent, decode: isChangeCard, decodeFailure: decodeConfirmIntentFailure },
   get_change: { method: "GET", success: 200, encode: encodeGetChange, decode: isChangeCard, decodeFailure: decodeGetChangeFailure },
@@ -3698,6 +3825,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   set_parallel_builder_limit: { method: "PUT", success: 204, encode: encodeSetParallelBuilderLimit, decode: isNoContent, decodeFailure: decodeSetParallelBuilderLimitFailure },
   set_team_agent_choice: { method: "PUT", success: 204, encode: encodeSetTeamAgentChoice, decode: isNoContent, decodeFailure: decodeSetTeamAgentChoiceFailure },
   list_team_agent_options: { method: "GET", success: 200, encode: encodeListTeamAgentOptions, decode: isListTeamAgentOptionsResponseBody, decodeFailure: decodeListTeamAgentOptionsFailure },
+  list_team_installed_agents: { method: "GET", success: 200, encode: encodeListTeamInstalledAgents, decode: isListTeamInstalledAgentsResponseBody, decodeFailure: decodeListTeamInstalledAgentsFailure },
   create_terminal_ticket: { method: "POST", success: 201, encode: encodeCreateTerminalTicket, decode: isTerminalTicketResult, decodeFailure: decodeCreateTerminalTicketFailure },
   list_traces: { method: "GET", success: 200, encode: encodeListTraces, decode: isTraceList, decodeFailure: decodeListTracesFailure },
 };
@@ -4196,6 +4324,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "commit": {
         "type": "string"
       },
+      "failure_reason": {
+        "type": "string",
+        "enum": [
+          "time_limit",
+          "dependency_preparation",
+          "service_imports_unreadable"
+        ]
+      },
       "message": {
         "type": "string"
       },
@@ -4285,6 +4421,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "$ref": "#/$defs/BaselineTestFailure"
         }
       },
+      "log_status": {
+        "type": "string",
+        "enum": [
+          "available",
+          "absent",
+          "unreadable"
+        ]
+      },
       "next_cursor": {
         "type": "string"
       },
@@ -4368,6 +4512,254 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "size_bytes": {
         "type": "integer"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BriefCorrection": {
+    "type": "object",
+    "required": [
+      "correction_id",
+      "subject",
+      "original",
+      "text",
+      "outcomes_revision",
+      "disposition"
+    ],
+    "properties": {
+      "correction_id": {
+        "type": "string"
+      },
+      "disposition": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "pending"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/PendingBriefCorrection"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "clarification_requested"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/BriefCorrectionClarification"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "already_covered"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/BriefCorrectionCoverage"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "reworded"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/RevisedBriefWording"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "outcome_removed"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/RemovedBriefOutcome"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "withdrawn"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ClosedBriefCorrection"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "replaced"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ClosedBriefCorrection"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "original": {
+        "type": "string"
+      },
+      "outcomes_revision": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "subject": {
+        "$ref": "#/$defs/BriefCorrectionSubject"
+      },
+      "text": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BriefCorrectionClarification": {
+    "type": "object",
+    "required": [
+      "reason"
+    ],
+    "properties": {
+      "reason": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BriefCorrectionCoverage": {
+    "type": "object",
+    "required": [
+      "reason",
+      "wording"
+    ],
+    "properties": {
+      "reason": {
+        "type": "string"
+      },
+      "wording": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BriefCorrectionSubject": {
+    "type": "object",
+    "required": [
+      "target"
+    ],
+    "properties": {
+      "target": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "scope"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/BriefScope"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "outcome"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/BriefOutcomeNumber"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -4474,6 +4866,34 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "BriefFeedback": {
+    "type": "object",
+    "required": [
+      "corrections"
+    ],
+    "properties": {
+      "corrections": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BriefCorrection"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "BriefOutcomeNumber": {
+    "type": "object",
+    "required": [
+      "number"
+    ],
+    "properties": {
+      "number": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false
+  },
   "BriefOutcomes": {
     "type": "object",
     "required": [
@@ -4489,6 +4909,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "minimum": 1
       }
     },
+    "additionalProperties": false
+  },
+  "BriefScope": {
+    "type": "object",
     "additionalProperties": false
   },
   "BriefSourceRead": {
@@ -5847,6 +6271,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         }
       }
     },
+    "additionalProperties": false
+  },
+  "ClosedBriefCorrection": {
+    "type": "object",
     "additionalProperties": false
   },
   "ConfigureModelPayload": {
@@ -7653,6 +8081,33 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "additionalProperties": false
   },
+  "InstalledAgentExecutable": {
+    "type": "object",
+    "required": [
+      "client",
+      "program",
+      "title"
+    ],
+    "properties": {
+      "client": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "antigravity",
+          "cursor",
+          "opencode"
+        ]
+      },
+      "program": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "InstalledAgentModel": {
     "type": "object",
     "required": [
@@ -7912,6 +8367,39 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "array",
         "items": {
           "$ref": "#/$defs/InstalledAgentOption"
+        }
+      },
+      "build_roles": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "builder",
+            "test_writer"
+          ]
+        }
+      },
+      "suggested_choices": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/$defs/RoleAgentChoice"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "ListTeamInstalledAgentsResponseBody": {
+    "type": "object",
+    "required": [
+      "agents",
+      "build_roles",
+      "suggested_choices"
+    ],
+    "properties": {
+      "agents": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/InstalledAgentExecutable"
         }
       },
       "build_roles": {
@@ -8494,6 +8982,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "PendingBriefCorrection": {
+    "type": "object",
+    "required": [
+      "subject"
+    ],
+    "properties": {
+      "subject": {
+        "$ref": "#/$defs/BriefCorrectionSubject"
+      }
+    },
+    "additionalProperties": false
+  },
   "PersonQuestionRequest": {
     "type": "object",
     "required": [
@@ -9062,6 +9562,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "RemovedBriefOutcome": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "RepairApprovalAvailable": {
     "type": "object",
     "additionalProperties": false
@@ -9443,7 +9947,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "custom_protoc_cmd",
           "unmarked_gen_files",
           "non_highbay_eval_dir",
-          "unadopted_go_services",
           "missing_golden_path_assets",
           "existing_git_head_on_new",
           "unreadable_go_mod",
@@ -9877,6 +10380,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "target_revision": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RevisedBriefWording": {
+    "type": "object",
+    "required": [
+      "wording"
+    ],
+    "properties": {
+      "wording": {
         "type": "string"
       }
     },
@@ -13443,6 +13958,34 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "SubmitBriefCorrectionRequestBody": {
+    "type": "object",
+    "required": [
+      "outcomes_revision",
+      "subject",
+      "text",
+      "idempotency_key"
+    ],
+    "properties": {
+      "idempotency_key": {
+        "type": "string"
+      },
+      "outcomes_revision": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "replaces": {
+        "type": "string"
+      },
+      "subject": {
+        "$ref": "#/$defs/BriefCorrectionSubject"
+      },
+      "text": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "SubmitBriefRequestBody": {
     "type": "object",
     "required": [
@@ -13557,6 +14100,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "delivery": {
         "$ref": "#/$defs/BriefDelivery"
+      },
+      "feedback": {
+        "$ref": "#/$defs/BriefFeedback"
       },
       "outcomes": {
         "$ref": "#/$defs/BriefOutcomes"
@@ -17369,6 +17915,11 @@ export function isBaselineTestSource(value: unknown): value is BaselineTestSourc
   return matchesSchema(value, { $ref: "#/$defs/BaselineTestSource" });
 }
 
+// isBriefCorrection validates a parsed answer against the generated BriefCorrection schema.
+export function isBriefCorrection(value: unknown): value is BriefCorrection {
+  return matchesSchema(value, { $ref: "#/$defs/BriefCorrection" });
+}
+
 // isBriefSubmissionRecord validates a parsed answer against the generated BriefSubmissionRecord schema.
 export function isBriefSubmissionRecord(value: unknown): value is BriefSubmissionRecord {
   return matchesSchema(value, { $ref: "#/$defs/BriefSubmissionRecord" });
@@ -17452,6 +18003,11 @@ export function isLegacyCleanup(value: unknown): value is LegacyCleanup {
 // isListTeamAgentOptionsResponseBody validates a parsed answer against the generated ListTeamAgentOptionsResponseBody schema.
 export function isListTeamAgentOptionsResponseBody(value: unknown): value is ListTeamAgentOptionsResponseBody {
   return matchesSchema(value, { $ref: "#/$defs/ListTeamAgentOptionsResponseBody" });
+}
+
+// isListTeamInstalledAgentsResponseBody validates a parsed answer against the generated ListTeamInstalledAgentsResponseBody schema.
+export function isListTeamInstalledAgentsResponseBody(value: unknown): value is ListTeamInstalledAgentsResponseBody {
+  return matchesSchema(value, { $ref: "#/$defs/ListTeamInstalledAgentsResponseBody" });
 }
 
 // isLiveTargetStatus validates a parsed answer against the generated LiveTargetStatus schema.

@@ -464,7 +464,7 @@ export interface ArrivalToastProps {
   onOpenTray: () => void;
 }
 
-// ArrivalToast floats cleanly beneath the top-bar Needs you trigger when a new
+// ArrivalToast rises at the bottom left of the work area (attention.css) when a new
 // person question arrives while both Project channel and the Tray are
 // closed. It pauses its 7 s auto-tuck timer on pointer hover or keyboard focus,
 // never steals focus, and tucks into Needs you without dismissing the request.

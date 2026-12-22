@@ -362,7 +362,7 @@ func TestSkepticReviewRetiresChecklist(t *testing.T) {
 	}
 	readSkeptic := func(cp *ControlPlane, progress *genhighbay.TeamRoleProgress) *genhighbay.TeamRoleState {
 		team.snapshot.Roles = []*genhighbay.TeamRoleState{skepticRole(progress)}
-		ws, err := cp.GetWorkspace(asCaller("alice@example.com", CallerUser))
+		ws, err := cp.GetWorkspace(asCaller("alice@example.com", CallerUser), nil)
 		require.NoError(t, err)
 		for _, role := range ws.Team.Roles {
 			if role.Role == string(CallerSkeptic) {
@@ -455,7 +455,7 @@ func TestSkepticPanelBindingFollowsChecklistThenLatestReview(t *testing.T) {
 			ActiveChangeID: active, Activity: &skepticActivity, ActivitySince: &skepticActivitySince,
 			Progress: progress,
 		}}
-		ws, err := cp.GetWorkspace(asCaller(owner, CallerUser))
+		ws, err := cp.GetWorkspace(asCaller(owner, CallerUser), nil)
 		require.NoError(t, err)
 		for _, role := range ws.Team.Roles {
 			if role.Role == string(CallerSkeptic) {
@@ -491,19 +491,64 @@ func TestSkepticPanelBindingFollowsChecklistThenLatestReview(t *testing.T) {
 		"with no checklist the row sits under the latest complete review")
 	// The fallback-bound entry groups under the reviewed card A in the
 	// workspace activity, not under Project.
-	ws, err := cp.GetWorkspace(asCaller(owner, CallerUser))
-	require.NoError(t, err)
-	subject := ""
-	for _, entry := range ws.Activity {
-		for _, item := range entry.Work {
-			if agent, ok := item.Actor.AsAgent(); ok && agent.Handle == "skeptic-1" {
-				if change, ok := entry.Subject.AsChange(); ok {
-					subject = string(change)
+	readActivity := func() (string, *genhighbay.WorkspaceAgentActivity, *genhighbay.TeamRoleState) {
+		t.Helper()
+		ws, err := cp.GetWorkspace(asCaller(owner, CallerUser), nil)
+		require.NoError(t, err)
+		for _, entry := range ws.Activity {
+			for _, item := range entry.Work {
+				if agent, ok := item.Actor.AsAgent(); ok && agent.Handle == "skeptic-1" {
+					change, _ := entry.Subject.AsChange()
+					return string(change), agent, ws.Team.Roles[0]
 				}
 			}
 		}
+		t.Fatal("workspace read has no Skeptic activity")
+		return "", nil, nil
 	}
+	subject, agent, _ := readActivity()
 	assert.Equal(t, aID, subject, "the submitted row groups under the reviewed card, not Project")
+	_, idle := agent.State.AsIdle()
+	assert.True(t, idle)
+
+	// A different change's Highbay operation still runs even if the last read
+	// found no review due. Its row describes B's operation and A keeps the review.
+	fixtureRole := team.snapshot.Roles[0]
+	fixtureRole.State, fixtureRole.Availability = "working", "running"
+	fixtureRole.HasTerminal = true
+	fixtureRole.ObservedActivity = new("Working")
+	team.pendingActivities = map[string]bool{RoleActivityKey(fixtureRole.Role, fixtureRole.Handle): true}
+	subject, agent, role = readActivity()
+	assert.Equal(t, bID, subject)
+	current, ok := agent.State.AsCurrent()
+	require.True(t, ok)
+	assert.Equal(t, "working", current.Status)
+	assert.Equal(t, &skepticActivity, current.Headline)
+	assert.Empty(t, role.Milestones, "the completed review of A is not work on B")
+	teamSnapshot, err := cp.GetTeam(asCaller(owner, CallerUser))
+	require.NoError(t, err)
+	require.Len(t, teamSnapshot.Roles, 1)
+	assert.Empty(t, teamSnapshot.Roles[0].Milestones, "a separate team read agrees with Activity")
+	assert.Equal(t, "working", teamSnapshot.Roles[0].State, "the raw terminal observation remains available")
+
+	// The terminal may need the person independently of a saved review.
+	team.pendingActivities = nil
+	fixtureRole.State, fixtureRole.Attention = "needs_you", "permission"
+	subject, agent, role = readActivity()
+	assert.Equal(t, bID, subject)
+	current, ok = agent.State.AsCurrent()
+	require.True(t, ok)
+	assert.Equal(t, "permission", current.Status)
+	assert.Empty(t, role.Milestones, "the completed review of A is not the attention request for B")
+
+	// An unspecified terminal block after the assignment ends does not need
+	// the person. The completed review remains the visible result.
+	fixtureRole.Attention = "unknown"
+	subject, agent, role = readActivity()
+	assert.Equal(t, aID, subject)
+	_, idle = agent.State.AsIdle()
+	assert.True(t, idle)
+	assert.Equal(t, wantRow, milestoneViews(role.Milestones))
 
 	// Agreement settles A's reviewed proposal: the fallback stops
 	// binding it, so the idle Skeptic entry stays silent instead of

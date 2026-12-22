@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|rerun-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|rerun-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -229,6 +229,8 @@ func ParseEndpoint(
 		highbayAttachRoleTerminalRowsFlag       = highbayAttachRoleTerminalFlags.String("rows", "30", "")
 		highbayAttachRoleTerminalObserveFlag    = highbayAttachRoleTerminalFlags.String("observe", "false", "")
 
+		highbayListTeamInstalledAgentsFlags = flag.NewFlagSet("list-team-installed-agents", flag.ExitOnError)
+
 		highbayListTeamAgentOptionsFlags = flag.NewFlagSet("list-team-agent-options", flag.ExitOnError)
 
 		highbayDismissTeamNoticeFlags    = flag.NewFlagSet("dismiss-team-notice", flag.ExitOnError)
@@ -260,9 +262,10 @@ func ParseEndpoint(
 		highbayRerunBaselineCheckFlags    = flag.NewFlagSet("rerun-baseline-check", flag.ExitOnError)
 		highbayRerunBaselineCheckBodyFlag = new(cliStringFlag)
 
-		highbayGetBaselineTestFailuresFlags      = flag.NewFlagSet("get-baseline-test-failures", flag.ExitOnError)
-		highbayGetBaselineTestFailuresOpIDFlag   = new(cliStringFlag)
-		highbayGetBaselineTestFailuresCursorFlag = new(cliStringFlag)
+		highbayGetBaselineTestFailuresFlags          = flag.NewFlagSet("get-baseline-test-failures", flag.ExitOnError)
+		highbayGetBaselineTestFailuresOpIDFlag       = new(cliStringFlag)
+		highbayGetBaselineTestFailuresCursorFlag     = new(cliStringFlag)
+		highbayGetBaselineTestFailuresLogDetailsFlag = new(cliStringFlag)
 
 		highbayGetBaselineTestSourceFlags       = flag.NewFlagSet("get-baseline-test-source", flag.ExitOnError)
 		highbayGetBaselineTestSourceOpIDFlag    = new(cliStringFlag)
@@ -287,7 +290,8 @@ func ParseEndpoint(
 		highbayGetServiceImportFileCommitFlag = new(cliStringFlag)
 		highbayGetServiceImportFilePathFlag   = new(cliStringFlag)
 
-		highbayGetWorkspaceFlags = flag.NewFlagSet("get-workspace", flag.ExitOnError)
+		highbayGetWorkspaceFlags               = flag.NewFlagSet("get-workspace", flag.ExitOnError)
+		highbayGetWorkspaceBaselineDetailsFlag = new(cliStringFlag)
 
 		highbayListChangesFlags = flag.NewFlagSet("list-changes", flag.ExitOnError)
 
@@ -307,8 +311,9 @@ func ParseEndpoint(
 		highbayRecoverBriefSubmissionFlags             = flag.NewFlagSet("recover-brief-submission", flag.ExitOnError)
 		highbayRecoverBriefSubmissionSubmissionKeyFlag = new(cliStringFlag)
 
-		highbayReadSubmittedBriefFlags        = flag.NewFlagSet("read-submitted-brief", flag.ExitOnError)
-		highbayReadSubmittedBriefChangeIDFlag = new(cliStringFlag)
+		highbayReadSubmittedBriefFlags                 = flag.NewFlagSet("read-submitted-brief", flag.ExitOnError)
+		highbayReadSubmittedBriefChangeIDFlag          = new(cliStringFlag)
+		highbayReadSubmittedBriefCorrectionDetailsFlag = new(cliStringFlag)
 
 		highbaySendBriefToArchitectFlags        = flag.NewFlagSet("send-brief-to-architect", flag.ExitOnError)
 		highbaySendBriefToArchitectChangeIDFlag = new(cliStringFlag)
@@ -322,6 +327,23 @@ func ParseEndpoint(
 		highbayRecordBriefOutcomesFlags        = flag.NewFlagSet("record-brief-outcomes", flag.ExitOnError)
 		highbayRecordBriefOutcomesBodyFlag     = new(cliStringFlag)
 		highbayRecordBriefOutcomesChangeIDFlag = new(cliStringFlag)
+
+		highbayRecordBriefSourceReadsFlags        = flag.NewFlagSet("record-brief-source-reads", flag.ExitOnError)
+		highbayRecordBriefSourceReadsBodyFlag     = new(cliStringFlag)
+		highbayRecordBriefSourceReadsChangeIDFlag = new(cliStringFlag)
+
+		highbayAddressBriefCorrectionFlags        = flag.NewFlagSet("address-brief-correction", flag.ExitOnError)
+		highbayAddressBriefCorrectionBodyFlag     = new(cliStringFlag)
+		highbayAddressBriefCorrectionChangeIDFlag = new(cliStringFlag)
+
+		highbaySubmitBriefCorrectionFlags        = flag.NewFlagSet("submit-brief-correction", flag.ExitOnError)
+		highbaySubmitBriefCorrectionBodyFlag     = new(cliStringFlag)
+		highbaySubmitBriefCorrectionChangeIDFlag = new(cliStringFlag)
+
+		highbayWithdrawBriefCorrectionFlags                = flag.NewFlagSet("withdraw-brief-correction", flag.ExitOnError)
+		highbayWithdrawBriefCorrectionChangeIDFlag         = new(cliStringFlag)
+		highbayWithdrawBriefCorrectionCorrectionIDFlag     = new(cliStringFlag)
+		highbayWithdrawBriefCorrectionOutcomesRevisionFlag = new(cliStringFlag)
 
 		highbayBeginMigrationChangeFlags    = flag.NewFlagSet("begin-migration-change", flag.ExitOnError)
 		highbayBeginMigrationChangeBodyFlag = new(cliStringFlag)
@@ -605,6 +627,7 @@ func ParseEndpoint(
 	highbayRerunBaselineCheckFlags.Var(highbayRerunBaselineCheckBodyFlag, "body", "")
 	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresOpIDFlag, "op-id", "Operation ID from the selected baseline.")
 	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresCursorFlag, "cursor", "")
+	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresLogDetailsFlag, "log-details", "")
 	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourceOpIDFlag, "op-id", "Operation ID from the selected starting check.")
 	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourcePackageFlag, "package", "")
 	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourceTestFlag, "test", "")
@@ -618,6 +641,7 @@ func ParseEndpoint(
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileOpIDFlag, "op-id", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileCommitFlag, "commit", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFilePathFlag, "path", "")
+	highbayGetWorkspaceFlags.Var(highbayGetWorkspaceBaselineDetailsFlag, "baseline-details", "")
 	highbayWaitForChangesFlags.Var(highbayWaitForChangesSinceFlag, "since", "")
 	highbaySubmitBriefFlags.Var(highbaySubmitBriefBodyFlag, "body", "")
 	highbayStartRepositoryBriefFlags.Var(highbayStartRepositoryBriefBodyFlag, "body", "")
@@ -625,11 +649,21 @@ func ParseEndpoint(
 	highbayStartSavedRepositoryBriefFlags.Var(highbayStartSavedRepositoryBriefChangeIDFlag, "change-id", "The saved brief to start.")
 	highbayRecoverBriefSubmissionFlags.Var(highbayRecoverBriefSubmissionSubmissionKeyFlag, "submission-key", "The UUID kept with the submitted browser draft.")
 	highbayReadSubmittedBriefFlags.Var(highbayReadSubmittedBriefChangeIDFlag, "change-id", "Server-issued change identifier.")
+	highbayReadSubmittedBriefFlags.Var(highbayReadSubmittedBriefCorrectionDetailsFlag, "correction-details", "")
 	highbaySendBriefToArchitectFlags.Var(highbaySendBriefToArchitectChangeIDFlag, "change-id", "Server-issued change identifier.")
 	highbayBeginChangeFlags.Var(highbayBeginChangeBodyFlag, "body", "")
 	highbayGetBriefFlags.Var(highbayGetBriefChangeIDFlag, "change-id", "Server-issued change identifier from begin_change, list_changes, or a notice in the project channel.")
 	highbayRecordBriefOutcomesFlags.Var(highbayRecordBriefOutcomesBodyFlag, "body", "")
 	highbayRecordBriefOutcomesFlags.Var(highbayRecordBriefOutcomesChangeIDFlag, "change-id", "The brief from get_brief.")
+	highbayRecordBriefSourceReadsFlags.Var(highbayRecordBriefSourceReadsBodyFlag, "body", "")
+	highbayRecordBriefSourceReadsFlags.Var(highbayRecordBriefSourceReadsChangeIDFlag, "change-id", "The saved brief whose direction the Architect is working from.")
+	highbayAddressBriefCorrectionFlags.Var(highbayAddressBriefCorrectionBodyFlag, "body", "")
+	highbayAddressBriefCorrectionFlags.Var(highbayAddressBriefCorrectionChangeIDFlag, "change-id", "The saved brief for which Highbay assigned the correction.")
+	highbaySubmitBriefCorrectionFlags.Var(highbaySubmitBriefCorrectionBodyFlag, "body", "")
+	highbaySubmitBriefCorrectionFlags.Var(highbaySubmitBriefCorrectionChangeIDFlag, "change-id", "The submitted brief the person is reading.")
+	highbayWithdrawBriefCorrectionFlags.Var(highbayWithdrawBriefCorrectionChangeIDFlag, "change-id", "The submitted brief holding the correction.")
+	highbayWithdrawBriefCorrectionFlags.Var(highbayWithdrawBriefCorrectionCorrectionIDFlag, "correction-id", "The saved correction the person wants to withdraw.")
+	highbayWithdrawBriefCorrectionFlags.Var(highbayWithdrawBriefCorrectionOutcomesRevisionFlag, "outcomes-revision", "")
 	highbayBeginMigrationChangeFlags.Var(highbayBeginMigrationChangeBodyFlag, "body", "")
 	highbaySkipLegacyCleanupFlags.Var(highbaySkipLegacyCleanupFeatureChangeIDFlag, "feature-change-id", "The saved feature waiting for the migration.")
 	highbayStartLegacyCleanupFlags.Var(highbayStartLegacyCleanupFeatureChangeIDFlag, "feature-change-id", "The feature waiting for this migration's cleanup.")
@@ -785,6 +819,7 @@ func ParseEndpoint(
 	highbayRestartTeamRoleFlags.Usage = highbayRestartTeamRoleUsage
 	highbayCreateTerminalTicketFlags.Usage = highbayCreateTerminalTicketUsage
 	highbayAttachRoleTerminalFlags.Usage = highbayAttachRoleTerminalUsage
+	highbayListTeamInstalledAgentsFlags.Usage = highbayListTeamInstalledAgentsUsage
 	highbayListTeamAgentOptionsFlags.Usage = highbayListTeamAgentOptionsUsage
 	highbayDismissTeamNoticeFlags.Usage = highbayDismissTeamNoticeUsage
 	highbayReportProgressFlags.Usage = highbayReportProgressUsage
@@ -813,6 +848,10 @@ func ParseEndpoint(
 	highbayBeginChangeFlags.Usage = highbayBeginChangeUsage
 	highbayGetBriefFlags.Usage = highbayGetBriefUsage
 	highbayRecordBriefOutcomesFlags.Usage = highbayRecordBriefOutcomesUsage
+	highbayRecordBriefSourceReadsFlags.Usage = highbayRecordBriefSourceReadsUsage
+	highbayAddressBriefCorrectionFlags.Usage = highbayAddressBriefCorrectionUsage
+	highbaySubmitBriefCorrectionFlags.Usage = highbaySubmitBriefCorrectionUsage
+	highbayWithdrawBriefCorrectionFlags.Usage = highbayWithdrawBriefCorrectionUsage
 	highbayBeginMigrationChangeFlags.Usage = highbayBeginMigrationChangeUsage
 	highbaySkipLegacyCleanupFlags.Usage = highbaySkipLegacyCleanupUsage
 	highbayStartLegacyCleanupFlags.Usage = highbayStartLegacyCleanupUsage
@@ -1075,6 +1114,9 @@ func ParseEndpoint(
 			case "attach-role-terminal":
 				epf = highbayAttachRoleTerminalFlags
 
+			case "list-team-installed-agents":
+				epf = highbayListTeamInstalledAgentsFlags
+
 			case "list-team-agent-options":
 				epf = highbayListTeamAgentOptionsFlags
 
@@ -1158,6 +1200,18 @@ func ParseEndpoint(
 
 			case "record-brief-outcomes":
 				epf = highbayRecordBriefOutcomesFlags
+
+			case "record-brief-source-reads":
+				epf = highbayRecordBriefSourceReadsFlags
+
+			case "address-brief-correction":
+				epf = highbayAddressBriefCorrectionFlags
+
+			case "submit-brief-correction":
+				epf = highbaySubmitBriefCorrectionFlags
+
+			case "withdraw-brief-correction":
+				epf = highbayWithdrawBriefCorrectionFlags
 
 			case "begin-migration-change":
 				epf = highbayBeginMigrationChangeFlags
@@ -1515,6 +1569,8 @@ func ParseEndpoint(
 			case "attach-role-terminal":
 				endpoint = c.AttachRoleTerminal()
 				data, err = highbayc.BuildAttachRoleTerminalPayload(highbayAttachRoleTerminalRoleFlag.value, highbayAttachRoleTerminalServiceKeyFlag.value, highbayAttachRoleTerminalTicketFlag.value, *highbayAttachRoleTerminalColsFlag, *highbayAttachRoleTerminalRowsFlag, *highbayAttachRoleTerminalObserveFlag)
+			case "list-team-installed-agents":
+				endpoint = c.ListTeamInstalledAgents()
 			case "list-team-agent-options":
 				endpoint = c.ListTeamAgentOptions()
 			case "dismiss-team-notice":
@@ -1545,7 +1601,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildRerunBaselineCheckPayload(highbayRerunBaselineCheckBodyFlag.value)
 			case "get-baseline-test-failures":
 				endpoint = c.GetBaselineTestFailures()
-				data, err = highbayc.BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpIDFlag.value, highbayGetBaselineTestFailuresCursorFlag.value)
+				data, err = highbayc.BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpIDFlag.value, highbayGetBaselineTestFailuresCursorFlag.value, highbayGetBaselineTestFailuresLogDetailsFlag.value)
 			case "get-baseline-test-source":
 				endpoint = c.GetBaselineTestSource()
 				data, err = highbayc.BuildGetBaselineTestSourcePayload(highbayGetBaselineTestSourceOpIDFlag.value, highbayGetBaselineTestSourcePackageFlag.value, highbayGetBaselineTestSourceTestFlag.value)
@@ -1563,6 +1619,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpIDFlag.value, highbayGetServiceImportFileCommitFlag.value, highbayGetServiceImportFilePathFlag.value)
 			case "get-workspace":
 				endpoint = c.GetWorkspace()
+				data, err = highbayc.BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetailsFlag.value)
 			case "list-changes":
 				endpoint = c.ListChanges()
 			case "wait-for-changes":
@@ -1582,7 +1639,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildRecoverBriefSubmissionPayload(highbayRecoverBriefSubmissionSubmissionKeyFlag.value)
 			case "read-submitted-brief":
 				endpoint = c.ReadSubmittedBrief()
-				data, err = highbayc.BuildReadSubmittedBriefPayload(highbayReadSubmittedBriefChangeIDFlag.value)
+				data, err = highbayc.BuildReadSubmittedBriefPayload(highbayReadSubmittedBriefChangeIDFlag.value, highbayReadSubmittedBriefCorrectionDetailsFlag.value)
 			case "send-brief-to-architect":
 				endpoint = c.SendBriefToArchitect()
 				data, err = highbayc.BuildSendBriefToArchitectPayload(highbaySendBriefToArchitectChangeIDFlag.value)
@@ -1595,6 +1652,18 @@ func ParseEndpoint(
 			case "record-brief-outcomes":
 				endpoint = c.RecordBriefOutcomes()
 				data, err = highbayc.BuildRecordBriefOutcomesPayload(highbayRecordBriefOutcomesBodyFlag.value, highbayRecordBriefOutcomesChangeIDFlag.value)
+			case "record-brief-source-reads":
+				endpoint = c.RecordBriefSourceReads()
+				data, err = highbayc.BuildRecordBriefSourceReadsPayload(highbayRecordBriefSourceReadsBodyFlag.value, highbayRecordBriefSourceReadsChangeIDFlag.value)
+			case "address-brief-correction":
+				endpoint = c.AddressBriefCorrection()
+				data, err = highbayc.BuildAddressBriefCorrectionPayload(highbayAddressBriefCorrectionBodyFlag.value, highbayAddressBriefCorrectionChangeIDFlag.value)
+			case "submit-brief-correction":
+				endpoint = c.SubmitBriefCorrection()
+				data, err = highbayc.BuildSubmitBriefCorrectionPayload(highbaySubmitBriefCorrectionBodyFlag.value, highbaySubmitBriefCorrectionChangeIDFlag.value)
+			case "withdraw-brief-correction":
+				endpoint = c.WithdrawBriefCorrection()
+				data, err = highbayc.BuildWithdrawBriefCorrectionPayload(highbayWithdrawBriefCorrectionChangeIDFlag.value, highbayWithdrawBriefCorrectionCorrectionIDFlag.value, highbayWithdrawBriefCorrectionOutcomesRevisionFlag.value)
 			case "begin-migration-change":
 				endpoint = c.BeginMigrationChange()
 				data, err = highbayc.BuildBeginMigrationChangePayload(highbayBeginMigrationChangeBodyFlag.value)
@@ -2052,6 +2121,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    restart-team-role: Atomically stop and remove a role's existing managed herdr-core terminal (when present) and launch a fresh managed herdr-core terminal for that role using the supplied choice, saved choice, or installed default. External non-managed sessions are never replaced.`)
 	fmt.Fprintln(os.Stderr, `    create-terminal-ticket: Mint a single-use 30-second WebSocket upgrade ticket for the live terminal of the registered agent the project owner selected.`)
 	fmt.Fprintln(os.Stderr, `    attach-role-terminal: Upgrade to a bidirectional WebSocket attached to a role's live herdr-core PTY with 256 KiB credit flow control.`)
+	fmt.Fprintln(os.Stderr, `    list-team-installed-agents: List the owner's installed coding agents and role choices before a design or build starts. Highbay resolves executable paths without running the clients. Launch still checks the selected executable and required switches.`)
 	fmt.Fprintln(os.Stderr, `    list-team-agent-options: List installed coding-agent executables and check their launch options when the user opens or refreshes the picker. A failed option check is reported beside the executable.`)
 	fmt.Fprintln(os.Stderr, `    dismiss-team-notice: Save the user's dismissal of one project notice without changing agent capability or startup behavior.`)
 	fmt.Fprintln(os.Stderr, `    report-progress: Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication, binds a Builder or Tester checklist to the current assignment, and saves the last accepted report for each agent. Highbay derives server-owned milestone rows (such as accepted tests or the verification state) from saved assignment state and adds them to reads and to this result; the payload carries only the agent's own steps.`)
@@ -2079,7 +2149,11 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    send-brief-to-architect: Wake the Architect for a change the user already saved, or retry an unconfirmed wake. A request authorized during repository setup must match the current passing commit. The owner can start the saved request again in Discover if the commit changed. A confirmed or active notification for the same scope is reused.`)
 	fmt.Fprintln(os.Stderr, `    begin-change: Save the user's request directly from an Architect coding session and return the state of first-use repository setup. Reusing the same words in the same session while that brief still has no proposal returns its identity.`)
 	fmt.Fprintln(os.Stderr, `    get-brief: Open the original brief and its local attachment paths for the project's Architect and Skeptic. An Architect's first read records delivery so the workspace can report it. A Skeptic read leaves delivery unchanged.`)
-	fmt.Fprintln(os.Stderr, `    record-brief-outcomes: Save the Architect's proposed system scope and outcomes for a brief before its first proposal. Updating the report leaves the original brief and attachments intact. An identical retry returns the saved revision.`)
+	fmt.Fprintln(os.Stderr, `    record-brief-outcomes: Save the Architect's proposed system scope and outcomes before the first proposal. Highbay keeps earlier private source reads. An open correction, an applied correction, or an answer that cites existing wording protects the direction from a full replacement.`)
+	fmt.Fprintln(os.Stderr, `    record-brief-source-reads: Add newly consulted private sources to a brief with saved direction, before its first proposal. A correction can be open or settled. Highbay keeps the wording and direction revision and records each exact observation once.`)
+	fmt.Fprintln(os.Stderr, `    address-brief-correction: Answer the next pending correction in the brief revision the Architect read. Highbay applies the response to that correction and adds any newly consulted private sources while keeping the rest of the direction. The result returns the saved direction and who acts next.`)
+	fmt.Fprintln(os.Stderr, `    submit-brief-correction: Save the person's correction to a scope or an outcome before the first proposal. Highbay checks the exact revision the person reviewed and wakes the Architect from the saved correction. Replaying the same key and input returns that correction and its current disposition.`)
+	fmt.Fprintln(os.Stderr, `    withdraw-brief-correction: Withdraw an open correction from the person's saved brief. This leaves the reported direction intact. Repeating a successful withdrawal returns the saved correction.`)
 	fmt.Fprintln(os.Stderr, `    begin-migration-change: Open the separate change for the owner's saved migrate-first decision. Highbay binds it to the selected repository and existing behavior. Repeating the request returns the same migration change.`)
 	fmt.Fprintln(os.Stderr, `    skip-legacy-cleanup: Keep the remaining legacy files after the migration reaches its original branch. Highbay records the owner's decision so the same saved feature can start on that commit.`)
 	fmt.Fprintln(os.Stderr, `    start-legacy-cleanup: Prepare an isolated cleanup of superseded files from before the verified migration. Repeat to resume the same attempt when its worker stops.`)
@@ -2193,7 +2267,7 @@ func highbayProposeChangeUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay propose-change --body '{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U000daec5\",\n            \"\U00035e8c\",\n            \"\U000b1fe7\",\n            \"\U000a1062\"\n         ],\n         \"summary\": \"9qn\"\n      },\n      \"change_id\": \"Omnis nesciunt vero aut.\",\n      \"story_refresh_op_id\": \"Est debitis enim reiciendis quisquam eos.\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay propose-change --body '{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U000daec5\",\n            \"\U00035e8c\",\n            \"\U000b1fe7\",\n            \"\U000a1062\"\n         ],\n         \"summary\": \"9qn\"\n      },\n      \"change_id\": \"Omnis nesciunt vero aut.\",\n      \"outcomes_revision\": 2853325375914214508,\n      \"story_refresh_op_id\": \"Est debitis enim reiciendis quisquam eos.\"\n   }'")
 }
 
 func highbayReviseChangeUsage() {
@@ -2896,6 +2970,22 @@ func highbayAttachRoleTerminalUsage() {
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay attach-role-terminal --role \"test_writer\" --service-key \"wrz\" --ticket \"e7j\" --cols 195 --rows 130 --observe false")
 }
 
+func highbayListTeamInstalledAgentsUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay list-team-installed-agents", os.Args[0])
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `List the owner's installed coding agents and role choices before a design or build starts. Highbay resolves executable paths without running the clients. Launch still checks the selected executable and required switches.`)
+
+	// Flags list
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-team-installed-agents")
+}
+
 func highbayListTeamAgentOptionsUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay list-team-agent-options", os.Args[0])
@@ -3083,6 +3173,7 @@ func highbayGetBaselineTestFailuresUsage() {
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-baseline-test-failures", os.Args[0])
 	fmt.Fprint(os.Stderr, " -op-id STRING")
 	fmt.Fprint(os.Stderr, " -cursor STRING")
+	fmt.Fprint(os.Stderr, " -log-details BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3092,10 +3183,11 @@ func highbayGetBaselineTestFailuresUsage() {
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -op-id STRING: Operation ID from the selected baseline.`)
 	fmt.Fprintln(os.Stderr, `    -cursor STRING: `)
+	fmt.Fprintln(os.Stderr, `    -log-details BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-baseline-test-failures --op-id \"aaf633643b0a0568dcd9c2d4a007446d\" --cursor \"zjt\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-baseline-test-failures --op-id \"aaf633643b0a0568dcd9c2d4a007446d\" --cursor \"zjt\" --log-details true")
 }
 
 func highbayGetBaselineTestSourceUsage() {
@@ -3207,6 +3299,7 @@ func highbayGetServiceImportFileUsage() {
 func highbayGetWorkspaceUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-workspace", os.Args[0])
+	fmt.Fprint(os.Stderr, " -baseline-details BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3214,10 +3307,11 @@ func highbayGetWorkspaceUsage() {
 	fmt.Fprintln(os.Stderr, `Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
 
 	// Flags list
+	fmt.Fprintln(os.Stderr, `    -baseline-details BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-workspace")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-workspace --baseline-details false")
 }
 
 func highbayListChangesUsage() {
@@ -3332,6 +3426,7 @@ func highbayReadSubmittedBriefUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay read-submitted-brief", os.Args[0])
 	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -correction-details BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3340,10 +3435,11 @@ func highbayReadSubmittedBriefUsage() {
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -change-id STRING: Server-issued change identifier.`)
+	fmt.Fprintln(os.Stderr, `    -correction-details BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay read-submitted-brief --change-id \"ok\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay read-submitted-brief --change-id \"ok\" --correction-details true")
 }
 
 func highbaySendBriefToArchitectUsage() {
@@ -3409,7 +3505,7 @@ func highbayRecordBriefOutcomesUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Save the Architect's proposed system scope and outcomes for a brief before its first proposal. Updating the report leaves the original brief and attachments intact. An identical retry returns the saved revision.`)
+	fmt.Fprintln(os.Stderr, `Save the Architect's proposed system scope and outcomes before the first proposal. Highbay keeps earlier private source reads. An open correction, an applied correction, or an answer that cites existing wording protects the direction from a full replacement.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -3418,6 +3514,88 @@ func highbayRecordBriefOutcomesUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay record-brief-outcomes --body '{\n      \"direction\": {\n         \"outcomes\": [\n            \"2la\"\n         ],\n         \"source_reads\": [\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            }\n         ],\n         \"system_scope\": \"foo\"\n      },\n      \"previous_revision\": 4759307349403075018\n   }' --change-id \"p\"")
+}
+
+func highbayRecordBriefSourceReadsUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay record-brief-source-reads", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Add newly consulted private sources to a brief with saved direction, before its first proposal. A correction can be open or settled. Highbay keeps the wording and direction revision and records each exact observation once.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: The saved brief whose direction the Architect is working from.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay record-brief-source-reads --body '{\n      \"source_reads\": [\n         {\n            \"label\": \"0cv\",\n            \"locator\": \"b1m\",\n            \"observed\": \"al5\",\n            \"read_at\": \"1978-02-20T04:06:01Z\"\n         },\n         {\n            \"label\": \"0cv\",\n            \"locator\": \"b1m\",\n            \"observed\": \"al5\",\n            \"read_at\": \"1978-02-20T04:06:01Z\"\n         }\n      ]\n   }' --change-id \"r\"")
+}
+
+func highbayAddressBriefCorrectionUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay address-brief-correction", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Answer the next pending correction in the brief revision the Architect read. Highbay applies the response to that correction and adds any newly consulted private sources while keeping the rest of the direction. The result returns the saved direction and who acts next.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: The saved brief for which Highbay assigned the correction.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay address-brief-correction --body '{\n      \"additional_source_reads\": [\n         {\n            \"label\": \"0cv\",\n            \"locator\": \"b1m\",\n            \"observed\": \"al5\",\n            \"read_at\": \"1978-02-20T04:06:01Z\"\n         },\n         {\n            \"label\": \"0cv\",\n            \"locator\": \"b1m\",\n            \"observed\": \"al5\",\n            \"read_at\": \"1978-02-20T04:06:01Z\"\n         }\n      ],\n      \"previous_revision\": 4780171527966715666,\n      \"response\": {\n         \"type\": \"already_covered\",\n         \"value\": {\n            \"reason\": \"agd\",\n            \"subject\": {\n               \"target\": {\n                  \"type\": \"outcome\",\n                  \"value\": {\n                     \"number\": 28548322967717569\n                  }\n               }\n            }\n         }\n      }\n   }' --change-id \"t\"")
+}
+
+func highbaySubmitBriefCorrectionUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay submit-brief-correction", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Save the person's correction to a scope or an outcome before the first proposal. Highbay checks the exact revision the person reviewed and wakes the Architect from the saved correction. Replaying the same key and input returns that correction and its current disposition.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: The submitted brief the person is reading.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay submit-brief-correction --body '{\n      \"idempotency_key\": \"h1j\",\n      \"outcomes_revision\": 1077800389089049214,\n      \"replaces\": \"m6\",\n      \"subject\": {\n         \"target\": {\n            \"type\": \"outcome\",\n            \"value\": {\n               \"number\": 28548322967717569\n            }\n         }\n      },\n      \"text\": \"52a\"\n   }' --change-id \"3\"")
+}
+
+func highbayWithdrawBriefCorrectionUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay withdraw-brief-correction", os.Args[0])
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -correction-id STRING")
+	fmt.Fprint(os.Stderr, " -outcomes-revision INT64")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Withdraw an open correction from the person's saved brief. This leaves the reported direction intact. Repeating a successful withdrawal returns the saved correction.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: The submitted brief holding the correction.`)
+	fmt.Fprintln(os.Stderr, `    -correction-id STRING: The saved correction the person wants to withdraw.`)
+	fmt.Fprintln(os.Stderr, `    -outcomes-revision INT64: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay withdraw-brief-correction --change-id \"z5h\" --correction-id \"by\" --outcomes-revision 3631945007857168633")
 }
 
 func highbayBeginMigrationChangeUsage() {

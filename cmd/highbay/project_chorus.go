@@ -143,14 +143,10 @@ func (c teamCommands) connectChorus(ctx context.Context) (project.TeamChorus, er
 	}
 	status, err := c.chorusStatus(ctx, c.chorusEnv, chorus.Path)
 	if errors.Is(err, errChorusStopped) {
-		startup, resolveErr := c.resolveChorusForStartup(ctx, chorus)
-		if resolveErr != nil {
-			return nil, resolveErr
-		}
-		if _, upErr := c.run(ctx, c.chorusUpEnv(), "", startup.Path, "up"); upErr != nil {
+		if _, upErr := c.run(ctx, c.chorusUpEnv(), "", chorus.Path, "up"); upErr != nil {
 			return nil, errors.New("Chorus managed address is unavailable")
 		}
-		status, err = c.chorusStatus(ctx, c.chorusEnv, startup.Path)
+		status, err = c.chorusStatus(ctx, c.chorusEnv, chorus.Path)
 	}
 	if err != nil {
 		return nil, err

@@ -111,7 +111,10 @@ happening, whether they need to do anything, and what they can do if they want t
    - **Center Stage** holds the artifact across Work, Current design, Discover,
      Design, Build, and Validate. Keep tabs and reading positions fixed while
      activity changes. Put a reason the person cannot act beside that action.
-   - **Agents** opens one bottom panel with Activity and Project channel.
+   - **Agents** opens one panel with Activity and Project channel: below the
+     stage, or at its right on a window of 1360 px and wider, where the stage
+     keeps at least 920 px. The window's width alone decides the place, so
+     the panel never changes sides while the person works.
      Activity shows work outside the current stage. An agent's card shows their
      state and checklist and opens the questions for their request. Open the
      original question in Project channel from the selected card. Without
@@ -121,7 +124,9 @@ happening, whether they need to do anything, and what they can do if they want t
      to copy or discard.
      Open terminal shows the selected role's session inside the panel with a
      switcher and All agents to go back. Models opens from the panel header.
-     The stage keeps its width and scrolls above the panel. On phones the
+     Below the stage, the panel's header sits on Project channel's column for
+     every tab, and the stage scrolls above the panel. At the right, the
+     stage's layouts follow the width left beside the panel. On phones the
      collapsed row is a shelf, and a virtual keyboard for a stage editor
      hides the shelf while keeping the person's place.
    - **Detail pane** holds supporting material the person opened to read.
@@ -240,10 +245,12 @@ To review the real UI interactively without LLMs or Docker, run:
 | `Select`, `SelectOption` | Choose one option from a themed Radix combobox list. |
 | `useOpenListOrder` | Keep visible rows in place while a list is open, append new rows, and start from the current order when it opens again. |
 | `DropdownMenu`, `DropdownItem` | Open a set of actions with keyboard navigation and focus return. |
-| `Dock`, `DockTabActive` | Open the resizable Agents panel below the stage, with accessible tabs and portaled menus that close when their anchor becomes inactive. |
+| `Dock`, `DockTabActive` | Open the Agents panel below the stage (resizable) or at its right on a wide window, with accessible tabs and portaled menus that close when their anchor becomes inactive. |
+| `claimAgentsSlot`, `agentsWaiting`, `useAgentsWaiting` | Give the place at the stage's right back to the Agents panel when the person asks to see it, and tell whether the open panel waits behind a detail pane, so the Agents button shows it instead of closing it. A side or overlay `DetailPane` takes that place when it opens; the other pane waits hidden with its state, and the Agents panel names a waiting detail so the person can bring it back. |
 | `Popover` | Open a small set of choices beside their action. |
 | `EditorSuggestions` | Position suggestions beside an editor outside scrollable panes and keep focus in the editor. |
 | `AgentChoiceFields`, `LaunchChoicesBox` | Show installed agent capabilities and the choices for a role's next launch. |
+| `AgentDiscoveryNotice` | Show progress while Highbay checks for installed agents, and offer a retry if the check fails. |
 | `CheckInstalledAgentsButton` | Check which coding agents and launch options are available from Models, Discover or Build. |
 | `LaunchOptionsNotice` | Name each installed client whose options could not be checked and point to Check installed agents. |
 | `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |
@@ -291,6 +298,11 @@ reading position and opener. Close returns to the project opener. Other
 reading panes use the place-based header controls described above.
 
 Run the build to enforce these boundaries and regenerate the embedded page.
+
+In tests that inspect live DOM nodes, assert a boolean comparison for node
+identity or exact absence (`null` or `undefined`). Give the assertion a message
+that names the expected behavior so failure output contains no live DOM tree.
+
 For a journey change, check the rendered widescreen, desktop, and phone layouts
 in both themes. Inspect each final screen at reading size before hovering.
 Check which actions are recognizable, how real values read in headings, and

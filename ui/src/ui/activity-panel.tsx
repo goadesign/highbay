@@ -91,7 +91,7 @@ function keepFocusedActionVisible(
   before: ReadonlyMap<HTMLElement, number>,
   after: ReadonlyMap<HTMLElement, number>,
   previousScroll: number,
-  phone: boolean,
+  vertical: boolean,
 ): HTMLElement | undefined {
   const action = document.activeElement;
   const role = action?.closest<HTMLElement>("[data-activity-role]");
@@ -106,10 +106,10 @@ function keepFocusedActionVisible(
   const movement = current - previous;
   const bounds = action.getBoundingClientRect();
   const view = viewport.getBoundingClientRect();
-  const previousStart = phone ? bounds.top - view.top + viewport.scrollTop - movement - previousScroll
+  const previousStart = vertical ? bounds.top - view.top + viewport.scrollTop - movement - previousScroll
     : bounds.left - view.left + viewport.scrollLeft - movement - previousScroll;
-  if (previousStart < 0 || previousStart + (phone ? bounds.height : bounds.width) > (phone ? viewport.clientHeight : viewport.clientWidth)) return;
-  if (phone) viewport.scrollTop = previousScroll + movement;
+  if (previousStart < 0 || previousStart + (vertical ? bounds.height : bounds.width) > (vertical ? viewport.clientHeight : viewport.clientWidth)) return;
+  if (vertical) viewport.scrollTop = previousScroll + movement;
   else viewport.scrollLeft = previousScroll + movement;
   return addedAbove[0];
 }
@@ -206,9 +206,13 @@ export function ActivityDetails({
   const rowPositions = useRef(new Map<HTMLElement, number>());
   const scroll = useRef({ top: 0, left: 0 });
 
+  // measureWorkingRows names the working agents below the visible ones and
+  // the arrival above them. Only a panel that lists agents top to bottom can
+  // hold either (activity-panel.css); side by side every card starts in view,
+  // so the cues clear whatever the window's width.
   const measureWorkingRows = useCallback((viewport: HTMLDivElement) => {
-    if (!window.matchMedia("(max-width: 600px)").matches) return;
-    const rows = workingRowsBelow(viewport, overflowFooter.current?.offsetHeight ?? 0);
+    const vertical = window.getComputedStyle(viewport).gridAutoFlow !== "column";
+    const rows = vertical ? workingRowsBelow(viewport, overflowFooter.current?.offsetHeight ?? 0) : [];
     const name = rows[0]?.querySelector(".activity-panel-role-title > strong")?.textContent;
     const label = rows.length === 0 ? null
       : rows.length === 1 && name ? `${name} below` : `${rows.length} agents below`;
@@ -252,15 +256,17 @@ export function ActivityDetails({
     const before = rowPositions.current;
     const after = new Map<HTMLElement, number>();
     rowPositions.current = after;
-    const phone = window.matchMedia("(max-width: 600px)").matches;
+    // A narrow panel lists agents top to bottom (activity-panel.css); a wide
+    // one lays them side by side, so rows move along that direction.
+    const vertical = window.getComputedStyle(viewport).gridAutoFlow !== "column";
     for (const row of viewport.querySelectorAll<HTMLElement>("[data-activity-role]")) {
-      after.set(row, phone ? row.offsetTop : row.offsetLeft);
+      after.set(row, vertical ? row.offsetTop : row.offsetLeft);
     }
     const arrival = focusHandle ? undefined
-      : keepFocusedActionVisible(viewport, before, after, phone ? scroll.current.top : scroll.current.left, phone);
-    if (phone && arrival !== undefined) arrivalAbove.current = arrival;
+      : keepFocusedActionVisible(viewport, before, after, vertical ? scroll.current.top : scroll.current.left, vertical);
+    if (vertical && arrival !== undefined) arrivalAbove.current = arrival;
     if (focusHandle || arrival !== undefined) finishLiveLayout(viewport);
-    else animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard", phone ? "y" : "x");
+    else animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard", vertical ? "y" : "x");
     scroll.current = { top: viewport.scrollTop, left: viewport.scrollLeft };
   }, [active, cards, focusHandle]);
 

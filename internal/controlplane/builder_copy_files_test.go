@@ -45,7 +45,7 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	_, err = getBuilderMaterial(cp, builder)
 	var blocked *genhighbay.CopyOffBranch
 	require.ErrorAs(t, err, &blocked)
-	workspace, err := cp.GetWorkspace(user)
+	workspace, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.Len(t, workspace.OpenBuild.TargetProgress.WorkerBlockers, 1)
 	review, ok := workspace.OpenBuild.TargetProgress.WorkerBlockers[0].Blocker.AsWorkingCopyReview()

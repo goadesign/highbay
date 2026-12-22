@@ -56,6 +56,7 @@ type Endpoints struct {
 	RestartTeamRole               goa.Endpoint
 	CreateTerminalTicket          goa.Endpoint
 	AttachRoleTerminal            goa.Endpoint
+	ListTeamInstalledAgents       goa.Endpoint
 	ListTeamAgentOptions          goa.Endpoint
 	DismissTeamNotice             goa.Endpoint
 	ReportProgress                goa.Endpoint
@@ -84,6 +85,10 @@ type Endpoints struct {
 	BeginChange                   goa.Endpoint
 	GetBrief                      goa.Endpoint
 	RecordBriefOutcomes           goa.Endpoint
+	RecordBriefSourceReads        goa.Endpoint
+	AddressBriefCorrection        goa.Endpoint
+	SubmitBriefCorrection         goa.Endpoint
+	WithdrawBriefCorrection       goa.Endpoint
 	BeginMigrationChange          goa.Endpoint
 	SkipLegacyCleanup             goa.Endpoint
 	StartLegacyCleanup            goa.Endpoint
@@ -205,6 +210,7 @@ func NewEndpoints(s Service) *Endpoints {
 		RestartTeamRole:               NewRestartTeamRoleEndpoint(s),
 		CreateTerminalTicket:          NewCreateTerminalTicketEndpoint(s),
 		AttachRoleTerminal:            NewAttachRoleTerminalEndpoint(s),
+		ListTeamInstalledAgents:       NewListTeamInstalledAgentsEndpoint(s),
 		ListTeamAgentOptions:          NewListTeamAgentOptionsEndpoint(s),
 		DismissTeamNotice:             NewDismissTeamNoticeEndpoint(s),
 		ReportProgress:                NewReportProgressEndpoint(s),
@@ -233,6 +239,10 @@ func NewEndpoints(s Service) *Endpoints {
 		BeginChange:                   NewBeginChangeEndpoint(s),
 		GetBrief:                      NewGetBriefEndpoint(s),
 		RecordBriefOutcomes:           NewRecordBriefOutcomesEndpoint(s),
+		RecordBriefSourceReads:        NewRecordBriefSourceReadsEndpoint(s),
+		AddressBriefCorrection:        NewAddressBriefCorrectionEndpoint(s),
+		SubmitBriefCorrection:         NewSubmitBriefCorrectionEndpoint(s),
+		WithdrawBriefCorrection:       NewWithdrawBriefCorrectionEndpoint(s),
 		BeginMigrationChange:          NewBeginMigrationChangeEndpoint(s),
 		SkipLegacyCleanup:             NewSkipLegacyCleanupEndpoint(s),
 		StartLegacyCleanup:            NewStartLegacyCleanupEndpoint(s),
@@ -344,6 +354,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.RestartTeamRole = m(e.RestartTeamRole)
 	e.CreateTerminalTicket = m(e.CreateTerminalTicket)
 	e.AttachRoleTerminal = m(e.AttachRoleTerminal)
+	e.ListTeamInstalledAgents = m(e.ListTeamInstalledAgents)
 	e.ListTeamAgentOptions = m(e.ListTeamAgentOptions)
 	e.DismissTeamNotice = m(e.DismissTeamNotice)
 	e.ReportProgress = m(e.ReportProgress)
@@ -372,6 +383,10 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.BeginChange = m(e.BeginChange)
 	e.GetBrief = m(e.GetBrief)
 	e.RecordBriefOutcomes = m(e.RecordBriefOutcomes)
+	e.RecordBriefSourceReads = m(e.RecordBriefSourceReads)
+	e.AddressBriefCorrection = m(e.AddressBriefCorrection)
+	e.SubmitBriefCorrection = m(e.SubmitBriefCorrection)
+	e.WithdrawBriefCorrection = m(e.WithdrawBriefCorrection)
 	e.BeginMigrationChange = m(e.BeginMigrationChange)
 	e.SkipLegacyCleanup = m(e.SkipLegacyCleanup)
 	e.StartLegacyCleanup = m(e.StartLegacyCleanup)
@@ -797,6 +812,14 @@ func NewAttachRoleTerminalEndpoint(s Service) goa.Endpoint {
 	}
 }
 
+// NewListTeamInstalledAgentsEndpoint returns an endpoint function that calls
+// the method "list_team_installed_agents" of service "highbay".
+func NewListTeamInstalledAgentsEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		return s.ListTeamInstalledAgents(ctx)
+	}
+}
+
 // NewListTeamAgentOptionsEndpoint returns an endpoint function that calls the
 // method "list_team_agent_options" of service "highbay".
 func NewListTeamAgentOptionsEndpoint(s Service) goa.Endpoint {
@@ -943,7 +966,8 @@ func NewGetServiceImportFileEndpoint(s Service) goa.Endpoint {
 // "get_workspace" of service "highbay".
 func NewGetWorkspaceEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
-		return s.GetWorkspace(ctx)
+		p := req.(*GetWorkspacePayload)
+		return s.GetWorkspace(ctx, p)
 	}
 }
 
@@ -1042,6 +1066,42 @@ func NewRecordBriefOutcomesEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RecordBriefOutcomesPayload)
 		return s.RecordBriefOutcomes(ctx, p)
+	}
+}
+
+// NewRecordBriefSourceReadsEndpoint returns an endpoint function that calls
+// the method "record_brief_source_reads" of service "highbay".
+func NewRecordBriefSourceReadsEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RecordBriefSourceReadsPayload)
+		return s.RecordBriefSourceReads(ctx, p)
+	}
+}
+
+// NewAddressBriefCorrectionEndpoint returns an endpoint function that calls
+// the method "address_brief_correction" of service "highbay".
+func NewAddressBriefCorrectionEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*AddressBriefCorrectionPayload)
+		return s.AddressBriefCorrection(ctx, p)
+	}
+}
+
+// NewSubmitBriefCorrectionEndpoint returns an endpoint function that calls the
+// method "submit_brief_correction" of service "highbay".
+func NewSubmitBriefCorrectionEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*SubmitBriefCorrectionPayload)
+		return s.SubmitBriefCorrection(ctx, p)
+	}
+}
+
+// NewWithdrawBriefCorrectionEndpoint returns an endpoint function that calls
+// the method "withdraw_brief_correction" of service "highbay".
+func NewWithdrawBriefCorrectionEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*WithdrawBriefCorrectionPayload)
+		return s.WithdrawBriefCorrection(ctx, p)
 	}
 }
 

@@ -18,8 +18,10 @@ type launchTaskKey controlplane.ArchitectTask
 func (key launchTaskKey) String() string {
 	base := string(key.Kind) + ":" + key.ChangeID
 	switch key.Kind {
-	case controlplane.ArchitectBrief:
+	case controlplane.ArchitectBrief, controlplane.ArchitectBriefReady:
 		return base
+	case controlplane.ArchitectBriefCorrection:
+		return base + ":" + key.CorrectionID
 	case controlplane.ArchitectDesignUpdate:
 		return base + ":" + key.UpdateID
 	case controlplane.ArchitectMigration:
@@ -29,12 +31,12 @@ func (key launchTaskKey) String() string {
 	}
 }
 
-// WakeArchitect delivers a saved brief in a new Architect's first task or
-// posts its ID to an Architect who is already running or attached.
-func (s *Server) WakeArchitect(ctx context.Context, changeID string, adoption *genhighbay.WorkspaceAdoption) error {
-	_, err := s.wakeArchitect(ctx, controlplane.ArchitectTask{
-		Kind: controlplane.ArchitectBrief, ChangeID: changeID,
-	}, adoption)
+// WakeArchitect delivers a saved brief task in a new Architect's first task
+// or posts it to an Architect who is already running or attached.
+func (s *Server) WakeArchitect(
+	ctx context.Context, task controlplane.ArchitectTask, adoption *genhighbay.WorkspaceAdoption,
+) error {
+	_, err := s.wakeArchitect(ctx, task, adoption)
 	return err
 }
 
@@ -82,6 +84,12 @@ func architectLaunchTask(work controlplane.ArchitectTask, adoption *genhighbay.W
 			instruction: "Open the saved request before reading any background guidance. " + notice +
 				" Make get_brief your first Highbay call.",
 		}, notice
+	case controlplane.ArchitectBriefReady:
+		notice := fmt.Sprintf("The repository checks for change `%s` passed. Call get_brief and follow its next_action.", work.ChangeID)
+		return roleTask{key: launchTaskKey(work), instruction: notice}, notice
+	case controlplane.ArchitectBriefCorrection:
+		notice := fmt.Sprintf("The person corrected the saved scope or outcomes for change `%s`. Call get_brief and follow its next_action.", work.ChangeID)
+		return roleTask{key: launchTaskKey(work), instruction: notice}, notice
 	case controlplane.ArchitectDesignUpdate:
 		notice := fmt.Sprintf("A Design update is ready. Call take_design_update for change `%s`.", work.ChangeID)
 		return roleTask{key: launchTaskKey(work), instruction: notice}, notice

@@ -4,20 +4,22 @@
 import { questionActivitySubject } from "./domain/activity";
 import { encodeAttachments } from "./domain/attachments";
 import {
-  decodeRecipient, encodeRecipient, messageDeliveryStatus, replyRecipientForMessage,
-  teamMessageRefKey, teamMessageRefMatches,
+  messageDeliveryStatus, replyRecipientForMessage,
+  teamMessageRefKey, teamMessageRefMatches, teamMessageToRef,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "./domain/conversation";
-import { modelForSave, type AgentChoices, type AgentRestartFailure, type ModelAction, type ModelActionFailure } from "./domain/launch-choices";
+import type { AgentChoices, AgentRestartFailure, ModelAction, ModelActionFailure } from "./domain/launch-choices";
 import type { WorkspaceAddress } from "./domain/journey";
 import { hasProposalQuestions } from "./domain/proposal-feedback";
+import { createChannelDraft } from "./features/agents/channel-draft";
 import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
+import { createModelActions } from "./features/agents/model-actions";
 import {
-  isConfigurableAgentRole, roleOwesRestart, serverRoleAttentionByHandle,
+  formatMessageSender, isConfigurableAgentRole, roleOwesRestart, serverRoleAttentionByHandle,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "./domain/roles";
 import type {
-  ListTeamAgentOptionsResponseBody, Operations, PersonQuestionRequest, RoleAgentChoice,
+  ListTeamAgentOptionsResponseBody, ListTeamInstalledAgentsResponseBody, Operations, PersonQuestionRequest, RoleAgentChoice,
   TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot,
   WorkspaceActivity, WorkspaceAttention,
 } from "./types";
@@ -25,18 +27,8 @@ import {
   activityPreferenceKey,
   type AgentsTab, type WorkspaceRequest,
 } from "./workspace-route";
-import { isNarrowEditableFocused } from "./ui";
-import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
-
-// ChannelDraft keeps the text and routing of one unsent channel message together.
-interface ChannelDraft {
-  // words is the message text the person has not sent.
-  readonly words: string;
-  // recipient is the selection to restore with that text.
-  readonly recipient: ChannelRecipientTarget;
-  // replyTo names the parent only when the draft replies within the channel.
-  readonly replyTo: number | undefined;
-}
+import { agentsWaiting, claimAgentsSlot, isNarrowEditableFocused } from "./ui";
+import { saveStoredValue } from "./browser-storage";
 
 // ChannelReadingPosition restores the displayed window when the dock unmounts.
 export interface ChannelReadingPosition {
@@ -64,13 +56,8 @@ export interface AgentsControllerHost {
   isSessionActive: () => boolean;
 }
 
-// A new composer lets the server choose the addressee.
-const emptyChannelDraft: ChannelDraft = { words: "", recipient: { to: "team" }, replyTo: undefined };
-
 export function createAgentsController(host: AgentsControllerHost) {
-  const channelDraftKey = draftKey(host.draftScope, "channel-draft");
-  const channelRecipientKey = draftKey(host.draftScope, "channel-recipient");
-  const channelReplyKey = draftKey(host.draftScope, "channel-reply");
+  const channel = createChannelDraft(host.draftScope);
   const channelReading: ChannelReadingPosition = {
     firstVisibleID: null, following: true, scrollTop: 0, hasOffscreenLatest: false,
   };
@@ -94,7 +81,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     open: false,
     tab: "activity" as AgentsTab,
     opener: null as HTMLElement | null,
-    modelsOpener: null as HTMLButtonElement | null,
+    modelsOpen: false,
     needsYouOpen: false,
     activityFocusHandle: null as string | null,
     selectedAgentActivity: undefined as AgentActivitySelection | undefined,
@@ -105,6 +92,12 @@ export function createAgentsController(host: AgentsControllerHost) {
     // session, so Project channel keeps their service posts visible after
     // the question settles.
     personQuestionMessageKeys: new Set<string>(),
+    installedChoices: null as ListTeamInstalledAgentsResponseBody | null,
+    checkingInstalledChoices: false,
+    installedChoicesError: null as string | null,
+    get waitingForInstalledChoices(): boolean {
+      return this.checkingInstalledChoices || (this.installedChoices === null && this.installedChoicesError === null);
+    },
     optionsChecked: false,
     options: null as ListTeamAgentOptionsResponseBody | null,
     refreshingOptions: false,
@@ -114,16 +107,18 @@ export function createAgentsController(host: AgentsControllerHost) {
     acceptedMessages: [] as TeamMessage[],
     channelReading,
     readConversationVersion: undefined as string | undefined,
-    channelDraft: restoreChannelDraft(),
+    get channelDraft() { return channel.state.channelDraft; },
+    get channelFiles() { return channel.state.channelFiles; },
+    get channelDraftNotice() { return channel.state.channelDraftNotice; },
+    get channelReplyChoice() { return channel.state.channelReplyChoice; },
+    get sendingMessage() { return channel.state.sendingMessage; },
     agentMessageDrafts: new Map<string, AgentMessageDraft>(),
     agentComposerKey: null as string | null,
-    channelFiles: [] as File[],
     focusComposerSeq: 0,
     focusMessageID: null as string | null,
     focusMessageSeq: 0,
     quickMessageOpen: false,
     quickMessageOpener: null as HTMLElement | null,
-    sendingMessage: false,
     channelError: null as string | null,
     channelReadError: null as string | null,
     terminal: null as TeamRoleState | null,
@@ -136,16 +131,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     restartingHandle: null as string | null,
     terminalRevisions: new Map<string, number>(),
   };
-
-  // restoreChannelDraft reopens the saved text with its recipient and channel parent.
-  function restoreChannelDraft(): ChannelDraft {
-    const seq = Number(storedValue(channelReplyKey));
-    return {
-      words: storedValue(channelDraftKey) ?? "",
-      recipient: decodeRecipient(storedValue(channelRecipientKey)) ?? emptyChannelDraft.recipient,
-      replyTo: Number.isSafeInteger(seq) && seq > 0 ? seq : undefined,
-    };
-  }
 
   function cancelQuickMessageRestore() {
     if (quickMessageRestoreFrame !== null && typeof window !== "undefined") {
@@ -197,11 +182,16 @@ export function createAgentsController(host: AgentsControllerHost) {
     if (state.arrivalToastKey !== null && !activeMessages.has(state.arrivalToastKey)) {
       state.arrivalToastKey = null;
     }
-    const channelVisible = state.open && state.tab === "channel";
-    if (latestArrival !== null && !channelVisible && !state.needsYouOpen && !isNarrowEditableFocused()) {
+    if (latestArrival !== null && !channelVisible(agentsWaiting()) && !state.needsYouOpen && !isNarrowEditableFocused()) {
       state.arrivalToastKey = latestArrival.key;
       state.dismissQuestionError = null;
     }
+  }
+
+  // channelVisible distinguishes a reader who can see the selected channel
+  // from one reading the detail pane that covers it.
+  function channelVisible(waiting: boolean): boolean {
+    return state.open && state.tab === "channel" && !waiting;
   }
 
   function resetSession() {
@@ -212,7 +202,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.channelReadError = null;
     state.restartingHandle = null;
     state.needsYouOpen = false;
-    state.modelsOpener = null;
+    state.modelsOpen = false;
     state.activityFocusHandle = null;
     state.selectedAgentActivity = undefined;
     state.terminal = null;
@@ -336,10 +326,14 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function openQuickMessage(recipient?: ChannelRecipientTarget) {
-    if (recipient !== undefined) {
-      updateChannelDraft({ ...state.channelDraft, recipient });
+    const ready = channel.prepareMessage(recipient, undefined);
+    if (!ready || state.sendingMessage || state.channelFiles.length > 0 || (recipient !== undefined && channel.occupied())) {
+      if (ready && !state.sendingMessage) state.focusComposerSeq++;
+      reveal("channel");
+      return;
     }
     if (state.open && state.tab === "channel") {
+      claimAgentsSlot();
       state.quickMessageOpen = false;
       state.quickMessageOpener = null;
       cancelQuickMessageRestore();
@@ -362,6 +356,7 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function closeQuickMessage() {
     if (!state.quickMessageOpen) return;
+    const previousFocus = typeof document === "undefined" ? null : document.activeElement;
     const opener = state.quickMessageOpener;
     state.quickMessageOpen = false;
     state.quickMessageOpener = null;
@@ -372,7 +367,8 @@ export function createAgentsController(host: AgentsControllerHost) {
       quickMessageRestoreFrame = window.requestAnimationFrame(() => {
         quickMessageRestoreFrame = null;
         quickMessageRestoreOpener = null;
-        if (!state.quickMessageOpen && !(state.open && state.tab === "channel") && opener.isConnected) {
+        if (!state.quickMessageOpen && !(state.open && state.tab === "channel") &&
+            opener.isConnected && stillOwnsFocus(previousFocus)) {
           opener.focus();
         }
       });
@@ -381,6 +377,7 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function toggleQuickMessage() {
     if (state.open && state.tab === "channel") {
+      claimAgentsSlot();
       state.quickMessageOpen = false;
       state.quickMessageOpener = null;
       cancelQuickMessageRestore();
@@ -438,7 +435,16 @@ export function createAgentsController(host: AgentsControllerHost) {
     activityDrafts.openPersonReply(team, question);
   }
 
+  // reveal shows the tab the person asked for, taking the right slot back
+  // from a detail pane they opened after Agents (right-slot.ts).
   function reveal(tab: AgentsTab, opener?: HTMLElement) {
+    claimAgentsSlot();
+    show(tab, opener);
+  }
+
+  // show opens a tab without taking the right slot: a detail pane the person
+  // is reading stays in view and the panel waits behind it.
+  function show(tab: AgentsTab, opener?: HTMLElement) {
     if (!state.open) {
       if (tab === "channel") state.terminal = null;
       state.opener = opener ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement
@@ -463,16 +469,25 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   // The floating summary opens the same Activity tab as the Agents control.
   function openActivity(trigger?: HTMLElement) {
+    const previousFocus = trigger?.ownerDocument.activeElement ?? null;
     state.terminal = null;
     state.terminalExpanded = false;
     reveal("activity", trigger);
     if (trigger === undefined) return;
     saveStoredValue(activityPreferenceKey, "open");
     window.requestAnimationFrame(() => {
-      if (state.open && state.tab === "activity") {
+      if (state.open && state.tab === "activity" && stillOwnsFocus(previousFocus)) {
         document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
       }
     });
+  }
+
+  // offerActivity opens Activity on Highbay's own initiative, such as a
+  // repair agent starting or a saved open panel on reload.
+  function offerActivity() {
+    state.terminal = null;
+    state.terminalExpanded = false;
+    show("activity");
   }
 
   // Open the agent's work in Activity while leaving the stage in place.
@@ -489,13 +504,15 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function showAllActivity() {
+    const previousFocus = document.activeElement;
     const opener = agentActivityOpener;
     state.agentComposerKey = null;
     state.selectedAgentActivity = undefined;
     agentActivityOpener = undefined;
     host.render();
     window.requestAnimationFrame(() => {
-      if (state.selectedAgentActivity !== undefined || !state.open || state.tab !== "activity") return;
+      if (state.selectedAgentActivity !== undefined || !state.open ||
+          state.tab !== "activity" || !stillOwnsFocus(previousFocus)) return;
       const tab = document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]');
       const back = opener?.isConnected && opener.closest('#highbay-agents') !== null ? opener : tab;
       back?.focus({ preventScroll: true });
@@ -504,22 +521,15 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   // Settings preserve the selected tab and the current terminal or channel.
   function openModels(opener: HTMLButtonElement) {
-    state.modelsOpener = opener;
+    opener.focus({ preventScroll: true });
+    state.modelsOpen = true;
     host.render();
-    if (!state.optionsChecked) void refreshOptions();
+    loadPickerOptions();
   }
 
   function closeModels() {
-    const opener = state.modelsOpener;
-    state.modelsOpener = null;
+    state.modelsOpen = false;
     host.render();
-    window.requestAnimationFrame(() => {
-      if (state.modelsOpener !== null || opener === null) return;
-      opener.focus({ preventScroll: true });
-      if (document.activeElement === opener) return;
-      const selectedTab = document.querySelector<HTMLElement>('#highbay-agents[data-state="open"] [role="tab"][aria-selected="true"]');
-      (selectedTab ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: true });
-    });
   }
 
   // The Project channel shortcut closes the dock only when the channel is visible.
@@ -528,16 +538,25 @@ export function createAgentsController(host: AgentsControllerHost) {
     else reveal("channel", trigger);
   }
 
-  function replyToMessage(message: TeamMessage, roles: readonly TeamRoleState[]) {
+  function replyToMessage(message: TeamMessage, roles: readonly TeamRoleState[], name = formatMessageSender(message)) {
     const recipient = replyRecipientForMessage(message, roles);
-    const channelMessage = !message.target.startsWith("@");
-    updateChannelDraft({
-      ...state.channelDraft,
-      recipient: recipient ?? emptyChannelDraft.recipient,
-      replyTo: recipient !== undefined && channelMessage ? message.seq : undefined,
-    });
-    state.focusComposerSeq++;
+    if (recipient !== undefined && channel.selectReply({
+      name,
+      source: teamMessageToRef(message),
+      recipient,
+      replyTo: message.target.startsWith("@") ? undefined : message.seq,
+    })) state.focusComposerSeq++;
     reveal("channel");
+  }
+
+  function moveChannelDraftToReply() {
+    if (channel.moveToReply()) state.focusComposerSeq++;
+    host.render();
+  }
+
+  function dismissChannelReplyChoice() {
+    channel.clearChoice();
+    host.render();
   }
 
   // Collapse can also follow a phone navigation while the destination owns focus.
@@ -551,17 +570,23 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function close(opener = state.opener) {
+    const previousFocus = document.activeElement;
     collapse();
     window.requestAnimationFrame(() => {
-      if (state.open) return;
+      if (state.open || !stillOwnsFocus(previousFocus)) return;
       const renderedOpener = opener?.isConnected ? opener
         : opener?.id === "highbay-activity-toggle" ? document.getElementById(opener.id) : null;
       (renderedOpener ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: true });
     });
   }
 
+  // toggle answers the Agents button: it brings back a panel waiting behind a
+  // detail pane on the tab it was left on, and otherwise opens or closes it.
   function toggle() {
-    if (state.open) close();
+    if (state.open && agentsWaiting()) {
+      claimAgentsSlot();
+      host.render();
+    } else if (state.open) close();
     else {
       saveStoredValue(activityPreferenceKey, "open");
       openActivity();
@@ -572,13 +597,10 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal(tab);
   }
 
-  function askArchitect(prefill?: { changeID: string | null; error: string }) {
-    let words = state.channelDraft.words;
-    if (prefill !== undefined && words.trim() === "") {
-      words = "Please check why Highbay could not read this request. " + prefill.error;
+  function askArchitect(suggestedWords?: string) {
+    if (channel.prepareMessage({ to: "guide" }, suggestedWords) && !state.sendingMessage) {
+      state.focusComposerSeq++;
     }
-    updateChannelDraft({ ...state.channelDraft, words, recipient: { to: "guide" } });
-    state.focusComposerSeq++;
     openChannel();
   }
 
@@ -620,49 +642,24 @@ export function createAgentsController(host: AgentsControllerHost) {
     return true;
   }
 
-  async function refreshOptions() {
-    if (state.refreshingOptions || !host.isSessionActive()) return;
-    state.optionsChecked = true;
-    state.refreshingOptions = true;
-    state.optionsError = null;
-    host.render();
-    const result = await host.request("list_team_agent_options", {});
-    state.refreshingOptions = false;
-    if (result.ok) state.options = result.result;
-    else state.optionsError = result.message;
-    host.render();
-  }
-
   function setChannelWords(words: string, recipient?: ChannelRecipientTarget) {
-    updateChannelDraft({ ...state.channelDraft, words, recipient: recipient ?? state.channelDraft.recipient });
+    channel.edit({ ...state.channelDraft, words, recipient: recipient ?? state.channelDraft.recipient });
     host.render();
   }
 
   function setChannelFiles(files: File[]) {
-    state.channelFiles = files;
+    channel.setFiles(files);
     host.render();
   }
 
-  function setChannelReply(seq: number | undefined) {
-    const draft = state.channelDraft;
-    updateChannelDraft({
-      ...draft, replyTo: seq, recipient: seq === undefined ? draft.recipient : emptyChannelDraft.recipient,
-    });
+  function cancelChannelReply() {
+    channel.edit({ ...state.channelDraft, replyTo: undefined });
     host.render();
   }
 
   function setChannelRecipient(recipient: ChannelRecipientTarget) {
-    updateChannelDraft({ ...state.channelDraft, recipient });
+    channel.edit({ ...state.channelDraft, recipient });
     host.render();
-  }
-
-  // Save the same selection and text that the composer will send after reopening.
-  function updateChannelDraft(draft: ChannelDraft) {
-    state.channelDraft = draft;
-    saveStoredValue(channelDraftKey, draft.words === "" ? null : draft.words);
-    saveStoredValue(channelReplyKey, draft.replyTo === undefined ? null : String(draft.replyTo));
-    const recipient = encodeRecipient(draft.recipient);
-    saveStoredValue(channelRecipientKey, recipient === "team" ? null : recipient);
   }
 
   function forceChannelRefresh() {
@@ -675,9 +672,10 @@ export function createAgentsController(host: AgentsControllerHost) {
     const files = state.channelFiles;
     if (state.sendingMessage || !host.canAct() ||
       (draft.words.trim() === "" && files.length === 0)) return;
-    state.sendingMessage = true;
+    channel.startSend();
     state.channelError = null;
     host.render();
+    let wasPosted = false;
     try {
       const attachments = await encodeAttachments(files);
       const recipient = draft.recipient;
@@ -694,34 +692,24 @@ export function createAgentsController(host: AgentsControllerHost) {
       });
       const posted = postedFromSend(result);
       if (posted !== undefined) {
+        wasPosted = true;
         rememberAcceptedMessage(posted);
         resetChannelReadingToLatest(posted.id);
-        // Sending clears the submitted content even if the person chose a new reply.
-        const remainingFiles = state.channelFiles.filter((file) => !files.includes(file));
-        const current = state.channelDraft;
-        if (current.words === draft.words) {
-          const next = current === draft ? emptyChannelDraft : { ...current, words: "" };
-          const saved = restoreChannelDraft();
-          if (saved.words === current.words && saved.replyTo === current.replyTo &&
-            encodeRecipient(saved.recipient) === encodeRecipient(current.recipient)) {
-            updateChannelDraft(next);
-          } else state.channelDraft = next;
-        }
-        state.channelFiles = remainingFiles;
-        void host.refresh();
       }
       if (!result.ok) state.channelError = result.message;
     } catch {
       state.channelError = "A selected file could not be read. Remove it and attach it again.";
     } finally {
-      state.sendingMessage = false;
+      channel.finishSend(wasPosted);
       host.render();
+      if (wasPosted) void host.refresh();
     }
   }
 
   function openTerminal(role: TeamRoleState, opener?: HTMLElement) {
-    const trigger = opener ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement
-      ? document.activeElement : undefined);
+    const previousFocus = typeof document === "undefined" ? null : document.activeElement;
+    const trigger = opener ?? (previousFocus !== null && previousFocus instanceof HTMLElement
+      ? previousFocus : undefined);
     const switching = trigger?.closest(".workspace-terminal") != null;
     if (!switching) {
       terminalOpener = trigger;
@@ -732,7 +720,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("activity", trigger);
     if (!switching && state.focusTerminalHandle === null && typeof window !== "undefined") {
       window.requestAnimationFrame(() => {
-        if (state.visibleTerminalHandle === role.handle) {
+        if (state.visibleTerminalHandle === role.handle && stillOwnsFocus(previousFocus)) {
           document.getElementById("highbay-terminal-back")?.focus({ preventScroll: true });
         }
       });
@@ -745,11 +733,12 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function returnToAgents() {
+    const previousFocus = document.activeElement;
     openActivity();
     const trigger = terminalOpener;
     terminalOpener = undefined;
     window.requestAnimationFrame(() => {
-      if (!state.open || state.tab !== "activity" || state.terminal !== null) return;
+      if (!state.open || state.tab !== "activity" || state.terminal !== null || !stillOwnsFocus(previousFocus)) return;
       const back = trigger?.isConnected && trigger.closest("[hidden], [inert]") === null ? trigger : null;
       (back ?? document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]'))
         ?.focus({ preventScroll: true });
@@ -798,7 +787,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   async function restartTerminal(role: TeamRoleState, choice?: RoleAgentChoice) {
     if (!isConfigurableAgentRole(role.role) || state.restartRole || !host.canAct()) return;
     const roleKind = role.role;
-    const source = state.modelsOpener === null ? "workspace" : "models";
+    const source = state.modelsOpen ? "models" : "workspace";
     if (choice !== undefined && !await saveModelChoice(roleKind, choice)) return;
     state.restartRole = true;
     state.restartingHandle = role.handle;
@@ -817,65 +806,8 @@ export function createAgentsController(host: AgentsControllerHost) {
     void host.refresh();
   }
 
-  async function applyAgentChange<K extends "start_team_role" | "set_team_agent_choice" | "set_parallel_builder_limit">(
-    operation: K,
-    payload: Operations[K]["request"],
-    target: ModelAction,
-  ) {
-    if (state.pendingModelAction !== null || !host.canAct()) return false;
-    state.pendingModelAction = target;
-    state.modelActionFailure = null;
-    if (target.kind === "start" && state.restartFailure?.role === target.role &&
-      state.restartFailure.serviceKey === target.serviceKey) {
-      state.restartFailure = null;
-    }
-    host.render();
-    const result = await host.request(operation, payload);
-    if (result.ok || result.status === 409) await host.refresh();
-    if (!result.ok) state.modelActionFailure = { target, message: result.message };
-    state.pendingModelAction = null;
-    host.render();
-    return result.ok;
-  }
-
-  function setModelDraftChoice(role: ConfigurableAgentRole, choice: RoleAgentChoice) {
-    state.modelDraft = { ...state.modelDraft, [role]: choice };
-    if (state.restartFailure?.source === "models" && state.restartFailure.role === role) state.restartFailure = null;
-    host.render();
-  }
-
-  async function saveModelChoice(role: ConfigurableAgentRole, choice: RoleAgentChoice) {
-    const saved = await applyAgentChange("set_team_agent_choice", { role, choice: modelForSave(choice) }, { kind: "model", role });
-    if (saved && state.options?.suggested_choices[role]?.program !== choice.program) {
-      await refreshOptions();
-    }
-    if (saved && state.modelDraft[role] === choice) {
-      delete state.modelDraft[role];
-      host.render();
-    }
-    return saved;
-  }
-
-  function saveModelPermissions(role: ConfigurableAgentRole, choice: RoleAgentChoice, unattended: boolean) {
-    const { client, program } = choice;
-    return applyAgentChange("set_team_agent_choice", { role, choice: { client, program }, unattended }, { kind: "permissions", role });
-  }
-
-  async function startModelRole(
-    role: ConfigurableAgentRole, serviceKey?: string, choice?: RoleAgentChoice, deliveryMessageKey?: string,
-  ) {
-    if (choice !== undefined && !await saveModelChoice(role, choice)) return;
-    const started = await applyAgentChange("start_team_role", { role, service_key: serviceKey },
-      { kind: "start", role, serviceKey, deliveryMessageKey });
-    if (started && choice !== undefined && state.modelDraft[role] === choice) {
-      delete state.modelDraft[role];
-      host.render();
-    }
-  }
-
-  function setParallelBuilderLimit(limit: number) {
-    void applyAgentChange("set_parallel_builder_limit", { limit }, { kind: "builder-limit" });
-  }
+  const modelActions = createModelActions(state, host);
+  const { loadPickerOptions, saveModelChoice } = modelActions;
 
   const activityDrafts = createActivityDraftActions(state, {
     ...host,
@@ -901,6 +833,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     openPersonReply,
     resetSession,
     reconcileRoles,
+    channelVisible,
     rememberChannelReading,
     hasUnsavedDraft,
     agentDraftWords,
@@ -913,6 +846,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     openQuickMessage,
     closeQuickMessage,
     toggleQuickMessage,
+    offerActivity,
     focusAgentInChannel,
     focusChannelMessage,
     replyToPersonQuestion,
@@ -924,16 +858,18 @@ export function createAgentsController(host: AgentsControllerHost) {
     closeModels,
     toggleChannel,
     replyToMessage,
+    consumeMoveDraftFocus: channel.consumeMoveDraftFocus,
+    moveChannelDraftToReply,
+    dismissChannelReplyChoice,
     collapse,
     close,
     toggle,
     selectTab,
     askArchitect,
     refreshConversationIfNeeded,
-    refreshOptions,
     setChannelWords,
     setChannelFiles,
-    setChannelReply,
+    cancelChannelReply,
     setChannelRecipient,
     forceChannelRefresh,
     sendChannelMessage,
@@ -947,12 +883,15 @@ export function createAgentsController(host: AgentsControllerHost) {
     consumeTerminalAutoFocus,
     createTerminalTicket,
     restartTerminal,
-    setModelDraftChoice,
-    saveModelChoice,
-    saveModelPermissions,
-    startModelRole,
-    setParallelBuilderLimit,
+    ...modelActions,
   };
 }
 
 export type AgentsController = ReturnType<typeof createAgentsController>;
+
+// stillOwnsFocus lets a pending move proceed when the old control kept or released focus.
+function stillOwnsFocus(previous: Element | null): boolean {
+  const current = document.activeElement;
+  return current === previous || (current === document.body && previous !== null &&
+    (!previous.isConnected || previous.closest("[hidden], [inert]") !== null));
+}

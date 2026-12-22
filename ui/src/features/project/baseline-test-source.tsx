@@ -4,6 +4,7 @@ import { Button, LinkButton, SourceCode } from "../../ui";
 import type { BaselineSourceRead } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
 import type { BaselineSourceLocation, BaselineTestSourceFile } from "../../types";
+import { CodeIdentifier } from "./baseline-test-failures";
 
 const locationNames: Record<BaselineSourceLocation["kind"], string> = {
   reported_failure: "Reported failure",
@@ -19,7 +20,7 @@ export function BaselineTestSourceView({ source, onRetry }: {
 }) {
   return (
     <div className="baseline-source">
-      <h3><code>{source.test}</code></h3>
+      <h3><CodeIdentifier value={source.test} /></h3>
       {source.state === "loading" ? <p role="status">Loading source from the starting commit…</p> : null}
       {source.state === "unavailable" ? (
         <div>
@@ -28,7 +29,7 @@ export function BaselineTestSourceView({ source, onRetry }: {
         </div>
       ) : null}
       {source.state !== "ready" ? null : source.result.files.length === 0 ? (
-        <p>Highbay couldn’t locate committed source for this test. Its saved output is still available.</p>
+        <p>The saved check has no source locations to display.</p>
       ) : source.result.files.map((file) => <BaselineSourceFile key={file.path} file={file} />)}
     </div>
   );

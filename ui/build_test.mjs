@@ -16,6 +16,8 @@ import postcss from "postcss";
 import { generateTypesModule, indentationStripIsSafe, inlineScriptText } from "./build.mjs";
 import { checkWorkspaceArchitecture } from "./arch_check.mjs";
 import buildHeadingCases from "./testing/build_heading_cases.cjs";
+import testAgentsFocus from "./testing/agents_focus.cjs";
+import testWaitingChannel from "./testing/waiting_channel.cjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
@@ -168,7 +170,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     getTeam: () => team,
     getAdoption: () => undefined,
     adoption: { isOutputOpen: () => false, openImportPath: () => undefined },
-    agents: { state: { options } },
+    agents: { state: { installedChoices: options, options: null } },
     canAct: () => true,
     render() {},
     request: async (operation, payload) => {
@@ -264,8 +266,8 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   earlierStart();
   await new Promise(setImmediate);
   assert.equal(calls.length, 6, "a previous Start cannot authorize code from a newer commit");
-  const baselineAccessNotice = "Starting can run repository tests with your file and network access.";
-  assert.equal(composer().startNotice, baselineAccessNotice, "plain Go only needs the baseline test notice");
+  const baselinePurpose = "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
+  assert.equal(composer().startNotice, baselinePurpose, "plain Go explains why tests run before design");
 
   // Starting binds the request to the observed commit. Dedicated service
   // boundary checks explain when they run the committed design code.
@@ -280,12 +282,14 @@ test("the Work brief shows saved Models choices and submits only draft overrides
       import_check_failure: next_action === "retry_service_imports" ? { message: "Fix the design." } : undefined,
     });
     if (next_action === "run_baseline" || next_action === "wait_for_baseline") {
-      assert.equal(composer().startNotice, next_action === "run_baseline" ? baselineAccessNotice : undefined);
+      assert.equal(composer().startNotice, next_action === "run_baseline" ? baselinePurpose : undefined);
       assert.equal(composer().submitHint, undefined);
     } else if (next_action === "retry_design_dependencies") {
-      assert.match(composer().startNotice, /repository tests and committed Goa design code run with your file and network access/);
+      assert.match(composer().startNotice, /checks the committed Go dependencies\. It runs any needed repository tests and Goa design checks locally/);
+    } else if (next_action === "checking_service_imports") {
+      assert.match(composer().startNotice, /comparing service imports with the committed Goa design/);
     } else {
-      assert.match(composer().startNotice, /committed design code.*your file and network access/);
+      assert.match(composer().startNotice, /runs the committed Goa design locally to check service boundaries/);
     }
     const count = calls.length;
     await submit();
@@ -297,7 +301,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   host.getAdoption = () => ({ repository: { ...adoption.repository, class: "goa_off_path" }, next_action: "run_baseline" });
   composer().strategySelector.props.onChange("migrate_first");
   assert.equal(composer().submitLabel, "Start migration");
-  assert.equal(composer().startNotice, baselineAccessNotice);
+  assert.equal(composer().startNotice, baselinePurpose);
   assert.equal(composer().submitHint, undefined);
 
   // Saving on a failed commit keeps the chosen strategy. The service check
@@ -346,6 +350,16 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(controller.state.draft.words, "Add an order search before the fix.", "a reload while blocked keeps the words");
   host.getAdoption = () => ({ repository: { ...goRepository, commit: "d".repeat(40), findings: [] }, next_action: "run_baseline" });
   assert.equal(composer().draft.words, "Add an order search before the fix.", "the returning form holds the same words");
+
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const launchNotice = () => renderToStaticMarkup(composer().launchOptions);
+  Object.assign(host.agents.state, { installedChoices: null, waitingForInstalledChoices: true, installedChoicesError: null });
+  assert.match(launchNotice(), /class="model-discovery-progress" role="status">Looking for installed coding agents/);
+  assert.doesNotMatch(launchNotice(), /model-install|role="alert"|Check installed agents/);
+  Object.assign(host.agents.state, { waitingForInstalledChoices: false, installedChoicesError: "Could not check installed agents." });
+  assert.match(launchNotice(), /role="alert">Could not check installed agents\.[\s\S]*Check installed agents/);
+  Object.assign(host.agents.state, { installedChoices: { ...options, agents: [] }, installedChoicesError: null });
+  assert.match(launchNotice(), /class="model-install"[\s\S]*Highbay found no supported coding agents\.[\s\S]*Check installed agents/);
 });
 
 // importReviewFixture describes a tested service with two uses of the same
@@ -1238,22 +1252,33 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   assert.equal(staleSummary.badgeLabel, "Outdated");
   assert.ok(staleSummary.detail.includes("1111111") && staleSummary.detail.includes("2222222"));
 
-  assert.equal(
-    baselineSummary({
-      ...ambiguousGo,
-      next_action: "fix_tests",
-      baseline: { op_id: "op2", commit: commitA, module_path: "example.com/shop", state: "tests_failed" },
-    }).badgeLabel,
-    "Tests failed",
-  );
+  const earlierFailure = {
+    ...ambiguousGo,
+    baseline: { op_id: "op2", commit: commitA, module_path: "example.com/shop", state: "tests_failed" },
+  };
+  assert.equal(baselineSummary(earlierFailure).detail, "Checked commit 1111111.");
+  const retry = baselineSummary({ ...earlierFailure, next_action: "fix_tests" });
+  assert.equal(retry.badgeLabel, "Tests failed");
+  assert.equal(retry.detail, "Checked commit 1111111. Rerun the tests locally. Commit your fix to test it here.");
   assert.equal(
     baselineSummary({
       ...ambiguousGo,
       next_action: "run_baseline",
       baseline: { op_id: "op3", commit: commitA, module_path: "example.com/shop", state: "setup_failed" },
     }).badgeLabel,
-    "Setup failed",
+    "Check couldn’t finish",
   );
+  const timedOut = {
+    ...ambiguousGo,
+    baseline: {
+      ...earlierFailure.baseline, state: "interrupted", failure_reason: "time_limit",
+      message: "helper canceled; call read_check_output for details",
+    },
+  };
+  assert.equal(baselineSummary(timedOut).badgeLabel, "Check timed out");
+  assert.match(baselineSummary(timedOut).detail, /reached its time limit/);
+  assert.doesNotMatch(baselineSummary(timedOut).detail, /read_check_output/);
+  assert.equal(baselineSummary({ ...timedOut, repository: staleBaseline.repository }).badgeLabel, "Outdated");
 
   // The manual check button explains the idle baseline. Stale evidence and
   // blockers still need their own explanations.
@@ -1440,6 +1465,16 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.ok(sentHtml.includes("cmd/orders"), "right rail must show the bound service scope");
   assert.equal(sentHtml.includes("Send to Architect"), false, "durable sent state must never show manual Send");
   assert.equal(sentHtml.includes("Start designing"), false, "durable sent state must never show Start designing");
+  const newProjectHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    brief: { ...sentBrief, delivery: undefined },
+    adoption: {
+      repository: { ...passingAdoption.repository, class: "new", commit: undefined },
+      next_action: "write_request",
+    },
+  }));
+  assert.match(newProjectHtml, /Add refund webhooks/);
+  assert.doesNotMatch(newProjectHtml, /adds the starter files/);
   const attachedHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     brief: { ...sentBrief, action: "start", delivery: undefined, architect_read_at: sentBrief.submitted_at },
@@ -1455,7 +1490,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     },
   }));
   assert.match(attachedHtml, /class="architect-work"[\s\S]+>Trace how reservations expire</);
-  assert.match(attachedHtml, /your file and network access[\s\S]*>Start designing</);
+  assert.match(attachedHtml, /runs the committed Goa design locally to check service boundaries[\s\S]*>Start designing</);
   const startingHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     brief: sentBrief,
@@ -1488,6 +1523,13 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(waitingHtml, /<h1>Your request<\/h1>/);
   assert.equal(waitingHtml.includes("Send to Architect"), false, "a reachable Architect already received the request");
   assert.equal(waitingHtml.includes("The Architect is idle"), false, "show one waiting cue");
+  const unsentHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: undefined,
+    brief: { ...sentBrief, action: "retry", delivery: undefined },
+  }));
+  assert.match(unsentHtml, />Send to Architect</);
+  assert.doesNotMatch(unsentHtml, /Retry test result notice/);
 
 
   // Queued on current commit after baseline passed (before automatic claim): action is "none" -> zero manual Send button.
@@ -1505,7 +1547,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.equal(queuedHtml.includes("Send to Architect"), false, "queued state must never show manual Send");
   assert.equal(queuedHtml.includes("Start designing"), false);
 
-  // Explicit retry: action is "retry" -> shows Send to Architect.
+  // An interrupted first delivery still has an explicit action for the saved request.
   const retryHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     brief: {
@@ -1517,7 +1559,53 @@ test("Discover views derive manual actions strictly from server brief.action and
       delivery: { commit: commitA, state: "retry" },
     },
   }));
-  assert.ok(retryHtml.includes("Send to Architect"), "retry action must show Send to Architect");
+  assert.match(retryHtml, /could not confirm that the Architect received your saved request\.[\s\S]*>Retry request delivery</);
+
+  const earlyDirection = {
+    revision: 1,
+    direction: { system_scope: "Refunds publish status.", outcomes: ["See the refund status."] },
+  };
+  const directReportHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: undefined,
+    brief: { ...sentBrief, delivery: undefined, outcomes: earlyDirection },
+  }));
+  assert.match(directReportHtml, /The Architect reported the scope and outcomes/);
+  assert.doesNotMatch(directReportHtml, /The Architect read this request|Send to Architect|Retry request delivery/);
+
+  const earlyRead = { ...sentBrief, architect_read_at: sentBrief.submitted_at, outcomes: earlyDirection };
+  const runningArchitect = { ...idleTeam, roles: [{
+    role: "guide", handle: "guide-1", state: "waiting", availability: "running",
+    attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
+  }] };
+  for (const architectReadAt of [earlyRead.architect_read_at, undefined]) {
+    const resumeHtml = renderToStaticMarkup(React.createElement(BriefView, {
+      ...baseBriefProps,
+      team: runningArchitect,
+      brief: { ...earlyRead, action: "retry", architect_read_at: architectReadAt },
+    }));
+    assert.match(resumeHtml, /could not confirm that the Architect was told your tests passed\.[\s\S]*>Retry test result notice</);
+    assert.doesNotMatch(resumeHtml, /Retry request delivery|Send to Architect/);
+    if (architectReadAt === undefined) assert.doesNotMatch(resumeHtml, /The Architect read this request/);
+  }
+  for (const acceptedProgress of [sentBrief, { ...sentBrief, outcomes: earlyDirection }]) {
+    const firstRetryDuringChecks = renderToStaticMarkup(React.createElement(BriefView, {
+      ...baseBriefProps,
+      team: runningArchitect,
+      adoption: { ...passingAdoption, next_action: "wait_for_baseline" },
+      brief: { ...acceptedProgress, action: "retry", delivery: { ...sentBrief.delivery, state: "retry" } },
+    }));
+    assert.match(firstRetryDuringChecks, /Retry request delivery/);
+    assert.doesNotMatch(firstRetryDuringChecks, /Retry test result notice/);
+  }
+  const runningChecksHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    team: runningArchitect,
+    adoption: { ...passingAdoption, next_action: "wait_for_baseline" },
+    brief: earlyRead,
+  }));
+  assert.match(runningChecksHtml, /The Architect waits for the project checks before drafting/);
+  assert.doesNotMatch(runningChecksHtml, /Retry test result notice|Send to Architect/);
 
   // Stale commit: action is "start" -> shows Start designing for the new commit even when previously read.
   const staleHtml = renderToStaticMarkup(React.createElement(BriefView, {
@@ -1550,19 +1638,16 @@ test("Discover views derive manual actions strictly from server brief.action and
     adoptionPanel: React.createElement(AdoptionPanel, {
       adoption: failedCommit,
       inFeatureBrief: true,
+      requestSaved: true,
       canStartRepair: true,
       onStartRepair() {},
       onOpenBaselineOutput() {},
     }),
   };
-  const direction = {
-    revision: 1,
-    direction: { system_scope: "Refunds publish status.", outcomes: ["See the refund status."] },
-  };
   for (const progress of [
     {},
     { architect_read_at: olderRequest.brief.architect_read_at },
-    { architect_read_at: olderRequest.brief.architect_read_at, outcomes: direction },
+    { architect_read_at: olderRequest.brief.architect_read_at, outcomes: earlyDirection },
   ]) {
     const failedHtml = renderToStaticMarkup(React.createElement(BriefView, {
       ...olderRequest,
@@ -1571,11 +1656,13 @@ test("Discover views derive manual actions strictly from server brief.action and
     assert.match(failedHtml, /<h1>Existing tests failed<\/h1>/);
     assert.match(failedHtml, /Checked commit <code>bbbbbbb<\/code>/);
     assert.match(failedHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests/);
-    assert.match(failedHtml, /Check for repository changes[\s\S]*Add refund webhooks\.[\s\S]*requirements\.txt/);
+    assert.match(failedHtml, /Commit your fix to test it here\.[\s\S]*Add refund webhooks\.[\s\S]*requirements\.txt/);
+    assert.doesNotMatch(failedHtml, /Check for repository changes/);
     assert.equal((failedHtml.match(/class="brief-original"/g) ?? []).length, 1);
-    assert.doesNotMatch(failedHtml, /Your request is saved|The Architect read this request|Start designing|Send to Architect/);
+    assert.match(failedHtml, /Your request is saved\./);
+    assert.doesNotMatch(failedHtml, /The Architect read this request|Start designing|Send to Architect/);
     if (progress.outcomes !== undefined) {
-      assert.match(failedHtml, /aria-label="Correct system scope"/);
+      assert.match(failedHtml, /aria-label="Request a change to system scope"/);
       assert.match(failedHtml, /See the refund status/);
     }
   }
@@ -1589,10 +1676,10 @@ test("Discover views derive manual actions strictly from server brief.action and
   };
   const afterMergedRepair = renderToStaticMarkup(React.createElement(BriefView, {
     ...olderRequest,
-    brief: { ...olderRequest.brief, outcomes: direction },
+    brief: { ...olderRequest.brief, outcomes: earlyDirection },
     activeNote: {
-      key: "refund-correction", changeID: sentBrief.change_id, subject: direction.direction.system_scope,
-      context: { kind: "correction", version: { kind: "discover", revision: direction.revision }, target: ["scope"] },
+      key: "refund-correction", changeID: sentBrief.change_id, subject: earlyDirection.direction.system_scope,
+      context: { kind: "correction", version: { kind: "discover", revision: earlyDirection.revision }, target: ["scope"] },
       words: "Show who requested it.", error: null,
     },
     testRepair: mergedRepair,
@@ -1601,8 +1688,55 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(afterMergedRepair, /View test results[\s\S]*aria-label="Earlier repair"[\s\S]*Fix merged on branch/);
   assert.equal((afterMergedRepair.match(/View starting test results/g) ?? []).length, 1);
   assert.match(afterMergedRepair, /aria-label="Earlier repair"[\s\S]*Original tests against the fix/);
-  assert.match(afterMergedRepair, /Posts to Project channel\.[\s\S]*Show who requested it\./);
+  assert.match(afterMergedRepair, /The Architect addresses saved corrections before the first proposal\.[\s\S]*Show who requested it\.[\s\S]*Save correction/);
   assert.doesNotMatch(afterMergedRepair, /A revised proposal comes back for review/);
+
+  const scope = { target: { type: "scope", value: {} } };
+  const outcome = { target: { type: "outcome", value: { number: 1 } } };
+  const savedFeedback = renderToStaticMarkup(React.createElement(BriefView, {
+    ...olderRequest,
+    brief: { ...earlyRead, outcomes: { ...earlyDirection, revision: 5 }, feedback: { corrections: [
+      { correction_id: "waiting", subject: outcome, original: "See the refund status.",
+        text: "Show who requested it.", outcomes_revision: 4, disposition: { type: "pending", value: { subject: outcome } } },
+      { correction_id: "edited", subject: scope, original: "Check all payments.", text: "Limit it to refunds.",
+        outcomes_revision: 3, disposition: { type: "reworded", value: { wording: earlyDirection.direction.system_scope } } },
+      { correction_id: "question", subject: scope, original: "Check all payments.", text: "Refund card payments only.",
+        outcomes_revision: 5, disposition: { type: "clarification_requested", value: { reason: "Should gift cards be included?" } } },
+    ] } },
+  }));
+  assert.match(savedFeedback, /aria-label="Request a change to system scope"[^>]*>Request a change<\/button>/);
+  assert.doesNotMatch(savedFeedback, /aria-label="Request a change to outcome 1/);
+  assert.match(savedFeedback, /<strong>Requested correction<\/strong><p data-brief-correction-words="true">Show who requested it\.<\/p>/);
+  assert.match(savedFeedback, /See the refund status[\s\S]*Outcome 1 correction[\s\S]*Waiting for the Architect[\s\S]*Show who requested it\.[\s\S]*Withdraw correction/);
+  assert.match(savedFeedback, /Check all payments\.[\s\S]*Limit it to refunds\.[\s\S]*Updated to/);
+  assert.match(savedFeedback, /Needs clarification[\s\S]*Refund card payments only\.[\s\S]*Should gift cards be included\?/);
+  assert.doesNotMatch(savedFeedback, /Read full wording/);
+
+  const longCorrection = "Explain how to treat refunds initiated by a store.\n".repeat(30);
+  const longOriginal = "Show each refund and the store that initiated it. ".repeat(8).trimEnd();
+  const originalSubject = { target: { type: "outcome", value: { number: 2 } } };
+  const renderLongFeedback = (disposition, currentWording = longOriginal) => renderToStaticMarkup(React.createElement(BriefView, {
+    ...olderRequest,
+    brief: {
+      ...earlyRead,
+      outcomes: { ...earlyDirection, direction: { ...earlyDirection.direction, outcomes: [currentWording] } },
+      feedback: {
+        corrections: [{ correction_id: "long", subject: originalSubject, original: longOriginal, text: longCorrection,
+          outcomes_revision: 2, disposition }],
+      },
+    },
+  }));
+  const clarificationFeedback = renderLongFeedback({
+    type: "clarification_requested", value: { reason: "Should gift cards be included?" },
+  });
+  assert.match(clarificationFeedback, /Outcome 2 correction[\s\S]*Needs clarification\. Should gift cards be included\?[\s\S]*Original wording[\s\S]*Requested correction[\s\S]*Replace correction[\s\S]*Withdraw correction[\s\S]*Read full wording/);
+  const pending = { type: "pending", value: { subject: outcome } };
+  const pendingFeedback = renderLongFeedback(pending);
+  assert.equal((pendingFeedback.match(/Show each refund and the store that initiated it/g) ?? []).length, 1);
+  assert.match(pendingFeedback, /Outcome 1 correction[\s\S]*Requested correction<\/strong><p data-brief-correction-preview="true">Explain how to treat refunds initiated by a store\. …<\/p>[\s\S]*Read full wording/);
+  assert.ok(!pendingFeedback.includes(longOriginal) && !pendingFeedback.includes(longCorrection));
+  const changedWording = "Show pending amounts until the card issuer confirms each refund. ".repeat(8).trimEnd();
+  assert.ok(renderLongFeedback(pending, changedWording).includes(changedWording));
 
   const showEarlier = (requestCommit, baseline, testRepair = mergedRepair) =>
     renderToStaticMarkup(React.createElement(BriefView, {
@@ -1662,7 +1796,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   assert.match(nonGoHtml, /<h1[^>]*>No Go module<\/h1>/, "a blocker without a fixed next step keeps the scan's title");
   assert.ok(nonGoHtml.includes("Check again"));
-  assert.equal(nonGoHtml.includes("Check baseline tests"), false);
+  assert.doesNotMatch(nonGoHtml, /Test this commit/);
 
   // Blockers take the place of the repository card: what to change, the scan's
   // exact evidence, one Check again, and no baseline card pointing above it.
@@ -1736,13 +1870,14 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.equal(firstCommitHtml.includes("out of the commit"), false, "nothing is committed yet");
   assert.equal(firstCommitHtml.includes("Commit the fix"), false, "the first commit is itself the step");
 
-  // The missing-assets finding reaches the Architect with its file paths, but
-  // the person reads plain words this panel owns for that code.
+  // Optional project assets need no decision here. Findings and the primary
+  // test action remain available when the test is the next step.
   const missingAssetsHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
     adoption: {
       repository: {
-        class: "go",
-        source: "working_tree",
+        class: "goa_golden_path",
+        source: "committed_tree",
+        commit: commitA,
         dirty: false,
         main_packages: [],
         findings: [{
@@ -1750,23 +1885,29 @@ test("Discover views derive manual actions strictly from server brief.action and
           title: "Missing Golden Path assets",
           detail: "Highbay can create or update diagram/design.json, eval/go.mod (or highbay verification set) as part of your request.",
           files: noFindingFiles,
+        }, {
+          code: "non_highbay_eval_dir", severity: "warning",
+          title: "Existing eval directory needs review",
+          detail: "Choose where to keep your existing evaluation files.",
+          files: noFindingFiles,
         }],
       },
-      next_action: "resolve_findings",
+      next_action: "run_baseline",
     },
     disabled: false,
     startingBaseline: false,
     baselineError: null,
+    primaryBaselineAction: true,
     onRunBaseline: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
     renderFindingFiles: () => null,
   }));
-  assert.ok(missingAssetsHtml.includes("Missing starting files"), missingAssetsHtml);
-  assert.ok(missingAssetsHtml.includes("Highbay adds the missing starting files after you choose Start designing."), missingAssetsHtml);
-  assert.equal(missingAssetsHtml.includes("Missing Golden Path assets"), false);
-  assert.equal(missingAssetsHtml.includes("diagram/design.json"), false);
-  assert.equal(missingAssetsHtml.includes("verification set"), false);
+  assert.doesNotMatch(missingAssetsHtml, /Missing starting files|Missing Golden Path assets|diagram\/design\.json|verification set/);
+  assert.match(missingAssetsHtml, /Existing eval directory needs review/);
+  assert.match(missingAssetsHtml, />Existing Goa repository<\/h2>/);
+  assert.match(missingAssetsHtml, /class="adoption-baseline"[\s\S]*Runs your tests locally\.[\s\S]*>Test this commit<\/button>/);
+  assert.doesNotMatch(missingAssetsHtml, /before submitting a request/);
 
   // When an inline service picker is visible, AdoptionPanel omits the duplicate
   // no_serving_entrypoint finding and keeps a single baseline badge (no header double badge).
@@ -1776,12 +1917,13 @@ test("Discover views derive manual actions strictly from server brief.action and
         class: "go",
         source: "committed_tree",
         commit: commitA,
-        dirty: false,
+        dirty: true,
         module_path: "example.com/orders",
         main_packages: ["cmd/orders"],
         findings: [
           { code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick one.", files: noFindingFiles },
           { code: "repository_note", severity: "info", title: "Existing service", detail: "Highbay found a Go module.", files: noFindingFiles },
+          { code: "uncommitted_changes", severity: "warning", title: "Uncommitted changes in working tree", detail: "Commit or stash before starting a Build.", files: noFindingFiles },
         ],
       },
       next_action: "run_baseline",
@@ -1797,11 +1939,14 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   assert.equal(compactPanelHtml.includes("No serving entry point found"), false, "inline picker must prevent duplicate service notice");
   assert.equal(compactPanelHtml.includes("Baseline needed"), false, "baseline row already shows the single status badge");
-  assert.match(compactPanelHtml, />Check baseline tests</);
+  assert.match(compactPanelHtml, /class="adoption-head"[\s\S]*Commit <code>aaaaaaa<\/code>[\s\S]*>Test this commit<\/button><\/div><\/header>/);
   assert.doesNotMatch(compactPanelHtml, />Baseline tests<|Not checked/);
-  assert.match(compactPanelHtml, /Repository tests run with your file and network access\./);
+  assert.doesNotMatch(compactPanelHtml, /catch existing failures|file and network access/);
   assert.match(compactPanelHtml, /aria-label="Repository notes" data-quiet="true"/);
   assert.match(compactPanelHtml, /Highbay found a Go module\./);
+  assert.match(compactPanelHtml, /Uncommitted changes · Checks use committed files/);
+  assert.equal(compactPanelHtml.match(/Uncommitted changes/g)?.length, 1);
+  assert.doesNotMatch(compactPanelHtml, /before starting a Build/);
   assert.doesNotMatch(compactPanelHtml, /<details/);
 
   const embeddedPickerHtml = renderToStaticMarkup(React.createElement(ServiceChoiceSection, {
@@ -1943,7 +2088,6 @@ test("Discover views derive manual actions strictly from server brief.action and
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: "chg-scoped",
     questionDraft: { choice: "", words: "" },
     unsentAnswer: "",
     onDraftAnswer: noop,
@@ -2187,7 +2331,9 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onOpenBaselineOutput: () => {},
     onRefresh: () => {},
   }));
-  assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests[\s\S]*Check for repository changes/);
+  assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests[\s\S]*Rerun tests/);
+  assert.match(canStartHtml, /Commit your fix to test it here\./);
+  assert.doesNotMatch(canStartHtml, /Check for repository changes/);
   const activeRepairAdoptionHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
     adoption: failedAdoption,
     disabled: false,
@@ -2331,7 +2477,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.equal(groupedReview.querySelector(".repair-file-directory").textContent, "internal/orders/");
   assert.equal(groupedReview.querySelector('button[aria-label="Open internal/orders/price.go"]').textContent, "price.go");
   assert.equal(groupedReview.querySelector('button[aria-label="Open internal/orders/discount.go"]').textContent, "discount.go");
-  assert.equal(groupedReview.querySelector('[aria-expanded="false"][aria-controls]'), null,
+  assert.ok(groupedReview.querySelector('[aria-expanded="false"][aria-controls]') === null,
     "a short category keeps every file directly openable");
 
   const manyChangedTests = Array.from({ length: 2_000 }, (_, index) => ({
@@ -2896,7 +3042,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.equal(sheetMarkup().includes("Repair commit"), false, "the open file's version line names the commit once");
   sheet.closeDiffFile();
   assert.equal(sheet.state.diff.source, null);
-  assert.equal(JSDOM.fragment(sheetMarkup()).querySelector(".saved-patch")?.closest("[hidden]"), null);
+  assert.ok(JSDOM.fragment(sheetMarkup()).querySelector(".saved-patch")?.closest("[hidden]") === null,
+    "the saved patch is present and visible after closing its source");
   assert.ok(sheetMarkup().includes("Load more diff"));
 
   // A deleted file opens at the starting commit, the version Git removed.
@@ -3344,7 +3491,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(largeWorkflowGroup.querySelector("h3").textContent, /Workflows and docs to delete.*2,?000/);
   assert.match(largeWorkflowGroup.textContent, /should cover only retired legacy code/);
   assert.equal(largeWorkflowGroup.querySelectorAll('.repair-file-row').length, 5);
-  assert.equal(largeWorkflowGroup.querySelector('.repair-file-row .ui-badge'), null);
+  assert.ok(largeWorkflowGroup.querySelector('.repair-file-row .ui-badge') === null,
+    "the retired workflow rows have no modification badge");
   assert.equal(largeWorkflowGroup.querySelector('button[aria-expanded="false"]').textContent, "Browse files");
   assert.match(largeCleanup.textContent, /Approve and apply cleanup/);
   const significantNames = ["docs/notes one.md", "docs/notes\tone.md", String.raw`docs/notes\tone.md`];
@@ -3698,7 +3846,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     workspaceAdoption: { repository: reviewAdoption.repository, baseline: reviewAdoption.baseline, next_action: "prepare_service_imports" },
   };
   const prepare = renderToStaticMarkup(WorkspaceBriefStage(checkedCommit));
-  assert.match(prepare, /your file and network access[\s\S]*>Start designing</);
+  assert.match(prepare, /locally to check service boundaries[\s\S]*>Start designing</);
   assert.doesNotMatch(prepare, /Design my change|send it to the Architect/);
   const checking = {
     ...checkedCommit, brief: { ...checkedCommit.brief, action: "none" },
@@ -3706,7 +3854,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   };
   const active = renderToStaticMarkup(WorkspaceBriefStage(checking));
   assert.match(active, /Checking service boundaries/);
-  assert.match(active, /your file and network access/);
+  assert.match(active, /comparing service imports with the committed Goa design/);
   assert.doesNotMatch(active, /Start designing|Send to Architect|Checking baseline tests/);
   assert.equal(deliveryRowLabel({ ...checking.brief, state: "brief_saved" }, checking.workspaceAdoption), "Checking service boundaries");
   const serverDiagnostic = "Code generation failed while loading the design module dependencies.\n" +
@@ -3720,7 +3868,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const retryMarkup = renderToStaticMarkup(retry);
   assert.ok(retryMarkup.includes(serverDiagnostic), "full multiline server phase and remedy must survive intact");
   assert.match(retryMarkup, /refund.csv/);
-  assert.match(retryMarkup, /your file and network access[\s\S]*>Retry boundary check<[\s\S]*>Check again</);
+  assert.match(retryMarkup, /locally to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*>Check again</);
   assert.match(retryMarkup, />View baseline test output</);
   assert.doesNotMatch(retryMarkup, />View check output<|Design my change|Send to Architect/);
   retry.props.onStartSaved();
@@ -3750,7 +3898,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(homeRetryCards.includes(serverDiagnostic));
   assert.match(homeRetryCards, /Service boundary check failed/);
   assert.match(homeRetryCards, /Saved request: <strong>Add refund alerts<\/strong>/);
-  assert.match(homeRetryCards, /your file and network access[\s\S]*>Retry boundary check<[\s\S]*Open saved request[\s\S]*>Check again</);
+  assert.match(homeRetryCards, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request[\s\S]*>Check again</);
   assert.match(homeRetryCards, />View baseline test output</);
 
   // An older held request offers the check on the newer passing commit.
@@ -3781,7 +3929,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const homeHeldRetry = renderToStaticMarkup(WorkspaceAdoptionCards(homeHeldProps));
   assert.ok(homeHeldRetry.includes(`Tests passed on commit ${migrationCommit.slice(0, 7)}. Your request stays saved`));
   assert.ok(homeHeldRetry.includes(serverDiagnostic));
-  assert.match(homeHeldRetry, /your file and network access[\s\S]*>Retry boundary check<[\s\S]*Open saved request/);
+  assert.match(homeHeldRetry, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request/);
   assert.doesNotMatch(homeHeldRetry, /Waiting for baseline|Start migration|>Check again</);
   const heldPrepare = WorkspaceBriefStage({
     ...checkedCommit,
@@ -3789,7 +3937,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     migration: queuedMigration,
   });
   const heldPrepareMarkup = renderToStaticMarkup(heldPrepare);
-  assert.match(heldPrepareMarkup, /Your request is saved\.[\s\S]*your file and network access[\s\S]*>Check service boundaries</);
+  assert.match(heldPrepareMarkup, /Your request is saved\.[\s\S]*to check service boundaries[\s\S]*>Check service boundaries</);
   assert.doesNotMatch(heldPrepareMarkup, /Checking baseline tests|Waiting for baseline|Start migration|Send to Architect/);
   heldPrepare.props.onStartSaved();
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, briefStageProps.brief.delivery.service, undefined]);
@@ -3827,10 +3975,11 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(staleGoaMarkup, /This request was saved for commit/);
   assert.ok(staleGoaMarkup.includes(`the repository is now at <code>${cleanupCommitA.slice(0, 7)}</code>`));
   assert.match(staleGoaMarkup, />Start designing</);
-  assert.match(staleGoaMarkup, />Check baseline tests</);
+  assert.match(staleGoaMarkup, /Runs your tests locally\.[\s\S]*>Test this commit</);
+  assert.doesNotMatch(staleGoaMarkup, /before sending your saved request to the Architect/);
   assert.doesNotMatch(staleGoaMarkup, /Your request is saved\.|Saved\. Choose Start designing|run baseline checks and notify|Docker/);
-  assert.match(staleGoaMarkup, /class="brief-submit-note"[^>]*>Starting can run repository tests with your file and network access\./);
-  assert.match(staleGoaMarkup, /class="adoption-baseline-copy">Repository tests run with your file and network access\./);
+  assert.match(staleGoaMarkup, /class="brief-submit-note"[^>]*>Highbay runs your tests locally to catch existing failures before design\. If they fail, your request stays saved and design waits\./);
+  assert.equal(staleGoaMarkup.match(/catch existing failures/g)?.length, 1);
 
   const dependencyRetry = renderToStaticMarkup(WorkspaceBriefStage({
     ...checkedCommit,
@@ -3841,8 +3990,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       dependency_check_failure: "Could not resolve the design dependencies.",
     },
   }));
-  assert.match(dependencyRetry, /repository tests and committed Goa design code run with your file and network access\.[\s\S]*>Retry dependency check</);
-  assert.doesNotMatch(dependencyRetry, />Check baseline tests</);
+  assert.match(dependencyRetry, /checks the committed Go dependencies\. It runs any needed repository tests and Goa design checks locally\.[\s\S]*>Retry dependency check</);
+  assert.doesNotMatch(dependencyRetry, />Test this commit</);
 
   const projectDesignDetail = "Highbay did not find a project design in design/.";
   const serviceDesignDetail = "Highbay did not find a service design in services/<service>/design/.";
@@ -3949,7 +4098,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
   assert.equal(reopenedStage.props.onOpenModels, openModels);
   const renewedReopened = renderToStaticMarkup(reopenedStage);
-  assert.match(renewedReopened, /Your request[\s\S]*The Architect read this request\. Start the Architect to continue\./);
+  assert.match(renewedReopened, /Your request[\s\S]*The Architect read this request\. Open Models, then choose Start Architect\./);
   assert.match(renewedReopened, /2 boundary exceptions kept at last review/);
   assert.match(renewedReopened, />Open Models<\/button>/);
   assert.doesNotMatch(renewedReopened, /Keep existing exceptions/);
@@ -4361,7 +4510,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: null,
     questionDraft: {},
     unsentAnswer: "",
     onDraftAnswer: () => {},
@@ -4510,7 +4658,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: null,
     questionDraft: {},
     unsentAnswer: "",
     onDraftAnswer: () => {},
@@ -4641,7 +4788,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const retiredFiles = readyCleanup.candidate.retired_files;
   assert.deepEqual(cleanupGroups(earlierCleanup), [[`Files to delete (${retiredFiles.length})`,
     retiredFiles.map((file) => `Open ${file}`), []]]);
-  assert.equal(JSDOM.fragment(earlierCleanup).querySelector("button[data-patch-file]"), null);
+  assert.ok(JSDOM.fragment(earlierCleanup).querySelector("button[data-patch-file]") === null,
+    "the earlier cleanup uses the authoritative file list");
   const cleanupOpen = cleanupSheet.openDiffFile("cmd/legacy/main.go");
   assert.equal(cleanupReads[0].op, "get_legacy_cleanup_file_source");
   assert.deepEqual({ ...cleanupReads[0].payload },
@@ -4962,7 +5110,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   ];
 
   const channelHtml = renderToStaticMarkup(React.createElement(ProjectChannel, {
-    active: true,
+    replyChoice: null,
     conversation: { team: "proj", channel: "#proj", chorus_status: "connected", messages: channelMessages },
     team: {
       team: "proj",
@@ -4986,7 +5134,8 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
     message: null,
     readError: null,
     replyTo: 2,
-    onReply: () => {},
+    onCancelReply: () => {},
+    onReplyMessage: () => {},
     onRecipient: () => {},
     onRefresh: () => {},
     onTerminal: () => {},
@@ -5005,7 +5154,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   assert.ok(channelHtml.includes('aria-label="Reply to @helper-ops"'));
   assert.ok(channelHtml.includes('data-initial="H"'));
   assert.ok(channelHtml.replace(/<[^>]+>/g, "").includes("@helper-ops · Checking the queue status."), "Reply quote shows @handle for peer");
-  assert.ok(channelHtml.includes("Replying to @helper-ops"), "Reply banner shows @handle for peer");
+  assert.match(channelHtml, /channel-reply-draft.*“Checking the queue status\.”/, "Reply context identifies the peer’s exact message");
   assert.ok(channelHtml.includes("Legacy cleanup"), "Retired legacy_cleanup worker keeps its server-attributed role");
 
   // Inbox DMs from peers or retired workers cannot be replied to directly and must never preselect Architect.
@@ -5311,6 +5460,7 @@ test("starting test source cancels when the check is replaced, but a repair can 
   let resolveLog;
   let holdLog = false;
   let logReads = 0;
+  let failureCapture = "complete";
   const controller = createAdoptionController({
     request: (op, payload, signal) => {
       if (op === "get_baseline_test_source") {
@@ -5327,7 +5477,7 @@ test("starting test source cancels when the check is replaced, but a repair can 
         return Promise.resolve({ ok: true, result: { text: "saved output", captured_bytes: 12, dropped_bytes: 0 } });
       }
       assert.equal(op, "get_baseline_test_failures");
-      return Promise.resolve({ ok: true, result: { capture: "complete", failures: [failure] } });
+      return Promise.resolve({ ok: true, result: { capture: failureCapture, failures: [failure] } });
     },
     refresh: async () => true,
     render() {},
@@ -5384,6 +5534,16 @@ test("starting test source cancels when the check is replaced, but a repair can 
   assert.equal(controller.state.evidence.output.source, undefined);
   assert.equal(controller.state.evidence.output.pages.length, 0);
   assert.equal(controller.state.evidence.output.failures.page.failures[0].test, failure.test);
+
+  failureCapture = "partial";
+  const priorLogReads = logReads;
+  const details = { title: "Check timed out", summary: { kind: "guidance", text: "Highbay stopped the check at its time limit." } };
+  controller.openBaselineOutput(oldCheck, details.title, opener, details);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(controller.state.evidence.output.details, details);
+  assert.equal(controller.state.evidence.output.failures.page.capture, "partial");
+  assert.equal(controller.state.evidence.output.failures.page.failures[0].test, failure.test);
+  assert.equal(logReads, priorLogReads, "opening an incomplete check reads its failure index without fetching its log");
 });
 
 test("diagram legend, compact mode, terminal top bar, and clickable auto-advancing design answers", () => {
@@ -6100,7 +6260,6 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: "chg-1",
     questionDraft: { choice: "option:Yes", words: "" },
     unsentAnswer: "",
     onDraftAnswer: noop,
@@ -6277,7 +6436,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
-  const bundleModule = (entry) => {
+  const bundleModule = (entry, globals = {}) => {
     const built = buildSync({
       entryPoints: [path.join(dirname, entry)],
       bundle: true,
@@ -6295,6 +6454,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       Intl,
       document: { activeElement: null },
       HTMLElement: class {},
+      ...globals,
       require: (id) => {
         if (id === "react") return React;
         if (id === "react/jsx-runtime") return jsxRuntime;
@@ -6307,7 +6467,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const conv = bundleModule("src/domain/conversation.ts");
   const ui = bundleModule("src/ui/index.ts");
   const qm = bundleModule("src/features/agents/quick-message.tsx");
-  const ov = bundleModule("src/workspace-overlays.tsx");
+  const ov = bundleModule("src/workspace-overlays.tsx", { document: undefined });
 
   const baseRole = {
     role: "guide",
@@ -6347,10 +6507,20 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.equal(unread?.phase, "unread");
   assert.equal(unread?.queuedCount, 2);
 
-  // 2. Read watermark advances past userMsg2 while working -> working.
-  const working = conv.messageDeliveryStatus([userMsg1, userMsg2], [{ ...baseRole, channel_read_seq: 6 }], "#team");
+  // 2. The read position confirms delivery. Live project work is a separate fact.
+  const working = conv.messageDeliveryStatus([userMsg1, userMsg2], [{
+    ...baseRole, channel_read_seq: 6, has_terminal: false, terminal_managed: false, availability: "connected",
+  }], "#team");
   assert.equal(working?.phase, "working");
   assert.equal(working?.readByAgent, true);
+
+  const readWhileTerminalRuns = {
+    ...baseRole, channel_read_seq: 6, assignment: "no_work", progress: undefined, observed_activity: "Working",
+  };
+  const readWhileActive = conv.messageDeliveryStatus([userMsg2], [readWhileTerminalRuns], "#team");
+  assert.equal(readWhileActive?.phase, "read");
+  assert.equal(readWhileActive?.terminalActivity, "Terminal active");
+  assert.equal(working?.terminalActivity, undefined, "the receipt shows one activity fact");
 
   // 3. Read watermark advances and role goes idle without replying -> calm "read" (no infinite spinner).
   const read = conv.messageDeliveryStatus([userMsg1, userMsg2], [{ ...baseRole, state: "waiting", channel_read_seq: 6, progress: undefined }], "#team");
@@ -6422,13 +6592,14 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   };
   const blockedBuilderAttention = new Map([[blockedBuilder.handle, "permission"]]);
   const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
-  const emptyActivityDrafts = new Map();
+  const idleActivity = { agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null };
   const stoppedArchitect = {
     ...baseRole, state: "ended", availability: "stopped", has_terminal: false,
     progress: { ...baseRole.progress, headline: "Applying your design update", change_id: "chg-updating" },
   };
   const stopped = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     stageAgents: [],
+    working: new Set(),
     observed: [{
       subject: { type: "change", value: "chg-updating" },
       work: [agentActivityFixture(stoppedArchitect.handle, "stopped")],
@@ -6441,7 +6612,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     changes: [{ change_id: "chg-updating", summary: "Update receipts" }],
     delivery: conv.messageDeliveryStatus([userMsg1], [stoppedArchitect], "#team"),
     serviceTitles: new Map(),
-    agents: { state: { agentMessageDrafts: emptyActivityDrafts } },
+    agents: { state: idleActivity },
     disabled: false,
     disconnected: false,
   }));
@@ -6463,13 +6634,14 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   for (const address of [{ kind: "build" }, { kind: "change", id: followingRequest, discover: true }]) {
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
       stageAgents: [],
+      working: new Set(),
       observed: [{
         subject: { type: "change", value: followingRequest },
         work: [agentActivityFixture(stoppedArchitect.handle, "stopped_before_open")],
       }],
       workspace: firstBuildWorkspace,
       address, changes: [{ change_id: followingRequest, summary: "Extend refund support" }],
-      serviceTitles: new Map(), agents: { state: { agentMessageDrafts: emptyActivityDrafts } }, disabled: false, disconnected: false,
+      serviceTitles: new Map(), agents: { state: idleActivity }, disabled: false, disconnected: false,
     }));
     assert.match(activity, /aria-expanded="false"/, `Activity stays collapsed as the first build runs on ${address.kind}`);
   }
@@ -6481,6 +6653,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   for (const { change_id, summary } of requestTitles) {
     const activityProps = {
       stageAgents: [],
+      working: new Set([baseRole.handle]),
       observed: [{
         subject: { type: "change", value: change_id },
         work: [agentActivityFixture(baseRole.handle, "working", [], "Checking the pickup workflow")],
@@ -6491,10 +6664,10 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       changes: requestTitles, serviceTitles: new Map(), disabled: false, disconnected: false,
     };
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-      ...activityProps, agents: { state: { agentMessageDrafts: emptyActivityDrafts } },
+      ...activityProps, agents: { state: idleActivity },
     }));
     const opened = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-      ...activityProps, agents: { state: { open: true, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts } },
+      ...activityProps, agents: { state: { ...idleActivity, open: true, tab: "activity", terminal: null } },
     }));
     const headline = activity.match(/<span class="activity-panel-line">(.+?)<\/button>/)?.[1];
     assert.ok(headline, "Activity renders a disclosure headline");
@@ -6514,28 +6687,57 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     { ...blockedBuilder, handle: "builder-loans", service_key: "loans" },
     { ...baseRole, handle: "tester", role: "test_writer" },
   ];
-  const renderProjectActivity = (work, roles = roster, open = false, delivery) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    stageAgents: [],
-    observed: [{ subject: { type: "project", value: {} }, work }],
-    workspace: {
-      designing: [], merged: [], waiting: [],
-      team: { roles, recent_messages: [], channel: "#team" },
-    },
-    address: { kind: "project" }, delivery,
-    changes: [], serviceTitles: new Map(),
-    agents: { state: { open, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts } },
-    disabled: false, disconnected: false,
-  }));
+  const { workingAgentHandles, hasLiveManagedWork } = bundleModule("src/domain/roles.ts");
+  const renderProjectActivity = (work, roles = roster, open = false, delivery) => {
+    const observed = [{ subject: { type: "project", value: {} }, work }];
+    return renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+      stageAgents: [],
+      observed, working: workingAgentHandles(observed),
+      workspace: {
+        designing: [], merged: [], waiting: [],
+        team: { roles, recent_messages: [], channel: "#team" },
+      },
+      address: { kind: "project" }, delivery,
+      changes: [], serviceTitles: new Map(),
+      agents: { state: { ...idleActivity, open, tab: "activity", terminal: null } },
+      disabled: false, disconnected: false,
+    }));
+  };
   const finishedSkeptic = {
     ...skepticRole, state: "waiting",
     milestones: [{ kind: "review_submitted", status: "done", title: "Review submitted" }],
   };
-  const finished = renderProjectActivity([{ actor: { type: "agent", value: {
+  const finishedReview = [{ actor: { type: "agent", value: {
     handle: finishedSkeptic.handle, state: { type: "idle", value: {} },
-  } } }], [finishedSkeptic], true);
+  } } }];
+  const finished = renderProjectActivity(finishedReview, [finishedSkeptic], true);
   assert.match(finished, /data-milestone="review_submitted"[\s\S]*Review submitted/);
   assert.doesNotMatch(finished, /class="activity-panel-state"[^>]*>Finished/,
     "A saved review supplies the completed card's outcome without implying a channel post");
+  assert.doesNotMatch(finished, /Terminal active/);
+
+  // A follow-up can be read and answered in the same terminal turn as the
+  // review submission. Compare the observed state without inferring a reply.
+  const activeSkeptic = { ...finishedSkeptic, state: "working", assignment: "no_work" };
+  const unassignedBuilder = { ...builderRole, assignment: "no_work", channel_read_seq: 9 };
+  const terminalOnlyActivity = renderProjectActivity(finishedReview, [activeSkeptic, unassignedBuilder], true);
+  assert.match(terminalOnlyActivity, /Review submitted[\s\S]*>Open terminal · Active</);
+  assert.match(terminalOnlyActivity, />Open Builder · Orders terminal · Active</);
+  assert.doesNotMatch(terminalOnlyActivity, /data-activity-working|1 working/);
+  for (const [role, name] of [[activeSkeptic, "Skeptic"], [unassignedBuilder, "Builder · Orders"]]) {
+    const question = { ...userMsg2, recipient: { type: "one", value: role.handle } };
+    const receiptMarkup = (agent) => renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, {
+      tracker: conv.messageDeliveryStatus([question], [agent], "#team"),
+    }));
+    const activeReceipt = receiptMarkup(role);
+    assert.ok(activeReceipt.includes(`Read by ${name} · Terminal active`));
+    assert.doesNotMatch(activeReceipt, /data-animated|Working|reply in progress/);
+    const waitingReceipt = receiptMarkup({ ...role, state: "waiting" });
+    assert.ok(waitingReceipt.includes(`Read by ${name}</strong>`));
+    assert.doesNotMatch(waitingReceipt, /Terminal active/);
+    assert.equal(conv.messageDeliveryStatus([question, { ...directReply, sender: role.handle }], [role], "#team"),
+      undefined, "an exact reply ends the receipt even if the terminal remains active");
+  }
   for (const { states, first, order } of [
     {
       states: ["working", "working", "working"],
@@ -6573,7 +6775,6 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const mixedActivity = renderProjectActivity(mixedWork, mixedRoster, true);
   assert.equal((mixedActivity.match(/Between steps/g) ?? []).length, 2);
   assert.match(mixedActivity, /1 working/, "one active role is not multiplied by two retained checklists");
-  const { workingAgentHandles, hasLiveManagedWork } = bundleModule("src/domain/roles.ts");
   const workingHandles = workingAgentHandles([{ subject: { type: "project", value: {} }, work: mixedWork }]);
   assert.deepEqual(Array.from(workingHandles), [mixedRoster[0].handle]);
   assert.equal(hasLiveManagedWork(mixedRoster, workingHandles), false, "the one active attached role does not pulse the managed Agents dot");
@@ -6686,9 +6887,12 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     "the channel route does not show an individual recipient or that agent's availability");
 
   const workingReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: working }));
-  assert.match(workingReceipt, /Read by Architect · Working…/);
+  assert.match(workingReceipt, /Read by Architect · Project work in progress/);
   assert.doesNotMatch(workingReceipt, /delivery-detail|Modeling refund approval flow/,
     "Reading a reply must not repeat the Architect's previous work in the delivery receipt");
+  const architectTerminalReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: readWhileActive }));
+  assert.match(architectTerminalReceipt, /Read by Architect · Terminal active/);
+  assert.doesNotMatch(architectTerminalReceipt, /data-animated|Project work in progress/);
   const unreadReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: unread }));
   assert.match(unreadReceipt, /2 messages sent · Waiting to be read/);
   assert.doesNotMatch(unreadReceipt, /Busy|Delivering|Modeling refund approval flow/);
@@ -6843,6 +7047,9 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // 8. B4(3) regression: Terminals roster includes eligible not_started Builder
   // and Agents dock header carries active crew faces off the invariant top bar.
+  const adoption = bundleModule("src/workspace-adoption-controller.ts").createAdoptionController({});
+  const companion = bundleModule("src/workspace-companion-controller.ts").createCompanionController({});
+  const agents = ctrlMod.createAgentsController({ draftScope: "terminal-switch", render: () => {} });
   const overlayProps = {
     address: { kind: "project" },
     backgroundWork: [],
@@ -6868,66 +7075,31 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
           { role: "builder", handle: "builder-2", service_key: "beta", state: "not_started", attention: "none", assignment: "unread", has_terminal: false, terminal_managed: true, availability: "stopped" },
         ],
       },
-      changes: [], merged: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
+      designing: [], merged: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
     },
     changes: [],
     buildStatus: undefined,
     serviceTitles: new Map([["alpha", "Alpha"], ["beta", "Beta"]]),
     singleServiceKey: undefined,
-    adoption: { state: { evidence: null, diff: { open: false }, storyReport: { open: false } }, closeEvidence: () => {}, loadMoreOutput: () => {}, closeRepairDiff: () => {}, loadMoreRepairDiff: () => {}, reloadRepairDiff: () => {}, closeCleanupStoryReport: () => {} },
-    agents: {
-      state: { agentMessageDrafts: emptyActivityDrafts, open: true, tab: "activity", terminal: { role: "builder", handle: "builder-1", service_key: "alpha" }, channelDraft: { words: "", recipient: { to: "team" }, replyTo: undefined }, channelFiles: [], focusComposerSeq: 0, focusMessageID: null, focusMessageSeq: 0, quickMessageOpen: false, sendingMessage: false, dismissingMessageKeys: new Set(), dismissMessageError: null, channelError: null, channelReadError: null, channelReading: { firstVisibleID: null, following: true, scrollTop: 0 }, conversation: null, options: null, optionsChecked: true, refreshingOptions: false, optionsError: null, modelDraft: {}, pendingModelAction: null, modelActionFailure: null, restartFailure: null, restartRole: false, terminalRevisions: new Map(), focusTerminalHandle: null },
-      deliveryTracker: () => undefined,
-      mergedMessages: () => [],
-      openChannel: () => {}, openTerminal: () => {}, close: () => {}, selectTab: () => {},
-      closeQuickMessage: () => {}, setChannelWords: () => {}, setChannelRecipient: () => {},
-      sendChannelMessage: async () => {}, startModelRole: async () => {},
-      rememberChannelReading: () => {}, forceChannelRefresh: () => {}, setChannelReply: () => {},
-      setChannelFiles: () => {}, consumeTerminalAutoFocus: () => {}, createTerminalTicket: async () => ({ ok: false, message: "" }),
-      restartTerminal: async () => {}, refreshOptions: async () => {}, setModelDraftChoice: () => {},
-      saveModelChoice: async () => {}, setParallelBuilderLimit: () => {},
-    },
-    companion: {
-      state: {
-        trialCommit: undefined,
-        trialLive: undefined,
-        trialModel: undefined, trialError: undefined, trialNotice: undefined, trialPending: false,
-        designNote: null, sendingDesignNote: false, editablePath: null, openDesignUpdates: null,
-        referenceOpen: false, supportOpen: false, supportInfo: null, supportError: null, supportLoading: false,
-      },
-      updateLiveTrial: async () => true,
-      closeSupport: () => {}, refreshSupport: () => {}, copySupport: () => {},
-    },
+    adoption, agents, companion,
     onNavigate: () => {},
     onRender: () => {},
   };
-  const overlayEl = ov.WorkspaceOverlays(overlayProps);
-  const children = React.Children.toArray(overlayEl.props.children);
-  const activity = children.find((el) => React.isValidElement(el) && el.props.terminals);
-  const agentsMarkup = renderToStaticMarkup(activity);
+  agents.state.open = true;
+  agents.state.terminal = overlayProps.workspace.team.roles[0];
+  const agentsMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, overlayProps));
   assert.ok(agentsMarkup.includes(">Models</button>"), "the shared Agents panel keeps the labeled Models action");
-  const terminalsHtml = renderToStaticMarkup(activity.props.terminals);
-  assert.ok(terminalsHtml.includes('aria-label="Switch terminal"'), "the terminal body offers a switcher for eligible agents");
+  assert.ok(agentsMarkup.includes('aria-label="Switch terminal"'), "the terminal body offers a switcher for eligible agents");
 
   // The reference opens as a side detail pane beside the work, never a modal:
   // nothing covers the stage, and the term list renders inside the pane.
-  const referenceEl = ov.WorkspaceOverlays({
-    ...overlayProps,
-    companion: { ...overlayProps.companion, state: { ...overlayProps.companion.state, referenceOpen: true } },
-  });
-  const referenceChildren = React.Children.toArray(referenceEl.props.children);
-  const referencePane = referenceChildren.find((el) =>
-    React.isValidElement(el) && el.props.place === "side" && el.props.title === "How Highbay designs your system");
-  assert.ok(referencePane, "reference opens as a side detail pane");
-  assert.equal(typeof referencePane.props.returnTo, "string");
-  assert.ok(referencePane.props.returnTo.length > 0, "side pane names what it returns to");
-  const referencePaneHtml = renderToStaticMarkup(referencePane);
-  assert.ok(referencePaneHtml.includes('aria-label="Close How Highbay designs your system"'), referencePaneHtml);
-  assert.ok(referencePaneHtml.includes("Backward check"), referencePaneHtml);
-  assert.equal(referencePaneHtml.includes('role="dialog"'), false);
-  assert.equal(
-    referenceChildren.some((el) => React.isValidElement(el) && el.props.id === "workspace-reference"),
-    false, "the reference modal is gone");
+  companion.state.referenceOpen = true;
+  const referenceMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, overlayProps));
+  assert.ok(referenceMarkup.includes('data-place="side"'), "reference opens as a side detail pane");
+  assert.ok(referenceMarkup.includes('aria-label="Back to the page you were reading"'), "the pane names its return destination");
+  assert.ok(referenceMarkup.includes('aria-label="Close How Highbay designs your system"'), "the pane names its Close action");
+  assert.ok(referenceMarkup.includes("Backward check"), "the side pane contains the reference");
+  assert.equal(referenceMarkup.includes('role="dialog"'), false, "the reference opens without a modal dialog");
 
   // Baseline check output docks as a side detail pane beside the Work
   // column with an Expand action, never a modal dialog.
@@ -6944,6 +7116,35 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.ok(baselineHtml.includes('class="dp-reading-footer"'), baselineHtml);
   assert.ok(baselineHtml.includes("go test ok"), baselineHtml);
   assert.equal(baselineHtml.includes('role="dialog"'), false);
+  const timeoutOutput = {
+    title: "Check timed out", opID: "op-timeout", loading: false,
+    pages: [{ text: "saved test progress", lines: 1 }], capturedBytes: 19, droppedBytes: 0, error: null,
+    details: {
+      summary: { kind: "guidance", text: "Highbay stopped the check at its time limit." },
+      diagnostic: "legacy diagnostic: read_check_output(op_id: ...)",
+    },
+    failures: {
+      page: { capture: "partial", log_status: "available", failures: [
+        { package: "example.com/shop", test: "TestShop/currency", output_cursor: "test-cursor" },
+        { package: "example.com/shop", test: "TestShop/tax" },
+      ] },
+      loading: false,
+      error: null,
+    },
+  };
+  const timeoutHtml = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
+    output: timeoutOutput, disabled: false,
+  }));
+  assert.match(timeoutHtml, /stopped the check at its time limit[\s\S]*View saved log[\s\S]*Show original diagnostic/);
+  assert.match(timeoutHtml, /failed-test list is incomplete/);
+  assert.match(timeoutHtml, /Read output for TestShop\/currency/);
+  assert.match(timeoutHtml, /View source for TestShop\/tax/);
+  assert.doesNotMatch(timeoutHtml, /Full check log/);
+  assert.doesNotMatch(timeoutHtml, /read_check_output|saved test progress/);
+  const timeoutLog = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
+    output: { ...timeoutOutput, selection: { kind: "full" } }, disabled: false,
+  }));
+  assert.match(timeoutLog, /saved test progress/);
   const earlierBaseline = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
     output: {
       title: "Existing tests", opID: "op-old", loading: false, pages: [{ text: "Earlier output", lines: 1 }],
@@ -7069,7 +7270,6 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: "chg-1",
     questionDraft: { choice: "", words: "" },
     unsentAnswer: "",
     onDraftAnswer: () => {},
@@ -7206,6 +7406,143 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   });
 });
 
+test("Project channel shortcuts preserve the draft until the person chooses where it goes", async (t) => {
+  const parent = {
+    id: "#demo:1", target: "#demo", seq: 1, sender: "architect", sender_role: "guide",
+    text: "What should change?", mentions: [], sent_at_ms: 1000,
+  };
+  const direct = {
+    id: "@you:2", target: "@you", seq: 2, sender: "skeptic", sender_role: "skeptic",
+    text: "Can you confirm the limit?", mentions: [], sent_at_ms: 2000,
+  };
+  const posted = { ...parent, id: "#demo:3", seq: 3, sender: "you", sender_role: "you", reply_to: 1 };
+  function fixture(request = () => assert.fail("A composer shortcut must never send a message")) {
+    const storage = new Map();
+    const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", storage);
+    const host = {
+      draftScope: "demo", request, refresh: async () => true, render: () => {},
+      canAct: () => true, isSessionActive: () => true,
+    };
+    return { open: () => createAgentsController(host), storage };
+  }
+
+  await t.test("help prepares a fresh Architect draft and requests composer focus", () => {
+    const { open } = fixture();
+    const controller = open();
+    const focusBefore = controller.state.focusComposerSeq;
+    controller.askArchitect("Highbay couldn’t read this saved request. Can you check it?");
+    assert.equal(controller.state.channelDraft.recipient.to, "guide");
+    assert.equal(controller.state.channelDraft.words, "Highbay couldn’t read this saved request. Can you check it?");
+    assert.equal(controller.state.focusComposerSeq, focusBefore + 1);
+  });
+
+  await t.test("help and quick message preserve the words, routing, and attachment", () => {
+    const { open, storage } = fixture();
+    const controller = open();
+    controller.replyToMessage(parent, []);
+    controller.setChannelWords("Keep this answer with its question.");
+    const file = new File(["amount"], "limits.txt");
+    controller.setChannelFiles([file]);
+    const saved = [...storage];
+
+    controller.askArchitect("Explain a different request.");
+    assert.equal(controller.state.channelDraft.recipient.to, "team");
+    assert.equal(controller.state.channelDraft.replyTo, 1);
+    assert.equal(controller.state.channelDraft.words, "Keep this answer with its question.");
+    controller.openQuickMessage({ to: "skeptic" });
+    assert.equal(controller.state.channelDraft.recipient.to, "team");
+    assert.equal(controller.state.channelFiles[0], file);
+    assert.deepEqual([...storage], saved);
+  });
+
+  await t.test("a file-only quick message opens where the attachment is visible", () => {
+    const { open } = fixture();
+    const controller = open();
+    controller.setChannelRecipient({ to: "guide" });
+    controller.setChannelFiles([new File(["amount"], "limits.txt")]);
+    controller.openQuickMessage({ to: "guide" });
+    assert.equal(controller.state.quickMessageOpen, false);
+    assert.equal(controller.state.open, true);
+    assert.equal(controller.state.tab, "channel");
+  });
+
+  await t.test("a different reply only takes over the draft after confirmation", () => {
+    const { open } = fixture();
+    const controller = open();
+    controller.replyToMessage(parent, []);
+    controller.setChannelWords("Keep this answer.");
+    const file = new File(["amount"], "limits.txt");
+    controller.setChannelFiles([file]);
+
+    controller.replyToMessage(direct, []);
+    assert.equal(controller.state.channelDraft.replyTo, 1);
+    assert.equal(controller.state.channelDraft.recipient.to, "team");
+    controller.moveChannelDraftToReply();
+    assert.equal(controller.state.channelDraft.words, "Keep this answer.");
+    assert.equal(controller.state.channelDraft.replyTo, undefined);
+    assert.equal(controller.state.channelDraft.recipient.to, "skeptic");
+    assert.equal(controller.state.channelFiles[0], file);
+
+    controller.replyToMessage(parent, []);
+    assert.equal(controller.state.channelDraft.recipient.to, "skeptic");
+    controller.dismissChannelReplyChoice();
+    assert.equal(controller.state.channelReplyChoice, null);
+    assert.equal(controller.state.channelDraft.recipient.to, "skeptic");
+  });
+
+  for (const accepted of [true, false]) {
+    await t.test(accepted ? "a confirmed send opens the next reply empty" : "a failed send keeps the original reply", async () => {
+      const response = Promise.withResolvers();
+      const requestStarted = Promise.withResolvers();
+      const sent = [];
+      const { open, storage } = fixture((op, payload) => {
+        assert.equal(op, "send_team_message");
+        sent.push(payload);
+        requestStarted.resolve();
+        return response.promise;
+      });
+      const controller = open();
+      controller.replyToMessage(parent, []);
+      controller.setChannelWords("Keep this answer.");
+      const sending = controller.sendChannelMessage();
+      await requestStarted.promise;
+      controller.replyToMessage(direct, []);
+      const whileSending = controller.state.channelDraft;
+      const sibling = open();
+      sibling.setChannelWords("Keep the other tab's edit.");
+      const saved = [...storage];
+      response.resolve(accepted ? { ok: true, result: posted } : { ok: false, message: "Could not post the reply." });
+      await sending;
+
+      assert.equal(whileSending.replyTo, 1);
+      assert.equal(whileSending.recipient.to, "team");
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0].reply_to, 1);
+      assert.equal(sent[0].to, "team");
+      assert.equal(sent[0].text, "Keep this answer.");
+      assert.equal(controller.state.channelDraft.words, accepted ? "" : "Keep this answer.");
+      assert.equal(controller.state.channelDraft.replyTo, accepted ? undefined : 1);
+      assert.equal(controller.state.channelDraft.recipient.to, accepted ? "skeptic" : "team");
+      assert.equal(controller.state.channelError, accepted ? null : "Could not post the reply.");
+      assert.deepEqual([...storage], saved, "send settlement preserves the other tab's saved draft");
+    });
+  }
+
+  await t.test("a shortcut in one tab cannot write over another tab's saved draft", () => {
+    const { open, storage } = fixture();
+    const otherTab = open();
+    const controller = open();
+    otherTab.replyToMessage(parent, []);
+    otherTab.setChannelWords("The other tab owns these words.");
+    const saved = [...storage];
+    controller.openQuickMessage({ to: "skeptic" });
+    assert.deepEqual([...storage], saved);
+    assert.equal(controller.state.channelDraft.words, "");
+    assert.equal(open().state.channelDraft.replyTo, 1);
+    assert.equal(open().state.channelDraft.words, "The other tab owns these words.");
+  });
+});
+
 test("a posted person reply clears the send draft when saving the answer fails", async () => {
   const storage = new Map();
   const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", storage);
@@ -7240,7 +7577,7 @@ test("a posted person reply clears the send draft when saving the answer fails",
     refresh: async () => true, render: () => {}, canAct: () => true, isSessionActive: () => true,
   };
   const controller = createAgentsController(host);
-  controller.setChannelReply(parent.seq);
+  controller.replyToMessage(parent, [role]);
   controller.setChannelWords(posted.text);
   await controller.sendChannelMessage();
   assert.equal(controller.state.channelDraft.words, "");
@@ -7322,7 +7659,7 @@ test("Build Activity reads and replies to the exact Architect question across tw
     },
   };
   const render = (agents) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    workspace, agents, observed, stageAgents: [builder], address: { kind: "build" }, disabled: false, disconnected: false,
+    workspace, agents, observed, stageAgents: [builder], working: new Set(), address: { kind: "build" }, disabled: false, disconnected: false,
     changes: [{ change_id: "orders", summary: "Orders" }, { change_id: "returns", summary: "Returns" }],
     serviceTitles: new Map(),
   }));
@@ -7349,6 +7686,15 @@ test("Build Activity reads and replies to the exact Architect question across tw
   const mixedAttention = render(agents).replace(/<\/?span[^>]*>/g, "");
   assert.match(mixedAttention, /1 agent blocked · 3 questions · 1 in terminal/,
     "the same Architect can be blocked and have multiple open questions without reclassifying terminal input");
+  workspace.waiting.push({ request: { type: "agent", value: {
+    role: builder.role, handle: builder.handle, kind: "error", summary: "The Builder stopped",
+  } } });
+  const twoBlocked = render(agents).match(/<p class="ui-dock-status"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "";
+  assert.match(twoBlocked.replace(/<\/?span[^>]*>/g, ""), /^2 agents blocked · 3 questions/,
+    "screen readers hear which kind of member is blocked");
+  assert.match(twoBlocked.replace(/<span class="highbay-visually-hidden">[^<]*<\/span>/g, "").replace(/<\/?span[^>]*>/g, ""),
+    /^2 blocked · 3 questions/, "the status beside the tabs shows the short count");
+  workspace.waiting.pop();
   workspace.waiting.pop();
   assert.match(orderCard, /data-variant="ghost"[^>]*>Open terminal<\/button>/);
   assert.match(terminalCard, /data-primary-action="true"[^>]*>Open terminal<\/button>/);
@@ -7434,6 +7780,137 @@ test("Build Activity reads and replies to the exact Architect question across tw
   assert.equal(sent.length, 2, "reopening or discarding an unsent reply never posts to Chorus");
 });
 
+test("Activity focuses a reply receipt when it renders without taking focus from other work", async (t) => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const dom = new JSDOM("<button>Other work</button><div id='root'></div>", { url: "http://localhost/" });
+  const { window } = dom;
+  const { document } = window;
+  const frames = new Map();
+  let nextFrame = 0;
+  window.requestAnimationFrame = (callback) => { frames.set(++nextFrame, callback); return nextFrame; };
+  window.cancelAnimationFrame = (id) => { frames.delete(id); };
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const runtime = {
+    window, document, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+    MutationObserver: window.MutationObserver, getComputedStyle: window.getComputedStyle,
+    requestAnimationFrame: window.requestAnimationFrame, cancelAnimationFrame: window.cancelAnimationFrame,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  try {
+    const { WorkspaceActivity } = bundleChannelModule("src/workspace-activity.tsx", new Map(), runtime);
+    const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", new Map(), runtime);
+    const architect = { handle: "guide-1", role: "guide", has_terminal: false, availability: "stopped" };
+    const team = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [architect], recent_messages: [] };
+    const question = {
+      question_id: "q-one", handle: architect.handle, role: architect.role,
+      subject: { subject: { type: "project", value: {} } }, question: "Which window should apply?", context: "Review timing.",
+      message: { channel: team.channel, seq: 1, sent_at_ms: 1000 }, asked_at: "2026-12-21T00:00:00Z",
+    };
+    const posted = { id: "#demo:2", target: team.channel, seq: 2, sent_at_ms: 2000,
+      sender: "you", sender_role: "you", reply_to: 1, text: "Use one day." };
+    const recordingError = "Your message was posted to Project channel. Highbay could not save it as the answer.";
+    const container = document.getElementById("root");
+    const other = document.querySelector("body > button");
+    const cases = [
+      { name: "response before the workspace refresh", focusReceipt: true },
+      { name: "workspace refresh removes the question before the response", refreshed: true, focusReceipt: true },
+      { name: "the person moves to another control", moveFocus: true },
+      { name: "the other control loses focus before the response", moveFocus: true, blur: true },
+      { name: "the person leaves and returns to Activity before the response", switchTab: true },
+      { name: "the post succeeds but the answer is not recorded", recordError: true },
+    ];
+    for (const scenario of cases) await t.test(scenario.name, async () => {
+      window.localStorage.clear();
+      const root = createRoot(container);
+      const sent = [];
+      let finish;
+      let waiting = [{ request: { type: "person_question", value: question } }];
+      const agents = createAgentsController({
+        draftScope: "activity-receipt", canAct: () => true, isSessionActive: () => true,
+        // Explicit commits let the test expose a frame that runs before React inserts the receipt.
+        render: () => {}, refresh: async () => true,
+        request(op, payload) {
+          assert.equal(op, "send_team_message");
+          sent.push(JSON.parse(JSON.stringify(payload)));
+          return new Promise((resolve) => { finish = resolve; });
+        },
+      });
+      const commit = () => React.act(() => root.render(React.createElement(WorkspaceActivity, {
+        address: { kind: "project" }, workspace: { activity: [], team, waiting }, observed: [], stageAgents: [],
+        displayedChangeID: null, working: new Set(), changes: [], serviceTitles: new Map(),
+        agents, disabled: false, disconnected: false, onNavigate: () => {},
+        channel: React.createElement("p", null, agents.state.channelError),
+      })));
+      try {
+        agents.replyToPersonQuestion(team, question);
+        agents.setAgentMessageWords(agents.state.agentComposerKey, posted.text);
+        await commit();
+        const field = container.querySelector("[data-current-question] textarea");
+        // React may load before jsdom, which selects its legacy focus-event polyfill.
+        field.attachEvent = () => {};
+        field.detachEvent = () => {};
+        field.focus();
+        assert.ok(document.activeElement === field, "the reply editor owns focus before submit");
+        await React.act(() => field.dispatchEvent(new window.KeyboardEvent("keydown", {
+          key: "Enter", ctrlKey: true, bubbles: true, cancelable: true,
+        })));
+        assert.deepEqual(sent, [{ to: "team", text: posted.text, reply_to: 1 }], "one action replies to the exact post");
+        if (scenario.refreshed) {
+          waiting = [];
+          await commit();
+          assert.ok(!field.isConnected, "the concurrent refresh removed the editor while send was pending");
+        }
+        if (scenario.moveFocus) other.focus();
+        if (scenario.blur) other.blur();
+        if (scenario.switchTab) {
+          agents.selectTab("channel");
+          await commit();
+          field.blur();
+          agents.selectTab("activity");
+          await commit();
+        }
+        await React.act(async () => {
+          finish(scenario.recordError ? { ok: false, body: { name: "answer_not_recorded", posted_message: posted }, message: recordingError }
+            : { ok: true, result: posted });
+        });
+        assert.equal(agents.state.agentComposerKey, null, "the accepted reply clears its own composer");
+        // The callback can run while the old DOM is still present, before the receipt is committed.
+        await React.act(() => {
+          for (const [id, frame] of [...frames]) {
+            frames.delete(id);
+            frame(0);
+          }
+        });
+        await commit();
+        const receipt = container.querySelector("[data-activity-reply-sent]");
+        if (scenario.recordError) {
+          assert.equal(agents.state.tab, "channel");
+          assert.equal(agents.state.focusMessageID, posted.id);
+          assert.ok(receipt === null, "an unrecorded answer does not show a success receipt");
+          assert.ok(container.textContent.includes(recordingError), "the accepted post retains its answer-recording error");
+        } else {
+          assert.ok(receipt?.textContent.startsWith("Reply sent"), "the exact reply has a receipt");
+          assert.ok(container.querySelector("[data-current-question] textarea") === null, "the accepted reply closes the editor");
+          const expectedFocus = scenario.focusReceipt ? receipt : scenario.blur || scenario.switchTab ? document.body : other;
+          assert.ok(document.activeElement === expectedFocus, scenario.focusReceipt
+            ? "focus follows the reply to the committed receipt" : "the receipt does not take focus after leaving the editor");
+        }
+      } finally {
+        await React.act(() => root.unmount());
+        frames.clear();
+      }
+    });
+  } finally {
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  }
+});
+
 test("inspection questions preserve existing drafts and send the selected source separately", async () => {
   const passage = "Budget `@all` requests & record the outcome.\n\n".repeat(14);
   const question = "How does this work after a retry?\n".repeat(100).slice(0, 3000);
@@ -7484,6 +7961,46 @@ test("inspection questions preserve existing drafts and send the selected source
   assert.deepEqual(Object.fromEntries(contractURL.searchParams), {
     change: "refunds", revision: "design-1", version: "saved", view: "contracts", service: "checkout", exposure: "submit-http", type: "receipt.v2",
   });
+});
+
+test("Discover resumes the same saved correction submission without posting a chat note", async () => {
+  const storage = new Map();
+  let sequence = 0;
+  const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", storage, {
+    crypto: { randomUUID: () => "correction-" + ++sequence },
+  });
+  const sent = [];
+  let reloads = 0;
+  function controller() {
+    return createCompanionController({
+      draftScope: "original", canAct: () => true, render() {}, announceStatus() {},
+      agents: { openChannel() { assert.fail("a saved correction stays in Discover"); } },
+      async refresh() { reloads++; return true; },
+      async request(op, payload) {
+        assert.equal(op, "submit_brief_correction");
+        sent.push(JSON.parse(JSON.stringify(payload)));
+        return sent.length === 1 ? { ok: false, kind: "network", status: 0, message: "Response interrupted." }
+          : { ok: true, result: { correction_id: "saved" } };
+      },
+    });
+  }
+  const context = { kind: "correction", version: { kind: "discover", revision: 2 }, target: ["outcome", 3], replaces: "earlier" };
+  const first = controller();
+  first.openDesignNote("orders", "Anyone can read the report.", context);
+  first.draftDesignNote("Only its owner can read it.");
+  await first.sendDesignNote();
+  assert.equal(first.state.designNote.error, "Response interrupted.");
+  const reopened = controller();
+  reopened.openDesignNote("orders", "Anyone can read the report.", context);
+  assert.equal(reopened.state.designNote.words, "Only its owner can read it.");
+  await reopened.sendDesignNote();
+  assert.deepEqual(sent, Array(2).fill({
+    change_id: "orders", outcomes_revision: 2, subject: { target: { type: "outcome", value: { number: 3 } } },
+    text: "Only its owner can read it.", idempotency_key: "correction-1", replaces: "earlier",
+  }));
+  assert.equal(reopened.state.designNote, null);
+  assert.equal(storage.size, 0);
+  assert.equal(reloads, 1);
 });
 
 test("proposal feedback keeps exact question threads and retries a change request with the same words and subject", async () => {
@@ -7647,7 +8164,7 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
     const drafts = Array.from({ length: 15 }, (_, index) => `Draft ${index + 1}\n${"Keep these words. ".repeat(40)}`);
     drafts.forEach((words, index) => localStorage.setItem(`highbay.sample.design-note:orders:row ${index + 1}`, words));
     render("refunds");
-    assert.equal(host.querySelector("button"), null, "an empty request has no recovery action");
+    assert.ok(host.querySelector("button") === null, "an empty request has no recovery action");
     render("orders");
     assert.equal(read, 0, "showing the recovery action reads no draft words");
     const beforeRender = listed;
@@ -7690,7 +8207,7 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
     assert.equal(copyStatus(), "Clipboard unavailable. Select and copy the draft text.");
     assert.equal(dialog.querySelector("blockquote").textContent, drafts[14], "the entire draft stays available after refusal");
     React.act(() => dialog.querySelector('button[aria-label="Close Earlier correction drafts"]').click());
-    assert.equal(host.querySelector("dialog[open]"), null);
+    assert.ok(host.querySelector("dialog[open]") === null, "closing draft recovery dismisses its open dialog");
     assert.equal(localStorage.length, 15, "closing recovery keeps every saved draft");
   } finally {
     React.act(() => root.unmount());
@@ -8111,7 +8628,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     snapshot: { ...snap, flows: duplicate },
     questionsToAnswer: new Set(),
     activeNote: { key: "one-draft", changeID: "chg-1", subject: "Checkout · Order checkout · flow-retry",
-      context: { kind: "correction", version: { kind: "proposal", revision: "rev-1" }, target: ["flow", "flow-retry"] },
+      context: { kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["flow", "flow-retry"] },
       words: "Show who was charged.", error: null },
   }));
   assert.match(correctionsHtml, /aria-label="Checkout · Order checkout · flow-checkout"/);
@@ -8693,7 +9210,6 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: "chg-orders",
     questionDraft: { choice: "", words: "" },
     unsentAnswer: "",
     onDraftAnswer: noop,
@@ -9931,6 +10447,9 @@ test("startup comparison lists new, changed, removed, and unchanged entries with
   assert.deepEqual(result.unchanged.map(({ key }) => key), ["intake"]);
 });
 
+test("deferred Agents focus yields to a newer interaction", testAgentsFocus);
+test("a hidden Agents panel keeps its channel unread", testWaitingChannel);
+
 test("workspace bar hides Needs you at zero, unifies project home link, and Needs you links back to project and build", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
@@ -10059,12 +10578,13 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
   assert.ok(html.includes('<h2 id="orders-dialog-title"'), "ModalDialog uses h2 so pages keep one primary h1");
   assert.equal(html.includes('<h1 id="orders-dialog-title"'), false, "ModalDialog must not emit a competing h1");
 
-  const body = { isConnected: true };
-  const docEl = { isConnected: true };
-  const closeBtn = { isConnected: true };
-  const opener = { isConnected: true };
-  const fallback = { isConnected: true };
-  const externalInput = { isConnected: true };
+  const available = { isConnected: true, closest: () => null };
+  const body = { ...available };
+  const docEl = { ...available };
+  const closeBtn = { ...available };
+  const opener = { ...available };
+  const fallback = { ...available };
+  const externalInput = { ...available };
   const dialog = { contains: (node) => node === closeBtn };
 
   assert.equal(
@@ -10092,6 +10612,26 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     null,
     "never steals focus when an action deliberately moved focus outside the dialog",
   );
+  for (const attribute of ["[hidden]", "[inert]"]) {
+    const unavailable = { ...available, closest: (selector) => selector.includes(attribute) ? {} : null };
+    assert.equal(
+      resolveDialogReturnFocus({ active: body, body, documentElement: docEl, dialog, opener: unavailable,
+        fallback: () => fallback }),
+      fallback,
+      "uses a visible fallback when the connected opener became " + attribute,
+    );
+    assert.equal(
+      resolveDialogReturnFocus({ active: body, body, documentElement: docEl, dialog, opener: null,
+        fallback: () => unavailable }),
+      null,
+      "skips a fallback that became " + attribute,
+    );
+    assert.equal(
+      resolveDialogReturnFocus({ active: unavailable, body, documentElement: docEl, dialog, opener }),
+      opener,
+      "can restore focus when the active element became " + attribute,
+    );
+  }
 
   // Mounted ModalDialog unmount-while-open restores focus to its opener (or fallback
   // when the opener was removed from the DOM before unmount).
@@ -10157,7 +10697,7 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     const root = createRoot(container);
     // 1. Direct unmount while open restores focus to the connected opener.
     openerBtn.focus();
-    assert.equal(dom.window.document.activeElement, openerBtn);
+    assert.ok(dom.window.document.activeElement === openerBtn, "the connected opener receives focus");
     ReactDOM.flushSync(() => {
       root.render(React.createElement(DomModalDialog, {
         id: "unmount-opener-dialog",
@@ -10169,11 +10709,11 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     const insideAction = dom.window.document.getElementById("inside-action");
     assert.ok(insideAction !== null, "mounted ModalDialog renders its children");
     insideAction.focus();
-    assert.equal(dom.window.document.activeElement, insideAction);
+    assert.ok(dom.window.document.activeElement === insideAction, "focus moves to the action in the open dialog");
     ReactDOM.flushSync(() => {
       root.render(null);
     });
-    assert.equal(dom.window.document.activeElement, openerBtn,
+    assert.ok(dom.window.document.activeElement === openerBtn,
       "unmounting an open ModalDialog returns focus to its opener");
 
     // 2. Direct unmount while open uses returnFocusTo fallback when opener was removed.
@@ -10192,7 +10732,7 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     ReactDOM.flushSync(() => {
       root.render(null);
     });
-    assert.equal(dom.window.document.activeElement, fallbackBtn,
+    assert.ok(dom.window.document.activeElement === fallbackBtn,
       "unmounting an open ModalDialog restores returnFocusTo fallback when opener detached");
 
     root.unmount();
@@ -10249,7 +10789,7 @@ test("unread delivery offers recovery on demand for the current idle recipient",
     assert.equal(trigger()?.getAttribute("aria-expanded"), "false");
     assert.match(host.textContent, /Sent · Waiting to be read/);
     assert.doesNotMatch(host.textContent, /stays idle|hasn't read/);
-    assert.equal(detail(), null, "a normal handoff keeps recovery collapsed");
+    assert.ok(detail() === null, "a normal handoff keeps recovery collapsed");
 
     openHelp();
     assert.match(detail().textContent, /If the Architect stays idle, ask it to read Project channel in its terminal/);
@@ -10258,29 +10798,30 @@ test("unread delivery offers recovery on demand for the current idle recipient",
 
     const skeptic = { ...agent, handle: "skeptic-1", role: "skeptic", terminal_managed: false };
     render({ ...unread, agent: skeptic, sent: { ...sent, seq: 15 } });
-    assert.equal(detail(), null, "a later message to a different agent has its own closed help");
+    assert.ok(detail() === null, "a later message to a different agent has its own closed help");
     openHelp();
     assert.match(detail().textContent, /ask it to read Project channel in the terminal where you started it/);
     assert.match(detail().textContent, /Skeptic/);
-    assert.equal(detail().querySelector("button"), null, "an attached session offers guidance without a terminal action");
+    assert.ok(detail().querySelector("button") === null,
+      "an attached session offers guidance without a terminal action");
 
     const stillUnread = { ...unread, agent: { ...skeptic, state_since: "2026-12-20T09:00:00Z" } };
     render(stillUnread);
-    assert.equal(detail(), null, "a new observed wait closes help for the previous session state");
+    assert.ok(detail() === null, "a new observed wait closes help for the previous session state");
     openHelp();
     render({ ...stillUnread, phase: "read", agent: { ...stillUnread.agent, channel_read_seq: 15 }, readByAgent: true });
-    assert.equal(detail(), null);
-    assert.equal(trigger(), null);
+    assert.ok(detail() === null, "the read receipt closes recovery help");
+    assert.ok(trigger() === null, "the read receipt removes the recovery action");
     assert.match(host.textContent, /Read by Skeptic/);
     await React.act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-    assert.equal(document.activeElement, composer.current, "closing for a read returns focus to the channel composer");
+    assert.ok(document.activeElement === composer.current, "closing for a read returns focus to the channel composer");
 
     render({ ...unread, agent: { ...agent, state: "working" } });
-    assert.equal(trigger(), null, "a working agent needs no recovery help");
+    assert.ok(trigger() === null, "a working agent needs no recovery help");
     render({ ...unread, phase: "read_unknown" });
-    assert.equal(trigger(), null, "an unknown read position cannot justify recovery help");
+    assert.ok(trigger() === null, "an unknown read position cannot justify recovery help");
     render(unread, false);
-    assert.equal(trigger(), null, "only the connected Project channel supplies recovery help");
+    assert.ok(trigger() === null, "only the connected Project channel supplies recovery help");
   } finally {
     React.act(() => root.unmount());
     await React.act(() => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -10325,7 +10866,7 @@ test("early agreement closes when the review finishes or the proposal changes", 
     React.act(() => dialog().querySelector("[aria-expanded]").click());
   };
   const assertClosed = () => {
-    assert.equal(dialog(), null);
+    assert.ok(dialog() === null, "closing early agreement dismisses its dialog");
     const coverage = host.querySelectorAll(".proposal-agreement-coverage");
     assert.equal(coverage.length, 1, "a closed dialog leaves only the inline coverage note and its IDs");
     assert.equal(coverage[0].querySelector("[aria-expanded]").getAttribute("aria-expanded"), "false");
@@ -12040,7 +12581,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       restartRequests.push({ op, payload });
       if (op === "restart_team_role" && failRestart) return { ok: false, kind: "server", message: "herdr-core refused restart" };
       if (op === "start_team_role" && failStart) return { ok: false, kind: "server", message: "Could not read launch options" };
-      if (op === "list_team_agent_options") return {
+      if (op === "list_team_agent_options" || op === "list_team_installed_agents") return {
         ok: true, result: { agents: [], build_roles: ["builder", "test_writer"], suggested_choices: {} },
       };
       return { ok: true, result: {} };
@@ -12092,7 +12633,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.equal(ctrl.state.pendingModelAction, null);
   const failedStart = { target: failedStartTarget, message: "Could not read launch options" };
   assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.modelActionFailure)), failedStart);
-  await ctrl.refreshOptions();
+  await ctrl.refreshPickerOptions();
   assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.modelActionFailure)), failedStart);
   failStart = false;
   await ctrl.startModelRole("builder", "billing");
@@ -12164,7 +12705,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.ok(modelStatuses(renderModelSettings([liveOscErrorBuilder, attachedBuilder]))
     .includes("1 running · 1 reported an error · Includes your Codex session"),
     "a good attached session retains its identity without obscuring the other Builder's error");
-  ctrl.openModels({});
+  ctrl.openModels({ focus() {} });
   await ctrl.restartTerminal(healthyBuilder);
   ctrl.reconcileRoles([healthyBuilder], []);
   assert.equal(ctrl.state.restartFailure?.handle, healthyBuilder.handle);
@@ -12930,8 +13471,10 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const bundleModule = (entry, globals = {}) => {
+    const source = typeof entry === "string" ? { entryPoints: [path.join(dirname, entry)] }
+      : { stdin: { contents: entry.contents, resolveDir: dirname } };
     const built = buildSync({
-      entryPoints: [path.join(dirname, entry)],
+      ...source,
       bundle: true,
       format: "cjs",
       platform: "node",
@@ -13106,20 +13649,28 @@ test("Project channel and live workspace rows preserve reading and focus", async
   Object.assign(globalThis, domGlobals);
   let root = null;
   try {
-    const { ProjectChannel } = bundleModule("src/features/agents/project-channel.tsx", domGlobals);
+    const { ProjectChannel, DockTabActive } = bundleModule({ contents: `
+      export { ProjectChannel } from "./src/features/agents/project-channel";
+      export { DockTabActive } from "./src/ui/dock";
+    ` }, domGlobals);
     const host = dom.window.document.getElementById("root");
     root = createRoot(host);
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    const renderChannel = (props, visible = true) => root.render(
+      React.createElement(DockTabActive.Provider, { value: visible }, React.createElement(ProjectChannel, props)),
+    );
 
     // Reviewing a saved reply opens its exact receipt and clears the phone sheet.
     const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx", domGlobals);
-    const emptyActivityDrafts = new Map();
+    const openActivity = { open: true, tab: "activity", terminal: null, agentMessageDrafts: new Map(),
+      modelsOpen: false, modelActionFailure: null };
     dom.window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
     Object.defineProperty(dom.window.document, "scrollingElement", { value: dom.window.document.documentElement });
     let opened;
     let collapsed = false;
     React.act(() => root.render(React.createElement(WorkspaceActivity, {
       stageAgents: [],
+      working: new Set(),
       observed: [{
         subject: { type: "change", value: "receipts" },
         work: [{ actor: { type: "design_update", value: {
@@ -13134,7 +13685,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       address: { kind: "change", id: "receipts" },
       changes: [{ change_id: "receipts", summary: "Update receipts" }],
       serviceTitles: new Map(), agents: {
-        state: { open: true, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts },
+        state: openActivity,
         collapse: () => { collapsed = true; },
       }, disabled: false, disconnected: false,
       onNavigate: (address) => { opened = address; },
@@ -13155,11 +13706,12 @@ test("Project channel and live workspace rows preserve reading and focus", async
     }));
     const renderRoster = (roles, needingInput) => root.render(React.createElement(WorkspaceActivity, {
       stageAgents: [],
+      working: new Set(roles.filter(({ handle }) => handle !== needingInput).map(({ handle }) => handle)),
       observed: [{ subject: { type: "project", value: {} }, work: roles.map(({ handle }) =>
         agentActivityFixture(handle, handle === needingInput ? "permission" : "working")) }],
       workspace: { waiting: [], team: { channel: "#proj", roles, recent_messages: [] } },
       address: { kind: "project" }, changes: [], serviceTitles: new Map(),
-      agents: { state: { open: true, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts } },
+      agents: { state: openActivity },
       disabled: false, disconnected: false,
     }));
     React.act(() => renderRoster(roster.slice(0, 15)));
@@ -13169,7 +13721,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     React.act(() => renderRoster(roster, "builder-15"));
     assert.deepEqual(Array.from(host.querySelectorAll("[data-activity-role]"), (card) => card.dataset.activityRole),
       roster.map(({ handle }) => handle), "a warning from an arriving agent appends without moving the visible cards");
-    assert.equal(dom.window.document.activeElement, message, "adding a card keeps the reader's focused action");
+    assert.ok(dom.window.document.activeElement === message, "adding a card keeps the reader's focused action");
     assert.equal(host.querySelector('[data-activity-role="builder-15"] [data-activity-recovery]').textContent, "Open terminal");
 
     await t.test("a new phone question takes precedence over the saved open Activity panel", () => {
@@ -13191,6 +13743,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
           React.createElement(WorkspaceActivity, {
             key: "new-phone-question",
             stageAgents: [],
+            working: new Set(hasBackgroundWork ? [roster[0].handle] : []),
             observed: hasBackgroundWork ? [{ subject: { type: "project", value: {} },
               work: [agentActivityFixture(roster[0].handle, "working")] }] : [],
             workspace: { team, waiting: [] }, address: { kind: "change", id: "request" }, changes: [], serviceTitles: new Map(),
@@ -13241,6 +13794,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
           stage,
           address: { kind: "change", id: "saved-request", discover: stage === "Discover" },
           stageAgents: [],
+          working: new Set(roleVisible && state === "working" ? [worker.handle] : []),
           observed: roleVisible ? [{ subject: { type: "project", value: {} },
             work: [agentActivityFixture(worker.handle, state)] }] : [],
           workspace: {
@@ -13280,7 +13834,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
 
       hasTerminal = false;
       React.act(render);
-      assert.equal(roleAction("Open terminal"), undefined, "losing the repair terminal removes its action");
+      assert.ok(roleAction("Open terminal") === undefined, "losing the repair terminal removes its action");
       assert.ok(roleAction("Message"), "the repair card still offers a message");
       hasTerminal = true;
       React.act(render);
@@ -13348,7 +13902,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     let sends = 0;
     let currentMessages = longMessages.slice(0, 2);
     const makeProps = (overrides = {}) => ({
-      active: true,
+      replyChoice: null,
       conversation: { team: "proj", channel: "#proj", chorus_status: "connected", messages: currentMessages },
       team: {
         team: "proj", channel: "#proj", chorus_status: "connected",
@@ -13367,7 +13921,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
       readError: null,
       replyTo: undefined,
       personQuestionMessageKeys: new Set([`#proj:5:${now + 5000}`]),
-      onReply: () => {},
+      onCancelReply: () => {},
+      onReplyMessage: () => {},
       onRecipient: () => {},
       onRefresh: () => {},
       onTerminal: () => {},
@@ -13378,13 +13933,13 @@ test("Project channel and live workspace rows preserve reading and focus", async
     });
 
     // Short feed (fits completely in 360px): focusing msg #1 does NOT show Jump to latest.
-    React.act(() => { root.render(React.createElement(ProjectChannel, makeProps())); });
+    React.act(() => renderChannel(makeProps()));
     const pane = host.querySelector(".workspace-transcript");
     let scrollHeightVal = 120;
     Object.defineProperty(pane, "scrollHeight", { configurable: true, get: () => scrollHeightVal });
     Object.defineProperty(pane, "clientHeight", { configurable: true, get: () => 360 });
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps({ focusMessageID: "#proj:1", focusMessageSeq: 1 })));
+      renderChannel(makeProps({ focusMessageID: "#proj:1", focusMessageSeq: 1 }));
       flushRAF();
     });
     assert.equal(host.querySelector(".channel-jump") === null, true,
@@ -13398,7 +13953,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     currentMessages = longMessages;
     scrollHeightVal = 960;
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps()));
+      renderChannel(makeProps());
     });
     // Quote of #proj:5 renders the person question's service post.
     const quoteText = host.querySelector(".channel-quote")?.textContent ?? "";
@@ -13431,12 +13986,12 @@ test("Project channel and live workspace rows preserve reading and focus", async
     ];
     scrollHeightVal = 1040;
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps({
+      renderChannel(makeProps({
         words: "",
         deliveryTracker: {
           phase: "delivering", sent: currentMessages.at(-1), agent: guideRole, queuedCount: 1, readByAgent: false,
         },
-      })));
+      }));
     });
     assert.equal(pane.scrollTop, 1040,
       "sending a reply scrolls the user's new message into view even after delivery status mounts");
@@ -13449,21 +14004,19 @@ test("Project channel and live workspace rows preserve reading and focus", async
     });
     assert.ok(host.querySelector(".channel-jump button"), "scrolling up again shows Jump to latest");
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps({ active: false })));
+      renderChannel(makeProps(), false);
     });
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps({
-        active: false,
+      renderChannel(makeProps({
         readingPosition: { firstVisibleID: null, seenID: "#proj:25", scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
-      })));
+      }), false);
     });
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps({
-        active: true,
+      renderChannel(makeProps({
         readingPosition: { firstVisibleID: null, seenID: "#proj:25", scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
-      })));
+      }));
     });
-    assert.equal(host.querySelector(".channel-jump:not([inert])"), null,
+    assert.ok(host.querySelector(".channel-jump:not([inert])") === null,
       "external send while ProjectChannel is hidden on another tab re-anchors auto-follow");
     assert.equal(pane.scrollTop, 1040,
       "returning to ProjectChannel after an external send scrolls to the latest message");
@@ -13474,9 +14027,9 @@ test("Project channel and live workspace rows preserve reading and focus", async
       let inserted;
       const renderMentions = (roles) => {
         const props = makeProps({ words: "@", onWords: (words, recipient) => { inserted = { words, recipient }; } });
-        React.act(() => root.render(React.createElement(ProjectChannel, {
+        React.act(() => renderChannel({
           ...props, key: "mention-roster", team: { ...props.team, roles },
-        })));
+        }));
       };
       renderMentions([guideRole, builder]);
       const composer = host.querySelector('textarea[aria-label="Message the agents"]');
@@ -13530,21 +14083,21 @@ test("Project channel and live workspace rows preserve reading and focus", async
       React.act(() => read.click());
       const reading = before.querySelector("pre");
       reading.focus();
-      assert.equal(dom.window.document.activeElement, reading);
+      assert.ok(dom.window.document.activeElement === reading, "focus moves into the saved text");
 
       renderUpdates({ ...update, status: { state: "applied", request_revision: "r2", changes: [] } });
       assert.equal(currentRow()?.querySelector("pre")?.textContent, "The same saved text.",
         "the saved words must stay expanded when the update moves to Earlier");
-      assert.equal(dom.window.document.activeElement, currentRow()?.querySelector("pre"),
+      assert.ok(dom.window.document.activeElement === currentRow()?.querySelector("pre"),
         "keyboard focus must stay with the same saved text when its update completes");
 
       renderUpdates({ ...update, status: { state: "pending" } }, "cancel-update");
       const cancel = [...currentRow().querySelectorAll("button")].find((button) => button.textContent === "Cancel update");
       cancel.focus();
-      assert.equal(dom.window.document.activeElement, cancel);
+      assert.ok(dom.window.document.activeElement === cancel, "the Cancel update action receives focus");
       renderUpdates({ ...update, status: { state: "cancelled" } }, "cancel-update");
       assert.equal(cancel.isConnected, false);
-      assert.equal(dom.window.document.activeElement, currentRow().querySelector(".he-top"),
+      assert.ok(dom.window.document.activeElement === currentRow().querySelector(".he-top"),
         "when Cancel update disappears, focus stays in that update");
     });
 
@@ -13587,7 +14140,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
 
       render({ ...request, status: { state: "applied", request_revision: "r2", changes: [] } });
       assert.equal(withdraw.isConnected, false);
-      assert.equal(dom.window.document.activeElement, row().querySelector(".he-top"));
+      assert.ok(dom.window.document.activeElement === row().querySelector(".he-top"),
+        "focus returns to the request heading when Withdraw disappears");
       const source = new URL(original().href);
       assert.equal(source.searchParams.get("revision"), "r1");
       assert.equal(source.searchParams.get("flow"), "ship");
@@ -13632,15 +14186,15 @@ test("Project channel and live workspace rows preserve reading and focus", async
         assert.ok(pane !== null, `${place} pane renders beside the work`);
         assert.equal(pane.style.left, place === "rail" ? "320px" : "",
           "only the rail pane takes its horizontal position from the host column");
-        assert.equal(host.querySelector("dialog"), null, `${place} pane is not a modal dialog`);
+        assert.ok(host.querySelector("dialog") === null, `${place} pane is not a modal dialog`);
         const heading = pane.querySelector("h2");
-        assert.equal(dom.window.document.activeElement, heading,
+        assert.ok(dom.window.document.activeElement === heading,
           `${place} pane opening moves focus to its heading`);
         assert.equal(pane.querySelector(".dp-back")?.getAttribute("aria-label"), "Back to your request",
           `${place} pane back button is named from returnTo, which the phone sheet uses`);
         assert.equal(pane.querySelector(".dp-close")?.getAttribute("aria-label"), "Close Your answers",
           `${place} pane close button is named Close + title`);
-        assert.equal(pane.querySelector(".dp-expand"), null,
+        assert.ok(pane.querySelector(".dp-expand") === null,
           `${place} pane shows no Expand control without onExpand`);
         const modal = dom.window.document.createElement("dialog");
         modal.setAttribute("open", "");
@@ -13654,8 +14208,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
         React.act(() => {
           dom.window.document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         });
-        assert.equal(host.querySelector(".dp"), null, `${place} pane Escape closes it`);
-        assert.equal(dom.window.document.activeElement, opener,
+        assert.ok(host.querySelector(".dp") === null, `${place} pane Escape closes it`);
+        assert.ok(dom.window.document.activeElement === opener,
           `${place} pane closing returns focus to the opener`);
       }
     });
@@ -14671,7 +15225,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       "initial auto-follow selects blocked service row");
     assert.equal(detail().textContent.includes("Add loan validation"), false,
       "the activity panel owns the Builder's live checklist");
-    assert.equal(detail().querySelector('[data-animated="true"]'), null,
+    assert.ok(detail().querySelector('[data-animated="true"]') === null,
       "needs_you Builder checklist stays motionless");
 
     // 2. Clicking Catalog switches detail pane and sticks even when phase changes to verifying on same targetID.
@@ -14679,7 +15233,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     React.act(() => { catalogTab.click(); });
     assert.equal(detail().getAttribute("data-build-row"), "service:catalog");
     assert.equal(catalogTab.getAttribute("aria-selected"), "true");
-    assert.equal(detail().querySelector('[data-animated="true"]'), null,
+    assert.ok(detail().querySelector('[data-animated="true"]') === null,
       "the Build task list stays motionless");
 
     React.act(() => { root.render(React.createElement(BuildView, { ...baseProps, phase: "verifying" })); });
@@ -14775,7 +15329,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     });
     const unattributed = [...detail().querySelectorAll(".build-failure-list li")];
     assert.equal(unattributed.length, 2, "identical wording without a target does not borrow the other failure’s service");
-    assert.equal(unattributed[1].querySelector(".build-failure-meta"), null);
+    assert.ok(unattributed[1].querySelector(".build-failure-meta") === null,
+      "the unattributed failure has no service label");
 
     // 5. ARIA tablist semantics: vertical orientation on ul and presentation on li items.
     const tablist = host.querySelector("ul.build-list");
@@ -14898,7 +15453,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         }],
       }));
     });
-    assert.equal(terminalRow(), undefined);
+    assert.ok(terminalRow() === undefined, "a stopped Builder with an error has no Open terminal row");
     assert.equal(detail().lastElementChild.textContent, "Agent error.",
       "without a terminal action, the reason is the last line of the detail");
 
@@ -14913,7 +15468,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         onVerifyNow: () => {},
       }));
     });
-    assert.equal(host.querySelector(".build-alerts"), null,
+    assert.ok(host.querySelector(".build-alerts") === null,
       "recovery lives inside #build-stage-detail so .build-list never shifts");
     assert.equal((detail().textContent.match(/Run verification now/g) ?? []).length, 1,
       "Run verification now is rendered once, not duplicated");
@@ -14940,7 +15495,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       ...repairBuild, targetID: "tgt-repair-notices",
       services: [{ id: "notices", title: "Notices", detail: "Repairing", checked: false, active: true, conflicts: [] }],
     })); });
-    assert.equal(detail().querySelector(".build-failure-list"), null, "a service without a matching target receives no borrowed failures");
+    assert.ok(detail().querySelector(".build-failure-list") === null,
+      "a service without a matching target receives no borrowed failures");
     const fullRepairResult = detail().querySelector('a[href*="verdict=run-rep"]');
     assert.equal(fullRepairResult?.textContent, "Review result", "the full report opens the actual repair run");
     React.act(() => { root.render(React.createElement(BuildView, {
@@ -14960,7 +15516,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const builderFocusBtn = detail().querySelector(".build-detail-worker button");
     assert.ok(builderFocusBtn !== null, "Builder focus button renders in detail pane");
     React.act(() => { builderFocusBtn.focus(); });
-    assert.equal(dom.window.document.activeElement, builderFocusBtn);
+    assert.ok(dom.window.document.activeElement === builderFocusBtn,
+      "focus starts on the Builder action in the detail pane");
     React.act(() => {
       root.render(React.createElement(BuildView, {
         ...baseProps,
@@ -14981,7 +15538,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     });
     assert.equal(detail().getAttribute("data-build-row"), "service:catalog",
       "focus inside #build-stage-detail survives service transitioning to checked during verifying");
-    assert.equal(dom.window.document.activeElement, builderFocusBtn,
+    assert.ok(dom.window.document.activeElement === builderFocusBtn,
       "Builder button stays mounted and focused when the service becomes checked");
     assert.ok(host.querySelector('[id="build-tab-service:catalog"] [data-check-settling]'),
       "the same service row settles its check when it becomes checked");
@@ -15005,7 +15562,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     });
     assert.equal(detail().getAttribute("data-build-row"), "service:catalog",
       "focus inside #build-stage-detail prevents auto-switching away to Verify on review_ready");
-    assert.equal(dom.window.document.activeElement, builderFocusBtn,
+    assert.ok(dom.window.document.activeElement === builderFocusBtn,
       "keyboard focus stays on the focused Builder button across checked -> review_ready");
     assert.ok(host.querySelector(".build-stage-actions")?.textContent?.includes("Review result"),
       "the header opens the verification result while the user remains in service detail");
@@ -15168,7 +15725,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     React.act(() => { host.querySelector('[id="build-tab-verify"]').click(); });
     React.act(() => { button("Open Acceptance tests").click(); });
     assert.equal(detail().getAttribute("data-build-row"), "tests");
-    assert.equal(detail().querySelector('[aria-label="Tester checklist"]'), null,
+    assert.ok(detail().querySelector('[aria-label="Tester checklist"]') === null,
       "the submitted tests replace the Tester's checklist");
     assert.ok(terminalRow()?.textContent.includes("Needs permission."),
       "the Tester's terminal and reason stay in its row after it submits");
@@ -15222,7 +15779,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     assert.equal(detail().getAttribute("data-build-row"), "service:loans");
     assert.ok(terminalRow()?.textContent.includes("Waiting for your input."),
       "the Builder's terminal and reason are in its row before it reads the repair");
-    assert.equal(detail().querySelector('[aria-label="Builder checklist"]'), null, "no checklist from outside the Build");
+    assert.ok(detail().querySelector('[aria-label="Builder checklist"]') === null, "no checklist from outside the Build");
     React.act(() => { button("Open terminal").click(); });
     React.act(() => { button("Message").click(); });
     React.act(() => { host.querySelector('[id="build-tab-verify"]').click(); });
@@ -15396,10 +15953,10 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
         assert.ok(form.querySelector('button[type="submit"]') === submit, "a new row must keep the same submit control");
         assert.equal(form.querySelector("label").textContent, "What do you want to build?");
         assert.equal(band.querySelectorAll("li").length, designing.length);
-        assert.ok(form.compareDocumentPosition(band) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
-          "Designing appears below the composer");
-        assert.ok(band.compareDocumentPosition(readiness) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
-          "The non-blocking repository card follows the work lists");
+        assert.ok(form.compareDocumentPosition(readiness) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
+          "Repository readiness follows the composer");
+        assert.ok(readiness.compareDocumentPosition(band) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
+          "Designing follows repository readiness as its rows arrive");
       }
     } finally {
       React.act(() => root.unmount());
@@ -15835,7 +16392,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   // no addressed-to-you cue: the post itself is the question thread.
   const { ProjectChannel } = bundleModule("src/features/agents/project-channel.tsx");
   const channelHtml = renderToStaticMarkup(React.createElement(ProjectChannel, {
-    active: true,
+    replyChoice: null,
     personQuestionMessageKeys: new Set(["#shop:1:1733800000000"]),
     conversation: {
       channel: "#shop",
@@ -15862,7 +16419,8 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     message: null,
     readError: null,
     replyTo: undefined,
-    onReply: () => {},
+    onCancelReply: () => {},
+    onReplyMessage: () => {},
     onRecipient: () => {},
     onRefresh: () => {},
     onTerminal: () => {},
@@ -16653,21 +17211,23 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.equal(ctrl.state.quickMessageOpen, false);
     dom.window.document.body.focus();
     flushRAF();
-    assert.equal(dom.window.document.activeElement, openerBtn, "closing Cmd+J restores focus to opener");
+    assert.ok(dom.window.document.activeElement === openerBtn, "closing Cmd+J restores focus to opener");
 
     // Switching dock tab to "channel" closes QuickMessagePopover and cancels opener restore.
     const otherBtn = dom.window.document.createElement("button");
     otherBtn.textContent = "Other control";
     dom.window.document.body.appendChild(otherBtn);
     ctrl.openTerminal(guideRole);
+    assert.equal(ctrl.state.visibleTerminalHandle, guideRole.handle, "Activity exposes the open terminal");
     openerBtn.focus();
     ctrl.openQuickMessage();
     assert.equal(ctrl.state.quickMessageOpen, true);
     otherBtn.focus();
     ctrl.selectTab("channel");
     assert.equal(ctrl.state.quickMessageOpen, false, "selectTab('channel') closes QuickMessagePopover");
+    assert.equal(ctrl.state.visibleTerminalHandle, undefined, "Project channel hides the terminal");
     flushRAF();
-    assert.equal(dom.window.document.activeElement, otherBtn,
+    assert.ok(dom.window.document.activeElement === otherBtn,
       "switching to Project channel must not restore focus back to Cmd+J opener");
 
     // 3. Mounted ArrivalToast: 7s auto-tuck timer pauses on pointerenter / focus and resumes on leave / blur.
@@ -16813,7 +17373,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.equal(trayEl.textContent.includes("**"), false, "NeedsYouTray never leaks raw Markdown asterisks");
     assert.equal(trayEl.textContent.includes("Show full message"), false,
       "NeedsYouTray must not hide long prose behind an inline Show full message toggle");
-    assert.equal(trayEl.querySelector('.needs-you-tray-item[data-kind="person_question"] .ui-badge'), null,
+    assert.ok(trayEl.querySelector('.needs-you-tray-item[data-kind="person_question"] .ui-badge') === null,
       "NeedsYouTray question rows omit redundant badges");
     assert.deepEqual(Array.from(trayEl.querySelectorAll('[data-kind="person_question"]'), row =>
       row.querySelector(".needs-you-tray-meta")?.textContent?.match(/Orders|Returns/)?.[0]), ["Orders", "Returns"],
@@ -16884,7 +17444,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     };
     await React.act(async () => {
       root.render(React.createElement(channelMod.ProjectChannel, {
-        active: true,
+        replyChoice: null,
         personQuestionMessageKeys: new Set(["#shop:1:1700000001000"]),
         personQuestionByRefKey: new Map([["#shop:1:1700000001000", { questionID: "q-1", askerName: "Architect" }]]),
         conversation: {
@@ -16913,7 +17473,8 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
         message: null,
         readError: null,
         replyTo: undefined,
-        onReply: (seq) => replyParents.push(seq),
+        onCancelReply: () => {},
+        onReplyMessage: (entry) => replyParents.push(entry.seq),
         onRecipient: () => {},
         onRefresh: () => {},
         onTerminal: () => {},
@@ -16926,13 +17487,11 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     const composerEl = host.querySelector('textarea[aria-label="Message the agents"]');
     assert.ok(composerEl !== null, "ProjectChannel composer rendered");
     const originalQuestion = dom.window.document.getElementById("channel-message-#shop:1");
-    assert.equal(dom.window.document.activeElement, originalQuestion,
+    assert.ok(dom.window.document.activeElement === originalQuestion,
       "opening the exact original focuses its channel row");
     assert.deepEqual(replyParents, [], "opening a post does not start a reply");
     await React.act(async () => originalQuestion.querySelector("button[aria-label^='Reply to']").click());
     assert.deepEqual(replyParents, [1]);
-    assert.equal(dom.window.document.activeElement, composerEl,
-      "the channel row's explicit Reply moves focus to the composer");
     assert.equal(host.querySelectorAll(".channel-addressed-you").length, 0,
       "Project channel shows no addressed-to-you cue on a person question post");
     const inlineDismiss = host.querySelector('button[aria-label="Dismiss from Needs you"]');
@@ -17542,8 +18101,8 @@ test("empty flows tab shows one explanation and no search chrome", async () => {
   );
   try {
     assert.match(text, /Flows describe how a request moves through your services\. The Architect adds them when a change needs one\./);
-    assert.equal(rootElement.querySelector('input[type="search"]'), null, "no filter box over zero flows");
-    assert.equal(rootElement.querySelector(".fl-rail-count"), null, "no count over zero flows");
+    assert.ok(rootElement.querySelector('input[type="search"]') === null, "no filter box over zero flows");
+    assert.ok(rootElement.querySelector(".fl-rail-count") === null, "no count over zero flows");
     assert.doesNotMatch(text, /The evaluation contains no flows/);
     // A design nobody has checked yet must not claim flows are absent.
     await rerender({ snapshot: { ...snapshot, refresh_state: "none" }, address: inspectAddress, onNavigate: noopNavigate });
@@ -17580,7 +18139,7 @@ test("empty contracts tab shows one line and no search chrome", async () => {
   );
   try {
     assert.match(text, /This design has no service contracts\./);
-    assert.equal(rootElement.querySelector('input[type="search"]'), null, "no filter box over zero contracts");
+    assert.ok(rootElement.querySelector('input[type="search"]') === null, "no filter box over zero contracts");
   } finally { await cleanup(); }
 });
 
@@ -17721,7 +18280,7 @@ test("contracts empty line follows whether the design was checked", async () => 
     );
     try {
       assert.ok(text.includes(line), JSON.stringify(over) + " shows: " + line);
-      assert.equal(rootElement.querySelector('input[placeholder="Filter contracts…"]'), null, "no filter box"); // eslint-disable-line
+      assert.ok(rootElement.querySelector('input[placeholder="Filter contracts…"]') === null, "no filter box"); // eslint-disable-line
     } finally { await cleanup(); }
   }
 });
@@ -17997,7 +18556,7 @@ test("authored design links focus and highlight compatible headings", async () =
     }
     await rerender(props("old-retries"));
     assert.match(doc.activeElement.textContent, /linked section is missing/);
-    assert.equal(rootElement.querySelector("[data-jump-highlight]"), null);
+    assert.ok(rootElement.querySelector("[data-jump-highlight]") === null, "a missing section leaves no previous jump highlight");
   } finally { await cleanup(); }
 });
 
@@ -18023,7 +18582,7 @@ test("Back restores a repository link when its proposal becomes an earlier versi
     link.href = "/views?change=library&revision=one&version=saved&view=document&file=README.md&repository-document=first";
     setDocumentReadingReturn(state);
     assert.equal(restoreDocumentReadingPlace(region), true);
-    assert.equal(document.activeElement, link);
+    assert.ok(document.activeElement === link, "Back restores focus to the repository link");
     assert.equal(region.scrollTop, 140);
   } finally { window.close(); }
 });
@@ -18347,9 +18906,8 @@ test("Check again on a blocked commit says so once its own read still finds the 
       },
       next_action: "resolve_findings",
     });
-    const show = (adoption, inFeatureBrief = false) => ReactDOM.flushSync(() => root.render(React.createElement(panelModule.exports.AdoptionPanel, {
+    const show = (adoption) => ReactDOM.flushSync(() => root.render(React.createElement(panelModule.exports.AdoptionPanel, {
       adoption, disabled: false, startingBaseline: false, baselineError: null,
-      inFeatureBrief, canStartRepair: adoption.next_action === "fix_tests",
       onRunBaseline: () => {}, onOpenOutput: () => {}, onOpenBaselineOutput: () => {}, onStartRepair: () => {},
       renderFindingFiles: () => null,
       onRefresh: () => new Promise((resolve) => { reads.push(resolve); }),
@@ -18362,7 +18920,7 @@ test("Check again on a blocked commit says so once its own read still finds the 
       }
     };
     const button = () => Array.from(dom.window.document.querySelectorAll("button"))
-      .find((item) => ["Check again", "Check for repository changes", "Checking…"].includes(item.textContent));
+      .find((item) => ["Check again", "Checking…"].includes(item.textContent));
     const status = () => dom.window.document.querySelector('[role="status"]')?.textContent;
     const shown = read();
     show(shown);
@@ -18389,28 +18947,6 @@ test("Check again on a blocked commit says so once its own read still finds the 
     assert.equal(button().textContent, "Check again");
     assert.equal(status(), "", "a check whose read was not shown says nothing");
 
-    const failedCheck = (dirty) => ({
-      repository: { ...read().repository, dirty, findings: [] },
-      baseline: {
-        state: "tests_failed", op_id: "1".repeat(32), commit: read().repository.commit,
-        module_path: "example.com/orders",
-      },
-      next_action: "fix_tests",
-    });
-    for (const [index, inFeatureBrief] of [false, true].entries()) {
-      show(failedCheck(false), inFeatureBrief);
-      assert.equal(status(), "", "the failed check waits for an explicit recheck");
-      assert.equal(button().textContent, "Check for repository changes");
-      ReactDOM.flushSync(() => button().click());
-      await settle(2 + index * 3, true);
-      assert.equal(status(), "No new commit found.");
-      ReactDOM.flushSync(() => button().click());
-      show(failedCheck(true), inFeatureBrief);
-      await settle(3 + index * 3, true);
-      assert.equal(status(), "To check a local fix, commit it first.");
-      ReactDOM.flushSync(() => button().click());
-      await settle(4 + index * 3, false);
-    }
     ReactDOM.flushSync(() => root.unmount());
   } finally {
     Object.assign(globalThis, previous);
@@ -18647,5 +19183,25 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     await React.act(async () => root.unmount());
     Object.assign(globalThis, previous);
     dom.window.close();
+  }
+});
+
+test("the Agents panel docks at the right at one window width", () => {
+  // right-slot.ts decides which pane holds the right side from rightDockQuery,
+  // and the panel's stylesheets place the panel there. If the widths drifted,
+  // a window between them would hide both panes or show both overlapping.
+  const slot = fs.readFileSync(path.join(dirname, "src/ui/right-slot.ts"), "utf8");
+  const width = Number(slot.match(/rightDockQuery = "\(min-width: (\d+)px\)"/)?.[1]);
+  assert.ok(width > 0, "right-slot.ts names the width at which the panel docks at the right");
+  for (const sheet of ["dock.css", "activity-panel.css"]) {
+    const source = postcss.parse(fs.readFileSync(path.join(dirname, "src/styles", sheet), "utf8"));
+    const widths = [];
+    source.walkAtRules("media", (rule) => {
+      for (const [, value] of rule.params.matchAll(/(\d+)px/g)) {
+        if (Number(value) >= 1000) widths.push(Number(value));
+      }
+    });
+    assert.ok(widths.length > 0 && widths.every((value) => value === width),
+      `${sheet} places the panel at ${widths.join(", ")} px; right-slot.ts at ${width} px`);
   }
 });

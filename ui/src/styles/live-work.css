@@ -104,7 +104,8 @@
 
 .quick-message-popover {
   position: fixed;
-  inset-inline-end: var(--s4);
+  /* Beside the Agents panel when it docks at the right (dock.css). */
+  inset-inline-end: calc(var(--s4) + var(--workspace-dock-w));
   inset-block-end: var(--s4);
   z-index: 30;
   width: min(420px, calc(100vw - 24px));

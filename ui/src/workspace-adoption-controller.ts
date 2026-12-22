@@ -1,6 +1,6 @@
 // Baseline check execution, captured check-output reading, isolated baseline
 // test repair, and migrate-first legacy cleanup orchestration for Discover.
-import { baselineEvidenceForOperation, type BaselineLogSelection, type BaselineOutputState } from "./domain/adoption";
+import { baselineEvidenceForOperation, type BaselineLogSelection, type BaselineOutputState, type CheckDetails } from "./domain/adoption";
 import { appendCheckOutput } from "./domain/check-log";
 import type { CleanupStoryReportState } from "./domain/migration";
 import type { CheckedFileSourceRead, RepairDiffState, RepairFileState, ReviewedFile } from "./domain/test-repair";
@@ -314,10 +314,10 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     outputRead = undefined;
   }
 
-  function openOutput(opID: string, title: string, opener: HTMLButtonElement) {
+  function openOutput(opID: string, title: string, opener: HTMLButtonElement, details?: CheckDetails) {
     if (!host.canAct()) return;
-    showEvidence({ kind: "output", output: newOutput(opID, title), opener });
-    readOutput(undefined);
+    showEvidence({ kind: "output", output: { ...newOutput(opID, title), details }, opener });
+    if (details === undefined) readOutput(undefined);
   }
 
   async function loadBaselineFailures() {
@@ -329,9 +329,11 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     failures.loading = true;
     failures.error = null;
     host.render();
-    const result = await host.request("get_baseline_test_failures", cursor === undefined
-      ? { op_id: opID }
-      : { op_id: opID, cursor });
+    const result = await host.request("get_baseline_test_failures", {
+      op_id: opID,
+      cursor,
+      log_details: output.details === undefined ? undefined : true,
+    });
     if (shownOutput()?.failures !== failures) return;
     failures.loading = false;
     if (result.ok) {
@@ -343,14 +345,20 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       failures.error = result.message;
     }
     host.render();
-    if (result.ok && failures.page?.failures.length === 0) readOutput(undefined);
+    if (result.ok && output.details === undefined && shownOutput()?.selection === undefined &&
+      failures.page?.failures.length === 0) {
+      readOutput(undefined);
+    }
   }
 
   // Open the saved check and load its failure index independently of the log.
-  function openBaselineOutput(opID: string, title: string, opener: HTMLButtonElement) {
+  function openBaselineOutput(opID: string, title: string, opener: HTMLButtonElement, details?: CheckDetails) {
     if (!host.canAct()) return;
-    const output = newOutput(opID, title);
-    output.failures = { page: null, loading: false, error: null };
+    const output = {
+      ...newOutput(opID, title),
+      details,
+      failures: { page: null, loading: false, error: null },
+    };
     showEvidence({ kind: "output", output, opener });
     void loadBaselineFailures();
   }
@@ -366,9 +374,9 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   function returnToBaselineFailures() {
     const evidence = state.evidence;
     if (evidence?.kind !== "output") return;
-    const { opID, title, failures } = evidence.output;
+    const { opID, title, failures, details } = evidence.output;
     stopReadingOutput();
-    evidence.output = { ...newOutput(opID, title), failures };
+    evidence.output = { ...newOutput(opID, title), failures, details };
     host.render();
   }
 

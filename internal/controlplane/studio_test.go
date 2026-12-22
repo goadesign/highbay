@@ -256,7 +256,7 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 		require.Len(t, before.DecisionRemovals, 1)
 		assert.Equal(t, widened, before.DecisionRemovals[0].Previous.Commitment)
 		assert.Contains(t, decisionBlockerKeys(before.Agreement), decisionKey)
-		workspace, err := cp.GetWorkspace(user)
+		workspace, err := cp.GetWorkspace(user, nil)
 		require.NoError(t, err)
 		assert.True(t, slices.ContainsFunc(workspace.Waiting, func(attention *genhighbay.WorkspaceAttention) bool {
 			question, ok := attention.Request.AsQuestion()
@@ -698,7 +698,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	require.True(t, ok)
 	require.Len(t, original.Choices, 1)
 	assert.Equal(t, ansPending.Answer, original.Choices[0].Answer)
-	workspace, err := cp.GetWorkspace(userCtx)
+	workspace, err := cp.GetWorkspace(userCtx, nil)
 	require.NoError(t, err)
 	for _, entry := range workspace.Waiting {
 		question, ok := entry.Request.AsQuestion()
@@ -1868,8 +1868,8 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 		require.NoError(t, err)
 		pending := make(map[ArchitectTask]struct{})
 		for _, generation := range work.Unread {
-			if generation.DesignUpdate != nil {
-				pending[*generation.DesignUpdate] = struct{}{}
+			if generation.ArchitectTask != nil {
+				pending[*generation.ArchitectTask] = struct{}{}
 			}
 		}
 		return pending
@@ -1975,7 +1975,7 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, afterTake.Opened, 1, "taking the update leaves the Architect responsible for it")
 	pendingIndex := slices.IndexFunc(beforeTake.Unread, func(generation AssignmentGeneration) bool {
-		return generation.DesignUpdate != nil
+		return generation.ArchitectTask != nil
 	})
 	require.NotEqual(t, -1, pendingIndex)
 	assert.Equal(t, beforeTake.Unread[pendingIndex].Generation, afterTake.Opened[0].Generation)

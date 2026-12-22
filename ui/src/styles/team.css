@@ -19,7 +19,7 @@
 .channel-audience,
 .workspace-messages,
 .workspace-channel-compose {
-  inline-size: min(100%, 840px);
+  inline-size: min(100%, var(--channel-column-w));
   margin-inline: auto;
 }
 
@@ -40,6 +40,12 @@
 
 .model-install {
   margin-block-start: var(--s3);
+}
+
+.model-discovery-progress {
+  margin-block: var(--s3) 0;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .workspace-transcript-stage {
@@ -211,6 +217,25 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
+
+.channel-reply-message .ui-link-button {
+  display: inline;
+  min-block-size: 0;
+  padding: 0;
+  font-size: inherit;
+  text-align: start;
+}
+
+.channel-draft-feedback {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.channel-draft-feedback p { margin: 0; }
 
 .channel-mention-menu {
   z-index: 30;

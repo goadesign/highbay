@@ -20,7 +20,9 @@ import (
 // warning, whose identity is available only from a readable matching brief.
 // If repository inspection proves the project directory was replaced, the
 // owner receives the workspace_replaced error to guide reopening.
-func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+func (c *ControlPlane) GetWorkspace(
+	ctx context.Context, p *genhighbay.GetWorkspacePayload,
+) (*genhighbay.WorkspaceOverview, error) {
 	if _, err := c.ownedTeam(ctx); err != nil {
 		return nil, err
 	}
@@ -39,7 +41,8 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 	if state.list.InitializingPhase == nil && !hasSavedWorkspaceDesign(state.records) {
 		c.initGate.RLock()
 		if c.initPhase.Load() == nil {
-			overview.Adoption, err = c.readWorkspaceAdoption(ctx)
+			baselineDetails := p != nil && p.BaselineDetails != nil && *p.BaselineDetails
+			overview.Adoption, err = c.readWorkspaceAdoption(ctx, baselineDetails)
 		}
 		c.initGate.RUnlock()
 	}
@@ -49,17 +52,22 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 	if errors.Is(err, ErrWorkspaceReplaced) {
 		return nil, genhighbay.MakeWorkspaceReplaced(err)
 	}
+	// Each row's action comes from its saved request, as in the request's own view.
+	saved := make(map[string]briefRecord, len(state.pendingBriefs))
+	for _, brief := range state.pendingBriefs {
+		saved[brief.ChangeID] = brief
+	}
 	for _, row := range overview.Designing {
 		if row.State == "proposal" {
 			continue
 		}
 		action := genhighbay.BriefAction("none")
-		if err == nil && c.initPhase.Load() == nil {
+		if brief, found := saved[row.ChangeID]; found && err == nil && c.initPhase.Load() == nil {
 			var migration *genhighbay.RepositoryMigration
 			if overview.Migration != nil && overview.Migration.FeatureChangeID == row.ChangeID {
 				migration = overview.Migration
 			}
-			action = c.briefNextAction(row.Delivery, row.State == "reading", overview.Adoption, migration)
+			action = c.briefNextAction(brief, overview.Adoption, migration)
 		}
 		row.Action = &action
 	}

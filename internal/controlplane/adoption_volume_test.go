@@ -79,7 +79,7 @@ func TestAdoptionReopensOnRenumberedVolume(t *testing.T) {
 			t.Logf("saved device %d; live device %d", tc.device, live.Device)
 			reopened := newControlPlane(t, opts)
 			user := WithPrincipal(t.Context(), Principal{ID: reopened.team.Owner, Kind: CallerUser})
-			overview, err := reopened.GetWorkspace(user)
+			overview, err := reopened.GetWorkspace(user, nil)
 			require.NoError(t, err)
 			require.NotNil(t, overview.Adoption)
 			require.NotNil(t, overview.Adoption.Baseline)

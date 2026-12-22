@@ -30,7 +30,7 @@ import { InspectView } from "./features/inspect/inspect-view";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import {
-  Button, CheckInstalledAgentsButton, DesignMarkdown, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
+  AgentDiscoveryNotice, Button, DesignMarkdown, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import {
@@ -110,7 +110,6 @@ export interface WorkspaceStageBodyProps {
   subjectError: string | null;
   proposalError: string | null;
   proposalPending: boolean;
-  currentChangeID: string | null;
   questionDraft: StoredProposalAnswer;
   unsentAnswers: readonly UnsentProposalAnswer[];
   onDraftAnswer: (draft: QuestionDraft, question: string, earlier?: SubmittedAnswerDraft) => void;
@@ -167,7 +166,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
-    currentChangeID, questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
+    questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
     draftScope, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
     startSavedBriefMessage, savedServiceChoices, savedStrategyChoices,
@@ -597,19 +596,20 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const next: WorkspaceAddress = { kind: "change", id: changeID, proposal: shownVersion };
     const launchDraft = buildLaunchDraft?.revision === requestRevision
       ? buildLaunchDraft : { revision: requestRevision, choices: {} };
-    const buildRoles = agentsState.options?.build_roles ?? [];
-    const availableAgents = agentsState.options?.agents ?? [];
+    const installedChoices = agentsState.installedChoices;
+    const buildRoles = installedChoices?.build_roles ?? [];
+    const availableAgents = installedChoices?.agents ?? [];
     const buildChoices: AgentChoices = {};
     const buildOverrides: AgentModels = {};
     for (const role of buildRoles) {
       const saved = team.saved_choices[role];
       const installedSaved = installedClient(availableAgents, saved) === undefined ? undefined : saved;
-      const current = displayedAgentChoice(installedSaved, agentsState.options?.suggested_choices[role]);
+      const current = displayedAgentChoice(installedSaved, installedChoices?.suggested_choices[role]);
       const override = launchDraft.choices[role];
       if (override !== undefined) buildOverrides[role] = modelForSave(override);
       buildChoices[role] = override ?? current;
     }
-    const launchUnavailable = agentsState.options === null || buildRoles.some((role) =>
+    const launchUnavailable = installedChoices === null || buildRoles.some((role) =>
       installedClient(availableAgents, buildChoices[role]) === undefined);
     const boundary = design.snapshot.design_docs.markdown_files["docs/design/boundary/report.md"];
     const { questionsToAnswer } = design;
@@ -711,21 +711,20 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       <LaunchChoicesBox
         roles={buildRoles}
         choices={buildChoices}
-        agents={availableAgents}
+        agents={agentsState.options?.agents ?? null}
         onChoice={(role, choice) => onChangeBuildLaunchChoice(launchDraft, role, choice)}
-        onRefresh={() => void agents.refreshOptions()}
+        onOpen={agents.loadPickerOptions}
+        onRefresh={agents.refreshPickerOptions}
         onModels={agents.openModels}
         refreshing={agentsState.refreshingOptions}
         refreshError={agentsState.optionsError}
       />
     ) : (
-      <div className="model-install" role="status">
-        <p>{agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents…" : agentsState.optionsError ??
-          "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again."}</p>
-        {!agentsState.refreshingOptions && agentsState.optionsChecked ? (
-          <CheckInstalledAgentsButton refreshing={false} onRefresh={() => void agents.refreshOptions()} />
-        ) : null}
-      </div>
+      <AgentDiscoveryNotice
+        checking={agentsState.waitingForInstalledChoices}
+        error={agentsState.installedChoicesError}
+        onRefresh={() => void agents.refreshInstalledChoices()}
+      />
     );
     const confirmation = confirmationFor(changeID, design.revision);
     const pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length);
@@ -759,7 +758,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         ...buildRecovery,
         onRetry: retry === undefined ? undefined : () => onUpdateBuild({ operation: "add_to_build", payload: retry }),
         busy: buildBusy,
-        onAskArchitect: buildRecovery.message === undefined ? undefined : agents.askArchitect,
+        onAskArchitect: buildRecovery.message === undefined ? undefined : () => agents.askArchitect(),
       },
       blocker: currentDesign && updateBlocker !== undefined
         ? { message: blockingRequest !== undefined
@@ -968,9 +967,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onChangeSavedStrategy={onChangeSavedStrategy}
         onStartSavedBrief={onStartSavedBrief}
         onSendBrief={onSendBrief}
-        onCorrect={({ subject, target }, revision) => companion.openDesignNote(changeID, subject, {
-          kind: "correction", version: { kind: "discover", revision }, target,
-        })}
+        onCorrect={({ subject, target }, revision, replaces) => companion.openDesignNote(changeID, subject, {
+          kind: "correction", version: { kind: "discover", revision }, target, replaces: replaces?.correction_id,
+        }, replaces?.text)}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}
         onSendNote={() => void companion.sendDesignNote()}
@@ -994,6 +993,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       earlierDesign={selected?.earlierDesign} decisionKey={address.kind === "change" ? address.proposal?.decision : undefined}
       onRetry={subjectError === null || disabled ? undefined : onRefresh}
       openCurrent={address.kind === "change" && address.proposal !== undefined ? currentDesignAction : undefined}
-      onAsk={subjectError === null ? undefined : () => agents.askArchitect({ changeID: currentChangeID, error: subjectError })} />
+      onAsk={subjectError === null ? undefined : () => agents.askArchitect("Highbay couldn’t read this saved request. Can you check it?")} />
   );
 }

@@ -76,7 +76,8 @@ var operationRoles = map[string][]CallerKind{
 	// highbay update command may each install one.
 	"get_update_status": {CallerUser}, "apply_update": {CallerUser, CallerManagement},
 	"open_views": {CallerUser, CallerGuide}, "merge_change": {CallerUser}, "approve_and_merge": {CallerUser},
-	"list_team_agent_options": {CallerUser}, "dismiss_team_notice": {CallerUser},
+	"list_team_agent_options": {CallerUser}, "list_team_installed_agents": {CallerUser},
+	"dismiss_team_notice":      {CallerUser},
 	"report_progress":          {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
 	"ask_person":               {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
 	"withdraw_question":        {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
@@ -84,10 +85,13 @@ var operationRoles = map[string][]CallerKind{
 	"update_draft": {CallerGuide}, "drop_build": {CallerUser},
 	"submit_brief": {CallerUser}, "recover_brief_submission": {CallerUser},
 	"read_submitted_brief": {CallerUser}, "send_brief_to_architect": {CallerUser},
+	"submit_brief_correction": {CallerUser}, "withdraw_brief_correction": {CallerUser},
 	"begin_change": {CallerGuide}, "begin_migration_change": {CallerGuide},
-	"get_brief":             {CallerGuide, CallerSkeptic},
-	"record_brief_outcomes": {CallerGuide},
-	"propose_change":        {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide},
+	"get_brief":                 {CallerGuide, CallerSkeptic},
+	"record_brief_outcomes":     {CallerGuide},
+	"record_brief_source_reads": {CallerGuide},
+	"address_brief_correction":  {CallerGuide},
+	"propose_change":            {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide},
 	"refresh_design_update": {CallerGuide},
 	"get_story_refresh":     {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}, "init_project": {CallerGuide},
 	"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder},
@@ -252,11 +256,15 @@ func applyOperationPolicy(
 	e.SubmitBrief = wrap("submit_brief", e.SubmitBrief)
 	e.RecoverBriefSubmission = wrap("recover_brief_submission", e.RecoverBriefSubmission)
 	e.ReadSubmittedBrief = wrap("read_submitted_brief", e.ReadSubmittedBrief)
+	e.SubmitBriefCorrection = wrap("submit_brief_correction", e.SubmitBriefCorrection)
+	e.WithdrawBriefCorrection = wrap("withdraw_brief_correction", e.WithdrawBriefCorrection)
 	e.SendBriefToArchitect = wrap("send_brief_to_architect", e.SendBriefToArchitect)
 	e.BeginChange = wrap("begin_change", e.BeginChange)
 	e.BeginMigrationChange = wrap("begin_migration_change", e.BeginMigrationChange)
 	e.GetBrief = wrap("get_brief", e.GetBrief)
 	e.RecordBriefOutcomes = wrap("record_brief_outcomes", e.RecordBriefOutcomes)
+	e.RecordBriefSourceReads = wrap("record_brief_source_reads", e.RecordBriefSourceReads)
+	e.AddressBriefCorrection = wrap("address_brief_correction", e.AddressBriefCorrection)
 	e.ProposeChange = wrap("propose_change", e.ProposeChange)
 	e.ReviseChange = wrap("revise_change", e.ReviseChange)
 	e.ConfirmIntent = wrap("confirm_intent", e.ConfirmIntent)
@@ -333,6 +341,7 @@ func applyOperationPolicy(
 	e.MergeChange = wrap("merge_change", e.MergeChange)
 	e.ApproveAndMerge = wrap("approve_and_merge", e.ApproveAndMerge)
 	e.ListTeamAgentOptions = wrap("list_team_agent_options", e.ListTeamAgentOptions)
+	e.ListTeamInstalledAgents = wrap("list_team_installed_agents", e.ListTeamInstalledAgents)
 	e.DismissTeamNotice = wrap("dismiss_team_notice", e.DismissTeamNotice)
 	e.ReportProgress = wrap("report_progress", e.ReportProgress)
 	e.DropBuild = wrap("drop_build", e.DropBuild)

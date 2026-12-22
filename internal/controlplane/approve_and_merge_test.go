@@ -206,7 +206,7 @@ func TestApproveAndMerge(t *testing.T) {
 		require.NotNil(t, proposed.ProposedRevision)
 		enhancement := adoptProposal(t, f.cp, f.payload.ChangeID, proposed.ProposedRevision)
 		require.NotEqual(t, f.payload.RequestRevision, enhancement.RequestRevision)
-		workspace, err := f.cp.GetWorkspace(f.ctx)
+		workspace, err := f.cp.GetWorkspace(f.ctx, nil)
 		require.NoError(t, err)
 		var verdict *genhighbay.WorkspaceVerdict
 		for _, pending := range workspace.Waiting {
@@ -315,7 +315,7 @@ func TestApproveAndMerge(t *testing.T) {
 		})
 		require.NoError(t, err)
 		assert.Equal(t, result, reopened.MergedBranch)
-		project, err := f.cp.GetWorkspace(f.ctx)
+		project, err := f.cp.GetWorkspace(f.ctx, nil)
 		require.NoError(t, err)
 		require.Len(t, project.Merged, 1)
 		assert.Equal(t, f.payload.RunID, project.Merged[0].RunID)
@@ -390,7 +390,7 @@ func TestOpenBuildMergedInGit(t *testing.T) {
 	assert.Equal(t, f.payload.RunID, observed.RunID)
 	assert.Equal(t, f.payload.TargetID, observed.TargetID)
 
-	project, err := f.cp.GetWorkspace(f.ctx)
+	project, err := f.cp.GetWorkspace(f.ctx, nil)
 	require.NoError(t, err)
 	require.Len(t, project.Merged, 1)
 	assert.Equal(t, f.payload.RequestRevision, project.Merged[0].RequestRevision)

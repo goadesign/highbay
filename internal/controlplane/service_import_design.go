@@ -24,13 +24,23 @@ func (saved savedAdoption) needsDesignCheck() bool {
 		saved.BaselineTarget.Class.IsGoa() && saved.ImportScan == needsDesignInventory
 }
 
-// startAcceptedBrief schedules the work whose scope and retry decision are saved.
-func (c *ControlPlane) startAcceptedBrief(ctx context.Context, delivery *briefDelivery) {
-	commit := delivery.Commit
-	if target := delivery.DesignTarget; target != nil {
+// startAcceptedBrief schedules the work whose scope and retry decision are
+// saved for a request the owner just started. pickup reports that the request
+// still needs the first-use step; otherwise its first check already started
+// in the acceptance hold. Either way, while a check of the request's checkout
+// then runs, the Architect is told about the request; see deliverEarly.
+func (c *ControlPlane) startAcceptedBrief(ctx context.Context, brief briefRecord, pickup bool) {
+	commit := brief.Delivery.Commit
+	if target := brief.Delivery.DesignTarget; target != nil {
 		commit = target.Commit
 	}
-	c.work.start(checkWork, func() { c.advanceRepositoryBriefs(context.WithoutCancel(ctx), commit) })
+	ctx = context.WithoutCancel(ctx)
+	c.work.start(checkWork, func() {
+		if pickup {
+			c.advanceRepositoryBriefs(ctx, commit, "")
+		}
+		c.deliverEarly(ctx, brief.ChangeID)
+	})
 }
 
 // acceptDesignCheckRetry clears the exact operation's failure while the caller
@@ -59,16 +69,15 @@ func (c *ControlPlane) acceptDesignCheckRetry(delivery *briefDelivery) error {
 	return c.cards.saveAdoption(saved)
 }
 
-// startDesignImports claims one generation for the existing operation.
-// The caller holds the workspace read lock until the check is admitted.
-func (c *ControlPlane) startDesignImports(
+// claimDesignImports claims one generation for the existing operation while
+// the caller holds the workspace read lock and the card lock, so a request
+// saved in the same hold reads as checking from its first response.
+func (c *ControlPlane) claimDesignImports(
 	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, opID string,
 ) error {
 	if !opIDPattern.MatchString(opID) || c.checkWorkDir == "" {
 		return errors.New("missing service import check operation")
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	saved, err := c.cards.loadAdoption()
 	if err != nil || c.activeAdoptionBaseline != "" || !saved.needsDesignCheck() ||
 		!c.sameAdoptionTarget(saved.BaselineTarget, target) || saved.Baseline.OpID != opID || saved.ImportCheckFailure != nil {

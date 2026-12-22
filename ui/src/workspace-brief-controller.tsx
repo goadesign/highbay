@@ -5,7 +5,7 @@ import { draftKey } from "./browser-storage";
 import { type BriefDraft, briefSubmission, clearBriefDraft, newBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
 import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
-import { Button, CheckInstalledAgentsButton, LaunchChoicesBox } from "./ui";
+import { AgentDiscoveryNotice, Button, LaunchChoicesBox } from "./ui";
 import {
   adoptionBlocksStart, canStartRepositoryBrief, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
   hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
@@ -110,7 +110,7 @@ export function createBriefController(host: BriefControllerHost) {
     const team = host.getTeam();
     const guide = team?.roles.find((role) => role.role === "guide");
     const roles: ("guide" | "skeptic")[] = agentIsRunning(guide) ? ["skeptic"] : ["guide", "skeptic"];
-    const options = host.agents.state.options;
+    const options = host.agents.state.installedChoices;
     const agents = options?.agents ?? [];
     const draft = { guide: state.draft.architectChoice, skeptic: state.draft.skepticChoice };
     const overrides: AgentModels = {};
@@ -337,27 +337,26 @@ export function createBriefController(host: BriefControllerHost) {
               <Button variant="secondary" onClick={() => editDraft({ ...state.draft, skipPermissions: undefined })}>Use saved permissions</Button>
             </div>
           ) : null}
-          {agentsState.options !== null && launch.agents.length > 0 ? (
+          {launch.agents.length > 0 ? (
             <LaunchChoicesBox
               roles={launch.roles}
               runningArchitect={agentIsRunning(launch.guide)}
               choices={launch.choices}
-              agents={launch.agents}
+              agents={agentsState.options?.agents ?? null}
               onChoice={(role, choice) => editDraft(role === "guide"
                 ? { ...state.draft, architectChoice: choice } : { ...state.draft, skepticChoice: choice })}
-              onRefresh={() => void host.agents.refreshOptions()}
+              onOpen={host.agents.loadPickerOptions}
+              onRefresh={host.agents.refreshPickerOptions}
               onModels={host.agents.openModels}
               refreshing={agentsState.refreshingOptions}
               refreshError={agentsState.optionsError}
             />
           ) : launch.unavailableRole !== undefined ? (
-            <div className="model-install" role="status">
-              <p>{agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents…" : agentsState.optionsError ??
-                "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again."}</p>
-              {!agentsState.refreshingOptions && agentsState.optionsChecked ? (
-                <CheckInstalledAgentsButton refreshing={false} onRefresh={() => void host.agents.refreshOptions()} />
-              ) : null}
-            </div>
+            <AgentDiscoveryNotice
+              checking={agentsState.waitingForInstalledChoices}
+              error={agentsState.installedChoicesError}
+              onRefresh={() => void host.agents.refreshInstalledChoices()}
+            />
           ) : null}
         </>}
         message={state.draftMessage}

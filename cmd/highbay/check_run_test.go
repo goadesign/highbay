@@ -96,6 +96,7 @@ func TestCheckGoToolchainReportsWhyTheReadEnded(t *testing.T) {
 		_, err := checkGoToolchain(operation)
 		require.ErrorIs(t, err, exec.ErrNotFound)
 		assert.NotErrorIs(t, err, context.Canceled)
+		assert.Regexp(t, `^Install Go or add it to PATH, then retry the check\.\n`, err.Error())
 	})
 }
 

@@ -68,6 +68,9 @@
    overlay share the .dp top edge (the app bar's bottom) and the dock
    bottom rule below, so the two places cannot drift apart. */
 .dp[data-place="rail"] {
+  /* The rail belongs to the stage, so it ends where the stage ends: at the
+     window's edge, or beside the Agents panel docked at the right. */
+  right: var(--workspace-dock-w);
   width: min(520px, 100vw);
   /* The pane's top rests below the stage header stack, then travels up
      flush under the app bar as the window scrolls and the stack scrolls
@@ -125,9 +128,10 @@
    phone every pane is the sheet, which covers the stage, so the stage
    keeps its width. */
 @media (min-width: 601px) {
-  #highbay-workspace-view:has(.dp[data-place="side"]:not([data-baseline-output] .dp)) >
-    main:not([data-view="build"]:has(.startup-review [data-detail-pane])),
-  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]) > main:not(.workspace-main[data-layout="project"]) {
+  #highbay-workspace-view:has(.dp[data-place="side"]:not([data-baseline-output] .dp, :root[data-right-slot="agents"] .dp)) >
+    main:not([data-view="build"]:has(.startup-review [data-detail-pane]:not(:root[data-right-slot="agents"] *))),
+  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) >
+    main:not(.workspace-main[data-layout="project"]) {
     min-width: 0;
     margin-right: calc(var(--dp-side-width) + 24px);
     max-inline-size: calc(100% - var(--dp-side-width) - 24px);
@@ -135,7 +139,8 @@
 
   /* The project column keeps its 760 px cap beside the pane only while
      the stage is wider than the pane plus its gutter. */
-  #highbay-workspace-view:has(.dp[data-place="side"]:not([data-baseline-output] .dp)) > main.workspace-main[data-layout="project"] {
+  #highbay-workspace-view:has(.dp[data-place="side"]:not([data-baseline-output] .dp, :root[data-right-slot="agents"] .dp)) >
+    main.workspace-main[data-layout="project"] {
     width: min(760px, calc(100vw - var(--dp-side-width) - 24px));
   }
 }
@@ -143,7 +148,7 @@
 /* Baseline output docks beside the Work column (760 px, centred): the
    column slides left by transform just enough to keep a 24 px gutter
    before the pane; it is never resized. */
-#highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]) .workspace-main[data-layout="project"] {
+#highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) .workspace-main[data-layout="project"] {
   transform: translateX(calc(-1 * max(0px, calc(var(--dp-side-width) + 24px - (100vw - min(760px, 100vw)) / 2))));
 }
 
@@ -152,12 +157,12 @@
 /* Below a full desktop width the open baseline pane leaves room for one
    Discover column. Keep its supporting request below the lead, as on phones. */
 @media (min-width: 861px) and (max-width: 1599px) {
-  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"])
+  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp))
     > .workspace-main[data-layout="split"][data-view="brief"] {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--s7);
   }
-  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]) .brief-request-jump {
+  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) .brief-request-jump {
     display: block;
   }
 }
@@ -171,6 +176,13 @@
   width: min(var(--dp-overlay-width), 92vw);
   border-left: 1px solid var(--border);
   box-shadow: var(--shadow-lg);
+}
+
+/* Where the Agents panel docks at the right, a side or overlay pane shares
+   its place (right-slot.ts): the one the person opened last shows, and the
+   other waits hidden and unchanged. */
+:root[data-right-slot="agents"] .dp:is([data-place="side"], [data-place="overlay"]) {
+  display: none;
 }
 
 /* Side and overlay panes end above the docks. Each dock owns its height

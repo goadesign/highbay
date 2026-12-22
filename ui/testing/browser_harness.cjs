@@ -1251,16 +1251,47 @@ async function runMilestonesScenario(dt, input, facts) {
     slice_check_passed: initialText.includes("Slice check passed"),
     verification_running: initialText.includes("Running"),
     review_submitted: initialText.includes("Review submitted"),
-    skeptic_no_status: !/Skeptic\s*(Working|Done)\b/.test(await evaluate(tab,
-      `(() => { const panel = ${panel};
-         if (panel === null) return "";
-         const hidden = Array.from(panel.querySelectorAll(".highbay-visually-hidden"));
-         hidden.forEach((el) => { el.style.display = "none"; });
-         const text = panel.innerText || "";
-         hidden.forEach((el) => { el.style.display = ""; });
-         return text; })()`)),
+    skeptic_no_status: await evaluate(tab, `(() => {
+      const row = (${panel})?.querySelector('[data-activity-role="skeptic-1"]');
+      return row?.dataset.status === "done" && !row.hasAttribute("data-activity-working") &&
+        row.querySelector(".activity-panel-state") === null;
+    })()`),
   };
   await captureBriefScreens(tab, input.capture_directory, "milestones", expandPanel);
+
+  // A read follow-up can leave the same terminal active after the review
+  // ends. The action stays with the saved review and opens that terminal.
+  const skepticRow = `(${panel})?.querySelector('[data-activity-role="skeptic-1"]')`;
+  const terminalAction = `Array.from((${skepticRow})?.querySelectorAll('button') ?? [])
+    .find(button => button.textContent.trim() === "Open terminal · Active")`;
+  await setViewport(tab, 390, 844, true);
+  await evaluate(tab, `(${terminalAction})?.focus(), true`);
+  if (!await evaluate(tab, `(() => {
+    const button = ${terminalAction};
+    const bounds = button?.getBoundingClientRect();
+    return document.activeElement === button && bounds?.left >= 0 && bounds.right <= innerWidth &&
+      button.scrollWidth <= button.clientWidth;
+  })()`)) throw new Error("The Skeptic's active terminal action did not fit or take focus");
+  await pressEnter(tab);
+  if ((await until(tab, `!!document.querySelector('.workspace-terminal[aria-label="Skeptic terminal"]')`)).timed_out) {
+    throw new Error("The active terminal action did not open the Skeptic's terminal");
+  }
+  await evaluate(tab, "document.querySelector('#highbay-terminal-back')?.click(), true");
+  if ((await until(tab, `document.activeElement === (${terminalAction})`)).timed_out) {
+    throw new Error("Returning from the terminal did not restore the Skeptic's action focus");
+  }
+  const channelTab = `document.querySelector('#highbay-agents [role=tab][aria-controls$=content-channel]')`;
+  await evaluate(tab, `(${channelTab}).focus(), true`);
+  const readReceipt = `(() => {
+    const receipt = document.querySelector('#highbay-agents[data-tab=channel] .delivery-status');
+    return receipt?.querySelector('.delivery-summary')?.textContent === "Read by Skeptic · Terminal active" &&
+      !receipt.hasAttribute("data-animated");
+  })()`;
+  if ((await until(tab, readReceipt)).timed_out) throw new Error("Project channel did not show the active terminal beside the read receipt");
+  facts.milestones.skeptic_terminal_and_read = true;
+  await captureBriefScreens(tab, input.capture_directory, "milestones-skeptic-receipt");
+  await evaluate(tab, `document.querySelector('#highbay-agents [role=tab][aria-controls$=content-activity]')?.focus(), true`);
+  await setViewport(tab, 1440, 900);
 
   await act("milestone-attempt-failed");
   await waitForPanel(["Did not pass"], [], "The failed verification row");
@@ -1370,7 +1401,7 @@ async function runDesignUpdateScenario(dt, input) {
     const reads = { started: 0, aborted: 0, release: gate.resolve };
     window.dependencyUpdateReads = reads;
     window.fetch = async (url, options) => {
-      if (url === "/workspace/overview") {
+      if (new URL(url, location.origin).pathname === "/workspace/overview") {
         reads.started++;
         await Promise.race([gate.promise, new Promise((_, reject) => {
           options.signal.addEventListener("abort", () => {
@@ -2094,9 +2125,53 @@ async function runFirstBriefScenario(dt, input, facts) {
   const designAgentsButton = `Array.from(document.querySelectorAll('[data-brief-form] button')).find((button) =>
     button.textContent.trim() === "Design agents")`;
   if ((await until(tab, designAgentsButton + " != null")).timed_out) throw new Error("Design agent settings were not available");
-  await evaluate(tab, `(${designAgentsButton}).focus(), (${designAgentsButton}).click(), true`);
+  const catalogReads = () => tab.requests.filter(({ url }) => new URL(url).pathname === "/team/agent-options");
+  const draft = "Show warehouse staff which parcels arrive today.";
+  const field = "document.querySelector('textarea[name=brief]')";
+  await evaluate(tab, `(${field}).focus(), true`);
+  await tab.dt.send("Input.insertText", { text: draft }, tab.sessionId);
+  const enabledDraft = `(${field})?.value === ${JSON.stringify(draft)} &&
+    (${field}).form.querySelector('button[type=submit]').disabled === false`;
+  if ((await until(tab, enabledDraft)).timed_out) throw new Error("Installed agents did not enable the draft");
+  const reopenStarted = performance.now();
+  await reload(tab);
+  if ((await until(tab, enabledDraft)).timed_out || catalogReads().length !== 0) {
+    throw new Error("Reopening Work did not enable the same draft without requesting the model catalog");
+  }
+  if (input.capture_directory) {
+    fs.writeFileSync(path.join(input.capture_directory, "work-action-reopen.json"),
+      JSON.stringify({ elapsed_ms: Math.round(performance.now() - reopenStarted), catalog_requests: catalogReads().length }) + "\n");
+  }
+  await evaluate(tab, `(() => {
+    const editor = ${field};
+    editor.focus();
+    editor.setSelectionRange(0, editor.value.length);
+    return true;
+  })()`);
+  for (const type of ["keyDown", "keyUp"]) {
+    await tab.dt.send("Input.dispatchKeyEvent", {
+      type, key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8,
+    }, tab.sessionId);
+  }
+  if ((await until(tab, `(${field})?.value === ''`)).timed_out) throw new Error("The draft did not clear");
+  await evaluate(tab, `(${designAgentsButton}).focus(), true`);
+  await pressEnter(tab);
   const designAgentsMenu = `document.querySelector('[role=dialog][aria-label="Design agents"]')`;
-  if ((await until(tab, `(${designAgentsMenu}) !== null`)).timed_out) throw new Error("Design agent settings did not open");
+  if ((await until(tab, `(${designAgentsMenu})?.querySelector('.model-picker') != null`)).timed_out ||
+      catalogReads().filter(({ status }) => status === 200).length !== 1) {
+    throw new Error("Opening Design agent settings did not read the model catalog once");
+  }
+  const pickerFields = `(${designAgentsMenu}).querySelector('.models-controls')`;
+  if (await evaluate(tab, `document.activeElement === ${pickerFields}`)) {
+    for (const type of ["keyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", {
+        type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+      }, tab.sessionId);
+    }
+  }
+  if (!await evaluate(tab, `document.activeElement === (${pickerFields}).querySelector('.model-picker button')`)) {
+    throw new Error("The first Tab into the loaded picker did not reach its first model");
+  }
   if (await evaluate(tab, `!!(${designAgentsMenu})?.querySelector('.model-permissions') ||
     /Permission (prompts|settings)/.test(document.querySelector('.model-launch')?.textContent ?? '')`)) {
     throw new Error("Discover showed permission settings outside Models");
@@ -2282,14 +2357,53 @@ async function runFirstBriefScenario(dt, input, facts) {
   })()`);
   if (visibleEditor.timed_out) throw new Error("Opening Activity covered the focused request editor");
   await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
+  await setViewport(tab, 1280, 820);
+  const shortDraft = [
+    "Show warehouse staff which parcels arrive today.",
+    "Group the list by carrier and arrival window.",
+    "Show the tracking number for each parcel.",
+    "Flag parcels with missing scans.",
+    "Keep the last scan visible when the list refreshes.",
+    "Let staff open the shipment from the list.",
+  ].join("\n");
+  const longDraft = [
+    "Show warehouse staff which parcels arrive today, and flag parcels with missing scans.",
+    ...Array.from({ length: 30 }, (_, index) =>
+      `Parcel row ${index + 1}: carrier, tracking number, arrival window and scan exceptions for warehouse staff.`),
+  ].join("\n\n");
+  for (const [index, words] of [shortDraft, longDraft].entries()) {
+    const before = await evaluate(tab, `(() => {
+      const field = document.querySelector('textarea[name=brief]');
+      field.focus({ preventScroll: true });
+      field.setSelectionRange(0, field.value.length);
+      return { page: scrollY, stage: document.getElementById('highbay-workspace-view').scrollTop };
+    })()`);
+    await tab.dt.send("Input.insertText", { text: words }, tab.sessionId);
+    const after = await evaluate(tab, `(() => {
+      const field = document.querySelector('textarea[name=brief]');
+      const start = field.form.querySelector('button[type=submit]');
+      return {
+        page: scrollY,
+        stage: document.getElementById('highbay-workspace-view').scrollTop,
+        focused: document.activeElement === field,
+        caretAtEnd: field.selectionStart === field.value.length && field.selectionEnd === field.value.length,
+        wordsKept: field.value === ${JSON.stringify(words)},
+        fits: field.scrollHeight <= field.clientHeight + 1,
+        top: field.scrollTop,
+        startVisible: !start.disabled && start.getBoundingClientRect().bottom <= innerHeight,
+      };
+    })()`);
+    if (after.page !== before.page || after.stage !== before.stage || !after.focused || !after.caretAtEnd ||
+        !after.wordsKept || !after.startVisible || (index === 0 ? !after.fits || after.top !== 0 : after.fits || after.top <= 0)) {
+      throw new Error("The request editor did not fit the draft with stable focus, caret and Start: " + JSON.stringify(after));
+    }
+    if (index === 0) {
+      await captureBriefScreens(tab, input.capture_directory, "brief-six-lines");
+      await setViewport(tab, 1280, 820);
+    }
+  }
   await setViewport(tab, 1440, 900);
   await evaluate(tab, `(() => {
-    const field = document.querySelector('textarea[name=brief]');
-    const details = Array.from({ length: 30 }, (_, index) =>
-      "Parcel row " + (index + 1) + ": carrier, tracking number, arrival window and scan exceptions for warehouse staff.").join(String.fromCharCode(10, 10));
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field,
-      "Show warehouse staff which parcels arrive today, and flag parcels with missing scans." + String.fromCharCode(10, 10) + details);
-    field.dispatchEvent(new Event("input", { bubbles: true }));
     const picker = document.querySelector('[data-brief-form] input[type=file]');
     const files = new DataTransfer();
     files.items.add(new File(["Every parcel has a carrier and tracking number."], "parcel-notes.txt", { type: "text/plain" }));
@@ -2494,6 +2608,91 @@ async function runFirstBriefScenario(dt, input, facts) {
     if ((await until(tab, `!document.querySelector('.workspace-terminal') && document.activeElement === window.__terminalOpener`)).timed_out) {
       throw new Error("All agents did not return to the original terminal action");
     }
+    // At 1440 px the panel sits beside the stage, but an expanded terminal
+    // covers the stage and came up from below: closing it leaves the same
+    // way, down at its full width, and without motion when motion is reduced.
+    const darkScheme = await evaluate(tab, 'matchMedia("(prefers-color-scheme: dark)").matches');
+    // Expand the terminal beside the stage (1440) and below it (1280), check
+    // what the keyboard reaches, then close it; reduced motion has no exit.
+    const exits = [];
+    for (const { width, height, reduce } of [
+      { width: 1440, height: 900, reduce: false },
+      { width: 1280, height: 820, reduce: false },
+      { width: 1440, height: 900, reduce: true },
+    ]) {
+      await setViewport(tab, width, height);
+      await tab.dt.send("Emulation.setEmulatedMedia", { features: [
+        { name: "prefers-color-scheme", value: darkScheme ? "dark" : "light" },
+        { name: "prefers-reduced-motion", value: reduce ? "reduce" : "no-preference" },
+      ] }, tab.sessionId);
+      if (await evaluate(tab, `document.querySelector('#highbay-agents[data-state=open]') === null`)) {
+        await evaluate(tab, 'document.getElementById("highbay-agents-toggle").click(), true');
+        if ((await until(tab, `document.querySelector('#highbay-agents[data-state=open]') !== null`)).timed_out) {
+          throw new Error("Agents did not reopen after the expanded terminal closed");
+        }
+      }
+      await openActivityTerminal();
+      if ((await until(tab, `document.querySelector('.workspace-terminal') !== null && !!(${terminalSize})`)).timed_out) {
+        throw new Error("Activity did not reopen the terminal to expand");
+      }
+      await evaluate(tab, `(${terminalSize}).click(), true`);
+      if ((await until(tab, `document.querySelector('#highbay-agents[data-expanded=true][data-state=open]') !== null`)).timed_out) {
+        throw new Error("Expand terminal did not cover the stage again");
+      }
+      const settled = await until(tab, `document.getElementById("highbay-agents").getAnimations()
+        .every(animation => animation.effect?.getComputedTiming().endTime === Infinity)`);
+      if (settled.timed_out) throw new Error("The expanded terminal's motion did not finish");
+      if (!reduce) await checkExpandedTerminalKeyboard(tab, escape);
+      // The exit transition starts where the open panel is; halfway through
+      // it keeps its left edge and full width and sits lower; then it finishes
+      // and is removed. With reduced motion there is no transition at all.
+      const exit = await evaluate(tab, `(async () => {
+        const pane = document.getElementById("highbay-agents");
+        const box = (element) => {
+          const rect = element.getBoundingClientRect();
+          return { left: Math.round(rect.left), top: Math.round(rect.top), width: Math.round(rect.width), bottom: Math.round(rect.bottom) };
+        };
+        const open = { ...box(pane), bar: Math.round(document.querySelector("#highbay-workspace-view > .workspace-bar").getBoundingClientRect().bottom) };
+        document.getElementById("highbay-dock-close").click();
+        await new Promise(requestAnimationFrame);
+        const motions = pane.getAnimations().map(animation => animation.transitionProperty ?? animation.animationName);
+        const motion = pane.getAnimations().find(animation => animation.transitionProperty === "transform");
+        let start = null;
+        let halfway = null;
+        if (motion !== undefined) {
+          motion.pause();
+          motion.currentTime = 0;
+          start = box(pane);
+          motion.currentTime = motion.effect.getComputedTiming().duration / 2;
+          halfway = { ...box(pane), expanded: pane.dataset.expanded ?? null };
+          motion.play();
+          // Removal cancels the transition, which rejects its finished promise.
+          await motion.finished.catch(() => undefined);
+        }
+        for (const deadline = performance.now() + 1500; pane.isConnected && performance.now() < deadline;) {
+          await new Promise(requestAnimationFrame);
+        }
+        return { width: innerWidth, open, motions, start, halfway, removed: !pane.isConnected };
+      })()`);
+      // Open, it fills the window from the top bar down, so its last rows show.
+      const covers = exit.open.top === exit.open.bar && exit.open.bottom === height;
+      const down = covers && exit.start !== null && exit.halfway !== null &&
+        Math.abs(exit.open.width - exit.width) <= 1 && [exit.start, exit.halfway].every(frame =>
+          frame.left === exit.open.left && frame.width === exit.open.width) &&
+        Math.abs(exit.start.top - exit.open.top) <= 1 && exit.halfway.top > exit.open.top;
+      exits.push({ reduce, ok: exit.removed && (reduce ? covers && exit.motions.length === 0 : down), exit });
+    }
+    if (exits.some(({ ok }) => !ok)) {
+      throw new Error(`The expanded terminal did not fill the window below the top bar and close down from there, or moved with reduced motion: ${JSON.stringify(exits)}`);
+    }
+    await setViewport(tab, 1440, 900);
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [
+      { name: "prefers-color-scheme", value: darkScheme ? "dark" : "light" },
+    ] }, tab.sessionId);
+    await evaluate(tab, 'document.getElementById("highbay-agents-toggle").click(), true');
+    if ((await until(tab, `document.querySelector('#highbay-agents[data-state=open][data-tab=activity]') !== null`)).timed_out) {
+      throw new Error("Agents did not reopen on Activity after the exit checks");
+    }
     const stageForReading = 'document.querySelector("#highbay-workspace-view > main")';
     const scrollPosition = `(() => ({
       stage: (${stageForReading}).scrollTop,
@@ -2646,6 +2845,7 @@ async function runFirstBriefScenario(dt, input, facts) {
       }),
     });
     if (!reported.ok) throw new Error("The Architect could not record outcomes: " + reported.status);
+    const initialDirection = await reported.json();
     const outcomes = await until(tab, "document.querySelector('.ui-ledger')?.textContent.includes('Find parcels with a missing scan.')");
     if (outcomes.timed_out) throw new Error("The saved outcomes did not appear on the open Brief");
     const sourceAction = `Array.from(document.querySelectorAll('main button')).find((button) =>
@@ -2673,10 +2873,12 @@ async function runFirstBriefScenario(dt, input, facts) {
     if (evidence.timed_out) throw new Error("The source evidence could not be reopened on the project page");
     await evaluate(tab, `document.querySelector('#workspace-private-source-reads-close').click(), true`);
     await until(tab, `!document.querySelector('#workspace-private-source-reads[open]')`);
-    const correctOutcome = `document.querySelector('[aria-label^="Correct outcome 2: Find parcels with a missing scan."]')`;
+    const correctOutcome = `document.querySelector('[aria-label^="Request a change to outcome 2: Find parcels with a missing scan."]')`;
     if ((await until(tab, `Boolean(${correctOutcome})`)).timed_out) {
       throw new Error("The second outcome did not offer its correction action");
     }
+    await setViewport(tab, 320, 844, true);
+    await dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
     await evaluate(tab, `(${correctOutcome}).click(), true`);
     const correction = `(${correctOutcome})?.closest('li')?.querySelector('.row-request')`;
     const noteOpened = await until(tab, `Boolean((${correction})?.querySelector('textarea'))`);
@@ -2689,54 +2891,257 @@ async function runFirstBriefScenario(dt, input, facts) {
       return true;
     })()`);
     const sendCorrection = `(${correction})?.querySelector('button[type="submit"]:enabled')`;
-    if ((await until(tab, `Boolean(${sendCorrection})`)).timed_out) throw new Error("The second outcome's correction could not be sent");
+    if ((await until(tab, `Boolean(${sendCorrection})`)).timed_out) throw new Error("The second outcome's correction could not be saved");
+    const beforeCorrection = tab.requests.length;
     const outgoing = dt.waitForEvent((event) => event.sessionId === tab.sessionId &&
       event.method === "Network.requestWillBeSent" && event.params.request.method === "POST" &&
-      event.params.request.url === input.origin + "/team/messages", "sending the long Discover correction");
-    await evaluate(tab, `(${sendCorrection}).click(), true`);
+      event.params.request.url === input.origin + "/changes/briefs/" + encodeURIComponent(id) + "/corrections",
+      "saving the long Discover correction");
+    await evaluate(tab, `(${sendCorrection}).focus(), true`);
+    const enterCorrection = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+    if (!await evaluate(tab, `document.activeElement === (${sendCorrection})`)) {
+      throw new Error("Could not focus Save correction before submitting with Enter");
+    }
+    await dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...enterCorrection, text: "\r", unmodifiedText: "\r" }, tab.sessionId);
+    await dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...enterCorrection }, tab.sessionId);
     const requestId = (await outgoing).params.requestId;
     const { postData } = await dt.send("Network.getRequestPostData", { requestId }, tab.sessionId);
-    const { text, context } = JSON.parse(postData);
-    const reference = `Discover v1, outcome 2 (${id})`;
-    if (text !== correctionWords || context.type !== "design_note" ||
-      context.value.reference !== reference || context.value.quotation !== correctedOutcome) {
-      throw new Error("The Discover request did not keep the complete note and exact outcome separate");
+    const correctionInput = JSON.parse(postData);
+    if (correctionInput.text !== correctionWords || correctionInput.outcomes_revision !== initialDirection.revision ||
+      correctionInput.subject?.target?.type !== "outcome" || correctionInput.subject.target.value.number !== 2 ||
+      !correctionInput.idempotency_key) {
+      throw new Error("Discover did not save the complete words against the exact viewed outcome revision");
     }
-    const sent = await until(tab, `document.querySelector('#highbay-workspace-status')?.textContent === "Correction sent to the Architect."`);
-    if (sent.timed_out) throw new Error("The browser did not confirm sending the correction");
+    const outcomeRow = `Array.from(document.querySelectorAll('main .ui-ledger-row')).find(row =>
+      row.querySelector('.ui-ledger-index')?.textContent === '2' &&
+      row.querySelector('.ui-ledger-body')?.textContent.includes('Find parcels with a missing scan.'))`;
+    const receipt = `(${outcomeRow})?.querySelector('.brief-correction-receipt')`;
+    const wordingButton = `(${receipt})?.querySelector('button[aria-haspopup="dialog"]')`;
+    const requestedPreview = `(${receipt})?.querySelector('[data-brief-correction-preview]')`;
+    const compactReceipt = `(${receipt})?.textContent.includes("Outcome 2 correction") &&
+      (${receipt})?.textContent.includes("Waiting for the Architect") &&
+      (${requestedPreview})?.textContent === "Include only missed arrival scans. …" &&
+      (${outcomeRow})?.querySelector('.ui-ledger-body')?.textContent.includes("Find parcels with a missing scan. …") &&
+      (${outcomeRow})?.querySelector('.ui-ledger-body')?.textContent.split("Find parcels with a missing scan.").length === 2 &&
+      !(${receipt})?.querySelector('[data-brief-correction-words]') && Boolean(${wordingButton})`;
+    const visibleReceipt = `(() => {
+      const receipt = ${receipt};
+      if (!receipt) return false;
+      const status = document.getElementById(receipt.getAttribute('aria-describedby'));
+      const elements = [receipt.querySelector('strong'), status, ${requestedPreview}, ...receipt.querySelectorAll('button')];
+      return elements.every(element => {
+        const bounds = element?.getBoundingClientRect();
+        if (!bounds || bounds.top < 0 || bounds.bottom > innerHeight) return false;
+        return element.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2));
+      });
+    })()`;
+    const saved = await until(tab, `${compactReceipt} && document.activeElement === (${receipt}) && ${visibleReceipt}`);
+    if (saved.timed_out) {
+      if (input.capture_directory) {
+        await captureScreenshot(tab, path.join(input.capture_directory, "brief-correction-landing-failure.png"));
+      }
+      const landing = await evaluate(tab, `({
+        focused: document.activeElement?.getAttribute('id') || document.activeElement?.tagName,
+        bounds: (${receipt})?.getBoundingClientRect().toJSON(),
+        visible: ${visibleReceipt},
+      })`);
+      throw new Error("Saving a long correction did not land on the visible outcome, status and actions: " + JSON.stringify(landing));
+    }
+    if (input.capture_directory) {
+      await captureScreenshot(tab, path.join(input.capture_directory, "brief-correction-landing-small-phone-light.png"));
+    }
     const { body } = await dt.send("Network.getResponseBody", { requestId }, tab.sessionId);
     const received = JSON.parse(body);
-    const exactContext = reference + "\n" + correctedOutcome;
-    if (!received.text.includes(correctionWords + "\n\nDesign reference:\n\n> Discover v1") ||
-      !received.text.includes("\\`&#64;all\\` &amp; &#64;Skeptic") || [...received.text].length > 16000) {
-      throw new Error("The Architect's message lost the note or its exact Discover outcome during channel formatting");
+    if (received.text !== correctionWords || received.original !== correctedOutcome ||
+      received.outcomes_revision !== initialDirection.revision + 1 || received.disposition?.type !== "pending") {
+      throw new Error("The saved correction did not preserve the exact person input and original outcome");
     }
-    if (received.mentions.length !== 1 || received.mentions[0].role !== "guide" || received.text.includes("@all")) {
-      throw new Error("The saved Discover words routed the correction to another role");
+    if (tab.requests.slice(beforeCorrection).some((request) => request.method === "POST" && request.url === input.origin + "/team/messages")) {
+      throw new Error("Saving in Discover also posted a Project channel message");
     }
-    const posted = await until(tab, `Array.from(document.querySelectorAll('.workspace-messages .channel-body')).some(body =>
-      body.textContent.includes('Include only missed arrival scans.') &&
-      body.querySelector('.message-markdown-quote')?.innerText === ${JSON.stringify(exactContext)})`);
-    if (posted.timed_out) throw new Error("The Project channel did not show the correction and its subject");
-    const copiedContext = await evaluate(tab, `(() => {
-      const quote = Array.from(document.querySelectorAll('.workspace-messages .message-markdown-quote'))
-        .find(node => node.innerText === ${JSON.stringify(exactContext)});
-      const range = document.createRange();
-      range.selectNodeContents(quote);
-      const selection = window.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      const words = selection.toString();
-      selection.removeAllRanges();
-      quote.scrollIntoView({ block: 'start' });
-      return words;
+    await evaluate(tab, `(${wordingButton}).focus(), (${wordingButton}).click(), true`);
+    const wordingDialog = `document.querySelector('dialog[open]')`;
+    if ((await until(tab, `(${wordingDialog})?.querySelector('.brief-correction-words strong')?.textContent === "Requested correction" &&
+      (${wordingDialog})?.querySelector('[data-brief-correction-words]')?.textContent === ${JSON.stringify(correctionWords)} &&
+      (${wordingDialog})?.textContent.includes(${JSON.stringify(correctedOutcome)})`)).timed_out) {
+      throw new Error("Reading the full correction did not show the exact original and requested wording");
+    }
+    await captureBriefScreens(tab, input.capture_directory, "brief-correction-full-wording");
+    await evaluate(tab, `(${wordingDialog}).querySelector('[aria-label="Close Outcome 2 correction"]').click(), true`);
+    if ((await until(tab, `!(${wordingDialog}) && document.activeElement === (${wordingButton})`)).timed_out) {
+      throw new Error("Closing the full wording did not return focus to its action");
+    }
+    await setViewport(tab, 320, 844, true);
+    await reload(tab);
+    const requestOptionsBelowWordings = `(() => {
+      const requests = [...document.querySelectorAll('main .ui-ledger-row > button[aria-label^="Request a change to "]')];
+      return requests.length === 2 && requests.every(button => button.getBoundingClientRect().top >=
+        button.parentElement.querySelector('.ui-ledger-body').getBoundingClientRect().bottom);
+    })()`;
+    if ((await until(tab, `${compactReceipt} && !(${correctOutcome}) &&
+      ${visibleReceipt} && ${requestOptionsBelowWordings}`)).timed_out) {
+      if (input.capture_directory) {
+        await captureScreenshot(tab, path.join(input.capture_directory, "brief-correction-reload-failure.png"));
+      }
+      throw new Error("Discover did not reopen the correction and its actions above the long original on the phone");
+    }
+    if (input.capture_directory) {
+      await captureScreenshot(tab, path.join(input.capture_directory, "brief-correction-reloaded-small-phone.png"));
+    }
+    await captureBriefScreens(tab, input.capture_directory, "brief-correction-saved", async () => {
+      await evaluate(tab, `(${receipt})?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }), true`);
+    });
+    await setViewport(tab, 1440, 900);
+    const correctScope = `document.querySelector('main button[aria-label="Request a change to system scope"]')`;
+    const scopeEditor = `(${correctScope})?.closest('li')?.querySelector('.row-request')`;
+    const scopeField = `(${scopeEditor})?.querySelector('textarea')`;
+    const scopeDraft = "Include scans that come from international carriers.";
+    await evaluate(tab, `(${correctScope}).click(), true`);
+    // Chrome may report the active textarea even when :focus does not match in
+    // the test window. Require that exact field, then type without refocusing it.
+    if ((await until(tab, `(() => {
+      const field = ${scopeField};
+      return field instanceof HTMLTextAreaElement && document.activeElement === field;
+    })()`)).timed_out) {
+      const focus = await evaluate(tab, `({
+        editorPresent: Boolean(${scopeField}),
+        activeTag: document.activeElement?.tagName,
+        activeRole: document.activeElement?.getAttribute('role'),
+      })`);
+      throw new Error("Request a change did not focus the system scope editor: " + JSON.stringify(focus));
+    }
+    await dt.send("Input.insertText", { text: scopeDraft }, tab.sessionId);
+    if (!await evaluate(tab, `(${scopeField})?.value === ${JSON.stringify(scopeDraft)}`)) {
+      throw new Error("Typing after Request a change did not reach the system scope editor");
+    }
+    const replace = `Array.from((${receipt})?.querySelectorAll('button') ?? []).find(button => button.textContent.trim() === 'Replace correction')`;
+    const replacedReceiptID = await evaluate(tab, `(${receipt}).id`);
+    await evaluate(tab, `(${replace}).click(), true`);
+    const replacementEditor = `(${outcomeRow})?.querySelector('.row-request')`;
+    if ((await until(tab, `(${replacementEditor})?.querySelector('textarea')?.value === ${JSON.stringify(correctionWords)} &&
+      (${replacementEditor})?.querySelector('button[type="submit"]')?.textContent.trim() === 'Save replacement'`)).timed_out) {
+      throw new Error("Replace correction did not reopen the accepted words on the outcome");
+    }
+    await evaluate(tab, `Array.from((${replacementEditor}).querySelectorAll('button')).find(button => button.textContent.trim() === 'Cancel').click(), true`);
+    await evaluate(tab, `(${correctScope}).click(), true`);
+    if ((await until(tab, `(${scopeField})?.value === ${JSON.stringify(scopeDraft)}`)).timed_out) {
+      throw new Error("Replacing an outcome removed the unsent scope words");
+    }
+    await evaluate(tab, `Array.from((${scopeEditor}).querySelectorAll('button')).find(button => button.textContent.trim() === 'Cancel').click(), true`);
+
+    await evaluate(tab, `(${replace}).click(), true`);
+    const replacementWords = "Include only the last confirmed carrier scan.";
+    await evaluate(tab, `(() => {
+      const field = (${replacementEditor}).querySelector('textarea');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, ${JSON.stringify(replacementWords)});
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      const fetch = window.fetch;
+      window.fetch = (input, options) => {
+        if (typeof input !== "string" || !input.endsWith("/corrections") || options?.method !== "POST") {
+          return fetch(input, options);
+        }
+        window.fetch = fetch;
+        return new Promise(resolve => { window.__releaseCorrection = () => resolve(fetch(input, options)); });
+      };
+      return true;
     })()`);
-    if (copiedContext !== exactContext) throw new Error("Selecting the saved context changed its wording");
-    await captureBriefScreens(tab, input.capture_directory, "brief-correction-sent");
+    await evaluate(tab, `(${replacementEditor}).querySelector('button[type="submit"]').focus(), true`);
+    await dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...enterCorrection, text: "\r", unmodifiedText: "\r" }, tab.sessionId);
+    await dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...enterCorrection }, tab.sessionId);
+    if ((await until(tab, 'typeof window.__releaseCorrection === "function"')).timed_out) {
+      throw new Error("The replacement did not start saving");
+    }
+    const readingAnchor = `document.querySelector(".workspace-where a")`;
+    await evaluate(tab, `(${readingAnchor}).focus(), window.__releaseCorrection(), true`);
+    if ((await until(tab, `(${receipt})?.id && (${receipt}).id !== ${JSON.stringify(replacedReceiptID)} &&
+      document.activeElement === (${readingAnchor})`)).timed_out) {
+      throw new Error("Saving the replacement did not preserve the reader's focus on the project link");
+    }
+
+    const briefURL = input.origin + "/changes/briefs/" + encodeURIComponent(id);
+    const architectHeaders = { Authorization: "Bearer " + input.brief_guide, "Content-Type": "application/json" };
+    const opened = await fetch(briefURL + "/open", { method: "POST", headers: architectHeaders });
+    if (!opened.ok) throw new Error("The Architect could not reopen the direction: " + opened.status);
+    const currentBrief = await opened.json();
+    const clarification = await fetch(briefURL + "/correction-response", {
+      method: "PUT",
+      headers: architectHeaders,
+      body: JSON.stringify({
+        previous_revision: currentBrief.outcomes.revision,
+        response: { type: "needs_clarification", value: { reason: "Which scan should warehouse staff see?" } },
+      }),
+    });
+    if (!clarification.ok) throw new Error("The Architect could not request clarification: " + clarification.status);
+    const { revision: clarificationRevision } = await clarification.json();
+    const clarificationReceipt = `Array.from(document.querySelectorAll('section[aria-label="Corrections to this request"] .brief-correction-receipt'))
+      .find(receipt => receipt.textContent.includes('Needs clarification'))`;
+    const retarget = `Array.from((${clarificationReceipt})?.querySelectorAll('button') ?? [])
+      .find(button => button.textContent.trim() === 'Replace correction')`;
+    if ((await until(tab, `Boolean(${retarget})`)).timed_out) {
+      throw new Error("The clarification did not offer a replacement in Corrections");
+    }
+    await evaluate(tab, `(${sourceAction}).click(), true`);
+    const privateSources = `document.querySelector('#workspace-private-source-reads[open]')`;
+    if ((await until(tab, `Boolean(${privateSources})`)).timed_out) {
+      throw new Error("Discover did not open the private observations");
+    }
+    const lateSource = await fetch(briefURL + "/source-reads", {
+      method: "POST",
+      headers: architectHeaders,
+      body: JSON.stringify({ source_reads: [{
+        label: "Carrier timestamps", locator: "/evidence/carrier-timestamps.md",
+        observed: "The carrier reports scans in local time.",
+      }] }),
+    });
+    if (!lateSource.ok || (await lateSource.json()).added !== 1) {
+      throw new Error("The Architect could not add a private source while waiting for clarification: " + lateSource.status);
+    }
+    if ((await until(tab, `(${privateSources})?.textContent.includes('/evidence/carrier-timestamps.md')`)).timed_out) {
+      throw new Error("Discover did not show the new private observation");
+    }
+    await evaluate(tab, `document.querySelector('#workspace-private-source-reads-close').click(), true`);
+    const clarificationReceiptID = await evaluate(tab, `(${clarificationReceipt}).id`);
+    const correctionID = clarificationReceiptID.replace("highbay-brief-correction-", "");
+    await evaluate(tab, `(${retarget}).click(), true`);
+    const useScope = `document.querySelector('main button[aria-label="Use scope for the replacement correction"]')`;
+    const useOutcome = `document.querySelector('main button[aria-label^="Use outcome 1: See which parcels should arrive today."]')`;
+    if ((await until(tab, `(${useScope})?.textContent.trim() === 'Use scope' &&
+      (${useOutcome})?.textContent.trim() === 'Use outcome'`)).timed_out) {
+      throw new Error("The replacement choices did not include their visible words in their accessible names");
+    }
+    await captureBriefScreens(tab, input.capture_directory, "brief-replacement-target");
+    await evaluate(tab, `(${useOutcome}).click(), true`);
+    const newTargetRow = `Array.from(document.querySelectorAll('main .ui-ledger-row')).find(row =>
+      row.querySelector('.ui-ledger-index')?.textContent === '1' &&
+      row.querySelector('.ui-ledger-body')?.textContent.includes('See which parcels should arrive today.'))`;
+    const newTargetEditor = `(${newTargetRow})?.querySelector('.row-request')`;
+    const saveRetarget = `(${newTargetEditor})?.querySelector('button[type="submit"]:enabled')`;
+    if ((await until(tab, `(${newTargetEditor})?.querySelector('textarea')?.value === ${JSON.stringify(replacementWords)} &&
+      (${saveRetarget})?.textContent.trim() === 'Save replacement'`)).timed_out) {
+      throw new Error("Choosing outcome 1 did not keep the earlier correction words in its editor");
+    }
+    const retargeted = dt.waitForEvent((event) => event.sessionId === tab.sessionId &&
+      event.method === "Network.requestWillBeSent" && event.params.request.method === "POST" &&
+      event.params.request.url === briefURL + "/corrections", "saving the replacement on outcome 1");
+    await evaluate(tab, `(${saveRetarget}).click(), true`);
+    const retargetedRequestID = (await retargeted).params.requestId;
+    const { postData: retargetedData } = await dt.send("Network.getRequestPostData",
+      { requestId: retargetedRequestID }, tab.sessionId);
+    const retargetedInput = JSON.parse(retargetedData);
+    if (retargetedInput.replaces !== correctionID || retargetedInput.outcomes_revision !== clarificationRevision ||
+      retargetedInput.text !== replacementWords || retargetedInput.subject?.target?.type !== "outcome" ||
+      retargetedInput.subject.target.value.number !== 1) {
+      throw new Error("The replacement did not use the selected outcome and the saved clarification revision");
+    }
+    if ((await until(tab, `(${newTargetRow})?.querySelector('.brief-correction-receipt')?.textContent.includes('Waiting for the Architect') &&
+      document.getElementById(${JSON.stringify(clarificationReceiptID)})?.textContent.includes('Replaced by a later correction')`)).timed_out) {
+      throw new Error("Discover did not show the saved replacement on outcome 1 and keep the earlier receipt");
+    }
 
     // Long quoted parents must ellipsize inside .channel-body without pushing
     // the reply prose into horizontal overflow at mid-width viewports (756px).
     await setViewport(tab, 756, 820, false);
+    await openChannelFromAgents();
     const longParentText = "Long parent context describing parcel arrival scan rules and warehouse transfer checkpoints in detail. ".repeat(3).trim();
     await evaluate(tab, `(() => {
       const field = document.querySelector('.workspace-channel textarea');
@@ -2940,7 +3345,13 @@ async function checkManagedLaunchRefusal(tab, input) {
   await evaluate(tab, `(${restartInModels}).click(), true`);
   if ((await until(tab, `(${startArchitect})?.closest('.model-pending-line')?.querySelector('[role="alert"]')
       ?.textContent.startsWith("Couldn't restart Architect.") && !(${restartInModels})`)).timed_out) {
-    throw new Error("The restart refusal did not follow the stopped Architect to Start in Models");
+    const models = await evaluate(tab, `(() => {
+      const panel = ${modelsPanel};
+      return { open: panel !== null, restart: !!(${restartInModels}), start: !!(${startArchitect}),
+        pending: Array.from(panel?.querySelectorAll(".model-pending-line") ?? [], line => line.textContent.trim().slice(0, 160)),
+        alerts: Array.from(panel?.querySelectorAll('[role="alert"]') ?? [], alert => alert.textContent.trim().slice(0, 160)) };
+    })()`);
+    throw new Error(`The restart refusal did not follow the stopped Architect to Start in Models: ${JSON.stringify(models)}`);
   }
   if (!await evaluate(tab, `${modelsPanel}?.querySelector('[aria-label="Architect"] .model-status')?.textContent === "Stopped"`)) {
     throw new Error("Models did not report the same confirmed stop as Activity");
@@ -3057,6 +3468,75 @@ async function activateLogControl(tab, control) {
   })()`);
   for (const type of ["mousePressed", "mouseReleased"]) {
     await tab.dt.send("Input.dispatchMouseEvent", { ...target, type, button: "left", clickCount: 1 }, tab.sessionId);
+  }
+}
+
+// checkExpandedTerminalKeyboard proves an expanded terminal shows its last
+// rows, that Ctrl+Shift+Escape leaves the terminal for All agents, and that
+// Tab and Shift+Tab reach only what is in view: the panel and the top bar.
+// The terminal itself takes Tab as input, so the forward walk ends there.
+async function checkExpandedTerminalKeyboard(tab, escape) {
+  const screen = await evaluate(tab, `(() => {
+    const rect = document.querySelector("#highbay-agents .workspace-terminal .xterm-screen")?.getBoundingClientRect();
+    return { bottom: rect === undefined ? null : Math.round(rect.bottom), height: innerHeight };
+  })()`);
+  if (screen.bottom === null || screen.bottom > screen.height) {
+    throw new Error(`The expanded terminal's last rows were outside the window: ${JSON.stringify(screen)}`);
+  }
+  const terminalInput = `document.querySelector('#highbay-agents .workspace-terminal .xterm-helper-textarea')`;
+  await evaluate(tab, `(${terminalInput}).focus(), true`);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...escape }, tab.sessionId);
+  if ((await until(tab, "document.activeElement?.id === 'highbay-terminal-back'")).timed_out) {
+    throw new Error("Ctrl+Shift+Escape did not leave the expanded terminal for All agents");
+  }
+  const place = `(() => {
+    const element = document.activeElement;
+    if (element === null || element === document.body) return "outside the page";
+    if (element.matches(".xterm-helper-textarea")) return "terminal";
+    const shown = element.closest("#highbay-agents, #highbay-workspace-view > .workspace-bar, #highbay-skip-link") !== null &&
+      getComputedStyle(element).visibility === "visible";
+    return shown ? "in view" : "behind: " + (element.id || element.getAttribute("aria-label") || element.textContent.trim().slice(0, 40));
+  })()`;
+  const behind = [];
+  for (const modifiers of [0, 8]) {
+    await evaluate(tab, `document.getElementById("highbay-terminal-back").focus(), true`);
+    for (let step = 0; step < 30; step++) {
+      const tabKey = { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers };
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...tabKey }, tab.sessionId);
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...tabKey }, tab.sessionId);
+      const reached = await evaluate(tab, place);
+      if (reached.startsWith("behind")) behind.push(reached);
+      if (reached === "terminal") break;
+    }
+  }
+  if (behind.length > 0) {
+    throw new Error(`Keyboard focus moved behind the expanded terminal: ${JSON.stringify(behind)}`);
+  }
+  // A surface that floats above the terminal stays shown: Ctrl+J from All
+  // agents opens the quick message in view with its editor focused, and the
+  // same shortcut closes it.
+  await evaluate(tab, `document.getElementById("highbay-terminal-back").focus(), true`);
+  const quickMessage = async () => {
+    const key = { key: "j", code: "KeyJ", windowsVirtualKeyCode: 74, modifiers: 2 };
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...key }, tab.sessionId);
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...key }, tab.sessionId);
+  };
+  await quickMessage();
+  const shown = `(() => {
+    const popover = document.querySelector(".quick-message-popover");
+    const input = popover?.querySelector("textarea");
+    if (input === null || input === undefined || document.activeElement !== input) return false;
+    const bounds = input.getBoundingClientRect();
+    return getComputedStyle(popover).visibility === "visible" &&
+      input.contains(document.elementFromPoint((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2));
+  })()`;
+  if ((await until(tab, shown)).timed_out) {
+    throw new Error("The quick message opened hidden behind the expanded terminal");
+  }
+  await quickMessage();
+  if ((await until(tab, `document.querySelector(".quick-message-popover") === null`)).timed_out) {
+    throw new Error("Ctrl+J did not close the quick message it opened over the expanded terminal");
   }
 }
 
@@ -3324,7 +3804,7 @@ async function checkWrappedFailureName(tab) {
   await setViewport(tab, 320, 844, true);
   const result = await evaluate(tab, `(() => {
     const list = document.querySelector('.baseline-test-failure-list');
-    const buttons = [...list.querySelectorAll('ul li button')];
+    const buttons = [...list.querySelectorAll('ul li button')].filter(row => row.offsetWidth > 0);
     const name = 'TestReport1/when_the_order_has_several_shipments_in_different_warehouses/and_the_worker_updates_the_requested_shipping_address';
     const button = buttons.find(row => row.querySelector('code')?.textContent === name);
     const code = button?.querySelector('code');
@@ -3353,14 +3833,66 @@ async function checkWrappedFailureName(tab) {
     return {
       wrapsAtUnderscore,
       exactSelection,
+      distinctRoot: code.querySelector('strong')?.textContent === 'TestReport1',
       transparent: getComputedStyle(code).backgroundColor === 'rgba(0, 0, 0, 0)',
       controlsFit: buttons.every(row => !row.disabled && row.getBoundingClientRect().height >= 44) &&
         list.scrollWidth <= list.clientWidth,
     };
   })()`);
-  if (!result.wrapsAtUnderscore || !result.exactSelection || !result.transparent || !result.controlsFit) {
+  if (!result.wrapsAtUnderscore || !result.exactSelection || !result.distinctRoot || !result.transparent || !result.controlsFit) {
     throw new Error("The long failure name did not wrap cleanly as an exact, usable link: " + JSON.stringify(result));
   }
+}
+
+// checkFirstBaselineReadingPlace keeps the current draft and the next action
+// in reading order when another saved request appears on Work.
+async function checkFirstBaselineReadingPlace(tab, input, startButton, baselineButton, words) {
+  const field = "document.querySelector('textarea[name=brief]')";
+  const designing = "document.querySelector('section[aria-label=Designing]')";
+  await evaluate(tab, `(${field}).focus(), true`);
+  await tab.dt.send("Input.insertText", { text: words }, tab.sessionId);
+  const readingPlace = `({
+    page: scrollY,
+    stage: document.getElementById('highbay-workspace-view').scrollTop,
+    editor: (${field}).getBoundingClientRect().top,
+    caret: (${field}).selectionStart,
+    focused: document.activeElement === (${field}),
+    words: (${field}).value,
+  })`;
+  const before = await evaluate(tab, readingPlace);
+  if (!before.focused || before.words !== words) throw new Error("Could not establish the request draft");
+  const added = await fetch(input.origin + "/changes/briefs", {
+    method: "POST",
+    headers: { Authorization: tab.session, Origin: input.origin, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" },
+    body: JSON.stringify({
+      submission_key: "bfa08ea4-0134-412a-a293-000000000016",
+      brief: "A different saved request arrived.",
+      attachments: [],
+    }),
+    signal: AbortSignal.timeout(STEP_TIMEOUT_MS),
+  });
+  if (!added.ok || (await until(tab, `(${designing})?.textContent.includes('A different saved request arrived.')`)).timed_out) {
+    throw new Error("The new saved request did not appear in Designing");
+  }
+  const after = await evaluate(tab, readingPlace);
+  if (JSON.stringify(before) !== JSON.stringify(after)) {
+    throw new Error("New work moved focus, changed the draft, or shifted its reading position: " + JSON.stringify(after));
+  }
+  let visitedStart = false;
+  for (let step = 0; step < 16; step++) {
+    await tab.dt.send("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+    }, tab.sessionId);
+    const focus = await evaluate(tab, `({
+      start: document.activeElement === (${startButton}),
+      test: document.activeElement === (${baselineButton}),
+      designing: (${designing}).contains(document.activeElement),
+    })`);
+    if (focus.designing) break;
+    if (focus.start) visitedStart = true;
+    if (focus.test && visitedStart) return;
+  }
+  throw new Error("Tab from the request must reach Start, then Test this commit, before Designing");
 }
 
 // runRepositoryAdoptionScenario drives Discover on an existing Go repository
@@ -3413,33 +3945,39 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   }
   const serviceSelected = true;
   const startButton = "document.querySelector('[data-brief-form] button[type=submit]')";
-  const baselineButton = "Array.from(document.querySelectorAll('.adoption-actions button')).find(button => button.textContent.trim() === 'Check baseline tests')";
-  const startAccessCopy = "Starting can run repository tests with your file and network access.";
-  const baselineAccessCopy = "Repository tests run with your file and network access.";
+  const baselineButton = "Array.from(document.querySelectorAll('.adoption-actions button')).find(button => button.textContent.trim() === 'Test this commit')";
+  const baselinePurpose = "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
+  const firstCommit = await evaluate(tab, `document.querySelector('.adoption-meta span code')?.textContent`);
   const savedRequests = await evaluate(tab, `document.querySelectorAll('section[aria-label="Designing"] .workspace-rows > li').length`);
   if (savedRequests < 16) throw new Error("Discover did not show the previously saved requests");
   await captureBriefScreens(tab, input.capture_directory, "adoption-discover");
   await setViewport(tab, 390, 844, true);
+  const unsentWords = "Show orders that need a delivery update.";
+  await checkFirstBaselineReadingPlace(tab, input, startButton, baselineButton, unsentWords);
   for (const theme of ["light", "dark"]) {
     await tab.dt.send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-color-scheme", value: theme }],
     }, tab.sessionId);
     for (const [name, button, copy] of [
-      ["check", baselineButton, baselineAccessCopy], ["start", startButton, startAccessCopy],
+      ["check", baselineButton, "Commit " + firstCommit], ["start", startButton, baselinePurpose],
     ]) {
       await evaluate(tab, `(${button})?.scrollIntoView({ block: 'center', behavior: 'instant' })`);
-      const accessNotice = await until(tab, `(() => {
+      const checkGuidance = await until(tab, `(() => {
         const button = ${button};
         const notice = document.getElementById(button?.getAttribute('aria-describedby') ?? '');
         const visible = (item) => {
           const bounds = item?.getBoundingClientRect();
           return bounds?.height > 0 && bounds.top >= 0 && bounds.bottom <= innerHeight;
         };
-        return notice?.textContent.trim() === ${JSON.stringify(copy)} && visible(notice) && visible(button);
+        const guidance = Array.from(document.querySelectorAll('.brief-submit-note, .adoption-baseline-copy'))
+          .filter(item => item.textContent.trim() === ${JSON.stringify(baselinePurpose)});
+        const nextToCommit = ${name === "check"} ? button?.closest('.adoption-head')?.contains(notice) : true;
+        return nextToCommit && guidance.length === 1 && notice?.textContent.trim() === ${JSON.stringify(copy)} &&
+          (!notice || visible(notice)) && visible(button);
       })()`);
-      if (accessNotice.timed_out) throw new Error(`The ${name} access notice was outside the phone viewport`);
+      if (checkGuidance.timed_out) throw new Error(`The ${name} action or its test guidance did not fit on the phone`);
       if (input.capture_directory) {
-        await captureScreenshot(tab, path.join(input.capture_directory, `adoption-access-${name}-phone-${theme}.png`));
+        await captureScreenshot(tab, path.join(input.capture_directory, `adoption-action-${name}-phone-${theme}.png`));
       }
     }
   }
@@ -3447,8 +3985,9 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
 
   // Trigger standalone baseline check and observe failure + captured check output sheet.
+  const beforeStandalone = tab.requests.length;
   await evaluate(tab,
-    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Check baseline tests')?.click(), true`);
+    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Test this commit')?.click(), true`);
   try {
     const running = await until(tab,
       `document.querySelector('.adoption-baseline')?.textContent.includes('Checking for existing test failures so you can spot new ones after a change.')`);
@@ -3458,10 +3997,12 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     const composer = await evaluate(tab, `({
       words: document.querySelector('textarea[name=brief]')?.value,
       note: document.querySelector('[data-brief-form] .brief-submit-note')?.textContent ?? '',
+      canStart: (${startButton})?.disabled === false,
     })`);
-    if (composer.words !== "" || composer.note.includes("will start designing") ||
-      composer.note.includes(startAccessCopy)) {
-      throw new Error("A standalone baseline check must leave the request empty and avoid promising design: " + JSON.stringify(composer));
+    const submitted = tab.requests.slice(beforeStandalone).some(({ method, url }) =>
+      method === "POST" && (url.endsWith("/workspace/adoption/briefs") || url.endsWith("/workspace/briefs")));
+    if (composer.words !== unsentWords || submitted || composer.note.includes(baselinePurpose) || !composer.canStart) {
+      throw new Error("The standalone test must keep the draft unsent and Start designing available: " + JSON.stringify(composer));
     }
     await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-running");
     await setViewport(tab, 1440, 900);
@@ -3482,6 +4023,17 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   try {
     await setViewport(arrival, 1440, 900);
     await navigate(arrival, input.origin + "/views");
+    const verdictBesideDraft = await until(arrival, `(() => {
+      const composer = document.querySelector('.project-composer-card');
+      const result = document.querySelector('.adoption-baseline-head');
+      const designing = document.querySelector('section[aria-label=Designing]');
+      return result?.textContent.includes('Tests failed') && composer !== null && designing !== null &&
+        Boolean(composer.compareDocumentPosition(result) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        Boolean(result.compareDocumentPosition(designing) & Node.DOCUMENT_POSITION_FOLLOWING);
+    })()`);
+    if (verdictBesideDraft.timed_out) throw new Error("Reopened Work did not keep the failed result beside the draft");
+    await evaluate(arrival, `document.querySelector('.adoption-baseline-head')
+      .scrollIntoView({ block: 'center', behavior: 'instant' }), true`);
     const verdictVisible = await until(arrival, `(() => {
       const verdict = document.querySelector('.adoption-baseline-head');
       const action = Array.from(document.querySelectorAll('.adoption-actions button'))
@@ -3490,7 +4042,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       const header = document.querySelector('.workspace-topbar')?.getBoundingClientRect().bottom ?? 56;
       return verdict.getBoundingClientRect().top >= header && action.getBoundingClientRect().bottom <= innerHeight;
     })()`);
-    if (verdictVisible.timed_out) throw new Error("The reopened Discover page did not show the verdict and next action on arrival");
+    if (verdictVisible.timed_out) throw new Error("Reopened Work did not show the failed result and its next action together");
     await captureBriefScreens(arrival, input.capture_directory, "adoption-baseline-verdict");
   } finally {
     await closeTab(dt, tab, arrival);
@@ -3520,7 +4072,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   if (!await evaluate(tab, `(() => {
     const groups = document.querySelectorAll('.baseline-test-failure-list > li');
     return groups.length === 3 && groups[0].querySelector('h4')?.textContent === 'example.com/orders/cmd/worker' &&
-      groups[0].querySelectorAll('ul li').length === 12 &&
+      groups[0].querySelectorAll('.baseline-failure-row').length === 12 &&
       Boolean(groups[0].querySelector('[aria-label="View source for TestOrdersBaseline/missing_order in example.com/orders/cmd/worker"]')) &&
       !groups[0].querySelector('[aria-label="Read output for TestOrdersBaseline/missing_order in example.com/orders/cmd/worker"]') &&
       !document.querySelector('[data-baseline-output] pre');
@@ -3529,7 +4081,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   }
   await evaluate(tab, `Array.from(document.querySelectorAll('[data-baseline-output] button'))
     .find((button) => button.textContent.trim() === 'Load more failed tests').click(), true`);
-  if ((await until(tab, `document.querySelectorAll('.baseline-test-failure-list ul li').length === 34`)).timed_out) {
+  if ((await until(tab, `document.querySelectorAll('.baseline-failure-row').length === 34`)).timed_out) {
     throw new Error("The second page did not add to the existing package groups");
   }
   await evaluate(tab, `${failureLink}.click(), true`);
@@ -3588,7 +4140,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await setViewport(tab, 1440, 900);
   await evaluate(tab, `Array.from(document.querySelectorAll('[data-baseline-output] button'))
     .find(button => button.textContent.trim() === 'Load more failed tests').click(), true`);
-  if ((await until(tab, `document.querySelectorAll('.baseline-test-failure-list ul li').length === 34`)).timed_out) {
+  if ((await until(tab, `document.querySelectorAll('.baseline-failure-row').length === 34`)).timed_out) {
     throw new Error("The reopened list did not retain the ability to load the rest of the failed tests");
   }
   const deepFailure = `Array.from(document.querySelectorAll('.baseline-test-failure-list button[aria-label^="Read output for"]')).at(-1)`;
@@ -3686,6 +4238,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     `Boolean(location.search.startsWith('?change=') &&
       document.querySelector('main h1')?.textContent === 'Existing tests failed' &&
       document.querySelector('.brief-scope')?.textContent.includes('cmd/worker') &&
+      document.querySelector('.adoption-baseline')?.textContent.includes('Your request is saved.') &&
       !document.querySelector('.adoption-card')?.textContent.includes('No serving entrypoint detected'))`);
   if (savedWithScope.timed_out) {
     throw new Error("Save request did not open the scoped brief on the failing commit: url=" +
@@ -3701,9 +4254,17 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await checkBaselineAfterDeviceChange(tab, input, savedAddress);
   await checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedCommit);
 
-  // A later commit can become a known failure while this same request stays saved.
-  const advanced = await fetch(input.origin + "/__test/commit-unfixed", { method: "POST" });
-  if (!advanced.ok) throw new Error("could not advance to another failing commit: " + advanced.status);
+  // A commit made while the tab is hidden appears when the saved request is visible again.
+  const laterTab = await openTab(dt);
+  try {
+    if ((await until(tab, "document.visibilityState === 'hidden'")).timed_out) {
+      throw new Error("The saved request tab did not become hidden");
+    }
+    const advanced = await fetch(input.origin + "/__test/commit-unfixed", { method: "POST" });
+    if (!advanced.ok) throw new Error("could not advance to another failing commit: " + advanced.status);
+  } finally {
+    await closeTab(dt, tab, laterTab);
+  }
   const newerCommit = await evaluate(tab,
     `fetch('/workspace/overview', { headers: { Authorization: ${JSON.stringify(tab.session)} } })
       .then(async (response) => {
@@ -3720,12 +4281,15 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   const failedAgain = `document.querySelector('main h1')?.textContent === 'Existing tests failed' &&
     Boolean(document.querySelector('.adoption-baseline button[data-variant="primary"]'))`;
   if ((await until(tab, failedAgain)).timed_out) throw new Error("The newer commit did not report its failed baseline");
-  await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
-    .find((button) => button.textContent.trim() === 'Check for repository changes')?.click(), true`);
-  // The local go.work and its symlinks from the earlier blocker check are still untracked.
-  if ((await until(tab, `document.querySelector('.adoption-baseline [role="status"]')
-    ?.textContent === 'To check a local fix, commit it first.'`)).timed_out) {
-    throw new Error("Rechecking with uncommitted files did not say to commit a local fix");
+  const recoveryCopy = await evaluate(tab, `(() => {
+    const card = document.querySelector('.adoption-card');
+    return card?.innerText.includes('Checked commit ' + ${JSON.stringify(newerCommit.slice(0, 7))}) &&
+      card.innerText.includes('Commit your fix to test it here.') &&
+      !card.innerText.includes('Check for repository changes') &&
+      !card.innerText.includes('before starting a Build');
+  })()`);
+  if (!recoveryCopy) {
+    throw new Error("Failed tests did not name the checked commit and the next step for a local fix");
   }
   const changeID = new URL(savedAddress).searchParams.get("change");
   const startPath = "/workspace/adoption/briefs/" + encodeURIComponent(changeID) + "/start";
@@ -3755,11 +4319,26 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await captureBriefScreens(tab, input.capture_directory, "adoption-brief-newer-failed");
   await setViewport(tab, 1440, 900);
 
-  // Commit a fix in the repo; wait_for_changes refreshes the open brief with action: "start".
-  const fixResp = await fetch(input.origin + "/__test/commit-fix", { method: "POST" });
-  if (!fixResp.ok) throw new Error("failed to commit fix: " + fixResp.status);
+  // Drop the workspace read that follows the commit. Reconnect must show the new commit.
+  const reconnecting = `document.querySelector('.recovery-banner')?.textContent.includes('Reconnecting to the Highbay server')`;
+  await evaluate(tab, `(() => {
+    const read = window.fetch;
+    window.__restoreAdoptionConnection = () => { window.fetch = read; };
+    window.fetch = (route, options) => new URL(route, location.origin).pathname === '/workspace/overview'
+      ? Promise.reject(new TypeError('The workspace connection dropped'))
+      : read(route, options);
+    return true;
+  })()`);
+  try {
+    const fixResp = await fetch(input.origin + "/__test/commit-fix", { method: "POST" });
+    if (!fixResp.ok) throw new Error("failed to commit fix: " + fixResp.status);
+    if ((await until(tab, reconnecting)).timed_out) throw new Error("Discover did not show the dropped workspace connection");
+  } finally {
+    await evaluate(tab, "window.__restoreAdoptionConnection(); delete window.__restoreAdoptionConnection; true");
+  }
   const staleCommitOffered = await until(tab,
-    `Boolean(document.querySelector('main h1')?.textContent === 'Repository moved to a newer commit' &&
+    `Boolean(!(${reconnecting}) && location.href === ${JSON.stringify(savedAddress)} &&
+      document.querySelector('main h1')?.textContent === 'Repository moved to a newer commit' &&
       Array.from(document.querySelectorAll('.brief-delivery button')).some((b) => b.textContent.trim() === 'Start designing'))`);
   if (staleCommitOffered.timed_out) {
     throw new Error("Commit fix did not offer Start designing on new commit: " +
@@ -3781,11 +4360,11 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
   const manualSendShown = await evaluate(tab,
-    `Array.from(document.querySelectorAll('main button')).some((b) => b.textContent.trim() === 'Send to Architect')`);
+    `Array.from(document.querySelectorAll('main button')).some(button =>
+      ['Send to Architect', 'Retry request delivery', 'Retry test result notice'].includes(button.textContent.trim()))`);
   const autoSentNoManual = !autoSent.timed_out && !manualSendShown;
-  if (await evaluate(tab, `[ ${JSON.stringify(startAccessCopy)}, ${JSON.stringify(baselineAccessCopy)} ]
-    .some(copy => document.querySelector('main')?.textContent.includes(copy))`)) {
-    throw new Error("The saved request still showed the test access notice after its baseline passed");
+  if (await evaluate(tab, `document.querySelector('main')?.textContent.includes(${JSON.stringify(baselinePurpose)})`)) {
+    throw new Error("The saved request still explained the test check after it passed");
   }
 
   // Architect opens the brief; UI transitions cleanly to reading.
@@ -3813,7 +4392,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     responsive.push(measured);
   }
   const violations = await evaluate(tab, `window.__highbayViolations.slice()`);
-  await checkBaselineWithoutNamedTests(tab, input);
+  await checkBaselineEvidenceAvailability(tab, input);
+  await checkStandaloneBaselineRecovery(tab, input);
   facts.adoption = {
     class_shown: !classShown.timed_out,
     service_selected: serviceSelected,
@@ -3829,16 +4409,110 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
-// Reopen checks that could not name an individual failed test. The owner can
-// distinguish a failed test command from setup and still reach the exact error.
-async function checkBaselineWithoutNamedTests(tab, input) {
+// A standalone test can fail and pass on a fixed commit without moving the
+// next action below the saved requests or submitting the current draft.
+async function checkStandaloneBaselineRecovery(tab, input) {
+  const advance = await fetch(input.origin + "/__test/commit-unfixed", { method: "POST" });
+  if (!advance.ok) throw new Error("Could not prepare a failing commit for the Work recovery");
+  await setViewport(tab, 390, 844, true);
+  await navigate(tab, input.origin + "/views");
+  const testCommit = `Array.from(document.querySelectorAll('.adoption-card button'))
+    .find(button => button.textContent.trim().startsWith('Check commit '))`;
+  const stateShown = (state) => `document.querySelector('.adoption-baseline-head')?.textContent.includes(${JSON.stringify(state)})`;
+  const nextToRequest = `(() => {
+    const composer = document.querySelector('.project-composer-card');
+    const check = document.querySelector('.adoption-card');
+    const rows = document.querySelector('section[aria-label=Designing]');
+    return composer !== null && check !== null && rows !== null &&
+      rows.querySelectorAll('.workspace-rows > li').length >= 16 &&
+      Boolean(composer.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+      Boolean(check.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING);
+  })()`;
+  const start = `(${testCommit}) ?? Array.from(document.querySelectorAll('.adoption-card button'))
+    .find(button => button.textContent.trim() === 'Test this commit')`;
+  if ((await until(tab, `Boolean(${start}) && ${nextToRequest}`)).timed_out) {
+    throw new Error("Work did not offer a check on the failing commit");
+  }
+  const field = "document.querySelector('textarea[name=brief]')";
+  const draft = "Keep tracking details in the next request.";
+  await evaluate(tab, `(${field}).focus(), (${field}).select(), true`);
+  await tab.dt.send("Input.insertText", { text: draft }, tab.sessionId);
+  const editorTop = `(() => {
+    let top = 0;
+    for (let element = ${field}; element !== null; element = element.offsetParent) top += element.offsetTop;
+    return top;
+  })()`;
+  const startTop = await evaluate(tab, editorTop);
+  const sameDraft = `(${field}).value === ${JSON.stringify(draft)} && ${editorTop} === ${startTop}`;
+  const context = async () => ({
+    ...await evaluate(tab, `({
+      editorTop: ${editorTop},
+      sameDraft: (${field}).value === ${JSON.stringify(draft)},
+      nextToRequest: ${nextToRequest},
+      action: (${testCommit})?.textContent.trim(),
+      result: document.querySelector('.adoption-baseline-head')?.textContent,
+    })`),
+    initialEditorTop: startTop,
+  });
+  const requestOffset = tab.requests.length;
+  await activateLogControl(tab, start);
+  if ((await until(tab, `${stateShown("Tests failed")} && ${nextToRequest} && ${sameDraft}`)).timed_out) {
+    throw new Error("The standalone failure did not stay between the unchanged Work draft and Designing: " +
+      JSON.stringify(await context()));
+  }
+
+  await evaluate(tab, `(() => {
+    const editor = ${field};
+    editor.scrollIntoView({ block: 'center', behavior: 'instant' });
+    editor.focus({ preventScroll: true });
+    editor.setSelectionRange(editor.value.length, editor.value.length);
+    return true;
+  })()`);
+  const editorOnScreen = `Math.round((${field}).getBoundingClientRect().top)`;
+  const beforeFix = await evaluate(tab, editorOnScreen);
+  const fix = await fetch(input.origin + "/__test/commit-fix?standalone=true", { method: "POST" });
+  if (!fix.ok) throw new Error("Could not commit the standalone test fix");
+  if ((await until(tab, `Boolean(${testCommit}) && ${nextToRequest} && ${sameDraft} &&
+    ${editorOnScreen} === ${beforeFix} && document.activeElement === (${field}) &&
+    (${field}).selectionStart === (${field}).value.length`)).timed_out) {
+    throw new Error("The check for the fixed commit did not stay between the Work draft and Designing: " +
+      JSON.stringify(await context()));
+  }
+  await activateLogControl(tab, testCommit);
+  if ((await until(tab, `${stateShown("Passed")} && ${nextToRequest} && ${sameDraft}`)).timed_out) {
+    throw new Error("The standalone passing result did not stay between the Work draft and Designing: " +
+      JSON.stringify(await context()));
+  }
+  const { repository, baseline } = (await readBrowserWorkspace(tab, input)).adoption;
+  const posted = tab.requests.slice(requestOffset).some(({ method, url }) =>
+    method === "POST" && (url.endsWith("/workspace/adoption/briefs") ||
+      url.endsWith("/workspace/briefs") || url.endsWith("/changes/briefs")));
+  if (baseline.commit !== repository.commit || baseline.state !== "passed" ||
+      posted || await evaluate(tab, `(${field}).value`) !== draft) {
+    throw new Error("The standalone pass did not preserve the unsent Work draft and exact checked commit");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "adoption-work-standalone-passed");
+}
+
+// Reopen checks with missing or partial evidence. The owner can read what
+// was saved and see whether a complete test verdict was recorded.
+async function checkBaselineEvidenceAvailability(tab, input) {
   const button = (label) => `Array.from(document.querySelectorAll('main button'))
     .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
+  const paneButton = (label) => `Array.from(document.querySelectorAll('[data-baseline-output] button'))
+    .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
+  const visibleOutput = (text) => `Array.from(document.querySelectorAll('[data-baseline-output] pre:not([hidden])'))
+    .some(pre => pre.textContent.includes(${JSON.stringify(text)}))`;
   for (const test of [
-    { mode: "unnamed", state: "tests_failed", next: "Rerun baseline tests", open: "View test results", detail: "panic: startup failed before tests" },
-    { mode: "partial", state: "tests_failed", next: "Rerun baseline tests", open: "View test results", detail: "panic: startup failed before tests" },
-    { mode: "setup", state: "setup_failed", next: "Retry baseline check", open: "View check details", detail: "Go toolchain unavailable." },
-    { mode: "damaged", state: "setup_failed", next: "Retry baseline check", open: "View check details", detail: "Go toolchain unavailable." },
+    { mode: "unnamed", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
+    { mode: "partial", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
+    { mode: "single", state: "tests_failed", next: "Rerun tests", open: "View test results" },
+    { mode: "incomplete", state: "setup_failed", next: "Retry check", open: "View check details",
+      diagnostic: "Go test ended before reporting a verdict.", log: "available", detail: "starting failure" },
+    { mode: "setup", state: "setup_failed", next: "Retry check", open: "View check details",
+      diagnostic: "Go toolchain unavailable.", remainder: "Install a Go toolchain and try again.", log: "absent" },
+    { mode: "damaged", state: "setup_failed", next: "Retry check", open: "View check details",
+      diagnostic: "The preparation command stopped.", remainder: "End of the original diagnostic.", log: "unreadable" },
   ]) {
     const commit = await fetch(input.origin + "/__test/commit-unfixed?result=" + test.mode, { method: "POST" });
     if (!commit.ok) throw new Error("Could not prepare the " + test.mode + " check");
@@ -3850,14 +4524,22 @@ async function checkBaselineWithoutNamedTests(tab, input) {
     if ((await until(tab, `Boolean(${button(test.next)}) && Boolean(${button(test.open)})`)).timed_out) {
       throw new Error("The " + test.mode + " result did not show what to do next");
     }
-    const settled = (await readBrowserWorkspace(tab, input)).adoption.baseline;
-    if (settled.state !== test.state) throw new Error("The browser reached the wrong check result: " + settled.state);
+    const settled = (await readBrowserWorkspace(tab, input)).adoption;
+    if (settled.baseline.state !== test.state) throw new Error("The browser reached the wrong check result: " + settled.baseline.state);
     await reload(tab);
     if ((await until(tab, `Boolean(${button(test.next)}) && Boolean(${button(test.open)})`)).timed_out) {
       throw new Error("The saved " + test.mode + " result was not actionable after reload");
     }
-    if (await evaluate(tab, `document.querySelector('.adoption-baseline')?.textContent.includes(${JSON.stringify(test.detail)})`)) {
-      throw new Error("The " + test.mode + " verdict showed raw output on the main view");
+    if (test.diagnostic !== undefined) {
+      const ready = "document.querySelector('.adoption-baseline')";
+      if (!await evaluate(tab, `(${ready})?.querySelector('.check-diagnostic-excerpt')?.textContent === ${JSON.stringify(test.diagnostic)} &&
+        !(${ready})?.textContent.includes(${JSON.stringify(test.remainder ?? "read_check_output")})`)) {
+        throw new Error("The " + test.mode + " result did not show just the first diagnostic line on Work");
+      }
+    }
+    if (test.mode === "single") {
+      await checkRetryingFirstFailurePage(tab, button(test.open));
+      continue;
     }
     await evaluate(tab, `(${button(test.open)}).click(), true`);
     if (test.mode === "partial") {
@@ -3866,23 +4548,287 @@ async function checkBaselineWithoutNamedTests(tab, input) {
         throw new Error("The partial check did not describe the scope of its evidence");
       }
       await captureBriefScreens(tab, input.capture_directory, "adoption-partial-result");
+      await checkBaselineFailureOutline(tab, input);
       await showBaselineLog(tab);
     }
-    if ((await until(tab, `Boolean(Array.from(document.querySelectorAll('[data-baseline-output] pre')).some(
-      pre => pre.textContent.includes(${JSON.stringify(test.detail)})))`)).timed_out) {
-      throw new Error("The original " + test.mode + " diagnostic could not be opened");
-    }
-    if (test.state === "setup_failed") {
-      const readFailed = "document.querySelector('[data-baseline-output] [role=alert]') !== null";
-      const noLog = "document.querySelector('[data-baseline-output]')?.textContent.includes('The saved check log is unavailable.')";
-      if ((await until(tab, `(${readFailed}) || (${noLog})`)).timed_out ||
-          !await evaluate(tab, test.mode === "setup" ? `(${noLog}) && !(${readFailed})` : `(${readFailed}) && !(${noLog})`)) {
-        throw new Error("Setup details did not distinguish an absent log from a read error: " + test.mode);
+    if (test.mode === "incomplete") {
+      const source = `document.querySelector('[data-baseline-output] button[aria-label="View source for TestOrdersBaseline/missing_order in example.com/orders/cmd/worker"]')`;
+      if (settled.next_action !== "run_baseline" || await evaluate(tab, `Boolean(${button("Have Highbay fix tests")})`) ||
+          (await until(tab, `Boolean(${source}) &&
+            document.querySelector('[data-baseline-output]')?.textContent.includes('The failed-test list is incomplete.')`)).timed_out) {
+        throw new Error("An incomplete check did not offer its recorded subtest without offering repair");
       }
+      await captureBriefScreens(tab, input.capture_directory, "adoption-incomplete-result");
+      await evaluate(tab, `(${source}).click(), true`);
+      if ((await until(tab, `document.querySelector('[data-baseline-output] .baseline-source-file')?.textContent.includes('main_test.go')`)).timed_out) {
+        throw new Error("The source of the recorded subtest could not be opened");
+      }
+      await captureBriefScreens(tab, input.capture_directory, "adoption-incomplete-source");
+      const back = `document.querySelector('[data-baseline-output] button[aria-label="Back to check details"]')`;
+      await evaluate(tab, `(${back}).click(), true`);
+      if ((await until(tab, `document.activeElement === (${source})`)).timed_out) {
+        throw new Error("Returning from subtest source did not restore its opener");
+      }
+    }
+    if (test.diagnostic !== undefined) {
+      const summary = "document.querySelector('.check-output-diagnostic .check-diagnostic-excerpt')?.textContent";
+      if ((await until(tab, `(${summary}) === ${JSON.stringify(test.diagnostic)}`)).timed_out) {
+        throw new Error("The " + test.mode + " details hid the recovery information");
+      }
+      if (await evaluate(tab, `document.querySelector('[data-baseline-output] .baseline-test-failures')?.textContent.includes(
+          'A list of failed tests is unavailable.')`)) {
+        throw new Error("The " + test.mode + " details showed an unavailable failed-test list");
+      }
+      const stillLoading = "document.querySelector('[data-baseline-output] .baseline-test-failures [role=status]') !== null";
+      const viewLog = paneButton("View saved log");
+      const logFailed = "document.querySelector('.check-output-diagnostic [role=alert]')?.textContent.includes('couldn’t read the saved check log')";
+      if ((await until(tab, `!(${stillLoading}) && Boolean(${viewLog}) === ${test.log === "available"} &&
+        Boolean(${logFailed}) === ${test.log === "unreadable"}`)).timed_out) {
+        throw new Error("The " + test.mode + " details showed the wrong saved log action");
+      }
+      await captureBriefScreens(tab, input.capture_directory, "adoption-" + test.mode + "-details");
+      if (test.remainder !== undefined) {
+        if (await evaluate(tab, `(${summary})?.includes(${JSON.stringify(test.remainder)}) || ${visibleOutput(test.remainder)}`)) {
+          throw new Error("The full diagnostic appeared before opening it");
+        }
+        await evaluate(tab, `(${paneButton("Show original diagnostic")}).click(), true`);
+        if ((await until(tab, visibleOutput(test.remainder))).timed_out) {
+          throw new Error("The original " + test.mode + " diagnostic could not be opened");
+        }
+        await captureBriefScreens(tab, input.capture_directory, "adoption-" + test.mode + "-diagnostic");
+      }
+      if (test.log === "available") await evaluate(tab, `(${viewLog}).click(), true`);
+    }
+    if (test.detail !== undefined && (await until(tab, visibleOutput(test.detail))).timed_out) {
+      throw new Error("The original " + test.mode + " output could not be opened");
     }
     await captureBriefScreens(tab, input.capture_directory, "adoption-" + test.mode + "-output");
     await setViewport(tab, 1440, 900);
   }
+}
+
+// A failed first read has no list yet. A keyboard retry keeps its own focus
+// while reading, then offers the first result when no more pages are needed.
+async function checkRetryingFirstFailurePage(tab, opener) {
+  await evaluate(tab, `(() => {
+    const fetchPage = window.fetch;
+    let failed = false;
+    window.fetch = async (route, options) => {
+      if (new URL(route, location.origin).pathname.endsWith('/failures')) {
+        if (!failed) {
+          failed = true;
+          return new Response('{}', {status:502});
+        }
+        await new Promise(resolve => { window.releaseFirstFailurePage = resolve; });
+      }
+      return fetchPage(route, options);
+    };
+    window.restoreFirstFailureFetch = () => { window.fetch = fetchPage; };
+    (${opener}).click();
+    return true;
+  })()`);
+  const retry = `Array.from(document.querySelectorAll('[data-baseline-output] button'))
+    .find(button => button.textContent.trim() === 'Try again')`;
+  try {
+    if ((await until(tab, `Boolean(${retry})`)).timed_out) {
+      throw new Error("A failed first read did not offer a retry");
+    }
+    await evaluate(tab, `(${retry}).focus(), true`);
+    await pressEnter(tab);
+    if ((await until(tab, "typeof window.releaseFirstFailurePage === 'function'")).timed_out ||
+        !await evaluate(tab, "document.activeElement?.textContent.trim() === 'Loading…'")) {
+      throw new Error("The focused retry did not show the pending first-page read");
+    }
+    await evaluate(tab, "window.releaseFirstFailurePage(), true");
+    const first = `document.querySelector('[data-baseline-output] button[aria-label="Read output for TestOrdersBaseline in example.com/orders/cmd/worker"]')`;
+    if ((await until(tab, `Boolean(${first}) && document.activeElement === (${first})`)).timed_out) {
+      throw new Error("The one-page retry did not transfer focus to its first saved result");
+    }
+  } finally {
+    await evaluate(tab, `(() => {
+      window.releaseFirstFailurePage?.();
+      window.restoreFirstFailureFetch();
+      delete window.releaseFirstFailurePage;
+      delete window.restoreFirstFailureFetch;
+      return true;
+    })()`);
+  }
+}
+
+// Check the saved test outline at phone widths, including a failure that
+// gains a sibling while the reader is still focused on its original row.
+async function checkBaselineFailureOutline(tab, input) {
+  const pane = "document.querySelector('[data-baseline-output]')";
+  const body = `(${pane}).querySelector('.dp-body')`;
+  const worker = "example.com/orders/cmd/worker";
+  const root = "TestReconcileDelivery";
+  const control = (label) => `(${pane}).querySelector(${JSON.stringify('button[aria-label="' + label + '"]')})`;
+  const output = (name) => control("Read output for " + name + " in " + worker);
+  const source = (name) => control("View source for " + name + " in " + worker);
+  const group = (name) => `Array.from((${pane}).querySelectorAll('.baseline-failure-group > button'))
+    .find(button => button.querySelector('code').textContent === ${JSON.stringify(name)} &&
+      button.closest('.baseline-test-failure-list > li').querySelector('h4').textContent === ${JSON.stringify(worker)})`;
+  const settle = async (condition, message) => {
+    if ((await until(tab, condition)).timed_out) throw new Error(message);
+  };
+  const unavailableSource = (test) => settle(`(() => {
+    const view = (${pane}).querySelector('.baseline-source');
+    return view?.querySelector('h3')?.textContent === ${JSON.stringify(test)} &&
+      view.querySelector('p')?.textContent === 'The saved check has no source locations to display.' &&
+      view.querySelector('button') === null;
+  })()`, "The empty source view did not preserve the test name or describe the missing source accurately");
+  const back = control("Back to results");
+  await setViewport(tab, 320, 844, true);
+  await settle(`(${group(root)})?.getAttribute('aria-expanded') === 'false' &&
+    (${output("TestOrdersBaseline")})?.offsetWidth > 0 && (${group("TestOrdersBaseline")}) === undefined &&
+    (${group(root)}).textContent.includes('17 subtests loaded')`,
+    "The outline did not offer the first report directly and group the 17 later subtests");
+  await evaluate(tab, `(${group(root)}).focus(), true`);
+  await pressEnter(tab);
+  const attempted = output(root + "/first_attempt/network_timeout");
+  const retried = output(root + "/retry/network_timeout");
+  await settle(`(${group(root)})?.getAttribute('aria-expanded') === 'true' &&
+    (${attempted})?.querySelector('code').textContent === 'first_attempt/network_timeout' &&
+    (${retried})?.querySelector('code').textContent === 'retry/network_timeout'`,
+    "Revealing the outline did not show both full relative paths");
+  await captureBriefScreens(tab, input.capture_directory, "adoption-failure-outline", async () => {
+    await evaluate(tab, `(${group(root)}).scrollIntoView({block:'start',behavior:'instant'}), true`);
+  });
+  for (const width of [320, 390]) {
+    await setViewport(tab, width, 844, true);
+    const fits = await evaluate(tab, `(() => {
+      const list = (${group(root)}).nextElementSibling;
+      const rows = [...list.querySelectorAll('button')];
+      return rows.length === 17 && list.scrollWidth <= list.clientWidth &&
+        rows.every(row => row.offsetHeight >= 44 && row.getBoundingClientRect().right <= innerWidth);
+    })()`);
+    if (!fits) throw new Error("The expanded outline clipped a test name or control at " + width + " px");
+  }
+  await activateLogControl(tab, retried);
+  await settle(`(${pane}).querySelector('h2')?.textContent === '${root}/retry/network_timeout' &&
+    (${pane}).querySelector('pre')?.textContent.startsWith('--- FAIL: ${root}/retry/network_timeout')`,
+    "The selected retry subtest did not open its own saved output");
+  const sourceFromLog = `(${pane}).querySelector('.check-output-context button')`;
+  await activateLogControl(tab, sourceFromLog);
+  await unavailableSource(root + "/retry/network_timeout");
+  await captureBriefScreens(tab, input.capture_directory, "adoption-failure-outline-source-from-log-unavailable");
+  await setViewport(tab, 390, 844, true);
+  await activateLogControl(tab, control("Back to test log"));
+  await settle(`document.activeElement === (${sourceFromLog}) &&
+    (${pane}).querySelector('pre')?.textContent.startsWith('--- FAIL: ${root}/retry/network_timeout')`,
+    "Back from empty source did not restore the saved test output and its source opener");
+  await activateLogControl(tab, back);
+  await settle(`document.activeElement === (${retried}) && (${group(root)}).getAttribute('aria-expanded') === 'true'`,
+    "Back from the subtest output did not restore its row and open group");
+
+  const missingName = root + "/missing_order/when_the_customer_changes_the_delivery_window_and_pickup_address";
+  const missing = source(missingName);
+  await activateLogControl(tab, missing);
+  await unavailableSource(missingName);
+  await setViewport(tab, 320, 844, true);
+  if (!await evaluate(tab, `(() => {
+    const heading = (${pane}).querySelector('.baseline-source h3');
+    return heading.getBoundingClientRect().right <= innerWidth && heading.scrollWidth <= heading.clientWidth;
+  })()`)) throw new Error("The exact test name overflowed the unavailable-source view");
+  await captureBriefScreens(tab, input.capture_directory, "adoption-failure-outline-source-unavailable");
+  await setViewport(tab, 390, 844, true);
+  await activateLogControl(tab, back);
+  await settle(`document.activeElement === (${missing})`, "Back did not restore the source-only row");
+
+  const name = "TestReport2/when_the_order_has_several_shipments_in_different_warehouses/and_the_worker_updates_the_requested_shipping_address";
+  const original = output(name);
+  const newReport = output("TestReport2/after_another_attempt");
+  const load = `Array.from((${pane}).querySelectorAll('button')).find(button => button.textContent.trim() === 'Load more failed tests')`;
+  await evaluate(tab, `(() => {
+    // Hold only the next request so focus is already on the original result
+    // when the browser receives the next page.
+    const fetchPage = window.fetch;
+    window.fetch = async (route, options) => {
+      const url = new URL(route, location.origin);
+      if (url.pathname.endsWith('/failures') && url.searchParams.has('cursor')) {
+        await new Promise(resolve => { window.releaseFailurePage = resolve; });
+      }
+      return fetchPage(route, options);
+    };
+    window.restoreFailureFetch = () => { window.fetch = fetchPage; };
+    (${load}).focus();
+    return true;
+  })()`);
+  try {
+    if (!await evaluate(tab, `document.activeElement === (${load})`)) {
+      throw new Error("The Load more action did not take keyboard focus");
+    }
+    await pressEnter(tab);
+    await settle("typeof window.releaseFailurePage === 'function'", "Enter did not request the continuation");
+    await settle(`document.activeElement?.textContent.trim() === 'Loading…'`,
+      "The pagination control lost keyboard focus while waiting for the page");
+    await evaluate(tab, `(() => {
+      const opener = ${original};
+      opener.scrollIntoView({block:'center',behavior:'instant'});
+      opener.focus({preventScroll:true});
+      window.baselineFailureAnchor = { opener, top: opener.getBoundingClientRect().top };
+      return true;
+    })()`);
+    await evaluate(tab, "window.releaseFailurePage(), true");
+    await settle(`(${newReport})?.offsetWidth > 0 && (${group("TestReport2")})?.getAttribute('aria-expanded') === 'true'`,
+      "The next page did not open the group around its existing row");
+    const anchor = await evaluate(tab, `(() => {
+      const {opener, top} = window.baselineFailureAnchor;
+      return {
+        sameRow: opener === (${original}),
+        focused: opener === document.activeElement,
+        offset: opener.getBoundingClientRect().top - top,
+      };
+    })()`);
+    if (!anchor.sameRow || !anchor.focused || Math.abs(anchor.offset) > 2) {
+      throw new Error("The next page moved the reader off the focused test: " + JSON.stringify(anchor));
+    }
+    const originalScroll = await evaluate(tab, `(${body}).scrollTop`);
+    await pressEnter(tab);
+    await settle(`(${pane}).querySelector('pre')?.textContent.startsWith(${JSON.stringify("--- FAIL: " + name)})`,
+      "The promoted row no longer opened its original saved output");
+    await activateLogControl(tab, back);
+    await settle(`window.baselineFailureAnchor.opener === document.activeElement &&
+      Math.abs((${body}).scrollTop - ${originalScroll}) <= 2`,
+      "Back did not restore the original row and scroll position after loading more");
+    await captureBriefScreens(tab, input.capture_directory, "adoption-failure-outline-return");
+  } finally {
+    await evaluate(tab, `(() => {
+      window.releaseFailurePage?.();
+      window.restoreFailureFetch();
+      delete window.releaseFailurePage;
+      delete window.restoreFailureFetch;
+      delete window.baselineFailureAnchor;
+      return true;
+    })()`);
+  }
+
+  // Leave focus on Load more this time. When the last page removes the
+  // control, the next recorded test is the reader's direct way into the page.
+  const open = `Array.from(document.querySelectorAll('.adoption-actions button'))
+    .find(button => button.textContent.trim() === 'View test results')`;
+  await activateLogControl(tab, control("Close Baseline tests failed"));
+  await activateLogControl(tab, open);
+  await settle(`Boolean(${load})`, "Reopening the saved results did not restore the first page");
+  await evaluate(tab, `(${load}).focus(), true`);
+  await pressEnter(tab);
+  const nextTest = "TestReport3" + name.slice("TestReport2".length);
+  const next = control("Read output for " + nextTest + " in example.com/orders/inventory");
+  const handedOff = await until(tab, `Boolean(${next}) && document.activeElement === (${next}) && !(${load})`);
+  if (handedOff.timed_out) {
+    const focus = await evaluate(tab, `(() => {
+      const active = document.activeElement;
+      return {
+        active: active?.getAttribute('aria-label') ?? (active?.textContent.trim() ?? '').slice(0, 100),
+        expected: (${next})?.getAttribute('aria-label') ?? null,
+        firstNew: (${pane}).querySelector('[data-failure-index="32"] button')?.getAttribute('aria-label') ?? null,
+        continuation: Boolean(${load}),
+      };
+    })()`);
+    throw new Error("Keyboard focus did not reach the first new result: " + JSON.stringify(focus));
+  }
+  await captureBriefScreens(tab, input.capture_directory, "adoption-failure-outline-next");
+  await setViewport(tab, 1440, 900);
 }
 
 // Read the same browser-owned workspace while testing what was saved by a click.
@@ -3904,10 +4850,19 @@ async function checkBaselineAfterDeviceChange(tab, input, savedAddress) {
   await reload(tab);
   const action = (label) => `Array.from(document.querySelectorAll('main button'))
     .find((button) => button.textContent.trim() === ${JSON.stringify(label)})`;
-  const normal = action("Check baseline tests");
-  if ((await until(tab, `Boolean(${normal}) && !(${action("Rerun baseline tests")})`)).timed_out) {
+  const normal = action("Test this commit");
+  if ((await until(tab, `Boolean(${normal}) && !(${action("Rerun tests")})`)).timed_out) {
     throw new Error("Reopening an older device proof did not offer an ordinary baseline check");
   }
+  const consequence = await evaluate(tab, `(() => {
+    const description = document.getElementById((${normal}).getAttribute('aria-describedby'))?.textContent;
+    return description?.includes("Runs your tests locally.") &&
+      description.includes("before sending your saved request to the Architect");
+  })()`);
+  if (!consequence) throw new Error("Testing this saved request did not explain what follows a pass");
+  await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-normal-check-ready");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
   const first = tab.requests.length;
   await evaluate(tab, `(${normal}).click()`);
   const started = ({ method, url }) => method === "POST" && url.endsWith("/workspace/adoption/baseline");
@@ -3917,7 +4872,7 @@ async function checkBaselineAfterDeviceChange(tab, input, savedAddress) {
     throw new Error("The ordinary baseline check did not start");
   }
   const earlier = action("View earlier test results");
-  if ((await until(tab, `Boolean(${earlier}) && Boolean(${action("Rerun baseline tests")}) &&
+  if ((await until(tab, `Boolean(${earlier}) && Boolean(${action("Rerun tests")}) &&
     location.href === ${JSON.stringify(savedAddress)}`)).timed_out) {
     throw new Error("The ordinary check did not keep the earlier failed log on the saved request");
   }
@@ -3951,7 +4906,7 @@ async function checkBaselineAfterDeviceChange(tab, input, savedAddress) {
 async function checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedCommit) {
   const route = "/workspace/adoption/baseline/rerun";
   const rerun = `Array.from(document.querySelectorAll('.adoption-actions button'))
-    .find((button) => button.textContent.trim() === 'Rerun baseline tests')`;
+    .find((button) => button.textContent.trim() === 'Rerun tests')`;
   const earlier = `Array.from(document.querySelectorAll('main button'))
     .find((button) => button.textContent.trim() === 'View earlier test results')`;
   const readAdoption = `fetch('/workspace/overview', {
@@ -3965,6 +4920,12 @@ async function checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedC
     throw new Error("The starting baseline must be a failure on the saved request's commit");
   }
   if ((await until(tab, `Boolean(${rerun})`)).timed_out) throw new Error("The saved request offers no baseline rerun");
+  const rerunDescribesCommit = await evaluate(tab, `(() => {
+    const description = document.getElementById((${rerun}).getAttribute('aria-describedby'));
+    return description?.textContent.includes(${JSON.stringify(savedCommit)}) === true &&
+      description.textContent.includes("locally");
+  })()`);
+  if (!rerunDescribesCommit) throw new Error("The baseline rerun did not identify which commit it checks");
   for (const [width, height] of [[1280, 820], [390, 844]]) {
     await setViewport(tab, width, height, width === 390);
     const fits = await evaluate(tab, `(() => {
@@ -4006,8 +4967,8 @@ async function checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedC
   if ((await until(home, `Boolean(${rerun})`)).timed_out) throw new Error("Project Home offers no baseline rerun");
   await captureBriefScreens(home, input.capture_directory, "adoption-home-rerun-ready");
   await setViewport(home, 1440, 900);
-  const finishURL = input.origin + "/__test/finish-baseline?rerun=";
-  const hold = await fetch(finishURL + "hold", { method: "POST" });
+  const finishURL = input.origin + "/__test/finish-baseline";
+  const hold = await fetch(finishURL + "?rerun=hold", { method: "POST" });
   if (!hold.ok) throw new Error("Could not hold the rerun verdict: " + hold.status);
   const posts = (page) => page.requests.filter((entry) => entry.method === "POST" && entry.url.endsWith(route));
   try {
@@ -4039,7 +5000,7 @@ async function checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedC
     }
     await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-rerun-conflict");
   } finally {
-    const release = await fetch(finishURL + "finish", { method: "POST" });
+    const release = await fetch(finishURL, { method: "POST" });
     if (!release.ok) throw new Error("Could not release the rerun verdict: " + release.status);
     await closeTab(dt, tab, home);
   }
@@ -4173,13 +5134,13 @@ async function runTestRepairScenario(dt, input, facts) {
 
   const ready = await until(tab,
     `Boolean(document.querySelector('.adoption-card h2')?.textContent === 'Existing Go repository' &&
-      Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'Check baseline tests'))`);
+      Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'Test this commit'))`);
   if (ready.timed_out) {
-    throw new Error("Discover did not show Check baseline tests: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
+    throw new Error("Discover did not show Test this commit: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
 
   await evaluate(tab,
-    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Check baseline tests')?.click(), true`);
+    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Test this commit')?.click(), true`);
   const startOffered = await until(tab,
     `Boolean(document.querySelector('.adoption-baseline')?.textContent.includes('Tests failed') &&
       Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'Have Highbay fix tests'))`);
@@ -4743,7 +5704,7 @@ async function runMigrationScenario(dt, input, facts) {
   await setViewport(tab, 1440, 900, false);
 
   await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
-    .find(button => button.textContent.trim() === 'Check baseline tests').click()`);
+    .find(button => button.textContent.trim() === 'Test this commit').click()`);
   const baseline = await until(tab, `document.querySelector('.adoption-baseline')?.textContent.includes('Passed')`);
   if (baseline.timed_out) throw new Error("The migration fixture did not save a passing baseline: " +
     await evaluate(tab, "document.querySelector('main')?.innerText"));
@@ -4865,7 +5826,7 @@ async function checkMigrationRerunCommit(tab, input, originalCommit) {
   const check = action("Check commit " + short);
   if ((await until(tab, `Boolean(${check})`)).timed_out) throw new Error("The rerun fixture commit could not be checked");
   await evaluate(tab, `(${check}).click()`);
-  const rerun = action("Rerun baseline tests");
+  const rerun = action("Rerun tests");
   if ((await until(tab, `Boolean(${rerun})`)).timed_out) throw new Error("The newer failure did not offer a rerun");
   const failed = await readBrowserWorkspace(tab, input);
   if (failed.adoption?.baseline?.commit !== commit || failed.adoption.baseline.state !== "tests_failed" ||

@@ -1,9 +1,13 @@
-// The open Agents panel shares one set of tabs and one resize control.
+// The open Agents panel shares one set of tabs and one resize control. It
+// opens below the stage, or at the stage's right on a window wide enough to
+// keep the stage readable beside it (dock.css), where it shares that place
+// with an open detail pane (right-slot.ts).
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Tabs } from "radix-ui";
 import { saveStoredValue, storedValue } from "../browser-storage";
 import { Icon } from "./icon";
 import { usePresence } from "./motion";
+import { reportAgentsDocked, useAgentsWaiting, useSetAsideDetail, type SetAsideDetail } from "./right-slot";
 import { workspaceScrollReset } from "./stage";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -19,22 +23,50 @@ interface DockSize {
   maximum: number;
 }
 
+// fittedIn records where each panel's automatic opening height was fitted:
+// below the stage or as the phone's sheet (--dock-place, dock.css). A height
+// the person dragged is never recorded, so it stays in every place.
+// awaitingFit holds panels that opened at the right or that the window moved
+// from the place of their fit. Moving is not an opening: another tab keeps
+// the chosen or default height, and Activity fits its cards again when it
+// next shows, since cards side by side below the stage need less height than
+// the same cards stacked on a phone.
+const fittedIn = new WeakMap<HTMLElement, string>();
+const awaitingFit = new WeakSet<HTMLElement>();
+
 // measureWorkspaceDock shares the height with the stage and the resize control.
+// A panel docked at the right, shown or waiting behind a detail pane, takes no
+// height from the stage: the stylesheet takes its width instead.
 function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockSize) => void) {
   const host = dock?.parentElement;
   if (dock === null || host === null || host === undefined) return;
+  const style = window.getComputedStyle(dock);
+  const place = style.getPropertyValue("--dock-place").trim();
+  if (place === "right") {
+    if (dock.style.getPropertyValue(openingHeight) === "") awaitingFit.add(dock);
+    host.style.setProperty("--workspace-dock-h", "0px");
+    return;
+  }
   let dockHeight = dock.offsetHeight;
   if (dockHeight === 0) {
     if (dock.hidden) host.style.removeProperty("--workspace-dock-h");
     return;
   }
-  const style = window.getComputedStyle(dock);
   const normalPanel = dock.dataset.state === "open" && dock.dataset.expanded !== "true" && style.position !== "fixed";
+  const fitted = fittedIn.get(dock);
+  if (normalPanel && fitted !== undefined && fitted !== place) {
+    dock.style.removeProperty(openingHeight);
+    fittedIn.delete(dock);
+    awaitingFit.add(dock);
+    dockHeight = dock.offsetHeight;
+  }
   // Fit Activity to its cards when it opens. Other tabs may display a
   // taller minimum, so keep the chosen height before applying that floor.
-  if (normalPanel && dock.style.getPropertyValue(openingHeight) === "") {
+  const fitsActivity = dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal");
+  if (normalPanel && dock.style.getPropertyValue(openingHeight) === "" && (fitsActivity || !awaitingFit.has(dock))) {
+    awaitingFit.delete(dock);
     let initialHeight = dock.style.getPropertyValue("--dock-preferred-height") || `${dockHeight}px`;
-    if (dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal")) {
+    if (fitsActivity) {
       const content = dock.querySelector<HTMLElement>(".ui-dock-content:not([hidden])");
       const cards = content?.querySelector<HTMLElement>(".activity-panel-content:not([hidden]) > .activity-panel-details");
       if (cards) {
@@ -45,6 +77,7 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
       }
     }
     dock.style.setProperty(openingHeight, initialHeight);
+    fittedIn.set(dock, place);
     dockHeight = dock.offsetHeight;
   }
   host.style.setProperty("--workspace-dock-h", `${dockHeight}px`);
@@ -72,7 +105,7 @@ function syncWorkspaceDockMetrics(dock: HTMLElement | null, reportSize: (size: D
   };
 }
 
-// DockTabActive tells portaled controls whether their anchor is visible.
+// DockTabActive tells tab content and portaled controls whether their tab is visible.
 export const DockTabActive = React.createContext(true);
 
 interface DockTab<T extends string> {
@@ -89,6 +122,9 @@ interface DockProps<T extends string> {
   label: string;
   value: T;
   tabs: readonly DockTab<T>[];
+  // status is live text about the panel's subject, shown after the tabs so
+  // its changing length never moves a tab or a header control.
+  status?: React.ReactNode;
   headerExtra?: React.ReactNode;
   onChange: (tab: T) => void;
   onClose: () => void;
@@ -110,13 +146,21 @@ export function Dock<T extends string>(props: DockProps<T>) {
   const pane = useRef<HTMLElement>(null);
   const [preferredHeight, setPreferredHeight] = useState(storedDockHeight);
   const { mounted, state } = usePresence(props.open, pane);
-  useStageScroll(props.open && !props.hidden);
+  const waiting = useAgentsWaiting();
+  const hidden = props.hidden || waiting;
+  const docked = props.open && !props.expanded;
+  useStageScroll(props.open && !hidden);
+  useIsomorphicLayoutEffect(() => {
+    reportAgentsDocked(docked);
+    return () => reportAgentsDocked(false);
+  }, [docked]);
   const setHeight = useCallback((height: number | undefined) => {
     setPreferredHeight(height);
     saveStoredValue(dockHeightKey, height === undefined ? null : String(height));
   }, []);
   return mounted ? (
-    <DockPanel {...props} pane={pane} state={state} preferredHeight={preferredHeight} onHeightChange={setHeight} />
+    <DockPanel {...props} hidden={hidden} pane={pane} state={state}
+      preferredHeight={preferredHeight} onHeightChange={setHeight} />
   ) : null;
 }
 
@@ -184,7 +228,8 @@ function useStageScroll(docked: boolean) {
 
 // DockPanel owns the current panel's dimensions and tab interactions.
 function DockPanel<T extends string>({
-  open, expanded, terminal, hidden, label, value, tabs, headerExtra, onChange, onClose, pane, state, preferredHeight, onHeightChange,
+  open, expanded, terminal, hidden, label, value, tabs, status, headerExtra, onChange, onClose, pane, state, preferredHeight,
+  onHeightChange,
 }: DockProps<T> & {
   pane: React.RefObject<HTMLElement | null>;
   state: "open" | "closing";
@@ -194,13 +239,22 @@ function DockPanel<T extends string>({
   const [drag, setDrag] = useState<{ pointerID: number; y: number; start: DockSize }>();
   const [dragHeight, setDragHeight] = useState<number>();
   const [size, setSize] = useState<DockSize>();
+  const setAside = useSetAsideDetail();
+  const statusID = "ui-dock-status-" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
   useIsomorphicLayoutEffect(() => syncWorkspaceDockMetrics(pane.current, setSize), [pane]);
   useIsomorphicLayoutEffect(() => {
-    if (state === "closing") pane.current?.style.removeProperty(openingHeight);
+    if (state === "closing" && pane.current !== null) {
+      pane.current.style.removeProperty(openingHeight);
+      fittedIn.delete(pane.current);
+      awaitingFit.delete(pane.current);
+    }
     measureWorkspaceDock(pane.current, setSize);
   }, [pane, state, value, terminal]);
 
+  // A height the person chose is theirs in every place: only an automatic fit
+  // is fitted again when the window moves the panel.
   const commitHeight = useCallback((height: number | undefined) => {
+    if (pane.current !== null) fittedIn.delete(pane.current);
     if (height === undefined) pane.current?.style.removeProperty(openingHeight);
     else pane.current?.style.setProperty(openingHeight, `${height}px`);
     onHeightChange(height);
@@ -246,10 +300,12 @@ function DockPanel<T extends string>({
     ? { "--dock-preferred-height": `${height}px` }
     : {};
   return (
+    // An expanded panel stays marked while it closes, so it leaves the way it
+    // came, down and at its full width, in either place (dock.css).
     <aside ref={pane} id="highbay-agents" className="ui-dock" aria-label={label}
       data-state={state} hidden={hidden} inert={!open || hidden} data-tab={value}
       data-terminal={terminal || undefined}
-      data-expanded={open && expanded || undefined}
+      data-expanded={expanded || undefined}
       data-dragging={drag !== undefined || undefined}
       style={panelStyle}
       onKeyDown={(event) => {
@@ -289,13 +345,16 @@ function DockPanel<T extends string>({
       }}>
         <header className="ui-dock-header">
           <Tabs.List aria-label={label} className="ui-dock-tab-list">
-            {tabs.map((tab) => <Tabs.Trigger key={tab.id} value={tab.id} className="ui-dock-tab">{tab.label}</Tabs.Trigger>)}
+            {tabs.map((tab) => <Tabs.Trigger key={tab.id} value={tab.id} className="ui-dock-tab"
+              aria-describedby={status === undefined ? undefined : statusID}>{tab.label}</Tabs.Trigger>)}
           </Tabs.List>
+          {status === undefined ? null : <p className="ui-dock-status" id={statusID}>{status}</p>}
           {headerExtra === undefined ? null : <div className="ui-dock-extra">{headerExtra}</div>}
           <button id="highbay-dock-close" type="button" className="ui-dock-window" onClick={onClose} aria-label={"Collapse " + label}>
             <Icon name="caret" />
           </button>
         </header>
+        {setAside === undefined ? null : <SetAsideReturn detail={setAside} />}
         {tabs.map((tab) => (
           <Tabs.Content className="ui-dock-content" key={tab.id} value={tab.id}
             forceMount hidden={tab.id !== value} inert={!open || hidden || tab.id !== value}>
@@ -304,5 +363,20 @@ function DockPanel<T extends string>({
         ))}
       </Tabs.Root>
     </aside>
+  );
+}
+
+// SetAsideReturn names the detail pane waiting behind the docked panel and
+// gives it the place back. A long file path keeps its file name and shortens
+// its folders, so the link still says what returns.
+function SetAsideReturn({ detail }: { detail: SetAsideDetail }) {
+  const cut = detail.title.lastIndexOf("/") + 1;
+  return (
+    <button type="button" className="ui-dock-return" title={detail.title} onClick={detail.restore}>
+      <span aria-hidden="true">‹</span>
+      <span className="highbay-visually-hidden">Back to </span>
+      {cut === 0 ? null : <span className="ui-dock-return-folder">{detail.title.slice(0, cut)}</span>}
+      <span className="ui-dock-return-name">{detail.title.slice(cut)}</span>
+    </button>
   );
 }

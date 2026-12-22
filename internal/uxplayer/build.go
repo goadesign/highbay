@@ -512,7 +512,7 @@ func proposeBuildUpdate(ctx context.Context, ws *workspace, summary string) erro
 	if err := ws.reviewProposal(ctx, card.ChangeID, revision, false); err != nil {
 		return err
 	}
-	overview, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	overview, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
 	if err != nil {
 		return err
 	}
@@ -552,7 +552,7 @@ func (ws *workspace) refreshLibraryFlowTitle(ctx context.Context, service, title
 // passBaseline runs the baseline check for the current commit and waits for
 // dependency selection. The scenario can then exercise any service review.
 func (ws *workspace) passBaseline(ctx context.Context) error {
-	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
 	if err != nil {
 		return err
 	}
@@ -581,7 +581,7 @@ func (ws *workspace) passBaseline(ctx context.Context) error {
 	}); err != nil {
 		return err
 	}
-	view, err = invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	view, err = invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
 	if err != nil {
 		return err
 	}
@@ -703,7 +703,7 @@ func (worker scriptedWorker) readBuilderMaterial(ctx context.Context) (*genhighb
 
 // readAssignments uses the role credentials to reopen every assigned copy.
 func (ws *workspace) readAssignments(ctx context.Context) error {
-	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
 	if err != nil {
 		return err
 	}

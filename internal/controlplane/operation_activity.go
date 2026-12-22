@@ -74,8 +74,11 @@ func (c *ControlPlane) beginOperationActivity(
 			switch name {
 			case "propose_change":
 				savedChangeID = result.(*genhighbay.ChangeCard).ChangeID
-			case "record_brief_outcomes":
-				completedActivity = "Drafting the proposal"
+			case "record_brief_outcomes", "address_brief_correction":
+				next := result.(*genhighbay.BriefDirectionStatus).NextAction.Action.Kind()
+				if next == genhighbay.BriefNextActionKindReadyToDraft || next == genhighbay.BriefNextActionKindContinueDesign {
+					completedActivity = "Drafting the proposal"
+				}
 			case "get_builder_assignment":
 				outcome := result.(*genhighbay.BuilderAssignmentOutcome)
 				assignment := builderOutcomeAssignment(outcome)
@@ -98,6 +101,8 @@ func agentWorkStep(name string, req any) (changeID, step string) {
 		return req.(*genhighbay.GetBriefPayload).ChangeID, "Reading the brief"
 	case "record_brief_outcomes":
 		return req.(*genhighbay.RecordBriefOutcomesPayload).ChangeID, "Defining outcomes"
+	case "address_brief_correction":
+		return req.(*genhighbay.AddressBriefCorrectionPayload).ChangeID, "Answering the correction"
 	case "init_project":
 		return "", "Preparing the project"
 	case "update_draft":
