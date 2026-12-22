@@ -92,7 +92,7 @@ type (
 		handoff *os.File
 	}
 
-	// closedStream reads the bytes a pipe or socket held when it was
+	// closedStream reads the bytes a socket held when it was
 	// handed over, and requires its writer to have closed it: a read that
 	// would wait for more, or find more than the stream can hold, is
 	// refused, so reading it neither blocks nor runs without end.
@@ -106,24 +106,17 @@ type (
 
 const (
 	// handoffVariable names, in the next server's environment, the number
-	// of the inherited descriptor that holds the handoff. A later build
-	// that moves the handoff elsewhere still reads this build's
-	// (holdHandoff) for one release.
+	// of the inherited descriptor that holds the handoff.
 	handoffVariable = "HIGHBAY_HANDOFF_FD"
 	// startLockVariable names, in the next server's environment, the number
 	// of the inherited descriptor that holds the project's start lock.
 	startLockVariable = "HIGHBAY_START_LOCK_FD"
 	// cardsLockVariable names, in the next server's environment, the number
-	// of the inherited descriptor that holds the card store's lock. A later
-	// build that stops passing the lock on still takes it over for one
-	// release, since only the build it replaces knows whether it did.
+	// of the inherited descriptor that holds the card store's lock.
 	cardsLockVariable = "HIGHBAY_CARDS_LOCK_FD"
 	// nextSetupWait bounds each setup command of a newly installed build.
 	// Installing a missing companion program downloads it.
 	nextSetupWait = 5 * time.Minute
-	// handoffPipeLimit is the most a pipe that v0.4.0 handed over can
-	// hold: v0.4.0 read no more, and its pipe held less.
-	handoffPipeLimit = 1 << 20
 )
 
 // errHandoffUnfinished refuses a handoff stream its writer had not closed:
@@ -410,9 +403,8 @@ func decodeServerHandoff(file *os.File) (serverHandoff, error) {
 	return serverHandoff{}, errors.New("the server handoff has trailing data")
 }
 
-// readClosedStream returns the content of a pipe or socket whose writer
-// closed it before it was handed over, and which holds at most limit bytes:
-// its kernel buffer size, or handoffPipeLimit. Its reads never wait.
+// readClosedStream reads a socket whose writer closed it before handoff.
+// The socket’s receive buffer bounds the read, which never waits.
 func readClosedStream(file *os.File, limit int) (io.Reader, error) {
 	fd := int(file.Fd())
 	if err := unix.SetNonblock(fd, true); err != nil {

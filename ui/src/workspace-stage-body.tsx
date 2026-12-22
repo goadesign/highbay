@@ -971,7 +971,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         }, replaces?.text)}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}
-        onSendNote={() => void companion.sendDesignNote()}
+        onSendNote={companion.sendDesignNote}
         onOpenModels={agents.openModels}
         onOpenTerminal={agents.openTerminal}
         onNavigate={onNavigate}

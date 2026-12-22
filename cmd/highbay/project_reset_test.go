@@ -116,7 +116,7 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 			}
 			var stopped <-chan struct{}
 			if tc.running {
-				stopped, _ = serveUpgradeFixture(t, state, strings.Repeat("0", 64), strings.Repeat("a", 64))
+				stopped = serveFixtureIdentity(t, state, testBuild(t))
 			}
 			runtime.consoleInput = func() (io.Reader, bool) {
 				if tc.replace {
@@ -130,7 +130,7 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 					require.NoError(t, initErr)
 				}
 				if tc.serve {
-					serveUpgradeFixture(t, state, strings.Repeat("0", 64), strings.Repeat("a", 64))
+					serveFixtureIdentity(t, state, testBuild(t))
 				}
 				if tc.launch {
 					later := ours

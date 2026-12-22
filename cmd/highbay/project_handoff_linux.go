@@ -1,7 +1,6 @@
 // This file holds the server handoff on Linux in a sealed memory file
 // (memfd): anonymous memory with no size limit but the memory it takes, whose
-// bytes cannot change once it is sealed. It also reads the handoff v0.4.0
-// leaves in a pipe.
+// bytes cannot change once it is sealed.
 package main
 
 import (
@@ -36,10 +35,8 @@ func holdHandoff(raw []byte) (*os.File, error) {
 }
 
 // handoffContent returns what file holds: every byte of a memory file
-// holdHandoff sealed, read from its start, or what a pipe that v0.4.0 wrote
-// and closed holds (readClosedStream). Any other descriptor is refused before
-// anything is read. The pipe is read for one release: delete it in the
-// release after the one that holds handoffs in memory.
+// holdHandoff sealed, read from its start. It refuses other descriptors
+// before reading any content.
 func handoffContent(file *os.File) (io.Reader, error) {
 	var stat unix.Stat_t
 	if err := unix.Fstat(int(file.Fd()), &stat); err != nil {
@@ -52,8 +49,6 @@ func handoffContent(file *os.File) (io.Reader, error) {
 			return nil, errors.New("the descriptor is not a sealed server handoff")
 		}
 		return io.NewSectionReader(file, 0, stat.Size), nil
-	case unix.S_IFIFO:
-		return readClosedStream(file, handoffPipeLimit)
 	}
 	return nil, errors.New("the descriptor holds no server handoff")
 }

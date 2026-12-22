@@ -295,7 +295,7 @@ func (s *Server) Handler(application http.Handler) http.Handler {
 			return
 		}
 		// A visible workspace waits for changes continuously. It keeps the
-		// idle timer awake, but the read ends when an upgrade stops the server.
+		// idle timer awake. The read ends when the server shuts down.
 		activity := &requestActivity{
 			following: r.Method == http.MethodGet && r.URL.Path == genhighbayserver.WaitForChangesHighbayPath(),
 		}
@@ -350,8 +350,7 @@ func (s *Server) Stop(ctx context.Context) error {
 }
 
 // BindShutdownWork connects the control plane's work before listening. The
-// elapsed-idle stop, the upgrade stop and an update's replacement all decide
-// with this same owner.
+// elapsed-idle stop and an in-place replacement both consult this owner.
 func (s *Server) BindShutdownWork(work ShutdownWork) {
 	s.shutdownWork = work
 }

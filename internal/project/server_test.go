@@ -359,7 +359,6 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 				for _, managementCall := range []struct{ method, path, body string }{
 					{http.MethodGet, "/project/identity", ""},
 					{http.MethodPost, "/project/stop", ""},
-					{http.MethodPost, "/project/stop-for-upgrade", `{"build":"0000000000000000000000000000000000000000000000000000000000000000"}`},
 					{http.MethodPost, "/project/replace-build", `{"running":"` + strings.Repeat("0", 64) + `","next":"` + strings.Repeat("1", 64) + `"}`},
 					{http.MethodPost, "/project/team", ""},
 					// A valid body, so the refusal comes from the caller's role.
@@ -563,7 +562,7 @@ func testState(t *testing.T) *State {
 func testClient(state *State, client *http.Client, token string, browser bool) *genproject.Client {
 	transport := genprojectclient.NewClient("http", state.Address(), headerDoer{client: client, token: token, browser: browser}, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
 	return genproject.NewClient(transport.Identity(), transport.EnsureTeam(), transport.AttachGuide(), transport.Status(),
-		transport.Stop(), transport.StopForUpgrade(), transport.ReplaceBuild(), transport.BrowserLink(),
+		transport.Stop(), transport.ReplaceBuild(), transport.BrowserLink(),
 		transport.ExchangeBrowserLink(), transport.GetBrowserSession(), transport.GetUpdateStatus(), transport.ApplyUpdate())
 }
 func testRequest(t *testing.T, client *http.Client, method, target, body, token string, browser bool) *http.Response {
