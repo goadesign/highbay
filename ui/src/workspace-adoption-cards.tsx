@@ -36,6 +36,7 @@ export interface AdoptionCardsOptions {
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
   requestSaved?: boolean;
+  baselineContinuesRequest?: boolean;
   hasUnsavedRequest?: boolean;
   inFeatureBrief?: boolean;
   migrationDetailsShown?: boolean;
@@ -243,6 +244,7 @@ export function WorkspaceAdoptionCards({
           hideServiceNotice={options?.hideServiceNotice}
           strategyChoiceShown={options?.strategyChoiceShown}
           requestSaved={options?.requestSaved}
+          baselineContinuesRequest={options?.baselineContinuesRequest}
           hasUnsavedRequest={options?.hasUnsavedRequest}
           serviceCheckAction={homeServiceAction}
           outputOpen={workspaceAdoption.baseline !== undefined && adoption.isOutputOpen(workspaceAdoption.baseline.op_id)}
@@ -384,6 +386,8 @@ export function WorkspaceBriefStage({
               brief.delivery.commit === workspaceAdoption.repository.commit)),
           strategyChoiceShown: strategyRepository !== undefined,
           requestSaved: true,
+          baselineContinuesRequest: migrationForBrief === undefined && brief.action === "none" &&
+            brief.delivery?.state === "queued" && brief.delivery.commit === currentCommit,
           inFeatureBrief: true,
           migrationDetailsShown: canStartSaved && postMigrationReady && migrationForBrief.migration_commit !== undefined,
           placement: canStartSaved ? "below" : "above",

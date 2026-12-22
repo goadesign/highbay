@@ -70,8 +70,7 @@ func (runtime projectRuntime) runUp(args []string, stdout io.Writer) error {
 		}
 		return nil
 	}
-	return runtime.up(yes, stdout, depinstall.Ensure, depinstall.InstallChorusForStartup,
-		processSetupEnvironment, dialHerdrCore)
+	return runtime.up(yes, stdout, depinstall.Ensure, processSetupEnvironment, dialHerdrCore)
 }
 
 // up owns the order of installation, registration, and startup. ensure returns
@@ -81,7 +80,6 @@ func (runtime projectRuntime) up(
 	yes bool,
 	out io.Writer,
 	ensure func(context.Context, depinstall.Options) (depinstall.Tools, error),
-	installChorus func(context.Context, depinstall.Options) (depinstall.Executable, error),
 	setup func() (setupEnvironment, error),
 	dial func(context.Context, string, []string) (herdrDownClient, error),
 ) error {
@@ -145,18 +143,7 @@ func (runtime projectRuntime) up(
 	chorusEnv := append(cleanEnv,
 		"CHORUS_NO_SETUP=1", "PATH="+strings.Join(chorusPath, string(os.PathListSeparator)),
 	)
-	resolveStartup := func(ctx context.Context) (depinstall.Executable, error) {
-		searchEnv := cleanEnv
-		if !noDeps {
-			searchEnv = append(slices.Clone(cleanEnv), "PATH="+persistentUpPath(os.Getenv("PATH")))
-		}
-		startup, err := depinstall.ResolveChorusForStartup(ctx, searchEnv, installDir, tools.Chorus)
-		if err == nil || noDeps || ctx.Err() != nil {
-			return startup, err
-		}
-		return installChorus(ctx, opts)
-	}
-	if err := startUpChorus(tools.Chorus, chorusEnv, out, resolveStartup); err != nil {
+	if err := startUpChorus(tools.Chorus, chorusEnv, out); err != nil {
 		return fmt.Errorf("start Chorus: %w", err)
 	}
 	if err := runtime.sweepStartupState(context.Background(), out, tools.HC, dial); err != nil {
@@ -170,22 +157,13 @@ func (runtime projectRuntime) up(
 
 // startUpChorus starts a stopped daemon or explicitly upgrades an older one.
 // Chorus checks for a newer daemon again under its lifecycle lock.
-func startUpChorus(
-	chorus depinstall.Executable, env []string, out io.Writer,
-	resolveStartup func(context.Context) (depinstall.Executable, error),
-) error {
+func startUpChorus(chorus depinstall.Executable, env []string, out io.Writer) error {
 	running, err := readRunningChorus(context.Background(), env, chorus.Path)
 	if err != nil && !errors.Is(err, errChorusStopped) ||
 		err == nil && semver.Compare(running.version, chorus.Version) >= 0 {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), dependencySetupTimeout)
-	defer cancel()
-	startup, err := resolveStartup(ctx)
-	if err != nil {
-		return err
-	}
-	return startUpCompanion(startup.Path, env, out, "up")
+	return startUpCompanion(chorus.Path, env, out, "up")
 }
 
 // sweepStartupState preserves projects whose managed local terminals are still

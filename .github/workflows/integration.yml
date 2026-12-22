@@ -457,10 +457,10 @@ jobs:
           echo "$herdr_bin" >> "$GITHUB_PATH"
       - name: Install Chorus and Redis for the wake test
         run: |
-          chorus_archive="$RUNNER_TEMP/chorus_1.14.0_linux_amd64.tar.gz"
+          chorus_archive="$RUNNER_TEMP/chorus_1.17.0_linux_amd64.tar.gz"
           curl -fsSL --max-time 60 -o "$chorus_archive" \
-            https://github.com/goadesign/chorus/releases/download/v1.14.0/chorus_1.14.0_linux_amd64.tar.gz </dev/null
-          printf '%s  %s\n' '76d67778bf5f3cda422104aba7267ca332268e93410a3b699aa27ded0d9ccdc0' "$chorus_archive" \
+            https://github.com/goadesign/chorus/releases/download/v1.17.0/chorus_1.17.0_linux_amd64.tar.gz </dev/null
+          printf '%s  %s\n' '19a209c03b104d9a71a37a8fcb422ee30a46b23010ab0e90d6f50f3043c476a6' "$chorus_archive" \
             | sha256sum -c -
           tar -xzf "$chorus_archive" -C "$RUNNER_TEMP/herdr-bin" chorus
           if ! command -v redis-server; then
