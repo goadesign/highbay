@@ -71,6 +71,25 @@ func AntigravityModelSetsEffort(model string) bool {
 	}
 }
 
+// ListInstalledAgents reads executable paths and chooses the project's suggested
+// clients without starting a process. Launch still verifies needed switches.
+func (s *Server) ListInstalledAgents(ctx context.Context) (*genhighbay.ListTeamInstalledAgentsResult, error) {
+	agents, err := s.installedAgents(ctx)
+	if err != nil {
+		return nil, err
+	}
+	options := installedOptions(agents)
+	executables := make([]*genhighbay.InstalledAgentExecutable, 0, len(options))
+	for _, option := range options {
+		executables = append(executables, &genhighbay.InstalledAgentExecutable{
+			Client: option.Client, Program: option.Program, Title: option.Title,
+		})
+	}
+	return &genhighbay.ListTeamInstalledAgentsResult{
+		Agents: executables, SuggestedChoices: s.suggestedAgentChoices(options),
+	}, nil
+}
+
 // ListAgentOptions asks the installed clients for their current options on
 // demand. Team snapshot reads never invoke discovery.
 func (s *Server) ListAgentOptions(ctx context.Context) (*genhighbay.ListTeamAgentOptionsResult, error) {
@@ -88,11 +107,9 @@ func (s *Server) ListAgentOptions(ctx context.Context) (*genhighbay.ListTeamAgen
 	if options == nil {
 		options = []*genhighbay.InstalledAgentOption{}
 	}
-	_, roster := s.currentTeam()
-	choices, _ := s.chooseInstalledRoles(
-		[]string{"guide", "skeptic", "builder", "test_writer"}, options, s.agentPreferences(roster), nil,
-	)
-	return &genhighbay.ListTeamAgentOptionsResult{Agents: options, SuggestedChoices: choices}, nil
+	return &genhighbay.ListTeamAgentOptionsResult{
+		Agents: options, SuggestedChoices: s.suggestedAgentChoices(options),
+	}, nil
 }
 
 // ListInstalledAgentClients reads only the client families needed to judge
@@ -210,6 +227,16 @@ func (s *Server) DismissNotice(ctx context.Context, notice string) error {
 		return userTeamError(stateUnavailable(ctx, "dismiss_notice", s.recordWriteFailure(err)))
 	}
 	return nil
+}
+
+// suggestedAgentChoices applies the same selection rules to either the
+// installed inventory or the inventory with advertised switches checked.
+func (s *Server) suggestedAgentChoices(options []*genhighbay.InstalledAgentOption) map[string]*genhighbay.RoleAgentChoice {
+	_, roster := s.currentTeam()
+	choices, _ := s.chooseInstalledRoles(
+		[]string{"guide", "skeptic", "builder", "test_writer"}, options, s.agentPreferences(roster), nil,
+	)
+	return choices
 }
 
 // resolveChoices validates explicit requests against the current installed

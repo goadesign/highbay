@@ -17,7 +17,7 @@ import {
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "./domain/roles";
 import type {
-  ListTeamAgentOptionsResponseBody, Operations, PersonQuestionRequest, RoleAgentChoice,
+  ListTeamAgentOptionsResponseBody, ListTeamInstalledAgentsResponseBody, Operations, PersonQuestionRequest, RoleAgentChoice,
   TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot,
   WorkspaceActivity, WorkspaceAttention,
 } from "./types";
@@ -105,6 +105,12 @@ export function createAgentsController(host: AgentsControllerHost) {
     // session, so Project channel keeps their service posts visible after
     // the question settles.
     personQuestionMessageKeys: new Set<string>(),
+    installedChoices: null as ListTeamInstalledAgentsResponseBody | null,
+    checkingInstalledChoices: false,
+    installedChoicesError: null as string | null,
+    get waitingForInstalledChoices(): boolean {
+      return this.checkingInstalledChoices || (this.installedChoices === null && this.installedChoicesError === null);
+    },
     optionsChecked: false,
     options: null as ListTeamAgentOptionsResponseBody | null,
     refreshingOptions: false,
@@ -506,7 +512,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   function openModels(opener: HTMLButtonElement) {
     state.modelsOpener = opener;
     host.render();
-    if (!state.optionsChecked) void refreshOptions();
+    loadPickerOptions();
   }
 
   function closeModels() {
@@ -618,6 +624,29 @@ export function createAgentsController(host: AgentsControllerHost) {
       state.channelReadError = chat.message;
     }
     return true;
+  }
+
+  // Read the executable choices used to enable Work and Agreement actions.
+  async function refreshInstalledChoices() {
+    if (state.checkingInstalledChoices || !host.isSessionActive()) return;
+    state.checkingInstalledChoices = true;
+    state.installedChoicesError = null;
+    host.render();
+    const result = await host.request("list_team_installed_agents", {});
+    state.checkingInstalledChoices = false;
+    if (result.ok) state.installedChoices = result.result;
+    else if (result.kind !== "session") state.installedChoicesError = result.message;
+    host.render();
+  }
+
+  // Opening either picker asks for models and sign-in once per workspace.
+  function loadPickerOptions() {
+    if (!state.optionsChecked) void refreshOptions();
+  }
+
+  // An explicit installed-agent refresh updates both views independently.
+  async function refreshPickerOptions() {
+    await Promise.all([refreshInstalledChoices(), refreshOptions()]);
   }
 
   async function refreshOptions() {
@@ -847,6 +876,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   async function saveModelChoice(role: ConfigurableAgentRole, choice: RoleAgentChoice) {
     const saved = await applyAgentChange("set_team_agent_choice", { role, choice: modelForSave(choice) }, { kind: "model", role });
     if (saved && state.options?.suggested_choices[role]?.program !== choice.program) {
+      void refreshInstalledChoices();
       await refreshOptions();
     }
     if (saved && state.modelDraft[role] === choice) {
@@ -930,7 +960,9 @@ export function createAgentsController(host: AgentsControllerHost) {
     selectTab,
     askArchitect,
     refreshConversationIfNeeded,
-    refreshOptions,
+    refreshInstalledChoices,
+    loadPickerOptions,
+    refreshPickerOptions,
     setChannelWords,
     setChannelFiles,
     setChannelReply,

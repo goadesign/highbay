@@ -1959,6 +1959,19 @@ type AttachRoleTerminalResponseBody struct {
 	ServerFrame TerminalServerEventResponseBody `form:"server_frame" json:"server_frame" xml:"server_frame"`
 }
 
+// ListTeamInstalledAgentsResponseBody is the type of the "highbay" service
+// "list_team_installed_agents" endpoint HTTP response body.
+type ListTeamInstalledAgentsResponseBody struct {
+	// Installed coding-agent executables. Empty when none are on PATH.
+	Agents []*InstalledAgentExecutableResponseBody `form:"agents" json:"agents" xml:"agents"`
+	// Role choices for starting a build with the project's current verification
+	// settings.
+	BuildRoles []string `form:"build_roles" json:"build_roles" xml:"build_roles"`
+	// Saved choices or installed defaults before checking launch switches. Empty
+	// when no suitable client is installed.
+	SuggestedChoices map[string]*RoleAgentChoiceResponseBody `form:"suggested_choices" json:"suggested_choices" xml:"suggested_choices"`
+}
+
 // ListTeamAgentOptionsResponseBody is the type of the "highbay" service
 // "list_team_agent_options" endpoint HTTP response body.
 type ListTeamAgentOptionsResponseBody struct {
@@ -7050,6 +7063,44 @@ type AttachRoleTerminalUnprocessableResponseBody struct {
 // AttachRoleTerminalForbiddenResponseBody is the type of the "highbay" service
 // "attach_role_terminal" endpoint HTTP response body for the "forbidden" error.
 type AttachRoleTerminalForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListTeamInstalledAgentsTeamUnavailableResponseBody is the type of the
+// "highbay" service "list_team_installed_agents" endpoint HTTP response body
+// for the "team_unavailable" error.
+type ListTeamInstalledAgentsTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListTeamInstalledAgentsForbiddenResponseBody is the type of the "highbay"
+// service "list_team_installed_agents" endpoint HTTP response body for the
+// "forbidden" error.
+type ListTeamInstalledAgentsForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -15333,6 +15384,17 @@ type TerminalClosedResponseBody struct {
 	ExitCode *int `form:"exit_code,omitempty" json:"exit_code,omitempty" xml:"exit_code,omitempty"`
 	// Terminating signal number when the terminal process was ended by a signal.
 	Signal *int `form:"signal,omitempty" json:"signal,omitempty" xml:"signal,omitempty"`
+}
+
+// InstalledAgentExecutableResponseBody is used to define fields on response
+// body types.
+type InstalledAgentExecutableResponseBody struct {
+	// Coding-agent client family.
+	Client string `form:"client" json:"client" xml:"client"`
+	// Resolved installed executable.
+	Program string `form:"program" json:"program" xml:"program"`
+	// Human-readable client name.
+	Title string `form:"title" json:"title" xml:"title"`
 }
 
 // InstalledAgentOptionResponseBody is used to define fields on response body
@@ -38001,6 +38063,45 @@ func NewAttachRoleTerminalResponseBody(res *highbay.TerminalServerFrame) *Attach
 	return body
 }
 
+// NewListTeamInstalledAgentsResponseBody builds the HTTP response body from
+// the result of the "list_team_installed_agents" endpoint of the "highbay"
+// service.
+func NewListTeamInstalledAgentsResponseBody(res *highbay.ListTeamInstalledAgentsResult) *ListTeamInstalledAgentsResponseBody {
+	body := &ListTeamInstalledAgentsResponseBody{}
+	if res.Agents != nil {
+		body.Agents = make([]*InstalledAgentExecutableResponseBody, len(res.Agents))
+		for i, val := range res.Agents {
+			if val == nil {
+				body.Agents[i] = nil
+				continue
+			}
+			body.Agents[i] = marshalHighbayInstalledAgentExecutableToInstalledAgentExecutableResponseBody(val)
+		}
+	} else {
+		body.Agents = []*InstalledAgentExecutableResponseBody{}
+	}
+	if res.BuildRoles != nil {
+		body.BuildRoles = make([]string, len(res.BuildRoles))
+		for i, val := range res.BuildRoles {
+			body.BuildRoles[i] = val
+		}
+	} else {
+		body.BuildRoles = []string{}
+	}
+	if res.SuggestedChoices != nil {
+		body.SuggestedChoices = make(map[string]*RoleAgentChoiceResponseBody, len(res.SuggestedChoices))
+		for key, val := range res.SuggestedChoices {
+			tk := key
+			if val == nil {
+				body.SuggestedChoices[tk] = nil
+				continue
+			}
+			body.SuggestedChoices[tk] = marshalHighbayRoleAgentChoiceToRoleAgentChoiceResponseBody(val)
+		}
+	}
+	return body
+}
+
 // NewListTeamAgentOptionsResponseBody builds the HTTP response body from the
 // result of the "list_team_agent_options" endpoint of the "highbay" service.
 func NewListTeamAgentOptionsResponseBody(res *highbay.ListTeamAgentOptionsResult) *ListTeamAgentOptionsResponseBody {
@@ -45287,6 +45388,36 @@ func NewAttachRoleTerminalUnprocessableResponseBody(res *goa.ServiceError) *Atta
 // service.
 func NewAttachRoleTerminalForbiddenResponseBody(res *goa.ServiceError) *AttachRoleTerminalForbiddenResponseBody {
 	body := &AttachRoleTerminalForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListTeamInstalledAgentsTeamUnavailableResponseBody builds the HTTP
+// response body from the result of the "list_team_installed_agents" endpoint
+// of the "highbay" service.
+func NewListTeamInstalledAgentsTeamUnavailableResponseBody(res *goa.ServiceError) *ListTeamInstalledAgentsTeamUnavailableResponseBody {
+	body := &ListTeamInstalledAgentsTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListTeamInstalledAgentsForbiddenResponseBody builds the HTTP response
+// body from the result of the "list_team_installed_agents" endpoint of the
+// "highbay" service.
+func NewListTeamInstalledAgentsForbiddenResponseBody(res *goa.ServiceError) *ListTeamInstalledAgentsForbiddenResponseBody {
+	body := &ListTeamInstalledAgentsForbiddenResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,

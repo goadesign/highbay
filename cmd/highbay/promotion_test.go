@@ -326,6 +326,16 @@ func (f *workflowTeamFixture) ListAgentOptions(context.Context) (*genhighbay.Lis
 	}, nil
 }
 
+// ListInstalledAgents reports no installed executables or launch choices.
+func (f *workflowTeamFixture) ListInstalledAgents(
+	context.Context,
+) (*genhighbay.ListTeamInstalledAgentsResult, error) {
+	return &genhighbay.ListTeamInstalledAgentsResult{
+		Agents:           []*genhighbay.InstalledAgentExecutable{},
+		SuggestedChoices: map[string]*genhighbay.RoleAgentChoice{},
+	}, nil
+}
+
 // ListInstalledAgentClients reports no installed client families.
 func (f *workflowTeamFixture) ListInstalledAgentClients(context.Context) ([]string, error) {
 	return []string{}, nil
