@@ -258,13 +258,22 @@ func (c *ControlPlane) readBriefForRole(
 }
 
 // RecordBriefOutcomes lets the Architect publish a correctable plan for the brief.
-// A revision mismatch or an existing proposal refuses a change to the saved plan.
-// The returned step comes from the same derivation as get_brief, read in the
-// card-lock hold that saves the outcomes, so a wait for checks is always
-// followed by the notice their passing sends.
+// A stale revision, existing proposal, or correction that protects the saved
+// direction refuses a replacement. The result names the next step.
 func (c *ControlPlane) RecordBriefOutcomes(
 	ctx context.Context, p *genhighbay.RecordBriefOutcomesPayload,
-) (*genhighbay.RecordBriefOutcomesResult, error) {
+) (*genhighbay.BriefDirectionStatus, error) {
+	return c.updateBriefDirection(ctx, p.ChangeID, func(brief *briefRecord) (bool, error) {
+		return c.recordBriefDirection(brief, p)
+	})
+}
+
+// updateBriefDirection reads adoption and publishes the Architect's direction
+// or correction with the next-step obligation from that same revision.
+// Rechecking adoption under the card lock ensures a check wait gets its notice.
+func (c *ControlPlane) updateBriefDirection(
+	ctx context.Context, changeID string, apply func(*briefRecord) (bool, error),
+) (*genhighbay.BriefDirectionStatus, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok || principal.Kind != CallerGuide {
 		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
@@ -278,24 +287,25 @@ func (c *ControlPlane) RecordBriefOutcomes(
 				return nil, err
 			}
 		}
-		result, current, err := c.recordBriefOutcomes(principal, p, reading, owner)
+		result, current, err := c.saveBriefDirection(principal, changeID, reading, owner, apply)
 		if err != nil || current {
 			return result, err
 		}
 	}
 }
 
-// recordBriefOutcomes saves the direction, its correction result and the
+// saveBriefDirection saves the direction, any correction result and the
 // follow-up together from a reading that is still current; see current.
-func (c *ControlPlane) recordBriefOutcomes(
-	principal Principal, p *genhighbay.RecordBriefOutcomesPayload, reading adoptionReading, owner bool,
-) (*genhighbay.RecordBriefOutcomesResult, bool, error) {
+func (c *ControlPlane) saveBriefDirection(
+	principal Principal, changeID string, reading adoptionReading, owner bool,
+	apply func(*briefRecord) (bool, error),
+) (*genhighbay.BriefDirectionStatus, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if owner && !c.current(reading) {
 		return nil, false, nil
 	}
-	brief, found, err := c.cards.loadBrief(p.ChangeID)
+	brief, found, err := c.cards.loadBrief(changeID)
 	if err != nil {
 		return nil, true, err
 	}
@@ -305,12 +315,11 @@ func (c *ControlPlane) recordBriefOutcomes(
 	if briefNeedsMigration(brief) {
 		return nil, true, migrationHoldsFeature()
 	}
-	resolving := brief.hasOpenCorrection()
-	changed, err := c.recordBriefDirection(&brief, p)
+	changed, err := apply(&brief)
 	if err != nil {
 		return nil, true, err
 	}
-	result := brief.recordedOutcomes(reading.adoption)
+	result := brief.directionStatus(reading.adoption)
 	// A report is the Architect holding the request, even without a read.
 	if brief.confirmFirstNotice() {
 		changed = true
@@ -321,9 +330,6 @@ func (c *ControlPlane) recordBriefOutcomes(
 	if changed {
 		if err := c.cards.replaceBriefManifest(brief); err != nil {
 			return nil, true, err
-		}
-		if resolving {
-			notifyAssignmentsChanged(c.cards.assignmentsChanged)
 		}
 	}
 	return result, true, nil

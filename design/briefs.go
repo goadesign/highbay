@@ -30,7 +30,7 @@ var BriefDesignDirection = Type("BriefDesignDirection", func() {
 	Description("The Architect's initial scope and outcomes for a submitted brief. The person can correct either while the Architect continues drafting.")
 	Attribute("system_scope", String, "One sentence about what the system in this project is responsible for.", func() { Pattern(nonBlank); MaxLength(400) })
 	Attribute("outcomes", ArrayOf(String, func() { Pattern(nonBlank); MaxLength(400) }), "What the proposed design should let people or other systems do.", func() { MinLength(1) })
-	Attribute("source_reads", ArrayOf(BriefSourceRead), "Private evidence of the sources consulted so far. Leave it out until there is a source read to report.")
+	Attribute("source_reads", ArrayOf(BriefSourceRead), "Private evidence of sources the Architect consulted. A report may add newly consulted sources. A saved direction includes the earlier reads too.")
 	Required("system_scope", "outcomes")
 })
 
@@ -42,8 +42,8 @@ var BriefOutcomes = Type("BriefOutcomes", func() {
 	Required("revision", "direction")
 })
 
-// RecordBriefOutcomesResult returns the saved direction and the next step after the Architect reports it.
-var RecordBriefOutcomesResult = Type("RecordBriefOutcomesResult", func() {
+// BriefDirectionStatus returns the saved direction and the Architect's next step.
+var BriefDirectionStatus = Type("BriefDirectionStatus", func() {
 	Description("The saved direction and the exact next action after Highbay accepts the Architect's outcomes report or correction response.")
 	Extend(BriefOutcomes)
 	Attribute("next_action", BriefNextActionOutcome, "Who acts next after this report and the one available step.")
@@ -126,7 +126,7 @@ var ArchitectBrief = Type("ArchitectBrief", func() {
 	Attribute("brief", String, "The person's submitted words.")
 	Attribute("attachments", ArrayOf(ArchitectBriefFile), "The local files submitted with the brief, in attachment order.")
 	Attribute("adoption", WorkspaceAdoption, "Current repository facts and the permitted next step during first-use repository setup.")
-	Attribute("next_action", BriefNextActionOutcome, "Who acts next for this brief's repository setup and the exact step, derived from the adoption and the saved repository scope. Present exactly when adoption is present (the Architect's read); the Skeptic's read carries neither.")
+	Attribute("next_action", BriefNextActionOutcome, "Who acts next on this brief and the exact step, derived from its pending corrections and repository setup. Available to the Architect when the brief has a next step. The Skeptic's read does not return it.")
 	Attribute("repository_scope", RepositoryScope, "The repository commit and any service the owner selected for this request.")
 	Attribute("repository_documents", RepositoryDocumentWindow, "Committed Markdown references for the Architect, using the authorized repository scope when present.")
 	Attribute("outcomes", BriefOutcomes, "The saved design direction, returned to the Architect after they report it.")
@@ -285,19 +285,18 @@ func briefMethods() {
 		})
 	})
 	Method("record_brief_outcomes", func() {
-		Description("Save the Architect's proposed system scope and outcomes for a brief before its first proposal. When a correction is waiting, Highbay applies an edit to its selected scope or outcome, or records the Architect's explanation for keeping the current wording. The same revision check covers both the direction and corrections. Updating the report leaves the original brief and attachments intact.")
+		Description("Save the Architect's proposed system scope and outcomes before the first proposal. Highbay keeps earlier private source reads. An open correction, an applied correction, or an answer that cites existing wording protects the direction from a full replacement.")
 		Payload(func() {
 			Attribute("change_id", String, "The brief from get_brief.", func() { MinLength(1) })
 			Attribute("previous_revision", Int64, "The revision of the direction and corrections from get_brief, or zero before the first report.", func() { Minimum(0) })
 			Attribute("direction", BriefDesignDirection, "The complete replacement scope and outcomes.")
-			Attribute("correction_explanation", BriefCorrectionExplanation, "For the next saved correction, explain why the existing wording covers it or what the person needs to clarify. Keep the current direction when supplying this explanation.")
 			Required("change_id", "previous_revision", "direction")
 		})
-		Result(RecordBriefOutcomesResult)
+		Result(BriefDirectionStatus)
 		Error("not_found", ErrorResult, "The Architect has no saved brief with this change ID.")
-		Error("conflict", ErrorResult, "Another outcome report replaced the one named by the request, or the brief already has a proposal.")
-		Error("unprocessable", ErrorResult, "The feature is waiting for a separate migration, or the outcome report did not address the exact selected correction.")
-		Tool("record_brief_outcomes", "Save the scope and outcomes shown on the brief. Pass the revision from get_brief, or zero for the first report. When next_action names a correction, edit its selected subject or explain the already-covered wording or needed clarification. Follow the returned next_action. Reopen the brief after a conflict.")
+		Error("conflict", ErrorResult, "The direction changed, a correction still needs a response or protects the saved direction, or the brief already has a proposal.")
+		Error("unprocessable", ErrorResult, "The feature is waiting for a separate migration.")
+		Tool("record_brief_outcomes", "Save the scope and outcomes shown on the brief. Pass the revision from get_brief, or zero for the first report. Include only newly consulted sources. Returns the saved revision, direction, and next action.")
 		HTTP(func() {
 			PUT("/changes/briefs/{change_id}/outcomes")
 			Response(StatusOK)

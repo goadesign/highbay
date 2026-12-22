@@ -54,16 +54,6 @@ type (
 		// Replaces identifies an earlier open correction the person chose to replace.
 		Replaces string `json:"replaces,omitempty"`
 	}
-
-	// briefCorrectionResolution explains what the Architect did with the selected correction.
-	briefCorrectionResolution struct {
-		// State chooses an edit, a reference to existing wording, or a clarification.
-		State briefCorrectionState
-		// CoveredBy identifies the saved scope or outcome that already covers a request.
-		CoveredBy briefCorrectionTarget
-		// Reason explains the existing wording or prompts the person to clarify.
-		Reason string
-	}
 )
 
 const (
@@ -80,6 +70,28 @@ const (
 	// correctionReplaced records that the person submitted replacement words.
 	correctionReplaced briefCorrectionState = "replaced"
 )
+
+// AddressBriefCorrection answers the pending correction at the Architect's saved
+// revision. It commits the result, any private source reads, and who acts next.
+func (c *ControlPlane) AddressBriefCorrection(
+	ctx context.Context, p *genhighbay.AddressBriefCorrectionPayload,
+) (*genhighbay.BriefDirectionStatus, error) {
+	result, err := c.updateBriefDirection(ctx, p.ChangeID, func(brief *briefRecord) (bool, error) {
+		if err := c.checkBriefCorrectionRevision(*brief, p.PreviousRevision); err != nil {
+			return false, err
+		}
+		if err := brief.applyBriefCorrection(p.Response); err != nil {
+			return false, err
+		}
+		direction := brief.Outcomes.Direction
+		direction.SourceReads = includeBriefSourceReads(direction.SourceReads, p.AdditionalSourceReads)
+		return true, nil
+	})
+	if err == nil {
+		notifyAssignmentsChanged(c.cards.assignmentsChanged)
+	}
+	return result, err
+}
 
 // SubmitBriefCorrection accepts the owner's input against the exact saved direction.
 // A replay returns the same correction and its current disposition.
@@ -225,21 +237,22 @@ func (c *ControlPlane) checkBriefCorrectionRevision(brief briefRecord, revision 
 	return nil
 }
 
-// firstActionableCorrectionID returns the next correction the Architect can address in this brief.
+// actionableCorrection returns the next correction the Architect can address in this brief.
 // A correction waiting on the person is still open but does not wake the Architect.
-func (brief briefRecord) firstActionableCorrectionID() string {
-	for _, correction := range brief.Corrections {
+func (brief *briefRecord) actionableCorrection() *briefCorrection {
+	for i := range brief.Corrections {
+		correction := &brief.Corrections[i]
 		if correction.State == correctionPending {
-			return correction.ID
+			return correction
 		}
 	}
-	return ""
+	return nil
 }
 
 // correctionNextAction projects the waiting correction with the role that can act on it.
 // The task owner decides whether the brief is eligible for correction work on its saved scope.
 func (brief briefRecord) correctionNextAction() *genhighbay.BriefNextActionOutcome {
-	if next := brief.correction(brief.firstActionableCorrectionID()); next != nil {
+	if next := brief.actionableCorrection(); next != nil {
 		return &genhighbay.BriefNextActionOutcome{
 			Actor: "architect", Action: genhighbay.NewBriefNextActionAddressCorrection(next.result()),
 		}
@@ -254,34 +267,40 @@ func (brief briefRecord) correctionNextAction() *genhighbay.BriefNextActionOutco
 	return nil
 }
 
-// recordedOutcomes returns the Architect's next step for the exact saved
+// directionStatus returns the Architect's next step for the exact saved
 // direction from the derivation get_brief uses. Saved outcomes mean it is
 // never record_outcomes.
-func (brief briefRecord) recordedOutcomes(adoption *genhighbay.WorkspaceAdoption) *genhighbay.RecordBriefOutcomesResult {
+func (brief briefRecord) directionStatus(adoption *genhighbay.WorkspaceAdoption) *genhighbay.BriefDirectionStatus {
 	next := brief.architectNextAction(adoption)
 	if next == nil {
 		next = &genhighbay.BriefNextActionOutcome{
 			Actor: "architect", Action: genhighbay.NewBriefNextActionReadyToDraft(&genhighbay.ReadyToDraft{}),
 		}
 	}
-	return &genhighbay.RecordBriefOutcomesResult{
+	return &genhighbay.BriefDirectionStatus{
 		Revision: brief.Outcomes.Revision, Direction: brief.Outcomes.Direction, NextAction: next,
 	}
 }
 
-// recordBriefDirection updates one loaded brief without publishing it. The caller holds the card lock
-// and writes the direction, correction result, and next-step obligation together.
+// recordBriefDirection reports the scope and outcomes while the direction is
+// open to a full replacement. The caller holds the card lock.
 func (c *ControlPlane) recordBriefDirection(
 	brief *briefRecord, p *genhighbay.RecordBriefOutcomesPayload,
 ) (bool, error) {
+	if brief.hasOpenCorrection() {
+		return false, genhighbay.MakeConflict(errors.New("a brief correction still needs a response; reopen it with get_brief"))
+	}
+	direction := *p.Direction
 	var revision int64
-	resolving := brief.hasOpenCorrection()
 	if saved := brief.Outcomes; saved != nil {
-		if p.CorrectionExplanation == nil && !resolving && sameBriefDirection(saved.Direction, p.Direction) &&
+		direction.SourceReads = includeBriefSourceReads(saved.Direction.SourceReads, p.Direction.SourceReads)
+		if sameBriefDirection(saved.Direction, &direction) &&
 			brief.canReplayOutcomeReport(p.PreviousRevision) {
 			return false, nil
 		}
 		revision = saved.Revision
+	} else {
+		direction.SourceReads = includeBriefSourceReads(nil, direction.SourceReads)
 	}
 	if p.PreviousRevision != revision {
 		return false, genhighbay.MakeConflict(errors.New("the brief has newer outcomes or corrections; reopen it with get_brief"))
@@ -293,15 +312,41 @@ func (c *ControlPlane) recordBriefDirection(
 	if hasProposal {
 		return false, genhighbay.MakeConflict(errors.New("the brief already has a proposal; use revise_change"))
 	}
-	if resolving {
-		if err := brief.resolveBriefCorrection(p.Direction, correctionResolution(p.CorrectionExplanation)); err != nil {
-			return false, err
-		}
-	} else if p.CorrectionExplanation != nil {
-		return false, genhighbay.MakeConflict(errors.New("this brief has no open correction to explain; reopen it with get_brief"))
+	if slices.ContainsFunc(brief.Corrections, func(correction briefCorrection) bool {
+		return correction.State == correctionApplied || correction.State == correctionCovered
+	}) {
+		return false, genhighbay.MakeConflict(errors.New("a correction already settled the saved direction; reopen the brief with get_brief"))
 	}
-	brief.Outcomes = &genhighbay.BriefOutcomes{Revision: revision + 1, Direction: p.Direction}
+	brief.Outcomes = &genhighbay.BriefOutcomes{Revision: revision + 1, Direction: &direction}
 	return true, nil
+}
+
+// includeBriefSourceReads keeps saved private reads and adds each exact new
+// observation once. Multiple observations of a source may establish distinct facts.
+func includeBriefSourceReads(saved, reported []*genhighbay.BriefSourceRead) []*genhighbay.BriefSourceRead {
+	if len(reported) == 0 {
+		return saved
+	}
+	type sourceRead struct{ label, locator, observed, readAt string }
+	key := func(read *genhighbay.BriefSourceRead) sourceRead {
+		value := sourceRead{label: read.Label, locator: read.Locator, observed: read.Observed}
+		if read.ReadAt != nil {
+			value.readAt = *read.ReadAt
+		}
+		return value
+	}
+	seen := make(map[sourceRead]struct{}, len(saved)+len(reported))
+	for _, read := range saved {
+		seen[key(read)] = struct{}{}
+	}
+	for _, read := range reported {
+		value := key(read)
+		if _, found := seen[value]; !found {
+			seen[value] = struct{}{}
+			saved = append(saved, read)
+		}
+	}
+	return saved
 }
 
 // sameBriefDirection compares the direction and its source evidence for a report replay.
@@ -365,20 +410,6 @@ func correctionTarget(subject *genhighbay.BriefCorrectionSubject) briefCorrectio
 	return 0
 }
 
-// correctionResolution leaves actual editing to the report and decodes an explanation when supplied.
-func correctionResolution(explanation *genhighbay.BriefCorrectionExplanation) briefCorrectionResolution {
-	if explanation == nil {
-		return briefCorrectionResolution{State: correctionApplied}
-	}
-	if existing, ok := explanation.Reason.AsAlreadyCovered(); ok {
-		return briefCorrectionResolution{
-			State: correctionCovered, CoveredBy: correctionTarget(existing.Subject), Reason: existing.Reason,
-		}
-	}
-	clarification, _ := explanation.Reason.AsNeedsClarification()
-	return briefCorrectionResolution{State: correctionClarify, Reason: clarification.Reason}
-}
-
 // result returns a typed subject without exposing the scope position as an outcome number.
 func (target briefCorrectionTarget) result() *genhighbay.BriefCorrectionSubject {
 	if target == 0 {
@@ -422,8 +453,7 @@ func (brief briefRecord) canReplayOutcomeReport(previous int64) bool {
 		return false
 	}
 	for _, correction := range brief.Corrections {
-		if correction.Submission.Revision == previous ||
-			(correction.State == correctionWithdrawn && correction.DecidedRevision == brief.Outcomes.Revision) {
+		if correction.Submission.Revision == previous || correction.DecidedRevision == brief.Outcomes.Revision {
 			return false
 		}
 	}
@@ -469,47 +499,56 @@ func (brief briefRecord) validateBriefCorrections() error {
 	return nil
 }
 
-// resolveBriefCorrection checks one correction against the current direction and records its outcome.
-// Its caller has checked the exact outcomes revision and saves the direction in the same manifest write.
-func (brief *briefRecord) resolveBriefCorrection(
-	direction *genhighbay.BriefDesignDirection, resolution briefCorrectionResolution,
-) error {
-	correction := brief.correction(brief.firstActionableCorrectionID())
+// applyBriefCorrection edits the selected item or saves the explanation. The
+// caller holds the card lock and has checked the exact direction revision.
+func (brief *briefRecord) applyBriefCorrection(response genhighbay.BriefCorrectionResponse) error {
+	correction := brief.actionableCorrection()
 	if correction == nil {
-		return genhighbay.MakeConflict(errors.New("the correction needs the person's clarification; reopen the brief"))
+		return genhighbay.MakeConflict(errors.New("no correction needs an Architect response at this revision; reopen the brief"))
 	}
-	previous := brief.Outcomes.Direction
+	direction := brief.Outcomes.Direction
+	target := correction.CurrentTarget
 	revision := brief.Outcomes.Revision + 1
-	if resolution.State == correctionApplied {
-		wording, removed, err := correction.CurrentTarget.changedWording(previous, direction)
-		if err != nil {
-			return err
+	switch response.Kind() {
+	case genhighbay.BriefCorrectionResponseKindReword:
+		edit, _ := response.AsReword()
+		old, _ := target.wording(direction)
+		if edit.Wording == old {
+			return genhighbay.MakeUnprocessable(errors.New("give new wording or explain why the existing wording covers the correction"))
+		}
+		if target == 0 {
+			direction.SystemScope = edit.Wording
+		} else {
+			direction.Outcomes[target-1] = edit.Wording
+		}
+		correction.Revised = edit.Wording
+		correction.State = correctionApplied
+	case genhighbay.BriefCorrectionResponseKindRemoveOutcome:
+		if target == 0 || len(direction.Outcomes) == 1 {
+			return genhighbay.MakeUnprocessable(errors.New("the scope and the only remaining outcome cannot be removed"))
+		}
+		direction.Outcomes = slices.Delete(direction.Outcomes, int(target)-1, int(target))
+		correction.Removed = true
+		correction.State = correctionApplied
+		brief.moveCorrectionsAfterRemoval(correction.ID, target, revision)
+	case genhighbay.BriefCorrectionResponseKindAlreadyCovered:
+		covered, _ := response.AsAlreadyCovered()
+		wording, found := correctionTarget(covered.Subject).wording(direction)
+		if !found {
+			return genhighbay.MakeUnprocessable(errors.New("choose the existing wording that covers this correction"))
 		}
 		correction.Revised = wording
-		correction.Removed = removed
-		if removed {
-			brief.moveCorrectionsAfterRemoval(correction.ID, correction.CurrentTarget, revision)
-		}
-	} else {
-		reason := strings.TrimSpace(resolution.Reason)
-		if !sameBriefDirection(previous, direction) || reason == "" || !utf8.ValidString(reason) {
-			return genhighbay.MakeUnprocessable(errors.New("give an explanation without changing the saved scope or outcomes"))
-		}
-		switch resolution.State {
-		case correctionCovered:
-			wording, found := resolution.CoveredBy.wording(previous)
-			if !found {
-				return genhighbay.MakeUnprocessable(errors.New("choose the existing wording that covers this correction"))
-			}
-			correction.Revised = wording
-		case correctionClarify:
-		default:
-			return genhighbay.MakeUnprocessable(errors.New("choose how the Architect addressed the correction"))
-		}
-		correction.Reason = reason
+		correction.Reason = strings.TrimSpace(covered.Reason)
+		correction.State = correctionCovered
+	case genhighbay.BriefCorrectionResponseKindNeedsClarification:
+		clarify, _ := response.AsNeedsClarification()
+		correction.Reason = strings.TrimSpace(clarify.Reason)
+		correction.State = correctionClarify
+	default:
+		return genhighbay.MakeUnprocessable(errors.New("choose how the Architect answered the correction"))
 	}
-	correction.State = resolution.State
 	correction.DecidedRevision = revision
+	brief.Outcomes.Revision = revision
 	return nil
 }
 
@@ -557,31 +596,4 @@ func (target briefCorrectionTarget) wording(direction *genhighbay.BriefDesignDir
 	default:
 		return "", false
 	}
-}
-
-// changedWording proves that the next direction changed the selected row and kept the other rows.
-func (target briefCorrectionTarget) changedWording(
-	before, after *genhighbay.BriefDesignDirection,
-) (wording string, removed bool, err error) {
-	refusal := genhighbay.MakeUnprocessable(errors.New("edit the selected scope or outcome, or explain why it stays as written"))
-	if target == 0 {
-		if after.SystemScope == before.SystemScope || !slices.Equal(before.Outcomes, after.Outcomes) {
-			return "", false, refusal
-		}
-		return after.SystemScope, false, nil
-	}
-	index := int(target) - 1
-	if index < 0 || index >= len(before.Outcomes) || after.SystemScope != before.SystemScope ||
-		len(after.Outcomes) < index || !slices.Equal(before.Outcomes[:index], after.Outcomes[:index]) {
-		return "", false, refusal
-	}
-	if len(after.Outcomes) == len(before.Outcomes)-1 &&
-		slices.Equal(before.Outcomes[index+1:], after.Outcomes[index:]) {
-		return "", true, nil
-	}
-	if len(after.Outcomes) == len(before.Outcomes) && after.Outcomes[index] != before.Outcomes[index] &&
-		slices.Equal(before.Outcomes[index+1:], after.Outcomes[index+1:]) {
-		return after.Outcomes[index], false, nil
-	}
-	return "", false, refusal
 }

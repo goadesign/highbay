@@ -80,6 +80,19 @@ func TestStartedRequestReachesArchitectWhileChecksRun(t *testing.T) {
 		again, err := p.cp.GetBrief(p.guide, &genhighbay.GetBriefPayload{ChangeID: id})
 		require.NoError(t, err)
 		assert.Equal(t, genhighbay.BriefNextActionKindWaitForChecks, again.NextAction.Action.Kind())
+		correction, err := p.cp.SubmitBriefCorrection(p.user, &genhighbay.SubmitBriefCorrectionPayload{
+			ChangeID: id, OutcomesRevision: recorded.Revision, Subject: briefCorrectionTarget(1).result(),
+			Text: "Name the on-call operator.", IdempotencyKey: "operator",
+		})
+		require.NoError(t, err)
+		answered, err := p.cp.AddressBriefCorrection(p.guide, &genhighbay.AddressBriefCorrectionPayload{
+			ChangeID: id, PreviousRevision: correction.OutcomesRevision,
+			Response: genhighbay.NewBriefCorrectionResponseReword(&genhighbay.BriefWordingEdit{
+				Wording: "The on-call operator can see whether the service is up.",
+			}),
+		})
+		require.NoError(t, err)
+		assert.Equal(t, genhighbay.BriefNextActionKindWaitForChecks, answered.NextAction.Action.Kind())
 		p.pass()
 		assert.Equal(t, 1, p.wakes("wake-brief-ready:"+id))
 		opened, err := p.cp.GetBrief(p.guide, &genhighbay.GetBriefPayload{ChangeID: id})

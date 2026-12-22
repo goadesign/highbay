@@ -153,9 +153,9 @@ func architectBriefTask(
 		if briefNeedsMigration(brief) {
 			continue
 		}
-		if id := brief.firstActionableCorrectionID(); id != "" {
+		if pending := brief.actionableCorrection(); pending != nil {
 			if older(correction, correctionAt, brief) {
-				correction = ArchitectTask{Kind: ArchitectBriefCorrection, ChangeID: brief.ChangeID, CorrectionID: id}
+				correction = ArchitectTask{Kind: ArchitectBriefCorrection, ChangeID: brief.ChangeID, CorrectionID: pending.ID}
 				correctionAt = brief.SubmittedAt
 			}
 			continue

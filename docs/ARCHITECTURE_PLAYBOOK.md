@@ -332,7 +332,10 @@ reads on that brief. A Discover correction and its disposition use the same
 brief record. A single revision covers the direction and its corrections, so
 the owner can check that revision under the lock that saves the first
 proposal. The team reads the saved correction to wake the Architect along the
-existing assignment route. The evaluated proposal carries the authored boundary document in
+existing assignment route. The Architect answers through
+[`address_brief_correction`](REFERENCE.md#address_brief_correction).
+The control plane applies the answer to the selected item and adds any newly
+consulted private sources in the same save. The evaluated proposal carries the authored boundary document in
 `docs/design/boundary/report.md` when the draft includes one. Its scope and
 claims travel with the design revision. The private brief record owns local
 source locators and recorded read times.

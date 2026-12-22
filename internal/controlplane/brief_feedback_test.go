@@ -28,7 +28,8 @@ func TestBriefCorrectionReopens(t *testing.T) {
 	report := &genhighbay.RecordBriefOutcomesPayload{
 		ChangeID: id,
 		Direction: &genhighbay.BriefDesignDirection{
-			SystemScope: "Track parcels.", Outcomes: []string{"Anyone can see each parcel's scan."},
+			SystemScope: "Track parcels.",
+			Outcomes:    []string{"Anyone can see each parcel's scan.", "Report late parcels."},
 		},
 	}
 	initial, err := cp.RecordBriefOutcomes(architect, report)
@@ -55,7 +56,8 @@ func TestBriefCorrectionReopens(t *testing.T) {
 	brief, found, err := cp.lookupOwnedBrief(owner, id)
 	require.NoError(t, err)
 	require.True(t, found)
-	assert.Equal(t, saved.ID, brief.firstActionableCorrectionID())
+	require.NotNil(t, brief.actionableCorrection())
+	assert.Equal(t, saved.ID, brief.actionableCorrection().ID)
 	assert.Equal(t, initial.Revision+1, brief.Outcomes.Revision)
 	assertServiceError(t, brief.checkProposalOutcomes(&brief.Outcomes.Revision), "conflict")
 	opened, err = cp.GetBrief(architect, &genhighbay.GetBriefPayload{ChangeID: id})
@@ -79,30 +81,57 @@ func TestBriefCorrectionReopens(t *testing.T) {
 	assertServiceError(t, err, "conflict")
 	report.PreviousRevision = brief.Outcomes.Revision
 	_, err = cp.RecordBriefOutcomes(architect, report)
-	assertServiceError(t, err, "unprocessable")
-	report.Direction.Outcomes = []string{"The parcel owner can see its scan."}
-	newer, err := cp.RecordBriefOutcomes(architect, report)
+	assertServiceError(t, err, "conflict")
+	const revised = "The parcel owner can see its scan."
+	answer := &genhighbay.AddressBriefCorrectionPayload{
+		ChangeID: id, PreviousRevision: brief.Outcomes.Revision,
+		Response: genhighbay.NewBriefCorrectionResponseReword(&genhighbay.BriefWordingEdit{Wording: revised}),
+	}
+	_, err = cp.AddressBriefCorrection(person, answer)
+	assertServiceError(t, err, "forbidden")
+	newer, err := cp.AddressBriefCorrection(architect, answer)
 	require.NoError(t, err)
 	assert.Equal(t, brief.Outcomes.Revision+1, newer.Revision)
+	assert.Equal(t, []string{revised, "Report late parcels."}, newer.Direction.Outcomes)
+	_, err = cp.AddressBriefCorrection(architect, answer)
+	assertServiceError(t, err, "conflict")
 	_, err = cp.withdrawBriefCorrection(person, id, saved.ID, newer.Revision)
 	assertServiceError(t, err, "conflict")
 	applied, err := cp.submitBriefCorrection(person, id, input)
 	require.NoError(t, err)
 	assert.Equal(t, saved.ID, applied.ID)
 	assert.Equal(t, correctionApplied, applied.State)
-	assert.Equal(t, report.Direction.Outcomes[0], applied.Revised)
+	assert.Equal(t, revised, applied.Revised)
+	report.PreviousRevision = newer.Revision
+	_, err = cp.RecordBriefOutcomes(architect, report)
+	assertServiceError(t, err, "conflict")
+	report.Direction = newer.Direction
+	unchanged, err := cp.RecordBriefOutcomes(architect, report)
+	require.NoError(t, err)
+	assert.Equal(t, newer.Revision, unchanged.Revision)
 
 	latest, err := cp.submitBriefCorrection(person, id, briefCorrectionSubmission{
 		Revision: newer.Revision, Target: 1, Words: "Let the carrier see the scan as well.", RetryKey: "carrier-access",
 	})
 	require.NoError(t, err)
-	withdrawn, err := cp.withdrawBriefCorrection(person, id, latest.ID, newer.Revision+1)
+	answer.PreviousRevision = newer.Revision + 1
+	replacement, err := cp.submitBriefCorrection(person, id, briefCorrectionSubmission{
+		Revision: answer.PreviousRevision, Target: 1, Words: "Let the recipient see the scan.", RetryKey: "recipient-access",
+		Replaces: latest.ID,
+	})
+	require.NoError(t, err)
+	_, err = cp.AddressBriefCorrection(architect, answer)
+	assertServiceError(t, err, "conflict")
+	answer.PreviousRevision++
+	withdrawn, err := cp.withdrawBriefCorrection(person, id, replacement.ID, answer.PreviousRevision)
 	require.NoError(t, err)
 	assert.Equal(t, correctionWithdrawn, withdrawn.State)
-	again, err := cp.withdrawBriefCorrection(person, id, latest.ID, newer.Revision+1)
+	again, err := cp.withdrawBriefCorrection(person, id, replacement.ID, answer.PreviousRevision)
 	require.NoError(t, err)
 	assert.Equal(t, withdrawn, again)
-	report.PreviousRevision = newer.Revision + 1
+	_, err = cp.AddressBriefCorrection(architect, answer)
+	assertServiceError(t, err, "conflict")
+	report.PreviousRevision = answer.PreviousRevision
 	_, err = cp.RecordBriefOutcomes(architect, report)
 	assertServiceError(t, err, "conflict")
 
@@ -123,43 +152,103 @@ func TestBriefCorrectionReopens(t *testing.T) {
 	assertServiceError(t, err, "conflict")
 }
 
+// TestBriefReportAfterWithdrawalKeepsEvidence allows an ordinary report after
+// the only correction is withdrawn and keeps evidence from the earlier clarification.
+func TestBriefReportAfterWithdrawalKeepsEvidence(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{})
+	guide, person := asCaller(pageOwner, CallerGuide), asCaller(pageOwner, CallerUser)
+	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Track arrivals."})
+	require.NoError(t, err)
+	report := &genhighbay.RecordBriefOutcomesPayload{
+		ChangeID: brief.ChangeID,
+		Direction: &genhighbay.BriefDesignDirection{
+			SystemScope: "Track arriving parcels.", Outcomes: []string{"Show arrival scans."},
+		},
+	}
+	initial, err := cp.RecordBriefOutcomes(guide, report)
+	require.NoError(t, err)
+	correction, err := cp.SubmitBriefCorrection(person, &genhighbay.SubmitBriefCorrectionPayload{
+		ChangeID: brief.ChangeID, OutcomesRevision: initial.Revision,
+		Subject: briefCorrectionTarget(1).result(), Text: "Show the latest scan.", IdempotencyKey: "latest",
+	})
+	require.NoError(t, err)
+	read := &genhighbay.BriefSourceRead{Label: "Scanner notes", Locator: "/evidence/scanner.md",
+		Observed: "The carrier distinguishes arrival and delivery."}
+	answer, err := cp.AddressBriefCorrection(guide, &genhighbay.AddressBriefCorrectionPayload{
+		ChangeID: brief.ChangeID, PreviousRevision: correction.OutcomesRevision,
+		Response: genhighbay.NewBriefCorrectionResponseNeedsClarification(&genhighbay.BriefCorrectionClarification{
+			Reason: "Should a delivery scan count?",
+		}),
+		AdditionalSourceReads: []*genhighbay.BriefSourceRead{read},
+	})
+	require.NoError(t, err)
+	withdrawn, err := cp.WithdrawBriefCorrection(person, &genhighbay.WithdrawBriefCorrectionPayload{
+		ChangeID: brief.ChangeID, CorrectionID: correction.CorrectionID, OutcomesRevision: answer.Revision,
+	})
+	require.NoError(t, err)
+	report.PreviousRevision = withdrawn.OutcomesRevision
+	report.Direction.Outcomes = []string{"Show arrival times."}
+	next, err := cp.RecordBriefOutcomes(guide, report)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Show arrival times."}, next.Direction.Outcomes)
+	assert.Equal(t, []*genhighbay.BriefSourceRead{read}, next.Direction.SourceReads)
+}
+
 // TestBriefCorrectionDispositions distinguishes an explanation from an actual edit,
 // and protects a second request when applying an earlier one moves or removes its row.
 func TestBriefCorrectionDispositions(t *testing.T) {
 	t.Parallel()
-	direction := &genhighbay.BriefDesignDirection{
-		SystemScope: "Track parcels.", Outcomes: []string{"Show scans.", "Show delivery times."},
-	}
+	removeOutcome := genhighbay.NewBriefCorrectionResponseRemoveOutcome(&genhighbay.BriefOutcomeRemoval{})
 	t.Run("existing wording and clarification keep the direction", func(t *testing.T) {
+		direction := &genhighbay.BriefDesignDirection{
+			SystemScope: "Track parcels.", Outcomes: []string{"Show scans.", "Show delivery times."},
+		}
 		brief := briefRecord{Outcomes: &genhighbay.BriefOutcomes{Revision: 3, Direction: direction}, Corrections: []briefCorrection{
 			{ID: "first", CurrentTarget: 1, State: correctionPending},
 			{ID: "second", CurrentTarget: 2, State: correctionPending},
 		}}
-		require.NoError(t, brief.resolveBriefCorrection(direction, briefCorrectionResolution{
-			State: correctionCovered, CoveredBy: 1, Reason: "The scan is already visible.",
-		}))
+		covered := genhighbay.NewBriefCorrectionResponseAlreadyCovered(&genhighbay.ExistingBriefWording{
+			Subject: briefCorrectionTarget(1).result(), Reason: "The scan is already visible.",
+		})
+		require.NoError(t, brief.applyBriefCorrection(covered))
 		assert.Equal(t, correctionCovered, brief.Corrections[0].State)
 		assert.Equal(t, "Show scans.", brief.Corrections[0].Revised)
-		brief.Outcomes.Revision++
-		require.NoError(t, brief.resolveBriefCorrection(direction, briefCorrectionResolution{
-			State: correctionClarify, Reason: "Choose a delivery time when two carriers report it.",
-		}))
+		clarify := genhighbay.NewBriefCorrectionResponseNeedsClarification(&genhighbay.BriefCorrectionClarification{
+			Reason: "Choose a delivery time when two carriers report it.",
+		})
+		require.NoError(t, brief.applyBriefCorrection(clarify))
 		assert.Equal(t, correctionClarify, brief.Corrections[1].State)
-		assert.Empty(t, brief.firstActionableCorrectionID())
+		assert.Equal(t, []string{"Show scans.", "Show delivery times."}, direction.Outcomes)
+		assert.Nil(t, brief.actionableCorrection())
 		assert.True(t, brief.hasOpenCorrection())
 	})
 	t.Run("removing a row only moves an unaffected target", func(t *testing.T) {
+		direction := &genhighbay.BriefDesignDirection{
+			SystemScope: "Track parcels.", Outcomes: []string{"Show scans.", "Show delivery times."},
+		}
 		brief := briefRecord{Outcomes: &genhighbay.BriefOutcomes{Revision: 4, Direction: direction}, Corrections: []briefCorrection{
 			{ID: "first", CurrentTarget: 1, State: correctionPending},
 			{ID: "other-on-same-row", CurrentTarget: 1, State: correctionPending},
 			{ID: "still-visible", CurrentTarget: 2, State: correctionPending},
 		}}
-		require.NoError(t, brief.resolveBriefCorrection(&genhighbay.BriefDesignDirection{
-			SystemScope: direction.SystemScope, Outcomes: direction.Outcomes[1:],
-		}, briefCorrectionResolution{State: correctionApplied}))
+		require.NoError(t, brief.applyBriefCorrection(removeOutcome))
 		assert.True(t, brief.Corrections[0].Removed)
+		assert.Equal(t, []string{"Show delivery times."}, direction.Outcomes)
 		assert.Equal(t, correctionClarify, brief.Corrections[1].State)
 		assert.EqualValues(t, 1, brief.Corrections[2].CurrentTarget)
-		assert.Equal(t, "still-visible", brief.firstActionableCorrectionID())
+		require.NotNil(t, brief.actionableCorrection())
+		assert.Equal(t, "still-visible", brief.actionableCorrection().ID)
+	})
+	t.Run("the scope and sole outcome cannot be removed", func(t *testing.T) {
+		for _, target := range []briefCorrectionTarget{0, 1} {
+			direction := &genhighbay.BriefDesignDirection{SystemScope: "Track parcels.", Outcomes: []string{"Show scans."}}
+			brief := briefRecord{Outcomes: &genhighbay.BriefOutcomes{Revision: 3, Direction: direction},
+				Corrections: []briefCorrection{{ID: "first", CurrentTarget: target, State: correctionPending}}}
+			err := brief.applyBriefCorrection(removeOutcome)
+			assertServiceError(t, err, "unprocessable")
+			assert.EqualValues(t, 3, brief.Outcomes.Revision)
+			assert.Equal(t, correctionPending, brief.Corrections[0].State)
+		}
 	})
 }

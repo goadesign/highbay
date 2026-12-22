@@ -1,7 +1,10 @@
 // This file declares the person's early correction to the Architect's saved brief direction.
 package design
 
-import . "goa.design/goa/v3/dsl"
+import (
+	. "goa.design/goa-ai/dsl"
+	. "goa.design/goa/v3/dsl"
+)
 
 // BriefScope identifies the sentence describing what the system is responsible for.
 var BriefScope = Type("BriefScope", func() {
@@ -110,19 +113,51 @@ var ExistingBriefWording = Type("ExistingBriefWording", func() {
 	Required("subject", "reason")
 })
 
-// BriefCorrectionExplanation explains the selected correction when the saved direction stays as written.
-var BriefCorrectionExplanation = Type("BriefCorrectionExplanation", func() {
-	Description("Why the Architect is keeping the saved direction when addressing the next correction.")
-	OneOf("reason", "The existing wording already covers the request, or the person needs to clarify it.", func() {
-		TypeName("BriefCorrectionExplanationReason")
-		Attribute("already_covered", ExistingBriefWording)
-		Attribute("needs_clarification", BriefCorrectionClarification)
+// BriefWordingEdit gives the new words for the scope or outcome selected by a correction.
+var BriefWordingEdit = Type("BriefWordingEdit", func() {
+	Description("The Architect's replacement wording for the single scope or outcome named by the correction.")
+	Attribute("wording", String, "The new sentence the person will see for the selected item.", func() {
+		Pattern(nonBlank)
+		MaxLength(400)
 	})
-	Required("reason")
+	Required("wording")
 })
 
-// briefFeedbackMethods exposes the project owner's writes to the saved correction record.
+// BriefOutcomeRemoval describes a response that removes the selected outcome.
+var BriefOutcomeRemoval = Type("BriefOutcomeRemoval", func() {
+	Description("The Architect answers the correction by removing the selected outcome. The system scope and the only remaining outcome cannot be removed.")
+})
+
+// briefFeedbackMethods exposes the person's correction writes and the Architect's response.
 func briefFeedbackMethods() {
+	Method("address_brief_correction", func() {
+		Description("Answer the next pending correction in the brief revision the Architect read. Highbay applies the response to that correction and adds any newly consulted private sources while keeping the rest of the direction. The result returns the saved direction and who acts next.")
+		Payload(func() {
+			Attribute("change_id", String, "The saved brief for which Highbay assigned the correction.", func() { MinLength(1) })
+			Attribute("previous_revision", Int64, "The current direction revision, from outcomes.revision in get_brief or revision in the last direction write result.", func() { Minimum(1) })
+			OneOf("response", "The Architect's answer to the selected correction.", func() {
+				TypeName("BriefCorrectionResponse")
+				Attribute("reword", BriefWordingEdit)
+				Attribute("remove_outcome", BriefOutcomeRemoval)
+				Attribute("already_covered", ExistingBriefWording)
+				Attribute("needs_clarification", BriefCorrectionClarification)
+			})
+			Attribute("additional_source_reads", ArrayOf(BriefSourceRead), "New private sources the Architect consulted to answer this correction. Earlier source reads remain saved.")
+			Required("change_id", "previous_revision", "response")
+		})
+		Result(BriefDirectionStatus)
+		Error("not_found", ErrorResult, "The Architect has no saved brief with this change ID.")
+		Error("conflict", ErrorResult, "The brief changed, the first proposal is saved, or the correction no longer needs an Architect response.")
+		Error("unprocessable", ErrorResult, "The response does not fit the selected scope or outcome, or migration still holds the brief.")
+		Tool("address_brief_correction", "Answer the pending correction at the saved outcomes revision. Supply the new wording, remove the selected outcome, identify existing wording that covers it, or explain what the person needs to clarify. Include any newly consulted private sources. Returns the saved revision, direction, and next action.")
+		HTTP(func() {
+			PUT("/changes/briefs/{change_id}/correction-response")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+		})
+	})
 	Method("submit_brief_correction", func() {
 		Description("Save the person's correction to a scope or an outcome before the first proposal. Highbay checks the exact revision the person reviewed and wakes the Architect from the saved correction. Replaying the same key and input returns that correction and its current disposition.")
 		Payload(func() {

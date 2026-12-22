@@ -1274,6 +1274,7 @@ all act for that owner.
 | [`begin_change`](#begin_change) |  | ✓ | | | | | MCP tool and HTTP |
 | [`get_brief`](#get_brief) |  | ✓ | ✓ | | | | MCP tool and HTTP |
 | [`record_brief_outcomes`](#record_brief_outcomes) |  | ✓ | | | | | MCP tool and HTTP |
+| [`address_brief_correction`](#address_brief_correction) |  | ✓ | | | | | MCP tool and HTTP |
 | [`propose_change`](#propose_change) | | ✓ | | | | | MCP tool and HTTP |
 | [`revise_change`](#revise_change) | | ✓ | | | | | MCP tool and HTTP |
 | [`confirm_intent`](#confirm_intent) | ✓ | | | | | | MCP tool and HTTP |
@@ -2105,18 +2106,32 @@ state. A missing or unowned brief returns `not_found`.
 the Architect. Save what the first proposal should cover. Send the full scope
 and outcomes and the `previous_revision` from `get_brief`. Use zero for the
 first report. The revision covers the direction and its corrections. When
-`next_action` names a correction, edit the selected scope or outcome. To
-explain why the text already covers it or what the person needs to clarify,
-keep the saved direction and send `correction_explanation`. The result names
-the next step, including when Highbay is still running checks. An older
-revision or an existing proposal returns `conflict`. The person's brief and
-files remain available.
+`next_action` assigns a correction, use
+[`address_brief_correction`](#address_brief_correction). Highbay keeps saved
+private source reads and adds newly consulted sources from the report. The
+result names the next step, including when Highbay is still running checks.
+A stale report, a competing report after a correction, or an existing
+proposal returns `conflict`. The person's brief and files remain available.
 The project's private report can include source reads. The evaluated design
 document carries the facts the proposal relies on. Use repository-relative
 paths or shared URLs in design-document links. `refresh_story` refuses links to
 local files. `propose_change` and `revise_change` refuse design documents that
 include a machine-local path recorded with the brief and identify the document
 to edit.
+
+#### `address_brief_correction`
+
+`PUT /changes/briefs/{change_id}/correction-response` or MCP tool
+`address_brief_correction`, the Architect. When `next_action` assigns a
+correction, send the direction's current revision as `previous_revision`.
+Read it from `outcomes.revision` in `get_brief` or `revision` in the most
+recent direction write. Send one response. Reword the selected item, remove a selected outcome when
+another remains, identify the existing wording that covers the request, or
+ask for clarification. Highbay saves the response with the current
+direction and any `additional_source_reads`, then returns the saved
+revision and next step. The privately recorded sources remain available to
+the proposal checks. A stale answer, a correction that no longer needs a
+response, or a saved proposal returns `conflict`.
 
 #### `list_changes`
 

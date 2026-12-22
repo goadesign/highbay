@@ -418,8 +418,9 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Track arrivals."})
 	require.NoError(t, err)
 	const locator = "/evidence/carrier-interface.yaml"
+	const correctionLocator = "/evidence/carrier-arrival-example.yaml"
 	const document = "docs/design/boundary/report.md"
-	_, err = cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
+	initial, err := cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
 		ChangeID: brief.ChangeID,
 		Direction: &genhighbay.BriefDesignDirection{
 			SystemScope: "Track arriving parcels.",
@@ -431,6 +432,24 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
+	correction, err := cp.SubmitBriefCorrection(user, &genhighbay.SubmitBriefCorrectionPayload{
+		ChangeID: brief.ChangeID, OutcomesRevision: initial.Revision,
+		Subject: briefCorrectionTarget(1).result(), Text: "Show arrival events.", IdempotencyKey: "arrival-events",
+	})
+	require.NoError(t, err)
+	covered, err := cp.AddressBriefCorrection(guide, &genhighbay.AddressBriefCorrectionPayload{
+		ChangeID: brief.ChangeID, PreviousRevision: correction.OutcomesRevision,
+		Response: genhighbay.NewBriefCorrectionResponseAlreadyCovered(&genhighbay.ExistingBriefWording{
+			Subject: briefCorrectionTarget(1).result(), Reason: "The outcome already covers arrival scans.",
+		}),
+		AdditionalSourceReads: []*genhighbay.BriefSourceRead{
+			initial.Direction.SourceReads[0],
+			{Label: "Arrival example", Locator: correctionLocator, Observed: "An arrival scan carries a timestamp."},
+		},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, initial.Direction.Outcomes, covered.Direction.Outcomes)
+	require.Len(t, covered.Direction.SourceReads, 3)
 	workspace, dev, ino := cp.currentWorkspaceTarget()
 	const operationID = "abababababababababababababababab"
 	stageReport := func(report string) {
@@ -449,15 +468,17 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 			},
 		}
 	}
-	stageReport("The carrier documents its arrival scans in `" + locator + "`.")
 	proposal := &genhighbay.ProposeChangePayload{
-		ChangeID:         brief.ChangeID,
+		ChangeID: brief.ChangeID, OutcomesRevision: &covered.Revision,
 		StoryRefreshOpID: new(operationID), Analysis: studioCP1Analysis(),
 	}
-	_, err = cp.ProposeChange(guide, proposal)
-	assertServiceError(t, err, "unprocessable")
-	require.ErrorContains(t, err, document+" includes a private source reference")
-	assert.NotContains(t, err.Error(), locator)
+	for _, privateLocator := range []string{locator, correctionLocator} {
+		stageReport("The carrier documents its arrival scans in `" + privateLocator + "`.")
+		_, err = cp.ProposeChange(guide, proposal)
+		assertServiceError(t, err, "unprocessable")
+		require.ErrorContains(t, err, document+" includes a private source reference")
+		assert.NotContains(t, err.Error(), privateLocator)
+	}
 
 	stageReport("The carrier contract describes `/v1/arrivals`, as listed in `docs/design/index.md`.")
 	first, err := cp.ProposeChange(guide, proposal)
