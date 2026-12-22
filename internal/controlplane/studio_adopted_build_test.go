@@ -710,33 +710,23 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 		sum, found, err := readGitBlob(t.Context(), repo, base, "go.sum")
 		require.NoError(t, err)
 		require.True(t, found)
-		// A Build started before Highbay tracked outputs must still accept
-		// a dependency change without rewriting its generated contracts.
-		legacy := commitStudioDeletion(t, repo, base, "legacy-base", genpublish.OutputsPath)
-		changed, err := cp.verifyBaseManifestInvariants(t.Context(), repo, "", legacy, saved,
-			map[string]string{
-				"go.mod": string(mod) + "\nrequire golang.org/x/time v0.16.0\n",
-				"go.sum": string(sum) +
-					"golang.org/x/time v0.16.0 h1:vMb6ptszcQMkcwiRTAuNNU50gom6++Q/6gY2hDM6VDE=\n" +
-					"golang.org/x/time v0.16.0/go.mod h1:rVKOqvZeKvrDKTQiAHJ7wmwP0RzleSphoEA9RcdLA0s=\n",
-			},
-		)
+		updatedManifests := map[string]string{
+			"go.mod": string(mod) + "\nrequire golang.org/x/time v0.16.0\n",
+			"go.sum": string(sum) +
+				"golang.org/x/time v0.16.0 h1:vMb6ptszcQMkcwiRTAuNNU50gom6++Q/6gY2hDM6VDE=\n" +
+				"golang.org/x/time v0.16.0/go.mod h1:rVKOqvZeKvrDKTQiAHJ7wmwP0RzleSphoEA9RcdLA0s=\n",
+		}
+		changed, err := cp.verifyBaseManifestInvariants(t.Context(), repo, "", base, saved, updatedManifests)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"go.mod", "go.sum"}, changed)
-	})
-}
 
-// TestBaseContractsOnlyAllowTheFirstOutputRecord keeps a dependency-only
-// update from changing any existing file or adding another output.
-func TestBaseContractsOnlyAllowTheFirstOutputRecord(t *testing.T) {
-	const contract = "gen/shop/service.go"
-	legacy := map[string]string{contract: "original"}
-	current := map[string]string{contract: "original", genpublish.OutputsPath: "record"}
-	assert.True(t, sameBaseContracts(legacy, maps.Clone(current)))
-	assert.False(t, sameBaseContracts(legacy, map[string]string{contract: "changed", genpublish.OutputsPath: "record"}))
-	assert.False(t, sameBaseContracts(legacy, map[string]string{contract: "original", "gen/extra": "new"}))
-	assert.False(t, sameBaseContracts(current, map[string]string{contract: "original", genpublish.OutputsPath: "new"}))
-	assert.False(t, sameBaseContracts(current, legacy))
+		incomplete := commitStudioDeletion(t, repo, base, "base-missing-output-record", genpublish.OutputsPath)
+		_, err = cp.verifyBaseManifestInvariants(t.Context(), repo, "", incomplete, saved, updatedManifests)
+		var refusal interface{ GoaErrorName() string }
+		require.ErrorAs(t, err, &refusal)
+		assert.Equal(t, "unprocessable", refusal.GoaErrorName())
+		assert.ErrorContains(t, err, "updated dependencies altered generated ContractFilesClosure bytes")
+	})
 }
 
 // TestBuildAdoptedProjectAddsNewService follows a hand-committed contract
