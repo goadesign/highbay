@@ -62,15 +62,23 @@ const BOOTSTRAP_COLLECTORS =
               const sources = entry.sources || [];
               const activityOnly = sources.length > 0 && sources.every(({ node }) =>
                 (node instanceof Element ? node : node?.parentElement)?.closest(".workspace-activity-panel"));
+              // Each source names its element, how far it moved on each axis,
+              // and its visible size before and after, so a reported shift says
+              // what moved without a rerun.
               shifts.push({
                 value: entry.value || 0,
                 start_time: entry.startTime || 0,
                 activity_only: activityOnly,
+                viewport: innerWidth + "×" + innerHeight,
                 sources: sources.map(({ node, previousRect, currentRect }) => {
-                  const move = Math.round(currentRect.y - previousRect.y);
+                  const moveX = Math.round(currentRect.x - previousRect.x);
+                  const moveY = Math.round(currentRect.y - previousRect.y);
+                  const size = (rect) => Math.round(rect.width) + "×" + Math.round(rect.height);
                   const element = node instanceof Element ? node : node?.parentElement;
                   const activity = element?.closest("[data-activity-role]")?.querySelector(".activity-panel-role-title strong");
-                  return node?.nodeName + "." + (node?.className || "") + (move === 0 ? "" : " Δy=" + move) +
+                  const className = typeof node?.className === "string" ? node.className : node?.getAttribute?.("class") ?? "";
+                  return node?.nodeName + "." + className + (moveX === 0 ? "" : " Δx=" + moveX) + (moveY === 0 ? "" : " Δy=" + moveY) +
+                    " " + size(previousRect) + "→" + size(currentRect) +
                     (activity === null || activity === undefined ? "" : " (" + activity.textContent.trim() + ")");
                 }),
               });
@@ -850,7 +858,7 @@ async function collectMetrics(tab) {
         anchors,
         checklist_count: checklistSteps.length,
         shift_sources: shifts.slice(-4).map((shift) =>
-          (shift.value || 0).toFixed(4) + " " + (shift.sources || []).join(", ")),
+          (shift.value || 0).toFixed(4) + " at " + shift.viewport + ": " + (shift.sources || []).join(", ")),
         stage_scroll_top: Math.round(document.querySelector("main")?.scrollTop || 0),
         body_scroll_top: (document.body && document.body !== document.scrollingElement &&
           document.body.scrollTop !== document.scrollingElement?.scrollTop) ? Math.round(document.body.scrollTop || 0) : 0,
