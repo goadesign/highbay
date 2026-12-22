@@ -162,7 +162,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
       : updating ? "Agree and update build" : "Agree and build"}
   </Button> : reviewing ? <Button variant="secondary" disabled={disabled} aria-describedby={describesAgree}
     onClick={() => setControls({ ...controls, early: true, expanded: false })}>
-    Agree before the review finishes
+    Agree while the Skeptic reviews
   </Button> : null;
   const agreementAction = preferHold ? hold : agree;
   const alternateAgreement = preferHold ? agree : hold;
@@ -221,14 +221,14 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
         ))}
       </Ledger>
     )}
-    <ModalDialog id="workspace-agree-early" open={earlyOpen} title="Agree before the review finishes?"
+    <ModalDialog id="workspace-agree-early" open={earlyOpen}
+      title={updating ? "Update the build before the Skeptic finishes?" : "Start the build before the Skeptic finishes?"}
       onClose={closeEarlyAgreement} footer={<>
         <Button variant="secondary" disabled={disabled || launchUnavailable} aria-describedby={describesCoverage}
-          onClick={() => { closeEarlyAgreement(); onAgree(true); }}>Agree now</Button>
-        <Button variant="primary" onClick={closeEarlyAgreement}>Wait for the review</Button>
+          onClick={() => { closeEarlyAgreement(); onAgree(true); }}>{updating ? "Update build" : "Start build"}</Button>
+        <Button variant="primary" onClick={closeEarlyAgreement}>Wait for the Skeptic</Button>
       </>}>
-      <p>{updating ? "The build will use this update without waiting for the review." : "The build will start without waiting for the review."}</p>
-      <p>Findings appear in Validate before you approve. You can pause the build at any time.</p>
+      <p>Review any findings in Validate before you merge. You can pause the build while it runs.</p>
       {earlyOpen ? coverageNote : null}
       {launchChoices}
     </ModalDialog>

@@ -134297,7 +134297,7 @@ variant: "secondary",
 disabled,
 "aria-describedby": describesAgree,
 onClick: () => setControls({ ...controls, early: !0, expanded: !1 }),
-children: "Agree before the review finishes"
+children: "Agree while the Skeptic reviews"
 }
 ) : null, agreementAction = preferHold ? hold : agree, alternateAgreement = preferHold ? agree : hold, walkFirst = !prominent && !preferHold;
 if (admission !== void 0) return /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { className: "proposal-agreement", ref: feedback, tabIndex: -1, children: [
@@ -134371,7 +134371,7 @@ ModalDialog,
 {
 id: "workspace-agree-early",
 open: earlyOpen,
-title: "Agree before the review finishes?",
+title: updating ? "Update the build before the Skeptic finishes?" : "Start the build before the Skeptic finishes?",
 onClose: closeEarlyAgreement,
 footer: /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)(import_jsx_runtime98.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(
@@ -134383,14 +134383,13 @@ disabled: disabled || launchUnavailable,
 onClick: () => {
 closeEarlyAgreement(), onAgree(!0);
 },
-children: "Agree now"
+children: updating ? "Update build" : "Start build"
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime98.jsx)(Button, { variant: "primary", onClick: closeEarlyAgreement, children: "Wait for the review" })
+/* @__PURE__ */ (0, import_jsx_runtime98.jsx)(Button, { variant: "primary", onClick: closeEarlyAgreement, children: "Wait for the Skeptic" })
 ] }),
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime98.jsx)("p", { children: updating ? "The build will use this update without waiting for the review." : "The build will start without waiting for the review." }),
-/* @__PURE__ */ (0, import_jsx_runtime98.jsx)("p", { children: "Findings appear in Validate before you approve. You can pause the build at any time." }),
+/* @__PURE__ */ (0, import_jsx_runtime98.jsx)("p", { children: "Review any findings in Validate before you merge. You can pause the build while it runs." }),
 earlyOpen ? coverageNote : null,
 launchChoices
 ]
@@ -135040,7 +135039,7 @@ let findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement
 renderMessageMarkdown(item.skeptic_view, { softBreak: "space" })
 ] });
 return /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
-findings.length > 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "dp-lead", children: snapshot.skeptic_status === "reviewed" ? "The Skeptic reviewed this proposal and found no issues." : "The independent review has yet to report on this proposal." }),
+findings.length > 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "dp-lead", children: snapshot.skeptic_status === "reviewed" ? "The Skeptic reviewed this proposal and found no issues." : "The Skeptic hasn\u2019t reported on this proposal yet." }),
 fixFindings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("p", { className: "dp-group", children: [
 fixFindings.length,

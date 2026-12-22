@@ -11197,18 +11197,21 @@ test("early agreement closes when the review finishes or the proposal changes", 
     { key: "notify", title: "Notify the responder", complete: false, examples: [] },
     { key: "escalate", title: "Escalate an alert", complete: false, examples: [] },
   ];
-  const render = (state, revision) => React.act(() => root.render(React.createElement(ProposalAgreement, {
-    state, prominent: true, disabled: false, launchUnavailable: false, updating: false,
+  const render = (state, revision, updating = false) => React.act(() => root.render(React.createElement(ProposalAgreement, {
+    state, prominent: true, disabled: false, launchUnavailable: false, updating,
     includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, holdFirst: false,
     coverage: { flows, affectedFlowKeys: new Set(flows.map(({ key }) => key)), changeID: "alerts", revision },
     onNavigate: () => {}, onAgree: () => assert.fail("review transitions must never agree to a proposal"),
   })));
   const dialog = () => host.querySelector("dialog[open]");
-  const openEarly = () => {
-    const opener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree before the review finishes");
+  const openEarly = (action) => {
+    const opener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree while the Skeptic reviews");
     assert.ok(opener, "the active review offers early agreement");
     React.act(() => opener.click());
     assert.ok(dialog());
+    assert.match(dialog().textContent, new RegExp(action + " the build before the Skeptic finishes\\?"));
+    assert.equal(dialog().querySelector("[data-primary-action]").textContent, "Wait for the Skeptic");
+    assert.ok([...dialog().querySelectorAll("button")].some((button) => button.textContent === action + " build"));
     React.act(() => dialog().querySelector("[aria-expanded]").click());
   };
   const assertClosed = () => {
@@ -11220,13 +11223,13 @@ test("early agreement closes when the review finishes or the proposal changes", 
 
   try {
     render("skeptic_running", "revision-one");
-    openEarly();
+    openEarly("Start");
     render("ready", "revision-one");
     assertClosed();
 
-    render("skeptic_running", "revision-two");
+    render("skeptic_running", "revision-two", true);
     assertClosed();
-    openEarly();
+    openEarly("Update");
     render("skeptic_running", "revision-three");
     assertClosed();
   } finally {

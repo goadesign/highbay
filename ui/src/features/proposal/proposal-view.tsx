@@ -128,7 +128,7 @@ export function ReviewRecordContent({ snapshot, onOpenLinkedQuestion }: {
         <p className="dp-lead">
           {snapshot.skeptic_status === "reviewed"
             ? "The Skeptic reviewed this proposal and found no issues."
-            : "The independent review has yet to report on this proposal."}
+            : "The Skeptic hasn’t reported on this proposal yet."}
         </p>
       )}
       {fixFindings.length === 0 ? null : <>
