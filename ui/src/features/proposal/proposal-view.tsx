@@ -3,7 +3,8 @@
 import React, { useId, useRef, useState } from "react";
 import {
   Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
-  PillSwitch, RowRequest, SplitPane, StageLead, StageRail, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
+  PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceStage, renderMessageMarkdown,
+  type QuestionDraft,
   type DocumentEdits,
 } from "../../ui";
 import { rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
@@ -61,6 +62,8 @@ interface ProposalViewProps {
   privateSources?: React.ReactNode;
   disabled: boolean;
   error: string | null;
+  // errorDetails is a server's own output for error, behind Technical details.
+  errorDetails?: string;
   draft: StoredProposalAnswer;
   activeNote: DesignNoteDraft | null;
   sendingNote: boolean;
@@ -199,7 +202,7 @@ export function ProposalView({
   draftScope, showEarlierDrafts, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates,
   questionsToAnswer, deferred, original, feedback,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
-  disabled, error, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
+  disabled, error, errorDetails, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel, onOpenUpdate,
   onDecision, reviewOpen, onToggleReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
@@ -657,6 +660,7 @@ export function ProposalView({
         {focusedReview}
       </div>
     )}
+    {errorDetails === undefined ? null : <TechnicalDetails output={errorDetails} />}
     {changedDocs.length === 0 ? null : <div className="workspace-actions">
       <span>Changed documents</span>
       {changedDocs.map((change) => <WorkspaceLink key={change.key}

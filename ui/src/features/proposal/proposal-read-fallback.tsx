@@ -1,10 +1,10 @@
 // A proposal recovery view keeps the exact question and its unsent answer available.
-import { useId, useState, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import type { StudioSnapshot } from "../../types";
-import { Button, FlowTimeline, Icon, StageLead, StageRail, WorkspaceStage } from "../../ui";
+import { Button, FlowTimeline, StageLead, StageRail, TechnicalDetails, WorkspaceStage } from "../../ui";
 import type { EarlierRequestStates } from "../../domain/earlier-requests";
 import type { WorkspaceAddress } from "../../domain/journey";
-import type { SubjectReadFailure } from "../../workspace-route";
+import { subjectReadNotice, type SubjectReadFailure } from "../../domain/subject-read";
 import { EarlierRequestGroups, earlierRequestKindLabels } from "./earlier-request-blockers";
 import type { UnsentProposalAnswer } from "./proposal-answer-drafts";
 import { UnsentAnswerQuote } from "./unsent-answer";
@@ -24,7 +24,8 @@ export function ProposalReadFallback({
 }: {
   error: string | null;
   // failure is the typed kind of a failed read: an unreadable request is named
-  // by error alone, and a server fault keeps error behind Technical details.
+  // by error alone, and a server fault keeps error behind Technical details,
+  // after the earlier requests and the recovery actions.
   failure?: SubjectReadFailure;
   answers: readonly UnsentProposalAnswer[];
   notice?: ReactNode;
@@ -43,8 +44,7 @@ export function ProposalReadFallback({
   const headingID = useId();
   const unreadableID = useId();
   const unlistedID = useId();
-  const detailsID = useId();
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const details = error === null || notice !== undefined ? undefined : subjectReadNotice(error, failure).details;
   const unavailable = earlierRequests === undefined ? [] : [
     { id: unreadableID, label: earlierRequestKindLabels.unreadable, requests: earlierRequests.unreadable },
     { id: unlistedID, label: earlierRequestKindLabels.missing,
@@ -62,19 +62,15 @@ export function ProposalReadFallback({
       <StageLead>
         {notice !== undefined ? (
           <h1 id={draftHeading === undefined ? undefined : headingID}>{noticeHeading}</h1>
-        ) : error === null ? <p>Opening request…</p> : failure?.kind === "unreadable" ? <h1>{error}</h1> : (
+        ) : error === null ? <p>Opening request…</p> : failure?.kind === "unreadable" ? <div role="alert"><h1>{error}</h1></div> : (
           <>
-            <h1>Could not read the design for this request.</h1>
-            {failure?.kind !== "fault" ? <p role="alert">{error}</p> : (
-              <div className="proposal-read-details">
-                <Button variant="ghost" aria-controls={detailsID} aria-expanded={detailsOpen}
-                  onClick={() => setDetailsOpen(!detailsOpen)}>
-                  <Icon name="chevron" />
-                  Technical details
-                </Button>
-                <pre id={detailsID} className="adoption-output-pre" tabIndex={0} hidden={!detailsOpen}>{error}</pre>
-              </div>
-            )}
+            {/* A refusal announces its own words; otherwise the heading is the announced summary. */}
+            {details === undefined ? (
+              <>
+                <h1>Could not read the design for this request.</h1>
+                <p role="alert">{error}</p>
+              </>
+            ) : <div role="alert"><h1>Could not read the design for this request.</h1></div>}
             {unavailable.every(({ requests }) => requests.length === 0) ? null : (
               <div className="proposal-agreement-earlier">
                 <p className="proposal-agreement-note">Earlier requests this design builds on:</p>
@@ -102,6 +98,7 @@ export function ProposalReadFallback({
             {onAsk === undefined ? null : <Button variant="ghost" onClick={onAsk}>Ask the Architect</Button>}
           </div>
         )}
+        {details === undefined ? null : <TechnicalDetails output={details} />}
       </StageLead>
       {flow === undefined ? null : (
         <StageRail title="This is about">

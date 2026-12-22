@@ -6201,9 +6201,15 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   };
   const stageEl = WorkspaceStageBody(stageProps);
   assert.equal(typeof stageEl.props.agreement.onRequestUpdate, "function", "a current readable proposal can request an update");
-  const afterFailedReread = WorkspaceStageBody({ ...stageProps, subjectError: "Server diagnostic." }).props.agreement;
+  const refusedReread = WorkspaceStageBody({ ...stageProps, subjectError: "Server diagnostic." }).props;
+  const afterFailedReread = refusedReread.agreement;
   assert.ok(afterFailedReread !== undefined && afterFailedReread.onRequestUpdate === undefined,
     "the design left on screen by a failed reread offers no update");
+  assert.equal(refusedReread.error, "Server diagnostic.", "a refusal keeps its words on the design left on screen");
+  assert.equal(refusedReread.errorDetails, undefined);
+  const faultedReread = WorkspaceStageBody({ ...stageProps, subjectError: "Server diagnostic.", subjectFailure: { kind: "fault" } }).props;
+  assert.equal(faultedReread.error, "Highbay couldn’t read the latest version of this design.");
+  assert.equal(faultedReread.errorDetails, "Server diagnostic.", "a fault keeps its output for Technical details");
   const firstChoice = { decision_key: "q1", answer: { type: "selected_option", value: "Yes" } };
   const secondChoice = { decision_key: "q2", answer: { type: "selected_option", value: "No" } };
   stageEl.props.onAnswer({ key: "q1", fromFlow: true }, firstChoice.answer, "q2", recordedAnswers[0][3]);
@@ -10590,9 +10596,9 @@ test("earlier requests say what Agree needs and what a failed design read builds
     assert.ok(host.querySelector(".proposal-agreement-earlier") === null, "no earlier request leaves nothing to explain");
     assert.equal(describedBy(), null);
 
-    // A design read that failed in the server lists only what this workspace
-    // read cannot open or list, and keeps the server's own output behind
-    // Technical details until the person opens it.
+    // A design read that failed in the server announces its heading, lists
+    // only what this workspace read cannot open or list, and keeps the server's
+    // own output behind Technical details until the person opens it.
     const { ProposalReadFallback } = bundleChannelModule("src/features/proposal/proposal-read-fallback.tsx", new Map(), runtime);
     let retried = 0;
     const readError = `decode change card "${broken}": unexpected EOF`;
@@ -10603,10 +10609,20 @@ test("earlier requests say what Agree needs and what a failed design read builds
         onRetry: () => { retried += 1; }, onAsk: () => {},
       })));
     const headings = () => [...host.querySelectorAll("h1")].map((item) => item.textContent);
-    const details = () => host.querySelector(".proposal-read-details pre");
+    const details = () => host.querySelector(".technical-details pre");
+    const announced = () => [...host.querySelectorAll("[role=alert]")].map((item) => item.textContent);
     fallback(states, readError, fault);
     assert.deepEqual(headings(), ["Could not read the design for this request."]);
-    assert.equal(host.querySelector("[role=alert]") === null, true, "a server fault is not shown as advice for the person");
+    assert.deepEqual(announced(), ["Could not read the design for this request."],
+      "a server fault announces the summary, not its output");
+    assert.equal(host.querySelector("[role=alert] h1") !== null, true, "the announced summary stays the page heading");
+    const alertNode = host.querySelector("[role=alert]");
+    fallback(states, readError, { kind: "fault" });
+    assert.equal(host.querySelector("[role=alert]") === alertNode, true, "the same failure read again is not announced again");
+    assert.deepEqual([...host.querySelectorAll("button")].map((item) => item.textContent),
+      ["Retry", "Ask the Architect", "Technical details"], "recovery comes before the server's output");
+    assert.equal(Boolean(host.querySelector(".proposal-agreement-earlier")
+      ?.compareDocumentPosition(button("Retry")) & 4), true, "the earlier requests come before the actions");
     assert.equal(button("Technical details")?.getAttribute("aria-expanded"), "false");
     assert.equal(details()?.hidden, true);
     React.act(() => button("Technical details").click());
@@ -10631,14 +10647,15 @@ test("earlier requests say what Agree needs and what a failed design read builds
     // A refusal written for the person stays in view as the alert.
     const refusal = "This link points to a design version that Highbay could not find.";
     fallback(undefined, refusal, undefined);
-    assert.equal(host.querySelector("[role=alert]")?.textContent, refusal);
+    assert.deepEqual(announced(), [refusal]);
     assert.equal(button("Technical details") === undefined, true);
 
-    // A saved request Highbay cannot read is named once, by its own heading.
+    // A saved request Highbay cannot read is named once, by its announced heading.
     const unreadablePage = "Highbay couldn’t read the saved request “Split an order”.";
     fallback(undefined, unreadablePage, { kind: "unreadable" });
     assert.deepEqual(headings(), [unreadablePage]);
-    assert.equal(host.querySelector(".stage-lead p, [role=alert]") === null, true, "the heading is the whole failure message");
+    assert.deepEqual(announced(), [unreadablePage]);
+    assert.equal(host.querySelector(".stage-lead p, [role=alert] h1 ~ *") === null, true, "the heading is the whole failure message");
     assert.ok(button("Retry") !== undefined && button("Ask the Architect") !== undefined);
   } finally {
     React.act(() => root.unmount());

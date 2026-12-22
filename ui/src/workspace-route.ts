@@ -3,6 +3,7 @@ import type { QuestionDraft } from "./ui";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import type { CorrectionTarget, CorrectionVersion } from "./domain/corrections";
+import type { SubjectReadFailure } from "./domain/subject-read";
 import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
 import type {
@@ -734,15 +735,6 @@ function verificationReadError(failure: Failure): string {
     ? "Highbay could not find this verification result."
     : failure.message;
 }
-
-// SubjectReadFailure says, from the read's typed outcome, which subject errors
-// are not refusals written for the person. unreadable: the error names the
-// saved request Highbay cannot read. fault: the error is the server's own output
-// for an unexpected failure; basedOn is what the failed design builds on when
-// the Change Card records the requested revision.
-export type SubjectReadFailure =
-  | { kind: "unreadable" }
-  | { kind: "fault"; basedOn?: readonly ChangeRevision[] };
 
 // readSelectedChange loads the submitted brief, Change Card, and evaluated
 // StudioSnapshot for a change address while preserving active edits on older revisions.

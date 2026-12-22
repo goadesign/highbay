@@ -571,3 +571,28 @@
 .architect-work-heading h2 { font-size: 1rem; }
 
 .architect-work-heading .ui-button { margin-inline-start: auto; }
+
+/* Technical details: a closed toggle, then the program's output full width. */
+.technical-details {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+}
+
+.technical-details pre {
+  justify-self: stretch;
+}
+
+.technical-details .icon {
+  inline-size: 14px;
+  block-size: 14px;
+  transition: transform 120ms ease;
+}
+
+.technical-details [aria-expanded="true"] .icon {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .technical-details .icon { transition: none; }
+}

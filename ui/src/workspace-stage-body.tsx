@@ -44,6 +44,7 @@ import { changeRevisionKey, isProposalOverview, type DesignPosition, type Verdic
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition, proposalWalkFlows } from "./domain/design-path";
 import { earlierRequestStates, earlierRequestUpdateWords } from "./domain/earlier-requests";
+import { subjectReadNotice, type SubjectReadFailure } from "./domain/subject-read";
 import type {
   BuildAgreement, ChangeRevision,
   Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview,
@@ -55,9 +56,8 @@ import type { designBuildRecovery } from "./workspace-build-admission";
 import type { CompanionController } from "./workspace-companion-controller";
 import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
-  confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage,
-  selectedDesignRevisionFor,
-  type AddAgreements, type BuildOperation, type SubjectReadFailure,
+  confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage, selectedDesignRevisionFor,
+  type AddAgreements, type BuildOperation,
   type ProposalArrival, type SelectedChangeContent, type StoredProposalAnswer, type SubmittedAnswerDraft, type VerdictRead,
 } from "./workspace-route";
 
@@ -178,6 +178,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     reviewOpen, onToggleReview,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
   } = props;
+  const subjectNotice = subjectError === null ? null : subjectReadNotice(subjectError, subjectFailure);
 
   const { team, waiting } = workspace;
   const askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting")
@@ -880,7 +881,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onOpenChannel={askAboutPendingAnswer}
         onOpenUpdate={(id) => companion.showDesignUpdates(changeID, id)}
         disabled={proposalDisabled}
-        error={subjectError ?? proposalError}
+        error={subjectNotice?.message ?? proposalError} errorDetails={subjectNotice?.details}
         draft={questionDraft}
         activeNote={companionState.designNote}
         sendingNote={companionState.sendingDesignNote}
@@ -993,6 +994,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       earlierRequests={subjectFailure?.kind === "fault" && subjectFailure.basedOn ? earlierRequestStates(subjectFailure.basedOn, workspace) : undefined}
       onNavigate={onNavigate} onRetry={subjectError === null || disabled ? undefined : onRefresh}
       openCurrent={address.kind === "change" && address.proposal !== undefined ? currentDesignAction : undefined}
-      onAsk={subjectError === null ? undefined : () => agents.askArchitect({ changeID: currentChangeID, error: subjectError })} />
+      onAsk={subjectNotice === null ? undefined : () => agents.askArchitect({ changeID: currentChangeID, error: subjectNotice.message })} />
   );
 }

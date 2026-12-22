@@ -17,6 +17,7 @@ import { selectStageActivity } from "./workspace-stage-activity";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import { baselineRepairUnderway } from "./domain/test-repair";
 import type { AgentChoices } from "./domain/launch-choices";
+import type { SubjectReadFailure } from "./domain/subject-read";
 import {
   changeRevisionKey, workspaceURL,
   type AnswerReceiptAddress, type VerdictAddress, type WorkspaceAddress,
@@ -38,11 +39,10 @@ import {
   completedProposalArrival,
   hasMissingAgreementTitle, hasUnsentProposalDraft,
   clearProposalAnswer, proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer, readSelectedChange, saveProposalAnswer,
-  selectedDesignRevisionFor,
-  sessionKey, showsOpenBuild, stageScrollKey,
+  selectedDesignRevisionFor, sessionKey, showsOpenBuild, stageScrollKey,
   verdictAgreementFor, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
-  type AddAgreements, type BuildOperation, type SubjectReadFailure,
+  type AddAgreements, type BuildOperation,
   type ProposalArrival, type SelectedChangeContent, type StoredProposalAnswer, type SubmittedAnswerDraft, type VerdictRead,
 } from "./workspace-route";
 import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
