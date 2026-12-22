@@ -28,10 +28,15 @@ func BuildProposeChangePayload(highbayProposeChangeBody *string) (*highbay.Propo
 		}
 		err = json.Unmarshal([]byte(*highbayProposeChangeBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U000daec5\",\n            \"\U00035e8c\",\n            \"\U000b1fe7\",\n            \"\U000a1062\"\n         ],\n         \"summary\": \"9qn\"\n      },\n      \"change_id\": \"Omnis nesciunt vero aut.\",\n      \"story_refresh_op_id\": \"Est debitis enim reiciendis quisquam eos.\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U000daec5\",\n            \"\U00035e8c\",\n            \"\U000b1fe7\",\n            \"\U000a1062\"\n         ],\n         \"summary\": \"9qn\"\n      },\n      \"change_id\": \"Omnis nesciunt vero aut.\",\n      \"outcomes_revision\": 2853325375914214508,\n      \"story_refresh_op_id\": \"Est debitis enim reiciendis quisquam eos.\"\n   }'")
 		}
 		if body.Analysis == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "body"))
+		}
+		if body.OutcomesRevision != nil {
+			if *body.OutcomesRevision < 0 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.outcomes_revision", *body.OutcomesRevision, 0, true))
+			}
 		}
 		if body.Analysis != nil {
 			if err2 := validateCP1AnalysisRequestBody(body.Analysis, "body.analysis"); err2 != nil {
@@ -44,6 +49,7 @@ func BuildProposeChangePayload(highbayProposeChangeBody *string) (*highbay.Propo
 	}
 	v := &highbay.ProposeChangePayload{
 		ChangeID:         body.ChangeID,
+		OutcomesRevision: body.OutcomesRevision,
 		StoryRefreshOpID: body.StoryRefreshOpID,
 	}
 	if body.Analysis != nil {
@@ -2226,7 +2232,7 @@ func BuildRecoverBriefSubmissionPayload(highbayRecoverBriefSubmissionSubmissionK
 
 // BuildReadSubmittedBriefPayload builds the payload for the highbay
 // read_submitted_brief endpoint from CLI flags.
-func BuildReadSubmittedBriefPayload(highbayReadSubmittedBriefChangeID *string) (*highbay.ReadSubmittedBriefPayload, error) {
+func BuildReadSubmittedBriefPayload(highbayReadSubmittedBriefChangeID *string, highbayReadSubmittedBriefCorrectionDetails *string) (*highbay.ReadSubmittedBriefPayload, error) {
 	var err error
 	var changeID string
 	{
@@ -2241,8 +2247,20 @@ func BuildReadSubmittedBriefPayload(highbayReadSubmittedBriefChangeID *string) (
 			return nil, err
 		}
 	}
+	var correctionDetails *bool
+	{
+		if highbayReadSubmittedBriefCorrectionDetails != nil {
+			var val bool
+			val, err = strconv.ParseBool(*highbayReadSubmittedBriefCorrectionDetails)
+			correctionDetails = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for correctionDetails, must be BOOL")
+			}
+		}
+	}
 	v := &highbay.ReadSubmittedBriefPayload{}
 	v.ChangeID = changeID
+	v.CorrectionDetails = correctionDetails
 
 	return v, nil
 }
@@ -2329,7 +2347,7 @@ func BuildRecordBriefOutcomesPayload(highbayRecordBriefOutcomesBody *string, hig
 		}
 		err = json.Unmarshal([]byte(*highbayRecordBriefOutcomesBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"direction\": {\n         \"outcomes\": [\n            \"2la\"\n         ],\n         \"source_reads\": [\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            }\n         ],\n         \"system_scope\": \"foo\"\n      },\n      \"previous_revision\": 4759307349403075018\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"correction_explanation\": {\n         \"reason\": {\n            \"type\": \"needs_clarification\",\n            \"value\": {\n               \"reason\": \"gkn\"\n            }\n         }\n      },\n      \"direction\": {\n         \"outcomes\": [\n            \"2la\"\n         ],\n         \"source_reads\": [\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            }\n         ],\n         \"system_scope\": \"foo\"\n      },\n      \"previous_revision\": 4759307349403075018\n   }'")
 		}
 		if body.Direction == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("direction", "body"))
@@ -2339,6 +2357,11 @@ func BuildRecordBriefOutcomesPayload(highbayRecordBriefOutcomesBody *string, hig
 		}
 		if body.Direction != nil {
 			if err2 := validateBriefDesignDirectionRequestBody(body.Direction, "body.direction"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if body.CorrectionExplanation != nil {
+			if err2 := validateBriefCorrectionExplanationRequestBody(body.CorrectionExplanation, "body.correction_explanation"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -2365,7 +2388,134 @@ func BuildRecordBriefOutcomesPayload(highbayRecordBriefOutcomesBody *string, hig
 	if body.Direction != nil {
 		v.Direction = marshalBriefDesignDirectionRequestBodyToHighbayBriefDesignDirection(body.Direction)
 	}
+	if body.CorrectionExplanation != nil {
+		v.CorrectionExplanation = marshalBriefCorrectionExplanationRequestBodyToHighbayBriefCorrectionExplanation(body.CorrectionExplanation)
+	}
 	v.ChangeID = changeID
+
+	return v, nil
+}
+
+// BuildSubmitBriefCorrectionPayload builds the payload for the highbay
+// submit_brief_correction endpoint from CLI flags.
+func BuildSubmitBriefCorrectionPayload(highbaySubmitBriefCorrectionBody *string, highbaySubmitBriefCorrectionChangeID *string) (*highbay.SubmitBriefCorrectionPayload, error) {
+	var err error
+	var body SubmitBriefCorrectionRequestBody
+	{
+		if highbaySubmitBriefCorrectionBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbaySubmitBriefCorrectionBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"idempotency_key\": \"h1j\",\n      \"outcomes_revision\": 1077800389089049214,\n      \"replaces\": \"m6\",\n      \"subject\": {\n         \"target\": {\n            \"type\": \"outcome\",\n            \"value\": {\n               \"number\": 28548322967717569\n            }\n         }\n      },\n      \"text\": \"52a\"\n   }'")
+		}
+		if body.Subject == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+		}
+		if body.OutcomesRevision < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.outcomes_revision", body.OutcomesRevision, 1, true))
+		}
+		if body.Subject != nil {
+			if err2 := validateBriefCorrectionSubjectRequestBody(body.Subject, "body.subject"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.text", body.Text, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(body.Text) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", body.Text, utf8.RuneCountInString(body.Text), 3500, false))
+		}
+		if utf8.RuneCountInString(body.IdempotencyKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.idempotency_key", body.IdempotencyKey, utf8.RuneCountInString(body.IdempotencyKey), 1, true))
+		}
+		if utf8.RuneCountInString(body.IdempotencyKey) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.idempotency_key", body.IdempotencyKey, utf8.RuneCountInString(body.IdempotencyKey), 128, false))
+		}
+		if body.Replaces != nil {
+			if utf8.RuneCountInString(*body.Replaces) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.replaces", *body.Replaces, utf8.RuneCountInString(*body.Replaces), 1, true))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changeID string
+	{
+		if highbaySubmitBriefCorrectionChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbaySubmitBriefCorrectionChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.SubmitBriefCorrectionPayload{
+		OutcomesRevision: body.OutcomesRevision,
+		Text:             body.Text,
+		IdempotencyKey:   body.IdempotencyKey,
+		Replaces:         body.Replaces,
+	}
+	if body.Subject != nil {
+		v.Subject = marshalBriefCorrectionSubjectRequestBodyToHighbayBriefCorrectionSubject(body.Subject)
+	}
+	v.ChangeID = changeID
+
+	return v, nil
+}
+
+// BuildWithdrawBriefCorrectionPayload builds the payload for the highbay
+// withdraw_brief_correction endpoint from CLI flags.
+func BuildWithdrawBriefCorrectionPayload(highbayWithdrawBriefCorrectionChangeID *string, highbayWithdrawBriefCorrectionCorrectionID *string, highbayWithdrawBriefCorrectionOutcomesRevision *string) (*highbay.WithdrawBriefCorrectionPayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbayWithdrawBriefCorrectionChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayWithdrawBriefCorrectionChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var correctionID string
+	{
+		if highbayWithdrawBriefCorrectionCorrectionID == nil {
+			return nil, fmt.Errorf("missing required flag --correction-id")
+		}
+		correctionID = *highbayWithdrawBriefCorrectionCorrectionID
+		if utf8.RuneCountInString(correctionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("correction_id", correctionID, utf8.RuneCountInString(correctionID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var outcomesRevision int64
+	{
+		if highbayWithdrawBriefCorrectionOutcomesRevision == nil {
+			return nil, fmt.Errorf("missing required flag --outcomes-revision")
+		}
+		outcomesRevision, err = strconv.ParseInt(*highbayWithdrawBriefCorrectionOutcomesRevision, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for outcomesRevision, must be INT64")
+		}
+		if outcomesRevision < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("outcomes_revision", outcomesRevision, 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.WithdrawBriefCorrectionPayload{}
+	v.ChangeID = changeID
+	v.CorrectionID = correctionID
+	v.OutcomesRevision = outcomesRevision
 
 	return v, nil
 }

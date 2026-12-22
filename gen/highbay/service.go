@@ -602,9 +602,21 @@ type Service interface {
 	// workspace can report it. A Skeptic read leaves delivery unchanged.
 	GetBrief(context.Context, *GetBriefPayload) (res *ArchitectBrief, err error)
 	// Save the Architect's proposed system scope and outcomes for a brief before
-	// its first proposal. Updating the report leaves the original brief and
-	// attachments intact. An identical retry returns the saved revision.
-	RecordBriefOutcomes(context.Context, *RecordBriefOutcomesPayload) (res *BriefOutcomes, err error)
+	// its first proposal. When a correction is waiting, Highbay applies an edit to
+	// its selected scope or outcome, or records the Architect's explanation for
+	// keeping the current wording. The same revision check covers both the
+	// direction and corrections. Updating the report leaves the original brief and
+	// attachments intact.
+	RecordBriefOutcomes(context.Context, *RecordBriefOutcomesPayload) (res *RecordBriefOutcomesResult, err error)
+	// Save the person's correction to a scope or an outcome before the first
+	// proposal. Highbay checks the exact revision the person reviewed and wakes
+	// the Architect from the saved correction. Replaying the same key and input
+	// returns that correction and its current disposition.
+	SubmitBriefCorrection(context.Context, *SubmitBriefCorrectionPayload) (res *BriefCorrection, err error)
+	// Withdraw an open correction from the person's saved brief. This leaves the
+	// reported direction intact. Repeating a successful withdrawal returns the
+	// saved correction.
+	WithdrawBriefCorrection(context.Context, *WithdrawBriefCorrectionPayload) (res *BriefCorrection, err error)
 	// Open the separate change for the owner's saved migrate-first decision.
 	// Highbay binds it to the selected repository and existing behavior. Repeating
 	// the request returns the same migration change.
@@ -928,7 +940,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [135]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [137]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "submit_brief_correction", "withdraw_brief_correction", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -1486,6 +1498,59 @@ type BriefAttachmentInfo struct {
 	SizeBytes int64
 }
 
+// The submitted brief's repository checks are running against this commit.
+type BriefChecksInProgress struct {
+	// The exact commit Highbay is checking for this brief.
+	Commit RepositoryCommit
+}
+
+// BriefCorrection is the result type of the highbay service
+// submit_brief_correction method.
+type BriefCorrection struct {
+	// Identifier Highbay assigned when the person submitted the correction.
+	CorrectionID string
+	// The subject selected in the direction the person reviewed.
+	Subject *BriefCorrectionSubject
+	// Exact wording of the subject when the person submitted the correction.
+	Original string
+	// The person's requested change.
+	Text string
+	// Revision that saved the correction or its latest disposition.
+	OutcomesRevision int64
+	// What has happened to this correction and who needs to act next.
+	Disposition BriefCorrectionDisposition
+}
+
+// The reason the person needs to clarify the saved correction before it can
+// proceed.
+type BriefCorrectionClarification struct {
+	// The contradiction or missing detail the person needs to resolve.
+	Reason string
+}
+
+// The Architect's explanation and the current brief wording that already
+// covers the request.
+type BriefCorrectionCoverage struct {
+	// How the reported direction covers the person's correction.
+	Reason string
+	// The exact saved scope or outcome that covers the request.
+	Wording string
+}
+
+// Why the Architect is keeping the saved direction when addressing the next
+// correction.
+type BriefCorrectionExplanation struct {
+	// The existing wording already covers the request, or the person needs to
+	// clarify it.
+	Reason BriefCorrectionExplanationReason
+}
+
+// One scope or outcome in the saved brief direction the person reviewed.
+type BriefCorrectionSubject struct {
+	// The scope sentence or the exact outcome the person selected.
+	Target BriefCorrectionTarget
+}
+
 // Highbay's notification of the Architect for a saved request made against an
 // existing repository.
 type BriefDelivery struct {
@@ -1517,26 +1582,43 @@ type BriefDesignDirection struct {
 	SourceReads []*BriefSourceRead
 }
 
-// Who must act next for a brief's repository setup and the one step they take.
-// The server derives actor from the action variant in the same derivation;
-// callers never supply either field. Returned by begin_change and get_brief so
-// the Architect acts from the result it just read.
+// The submitted brief's corrections and their current results, readable by the
+// project owner.
+type BriefFeedback struct {
+	// Accepted corrections in the order the person submitted them. Empty until the
+	// first correction is saved.
+	Corrections []*BriefCorrection
+}
+
+// Who acts next on a saved brief and the exact step. The server derives both
+// fields together. The Architect uses this result when starting a change,
+// reading a brief or saving outcomes.
 type BriefNextActionOutcome struct {
-	// Who must act next: the person, or the Architect.
+	// The person, the Architect, or Highbay when the server is still finishing a
+	// check.
 	Actor string
-	// The single setup step that applies to this brief, derived by the server from
-	// the workspace adoption and the brief's saved scope. Exactly one variant is
-	// active.
+	// The one available step, derived from the brief's saved inputs, scope and
+	// current repository checks.
 	Action BriefNextAction
 }
 
-// BriefOutcomes is the result type of the highbay service
-// record_brief_outcomes method.
+// One outcome selected by its number in the saved direction the person is
+// reading.
+type BriefOutcomeNumber struct {
+	// One-based number shown next to that outcome.
+	Number int
+}
+
+// The saved design direction shown on the brief before its first proposal.
 type BriefOutcomes struct {
 	// Version to use when replacing this direction.
 	Revision int64
 	// The system's scope and the outcomes the Architect plans to cover.
 	Direction *BriefDesignDirection
+}
+
+// The system scope in the Architect's reported direction for the brief.
+type BriefScope struct {
 }
 
 // A source the Architect consulted before proposing the design. It stays in
@@ -2541,6 +2623,11 @@ type ClientPackageNaming struct {
 	AttemptedPackage *string
 }
 
+// The person chose to stop waiting for this correction or supplied different
+// words for it.
+type ClosedBriefCorrection struct {
+}
+
 // ConfigureModelPayload is the payload type of the highbay service
 // configure_model method.
 type ConfigureModelPayload struct {
@@ -3510,6 +3597,15 @@ type EmptyAgentReport struct {
 type EndedManagedWorker struct {
 }
 
+// The Architect identifies wording that already covers the requested change
+// and explains why.
+type ExistingBriefWording struct {
+	// The current scope or outcome whose wording covers the correction.
+	Subject *BriefCorrectionSubject
+	// How the saved wording covers the person's request.
+	Reason string
+}
+
 // An existing process the owner wants Highbay to adopt.
 type ExistingService struct {
 	// Module-relative directory of the main package from the repository inspection.
@@ -4456,6 +4552,12 @@ type PauseBuildPayload struct {
 	TargetID BuildTargetID
 }
 
+// The Architect can address the correction on the current saved direction.
+type PendingBriefCorrection struct {
+	// The subject in the current direction, even if another correction moved it.
+	Subject *BriefCorrectionSubject
+}
+
 // The person's answer to one agent question, carried in the asking agent's
 // next work-read, ask_person, or withdraw_question result.
 type PersonQuestionAnswer struct {
@@ -4660,6 +4762,10 @@ type ProposalDeferral struct {
 type ProposeChangePayload struct {
 	// Server-issued identifier of the submitted brief this proposal addresses.
 	ChangeID string
+	// Revision of the brief direction the author used for the analysis. Required
+	// when the brief has accepted a correction. Zero names a brief with no
+	// outcomes report.
+	OutcomesRevision *int64
 	// op_id of a succeeded refresh_story operation whose evaluated draft this card
 	// adopts: its design, Stories, architecture, go.mod and made-from list.
 	// Required when the project folder holds a go.mod; Highbay reads no file.
@@ -4832,6 +4938,14 @@ type ReadCheckOutputPayload struct {
 type ReadSubmittedBriefPayload struct {
 	// Server-issued change identifier.
 	ChangeID string
+	// Include saved corrections. Omit when using an earlier page that reads the
+	// original brief shape.
+	CorrectionDetails *bool
+}
+
+// The project is already ready for design work. The Architect can draft the
+// first proposal for this brief.
+type ReadyToDraft struct {
 }
 
 // RebuildFromScratchPayload is the payload type of the highbay service
@@ -4846,10 +4960,25 @@ type RebuildFromScratchPayload struct {
 type RecordBriefOutcomesPayload struct {
 	// The brief from get_brief.
 	ChangeID string
-	// The outcomes revision returned by get_brief, or zero if the brief has no
-	// outcomes yet.
+	// The revision of the direction and corrections from get_brief, or zero before
+	// the first report.
 	PreviousRevision int64
 	// The complete replacement scope and outcomes.
+	Direction *BriefDesignDirection
+	// For the next saved correction, explain why the existing wording covers it or
+	// what the person needs to clarify. Keep the current direction when supplying
+	// this explanation.
+	CorrectionExplanation *BriefCorrectionExplanation
+}
+
+// RecordBriefOutcomesResult is the result type of the highbay service
+// record_brief_outcomes method.
+type RecordBriefOutcomesResult struct {
+	// Who acts next after this report and the one available step.
+	NextAction *BriefNextActionOutcome
+	// Version to use when replacing this direction.
+	Revision int64
+	// The system's scope and the outcomes the Architect plans to cover.
 	Direction *BriefDesignDirection
 }
 
@@ -4993,6 +5122,10 @@ type RefusedFile struct {
 type RefusedImport struct {
 	// The refused import path.
 	Imported string
+}
+
+// The Architect removed the outcome the person asked to change.
+type RemovedBriefOutcome struct {
 }
 
 // Highbay can apply this candidate to the original local branch if the owner
@@ -5557,6 +5690,12 @@ type ReviseChangePayload struct {
 	// Your analysis of the revised prompt against the current card and the
 	// target's current design.
 	Analysis *CP1RevisionAnalysis
+}
+
+// The Architect replaced the selected scope or outcome with this wording.
+type RevisedBriefWording struct {
+	// The new wording in the saved direction.
+	Wording string
 }
 
 // Decision and choices shown for the selected design revision.
@@ -7391,6 +7530,24 @@ type StudioWireResponse struct {
 	Body *StudioContractValue
 }
 
+// SubmitBriefCorrectionPayload is the payload type of the highbay service
+// submit_brief_correction method.
+type SubmitBriefCorrectionPayload struct {
+	// The submitted brief the person is reading.
+	ChangeID string
+	// Revision of the direction and corrections the person reviewed.
+	OutcomesRevision int64
+	// Exact scope or outcome the person wants to correct in that revision.
+	Subject *BriefCorrectionSubject
+	// The person's requested change.
+	Text string
+	// Identifier the browser keeps when retrying the same correction.
+	IdempotencyKey string
+	// Earlier open correction to close in the same save when the person supplies
+	// replacement words.
+	Replaces *string
+}
+
 // SubmitBriefPayload is the payload type of the highbay service submit_brief
 // method.
 type SubmitBriefPayload struct {
@@ -7468,6 +7625,9 @@ type SubmittedBrief struct {
 	// The Architect's saved direction, once it has reported what the proposed
 	// design should deliver.
 	Outcomes *BriefOutcomes
+	// Saved corrections and their results when the browser requests
+	// correction_details.
+	Feedback *BriefFeedback
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *BriefDelivery
@@ -8686,6 +8846,17 @@ type VerifyChangePayload struct {
 type WaitForChangesPayload struct {
 	// version of the change list the caller last read.
 	Since string
+}
+
+// WithdrawBriefCorrectionPayload is the payload type of the highbay service
+// withdraw_brief_correction method.
+type WithdrawBriefCorrectionPayload struct {
+	// The submitted brief holding the correction.
+	ChangeID string
+	// The saved correction the person wants to withdraw.
+	CorrectionID string
+	// Revision of the direction and corrections the person reviewed.
+	OutcomesRevision int64
 }
 
 // WithdrawQuestionPayload is the payload type of the highbay service
@@ -11161,6 +11332,248 @@ func validatejsonBriefAttachmentInfoTransport(value *jsonBriefAttachmentInfoTran
 	return err
 }
 
+// jsonBriefChecksInProgressTransport stores JSON fields until they have been validated.
+type jsonBriefChecksInProgressTransport struct {
+	// The exact commit Highbay is checking for this brief.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
+}
+
+// validatejsonBriefChecksInProgressTransport checks decoded JSON before it becomes a service value.
+func validatejsonBriefChecksInProgressTransport(value *jsonBriefChecksInProgressTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// jsonBriefCorrectionClarificationTransport stores JSON fields until they have been validated.
+type jsonBriefCorrectionClarificationTransport struct {
+	// The contradiction or missing detail the person needs to resolve.
+	Reason *string `json:"reason"`
+}
+
+// validatejsonBriefCorrectionClarificationTransport checks decoded JSON before it becomes a service value.
+func validatejsonBriefCorrectionClarificationTransport(value *jsonBriefCorrectionClarificationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", *value.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Reason) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 3500, false))
+		}
+	}
+	return err
+}
+
+// jsonBriefCorrectionCoverageTransport stores JSON fields until they have been validated.
+type jsonBriefCorrectionCoverageTransport struct {
+	// How the reported direction covers the person's correction.
+	Reason *string `json:"reason"`
+	// The exact saved scope or outcome that covers the request.
+	Wording *string `json:"wording"`
+}
+
+// validatejsonBriefCorrectionCoverageTransport checks decoded JSON before it becomes a service value.
+func validatejsonBriefCorrectionCoverageTransport(value *jsonBriefCorrectionCoverageTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Wording == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("wording", "body"))
+	}
+	if value.Reason != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", *value.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Reason) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 3500, false))
+		}
+	}
+	return err
+}
+
+// jsonBriefCorrectionExplanationTransport stores JSON fields until they have been validated.
+type jsonBriefCorrectionExplanationTransport struct {
+	// The existing wording already covers the request, or the person needs to
+	// clarify it.
+	Reason *jsonBriefCorrectionExplanationReasonTransport `json:"reason"`
+}
+
+// validatejsonBriefCorrectionExplanationTransport checks decoded JSON before it becomes a service value.
+func validatejsonBriefCorrectionExplanationTransport(value *jsonBriefCorrectionExplanationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+
+		if err2 := value.Reason.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Reason.Kind()) {
+			case "already_covered":
+				actual, _ := value.Reason.AsAlreadyCovered()
+				if actual != nil {
+					if err2 := validatejsonExistingBriefWordingTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "needs_clarification":
+				actual, _ := value.Reason.AsNeedsClarification()
+				if actual != nil {
+					if err2 := validatejsonBriefCorrectionClarificationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// jsonBriefCorrectionSubjectTransport stores JSON fields until they have been validated.
+type jsonBriefCorrectionSubjectTransport struct {
+	// The scope sentence or the exact outcome the person selected.
+	Target *jsonBriefCorrectionTargetTransport `json:"target"`
+}
+
+// validatejsonBriefCorrectionSubjectTransport checks decoded JSON before it becomes a service value.
+func validatejsonBriefCorrectionSubjectTransport(value *jsonBriefCorrectionSubjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if value.Target != nil {
+
+		if err2 := value.Target.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Target.Kind()) {
+			case "outcome":
+				actual, _ := value.Target.AsOutcome()
+				if actual != nil {
+					if err2 := validatejsonBriefOutcomeNumberTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// jsonBriefCorrectionTransport stores JSON fields until they have been validated.
+type jsonBriefCorrectionTransport struct {
+	// Identifier Highbay assigned when the person submitted the correction.
+	CorrectionID *string `json:"correction_id"`
+	// The subject selected in the direction the person reviewed.
+	Subject *jsonBriefCorrectionSubjectTransport `json:"subject"`
+	// Exact wording of the subject when the person submitted the correction.
+	Original *string `json:"original"`
+	// The person's requested change.
+	Text *string `json:"text"`
+	// Revision that saved the correction or its latest disposition.
+	OutcomesRevision *architectBriefInt64Transport `json:"outcomes_revision"`
+	// What has happened to this correction and who needs to act next.
+	Disposition *jsonBriefCorrectionDispositionTransport `json:"disposition"`
+}
+
+// validatejsonBriefCorrectionTransport checks decoded JSON before it becomes a service value.
+func validatejsonBriefCorrectionTransport(value *jsonBriefCorrectionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.CorrectionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("correction_id", "body"))
+	}
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.Original == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original", "body"))
+	}
+	if value.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if value.OutcomesRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcomes_revision", "body"))
+	}
+	if value.Disposition == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("disposition", "body"))
+	}
+	if value.CorrectionID != nil {
+		if utf8.RuneCountInString(*value.CorrectionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.correction_id", *value.CorrectionID, utf8.RuneCountInString(*value.CorrectionID), 1, true))
+		}
+	}
+	if value.Subject != nil {
+		if err2 := validatejsonBriefCorrectionSubjectTransport(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.OutcomesRevision != nil {
+		if int64(*value.OutcomesRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.outcomes_revision", int64(*value.OutcomesRevision), 1, true))
+		}
+	}
+	if value.Disposition != nil {
+
+		if err2 := value.Disposition.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Disposition.Kind()) {
+			case "pending":
+				actual, _ := value.Disposition.AsPending()
+				if actual != nil {
+					if err2 := validatejsonPendingBriefCorrectionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "clarification_requested":
+				actual, _ := value.Disposition.AsClarificationRequested()
+				if actual != nil {
+					if err2 := validatejsonBriefCorrectionClarificationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "already_covered":
+				actual, _ := value.Disposition.AsAlreadyCovered()
+				if actual != nil {
+					if err2 := validatejsonBriefCorrectionCoverageTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "reworded":
+				actual, _ := value.Disposition.AsReworded()
+				if actual != nil {
+					if err2 := validatejsonRevisedBriefWordingTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
 // jsonBriefDeliveryTransport stores JSON fields until they have been validated.
 type jsonBriefDeliveryTransport struct {
 	// Number of existing service boundary exceptions the owner chose to keep at
@@ -11275,13 +11688,38 @@ func validatejsonBriefDesignDirectionTransport(value *jsonBriefDesignDirectionTr
 	return err
 }
 
+// jsonBriefFeedbackTransport stores JSON fields until they have been validated.
+type jsonBriefFeedbackTransport struct {
+	// Accepted corrections in the order the person submitted them. Empty until the
+	// first correction is saved.
+	Corrections []*jsonBriefCorrectionTransport `json:"corrections"`
+}
+
+// validatejsonBriefFeedbackTransport checks decoded JSON before it becomes a service value.
+func validatejsonBriefFeedbackTransport(value *jsonBriefFeedbackTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Corrections == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("corrections", "body"))
+	}
+	for _, e := range value.Corrections {
+		if e != nil {
+			if err2 := validatejsonBriefCorrectionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // jsonBriefNextActionOutcomeTransport stores JSON fields until they have been validated.
 type jsonBriefNextActionOutcomeTransport struct {
-	// Who must act next: the person, or the Architect.
+	// The person, the Architect, or Highbay when the server is still finishing a
+	// check.
 	Actor *string `json:"actor"`
-	// The single setup step that applies to this brief, derived by the server from
-	// the workspace adoption and the brief's saved scope. Exactly one variant is
-	// active.
+	// The one available step, derived from the brief's saved inputs, scope and
+	// current repository checks.
 	Action *jsonBriefNextActionTransport `json:"action"`
 }
 
@@ -11297,8 +11735,8 @@ func validatejsonBriefNextActionOutcomeTransport(value *jsonBriefNextActionOutco
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Actor != nil {
-		if !(*value.Actor == "person" || *value.Actor == "architect") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor", *value.Actor, []any{"person", "architect"}))
+		if !(*value.Actor == "person" || *value.Actor == "architect" || *value.Actor == "highbay") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor", *value.Actor, []any{"person", "architect", "highbay"}))
 		}
 	}
 	if value.Action != nil {
@@ -11335,9 +11773,59 @@ func validatejsonBriefNextActionOutcomeTransport(value *jsonBriefNextActionOutco
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "record_outcomes":
+				actual, _ := value.Action.AsRecordOutcomes()
+				if actual != nil {
+					if err2 := validatejsonBriefChecksInProgressTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "wait_for_checks":
+				actual, _ := value.Action.AsWaitForChecks()
+				if actual != nil {
+					if err2 := validatejsonBriefChecksInProgressTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "address_correction":
+				actual, _ := value.Action.AsAddressCorrection()
+				if actual != nil {
+					if err2 := validatejsonBriefCorrectionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "clarify_correction":
+				actual, _ := value.Action.AsClarifyCorrection()
+				if actual != nil {
+					if err2 := validatejsonBriefCorrectionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
+	}
+	return err
+}
+
+// jsonBriefOutcomeNumberTransport stores JSON fields until they have been validated.
+type jsonBriefOutcomeNumberTransport struct {
+	// One-based number shown next to that outcome.
+	Number *architectBriefIntTransport `json:"number"`
+}
+
+// validatejsonBriefOutcomeNumberTransport checks decoded JSON before it becomes a service value.
+func validatejsonBriefOutcomeNumberTransport(value *jsonBriefOutcomeNumberTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Number == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("number", "body"))
+	}
+	if value.Number != nil {
+		if int(*value.Number) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.number", int(*value.Number), 1, true))
+		}
 	}
 	return err
 }
@@ -11371,6 +11859,19 @@ func validatejsonBriefOutcomesTransport(value *jsonBriefOutcomesTransport) (err 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// jsonBriefScopeTransport stores JSON fields until they have been validated.
+type jsonBriefScopeTransport struct {
+}
+
+// validatejsonBriefScopeTransport checks decoded JSON before it becomes a service value.
+func validatejsonBriefScopeTransport(value *jsonBriefScopeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -14148,6 +14649,19 @@ func validatejsonClientPackageNamingTransport(value *jsonClientPackageNamingTran
 	if value.CallingServices == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", "body"))
 	}
+	return err
+}
+
+// jsonClosedBriefCorrectionTransport stores JSON fields until they have been validated.
+type jsonClosedBriefCorrectionTransport struct {
+}
+
+// validatejsonClosedBriefCorrectionTransport checks decoded JSON before it becomes a service value.
+func validatejsonClosedBriefCorrectionTransport(value *jsonClosedBriefCorrectionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -17223,6 +17737,39 @@ func validatejsonEndedManagedWorkerTransport(value *jsonEndedManagedWorkerTransp
 	return err
 }
 
+// jsonExistingBriefWordingTransport stores JSON fields until they have been validated.
+type jsonExistingBriefWordingTransport struct {
+	// The current scope or outcome whose wording covers the correction.
+	Subject *jsonBriefCorrectionSubjectTransport `json:"subject"`
+	// How the saved wording covers the person's request.
+	Reason *string `json:"reason"`
+}
+
+// validatejsonExistingBriefWordingTransport checks decoded JSON before it becomes a service value.
+func validatejsonExistingBriefWordingTransport(value *jsonExistingBriefWordingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Subject != nil {
+		if err2 := validatejsonBriefCorrectionSubjectTransport(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Reason != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", *value.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Reason) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 3500, false))
+		}
+	}
+	return err
+}
+
 // jsonExistingServiceTransport stores JSON fields until they have been validated.
 type jsonExistingServiceTransport struct {
 	// Module-relative directory of the main package from the repository inspection.
@@ -19313,6 +19860,28 @@ func validatejsonOutsideServiceDesignPackagesTransport(value *jsonOutsideService
 	return err
 }
 
+// jsonPendingBriefCorrectionTransport stores JSON fields until they have been validated.
+type jsonPendingBriefCorrectionTransport struct {
+	// The subject in the current direction, even if another correction moved it.
+	Subject *jsonBriefCorrectionSubjectTransport `json:"subject"`
+}
+
+// validatejsonPendingBriefCorrectionTransport checks decoded JSON before it becomes a service value.
+func validatejsonPendingBriefCorrectionTransport(value *jsonPendingBriefCorrectionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.Subject != nil {
+		if err2 := validatejsonBriefCorrectionSubjectTransport(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // jsonPersonQuestionAnswerTransport stores JSON fields until they have been validated.
 type jsonPersonQuestionAnswerTransport struct {
 	// Saved person question this answer settles.
@@ -19906,6 +20475,10 @@ func validatejsonProposalDeferralTransport(value *jsonProposalDeferralTransport)
 type jsonProposeChangePayloadTransport struct {
 	// Server-issued identifier of the submitted brief this proposal addresses.
 	ChangeID *string `json:"change_id"`
+	// Revision of the brief direction the author used for the analysis. Required
+	// when the brief has accepted a correction. Zero names a brief with no
+	// outcomes report.
+	OutcomesRevision *proposeChangePayloadInt64Transport `json:"outcomes_revision,omitempty"`
 	// op_id of a succeeded refresh_story operation whose evaluated draft this card
 	// adopts: its design, Stories, architecture, go.mod and made-from list.
 	// Required when the project folder holds a go.mod; Highbay reads no file.
@@ -19924,6 +20497,11 @@ func validatejsonProposeChangePayloadTransport(value *jsonProposeChangePayloadTr
 	}
 	if value.Analysis == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "body"))
+	}
+	if value.OutcomesRevision != nil {
+		if int64(*value.OutcomesRevision) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.outcomes_revision", int64(*value.OutcomesRevision), 0, true))
+		}
 	}
 	if value.Analysis != nil {
 		if err2 := validatejsonCP1AnalysisTransport(value.Analysis); err2 != nil {
@@ -20332,6 +20910,61 @@ func validatejsonReadCheckOutputPayloadTransport(value *jsonReadCheckOutputPaylo
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// jsonReadyToDraftTransport stores JSON fields until they have been validated.
+type jsonReadyToDraftTransport struct {
+}
+
+// validatejsonReadyToDraftTransport checks decoded JSON before it becomes a service value.
+func validatejsonReadyToDraftTransport(value *jsonReadyToDraftTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// jsonRecordBriefOutcomesResultTransport stores JSON fields until they have been validated.
+type jsonRecordBriefOutcomesResultTransport struct {
+	// Who acts next after this report and the one available step.
+	NextAction *jsonBriefNextActionOutcomeTransport `json:"next_action"`
+	// Version to use when replacing this direction.
+	Revision *recordBriefOutcomesResultInt64Transport `json:"revision"`
+	// The system's scope and the outcomes the Architect plans to cover.
+	Direction *jsonBriefDesignDirectionTransport `json:"direction"`
+}
+
+// validatejsonRecordBriefOutcomesResultTransport checks decoded JSON before it becomes a service value.
+func validatejsonRecordBriefOutcomesResultTransport(value *jsonRecordBriefOutcomesResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.NextAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_action", "body"))
+	}
+	if value.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
+	}
+	if value.Direction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("direction", "body"))
+	}
+	if value.NextAction != nil {
+		if err2 := validatejsonBriefNextActionOutcomeTransport(value.NextAction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Revision != nil {
+		if int64(*value.Revision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", int64(*value.Revision), 1, true))
+		}
+	}
+	if value.Direction != nil {
+		if err2 := validatejsonBriefDesignDirectionTransport(value.Direction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -20786,6 +21419,19 @@ func validatejsonRefusedImportTransport(value *jsonRefusedImportTransport) (err 
 	if value.Imported == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("imported", "body"))
 	}
+	return err
+}
+
+// jsonRemovedBriefOutcomeTransport stores JSON fields until they have been validated.
+type jsonRemovedBriefOutcomeTransport struct {
+}
+
+// validatejsonRemovedBriefOutcomeTransport checks decoded JSON before it becomes a service value.
+func validatejsonRemovedBriefOutcomeTransport(value *jsonRemovedBriefOutcomeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -22254,6 +22900,23 @@ func validatejsonReviseChangePayloadTransport(value *jsonReviseChangePayloadTran
 		if err2 := validatejsonCP1RevisionAnalysisTransport(value.Analysis); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	return err
+}
+
+// jsonRevisedBriefWordingTransport stores JSON fields until they have been validated.
+type jsonRevisedBriefWordingTransport struct {
+	// The new wording in the saved direction.
+	Wording *string `json:"wording"`
+}
+
+// validatejsonRevisedBriefWordingTransport checks decoded JSON before it becomes a service value.
+func validatejsonRevisedBriefWordingTransport(value *jsonRevisedBriefWordingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Wording == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("wording", "body"))
 	}
 	return err
 }
@@ -27773,6 +28436,9 @@ type jsonSubmittedBriefTransport struct {
 	// The Architect's saved direction, once it has reported what the proposed
 	// design should deliver.
 	Outcomes *jsonBriefOutcomesTransport `json:"outcomes,omitempty"`
+	// Saved corrections and their results when the browser requests
+	// correction_details.
+	Feedback *jsonBriefFeedbackTransport `json:"feedback,omitempty"`
 	// Notification state when the owner asked Highbay to start design after a
 	// repository baseline.
 	Delivery *jsonBriefDeliveryTransport `json:"delivery,omitempty"`
@@ -27815,6 +28481,11 @@ func validatejsonSubmittedBriefTransport(value *jsonSubmittedBriefTransport) (er
 	}
 	if value.Outcomes != nil {
 		if err2 := validatejsonBriefOutcomesTransport(value.Outcomes); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Feedback != nil {
+		if err2 := validatejsonBriefFeedbackTransport(value.Feedback); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -33149,6 +33820,46 @@ func ValidatelistTracesPayloadIntTransport(value listTracesPayloadIntTransport) 
 	return err
 }
 
+// proposeChangePayloadInt64Transport stores JSON fields until they have been validated.
+type proposeChangePayloadInt64Transport int64
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *proposeChangePayloadInt64Transport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int64](data)
+	if err != nil {
+		return fmt.Errorf("decode proposeChangePayloadInt64Transport integer: %w", err)
+	}
+	*value = proposeChangePayloadInt64Transport(number)
+	return nil
+}
+
+// ValidateproposeChangePayloadInt64Transport checks decoded JSON before it becomes a service value.
+func ValidateproposeChangePayloadInt64Transport(value proposeChangePayloadInt64Transport) (err error) {
+
+	return err
+}
+
+// recordBriefOutcomesResultInt64Transport stores JSON fields until they have been validated.
+type recordBriefOutcomesResultInt64Transport int64
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *recordBriefOutcomesResultInt64Transport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int64](data)
+	if err != nil {
+		return fmt.Errorf("decode recordBriefOutcomesResultInt64Transport integer: %w", err)
+	}
+	*value = recordBriefOutcomesResultInt64Transport(number)
+	return nil
+}
+
+// ValidaterecordBriefOutcomesResultInt64Transport checks decoded JSON before it becomes a service value.
+func ValidaterecordBriefOutcomesResultInt64Transport(value recordBriefOutcomesResultInt64Transport) (err error) {
+
+	return err
+}
+
 // recordedRunStoryIntTransport stores JSON fields until they have been validated.
 type recordedRunStoryIntTransport int
 
@@ -34210,8 +34921,8 @@ func validateBriefNextActionOutcomeOriginal(value *BriefNextActionOutcome) (err 
 	if value.Action.Kind() == "" {
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "value"))
 	}
-	if !(value.Actor == "person" || value.Actor == "architect") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.actor", value.Actor, []any{"person", "architect"}))
+	if !(value.Actor == "person" || value.Actor == "architect" || value.Actor == "highbay") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.actor", value.Actor, []any{"person", "architect", "highbay"}))
 	}
 
 	if err2 := value.Action.Validate(); err2 != nil {
@@ -34246,6 +34957,34 @@ func validateBriefNextActionOutcomeOriginal(value *BriefNextActionOutcome) (err 
 					err = goa.MergeErrors(err, err2)
 				}
 			}
+		case "record_outcomes":
+			actual, _ := value.Action.AsRecordOutcomes()
+			if actual != nil {
+				if err2 := validateBriefChecksInProgressOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "wait_for_checks":
+			actual, _ := value.Action.AsWaitForChecks()
+			if actual != nil {
+				if err2 := validateBriefChecksInProgressOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "address_correction":
+			actual, _ := value.Action.AsAddressCorrection()
+			if actual != nil {
+				if err2 := validateBriefCorrectionOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "clarify_correction":
+			actual, _ := value.Action.AsClarifyCorrection()
+			if actual != nil {
+				if err2 := validateBriefCorrectionOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
 		}
 	}
 
@@ -34275,6 +35014,125 @@ func validateContinueDesignOriginal(value *ContinueDesign) (err error) {
 func validateBriefWorkspaceActionOriginal(value *BriefWorkspaceAction) (err error) {
 	if !(string(value.Action) == "write_request" || string(value.Action) == "resolve_findings" || string(value.Action) == "run_baseline" || string(value.Action) == "wait_for_baseline" || string(value.Action) == "fix_tests" || string(value.Action) == "prepare_dependency_update" || string(value.Action) == "check_design_dependencies" || string(value.Action) == "checking_design_dependencies" || string(value.Action) == "retry_design_dependencies" || string(value.Action) == "prepare_service_imports" || string(value.Action) == "checking_service_imports" || string(value.Action) == "retry_service_imports" || string(value.Action) == "review_service_imports" || string(value.Action) == "send_request") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", string(value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	}
+	return err
+}
+
+// validateBriefChecksInProgressOriginal checks the original typed value before JSON conversion.
+func validateBriefChecksInProgressOriginal(value *BriefChecksInProgress) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// validateBriefCorrectionOriginal checks the original typed value before JSON conversion.
+func validateBriefCorrectionOriginal(value *BriefCorrection) (err error) {
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "value"))
+	}
+	if value.Disposition.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("disposition", "value"))
+	}
+	if utf8.RuneCountInString(value.CorrectionID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.correction_id", value.CorrectionID, utf8.RuneCountInString(value.CorrectionID), 1, true))
+	}
+	if value.Subject != nil {
+		if err2 := validateBriefCorrectionSubjectOriginal(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.OutcomesRevision < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.outcomes_revision", value.OutcomesRevision, 1, true))
+	}
+
+	if err2 := value.Disposition.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Disposition.Kind()) {
+		case "pending":
+			actual, _ := value.Disposition.AsPending()
+			if actual != nil {
+				if err2 := validatePendingBriefCorrectionOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "clarification_requested":
+			actual, _ := value.Disposition.AsClarificationRequested()
+			if actual != nil {
+				if err2 := validateBriefCorrectionClarificationOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "already_covered":
+			actual, _ := value.Disposition.AsAlreadyCovered()
+			if actual != nil {
+				if err2 := validateBriefCorrectionCoverageOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	return err
+}
+
+// validateBriefCorrectionSubjectOriginal checks the original typed value before JSON conversion.
+func validateBriefCorrectionSubjectOriginal(value *BriefCorrectionSubject) (err error) {
+	if value.Target.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "value"))
+	}
+
+	if err2 := value.Target.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Target.Kind()) {
+		case "outcome":
+			actual, _ := value.Target.AsOutcome()
+			if actual != nil {
+				if err2 := validateBriefOutcomeNumberOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	return err
+}
+
+// validateBriefOutcomeNumberOriginal checks the original typed value before JSON conversion.
+func validateBriefOutcomeNumberOriginal(value *BriefOutcomeNumber) (err error) {
+	if value.Number < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.number", value.Number, 1, true))
+	}
+	return err
+}
+
+// validatePendingBriefCorrectionOriginal checks the original typed value before JSON conversion.
+func validatePendingBriefCorrectionOriginal(value *PendingBriefCorrection) (err error) {
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "value"))
+	}
+	if value.Subject != nil {
+		if err2 := validateBriefCorrectionSubjectOriginal(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateBriefCorrectionClarificationOriginal checks the original typed value before JSON conversion.
+func validateBriefCorrectionClarificationOriginal(value *BriefCorrectionClarification) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.reason", value.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(value.Reason) > 3500 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reason", value.Reason, utf8.RuneCountInString(value.Reason), 3500, false))
+	}
+	return err
+}
+
+// validateBriefCorrectionCoverageOriginal checks the original typed value before JSON conversion.
+func validateBriefCorrectionCoverageOriginal(value *BriefCorrectionCoverage) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.reason", value.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(value.Reason) > 3500 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reason", value.Reason, utf8.RuneCountInString(value.Reason), 3500, false))
 	}
 	return err
 }
@@ -34792,6 +35650,53 @@ func validateBriefActionOriginal(value BriefAction) (err error) {
 	return err
 }
 
+// validateBriefCorrectionExplanationOriginal checks the original typed value before JSON conversion.
+func validateBriefCorrectionExplanationOriginal(value *BriefCorrectionExplanation) (err error) {
+	if value.Reason.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "value"))
+	}
+
+	if err2 := value.Reason.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Reason.Kind()) {
+		case "already_covered":
+			actual, _ := value.Reason.AsAlreadyCovered()
+			if actual != nil {
+				if err2 := validateExistingBriefWordingOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "needs_clarification":
+			actual, _ := value.Reason.AsNeedsClarification()
+			if actual != nil {
+				if err2 := validateBriefCorrectionClarificationOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	return err
+}
+
+// validateExistingBriefWordingOriginal checks the original typed value before JSON conversion.
+func validateExistingBriefWordingOriginal(value *ExistingBriefWording) (err error) {
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "value"))
+	}
+	if value.Subject != nil {
+		if err2 := validateBriefCorrectionSubjectOriginal(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.reason", value.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(value.Reason) > 3500 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reason", value.Reason, utf8.RuneCountInString(value.Reason), 3500, false))
+	}
+	return err
+}
+
 // validateBriefDeliveryOriginal checks the original typed value before JSON conversion.
 func validateBriefDeliveryOriginal(value *BriefDelivery) (err error) {
 	if value.KeptServiceImports != nil {
@@ -34825,6 +35730,21 @@ func validateBriefDeliveryOriginal(value *BriefDelivery) (err error) {
 		}
 	}
 
+	return err
+}
+
+// validateBriefFeedbackOriginal checks the original typed value before JSON conversion.
+func validateBriefFeedbackOriginal(value *BriefFeedback) (err error) {
+	if value.Corrections == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("corrections", "value"))
+	}
+	for _, e := range value.Corrections {
+		if e != nil {
+			if err2 := validateBriefCorrectionOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	return err
 }
 
@@ -34862,6 +35782,11 @@ func validateSubmittedBriefOriginal(value *SubmittedBrief) (err error) {
 	}
 	if value.Outcomes != nil {
 		if err2 := validateBriefOutcomesOriginal(value.Outcomes); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Feedback != nil {
+		if err2 := validateBriefFeedbackOriginal(value.Feedback); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -39371,8 +40296,37 @@ func validateProposeChangePayloadOriginal(value *ProposeChangePayload) (err erro
 	if value.Analysis == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "value"))
 	}
+	if value.OutcomesRevision != nil {
+		if *value.OutcomesRevision < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("value.outcomes_revision", *value.OutcomesRevision, 0, true))
+		}
+	}
 	if value.Analysis != nil {
 		if err2 := validateCP1AnalysisOriginal(value.Analysis); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateRecordBriefOutcomesResultOriginal checks the original typed value before JSON conversion.
+func validateRecordBriefOutcomesResultOriginal(value *RecordBriefOutcomesResult) (err error) {
+	if value.NextAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_action", "value"))
+	}
+	if value.Direction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("direction", "value"))
+	}
+	if value.NextAction != nil {
+		if err2 := validateBriefNextActionOutcomeOriginal(value.NextAction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Revision < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.revision", value.Revision, 1, true))
+	}
+	if value.Direction != nil {
+		if err2 := validateBriefDesignDirectionOriginal(value.Direction); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -44329,14 +45283,651 @@ func (u *jsonBoundaryMigrationTransport) UnmarshalJSON(data []byte) error {
 	return u.Validate()
 }
 
+// jsonBriefCorrectionDispositionTransport stores exactly one selected Goa OneOf branch.
+type jsonBriefCorrectionDispositionTransport struct {
+	kind                   jsonBriefCorrectionDispositionTransportKind
+	Pending                *jsonPendingBriefCorrectionTransport
+	ClarificationRequested *jsonBriefCorrectionClarificationTransport
+	AlreadyCovered         *jsonBriefCorrectionCoverageTransport
+	Reworded               *jsonRevisedBriefWordingTransport
+	OutcomeRemoved         *jsonRemovedBriefOutcomeTransport
+	Withdrawn              *jsonClosedBriefCorrectionTransport
+	Replaced               *jsonClosedBriefCorrectionTransport
+}
+
+// jsonBriefCorrectionDispositionTransportKind identifies the selected branch of jsonBriefCorrectionDispositionTransport.
+type jsonBriefCorrectionDispositionTransportKind string
+
+const (
+	jsonBriefCorrectionDispositionTransportKindPending                jsonBriefCorrectionDispositionTransportKind = "pending"
+	jsonBriefCorrectionDispositionTransportKindClarificationRequested jsonBriefCorrectionDispositionTransportKind = "clarification_requested"
+	jsonBriefCorrectionDispositionTransportKindAlreadyCovered         jsonBriefCorrectionDispositionTransportKind = "already_covered"
+	jsonBriefCorrectionDispositionTransportKindReworded               jsonBriefCorrectionDispositionTransportKind = "reworded"
+	jsonBriefCorrectionDispositionTransportKindOutcomeRemoved         jsonBriefCorrectionDispositionTransportKind = "outcome_removed"
+	jsonBriefCorrectionDispositionTransportKindWithdrawn              jsonBriefCorrectionDispositionTransportKind = "withdrawn"
+	jsonBriefCorrectionDispositionTransportKindReplaced               jsonBriefCorrectionDispositionTransportKind = "replaced"
+)
+
+// Kind returns the selected branch.
+func (u jsonBriefCorrectionDispositionTransport) Kind() jsonBriefCorrectionDispositionTransportKind {
+	return u.kind
+}
+
+// newjsonBriefCorrectionDispositionTransportPending creates jsonBriefCorrectionDispositionTransport with its pending branch selected.
+func newjsonBriefCorrectionDispositionTransportPending(value *jsonPendingBriefCorrectionTransport) jsonBriefCorrectionDispositionTransport {
+	return jsonBriefCorrectionDispositionTransport{kind: jsonBriefCorrectionDispositionTransportKindPending, Pending: value}
+}
+
+// AsPending returns the pending branch when it is selected.
+func (u jsonBriefCorrectionDispositionTransport) AsPending() (_ *jsonPendingBriefCorrectionTransport, ok bool) {
+	if u.kind != jsonBriefCorrectionDispositionTransportKindPending {
+		return
+	}
+	return u.Pending, true
+}
+
+// SetPending selects the pending branch.
+func (u *jsonBriefCorrectionDispositionTransport) SetPending(value *jsonPendingBriefCorrectionTransport) {
+	u.kind = jsonBriefCorrectionDispositionTransportKindPending
+	u.Pending = value
+}
+
+// newjsonBriefCorrectionDispositionTransportClarificationRequested creates jsonBriefCorrectionDispositionTransport with its clarification_requested branch selected.
+func newjsonBriefCorrectionDispositionTransportClarificationRequested(value *jsonBriefCorrectionClarificationTransport) jsonBriefCorrectionDispositionTransport {
+	return jsonBriefCorrectionDispositionTransport{kind: jsonBriefCorrectionDispositionTransportKindClarificationRequested, ClarificationRequested: value}
+}
+
+// AsClarificationRequested returns the clarification_requested branch when it is selected.
+func (u jsonBriefCorrectionDispositionTransport) AsClarificationRequested() (_ *jsonBriefCorrectionClarificationTransport, ok bool) {
+	if u.kind != jsonBriefCorrectionDispositionTransportKindClarificationRequested {
+		return
+	}
+	return u.ClarificationRequested, true
+}
+
+// SetClarificationRequested selects the clarification_requested branch.
+func (u *jsonBriefCorrectionDispositionTransport) SetClarificationRequested(value *jsonBriefCorrectionClarificationTransport) {
+	u.kind = jsonBriefCorrectionDispositionTransportKindClarificationRequested
+	u.ClarificationRequested = value
+}
+
+// newjsonBriefCorrectionDispositionTransportAlreadyCovered creates jsonBriefCorrectionDispositionTransport with its already_covered branch selected.
+func newjsonBriefCorrectionDispositionTransportAlreadyCovered(value *jsonBriefCorrectionCoverageTransport) jsonBriefCorrectionDispositionTransport {
+	return jsonBriefCorrectionDispositionTransport{kind: jsonBriefCorrectionDispositionTransportKindAlreadyCovered, AlreadyCovered: value}
+}
+
+// AsAlreadyCovered returns the already_covered branch when it is selected.
+func (u jsonBriefCorrectionDispositionTransport) AsAlreadyCovered() (_ *jsonBriefCorrectionCoverageTransport, ok bool) {
+	if u.kind != jsonBriefCorrectionDispositionTransportKindAlreadyCovered {
+		return
+	}
+	return u.AlreadyCovered, true
+}
+
+// SetAlreadyCovered selects the already_covered branch.
+func (u *jsonBriefCorrectionDispositionTransport) SetAlreadyCovered(value *jsonBriefCorrectionCoverageTransport) {
+	u.kind = jsonBriefCorrectionDispositionTransportKindAlreadyCovered
+	u.AlreadyCovered = value
+}
+
+// newjsonBriefCorrectionDispositionTransportReworded creates jsonBriefCorrectionDispositionTransport with its reworded branch selected.
+func newjsonBriefCorrectionDispositionTransportReworded(value *jsonRevisedBriefWordingTransport) jsonBriefCorrectionDispositionTransport {
+	return jsonBriefCorrectionDispositionTransport{kind: jsonBriefCorrectionDispositionTransportKindReworded, Reworded: value}
+}
+
+// AsReworded returns the reworded branch when it is selected.
+func (u jsonBriefCorrectionDispositionTransport) AsReworded() (_ *jsonRevisedBriefWordingTransport, ok bool) {
+	if u.kind != jsonBriefCorrectionDispositionTransportKindReworded {
+		return
+	}
+	return u.Reworded, true
+}
+
+// SetReworded selects the reworded branch.
+func (u *jsonBriefCorrectionDispositionTransport) SetReworded(value *jsonRevisedBriefWordingTransport) {
+	u.kind = jsonBriefCorrectionDispositionTransportKindReworded
+	u.Reworded = value
+}
+
+// newjsonBriefCorrectionDispositionTransportOutcomeRemoved creates jsonBriefCorrectionDispositionTransport with its outcome_removed branch selected.
+func newjsonBriefCorrectionDispositionTransportOutcomeRemoved(value *jsonRemovedBriefOutcomeTransport) jsonBriefCorrectionDispositionTransport {
+	return jsonBriefCorrectionDispositionTransport{kind: jsonBriefCorrectionDispositionTransportKindOutcomeRemoved, OutcomeRemoved: value}
+}
+
+// AsOutcomeRemoved returns the outcome_removed branch when it is selected.
+func (u jsonBriefCorrectionDispositionTransport) AsOutcomeRemoved() (_ *jsonRemovedBriefOutcomeTransport, ok bool) {
+	if u.kind != jsonBriefCorrectionDispositionTransportKindOutcomeRemoved {
+		return
+	}
+	return u.OutcomeRemoved, true
+}
+
+// SetOutcomeRemoved selects the outcome_removed branch.
+func (u *jsonBriefCorrectionDispositionTransport) SetOutcomeRemoved(value *jsonRemovedBriefOutcomeTransport) {
+	u.kind = jsonBriefCorrectionDispositionTransportKindOutcomeRemoved
+	u.OutcomeRemoved = value
+}
+
+// newjsonBriefCorrectionDispositionTransportWithdrawn creates jsonBriefCorrectionDispositionTransport with its withdrawn branch selected.
+func newjsonBriefCorrectionDispositionTransportWithdrawn(value *jsonClosedBriefCorrectionTransport) jsonBriefCorrectionDispositionTransport {
+	return jsonBriefCorrectionDispositionTransport{kind: jsonBriefCorrectionDispositionTransportKindWithdrawn, Withdrawn: value}
+}
+
+// AsWithdrawn returns the withdrawn branch when it is selected.
+func (u jsonBriefCorrectionDispositionTransport) AsWithdrawn() (_ *jsonClosedBriefCorrectionTransport, ok bool) {
+	if u.kind != jsonBriefCorrectionDispositionTransportKindWithdrawn {
+		return
+	}
+	return u.Withdrawn, true
+}
+
+// SetWithdrawn selects the withdrawn branch.
+func (u *jsonBriefCorrectionDispositionTransport) SetWithdrawn(value *jsonClosedBriefCorrectionTransport) {
+	u.kind = jsonBriefCorrectionDispositionTransportKindWithdrawn
+	u.Withdrawn = value
+}
+
+// newjsonBriefCorrectionDispositionTransportReplaced creates jsonBriefCorrectionDispositionTransport with its replaced branch selected.
+func newjsonBriefCorrectionDispositionTransportReplaced(value *jsonClosedBriefCorrectionTransport) jsonBriefCorrectionDispositionTransport {
+	return jsonBriefCorrectionDispositionTransport{kind: jsonBriefCorrectionDispositionTransportKindReplaced, Replaced: value}
+}
+
+// AsReplaced returns the replaced branch when it is selected.
+func (u jsonBriefCorrectionDispositionTransport) AsReplaced() (_ *jsonClosedBriefCorrectionTransport, ok bool) {
+	if u.kind != jsonBriefCorrectionDispositionTransportKindReplaced {
+		return
+	}
+	return u.Replaced, true
+}
+
+// SetReplaced selects the replaced branch.
+func (u *jsonBriefCorrectionDispositionTransport) SetReplaced(value *jsonClosedBriefCorrectionTransport) {
+	u.kind = jsonBriefCorrectionDispositionTransportKindReplaced
+	u.Replaced = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonBriefCorrectionDispositionTransport) Validate() error {
+	switch u.kind {
+	case jsonBriefCorrectionDispositionTransportKindPending:
+		if u.Pending == nil {
+			return goa.MissingFieldError("value", "jsonBriefCorrectionDispositionTransport")
+		}
+		return nil
+	case jsonBriefCorrectionDispositionTransportKindClarificationRequested:
+		if u.ClarificationRequested == nil {
+			return goa.MissingFieldError("value", "jsonBriefCorrectionDispositionTransport")
+		}
+		return nil
+	case jsonBriefCorrectionDispositionTransportKindAlreadyCovered:
+		if u.AlreadyCovered == nil {
+			return goa.MissingFieldError("value", "jsonBriefCorrectionDispositionTransport")
+		}
+		return nil
+	case jsonBriefCorrectionDispositionTransportKindReworded:
+		if u.Reworded == nil {
+			return goa.MissingFieldError("value", "jsonBriefCorrectionDispositionTransport")
+		}
+		return nil
+	case jsonBriefCorrectionDispositionTransportKindOutcomeRemoved:
+		if u.OutcomeRemoved == nil {
+			return goa.MissingFieldError("value", "jsonBriefCorrectionDispositionTransport")
+		}
+		return nil
+	case jsonBriefCorrectionDispositionTransportKindWithdrawn:
+		if u.Withdrawn == nil {
+			return goa.MissingFieldError("value", "jsonBriefCorrectionDispositionTransport")
+		}
+		return nil
+	case jsonBriefCorrectionDispositionTransportKindReplaced:
+		if u.Replaced == nil {
+			return goa.MissingFieldError("value", "jsonBriefCorrectionDispositionTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonBriefCorrectionDispositionTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonBriefCorrectionDispositionTransportKindPending), string(jsonBriefCorrectionDispositionTransportKindClarificationRequested), string(jsonBriefCorrectionDispositionTransportKindAlreadyCovered), string(jsonBriefCorrectionDispositionTransportKindReworded), string(jsonBriefCorrectionDispositionTransportKindOutcomeRemoved), string(jsonBriefCorrectionDispositionTransportKindWithdrawn), string(jsonBriefCorrectionDispositionTransportKindReplaced)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonBriefCorrectionDispositionTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonBriefCorrectionDispositionTransportKindPending:
+		value = u.Pending
+	case jsonBriefCorrectionDispositionTransportKindClarificationRequested:
+		value = u.ClarificationRequested
+	case jsonBriefCorrectionDispositionTransportKindAlreadyCovered:
+		value = u.AlreadyCovered
+	case jsonBriefCorrectionDispositionTransportKindReworded:
+		value = u.Reworded
+	case jsonBriefCorrectionDispositionTransportKindOutcomeRemoved:
+		value = u.OutcomeRemoved
+	case jsonBriefCorrectionDispositionTransportKindWithdrawn:
+		value = u.Withdrawn
+	case jsonBriefCorrectionDispositionTransportKindReplaced:
+		value = u.Replaced
+	default:
+		return nil, fmt.Errorf("unexpected jsonBriefCorrectionDispositionTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonBriefCorrectionDispositionTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonBriefCorrectionDispositionTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonBriefCorrectionDispositionTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonBriefCorrectionDispositionTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonBriefCorrectionDispositionTransportKindPending):
+		var value *jsonPendingBriefCorrectionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBriefCorrectionDispositionTransportKindPending
+		u.Pending = value
+	case string(jsonBriefCorrectionDispositionTransportKindClarificationRequested):
+		var value *jsonBriefCorrectionClarificationTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBriefCorrectionDispositionTransportKindClarificationRequested
+		u.ClarificationRequested = value
+	case string(jsonBriefCorrectionDispositionTransportKindAlreadyCovered):
+		var value *jsonBriefCorrectionCoverageTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBriefCorrectionDispositionTransportKindAlreadyCovered
+		u.AlreadyCovered = value
+	case string(jsonBriefCorrectionDispositionTransportKindReworded):
+		var value *jsonRevisedBriefWordingTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBriefCorrectionDispositionTransportKindReworded
+		u.Reworded = value
+	case string(jsonBriefCorrectionDispositionTransportKindOutcomeRemoved):
+		var value *jsonRemovedBriefOutcomeTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBriefCorrectionDispositionTransportKindOutcomeRemoved
+		u.OutcomeRemoved = value
+	case string(jsonBriefCorrectionDispositionTransportKindWithdrawn):
+		var value *jsonClosedBriefCorrectionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBriefCorrectionDispositionTransportKindWithdrawn
+		u.Withdrawn = value
+	case string(jsonBriefCorrectionDispositionTransportKindReplaced):
+		var value *jsonClosedBriefCorrectionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBriefCorrectionDispositionTransportKindReplaced
+		u.Replaced = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonBriefCorrectionDispositionTransportKindPending), string(jsonBriefCorrectionDispositionTransportKindClarificationRequested), string(jsonBriefCorrectionDispositionTransportKindAlreadyCovered), string(jsonBriefCorrectionDispositionTransportKindReworded), string(jsonBriefCorrectionDispositionTransportKindOutcomeRemoved), string(jsonBriefCorrectionDispositionTransportKindWithdrawn), string(jsonBriefCorrectionDispositionTransportKindReplaced)})
+	}
+	return u.Validate()
+}
+
+// jsonBriefCorrectionExplanationReasonTransport stores exactly one selected Goa OneOf branch.
+type jsonBriefCorrectionExplanationReasonTransport struct {
+	kind               jsonBriefCorrectionExplanationReasonTransportKind
+	AlreadyCovered     *jsonExistingBriefWordingTransport
+	NeedsClarification *jsonBriefCorrectionClarificationTransport
+}
+
+// jsonBriefCorrectionExplanationReasonTransportKind identifies the selected branch of jsonBriefCorrectionExplanationReasonTransport.
+type jsonBriefCorrectionExplanationReasonTransportKind string
+
+const (
+	jsonBriefCorrectionExplanationReasonTransportKindAlreadyCovered     jsonBriefCorrectionExplanationReasonTransportKind = "already_covered"
+	jsonBriefCorrectionExplanationReasonTransportKindNeedsClarification jsonBriefCorrectionExplanationReasonTransportKind = "needs_clarification"
+)
+
+// Kind returns the selected branch.
+func (u jsonBriefCorrectionExplanationReasonTransport) Kind() jsonBriefCorrectionExplanationReasonTransportKind {
+	return u.kind
+}
+
+// newjsonBriefCorrectionExplanationReasonTransportAlreadyCovered creates jsonBriefCorrectionExplanationReasonTransport with its already_covered branch selected.
+func newjsonBriefCorrectionExplanationReasonTransportAlreadyCovered(value *jsonExistingBriefWordingTransport) jsonBriefCorrectionExplanationReasonTransport {
+	return jsonBriefCorrectionExplanationReasonTransport{kind: jsonBriefCorrectionExplanationReasonTransportKindAlreadyCovered, AlreadyCovered: value}
+}
+
+// AsAlreadyCovered returns the already_covered branch when it is selected.
+func (u jsonBriefCorrectionExplanationReasonTransport) AsAlreadyCovered() (_ *jsonExistingBriefWordingTransport, ok bool) {
+	if u.kind != jsonBriefCorrectionExplanationReasonTransportKindAlreadyCovered {
+		return
+	}
+	return u.AlreadyCovered, true
+}
+
+// SetAlreadyCovered selects the already_covered branch.
+func (u *jsonBriefCorrectionExplanationReasonTransport) SetAlreadyCovered(value *jsonExistingBriefWordingTransport) {
+	u.kind = jsonBriefCorrectionExplanationReasonTransportKindAlreadyCovered
+	u.AlreadyCovered = value
+}
+
+// newjsonBriefCorrectionExplanationReasonTransportNeedsClarification creates jsonBriefCorrectionExplanationReasonTransport with its needs_clarification branch selected.
+func newjsonBriefCorrectionExplanationReasonTransportNeedsClarification(value *jsonBriefCorrectionClarificationTransport) jsonBriefCorrectionExplanationReasonTransport {
+	return jsonBriefCorrectionExplanationReasonTransport{kind: jsonBriefCorrectionExplanationReasonTransportKindNeedsClarification, NeedsClarification: value}
+}
+
+// AsNeedsClarification returns the needs_clarification branch when it is selected.
+func (u jsonBriefCorrectionExplanationReasonTransport) AsNeedsClarification() (_ *jsonBriefCorrectionClarificationTransport, ok bool) {
+	if u.kind != jsonBriefCorrectionExplanationReasonTransportKindNeedsClarification {
+		return
+	}
+	return u.NeedsClarification, true
+}
+
+// SetNeedsClarification selects the needs_clarification branch.
+func (u *jsonBriefCorrectionExplanationReasonTransport) SetNeedsClarification(value *jsonBriefCorrectionClarificationTransport) {
+	u.kind = jsonBriefCorrectionExplanationReasonTransportKindNeedsClarification
+	u.NeedsClarification = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonBriefCorrectionExplanationReasonTransport) Validate() error {
+	switch u.kind {
+	case jsonBriefCorrectionExplanationReasonTransportKindAlreadyCovered:
+		if u.AlreadyCovered == nil {
+			return goa.MissingFieldError("value", "jsonBriefCorrectionExplanationReasonTransport")
+		}
+		return nil
+	case jsonBriefCorrectionExplanationReasonTransportKindNeedsClarification:
+		if u.NeedsClarification == nil {
+			return goa.MissingFieldError("value", "jsonBriefCorrectionExplanationReasonTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonBriefCorrectionExplanationReasonTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonBriefCorrectionExplanationReasonTransportKindAlreadyCovered), string(jsonBriefCorrectionExplanationReasonTransportKindNeedsClarification)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonBriefCorrectionExplanationReasonTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonBriefCorrectionExplanationReasonTransportKindAlreadyCovered:
+		value = u.AlreadyCovered
+	case jsonBriefCorrectionExplanationReasonTransportKindNeedsClarification:
+		value = u.NeedsClarification
+	default:
+		return nil, fmt.Errorf("unexpected jsonBriefCorrectionExplanationReasonTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonBriefCorrectionExplanationReasonTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonBriefCorrectionExplanationReasonTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonBriefCorrectionExplanationReasonTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonBriefCorrectionExplanationReasonTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonBriefCorrectionExplanationReasonTransportKindAlreadyCovered):
+		var value *jsonExistingBriefWordingTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBriefCorrectionExplanationReasonTransportKindAlreadyCovered
+		u.AlreadyCovered = value
+	case string(jsonBriefCorrectionExplanationReasonTransportKindNeedsClarification):
+		var value *jsonBriefCorrectionClarificationTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBriefCorrectionExplanationReasonTransportKindNeedsClarification
+		u.NeedsClarification = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonBriefCorrectionExplanationReasonTransportKindAlreadyCovered), string(jsonBriefCorrectionExplanationReasonTransportKindNeedsClarification)})
+	}
+	return u.Validate()
+}
+
+// jsonBriefCorrectionTargetTransport stores exactly one selected Goa OneOf branch.
+type jsonBriefCorrectionTargetTransport struct {
+	kind    jsonBriefCorrectionTargetTransportKind
+	Scope   *jsonBriefScopeTransport
+	Outcome *jsonBriefOutcomeNumberTransport
+}
+
+// jsonBriefCorrectionTargetTransportKind identifies the selected branch of jsonBriefCorrectionTargetTransport.
+type jsonBriefCorrectionTargetTransportKind string
+
+const (
+	jsonBriefCorrectionTargetTransportKindScope   jsonBriefCorrectionTargetTransportKind = "scope"
+	jsonBriefCorrectionTargetTransportKindOutcome jsonBriefCorrectionTargetTransportKind = "outcome"
+)
+
+// Kind returns the selected branch.
+func (u jsonBriefCorrectionTargetTransport) Kind() jsonBriefCorrectionTargetTransportKind {
+	return u.kind
+}
+
+// newjsonBriefCorrectionTargetTransportScope creates jsonBriefCorrectionTargetTransport with its scope branch selected.
+func newjsonBriefCorrectionTargetTransportScope(value *jsonBriefScopeTransport) jsonBriefCorrectionTargetTransport {
+	return jsonBriefCorrectionTargetTransport{kind: jsonBriefCorrectionTargetTransportKindScope, Scope: value}
+}
+
+// AsScope returns the scope branch when it is selected.
+func (u jsonBriefCorrectionTargetTransport) AsScope() (_ *jsonBriefScopeTransport, ok bool) {
+	if u.kind != jsonBriefCorrectionTargetTransportKindScope {
+		return
+	}
+	return u.Scope, true
+}
+
+// SetScope selects the scope branch.
+func (u *jsonBriefCorrectionTargetTransport) SetScope(value *jsonBriefScopeTransport) {
+	u.kind = jsonBriefCorrectionTargetTransportKindScope
+	u.Scope = value
+}
+
+// newjsonBriefCorrectionTargetTransportOutcome creates jsonBriefCorrectionTargetTransport with its outcome branch selected.
+func newjsonBriefCorrectionTargetTransportOutcome(value *jsonBriefOutcomeNumberTransport) jsonBriefCorrectionTargetTransport {
+	return jsonBriefCorrectionTargetTransport{kind: jsonBriefCorrectionTargetTransportKindOutcome, Outcome: value}
+}
+
+// AsOutcome returns the outcome branch when it is selected.
+func (u jsonBriefCorrectionTargetTransport) AsOutcome() (_ *jsonBriefOutcomeNumberTransport, ok bool) {
+	if u.kind != jsonBriefCorrectionTargetTransportKindOutcome {
+		return
+	}
+	return u.Outcome, true
+}
+
+// SetOutcome selects the outcome branch.
+func (u *jsonBriefCorrectionTargetTransport) SetOutcome(value *jsonBriefOutcomeNumberTransport) {
+	u.kind = jsonBriefCorrectionTargetTransportKindOutcome
+	u.Outcome = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonBriefCorrectionTargetTransport) Validate() error {
+	switch u.kind {
+	case jsonBriefCorrectionTargetTransportKindScope:
+		if u.Scope == nil {
+			return goa.MissingFieldError("value", "jsonBriefCorrectionTargetTransport")
+		}
+		return nil
+	case jsonBriefCorrectionTargetTransportKindOutcome:
+		if u.Outcome == nil {
+			return goa.MissingFieldError("value", "jsonBriefCorrectionTargetTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonBriefCorrectionTargetTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonBriefCorrectionTargetTransportKindScope), string(jsonBriefCorrectionTargetTransportKindOutcome)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonBriefCorrectionTargetTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonBriefCorrectionTargetTransportKindScope:
+		value = u.Scope
+	case jsonBriefCorrectionTargetTransportKindOutcome:
+		value = u.Outcome
+	default:
+		return nil, fmt.Errorf("unexpected jsonBriefCorrectionTargetTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonBriefCorrectionTargetTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonBriefCorrectionTargetTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonBriefCorrectionTargetTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonBriefCorrectionTargetTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonBriefCorrectionTargetTransportKindScope):
+		var value *jsonBriefScopeTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBriefCorrectionTargetTransportKindScope
+		u.Scope = value
+	case string(jsonBriefCorrectionTargetTransportKindOutcome):
+		var value *jsonBriefOutcomeNumberTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBriefCorrectionTargetTransportKindOutcome
+		u.Outcome = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonBriefCorrectionTargetTransportKindScope), string(jsonBriefCorrectionTargetTransportKindOutcome)})
+	}
+	return u.Validate()
+}
+
 // jsonBriefNextActionTransport stores exactly one selected Goa OneOf branch.
 type jsonBriefNextActionTransport struct {
 	kind                    jsonBriefNextActionTransportKind
 	RestartForCurrentCommit *jsonRestartForCurrentCommitTransport
 	ChooseService           *jsonChooseServiceTransport
 	ContinueDesign          *jsonContinueDesignTransport
+	ReadyToDraft            *jsonReadyToDraftTransport
 	InitializeProject       *jsonInitializeProjectTransport
 	Workspace               *jsonBriefWorkspaceActionTransport
+	RecordOutcomes          *jsonBriefChecksInProgressTransport
+	WaitForChecks           *jsonBriefChecksInProgressTransport
+	AddressCorrection       *jsonBriefCorrectionTransport
+	ClarifyCorrection       *jsonBriefCorrectionTransport
 }
 
 // jsonBriefNextActionTransportKind identifies the selected branch of jsonBriefNextActionTransport.
@@ -44346,8 +45937,13 @@ const (
 	jsonBriefNextActionTransportKindRestartForCurrentCommit jsonBriefNextActionTransportKind = "restart_for_current_commit"
 	jsonBriefNextActionTransportKindChooseService           jsonBriefNextActionTransportKind = "choose_service"
 	jsonBriefNextActionTransportKindContinueDesign          jsonBriefNextActionTransportKind = "continue_design"
+	jsonBriefNextActionTransportKindReadyToDraft            jsonBriefNextActionTransportKind = "ready_to_draft"
 	jsonBriefNextActionTransportKindInitializeProject       jsonBriefNextActionTransportKind = "initialize_project"
 	jsonBriefNextActionTransportKindWorkspace               jsonBriefNextActionTransportKind = "workspace"
+	jsonBriefNextActionTransportKindRecordOutcomes          jsonBriefNextActionTransportKind = "record_outcomes"
+	jsonBriefNextActionTransportKindWaitForChecks           jsonBriefNextActionTransportKind = "wait_for_checks"
+	jsonBriefNextActionTransportKindAddressCorrection       jsonBriefNextActionTransportKind = "address_correction"
+	jsonBriefNextActionTransportKindClarifyCorrection       jsonBriefNextActionTransportKind = "clarify_correction"
 )
 
 // Kind returns the selected branch.
@@ -44412,6 +46008,25 @@ func (u *jsonBriefNextActionTransport) SetContinueDesign(value *jsonContinueDesi
 	u.ContinueDesign = value
 }
 
+// newjsonBriefNextActionTransportReadyToDraft creates jsonBriefNextActionTransport with its ready_to_draft branch selected.
+func newjsonBriefNextActionTransportReadyToDraft(value *jsonReadyToDraftTransport) jsonBriefNextActionTransport {
+	return jsonBriefNextActionTransport{kind: jsonBriefNextActionTransportKindReadyToDraft, ReadyToDraft: value}
+}
+
+// AsReadyToDraft returns the ready_to_draft branch when it is selected.
+func (u jsonBriefNextActionTransport) AsReadyToDraft() (_ *jsonReadyToDraftTransport, ok bool) {
+	if u.kind != jsonBriefNextActionTransportKindReadyToDraft {
+		return
+	}
+	return u.ReadyToDraft, true
+}
+
+// SetReadyToDraft selects the ready_to_draft branch.
+func (u *jsonBriefNextActionTransport) SetReadyToDraft(value *jsonReadyToDraftTransport) {
+	u.kind = jsonBriefNextActionTransportKindReadyToDraft
+	u.ReadyToDraft = value
+}
+
 // newjsonBriefNextActionTransportInitializeProject creates jsonBriefNextActionTransport with its initialize_project branch selected.
 func newjsonBriefNextActionTransportInitializeProject(value *jsonInitializeProjectTransport) jsonBriefNextActionTransport {
 	return jsonBriefNextActionTransport{kind: jsonBriefNextActionTransportKindInitializeProject, InitializeProject: value}
@@ -44450,6 +46065,82 @@ func (u *jsonBriefNextActionTransport) SetWorkspace(value *jsonBriefWorkspaceAct
 	u.Workspace = value
 }
 
+// newjsonBriefNextActionTransportRecordOutcomes creates jsonBriefNextActionTransport with its record_outcomes branch selected.
+func newjsonBriefNextActionTransportRecordOutcomes(value *jsonBriefChecksInProgressTransport) jsonBriefNextActionTransport {
+	return jsonBriefNextActionTransport{kind: jsonBriefNextActionTransportKindRecordOutcomes, RecordOutcomes: value}
+}
+
+// AsRecordOutcomes returns the record_outcomes branch when it is selected.
+func (u jsonBriefNextActionTransport) AsRecordOutcomes() (_ *jsonBriefChecksInProgressTransport, ok bool) {
+	if u.kind != jsonBriefNextActionTransportKindRecordOutcomes {
+		return
+	}
+	return u.RecordOutcomes, true
+}
+
+// SetRecordOutcomes selects the record_outcomes branch.
+func (u *jsonBriefNextActionTransport) SetRecordOutcomes(value *jsonBriefChecksInProgressTransport) {
+	u.kind = jsonBriefNextActionTransportKindRecordOutcomes
+	u.RecordOutcomes = value
+}
+
+// newjsonBriefNextActionTransportWaitForChecks creates jsonBriefNextActionTransport with its wait_for_checks branch selected.
+func newjsonBriefNextActionTransportWaitForChecks(value *jsonBriefChecksInProgressTransport) jsonBriefNextActionTransport {
+	return jsonBriefNextActionTransport{kind: jsonBriefNextActionTransportKindWaitForChecks, WaitForChecks: value}
+}
+
+// AsWaitForChecks returns the wait_for_checks branch when it is selected.
+func (u jsonBriefNextActionTransport) AsWaitForChecks() (_ *jsonBriefChecksInProgressTransport, ok bool) {
+	if u.kind != jsonBriefNextActionTransportKindWaitForChecks {
+		return
+	}
+	return u.WaitForChecks, true
+}
+
+// SetWaitForChecks selects the wait_for_checks branch.
+func (u *jsonBriefNextActionTransport) SetWaitForChecks(value *jsonBriefChecksInProgressTransport) {
+	u.kind = jsonBriefNextActionTransportKindWaitForChecks
+	u.WaitForChecks = value
+}
+
+// newjsonBriefNextActionTransportAddressCorrection creates jsonBriefNextActionTransport with its address_correction branch selected.
+func newjsonBriefNextActionTransportAddressCorrection(value *jsonBriefCorrectionTransport) jsonBriefNextActionTransport {
+	return jsonBriefNextActionTransport{kind: jsonBriefNextActionTransportKindAddressCorrection, AddressCorrection: value}
+}
+
+// AsAddressCorrection returns the address_correction branch when it is selected.
+func (u jsonBriefNextActionTransport) AsAddressCorrection() (_ *jsonBriefCorrectionTransport, ok bool) {
+	if u.kind != jsonBriefNextActionTransportKindAddressCorrection {
+		return
+	}
+	return u.AddressCorrection, true
+}
+
+// SetAddressCorrection selects the address_correction branch.
+func (u *jsonBriefNextActionTransport) SetAddressCorrection(value *jsonBriefCorrectionTransport) {
+	u.kind = jsonBriefNextActionTransportKindAddressCorrection
+	u.AddressCorrection = value
+}
+
+// newjsonBriefNextActionTransportClarifyCorrection creates jsonBriefNextActionTransport with its clarify_correction branch selected.
+func newjsonBriefNextActionTransportClarifyCorrection(value *jsonBriefCorrectionTransport) jsonBriefNextActionTransport {
+	return jsonBriefNextActionTransport{kind: jsonBriefNextActionTransportKindClarifyCorrection, ClarifyCorrection: value}
+}
+
+// AsClarifyCorrection returns the clarify_correction branch when it is selected.
+func (u jsonBriefNextActionTransport) AsClarifyCorrection() (_ *jsonBriefCorrectionTransport, ok bool) {
+	if u.kind != jsonBriefNextActionTransportKindClarifyCorrection {
+		return
+	}
+	return u.ClarifyCorrection, true
+}
+
+// SetClarifyCorrection selects the clarify_correction branch.
+func (u *jsonBriefNextActionTransport) SetClarifyCorrection(value *jsonBriefCorrectionTransport) {
+	u.kind = jsonBriefNextActionTransportKindClarifyCorrection
+	u.ClarifyCorrection = value
+}
+
 // Validate checks that one complete branch is selected.
 func (u jsonBriefNextActionTransport) Validate() error {
 	switch u.kind {
@@ -44468,6 +46159,11 @@ func (u jsonBriefNextActionTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonBriefNextActionTransport")
 		}
 		return nil
+	case jsonBriefNextActionTransportKindReadyToDraft:
+		if u.ReadyToDraft == nil {
+			return goa.MissingFieldError("value", "jsonBriefNextActionTransport")
+		}
+		return nil
 	case jsonBriefNextActionTransportKindInitializeProject:
 		if u.InitializeProject == nil {
 			return goa.MissingFieldError("value", "jsonBriefNextActionTransport")
@@ -44478,10 +46174,30 @@ func (u jsonBriefNextActionTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonBriefNextActionTransport")
 		}
 		return nil
+	case jsonBriefNextActionTransportKindRecordOutcomes:
+		if u.RecordOutcomes == nil {
+			return goa.MissingFieldError("value", "jsonBriefNextActionTransport")
+		}
+		return nil
+	case jsonBriefNextActionTransportKindWaitForChecks:
+		if u.WaitForChecks == nil {
+			return goa.MissingFieldError("value", "jsonBriefNextActionTransport")
+		}
+		return nil
+	case jsonBriefNextActionTransportKindAddressCorrection:
+		if u.AddressCorrection == nil {
+			return goa.MissingFieldError("value", "jsonBriefNextActionTransport")
+		}
+		return nil
+	case jsonBriefNextActionTransportKindClarifyCorrection:
+		if u.ClarifyCorrection == nil {
+			return goa.MissingFieldError("value", "jsonBriefNextActionTransport")
+		}
+		return nil
 	case "":
 		return goa.MissingFieldError("type", "jsonBriefNextActionTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonBriefNextActionTransportKindRestartForCurrentCommit), string(jsonBriefNextActionTransportKindChooseService), string(jsonBriefNextActionTransportKindContinueDesign), string(jsonBriefNextActionTransportKindInitializeProject), string(jsonBriefNextActionTransportKindWorkspace)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonBriefNextActionTransportKindRestartForCurrentCommit), string(jsonBriefNextActionTransportKindChooseService), string(jsonBriefNextActionTransportKindContinueDesign), string(jsonBriefNextActionTransportKindReadyToDraft), string(jsonBriefNextActionTransportKindInitializeProject), string(jsonBriefNextActionTransportKindWorkspace), string(jsonBriefNextActionTransportKindRecordOutcomes), string(jsonBriefNextActionTransportKindWaitForChecks), string(jsonBriefNextActionTransportKindAddressCorrection), string(jsonBriefNextActionTransportKindClarifyCorrection)})
 	}
 }
 
@@ -44498,10 +46214,20 @@ func (u jsonBriefNextActionTransport) MarshalJSON() ([]byte, error) {
 		value = u.ChooseService
 	case jsonBriefNextActionTransportKindContinueDesign:
 		value = u.ContinueDesign
+	case jsonBriefNextActionTransportKindReadyToDraft:
+		value = u.ReadyToDraft
 	case jsonBriefNextActionTransportKindInitializeProject:
 		value = u.InitializeProject
 	case jsonBriefNextActionTransportKindWorkspace:
 		value = u.Workspace
+	case jsonBriefNextActionTransportKindRecordOutcomes:
+		value = u.RecordOutcomes
+	case jsonBriefNextActionTransportKindWaitForChecks:
+		value = u.WaitForChecks
+	case jsonBriefNextActionTransportKindAddressCorrection:
+		value = u.AddressCorrection
+	case jsonBriefNextActionTransportKindClarifyCorrection:
+		value = u.ClarifyCorrection
 	default:
 		return nil, fmt.Errorf("unexpected jsonBriefNextActionTransport branch %q", u.kind)
 	}
@@ -44565,6 +46291,15 @@ func (u *jsonBriefNextActionTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonBriefNextActionTransportKindContinueDesign
 		u.ContinueDesign = value
+	case string(jsonBriefNextActionTransportKindReadyToDraft):
+		var value *jsonReadyToDraftTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBriefNextActionTransportKindReadyToDraft
+		u.ReadyToDraft = value
 	case string(jsonBriefNextActionTransportKindInitializeProject):
 		var value *jsonInitializeProjectTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -44583,8 +46318,44 @@ func (u *jsonBriefNextActionTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonBriefNextActionTransportKindWorkspace
 		u.Workspace = value
+	case string(jsonBriefNextActionTransportKindRecordOutcomes):
+		var value *jsonBriefChecksInProgressTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBriefNextActionTransportKindRecordOutcomes
+		u.RecordOutcomes = value
+	case string(jsonBriefNextActionTransportKindWaitForChecks):
+		var value *jsonBriefChecksInProgressTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBriefNextActionTransportKindWaitForChecks
+		u.WaitForChecks = value
+	case string(jsonBriefNextActionTransportKindAddressCorrection):
+		var value *jsonBriefCorrectionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBriefNextActionTransportKindAddressCorrection
+		u.AddressCorrection = value
+	case string(jsonBriefNextActionTransportKindClarifyCorrection):
+		var value *jsonBriefCorrectionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBriefNextActionTransportKindClarifyCorrection
+		u.ClarifyCorrection = value
 	default:
-		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonBriefNextActionTransportKindRestartForCurrentCommit), string(jsonBriefNextActionTransportKindChooseService), string(jsonBriefNextActionTransportKindContinueDesign), string(jsonBriefNextActionTransportKindInitializeProject), string(jsonBriefNextActionTransportKindWorkspace)})
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonBriefNextActionTransportKindRestartForCurrentCommit), string(jsonBriefNextActionTransportKindChooseService), string(jsonBriefNextActionTransportKindContinueDesign), string(jsonBriefNextActionTransportKindReadyToDraft), string(jsonBriefNextActionTransportKindInitializeProject), string(jsonBriefNextActionTransportKindWorkspace), string(jsonBriefNextActionTransportKindRecordOutcomes), string(jsonBriefNextActionTransportKindWaitForChecks), string(jsonBriefNextActionTransportKindAddressCorrection), string(jsonBriefNextActionTransportKindClarifyCorrection)})
 	}
 	return u.Validate()
 }
@@ -60644,6 +62415,836 @@ func DecodeBriefAttachmentInfo(data []byte) (out *BriefAttachmentInfo, err error
 	return out, nil
 }
 
+// EncodeBriefChecksInProgress turns a service value into JSON using the field names in the Goa design.
+func EncodeBriefChecksInProgress(in *BriefChecksInProgress) ([]byte, error) {
+	if err := checkBriefChecksInProgressValue(in); err != nil {
+		return nil, fmt.Errorf("encode BriefChecksInProgress JSON: %w", err)
+	}
+	if err := validateBriefChecksInProgressOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BriefChecksInProgress value: %w", err)
+	}
+	var body *jsonBriefChecksInProgressTransport
+	{
+		body = &jsonBriefChecksInProgressTransport{}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+	}
+	if err := validatejsonBriefChecksInProgressTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BriefChecksInProgress JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BriefChecksInProgress JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBriefChecksInProgressValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBriefChecksInProgressValue(in *BriefChecksInProgress) error {
+	if err := checkBriefChecksInProgressValue(in); err != nil {
+		return fmt.Errorf("validate BriefChecksInProgress value: %w", err)
+	}
+	if err := validateBriefChecksInProgressOriginal(in); err != nil {
+		return fmt.Errorf("validate BriefChecksInProgress value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BriefChecksInProgress")
+	}
+
+	var body *jsonBriefChecksInProgressTransport
+	{
+		body = &jsonBriefChecksInProgressTransport{}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+	}
+	if err := validatejsonBriefChecksInProgressTransport(body); err != nil {
+		return fmt.Errorf("validate BriefChecksInProgress value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBriefChecksInProgress checks JSON field names from the Goa design and returns a service value.
+func DecodeBriefChecksInProgress(data []byte) (out *BriefChecksInProgress, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BriefChecksInProgress JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue28("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BriefChecksInProgress JSON: %w", err)
+	}
+	var body *jsonBriefChecksInProgressTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BriefChecksInProgress JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BriefChecksInProgress JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BriefChecksInProgress JSON after first value: %w", err)
+	}
+	if err := validatejsonBriefChecksInProgressTransport(body); err != nil {
+		return out, fmt.Errorf("validate BriefChecksInProgress JSON: %w", err)
+	}
+	{
+		out = &BriefChecksInProgress{
+			Commit: RepositoryCommit(*body.Commit),
+		}
+	}
+	return out, nil
+}
+
+// EncodeBriefCorrection turns a service value into JSON using the field names in the Goa design.
+func EncodeBriefCorrection(in *BriefCorrection) ([]byte, error) {
+	if err := checkBriefCorrectionValue(in); err != nil {
+		return nil, fmt.Errorf("encode BriefCorrection JSON: %w", err)
+	}
+	if err := validateBriefCorrectionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BriefCorrection value: %w", err)
+	}
+	var body *jsonBriefCorrectionTransport
+	{
+		body = &jsonBriefCorrectionTransport{
+			CorrectionID: &in.CorrectionID,
+			Original:     &in.Original,
+			Text:         &in.Text,
+		}
+		outcomesRevision := architectBriefInt64Transport(in.OutcomesRevision)
+		body.OutcomesRevision = &outcomesRevision
+		body.Subject = encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport2(in.Subject)
+		var dispositionValue jsonBriefCorrectionDispositionTransport
+		switch string(in.Disposition.Kind()) {
+		case "pending":
+			actual, _ := in.Disposition.AsPending()
+			var obj *jsonPendingBriefCorrectionTransport
+			if actual != nil {
+				obj = encodePendingBriefCorrectionToPendingBriefCorrectionTransport(actual)
+			}
+			u := dispositionValue
+			u.SetPending((*jsonPendingBriefCorrectionTransport)(obj))
+			dispositionValue = u
+		case "clarification_requested":
+			actual, _ := in.Disposition.AsClarificationRequested()
+			var obj *jsonBriefCorrectionClarificationTransport
+			if actual != nil {
+				obj = encodeBriefCorrectionClarificationToBriefCorrectionClarificationTransport(actual)
+			}
+			u := dispositionValue
+			u.SetClarificationRequested((*jsonBriefCorrectionClarificationTransport)(obj))
+			dispositionValue = u
+		case "already_covered":
+			actual, _ := in.Disposition.AsAlreadyCovered()
+			var obj *jsonBriefCorrectionCoverageTransport
+			if actual != nil {
+				obj = encodeBriefCorrectionCoverageToBriefCorrectionCoverageTransport(actual)
+			}
+			u := dispositionValue
+			u.SetAlreadyCovered((*jsonBriefCorrectionCoverageTransport)(obj))
+			dispositionValue = u
+		case "reworded":
+			actual, _ := in.Disposition.AsReworded()
+			var obj *jsonRevisedBriefWordingTransport
+			if actual != nil {
+				obj = encodeRevisedBriefWordingToRevisedBriefWordingTransport(actual)
+			}
+			u := dispositionValue
+			u.SetReworded((*jsonRevisedBriefWordingTransport)(obj))
+			dispositionValue = u
+		case "outcome_removed":
+			actual, _ := in.Disposition.AsOutcomeRemoved()
+			var obj *jsonRemovedBriefOutcomeTransport
+			if actual != nil {
+				obj = encodeRemovedBriefOutcomeToRemovedBriefOutcomeTransport(actual)
+			}
+			u := dispositionValue
+			u.SetOutcomeRemoved((*jsonRemovedBriefOutcomeTransport)(obj))
+			dispositionValue = u
+		case "withdrawn":
+			actual, _ := in.Disposition.AsWithdrawn()
+			var obj *jsonClosedBriefCorrectionTransport
+			if actual != nil {
+				obj = encodeClosedBriefCorrectionToClosedBriefCorrectionTransport(actual)
+			}
+			u := dispositionValue
+			u.SetWithdrawn((*jsonClosedBriefCorrectionTransport)(obj))
+			dispositionValue = u
+		case "replaced":
+			actual, _ := in.Disposition.AsReplaced()
+			var obj *jsonClosedBriefCorrectionTransport
+			if actual != nil {
+				obj = encodeClosedBriefCorrectionToClosedBriefCorrectionTransport(actual)
+			}
+			u := dispositionValue
+			u.SetReplaced((*jsonClosedBriefCorrectionTransport)(obj))
+			dispositionValue = u
+		}
+		body.Disposition = &dispositionValue
+	}
+	if err := validatejsonBriefCorrectionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BriefCorrection JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BriefCorrection JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBriefCorrectionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBriefCorrectionValue(in *BriefCorrection) error {
+	if err := checkBriefCorrectionValue(in); err != nil {
+		return fmt.Errorf("validate BriefCorrection value: %w", err)
+	}
+	if err := validateBriefCorrectionOriginal(in); err != nil {
+		return fmt.Errorf("validate BriefCorrection value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BriefCorrection")
+	}
+
+	var body *jsonBriefCorrectionTransport
+	{
+		body = &jsonBriefCorrectionTransport{
+			CorrectionID: &in.CorrectionID,
+			Original:     &in.Original,
+			Text:         &in.Text,
+		}
+		outcomesRevision := architectBriefInt64Transport(in.OutcomesRevision)
+		body.OutcomesRevision = &outcomesRevision
+		body.Subject = encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport2(in.Subject)
+		var dispositionValue jsonBriefCorrectionDispositionTransport
+		switch string(in.Disposition.Kind()) {
+		case "pending":
+			actual, _ := in.Disposition.AsPending()
+			var obj *jsonPendingBriefCorrectionTransport
+			if actual != nil {
+				obj = encodePendingBriefCorrectionToPendingBriefCorrectionTransport(actual)
+			}
+			u := dispositionValue
+			u.SetPending((*jsonPendingBriefCorrectionTransport)(obj))
+			dispositionValue = u
+		case "clarification_requested":
+			actual, _ := in.Disposition.AsClarificationRequested()
+			var obj *jsonBriefCorrectionClarificationTransport
+			if actual != nil {
+				obj = encodeBriefCorrectionClarificationToBriefCorrectionClarificationTransport(actual)
+			}
+			u := dispositionValue
+			u.SetClarificationRequested((*jsonBriefCorrectionClarificationTransport)(obj))
+			dispositionValue = u
+		case "already_covered":
+			actual, _ := in.Disposition.AsAlreadyCovered()
+			var obj *jsonBriefCorrectionCoverageTransport
+			if actual != nil {
+				obj = encodeBriefCorrectionCoverageToBriefCorrectionCoverageTransport(actual)
+			}
+			u := dispositionValue
+			u.SetAlreadyCovered((*jsonBriefCorrectionCoverageTransport)(obj))
+			dispositionValue = u
+		case "reworded":
+			actual, _ := in.Disposition.AsReworded()
+			var obj *jsonRevisedBriefWordingTransport
+			if actual != nil {
+				obj = encodeRevisedBriefWordingToRevisedBriefWordingTransport(actual)
+			}
+			u := dispositionValue
+			u.SetReworded((*jsonRevisedBriefWordingTransport)(obj))
+			dispositionValue = u
+		case "outcome_removed":
+			actual, _ := in.Disposition.AsOutcomeRemoved()
+			var obj *jsonRemovedBriefOutcomeTransport
+			if actual != nil {
+				obj = encodeRemovedBriefOutcomeToRemovedBriefOutcomeTransport(actual)
+			}
+			u := dispositionValue
+			u.SetOutcomeRemoved((*jsonRemovedBriefOutcomeTransport)(obj))
+			dispositionValue = u
+		case "withdrawn":
+			actual, _ := in.Disposition.AsWithdrawn()
+			var obj *jsonClosedBriefCorrectionTransport
+			if actual != nil {
+				obj = encodeClosedBriefCorrectionToClosedBriefCorrectionTransport(actual)
+			}
+			u := dispositionValue
+			u.SetWithdrawn((*jsonClosedBriefCorrectionTransport)(obj))
+			dispositionValue = u
+		case "replaced":
+			actual, _ := in.Disposition.AsReplaced()
+			var obj *jsonClosedBriefCorrectionTransport
+			if actual != nil {
+				obj = encodeClosedBriefCorrectionToClosedBriefCorrectionTransport(actual)
+			}
+			u := dispositionValue
+			u.SetReplaced((*jsonClosedBriefCorrectionTransport)(obj))
+			dispositionValue = u
+		}
+		body.Disposition = &dispositionValue
+	}
+	if err := validatejsonBriefCorrectionTransport(body); err != nil {
+		return fmt.Errorf("validate BriefCorrection value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBriefCorrection checks JSON field names from the Goa design and returns a service value.
+func DecodeBriefCorrection(data []byte) (out *BriefCorrection, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BriefCorrection JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue29("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BriefCorrection JSON: %w", err)
+	}
+	var body *jsonBriefCorrectionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BriefCorrection JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BriefCorrection JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BriefCorrection JSON after first value: %w", err)
+	}
+	if err := validatejsonBriefCorrectionTransport(body); err != nil {
+		return out, fmt.Errorf("validate BriefCorrection JSON: %w", err)
+	}
+	{
+		out = &BriefCorrection{
+			CorrectionID:     *body.CorrectionID,
+			Original:         *body.Original,
+			Text:             *body.Text,
+			OutcomesRevision: int64(*body.OutcomesRevision),
+		}
+		out.Subject = decodeBriefCorrectionSubjectTransportToBriefCorrectionSubject(body.Subject)
+		switch string(body.Disposition.Kind()) {
+		case "pending":
+			actual, _ := body.Disposition.AsPending()
+			var obj *PendingBriefCorrection
+			if actual != nil {
+				obj = decodePendingBriefCorrectionTransportToPendingBriefCorrection(actual)
+			}
+			u := out.Disposition
+			u.SetPending((*PendingBriefCorrection)(obj))
+			out.Disposition = u
+		case "clarification_requested":
+			actual, _ := body.Disposition.AsClarificationRequested()
+			var obj *BriefCorrectionClarification
+			if actual != nil {
+				obj = decodeBriefCorrectionClarificationTransportToBriefCorrectionClarification(actual)
+			}
+			u := out.Disposition
+			u.SetClarificationRequested((*BriefCorrectionClarification)(obj))
+			out.Disposition = u
+		case "already_covered":
+			actual, _ := body.Disposition.AsAlreadyCovered()
+			var obj *BriefCorrectionCoverage
+			if actual != nil {
+				obj = decodeBriefCorrectionCoverageTransportToBriefCorrectionCoverage(actual)
+			}
+			u := out.Disposition
+			u.SetAlreadyCovered((*BriefCorrectionCoverage)(obj))
+			out.Disposition = u
+		case "reworded":
+			actual, _ := body.Disposition.AsReworded()
+			var obj *RevisedBriefWording
+			if actual != nil {
+				obj = decodeRevisedBriefWordingTransportToRevisedBriefWording(actual)
+			}
+			u := out.Disposition
+			u.SetReworded((*RevisedBriefWording)(obj))
+			out.Disposition = u
+		case "outcome_removed":
+			actual, _ := body.Disposition.AsOutcomeRemoved()
+			var obj *RemovedBriefOutcome
+			if actual != nil {
+				obj = decodeRemovedBriefOutcomeTransportToRemovedBriefOutcome(actual)
+			}
+			u := out.Disposition
+			u.SetOutcomeRemoved((*RemovedBriefOutcome)(obj))
+			out.Disposition = u
+		case "withdrawn":
+			actual, _ := body.Disposition.AsWithdrawn()
+			var obj *ClosedBriefCorrection
+			if actual != nil {
+				obj = decodeClosedBriefCorrectionTransportToClosedBriefCorrection(actual)
+			}
+			u := out.Disposition
+			u.SetWithdrawn((*ClosedBriefCorrection)(obj))
+			out.Disposition = u
+		case "replaced":
+			actual, _ := body.Disposition.AsReplaced()
+			var obj *ClosedBriefCorrection
+			if actual != nil {
+				obj = decodeClosedBriefCorrectionTransportToClosedBriefCorrection(actual)
+			}
+			u := out.Disposition
+			u.SetReplaced((*ClosedBriefCorrection)(obj))
+			out.Disposition = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeBriefCorrectionClarification turns a service value into JSON using the field names in the Goa design.
+func EncodeBriefCorrectionClarification(in *BriefCorrectionClarification) ([]byte, error) {
+	if err := checkBriefCorrectionClarificationValue(in); err != nil {
+		return nil, fmt.Errorf("encode BriefCorrectionClarification JSON: %w", err)
+	}
+	if err := validateBriefCorrectionClarificationOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BriefCorrectionClarification value: %w", err)
+	}
+	var body *jsonBriefCorrectionClarificationTransport
+	{
+		body = &jsonBriefCorrectionClarificationTransport{
+			Reason: &in.Reason,
+		}
+	}
+	if err := validatejsonBriefCorrectionClarificationTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BriefCorrectionClarification JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BriefCorrectionClarification JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBriefCorrectionClarificationValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBriefCorrectionClarificationValue(in *BriefCorrectionClarification) error {
+	if err := checkBriefCorrectionClarificationValue(in); err != nil {
+		return fmt.Errorf("validate BriefCorrectionClarification value: %w", err)
+	}
+	if err := validateBriefCorrectionClarificationOriginal(in); err != nil {
+		return fmt.Errorf("validate BriefCorrectionClarification value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BriefCorrectionClarification")
+	}
+
+	var body *jsonBriefCorrectionClarificationTransport
+	{
+		body = &jsonBriefCorrectionClarificationTransport{
+			Reason: &in.Reason,
+		}
+	}
+	if err := validatejsonBriefCorrectionClarificationTransport(body); err != nil {
+		return fmt.Errorf("validate BriefCorrectionClarification value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBriefCorrectionClarification checks JSON field names from the Goa design and returns a service value.
+func DecodeBriefCorrectionClarification(data []byte) (out *BriefCorrectionClarification, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BriefCorrectionClarification JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue37("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BriefCorrectionClarification JSON: %w", err)
+	}
+	var body *jsonBriefCorrectionClarificationTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BriefCorrectionClarification JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BriefCorrectionClarification JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BriefCorrectionClarification JSON after first value: %w", err)
+	}
+	if err := validatejsonBriefCorrectionClarificationTransport(body); err != nil {
+		return out, fmt.Errorf("validate BriefCorrectionClarification JSON: %w", err)
+	}
+	{
+		out = &BriefCorrectionClarification{
+			Reason: *body.Reason,
+		}
+	}
+	return out, nil
+}
+
+// EncodeBriefCorrectionCoverage turns a service value into JSON using the field names in the Goa design.
+func EncodeBriefCorrectionCoverage(in *BriefCorrectionCoverage) ([]byte, error) {
+	if err := checkBriefCorrectionCoverageValue(in); err != nil {
+		return nil, fmt.Errorf("encode BriefCorrectionCoverage JSON: %w", err)
+	}
+	if err := validateBriefCorrectionCoverageOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BriefCorrectionCoverage value: %w", err)
+	}
+	var body *jsonBriefCorrectionCoverageTransport
+	{
+		body = &jsonBriefCorrectionCoverageTransport{
+			Reason:  &in.Reason,
+			Wording: &in.Wording,
+		}
+	}
+	if err := validatejsonBriefCorrectionCoverageTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BriefCorrectionCoverage JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BriefCorrectionCoverage JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBriefCorrectionCoverageValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBriefCorrectionCoverageValue(in *BriefCorrectionCoverage) error {
+	if err := checkBriefCorrectionCoverageValue(in); err != nil {
+		return fmt.Errorf("validate BriefCorrectionCoverage value: %w", err)
+	}
+	if err := validateBriefCorrectionCoverageOriginal(in); err != nil {
+		return fmt.Errorf("validate BriefCorrectionCoverage value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BriefCorrectionCoverage")
+	}
+
+	var body *jsonBriefCorrectionCoverageTransport
+	{
+		body = &jsonBriefCorrectionCoverageTransport{
+			Reason:  &in.Reason,
+			Wording: &in.Wording,
+		}
+	}
+	if err := validatejsonBriefCorrectionCoverageTransport(body); err != nil {
+		return fmt.Errorf("validate BriefCorrectionCoverage value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBriefCorrectionCoverage checks JSON field names from the Goa design and returns a service value.
+func DecodeBriefCorrectionCoverage(data []byte) (out *BriefCorrectionCoverage, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BriefCorrectionCoverage JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue38("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BriefCorrectionCoverage JSON: %w", err)
+	}
+	var body *jsonBriefCorrectionCoverageTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BriefCorrectionCoverage JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BriefCorrectionCoverage JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BriefCorrectionCoverage JSON after first value: %w", err)
+	}
+	if err := validatejsonBriefCorrectionCoverageTransport(body); err != nil {
+		return out, fmt.Errorf("validate BriefCorrectionCoverage JSON: %w", err)
+	}
+	{
+		out = &BriefCorrectionCoverage{
+			Reason:  *body.Reason,
+			Wording: *body.Wording,
+		}
+	}
+	return out, nil
+}
+
+// EncodeBriefCorrectionExplanation turns a service value into JSON using the field names in the Goa design.
+func EncodeBriefCorrectionExplanation(in *BriefCorrectionExplanation) ([]byte, error) {
+	if err := checkBriefCorrectionExplanationValue(in); err != nil {
+		return nil, fmt.Errorf("encode BriefCorrectionExplanation JSON: %w", err)
+	}
+	if err := validateBriefCorrectionExplanationOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BriefCorrectionExplanation value: %w", err)
+	}
+	var body *jsonBriefCorrectionExplanationTransport
+	{
+		body = &jsonBriefCorrectionExplanationTransport{}
+		var reasonValue jsonBriefCorrectionExplanationReasonTransport
+		switch string(in.Reason.Kind()) {
+		case "already_covered":
+			actual, _ := in.Reason.AsAlreadyCovered()
+			var obj *jsonExistingBriefWordingTransport
+			if actual != nil {
+				obj = encodeExistingBriefWordingToExistingBriefWordingTransport(actual)
+			}
+			u := reasonValue
+			u.SetAlreadyCovered((*jsonExistingBriefWordingTransport)(obj))
+			reasonValue = u
+		case "needs_clarification":
+			actual, _ := in.Reason.AsNeedsClarification()
+			var obj *jsonBriefCorrectionClarificationTransport
+			if actual != nil {
+				obj = encodeBriefCorrectionClarificationToBriefCorrectionClarificationTransport(actual)
+			}
+			u := reasonValue
+			u.SetNeedsClarification((*jsonBriefCorrectionClarificationTransport)(obj))
+			reasonValue = u
+		}
+		body.Reason = &reasonValue
+	}
+	if err := validatejsonBriefCorrectionExplanationTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BriefCorrectionExplanation JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BriefCorrectionExplanation JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBriefCorrectionExplanationValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBriefCorrectionExplanationValue(in *BriefCorrectionExplanation) error {
+	if err := checkBriefCorrectionExplanationValue(in); err != nil {
+		return fmt.Errorf("validate BriefCorrectionExplanation value: %w", err)
+	}
+	if err := validateBriefCorrectionExplanationOriginal(in); err != nil {
+		return fmt.Errorf("validate BriefCorrectionExplanation value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BriefCorrectionExplanation")
+	}
+
+	var body *jsonBriefCorrectionExplanationTransport
+	{
+		body = &jsonBriefCorrectionExplanationTransport{}
+		var reasonValue jsonBriefCorrectionExplanationReasonTransport
+		switch string(in.Reason.Kind()) {
+		case "already_covered":
+			actual, _ := in.Reason.AsAlreadyCovered()
+			var obj *jsonExistingBriefWordingTransport
+			if actual != nil {
+				obj = encodeExistingBriefWordingToExistingBriefWordingTransport(actual)
+			}
+			u := reasonValue
+			u.SetAlreadyCovered((*jsonExistingBriefWordingTransport)(obj))
+			reasonValue = u
+		case "needs_clarification":
+			actual, _ := in.Reason.AsNeedsClarification()
+			var obj *jsonBriefCorrectionClarificationTransport
+			if actual != nil {
+				obj = encodeBriefCorrectionClarificationToBriefCorrectionClarificationTransport(actual)
+			}
+			u := reasonValue
+			u.SetNeedsClarification((*jsonBriefCorrectionClarificationTransport)(obj))
+			reasonValue = u
+		}
+		body.Reason = &reasonValue
+	}
+	if err := validatejsonBriefCorrectionExplanationTransport(body); err != nil {
+		return fmt.Errorf("validate BriefCorrectionExplanation value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBriefCorrectionExplanation checks JSON field names from the Goa design and returns a service value.
+func DecodeBriefCorrectionExplanation(data []byte) (out *BriefCorrectionExplanation, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BriefCorrectionExplanation JSON: %w", err)
+	}
+	if err := validateBriefCorrectionExplanationJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BriefCorrectionExplanation JSON: %w", err)
+	}
+	var body *jsonBriefCorrectionExplanationTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BriefCorrectionExplanation JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BriefCorrectionExplanation JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BriefCorrectionExplanation JSON after first value: %w", err)
+	}
+	if err := validatejsonBriefCorrectionExplanationTransport(body); err != nil {
+		return out, fmt.Errorf("validate BriefCorrectionExplanation JSON: %w", err)
+	}
+	{
+		out = &BriefCorrectionExplanation{}
+		switch string(body.Reason.Kind()) {
+		case "already_covered":
+			actual, _ := body.Reason.AsAlreadyCovered()
+			var obj *ExistingBriefWording
+			if actual != nil {
+				obj = decodeExistingBriefWordingTransportToExistingBriefWording(actual)
+			}
+			u := out.Reason
+			u.SetAlreadyCovered((*ExistingBriefWording)(obj))
+			out.Reason = u
+		case "needs_clarification":
+			actual, _ := body.Reason.AsNeedsClarification()
+			var obj *BriefCorrectionClarification
+			if actual != nil {
+				obj = decodeBriefCorrectionClarificationTransportToBriefCorrectionClarification(actual)
+			}
+			u := out.Reason
+			u.SetNeedsClarification((*BriefCorrectionClarification)(obj))
+			out.Reason = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeBriefCorrectionSubject turns a service value into JSON using the field names in the Goa design.
+func EncodeBriefCorrectionSubject(in *BriefCorrectionSubject) ([]byte, error) {
+	if err := checkBriefCorrectionSubjectValue(in); err != nil {
+		return nil, fmt.Errorf("encode BriefCorrectionSubject JSON: %w", err)
+	}
+	if err := validateBriefCorrectionSubjectOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BriefCorrectionSubject value: %w", err)
+	}
+	var body *jsonBriefCorrectionSubjectTransport
+	{
+		body = &jsonBriefCorrectionSubjectTransport{}
+		var targetValue jsonBriefCorrectionTargetTransport
+		switch string(in.Target.Kind()) {
+		case "scope":
+			actual, _ := in.Target.AsScope()
+			var obj *jsonBriefScopeTransport
+			if actual != nil {
+				obj = encodeBriefScopeToBriefScopeTransport(actual)
+			}
+			u := targetValue
+			u.SetScope((*jsonBriefScopeTransport)(obj))
+			targetValue = u
+		case "outcome":
+			actual, _ := in.Target.AsOutcome()
+			var obj *jsonBriefOutcomeNumberTransport
+			if actual != nil {
+				obj = encodeBriefOutcomeNumberToBriefOutcomeNumberTransport(actual)
+			}
+			u := targetValue
+			u.SetOutcome((*jsonBriefOutcomeNumberTransport)(obj))
+			targetValue = u
+		}
+		body.Target = &targetValue
+	}
+	if err := validatejsonBriefCorrectionSubjectTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BriefCorrectionSubject JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BriefCorrectionSubject JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBriefCorrectionSubjectValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBriefCorrectionSubjectValue(in *BriefCorrectionSubject) error {
+	if err := checkBriefCorrectionSubjectValue(in); err != nil {
+		return fmt.Errorf("validate BriefCorrectionSubject value: %w", err)
+	}
+	if err := validateBriefCorrectionSubjectOriginal(in); err != nil {
+		return fmt.Errorf("validate BriefCorrectionSubject value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BriefCorrectionSubject")
+	}
+
+	var body *jsonBriefCorrectionSubjectTransport
+	{
+		body = &jsonBriefCorrectionSubjectTransport{}
+		var targetValue jsonBriefCorrectionTargetTransport
+		switch string(in.Target.Kind()) {
+		case "scope":
+			actual, _ := in.Target.AsScope()
+			var obj *jsonBriefScopeTransport
+			if actual != nil {
+				obj = encodeBriefScopeToBriefScopeTransport(actual)
+			}
+			u := targetValue
+			u.SetScope((*jsonBriefScopeTransport)(obj))
+			targetValue = u
+		case "outcome":
+			actual, _ := in.Target.AsOutcome()
+			var obj *jsonBriefOutcomeNumberTransport
+			if actual != nil {
+				obj = encodeBriefOutcomeNumberToBriefOutcomeNumberTransport(actual)
+			}
+			u := targetValue
+			u.SetOutcome((*jsonBriefOutcomeNumberTransport)(obj))
+			targetValue = u
+		}
+		body.Target = &targetValue
+	}
+	if err := validatejsonBriefCorrectionSubjectTransport(body); err != nil {
+		return fmt.Errorf("validate BriefCorrectionSubject value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBriefCorrectionSubject checks JSON field names from the Goa design and returns a service value.
+func DecodeBriefCorrectionSubject(data []byte) (out *BriefCorrectionSubject, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BriefCorrectionSubject JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue32("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BriefCorrectionSubject JSON: %w", err)
+	}
+	var body *jsonBriefCorrectionSubjectTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BriefCorrectionSubject JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BriefCorrectionSubject JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BriefCorrectionSubject JSON after first value: %w", err)
+	}
+	if err := validatejsonBriefCorrectionSubjectTransport(body); err != nil {
+		return out, fmt.Errorf("validate BriefCorrectionSubject JSON: %w", err)
+	}
+	{
+		out = &BriefCorrectionSubject{}
+		switch string(body.Target.Kind()) {
+		case "scope":
+			actual, _ := body.Target.AsScope()
+			var obj *BriefScope
+			if actual != nil {
+				obj = decodeBriefScopeTransportToBriefScope(actual)
+			}
+			u := out.Target
+			u.SetScope((*BriefScope)(obj))
+			out.Target = u
+		case "outcome":
+			actual, _ := body.Target.AsOutcome()
+			var obj *BriefOutcomeNumber
+			if actual != nil {
+				obj = decodeBriefOutcomeNumberTransportToBriefOutcomeNumber(actual)
+			}
+			u := out.Target
+			u.SetOutcome((*BriefOutcomeNumber)(obj))
+			out.Target = u
+		}
+	}
+	return out, nil
+}
+
 // EncodeBriefDelivery turns a service value into JSON using the field names in the Goa design.
 func EncodeBriefDelivery(in *BriefDelivery) ([]byte, error) {
 	if err := checkBriefDeliveryValue(in); err != nil {
@@ -60911,7 +63512,7 @@ func DecodeBriefDesignDirection(data []byte) (out *BriefDesignDirection, err err
 	if err != nil {
 		return out, fmt.Errorf("decode BriefDesignDirection JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue28("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue44("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BriefDesignDirection JSON: %w", err)
 	}
 	var body *jsonBriefDesignDirectionTransport
@@ -60946,6 +63547,107 @@ func DecodeBriefDesignDirection(data []byte) (out *BriefDesignDirection, err err
 				}
 				out.SourceReads[i] = decodeBriefSourceReadTransportToBriefSourceRead(val)
 			}
+		}
+	}
+	return out, nil
+}
+
+// EncodeBriefFeedback turns a service value into JSON using the field names in the Goa design.
+func EncodeBriefFeedback(in *BriefFeedback) ([]byte, error) {
+	if err := checkBriefFeedbackValue(in); err != nil {
+		return nil, fmt.Errorf("encode BriefFeedback JSON: %w", err)
+	}
+	if err := validateBriefFeedbackOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BriefFeedback value: %w", err)
+	}
+	var body *jsonBriefFeedbackTransport
+	{
+		body = &jsonBriefFeedbackTransport{}
+		body.Corrections = make([]*jsonBriefCorrectionTransport, len(in.Corrections))
+		for i, val := range in.Corrections {
+			if val == nil {
+				body.Corrections[i] = nil
+				continue
+			}
+			body.Corrections[i] = encodeBriefCorrectionToBriefCorrectionTransport3(val)
+		}
+	}
+	if err := validatejsonBriefFeedbackTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BriefFeedback JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BriefFeedback JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBriefFeedbackValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBriefFeedbackValue(in *BriefFeedback) error {
+	if err := checkBriefFeedbackValue(in); err != nil {
+		return fmt.Errorf("validate BriefFeedback value: %w", err)
+	}
+	if err := validateBriefFeedbackOriginal(in); err != nil {
+		return fmt.Errorf("validate BriefFeedback value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BriefFeedback")
+	}
+
+	var body *jsonBriefFeedbackTransport
+	{
+		body = &jsonBriefFeedbackTransport{}
+		body.Corrections = make([]*jsonBriefCorrectionTransport, len(in.Corrections))
+		for i, val := range in.Corrections {
+			if val == nil {
+				body.Corrections[i] = nil
+				continue
+			}
+			body.Corrections[i] = encodeBriefCorrectionToBriefCorrectionTransport3(val)
+		}
+	}
+	if err := validatejsonBriefFeedbackTransport(body); err != nil {
+		return fmt.Errorf("validate BriefFeedback value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBriefFeedback checks JSON field names from the Goa design and returns a service value.
+func DecodeBriefFeedback(data []byte) (out *BriefFeedback, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BriefFeedback JSON: %w", err)
+	}
+	if err := validateBriefFeedbackJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BriefFeedback JSON: %w", err)
+	}
+	var body *jsonBriefFeedbackTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BriefFeedback JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BriefFeedback JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BriefFeedback JSON after first value: %w", err)
+	}
+	if err := validatejsonBriefFeedbackTransport(body); err != nil {
+		return out, fmt.Errorf("validate BriefFeedback JSON: %w", err)
+	}
+	{
+		out = &BriefFeedback{}
+		out.Corrections = make([]*BriefCorrection, len(body.Corrections))
+		for i, val := range body.Corrections {
+			if val == nil {
+				out.Corrections[i] = nil
+				continue
+			}
+			out.Corrections[i] = decodeBriefCorrectionTransportToBriefCorrection(val)
 		}
 	}
 	return out, nil
@@ -60993,6 +63695,15 @@ func EncodeBriefNextActionOutcome(in *BriefNextActionOutcome) ([]byte, error) {
 			u := actionValue
 			u.SetContinueDesign((*jsonContinueDesignTransport)(obj))
 			actionValue = u
+		case "ready_to_draft":
+			actual, _ := in.Action.AsReadyToDraft()
+			var obj *jsonReadyToDraftTransport
+			if actual != nil {
+				obj = encodeReadyToDraftToReadyToDraftTransport(actual)
+			}
+			u := actionValue
+			u.SetReadyToDraft((*jsonReadyToDraftTransport)(obj))
+			actionValue = u
 		case "initialize_project":
 			actual, _ := in.Action.AsInitializeProject()
 			var obj *jsonInitializeProjectTransport
@@ -61010,6 +63721,42 @@ func EncodeBriefNextActionOutcome(in *BriefNextActionOutcome) ([]byte, error) {
 			}
 			u := actionValue
 			u.SetWorkspace((*jsonBriefWorkspaceActionTransport)(obj))
+			actionValue = u
+		case "record_outcomes":
+			actual, _ := in.Action.AsRecordOutcomes()
+			var obj *jsonBriefChecksInProgressTransport
+			if actual != nil {
+				obj = encodeBriefChecksInProgressToBriefChecksInProgressTransport(actual)
+			}
+			u := actionValue
+			u.SetRecordOutcomes((*jsonBriefChecksInProgressTransport)(obj))
+			actionValue = u
+		case "wait_for_checks":
+			actual, _ := in.Action.AsWaitForChecks()
+			var obj *jsonBriefChecksInProgressTransport
+			if actual != nil {
+				obj = encodeBriefChecksInProgressToBriefChecksInProgressTransport2(actual)
+			}
+			u := actionValue
+			u.SetWaitForChecks((*jsonBriefChecksInProgressTransport)(obj))
+			actionValue = u
+		case "address_correction":
+			actual, _ := in.Action.AsAddressCorrection()
+			var obj *jsonBriefCorrectionTransport
+			if actual != nil {
+				obj = encodeBriefCorrectionToBriefCorrectionTransport(actual)
+			}
+			u := actionValue
+			u.SetAddressCorrection((*jsonBriefCorrectionTransport)(obj))
+			actionValue = u
+		case "clarify_correction":
+			actual, _ := in.Action.AsClarifyCorrection()
+			var obj *jsonBriefCorrectionTransport
+			if actual != nil {
+				obj = encodeBriefCorrectionToBriefCorrectionTransport2(actual)
+			}
+			u := actionValue
+			u.SetClarifyCorrection((*jsonBriefCorrectionTransport)(obj))
 			actionValue = u
 		}
 		body.Action = &actionValue
@@ -61073,6 +63820,15 @@ func ValidateBriefNextActionOutcomeValue(in *BriefNextActionOutcome) error {
 			u := actionValue
 			u.SetContinueDesign((*jsonContinueDesignTransport)(obj))
 			actionValue = u
+		case "ready_to_draft":
+			actual, _ := in.Action.AsReadyToDraft()
+			var obj *jsonReadyToDraftTransport
+			if actual != nil {
+				obj = encodeReadyToDraftToReadyToDraftTransport(actual)
+			}
+			u := actionValue
+			u.SetReadyToDraft((*jsonReadyToDraftTransport)(obj))
+			actionValue = u
 		case "initialize_project":
 			actual, _ := in.Action.AsInitializeProject()
 			var obj *jsonInitializeProjectTransport
@@ -61090,6 +63846,42 @@ func ValidateBriefNextActionOutcomeValue(in *BriefNextActionOutcome) error {
 			}
 			u := actionValue
 			u.SetWorkspace((*jsonBriefWorkspaceActionTransport)(obj))
+			actionValue = u
+		case "record_outcomes":
+			actual, _ := in.Action.AsRecordOutcomes()
+			var obj *jsonBriefChecksInProgressTransport
+			if actual != nil {
+				obj = encodeBriefChecksInProgressToBriefChecksInProgressTransport(actual)
+			}
+			u := actionValue
+			u.SetRecordOutcomes((*jsonBriefChecksInProgressTransport)(obj))
+			actionValue = u
+		case "wait_for_checks":
+			actual, _ := in.Action.AsWaitForChecks()
+			var obj *jsonBriefChecksInProgressTransport
+			if actual != nil {
+				obj = encodeBriefChecksInProgressToBriefChecksInProgressTransport2(actual)
+			}
+			u := actionValue
+			u.SetWaitForChecks((*jsonBriefChecksInProgressTransport)(obj))
+			actionValue = u
+		case "address_correction":
+			actual, _ := in.Action.AsAddressCorrection()
+			var obj *jsonBriefCorrectionTransport
+			if actual != nil {
+				obj = encodeBriefCorrectionToBriefCorrectionTransport(actual)
+			}
+			u := actionValue
+			u.SetAddressCorrection((*jsonBriefCorrectionTransport)(obj))
+			actionValue = u
+		case "clarify_correction":
+			actual, _ := in.Action.AsClarifyCorrection()
+			var obj *jsonBriefCorrectionTransport
+			if actual != nil {
+				obj = encodeBriefCorrectionToBriefCorrectionTransport2(actual)
+			}
+			u := actionValue
+			u.SetClarifyCorrection((*jsonBriefCorrectionTransport)(obj))
 			actionValue = u
 		}
 		body.Action = &actionValue
@@ -61156,6 +63948,15 @@ func DecodeBriefNextActionOutcome(data []byte) (out *BriefNextActionOutcome, err
 			u := out.Action
 			u.SetContinueDesign((*ContinueDesign)(obj))
 			out.Action = u
+		case "ready_to_draft":
+			actual, _ := body.Action.AsReadyToDraft()
+			var obj *ReadyToDraft
+			if actual != nil {
+				obj = decodeReadyToDraftTransportToReadyToDraft(actual)
+			}
+			u := out.Action
+			u.SetReadyToDraft((*ReadyToDraft)(obj))
+			out.Action = u
 		case "initialize_project":
 			actual, _ := body.Action.AsInitializeProject()
 			var obj *InitializeProject
@@ -61174,6 +63975,125 @@ func DecodeBriefNextActionOutcome(data []byte) (out *BriefNextActionOutcome, err
 			u := out.Action
 			u.SetWorkspace((*BriefWorkspaceAction)(obj))
 			out.Action = u
+		case "record_outcomes":
+			actual, _ := body.Action.AsRecordOutcomes()
+			var obj *BriefChecksInProgress
+			if actual != nil {
+				obj = decodeBriefChecksInProgressTransportToBriefChecksInProgress(actual)
+			}
+			u := out.Action
+			u.SetRecordOutcomes((*BriefChecksInProgress)(obj))
+			out.Action = u
+		case "wait_for_checks":
+			actual, _ := body.Action.AsWaitForChecks()
+			var obj *BriefChecksInProgress
+			if actual != nil {
+				obj = decodeBriefChecksInProgressTransportToBriefChecksInProgress(actual)
+			}
+			u := out.Action
+			u.SetWaitForChecks((*BriefChecksInProgress)(obj))
+			out.Action = u
+		case "address_correction":
+			actual, _ := body.Action.AsAddressCorrection()
+			var obj *BriefCorrection
+			if actual != nil {
+				obj = decodeBriefCorrectionTransportToBriefCorrection(actual)
+			}
+			u := out.Action
+			u.SetAddressCorrection((*BriefCorrection)(obj))
+			out.Action = u
+		case "clarify_correction":
+			actual, _ := body.Action.AsClarifyCorrection()
+			var obj *BriefCorrection
+			if actual != nil {
+				obj = decodeBriefCorrectionTransportToBriefCorrection(actual)
+			}
+			u := out.Action
+			u.SetClarifyCorrection((*BriefCorrection)(obj))
+			out.Action = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeBriefOutcomeNumber turns a service value into JSON using the field names in the Goa design.
+func EncodeBriefOutcomeNumber(in *BriefOutcomeNumber) ([]byte, error) {
+	if err := checkBriefOutcomeNumberValue(in); err != nil {
+		return nil, fmt.Errorf("encode BriefOutcomeNumber JSON: %w", err)
+	}
+	if err := validateBriefOutcomeNumberOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BriefOutcomeNumber value: %w", err)
+	}
+	var body *jsonBriefOutcomeNumberTransport
+	{
+		body = &jsonBriefOutcomeNumberTransport{}
+		number := architectBriefIntTransport(in.Number)
+		body.Number = &number
+	}
+	if err := validatejsonBriefOutcomeNumberTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BriefOutcomeNumber JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BriefOutcomeNumber JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBriefOutcomeNumberValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBriefOutcomeNumberValue(in *BriefOutcomeNumber) error {
+	if err := checkBriefOutcomeNumberValue(in); err != nil {
+		return fmt.Errorf("validate BriefOutcomeNumber value: %w", err)
+	}
+	if err := validateBriefOutcomeNumberOriginal(in); err != nil {
+		return fmt.Errorf("validate BriefOutcomeNumber value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BriefOutcomeNumber")
+	}
+
+	var body *jsonBriefOutcomeNumberTransport
+	{
+		body = &jsonBriefOutcomeNumberTransport{}
+		number := architectBriefIntTransport(in.Number)
+		body.Number = &number
+	}
+	if err := validatejsonBriefOutcomeNumberTransport(body); err != nil {
+		return fmt.Errorf("validate BriefOutcomeNumber value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBriefOutcomeNumber checks JSON field names from the Goa design and returns a service value.
+func DecodeBriefOutcomeNumber(data []byte) (out *BriefOutcomeNumber, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BriefOutcomeNumber JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue36("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BriefOutcomeNumber JSON: %w", err)
+	}
+	var body *jsonBriefOutcomeNumberTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BriefOutcomeNumber JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BriefOutcomeNumber JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BriefOutcomeNumber JSON after first value: %w", err)
+	}
+	if err := validatejsonBriefOutcomeNumberTransport(body); err != nil {
+		return out, fmt.Errorf("validate BriefOutcomeNumber JSON: %w", err)
+	}
+	{
+		out = &BriefOutcomeNumber{
+			Number: int(*body.Number),
 		}
 	}
 	return out, nil
@@ -61238,7 +64158,7 @@ func DecodeBriefOutcomes(data []byte) (out *BriefOutcomes, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BriefOutcomes JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue27("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue43("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BriefOutcomes JSON: %w", err)
 	}
 	var body *jsonBriefOutcomesTransport
@@ -61261,6 +64181,77 @@ func DecodeBriefOutcomes(data []byte) (out *BriefOutcomes, err error) {
 			Revision: int64(*body.Revision),
 		}
 		out.Direction = decodeBriefDesignDirectionTransportToBriefDesignDirection(body.Direction)
+	}
+	return out, nil
+}
+
+// EncodeBriefScope turns a service value into JSON using the field names in the Goa design.
+func EncodeBriefScope(in *BriefScope) ([]byte, error) {
+	if err := checkBriefScopeValue(in); err != nil {
+		return nil, fmt.Errorf("encode BriefScope JSON: %w", err)
+	}
+	var body *jsonBriefScopeTransport
+	{
+		body = &jsonBriefScopeTransport{}
+	}
+	if err := validatejsonBriefScopeTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BriefScope JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BriefScope JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBriefScopeValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBriefScopeValue(in *BriefScope) error {
+	if err := checkBriefScopeValue(in); err != nil {
+		return fmt.Errorf("validate BriefScope value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BriefScope")
+	}
+
+	var body *jsonBriefScopeTransport
+	{
+		body = &jsonBriefScopeTransport{}
+	}
+	if err := validatejsonBriefScopeTransport(body); err != nil {
+		return fmt.Errorf("validate BriefScope value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBriefScope checks JSON field names from the Goa design and returns a service value.
+func DecodeBriefScope(data []byte) (out *BriefScope, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BriefScope JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue34("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BriefScope JSON: %w", err)
+	}
+	var body *jsonBriefScopeTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BriefScope JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BriefScope JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BriefScope JSON after first value: %w", err)
+	}
+	if err := validatejsonBriefScopeTransport(body); err != nil {
+		return out, fmt.Errorf("validate BriefScope JSON: %w", err)
+	}
+	{
+		out = &BriefScope{}
 	}
 	return out, nil
 }
@@ -61328,7 +64319,7 @@ func DecodeBriefSourceRead(data []byte) (out *BriefSourceRead, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BriefSourceRead JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue31("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue48("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BriefSourceRead JSON: %w", err)
 	}
 	var body *jsonBriefSourceReadTransport
@@ -61555,7 +64546,7 @@ func DecodeBriefWorkspaceAction(data []byte) (out *BriefWorkspaceAction, err err
 	if err != nil {
 		return out, fmt.Errorf("decode BriefWorkspaceAction JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue26("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue27("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BriefWorkspaceAction JSON: %w", err)
 	}
 	var body *jsonBriefWorkspaceActionTransport
@@ -68085,6 +71076,77 @@ func DecodeClientPackageNaming(data []byte) (out *ClientPackageNaming, err error
 	return out, nil
 }
 
+// EncodeClosedBriefCorrection turns a service value into JSON using the field names in the Goa design.
+func EncodeClosedBriefCorrection(in *ClosedBriefCorrection) ([]byte, error) {
+	if err := checkClosedBriefCorrectionValue(in); err != nil {
+		return nil, fmt.Errorf("encode ClosedBriefCorrection JSON: %w", err)
+	}
+	var body *jsonClosedBriefCorrectionTransport
+	{
+		body = &jsonClosedBriefCorrectionTransport{}
+	}
+	if err := validatejsonClosedBriefCorrectionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ClosedBriefCorrection JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ClosedBriefCorrection JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateClosedBriefCorrectionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateClosedBriefCorrectionValue(in *ClosedBriefCorrection) error {
+	if err := checkClosedBriefCorrectionValue(in); err != nil {
+		return fmt.Errorf("validate ClosedBriefCorrection value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ClosedBriefCorrection")
+	}
+
+	var body *jsonClosedBriefCorrectionTransport
+	{
+		body = &jsonClosedBriefCorrectionTransport{}
+	}
+	if err := validatejsonClosedBriefCorrectionTransport(body); err != nil {
+		return fmt.Errorf("validate ClosedBriefCorrection value: %w", err)
+	}
+	return nil
+}
+
+// DecodeClosedBriefCorrection checks JSON field names from the Goa design and returns a service value.
+func DecodeClosedBriefCorrection(data []byte) (out *ClosedBriefCorrection, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ClosedBriefCorrection JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue41("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ClosedBriefCorrection JSON: %w", err)
+	}
+	var body *jsonClosedBriefCorrectionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ClosedBriefCorrection JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ClosedBriefCorrection JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ClosedBriefCorrection JSON after first value: %w", err)
+	}
+	if err := validatejsonClosedBriefCorrectionTransport(body); err != nil {
+		return out, fmt.Errorf("validate ClosedBriefCorrection JSON: %w", err)
+	}
+	{
+		out = &ClosedBriefCorrection{}
+	}
+	return out, nil
+}
+
 // EncodeConfigureModelPayload turns a service value into JSON using the field names in the Goa design.
 func EncodeConfigureModelPayload(in *ConfigureModelPayload) ([]byte, error) {
 	if err := checkConfigureModelPayloadValue(in); err != nil {
@@ -69906,7 +72968,7 @@ func DecodeDependencyFloorBlock(data []byte) (out *DependencyFloorBlock, err err
 	if err != nil {
 		return out, fmt.Errorf("decode DependencyFloorBlock JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue43("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue46("", root, ""); err != nil {
 		return out, fmt.Errorf("decode DependencyFloorBlock JSON: %w", err)
 	}
 	var body *jsonDependencyFloorBlockTransport
@@ -75233,6 +78295,92 @@ func DecodeEndedManagedWorker(data []byte) (out *EndedManagedWorker, err error) 
 	return out, nil
 }
 
+// EncodeExistingBriefWording turns a service value into JSON using the field names in the Goa design.
+func EncodeExistingBriefWording(in *ExistingBriefWording) ([]byte, error) {
+	if err := checkExistingBriefWordingValue(in); err != nil {
+		return nil, fmt.Errorf("encode ExistingBriefWording JSON: %w", err)
+	}
+	if err := validateExistingBriefWordingOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ExistingBriefWording value: %w", err)
+	}
+	var body *jsonExistingBriefWordingTransport
+	{
+		body = &jsonExistingBriefWordingTransport{
+			Reason: &in.Reason,
+		}
+		body.Subject = encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport3(in.Subject)
+	}
+	if err := validatejsonExistingBriefWordingTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ExistingBriefWording JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ExistingBriefWording JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateExistingBriefWordingValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateExistingBriefWordingValue(in *ExistingBriefWording) error {
+	if err := checkExistingBriefWordingValue(in); err != nil {
+		return fmt.Errorf("validate ExistingBriefWording value: %w", err)
+	}
+	if err := validateExistingBriefWordingOriginal(in); err != nil {
+		return fmt.Errorf("validate ExistingBriefWording value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ExistingBriefWording")
+	}
+
+	var body *jsonExistingBriefWordingTransport
+	{
+		body = &jsonExistingBriefWordingTransport{
+			Reason: &in.Reason,
+		}
+		body.Subject = encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport3(in.Subject)
+	}
+	if err := validatejsonExistingBriefWordingTransport(body); err != nil {
+		return fmt.Errorf("validate ExistingBriefWording value: %w", err)
+	}
+	return nil
+}
+
+// DecodeExistingBriefWording checks JSON field names from the Goa design and returns a service value.
+func DecodeExistingBriefWording(data []byte) (out *ExistingBriefWording, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ExistingBriefWording JSON: %w", err)
+	}
+	if err := validateBriefCorrectionExplanationJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ExistingBriefWording JSON: %w", err)
+	}
+	var body *jsonExistingBriefWordingTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ExistingBriefWording JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ExistingBriefWording JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ExistingBriefWording JSON after first value: %w", err)
+	}
+	if err := validatejsonExistingBriefWordingTransport(body); err != nil {
+		return out, fmt.Errorf("validate ExistingBriefWording JSON: %w", err)
+	}
+	{
+		out = &ExistingBriefWording{
+			Reason: *body.Reason,
+		}
+		out.Subject = decodeBriefCorrectionSubjectTransportToBriefCorrectionSubject(body.Subject)
+	}
+	return out, nil
+}
+
 // EncodeExistingService turns a service value into JSON using the field names in the Goa design.
 func EncodeExistingService(in *ExistingService) ([]byte, error) {
 	if err := checkExistingServiceValue(in); err != nil {
@@ -75290,7 +78438,7 @@ func DecodeExistingService(data []byte) (out *ExistingService, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode ExistingService JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue41("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue56("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ExistingService JSON: %w", err)
 	}
 	var body *jsonExistingServiceTransport
@@ -76621,7 +79769,7 @@ func DecodeInitializeProject(data []byte) (out *InitializeProject, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode InitializeProject JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue25("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue26("", root, ""); err != nil {
 		return out, fmt.Errorf("decode InitializeProject JSON: %w", err)
 	}
 	var body *jsonInitializeProjectTransport
@@ -80061,7 +83209,7 @@ func DecodeModuleFloorBlock(data []byte) (out *ModuleFloorBlock, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode ModuleFloorBlock JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue45("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue59("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ModuleFloorBlock JSON: %w", err)
 	}
 	var body *jsonModuleFloorBlockTransport
@@ -80136,7 +83284,7 @@ func DecodeNewService(data []byte) (out *NewService, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode NewService JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue42("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue58("", root, ""); err != nil {
 		return out, fmt.Errorf("decode NewService JSON: %w", err)
 	}
 	var body *jsonNewServiceTransport
@@ -81022,6 +84170,86 @@ func DecodeOutsideServiceDesignPackages(data []byte) (out *OutsideServiceDesignP
 			Count:      int(*body.Count),
 			ExampleDir: *body.ExampleDir,
 		}
+	}
+	return out, nil
+}
+
+// EncodePendingBriefCorrection turns a service value into JSON using the field names in the Goa design.
+func EncodePendingBriefCorrection(in *PendingBriefCorrection) ([]byte, error) {
+	if err := checkPendingBriefCorrectionValue(in); err != nil {
+		return nil, fmt.Errorf("encode PendingBriefCorrection JSON: %w", err)
+	}
+	if err := validatePendingBriefCorrectionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate PendingBriefCorrection value: %w", err)
+	}
+	var body *jsonPendingBriefCorrectionTransport
+	{
+		body = &jsonPendingBriefCorrectionTransport{}
+		body.Subject = encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport(in.Subject)
+	}
+	if err := validatejsonPendingBriefCorrectionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate PendingBriefCorrection JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode PendingBriefCorrection JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidatePendingBriefCorrectionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidatePendingBriefCorrectionValue(in *PendingBriefCorrection) error {
+	if err := checkPendingBriefCorrectionValue(in); err != nil {
+		return fmt.Errorf("validate PendingBriefCorrection value: %w", err)
+	}
+	if err := validatePendingBriefCorrectionOriginal(in); err != nil {
+		return fmt.Errorf("validate PendingBriefCorrection value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "PendingBriefCorrection")
+	}
+
+	var body *jsonPendingBriefCorrectionTransport
+	{
+		body = &jsonPendingBriefCorrectionTransport{}
+		body.Subject = encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport(in.Subject)
+	}
+	if err := validatejsonPendingBriefCorrectionTransport(body); err != nil {
+		return fmt.Errorf("validate PendingBriefCorrection value: %w", err)
+	}
+	return nil
+}
+
+// DecodePendingBriefCorrection checks JSON field names from the Goa design and returns a service value.
+func DecodePendingBriefCorrection(data []byte) (out *PendingBriefCorrection, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode PendingBriefCorrection JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue31("", root, ""); err != nil {
+		return out, fmt.Errorf("decode PendingBriefCorrection JSON: %w", err)
+	}
+	var body *jsonPendingBriefCorrectionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode PendingBriefCorrection JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode PendingBriefCorrection JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode PendingBriefCorrection JSON after first value: %w", err)
+	}
+	if err := validatejsonPendingBriefCorrectionTransport(body); err != nil {
+		return out, fmt.Errorf("validate PendingBriefCorrection JSON: %w", err)
+	}
+	{
+		out = &PendingBriefCorrection{}
+		out.Subject = decodeBriefCorrectionSubjectTransportToBriefCorrectionSubject(body.Subject)
 	}
 	return out, nil
 }
@@ -82489,6 +85717,10 @@ func EncodeProposeChangePayload(in *ProposeChangePayload) ([]byte, error) {
 			ChangeID:         &in.ChangeID,
 			StoryRefreshOpID: in.StoryRefreshOpID,
 		}
+		if in.OutcomesRevision != nil {
+			outcomesRevision := proposeChangePayloadInt64Transport(*in.OutcomesRevision)
+			body.OutcomesRevision = &outcomesRevision
+		}
 		body.Analysis = encodeCP1AnalysisToCP1AnalysisTransport(in.Analysis)
 	}
 	if err := validatejsonProposeChangePayloadTransport(body); err != nil {
@@ -82521,6 +85753,10 @@ func ValidateProposeChangePayloadValue(in *ProposeChangePayload) error {
 		body = &jsonProposeChangePayloadTransport{
 			ChangeID:         &in.ChangeID,
 			StoryRefreshOpID: in.StoryRefreshOpID,
+		}
+		if in.OutcomesRevision != nil {
+			outcomesRevision := proposeChangePayloadInt64Transport(*in.OutcomesRevision)
+			body.OutcomesRevision = &outcomesRevision
 		}
 		body.Analysis = encodeCP1AnalysisToCP1AnalysisTransport(in.Analysis)
 	}
@@ -82558,6 +85794,10 @@ func DecodeProposeChangePayload(data []byte) (out *ProposeChangePayload, err err
 		out = &ProposeChangePayload{
 			ChangeID:         *body.ChangeID,
 			StoryRefreshOpID: body.StoryRefreshOpID,
+		}
+		if body.OutcomesRevision != nil {
+			outcomesRevision := int64(*body.OutcomesRevision)
+			out.OutcomesRevision = &outcomesRevision
 		}
 		out.Analysis = decodeCP1AnalysisTransportToCP1Analysis(body.Analysis)
 	}
@@ -83130,6 +86370,166 @@ func DecodeReadCheckOutputPayload(data []byte) (out *ReadCheckOutputPayload, err
 			OpID:   body.OpID,
 			Cursor: body.Cursor,
 		}
+	}
+	return out, nil
+}
+
+// EncodeReadyToDraft turns a service value into JSON using the field names in the Goa design.
+func EncodeReadyToDraft(in *ReadyToDraft) ([]byte, error) {
+	if err := checkReadyToDraftValue(in); err != nil {
+		return nil, fmt.Errorf("encode ReadyToDraft JSON: %w", err)
+	}
+	var body *jsonReadyToDraftTransport
+	{
+		body = &jsonReadyToDraftTransport{}
+	}
+	if err := validatejsonReadyToDraftTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ReadyToDraft JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ReadyToDraft JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateReadyToDraftValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateReadyToDraftValue(in *ReadyToDraft) error {
+	if err := checkReadyToDraftValue(in); err != nil {
+		return fmt.Errorf("validate ReadyToDraft value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ReadyToDraft")
+	}
+
+	var body *jsonReadyToDraftTransport
+	{
+		body = &jsonReadyToDraftTransport{}
+	}
+	if err := validatejsonReadyToDraftTransport(body); err != nil {
+		return fmt.Errorf("validate ReadyToDraft value: %w", err)
+	}
+	return nil
+}
+
+// DecodeReadyToDraft checks JSON field names from the Goa design and returns a service value.
+func DecodeReadyToDraft(data []byte) (out *ReadyToDraft, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ReadyToDraft JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue25("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ReadyToDraft JSON: %w", err)
+	}
+	var body *jsonReadyToDraftTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ReadyToDraft JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ReadyToDraft JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ReadyToDraft JSON after first value: %w", err)
+	}
+	if err := validatejsonReadyToDraftTransport(body); err != nil {
+		return out, fmt.Errorf("validate ReadyToDraft JSON: %w", err)
+	}
+	{
+		out = &ReadyToDraft{}
+	}
+	return out, nil
+}
+
+// EncodeRecordBriefOutcomesResult turns a service value into JSON using the field names in the Goa design.
+func EncodeRecordBriefOutcomesResult(in *RecordBriefOutcomesResult) ([]byte, error) {
+	if err := checkRecordBriefOutcomesResultValue(in); err != nil {
+		return nil, fmt.Errorf("encode RecordBriefOutcomesResult JSON: %w", err)
+	}
+	if err := validateRecordBriefOutcomesResultOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate RecordBriefOutcomesResult value: %w", err)
+	}
+	var body *jsonRecordBriefOutcomesResultTransport
+	{
+		body = &jsonRecordBriefOutcomesResultTransport{}
+		revision := recordBriefOutcomesResultInt64Transport(in.Revision)
+		body.Revision = &revision
+		body.NextAction = encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport3(in.NextAction)
+		body.Direction = encodeBriefDesignDirectionToBriefDesignDirectionTransport(in.Direction)
+	}
+	if err := validatejsonRecordBriefOutcomesResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RecordBriefOutcomesResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RecordBriefOutcomesResult JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRecordBriefOutcomesResultValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRecordBriefOutcomesResultValue(in *RecordBriefOutcomesResult) error {
+	if err := checkRecordBriefOutcomesResultValue(in); err != nil {
+		return fmt.Errorf("validate RecordBriefOutcomesResult value: %w", err)
+	}
+	if err := validateRecordBriefOutcomesResultOriginal(in); err != nil {
+		return fmt.Errorf("validate RecordBriefOutcomesResult value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "RecordBriefOutcomesResult")
+	}
+
+	var body *jsonRecordBriefOutcomesResultTransport
+	{
+		body = &jsonRecordBriefOutcomesResultTransport{}
+		revision := recordBriefOutcomesResultInt64Transport(in.Revision)
+		body.Revision = &revision
+		body.NextAction = encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport3(in.NextAction)
+		body.Direction = encodeBriefDesignDirectionToBriefDesignDirectionTransport(in.Direction)
+	}
+	if err := validatejsonRecordBriefOutcomesResultTransport(body); err != nil {
+		return fmt.Errorf("validate RecordBriefOutcomesResult value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRecordBriefOutcomesResult checks JSON field names from the Goa design and returns a service value.
+func DecodeRecordBriefOutcomesResult(data []byte) (out *RecordBriefOutcomesResult, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RecordBriefOutcomesResult JSON: %w", err)
+	}
+	if err := validateRecordBriefOutcomesResultJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RecordBriefOutcomesResult JSON: %w", err)
+	}
+	var body *jsonRecordBriefOutcomesResultTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RecordBriefOutcomesResult JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RecordBriefOutcomesResult JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RecordBriefOutcomesResult JSON after first value: %w", err)
+	}
+	if err := validatejsonRecordBriefOutcomesResultTransport(body); err != nil {
+		return out, fmt.Errorf("validate RecordBriefOutcomesResult JSON: %w", err)
+	}
+	{
+		out = &RecordBriefOutcomesResult{
+			Revision: int64(*body.Revision),
+		}
+		out.NextAction = decodeBriefNextActionOutcomeTransportToBriefNextActionOutcome(body.NextAction)
+		out.Direction = decodeBriefDesignDirectionTransportToBriefDesignDirection(body.Direction)
 	}
 	return out, nil
 }
@@ -84237,6 +87637,77 @@ func DecodeRefusedImport(data []byte) (out *RefusedImport, err error) {
 		out = &RefusedImport{
 			Imported: *body.Imported,
 		}
+	}
+	return out, nil
+}
+
+// EncodeRemovedBriefOutcome turns a service value into JSON using the field names in the Goa design.
+func EncodeRemovedBriefOutcome(in *RemovedBriefOutcome) ([]byte, error) {
+	if err := checkRemovedBriefOutcomeValue(in); err != nil {
+		return nil, fmt.Errorf("encode RemovedBriefOutcome JSON: %w", err)
+	}
+	var body *jsonRemovedBriefOutcomeTransport
+	{
+		body = &jsonRemovedBriefOutcomeTransport{}
+	}
+	if err := validatejsonRemovedBriefOutcomeTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RemovedBriefOutcome JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RemovedBriefOutcome JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRemovedBriefOutcomeValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRemovedBriefOutcomeValue(in *RemovedBriefOutcome) error {
+	if err := checkRemovedBriefOutcomeValue(in); err != nil {
+		return fmt.Errorf("validate RemovedBriefOutcome value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "RemovedBriefOutcome")
+	}
+
+	var body *jsonRemovedBriefOutcomeTransport
+	{
+		body = &jsonRemovedBriefOutcomeTransport{}
+	}
+	if err := validatejsonRemovedBriefOutcomeTransport(body); err != nil {
+		return fmt.Errorf("validate RemovedBriefOutcome value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRemovedBriefOutcome checks JSON field names from the Goa design and returns a service value.
+func DecodeRemovedBriefOutcome(data []byte) (out *RemovedBriefOutcome, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RemovedBriefOutcome JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue40("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RemovedBriefOutcome JSON: %w", err)
+	}
+	var body *jsonRemovedBriefOutcomeTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RemovedBriefOutcome JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RemovedBriefOutcome JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RemovedBriefOutcome JSON after first value: %w", err)
+	}
+	if err := validatejsonRemovedBriefOutcomeTransport(body); err != nil {
+		return out, fmt.Errorf("validate RemovedBriefOutcome JSON: %w", err)
+	}
+	{
+		out = &RemovedBriefOutcome{}
 	}
 	return out, nil
 }
@@ -85922,7 +89393,7 @@ func DecodeRepositoryDocumentCatalog(data []byte) (out *RepositoryDocumentCatalo
 	if err != nil {
 		return out, fmt.Errorf("decode RepositoryDocumentCatalog JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue34("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue50("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RepositoryDocumentCatalog JSON: %w", err)
 	}
 	var body *jsonRepositoryDocumentCatalogTransport
@@ -86017,7 +89488,7 @@ func DecodeRepositoryDocumentFolder(data []byte) (out *RepositoryDocumentFolder,
 	if err != nil {
 		return out, fmt.Errorf("decode RepositoryDocumentFolder JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue38("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue53("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RepositoryDocumentFolder JSON: %w", err)
 	}
 	var body *jsonRepositoryDocumentFolderTransport
@@ -86123,7 +89594,7 @@ func DecodeRepositoryDocumentWindow(data []byte) (out *RepositoryDocumentWindow,
 	if err != nil {
 		return out, fmt.Errorf("decode RepositoryDocumentWindow JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue33("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue49("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RepositoryDocumentWindow JSON: %w", err)
 	}
 	var body *jsonRepositoryDocumentWindowTransport
@@ -86266,7 +89737,7 @@ func DecodeRepositoryFinding(data []byte) (out *RepositoryFinding, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode RepositoryFinding JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue47("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue61("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RepositoryFinding JSON: %w", err)
 	}
 	var body *jsonRepositoryFindingTransport
@@ -87372,7 +90843,7 @@ func DecodeRepositoryScope(data []byte) (out *RepositoryScope, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode RepositoryScope JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue39("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue54("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RepositoryScope JSON: %w", err)
 	}
 	var body *jsonRepositoryScopeTransport
@@ -88055,6 +91526,83 @@ func DecodeReviseChangePayload(data []byte) (out *ReviseChangePayload, err error
 			DesignUpdateID:   body.DesignUpdateID,
 		}
 		out.Analysis = decodeCP1RevisionAnalysisTransportToCP1RevisionAnalysis(body.Analysis)
+	}
+	return out, nil
+}
+
+// EncodeRevisedBriefWording turns a service value into JSON using the field names in the Goa design.
+func EncodeRevisedBriefWording(in *RevisedBriefWording) ([]byte, error) {
+	if err := checkRevisedBriefWordingValue(in); err != nil {
+		return nil, fmt.Errorf("encode RevisedBriefWording JSON: %w", err)
+	}
+	var body *jsonRevisedBriefWordingTransport
+	{
+		body = &jsonRevisedBriefWordingTransport{
+			Wording: &in.Wording,
+		}
+	}
+	if err := validatejsonRevisedBriefWordingTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RevisedBriefWording JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RevisedBriefWording JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRevisedBriefWordingValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRevisedBriefWordingValue(in *RevisedBriefWording) error {
+	if err := checkRevisedBriefWordingValue(in); err != nil {
+		return fmt.Errorf("validate RevisedBriefWording value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "RevisedBriefWording")
+	}
+
+	var body *jsonRevisedBriefWordingTransport
+	{
+		body = &jsonRevisedBriefWordingTransport{
+			Wording: &in.Wording,
+		}
+	}
+	if err := validatejsonRevisedBriefWordingTransport(body); err != nil {
+		return fmt.Errorf("validate RevisedBriefWording value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRevisedBriefWording checks JSON field names from the Goa design and returns a service value.
+func DecodeRevisedBriefWording(data []byte) (out *RevisedBriefWording, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RevisedBriefWording JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue39("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RevisedBriefWording JSON: %w", err)
+	}
+	var body *jsonRevisedBriefWordingTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RevisedBriefWording JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RevisedBriefWording JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RevisedBriefWording JSON after first value: %w", err)
+	}
+	if err := validatejsonRevisedBriefWordingTransport(body); err != nil {
+		return out, fmt.Errorf("validate RevisedBriefWording JSON: %w", err)
+	}
+	{
+		out = &RevisedBriefWording{
+			Wording: *body.Wording,
+		}
 	}
 	return out, nil
 }
@@ -101882,6 +105430,9 @@ func EncodeSubmittedBrief(in *SubmittedBrief) ([]byte, error) {
 		if in.Outcomes != nil {
 			body.Outcomes = encodeBriefOutcomesToBriefOutcomesTransport2(in.Outcomes)
 		}
+		if in.Feedback != nil {
+			body.Feedback = encodeBriefFeedbackToBriefFeedbackTransport(in.Feedback)
+		}
 		if in.Delivery != nil {
 			body.Delivery = encodeBriefDeliveryToBriefDeliveryTransport(in.Delivery)
 		}
@@ -101931,6 +105482,9 @@ func ValidateSubmittedBriefValue(in *SubmittedBrief) error {
 		}
 		if in.Outcomes != nil {
 			body.Outcomes = encodeBriefOutcomesToBriefOutcomesTransport2(in.Outcomes)
+		}
+		if in.Feedback != nil {
+			body.Feedback = encodeBriefFeedbackToBriefFeedbackTransport(in.Feedback)
 		}
 		if in.Delivery != nil {
 			body.Delivery = encodeBriefDeliveryToBriefDeliveryTransport(in.Delivery)
@@ -101984,6 +105538,9 @@ func DecodeSubmittedBrief(data []byte) (out *SubmittedBrief, err error) {
 		}
 		if body.Outcomes != nil {
 			out.Outcomes = decodeBriefOutcomesTransportToBriefOutcomes(body.Outcomes)
+		}
+		if body.Feedback != nil {
+			out.Feedback = decodeBriefFeedbackTransportToBriefFeedback(body.Feedback)
 		}
 		if body.Delivery != nil {
 			out.Delivery = decodeBriefDeliveryTransportToBriefDelivery(body.Delivery)
@@ -115844,6 +119401,134 @@ func decodeBriefAttachmentInfoTransportToBriefAttachmentInfo(v *jsonBriefAttachm
 	return res
 }
 
+func decodeBriefChecksInProgressTransportToBriefChecksInProgress(v *jsonBriefChecksInProgressTransport) *BriefChecksInProgress {
+	res := &BriefChecksInProgress{
+		Commit: RepositoryCommit(*v.Commit),
+	}
+
+	return res
+}
+
+func decodeBriefCorrectionClarificationTransportToBriefCorrectionClarification(v *jsonBriefCorrectionClarificationTransport) *BriefCorrectionClarification {
+	res := &BriefCorrectionClarification{
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+
+func decodeBriefCorrectionCoverageTransportToBriefCorrectionCoverage(v *jsonBriefCorrectionCoverageTransport) *BriefCorrectionCoverage {
+	res := &BriefCorrectionCoverage{
+		Reason:  *v.Reason,
+		Wording: *v.Wording,
+	}
+
+	return res
+}
+
+func decodeBriefCorrectionSubjectTransportToBriefCorrectionSubject(v *jsonBriefCorrectionSubjectTransport) *BriefCorrectionSubject {
+	res := &BriefCorrectionSubject{}
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *BriefScope
+		if actual != nil {
+			obj = decodeBriefScopeTransportToBriefScope(actual)
+		}
+		u := res.Target
+		u.SetScope((*BriefScope)(obj))
+		res.Target = u
+	case "outcome":
+		actual, _ := v.Target.AsOutcome()
+		var obj *BriefOutcomeNumber
+		if actual != nil {
+			obj = decodeBriefOutcomeNumberTransportToBriefOutcomeNumber(actual)
+		}
+		u := res.Target
+		u.SetOutcome((*BriefOutcomeNumber)(obj))
+		res.Target = u
+	}
+
+	return res
+}
+
+func decodeBriefCorrectionTransportToBriefCorrection(v *jsonBriefCorrectionTransport) *BriefCorrection {
+	res := &BriefCorrection{
+		CorrectionID:     *v.CorrectionID,
+		Original:         *v.Original,
+		Text:             *v.Text,
+		OutcomesRevision: int64(*v.OutcomesRevision),
+	}
+	res.Subject = decodeBriefCorrectionSubjectTransportToBriefCorrectionSubject(v.Subject)
+	switch string(v.Disposition.Kind()) {
+	case "pending":
+		actual, _ := v.Disposition.AsPending()
+		var obj *PendingBriefCorrection
+		if actual != nil {
+			obj = decodePendingBriefCorrectionTransportToPendingBriefCorrection(actual)
+		}
+		u := res.Disposition
+		u.SetPending((*PendingBriefCorrection)(obj))
+		res.Disposition = u
+	case "clarification_requested":
+		actual, _ := v.Disposition.AsClarificationRequested()
+		var obj *BriefCorrectionClarification
+		if actual != nil {
+			obj = decodeBriefCorrectionClarificationTransportToBriefCorrectionClarification(actual)
+		}
+		u := res.Disposition
+		u.SetClarificationRequested((*BriefCorrectionClarification)(obj))
+		res.Disposition = u
+	case "already_covered":
+		actual, _ := v.Disposition.AsAlreadyCovered()
+		var obj *BriefCorrectionCoverage
+		if actual != nil {
+			obj = decodeBriefCorrectionCoverageTransportToBriefCorrectionCoverage(actual)
+		}
+		u := res.Disposition
+		u.SetAlreadyCovered((*BriefCorrectionCoverage)(obj))
+		res.Disposition = u
+	case "reworded":
+		actual, _ := v.Disposition.AsReworded()
+		var obj *RevisedBriefWording
+		if actual != nil {
+			obj = decodeRevisedBriefWordingTransportToRevisedBriefWording(actual)
+		}
+		u := res.Disposition
+		u.SetReworded((*RevisedBriefWording)(obj))
+		res.Disposition = u
+	case "outcome_removed":
+		actual, _ := v.Disposition.AsOutcomeRemoved()
+		var obj *RemovedBriefOutcome
+		if actual != nil {
+			obj = decodeRemovedBriefOutcomeTransportToRemovedBriefOutcome(actual)
+		}
+		u := res.Disposition
+		u.SetOutcomeRemoved((*RemovedBriefOutcome)(obj))
+		res.Disposition = u
+	case "withdrawn":
+		actual, _ := v.Disposition.AsWithdrawn()
+		var obj *ClosedBriefCorrection
+		if actual != nil {
+			obj = decodeClosedBriefCorrectionTransportToClosedBriefCorrection(actual)
+		}
+		u := res.Disposition
+		u.SetWithdrawn((*ClosedBriefCorrection)(obj))
+		res.Disposition = u
+	case "replaced":
+		actual, _ := v.Disposition.AsReplaced()
+		var obj *ClosedBriefCorrection
+		if actual != nil {
+			obj = decodeClosedBriefCorrectionTransportToClosedBriefCorrection(actual)
+		}
+		u := res.Disposition
+		u.SetReplaced((*ClosedBriefCorrection)(obj))
+		res.Disposition = u
+	}
+
+	return res
+}
+
 func decodeBriefDeliveryTransportToBriefDelivery(v *jsonBriefDeliveryTransport) *BriefDelivery {
 	res := &BriefDelivery{
 		State:  *v.State,
@@ -115905,6 +119590,20 @@ func decodeBriefDesignDirectionTransportToBriefDesignDirection(v *jsonBriefDesig
 	return res
 }
 
+func decodeBriefFeedbackTransportToBriefFeedback(v *jsonBriefFeedbackTransport) *BriefFeedback {
+	res := &BriefFeedback{}
+	res.Corrections = make([]*BriefCorrection, len(v.Corrections))
+	for i, val := range v.Corrections {
+		if val == nil {
+			res.Corrections[i] = nil
+			continue
+		}
+		res.Corrections[i] = decodeBriefCorrectionTransportToBriefCorrection(val)
+	}
+
+	return res
+}
+
 func decodeBriefNextActionOutcomeTransportToBriefNextActionOutcome(v *jsonBriefNextActionOutcomeTransport) *BriefNextActionOutcome {
 	res := &BriefNextActionOutcome{
 		Actor: *v.Actor,
@@ -115937,6 +119636,15 @@ func decodeBriefNextActionOutcomeTransportToBriefNextActionOutcome(v *jsonBriefN
 		u := res.Action
 		u.SetContinueDesign((*ContinueDesign)(obj))
 		res.Action = u
+	case "ready_to_draft":
+		actual, _ := v.Action.AsReadyToDraft()
+		var obj *ReadyToDraft
+		if actual != nil {
+			obj = decodeReadyToDraftTransportToReadyToDraft(actual)
+		}
+		u := res.Action
+		u.SetReadyToDraft((*ReadyToDraft)(obj))
+		res.Action = u
 	case "initialize_project":
 		actual, _ := v.Action.AsInitializeProject()
 		var obj *InitializeProject
@@ -115955,6 +119663,50 @@ func decodeBriefNextActionOutcomeTransportToBriefNextActionOutcome(v *jsonBriefN
 		u := res.Action
 		u.SetWorkspace((*BriefWorkspaceAction)(obj))
 		res.Action = u
+	case "record_outcomes":
+		actual, _ := v.Action.AsRecordOutcomes()
+		var obj *BriefChecksInProgress
+		if actual != nil {
+			obj = decodeBriefChecksInProgressTransportToBriefChecksInProgress(actual)
+		}
+		u := res.Action
+		u.SetRecordOutcomes((*BriefChecksInProgress)(obj))
+		res.Action = u
+	case "wait_for_checks":
+		actual, _ := v.Action.AsWaitForChecks()
+		var obj *BriefChecksInProgress
+		if actual != nil {
+			obj = decodeBriefChecksInProgressTransportToBriefChecksInProgress(actual)
+		}
+		u := res.Action
+		u.SetWaitForChecks((*BriefChecksInProgress)(obj))
+		res.Action = u
+	case "address_correction":
+		actual, _ := v.Action.AsAddressCorrection()
+		var obj *BriefCorrection
+		if actual != nil {
+			obj = decodeBriefCorrectionTransportToBriefCorrection(actual)
+		}
+		u := res.Action
+		u.SetAddressCorrection((*BriefCorrection)(obj))
+		res.Action = u
+	case "clarify_correction":
+		actual, _ := v.Action.AsClarifyCorrection()
+		var obj *BriefCorrection
+		if actual != nil {
+			obj = decodeBriefCorrectionTransportToBriefCorrection(actual)
+		}
+		u := res.Action
+		u.SetClarifyCorrection((*BriefCorrection)(obj))
+		res.Action = u
+	}
+
+	return res
+}
+
+func decodeBriefOutcomeNumberTransportToBriefOutcomeNumber(v *jsonBriefOutcomeNumberTransport) *BriefOutcomeNumber {
+	res := &BriefOutcomeNumber{
+		Number: int(*v.Number),
 	}
 
 	return res
@@ -115965,6 +119717,12 @@ func decodeBriefOutcomesTransportToBriefOutcomes(v *jsonBriefOutcomesTransport) 
 		Revision: int64(*v.Revision),
 	}
 	res.Direction = decodeBriefDesignDirectionTransportToBriefDesignDirection(v.Direction)
+
+	return res
+}
+
+func decodeBriefScopeTransportToBriefScope(v *jsonBriefScopeTransport) *BriefScope {
+	res := &BriefScope{}
 
 	return res
 }
@@ -116678,6 +120436,12 @@ func decodeClientPackageNamingTransportToClientPackageNaming(v *jsonClientPackag
 	for i, val := range v.CallingServices {
 		res.CallingServices[i] = val
 	}
+
+	return res
+}
+
+func decodeClosedBriefCorrectionTransportToClosedBriefCorrection(v *jsonClosedBriefCorrectionTransport) *ClosedBriefCorrection {
+	res := &ClosedBriefCorrection{}
 
 	return res
 }
@@ -117709,6 +121473,15 @@ func decodeEndedManagedWorkerTransportToEndedManagedWorker(v *jsonEndedManagedWo
 	return res
 }
 
+func decodeExistingBriefWordingTransportToExistingBriefWording(v *jsonExistingBriefWordingTransport) *ExistingBriefWording {
+	res := &ExistingBriefWording{
+		Reason: *v.Reason,
+	}
+	res.Subject = decodeBriefCorrectionSubjectTransportToBriefCorrectionSubject(v.Subject)
+
+	return res
+}
+
 func decodeExistingServiceTransportToExistingService(v *jsonExistingServiceTransport) *ExistingService {
 	res := &ExistingService{
 		PackageDir: *v.PackageDir,
@@ -118171,6 +121944,13 @@ func decodeOutsideServiceDesignPackagesTransportToOutsideServiceDesignPackages(v
 	return res
 }
 
+func decodePendingBriefCorrectionTransportToPendingBriefCorrection(v *jsonPendingBriefCorrectionTransport) *PendingBriefCorrection {
+	res := &PendingBriefCorrection{}
+	res.Subject = decodeBriefCorrectionSubjectTransportToBriefCorrectionSubject(v.Subject)
+
+	return res
+}
+
 func decodePersonQuestionAnswerTransportToPersonQuestionAnswer(v *jsonPersonQuestionAnswerTransport) *PersonQuestionAnswer {
 	res := &PersonQuestionAnswer{
 		QuestionID: *v.QuestionID,
@@ -118517,6 +122297,12 @@ func decodeQuestionEditReviseTransportToQuestionEditRevise(v *jsonQuestionEditBr
 	return res
 }
 
+func decodeReadyToDraftTransportToReadyToDraft(v *jsonReadyToDraftTransport) *ReadyToDraft {
+	res := &ReadyToDraft{}
+
+	return res
+}
+
 func decodeRecordedCommitmentTransportToRecordedCommitment(v *jsonRecordedCommitmentTransport) *RecordedCommitment {
 	res := &RecordedCommitment{
 		Option:     *v.Option,
@@ -118677,6 +122463,12 @@ func decodeRefusedImportTransportToRefusedImport(v *jsonRefusedImportTransport) 
 	res := &RefusedImport{
 		Imported: *v.Imported,
 	}
+
+	return res
+}
+
+func decodeRemovedBriefOutcomeTransportToRemovedBriefOutcome(v *jsonRemovedBriefOutcomeTransport) *RemovedBriefOutcome {
+	res := &RemovedBriefOutcome{}
 
 	return res
 }
@@ -119061,6 +122853,14 @@ func decodeRetainPreservedBehaviorTransportToRetainPreservedBehavior(v *jsonReta
 
 func decodeRetainQuestionAnswerTransportToRetainQuestionAnswer(v *jsonRetainQuestionAnswerTransport) *RetainQuestionAnswer {
 	res := &RetainQuestionAnswer{}
+
+	return res
+}
+
+func decodeRevisedBriefWordingTransportToRevisedBriefWording(v *jsonRevisedBriefWordingTransport) *RevisedBriefWording {
+	res := &RevisedBriefWording{
+		Wording: *v.Wording,
+	}
 
 	return res
 }
@@ -120836,6 +124636,9 @@ func decodeSubmittedBriefTransportToSubmittedBrief(v *jsonSubmittedBriefTranspor
 	}
 	if v.Outcomes != nil {
 		res.Outcomes = decodeBriefOutcomesTransportToBriefOutcomes(v.Outcomes)
+	}
+	if v.Feedback != nil {
+		res.Feedback = decodeBriefFeedbackTransportToBriefFeedback(v.Feedback)
 	}
 	if v.Delivery != nil {
 		res.Delivery = decodeBriefDeliveryTransportToBriefDelivery(v.Delivery)
@@ -122845,6 +126648,363 @@ func encodeBriefAttachmentInfoToBriefAttachmentInfoTransport(v *BriefAttachmentI
 	return res
 }
 
+func encodeBriefChecksInProgressToBriefChecksInProgressTransport(v *BriefChecksInProgress) *jsonBriefChecksInProgressTransport {
+	res := &jsonBriefChecksInProgressTransport{}
+	commit := jsonRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeBriefChecksInProgressToBriefChecksInProgressTransport2(v *BriefChecksInProgress) *jsonBriefChecksInProgressTransport {
+	res := &jsonBriefChecksInProgressTransport{}
+	commit := jsonRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeBriefCorrectionClarificationToBriefCorrectionClarificationTransport(v *BriefCorrectionClarification) *jsonBriefCorrectionClarificationTransport {
+	res := &jsonBriefCorrectionClarificationTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+
+func encodeBriefCorrectionCoverageToBriefCorrectionCoverageTransport(v *BriefCorrectionCoverage) *jsonBriefCorrectionCoverageTransport {
+	res := &jsonBriefCorrectionCoverageTransport{
+		Reason:  &v.Reason,
+		Wording: &v.Wording,
+	}
+
+	return res
+}
+
+func encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport(v *BriefCorrectionSubject) *jsonBriefCorrectionSubjectTransport {
+	res := &jsonBriefCorrectionSubjectTransport{}
+	var targetValue jsonBriefCorrectionTargetTransport
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *jsonBriefScopeTransport
+		if actual != nil {
+			obj = encodeBriefScopeToBriefScopeTransport(actual)
+		}
+		u := targetValue
+		u.SetScope((*jsonBriefScopeTransport)(obj))
+		targetValue = u
+	case "outcome":
+		actual, _ := v.Target.AsOutcome()
+		var obj *jsonBriefOutcomeNumberTransport
+		if actual != nil {
+			obj = encodeBriefOutcomeNumberToBriefOutcomeNumberTransport(actual)
+		}
+		u := targetValue
+		u.SetOutcome((*jsonBriefOutcomeNumberTransport)(obj))
+		targetValue = u
+	}
+	res.Target = &targetValue
+
+	return res
+}
+
+func encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport2(v *BriefCorrectionSubject) *jsonBriefCorrectionSubjectTransport {
+	res := &jsonBriefCorrectionSubjectTransport{}
+	var targetValue jsonBriefCorrectionTargetTransport
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *jsonBriefScopeTransport
+		if actual != nil {
+			obj = encodeBriefScopeToBriefScopeTransport(actual)
+		}
+		u := targetValue
+		u.SetScope((*jsonBriefScopeTransport)(obj))
+		targetValue = u
+	case "outcome":
+		actual, _ := v.Target.AsOutcome()
+		var obj *jsonBriefOutcomeNumberTransport
+		if actual != nil {
+			obj = encodeBriefOutcomeNumberToBriefOutcomeNumberTransport(actual)
+		}
+		u := targetValue
+		u.SetOutcome((*jsonBriefOutcomeNumberTransport)(obj))
+		targetValue = u
+	}
+	res.Target = &targetValue
+
+	return res
+}
+
+func encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport3(v *BriefCorrectionSubject) *jsonBriefCorrectionSubjectTransport {
+	res := &jsonBriefCorrectionSubjectTransport{}
+	var targetValue jsonBriefCorrectionTargetTransport
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *jsonBriefScopeTransport
+		if actual != nil {
+			obj = encodeBriefScopeToBriefScopeTransport(actual)
+		}
+		u := targetValue
+		u.SetScope((*jsonBriefScopeTransport)(obj))
+		targetValue = u
+	case "outcome":
+		actual, _ := v.Target.AsOutcome()
+		var obj *jsonBriefOutcomeNumberTransport
+		if actual != nil {
+			obj = encodeBriefOutcomeNumberToBriefOutcomeNumberTransport(actual)
+		}
+		u := targetValue
+		u.SetOutcome((*jsonBriefOutcomeNumberTransport)(obj))
+		targetValue = u
+	}
+	res.Target = &targetValue
+
+	return res
+}
+
+func encodeBriefCorrectionToBriefCorrectionTransport(v *BriefCorrection) *jsonBriefCorrectionTransport {
+	res := &jsonBriefCorrectionTransport{
+		CorrectionID: &v.CorrectionID,
+		Original:     &v.Original,
+		Text:         &v.Text,
+	}
+	outcomesRevision := architectBriefInt64Transport(v.OutcomesRevision)
+	res.OutcomesRevision = &outcomesRevision
+	res.Subject = encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport2(v.Subject)
+	var dispositionValue jsonBriefCorrectionDispositionTransport
+	switch string(v.Disposition.Kind()) {
+	case "pending":
+		actual, _ := v.Disposition.AsPending()
+		var obj *jsonPendingBriefCorrectionTransport
+		if actual != nil {
+			obj = encodePendingBriefCorrectionToPendingBriefCorrectionTransport(actual)
+		}
+		u := dispositionValue
+		u.SetPending((*jsonPendingBriefCorrectionTransport)(obj))
+		dispositionValue = u
+	case "clarification_requested":
+		actual, _ := v.Disposition.AsClarificationRequested()
+		var obj *jsonBriefCorrectionClarificationTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionClarificationToBriefCorrectionClarificationTransport(actual)
+		}
+		u := dispositionValue
+		u.SetClarificationRequested((*jsonBriefCorrectionClarificationTransport)(obj))
+		dispositionValue = u
+	case "already_covered":
+		actual, _ := v.Disposition.AsAlreadyCovered()
+		var obj *jsonBriefCorrectionCoverageTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionCoverageToBriefCorrectionCoverageTransport(actual)
+		}
+		u := dispositionValue
+		u.SetAlreadyCovered((*jsonBriefCorrectionCoverageTransport)(obj))
+		dispositionValue = u
+	case "reworded":
+		actual, _ := v.Disposition.AsReworded()
+		var obj *jsonRevisedBriefWordingTransport
+		if actual != nil {
+			obj = encodeRevisedBriefWordingToRevisedBriefWordingTransport(actual)
+		}
+		u := dispositionValue
+		u.SetReworded((*jsonRevisedBriefWordingTransport)(obj))
+		dispositionValue = u
+	case "outcome_removed":
+		actual, _ := v.Disposition.AsOutcomeRemoved()
+		var obj *jsonRemovedBriefOutcomeTransport
+		if actual != nil {
+			obj = encodeRemovedBriefOutcomeToRemovedBriefOutcomeTransport(actual)
+		}
+		u := dispositionValue
+		u.SetOutcomeRemoved((*jsonRemovedBriefOutcomeTransport)(obj))
+		dispositionValue = u
+	case "withdrawn":
+		actual, _ := v.Disposition.AsWithdrawn()
+		var obj *jsonClosedBriefCorrectionTransport
+		if actual != nil {
+			obj = encodeClosedBriefCorrectionToClosedBriefCorrectionTransport(actual)
+		}
+		u := dispositionValue
+		u.SetWithdrawn((*jsonClosedBriefCorrectionTransport)(obj))
+		dispositionValue = u
+	case "replaced":
+		actual, _ := v.Disposition.AsReplaced()
+		var obj *jsonClosedBriefCorrectionTransport
+		if actual != nil {
+			obj = encodeClosedBriefCorrectionToClosedBriefCorrectionTransport(actual)
+		}
+		u := dispositionValue
+		u.SetReplaced((*jsonClosedBriefCorrectionTransport)(obj))
+		dispositionValue = u
+	}
+	res.Disposition = &dispositionValue
+
+	return res
+}
+
+func encodeBriefCorrectionToBriefCorrectionTransport2(v *BriefCorrection) *jsonBriefCorrectionTransport {
+	res := &jsonBriefCorrectionTransport{
+		CorrectionID: &v.CorrectionID,
+		Original:     &v.Original,
+		Text:         &v.Text,
+	}
+	outcomesRevision := architectBriefInt64Transport(v.OutcomesRevision)
+	res.OutcomesRevision = &outcomesRevision
+	res.Subject = encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport2(v.Subject)
+	var dispositionValue jsonBriefCorrectionDispositionTransport
+	switch string(v.Disposition.Kind()) {
+	case "pending":
+		actual, _ := v.Disposition.AsPending()
+		var obj *jsonPendingBriefCorrectionTransport
+		if actual != nil {
+			obj = encodePendingBriefCorrectionToPendingBriefCorrectionTransport(actual)
+		}
+		u := dispositionValue
+		u.SetPending((*jsonPendingBriefCorrectionTransport)(obj))
+		dispositionValue = u
+	case "clarification_requested":
+		actual, _ := v.Disposition.AsClarificationRequested()
+		var obj *jsonBriefCorrectionClarificationTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionClarificationToBriefCorrectionClarificationTransport(actual)
+		}
+		u := dispositionValue
+		u.SetClarificationRequested((*jsonBriefCorrectionClarificationTransport)(obj))
+		dispositionValue = u
+	case "already_covered":
+		actual, _ := v.Disposition.AsAlreadyCovered()
+		var obj *jsonBriefCorrectionCoverageTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionCoverageToBriefCorrectionCoverageTransport(actual)
+		}
+		u := dispositionValue
+		u.SetAlreadyCovered((*jsonBriefCorrectionCoverageTransport)(obj))
+		dispositionValue = u
+	case "reworded":
+		actual, _ := v.Disposition.AsReworded()
+		var obj *jsonRevisedBriefWordingTransport
+		if actual != nil {
+			obj = encodeRevisedBriefWordingToRevisedBriefWordingTransport(actual)
+		}
+		u := dispositionValue
+		u.SetReworded((*jsonRevisedBriefWordingTransport)(obj))
+		dispositionValue = u
+	case "outcome_removed":
+		actual, _ := v.Disposition.AsOutcomeRemoved()
+		var obj *jsonRemovedBriefOutcomeTransport
+		if actual != nil {
+			obj = encodeRemovedBriefOutcomeToRemovedBriefOutcomeTransport(actual)
+		}
+		u := dispositionValue
+		u.SetOutcomeRemoved((*jsonRemovedBriefOutcomeTransport)(obj))
+		dispositionValue = u
+	case "withdrawn":
+		actual, _ := v.Disposition.AsWithdrawn()
+		var obj *jsonClosedBriefCorrectionTransport
+		if actual != nil {
+			obj = encodeClosedBriefCorrectionToClosedBriefCorrectionTransport(actual)
+		}
+		u := dispositionValue
+		u.SetWithdrawn((*jsonClosedBriefCorrectionTransport)(obj))
+		dispositionValue = u
+	case "replaced":
+		actual, _ := v.Disposition.AsReplaced()
+		var obj *jsonClosedBriefCorrectionTransport
+		if actual != nil {
+			obj = encodeClosedBriefCorrectionToClosedBriefCorrectionTransport(actual)
+		}
+		u := dispositionValue
+		u.SetReplaced((*jsonClosedBriefCorrectionTransport)(obj))
+		dispositionValue = u
+	}
+	res.Disposition = &dispositionValue
+
+	return res
+}
+
+func encodeBriefCorrectionToBriefCorrectionTransport3(v *BriefCorrection) *jsonBriefCorrectionTransport {
+	res := &jsonBriefCorrectionTransport{
+		CorrectionID: &v.CorrectionID,
+		Original:     &v.Original,
+		Text:         &v.Text,
+	}
+	outcomesRevision := architectBriefInt64Transport(v.OutcomesRevision)
+	res.OutcomesRevision = &outcomesRevision
+	res.Subject = encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport2(v.Subject)
+	var dispositionValue jsonBriefCorrectionDispositionTransport
+	switch string(v.Disposition.Kind()) {
+	case "pending":
+		actual, _ := v.Disposition.AsPending()
+		var obj *jsonPendingBriefCorrectionTransport
+		if actual != nil {
+			obj = encodePendingBriefCorrectionToPendingBriefCorrectionTransport(actual)
+		}
+		u := dispositionValue
+		u.SetPending((*jsonPendingBriefCorrectionTransport)(obj))
+		dispositionValue = u
+	case "clarification_requested":
+		actual, _ := v.Disposition.AsClarificationRequested()
+		var obj *jsonBriefCorrectionClarificationTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionClarificationToBriefCorrectionClarificationTransport(actual)
+		}
+		u := dispositionValue
+		u.SetClarificationRequested((*jsonBriefCorrectionClarificationTransport)(obj))
+		dispositionValue = u
+	case "already_covered":
+		actual, _ := v.Disposition.AsAlreadyCovered()
+		var obj *jsonBriefCorrectionCoverageTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionCoverageToBriefCorrectionCoverageTransport(actual)
+		}
+		u := dispositionValue
+		u.SetAlreadyCovered((*jsonBriefCorrectionCoverageTransport)(obj))
+		dispositionValue = u
+	case "reworded":
+		actual, _ := v.Disposition.AsReworded()
+		var obj *jsonRevisedBriefWordingTransport
+		if actual != nil {
+			obj = encodeRevisedBriefWordingToRevisedBriefWordingTransport(actual)
+		}
+		u := dispositionValue
+		u.SetReworded((*jsonRevisedBriefWordingTransport)(obj))
+		dispositionValue = u
+	case "outcome_removed":
+		actual, _ := v.Disposition.AsOutcomeRemoved()
+		var obj *jsonRemovedBriefOutcomeTransport
+		if actual != nil {
+			obj = encodeRemovedBriefOutcomeToRemovedBriefOutcomeTransport(actual)
+		}
+		u := dispositionValue
+		u.SetOutcomeRemoved((*jsonRemovedBriefOutcomeTransport)(obj))
+		dispositionValue = u
+	case "withdrawn":
+		actual, _ := v.Disposition.AsWithdrawn()
+		var obj *jsonClosedBriefCorrectionTransport
+		if actual != nil {
+			obj = encodeClosedBriefCorrectionToClosedBriefCorrectionTransport(actual)
+		}
+		u := dispositionValue
+		u.SetWithdrawn((*jsonClosedBriefCorrectionTransport)(obj))
+		dispositionValue = u
+	case "replaced":
+		actual, _ := v.Disposition.AsReplaced()
+		var obj *jsonClosedBriefCorrectionTransport
+		if actual != nil {
+			obj = encodeClosedBriefCorrectionToClosedBriefCorrectionTransport(actual)
+		}
+		u := dispositionValue
+		u.SetReplaced((*jsonClosedBriefCorrectionTransport)(obj))
+		dispositionValue = u
+	}
+	res.Disposition = &dispositionValue
+
+	return res
+}
+
 func encodeBriefDeliveryToBriefDeliveryTransport(v *BriefDelivery) *jsonBriefDeliveryTransport {
 	res := &jsonBriefDeliveryTransport{
 		State: &v.State,
@@ -122993,6 +127153,20 @@ func encodeBriefDesignDirectionToBriefDesignDirectionTransport(v *BriefDesignDir
 	return res
 }
 
+func encodeBriefFeedbackToBriefFeedbackTransport(v *BriefFeedback) *jsonBriefFeedbackTransport {
+	res := &jsonBriefFeedbackTransport{}
+	res.Corrections = make([]*jsonBriefCorrectionTransport, len(v.Corrections))
+	for i, val := range v.Corrections {
+		if val == nil {
+			res.Corrections[i] = nil
+			continue
+		}
+		res.Corrections[i] = encodeBriefCorrectionToBriefCorrectionTransport3(val)
+	}
+
+	return res
+}
+
 func encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport(v *BriefNextActionOutcome) *jsonBriefNextActionOutcomeTransport {
 	res := &jsonBriefNextActionOutcomeTransport{
 		Actor: &v.Actor,
@@ -123026,6 +127200,15 @@ func encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport(v *BriefNextA
 		u := actionValue
 		u.SetContinueDesign((*jsonContinueDesignTransport)(obj))
 		actionValue = u
+	case "ready_to_draft":
+		actual, _ := v.Action.AsReadyToDraft()
+		var obj *jsonReadyToDraftTransport
+		if actual != nil {
+			obj = encodeReadyToDraftToReadyToDraftTransport(actual)
+		}
+		u := actionValue
+		u.SetReadyToDraft((*jsonReadyToDraftTransport)(obj))
+		actionValue = u
 	case "initialize_project":
 		actual, _ := v.Action.AsInitializeProject()
 		var obj *jsonInitializeProjectTransport
@@ -123043,6 +127226,42 @@ func encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport(v *BriefNextA
 		}
 		u := actionValue
 		u.SetWorkspace((*jsonBriefWorkspaceActionTransport)(obj))
+		actionValue = u
+	case "record_outcomes":
+		actual, _ := v.Action.AsRecordOutcomes()
+		var obj *jsonBriefChecksInProgressTransport
+		if actual != nil {
+			obj = encodeBriefChecksInProgressToBriefChecksInProgressTransport(actual)
+		}
+		u := actionValue
+		u.SetRecordOutcomes((*jsonBriefChecksInProgressTransport)(obj))
+		actionValue = u
+	case "wait_for_checks":
+		actual, _ := v.Action.AsWaitForChecks()
+		var obj *jsonBriefChecksInProgressTransport
+		if actual != nil {
+			obj = encodeBriefChecksInProgressToBriefChecksInProgressTransport2(actual)
+		}
+		u := actionValue
+		u.SetWaitForChecks((*jsonBriefChecksInProgressTransport)(obj))
+		actionValue = u
+	case "address_correction":
+		actual, _ := v.Action.AsAddressCorrection()
+		var obj *jsonBriefCorrectionTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionToBriefCorrectionTransport(actual)
+		}
+		u := actionValue
+		u.SetAddressCorrection((*jsonBriefCorrectionTransport)(obj))
+		actionValue = u
+	case "clarify_correction":
+		actual, _ := v.Action.AsClarifyCorrection()
+		var obj *jsonBriefCorrectionTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionToBriefCorrectionTransport2(actual)
+		}
+		u := actionValue
+		u.SetClarifyCorrection((*jsonBriefCorrectionTransport)(obj))
 		actionValue = u
 	}
 	res.Action = &actionValue
@@ -123083,6 +127302,15 @@ func encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport2(v *BriefNext
 		u := actionValue
 		u.SetContinueDesign((*jsonContinueDesignTransport)(obj))
 		actionValue = u
+	case "ready_to_draft":
+		actual, _ := v.Action.AsReadyToDraft()
+		var obj *jsonReadyToDraftTransport
+		if actual != nil {
+			obj = encodeReadyToDraftToReadyToDraftTransport(actual)
+		}
+		u := actionValue
+		u.SetReadyToDraft((*jsonReadyToDraftTransport)(obj))
+		actionValue = u
 	case "initialize_project":
 		actual, _ := v.Action.AsInitializeProject()
 		var obj *jsonInitializeProjectTransport
@@ -123101,8 +127329,154 @@ func encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport2(v *BriefNext
 		u := actionValue
 		u.SetWorkspace((*jsonBriefWorkspaceActionTransport)(obj))
 		actionValue = u
+	case "record_outcomes":
+		actual, _ := v.Action.AsRecordOutcomes()
+		var obj *jsonBriefChecksInProgressTransport
+		if actual != nil {
+			obj = encodeBriefChecksInProgressToBriefChecksInProgressTransport(actual)
+		}
+		u := actionValue
+		u.SetRecordOutcomes((*jsonBriefChecksInProgressTransport)(obj))
+		actionValue = u
+	case "wait_for_checks":
+		actual, _ := v.Action.AsWaitForChecks()
+		var obj *jsonBriefChecksInProgressTransport
+		if actual != nil {
+			obj = encodeBriefChecksInProgressToBriefChecksInProgressTransport2(actual)
+		}
+		u := actionValue
+		u.SetWaitForChecks((*jsonBriefChecksInProgressTransport)(obj))
+		actionValue = u
+	case "address_correction":
+		actual, _ := v.Action.AsAddressCorrection()
+		var obj *jsonBriefCorrectionTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionToBriefCorrectionTransport(actual)
+		}
+		u := actionValue
+		u.SetAddressCorrection((*jsonBriefCorrectionTransport)(obj))
+		actionValue = u
+	case "clarify_correction":
+		actual, _ := v.Action.AsClarifyCorrection()
+		var obj *jsonBriefCorrectionTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionToBriefCorrectionTransport2(actual)
+		}
+		u := actionValue
+		u.SetClarifyCorrection((*jsonBriefCorrectionTransport)(obj))
+		actionValue = u
 	}
 	res.Action = &actionValue
+
+	return res
+}
+
+func encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport3(v *BriefNextActionOutcome) *jsonBriefNextActionOutcomeTransport {
+	res := &jsonBriefNextActionOutcomeTransport{
+		Actor: &v.Actor,
+	}
+	var actionValue jsonBriefNextActionTransport
+	switch string(v.Action.Kind()) {
+	case "restart_for_current_commit":
+		actual, _ := v.Action.AsRestartForCurrentCommit()
+		var obj *jsonRestartForCurrentCommitTransport
+		if actual != nil {
+			obj = encodeRestartForCurrentCommitToRestartForCurrentCommitTransport(actual)
+		}
+		u := actionValue
+		u.SetRestartForCurrentCommit((*jsonRestartForCurrentCommitTransport)(obj))
+		actionValue = u
+	case "choose_service":
+		actual, _ := v.Action.AsChooseService()
+		var obj *jsonChooseServiceTransport
+		if actual != nil {
+			obj = encodeChooseServiceToChooseServiceTransport(actual)
+		}
+		u := actionValue
+		u.SetChooseService((*jsonChooseServiceTransport)(obj))
+		actionValue = u
+	case "continue_design":
+		actual, _ := v.Action.AsContinueDesign()
+		var obj *jsonContinueDesignTransport
+		if actual != nil {
+			obj = encodeContinueDesignToContinueDesignTransport(actual)
+		}
+		u := actionValue
+		u.SetContinueDesign((*jsonContinueDesignTransport)(obj))
+		actionValue = u
+	case "ready_to_draft":
+		actual, _ := v.Action.AsReadyToDraft()
+		var obj *jsonReadyToDraftTransport
+		if actual != nil {
+			obj = encodeReadyToDraftToReadyToDraftTransport(actual)
+		}
+		u := actionValue
+		u.SetReadyToDraft((*jsonReadyToDraftTransport)(obj))
+		actionValue = u
+	case "initialize_project":
+		actual, _ := v.Action.AsInitializeProject()
+		var obj *jsonInitializeProjectTransport
+		if actual != nil {
+			obj = encodeInitializeProjectToInitializeProjectTransport(actual)
+		}
+		u := actionValue
+		u.SetInitializeProject((*jsonInitializeProjectTransport)(obj))
+		actionValue = u
+	case "workspace":
+		actual, _ := v.Action.AsWorkspace()
+		var obj *jsonBriefWorkspaceActionTransport
+		if actual != nil {
+			obj = encodeBriefWorkspaceActionToBriefWorkspaceActionTransport(actual)
+		}
+		u := actionValue
+		u.SetWorkspace((*jsonBriefWorkspaceActionTransport)(obj))
+		actionValue = u
+	case "record_outcomes":
+		actual, _ := v.Action.AsRecordOutcomes()
+		var obj *jsonBriefChecksInProgressTransport
+		if actual != nil {
+			obj = encodeBriefChecksInProgressToBriefChecksInProgressTransport(actual)
+		}
+		u := actionValue
+		u.SetRecordOutcomes((*jsonBriefChecksInProgressTransport)(obj))
+		actionValue = u
+	case "wait_for_checks":
+		actual, _ := v.Action.AsWaitForChecks()
+		var obj *jsonBriefChecksInProgressTransport
+		if actual != nil {
+			obj = encodeBriefChecksInProgressToBriefChecksInProgressTransport2(actual)
+		}
+		u := actionValue
+		u.SetWaitForChecks((*jsonBriefChecksInProgressTransport)(obj))
+		actionValue = u
+	case "address_correction":
+		actual, _ := v.Action.AsAddressCorrection()
+		var obj *jsonBriefCorrectionTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionToBriefCorrectionTransport(actual)
+		}
+		u := actionValue
+		u.SetAddressCorrection((*jsonBriefCorrectionTransport)(obj))
+		actionValue = u
+	case "clarify_correction":
+		actual, _ := v.Action.AsClarifyCorrection()
+		var obj *jsonBriefCorrectionTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionToBriefCorrectionTransport2(actual)
+		}
+		u := actionValue
+		u.SetClarifyCorrection((*jsonBriefCorrectionTransport)(obj))
+		actionValue = u
+	}
+	res.Action = &actionValue
+
+	return res
+}
+
+func encodeBriefOutcomeNumberToBriefOutcomeNumberTransport(v *BriefOutcomeNumber) *jsonBriefOutcomeNumberTransport {
+	res := &jsonBriefOutcomeNumberTransport{}
+	number := architectBriefIntTransport(v.Number)
+	res.Number = &number
 
 	return res
 }
@@ -123121,6 +127495,12 @@ func encodeBriefOutcomesToBriefOutcomesTransport2(v *BriefOutcomes) *jsonBriefOu
 	revision := architectBriefInt64Transport(v.Revision)
 	res.Revision = &revision
 	res.Direction = encodeBriefDesignDirectionToBriefDesignDirectionTransport(v.Direction)
+
+	return res
+}
+
+func encodeBriefScopeToBriefScopeTransport(v *BriefScope) *jsonBriefScopeTransport {
+	res := &jsonBriefScopeTransport{}
 
 	return res
 }
@@ -124112,6 +128492,12 @@ func encodeClientPackageNamingToClientPackageNamingTransport(v *ClientPackageNam
 	for i, val := range v.CallingServices {
 		res.CallingServices[i] = val
 	}
+
+	return res
+}
+
+func encodeClosedBriefCorrectionToClosedBriefCorrectionTransport(v *ClosedBriefCorrection) *jsonClosedBriefCorrectionTransport {
+	res := &jsonClosedBriefCorrectionTransport{}
 
 	return res
 }
@@ -125410,6 +129796,15 @@ func encodeEndedManagedWorkerToEndedManagedWorkerTransport(v *EndedManagedWorker
 	return res
 }
 
+func encodeExistingBriefWordingToExistingBriefWordingTransport(v *ExistingBriefWording) *jsonExistingBriefWordingTransport {
+	res := &jsonExistingBriefWordingTransport{
+		Reason: &v.Reason,
+	}
+	res.Subject = encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport3(v.Subject)
+
+	return res
+}
+
 func encodeExistingServiceToExistingServiceTransport(v *ExistingService) *jsonExistingServiceTransport {
 	res := &jsonExistingServiceTransport{
 		PackageDir: &v.PackageDir,
@@ -125997,6 +130392,13 @@ func encodeOutsideServiceDesignPackagesToOutsideServiceDesignPackagesTransport(v
 	return res
 }
 
+func encodePendingBriefCorrectionToPendingBriefCorrectionTransport(v *PendingBriefCorrection) *jsonPendingBriefCorrectionTransport {
+	res := &jsonPendingBriefCorrectionTransport{}
+	res.Subject = encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport(v.Subject)
+
+	return res
+}
+
 func encodePersonQuestionAnswerToPersonQuestionAnswerTransport(v *PersonQuestionAnswer) *jsonPersonQuestionAnswerTransport {
 	res := &jsonPersonQuestionAnswerTransport{
 		QuestionID: &v.QuestionID,
@@ -126569,6 +130971,12 @@ func encodeQuestionEditReviseToQuestionEditReviseTransport(v *QuestionEditBranch
 	return res
 }
 
+func encodeReadyToDraftToReadyToDraftTransport(v *ReadyToDraft) *jsonReadyToDraftTransport {
+	res := &jsonReadyToDraftTransport{}
+
+	return res
+}
+
 func encodeRecordedCommitmentToRecordedCommitmentTransport(v *RecordedCommitment) *jsonRecordedCommitmentTransport {
 	res := &jsonRecordedCommitmentTransport{
 		Option:     &v.Option,
@@ -126826,6 +131234,12 @@ func encodeRefusedImportToRefusedImportTransport(v *RefusedImport) *jsonRefusedI
 	res := &jsonRefusedImportTransport{
 		Imported: &v.Imported,
 	}
+
+	return res
+}
+
+func encodeRemovedBriefOutcomeToRemovedBriefOutcomeTransport(v *RemovedBriefOutcome) *jsonRemovedBriefOutcomeTransport {
+	res := &jsonRemovedBriefOutcomeTransport{}
 
 	return res
 }
@@ -127299,6 +131713,14 @@ func encodeRetainPreservedBehaviorToRetainPreservedBehaviorTransport(v *RetainPr
 
 func encodeRetainQuestionAnswerToRetainQuestionAnswerTransport(v *RetainQuestionAnswer) *jsonRetainQuestionAnswerTransport {
 	res := &jsonRetainQuestionAnswerTransport{}
+
+	return res
+}
+
+func encodeRevisedBriefWordingToRevisedBriefWordingTransport(v *RevisedBriefWording) *jsonRevisedBriefWordingTransport {
+	res := &jsonRevisedBriefWordingTransport{
+		Wording: &v.Wording,
+	}
 
 	return res
 }
@@ -130116,6 +134538,9 @@ func encodeSubmittedBriefToSubmittedBriefTransport(v *SubmittedBrief) *jsonSubmi
 	}
 	if v.Outcomes != nil {
 		res.Outcomes = encodeBriefOutcomesToBriefOutcomesTransport2(v.Outcomes)
+	}
+	if v.Feedback != nil {
+		res.Feedback = encodeBriefFeedbackToBriefFeedbackTransport(v.Feedback)
 	}
 	if v.Delivery != nil {
 		res.Delivery = encodeBriefDeliveryToBriefDeliveryTransport(v.Delivery)
@@ -133519,21 +137944,21 @@ func validateArchitectBriefJSONValue(path string, value any, description string)
 				return err
 			}
 		case "outcomes":
-			if err := validateArchitectBriefJSONValue27(
+			if err := validateArchitectBriefJSONValue43(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The saved design direction, returned to the Architect after they report it.",
 			); err != nil {
 				return err
 			}
 		case "repository_documents":
-			if err := validateArchitectBriefJSONValue33(
+			if err := validateArchitectBriefJSONValue49(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Committed Markdown references for the Architect, using the authorized repository scope when present.",
 			); err != nil {
 				return err
 			}
 		case "repository_scope":
-			if err := validateArchitectBriefJSONValue39(
+			if err := validateArchitectBriefJSONValue54(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The repository commit and any service the owner selected for this request.",
 			); err != nil {
@@ -133786,7 +138211,7 @@ func validateArchitectBriefJSONValue35(path string, value any, description strin
 				return err
 			}
 		case "dependency_floor_block":
-			if err := validateArchitectBriefJSONValue43(
+			if err := validateArchitectBriefJSONValue46(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Selected versions that block design evaluation, when a committed Go module has them.",
 			); err != nil {
@@ -133800,7 +138225,7 @@ func validateArchitectBriefJSONValue35(path string, value any, description strin
 				return err
 			}
 		case "findings":
-			if err := validateArchitectBriefJSONValue46(
+			if err := validateArchitectBriefJSONValue60(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Observed findings that affect the next step, in inspection order.",
 			); err != nil {
@@ -133851,8 +138276,8 @@ func validateArchitectBriefJSONValue35(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue43 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue43(path string, value any, description string) error {
+// validateArchitectBriefJSONValue46 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue46(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -133872,7 +138297,7 @@ func validateArchitectBriefJSONValue43(path string, value any, description strin
 	for _, key := range keys {
 		switch key {
 		case "modules":
-			if err := validateArchitectBriefJSONValue44(
+			if err := validateArchitectBriefJSONValue57(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Incompatible dependencies and their update targets, in the compiler's check order.",
 			); err != nil {
@@ -133887,8 +138312,8 @@ func validateArchitectBriefJSONValue43(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue44 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue44(path string, value any, description string) error {
+// validateArchitectBriefJSONValue57 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue57(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -133904,7 +138329,7 @@ func validateArchitectBriefJSONValue44(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateArchitectBriefJSONValue45(
+		if err := validateArchitectBriefJSONValue59(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -133914,8 +138339,8 @@ func validateArchitectBriefJSONValue44(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue45 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue45(path string, value any, description string) error {
+// validateArchitectBriefJSONValue59 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue59(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -133966,8 +138391,8 @@ func validateArchitectBriefJSONValue45(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue46 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue46(path string, value any, description string) error {
+// validateArchitectBriefJSONValue60 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue60(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -133983,7 +138408,7 @@ func validateArchitectBriefJSONValue46(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateArchitectBriefJSONValue47(
+		if err := validateArchitectBriefJSONValue61(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -133993,8 +138418,8 @@ func validateArchitectBriefJSONValue46(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue47 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue47(path string, value any, description string) error {
+// validateArchitectBriefJSONValue61 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue61(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -134655,14 +139080,14 @@ func validateArchitectBriefJSONValue19(path string, value any, description strin
 		case "action":
 			if err := validateArchitectBriefJSONValue20(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The single setup step that applies to this brief, derived by the server from the workspace adoption and the brief's saved scope. Exactly one variant is active.",
+				typed[key], "The one available step, derived from the brief's saved inputs, scope and current repository checks.",
 			); err != nil {
 				return err
 			}
 		case "actor":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Who must act next: the person, or the Architect.",
+				typed[key], "The person, the Architect, or Highbay when the server is still finishing a check.",
 			); err != nil {
 				return err
 			}
@@ -134709,10 +139134,20 @@ func validateArchitectBriefJSONValue20(path string, value any, description strin
 		return validateArchitectBriefJSONValue22(generatedJSONChildPath(path, "value", false), branch, "")
 	case "continue_design":
 		return validateArchitectBriefJSONValue23(generatedJSONChildPath(path, "value", false), branch, "")
-	case "initialize_project":
+	case "ready_to_draft":
 		return validateArchitectBriefJSONValue25(generatedJSONChildPath(path, "value", false), branch, "")
-	case "workspace":
+	case "initialize_project":
 		return validateArchitectBriefJSONValue26(generatedJSONChildPath(path, "value", false), branch, "")
+	case "workspace":
+		return validateArchitectBriefJSONValue27(generatedJSONChildPath(path, "value", false), branch, "")
+	case "record_outcomes":
+		return validateArchitectBriefJSONValue28(generatedJSONChildPath(path, "value", false), branch, "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.")
+	case "wait_for_checks":
+		return validateArchitectBriefJSONValue28(generatedJSONChildPath(path, "value", false), branch, "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.")
+	case "address_correction":
+		return validateArchitectBriefJSONValue29(generatedJSONChildPath(path, "value", false), branch, "Address the saved correction before continuing with the proposal.")
+	case "clarify_correction":
+		return validateArchitectBriefJSONValue29(generatedJSONChildPath(path, "value", false), branch, "The person needs to clarify or withdraw the saved correction before the first proposal.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -134881,17 +139316,8 @@ func validateArchitectBriefJSONValue26(path string, value any, description strin
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "action":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The workspace next step from the brief's adoption.",
-			); err != nil {
-				return err
-			}
 		default:
-			return unknownJSONFieldError(path, key, []string{
-				"action",
-			})
+			return unknownJSONFieldError(path, key, []string{})
 		}
 	}
 	return nil
@@ -134917,24 +139343,16 @@ func validateArchitectBriefJSONValue27(path string, value any, description strin
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "direction":
-			if err := validateArchitectBriefJSONValue28(
+		case "action":
+			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The system's scope and the outcomes the Architect plans to cover.",
-			); err != nil {
-				return err
-			}
-		case "revision":
-			if err := validateArchitectBriefJSONValue32(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Version to use when replacing this direction.",
+				typed[key], "The workspace next step from the brief's adoption.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"direction",
-				"revision",
+				"action",
 			})
 		}
 	}
@@ -134961,15 +139379,574 @@ func validateArchitectBriefJSONValue28(path string, value any, description strin
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact commit Highbay is checking for this brief.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue29(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "correction_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier Highbay assigned when the person submitted the correction.",
+			); err != nil {
+				return err
+			}
+		case "disposition":
+			if err := validateArchitectBriefJSONValue30(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What has happened to this correction and who needs to act next.",
+			); err != nil {
+				return err
+			}
+		case "original":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact wording of the subject when the person submitted the correction.",
+			); err != nil {
+				return err
+			}
+		case "outcomes_revision":
+			if err := validateArchitectBriefJSONValue42(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Revision that saved the correction or its latest disposition.",
+			); err != nil {
+				return err
+			}
+		case "subject":
+			if err := validateArchitectBriefJSONValue32(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The subject selected in the direction the person reviewed.",
+			); err != nil {
+				return err
+			}
+		case "text":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's requested change.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"correction_id",
+				"disposition",
+				"original",
+				"outcomes_revision",
+				"subject",
+				"text",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue30 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue30(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "pending":
+		return validateArchitectBriefJSONValue31(generatedJSONChildPath(path, "value", false), branch, "")
+	case "clarification_requested":
+		return validateArchitectBriefJSONValue37(generatedJSONChildPath(path, "value", false), branch, "")
+	case "already_covered":
+		return validateArchitectBriefJSONValue38(generatedJSONChildPath(path, "value", false), branch, "")
+	case "reworded":
+		return validateArchitectBriefJSONValue39(generatedJSONChildPath(path, "value", false), branch, "")
+	case "outcome_removed":
+		return validateArchitectBriefJSONValue40(generatedJSONChildPath(path, "value", false), branch, "")
+	case "withdrawn":
+		return validateArchitectBriefJSONValue41(generatedJSONChildPath(path, "value", false), branch, "")
+	case "replaced":
+		return validateArchitectBriefJSONValue41(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateArchitectBriefJSONValue31 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue31(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "subject":
+			if err := validateArchitectBriefJSONValue32(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The subject in the current direction, even if another correction moved it.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"subject",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue32 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue32(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "target":
+			if err := validateArchitectBriefJSONValue33(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The scope sentence or the exact outcome the person selected.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"target",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue33 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue33(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "scope":
+		return validateArchitectBriefJSONValue34(generatedJSONChildPath(path, "value", false), branch, "")
+	case "outcome":
+		return validateArchitectBriefJSONValue36(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateArchitectBriefJSONValue34 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue34(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue36 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue36(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "number":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "One-based number shown next to that outcome.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"number",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue37 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue37(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The contradiction or missing detail the person needs to resolve.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue38 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue38(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How the reported direction covers the person's correction.",
+			); err != nil {
+				return err
+			}
+		case "wording":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact saved scope or outcome that covers the request.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+				"wording",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue39 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue39(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "wording":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The new wording in the saved direction.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"wording",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue40 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue40(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue41 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue41(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue42 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue42(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "integer", "null", description)
+	}
+	_, ok := value.(json.Number)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "integer", decodedJSONType(value), description)
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue43 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue43(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "direction":
+			if err := validateArchitectBriefJSONValue44(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The system's scope and the outcomes the Architect plans to cover.",
+			); err != nil {
+				return err
+			}
+		case "revision":
+			if err := validateArchitectBriefJSONValue42(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Version to use when replacing this direction.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"direction",
+				"revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue44 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue44(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
 		case "outcomes":
-			if err := validateArchitectBriefJSONValue29(
+			if err := validateArchitectBriefJSONValue45(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "What the proposed design should let people or other systems do.",
 			); err != nil {
 				return err
 			}
 		case "source_reads":
-			if err := validateArchitectBriefJSONValue30(
+			if err := validateArchitectBriefJSONValue47(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Private evidence of the sources consulted so far. Leave it out until there is a source read to report.",
 			); err != nil {
@@ -134993,8 +139970,8 @@ func validateArchitectBriefJSONValue28(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue29(path string, value any, description string) error {
+// validateArchitectBriefJSONValue45 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue45(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -135017,8 +139994,8 @@ func validateArchitectBriefJSONValue29(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue30 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue30(path string, value any, description string) error {
+// validateArchitectBriefJSONValue47 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue47(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -135034,7 +140011,7 @@ func validateArchitectBriefJSONValue30(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateArchitectBriefJSONValue31(
+		if err := validateArchitectBriefJSONValue48(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -135044,8 +140021,8 @@ func validateArchitectBriefJSONValue30(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue31 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue31(path string, value any, description string) error {
+// validateArchitectBriefJSONValue48 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue48(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -135104,24 +140081,8 @@ func validateArchitectBriefJSONValue31(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue32 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue32(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "integer", "null", description)
-	}
-	_, ok := value.(json.Number)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "integer", decodedJSONType(value), description)
-	}
-	return nil
-}
-
-// validateArchitectBriefJSONValue33 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue33(path string, value any, description string) error {
+// validateArchitectBriefJSONValue49 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue49(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -135141,14 +140102,14 @@ func validateArchitectBriefJSONValue33(path string, value any, description strin
 	for _, key := range keys {
 		switch key {
 		case "catalog":
-			if err := validateArchitectBriefJSONValue34(
+			if err := validateArchitectBriefJSONValue50(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The first paths, up to 40 paths and 4 KiB in the serialized path array.",
 			); err != nil {
 				return err
 			}
 		case "folders":
-			if err := validateArchitectBriefJSONValue37(
+			if err := validateArchitectBriefJSONValue52(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Folders containing additional paths, up to 20 folders and 2 KiB in the serialized array.",
 			); err != nil {
@@ -135180,8 +140141,8 @@ func validateArchitectBriefJSONValue33(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue34 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue34(path string, value any, description string) error {
+// validateArchitectBriefJSONValue50 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue50(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -135208,7 +140169,7 @@ func validateArchitectBriefJSONValue34(path string, value any, description strin
 				return err
 			}
 		case "paths":
-			if err := validateArchitectBriefJSONValue36(
+			if err := validateArchitectBriefJSONValue51(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
 			); err != nil {
@@ -135232,8 +140193,8 @@ func validateArchitectBriefJSONValue34(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue36 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue36(path string, value any, description string) error {
+// validateArchitectBriefJSONValue51 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue51(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -135256,8 +140217,8 @@ func validateArchitectBriefJSONValue36(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue37 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue37(path string, value any, description string) error {
+// validateArchitectBriefJSONValue52 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue52(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -135273,7 +140234,7 @@ func validateArchitectBriefJSONValue37(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateArchitectBriefJSONValue38(
+		if err := validateArchitectBriefJSONValue53(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -135283,8 +140244,8 @@ func validateArchitectBriefJSONValue37(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue38 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue38(path string, value any, description string) error {
+// validateArchitectBriefJSONValue53 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue53(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -135327,8 +140288,8 @@ func validateArchitectBriefJSONValue38(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue39 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue39(path string, value any, description string) error {
+// validateArchitectBriefJSONValue54 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue54(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -135355,7 +140316,7 @@ func validateArchitectBriefJSONValue39(path string, value any, description strin
 				return err
 			}
 		case "service":
-			if err := validateArchitectBriefJSONValue40(
+			if err := validateArchitectBriefJSONValue55(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Adopt an existing process or add a new service.",
 			); err != nil {
@@ -135379,8 +140340,8 @@ func validateArchitectBriefJSONValue39(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue40 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue40(path string, value any, description string) error {
+// validateArchitectBriefJSONValue55 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue55(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -135407,16 +140368,16 @@ func validateArchitectBriefJSONValue40(path string, value any, description strin
 	}
 	switch discriminator {
 	case "existing":
-		return validateArchitectBriefJSONValue41(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue56(generatedJSONChildPath(path, "value", false), branch, "")
 	case "new_service":
-		return validateArchitectBriefJSONValue42(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue58(generatedJSONChildPath(path, "value", false), branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateArchitectBriefJSONValue41 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue41(path string, value any, description string) error {
+// validateArchitectBriefJSONValue56 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue56(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -135451,8 +140412,8 @@ func validateArchitectBriefJSONValue41(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue42 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue42(path string, value any, description string) error {
+// validateArchitectBriefJSONValue58 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue58(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -136666,7 +141627,7 @@ func validateAskPersonResultJSONValue4(path string, value any, description strin
 				return err
 			}
 		case "sent_at_ms":
-			if err := validateArchitectBriefJSONValue32(
+			if err := validateArchitectBriefJSONValue42(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Unix timestamp in milliseconds recorded by Chorus when the message was posted.",
 			); err != nil {
@@ -137214,7 +142175,7 @@ func validateBriefAttachmentInfoJSONValue(path string, value any, description st
 				return err
 			}
 		case "size_bytes":
-			if err := validateArchitectBriefJSONValue32(
+			if err := validateArchitectBriefJSONValue42(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Number of bytes saved for the file.",
 			); err != nil {
@@ -137225,6 +142186,122 @@ func validateBriefAttachmentInfoJSONValue(path string, value any, description st
 				"media_type",
 				"name",
 				"size_bytes",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBriefCorrectionExplanationJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBriefCorrectionExplanationJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateBriefCorrectionExplanationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The existing wording already covers the request, or the person needs to clarify it.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBriefCorrectionExplanationJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBriefCorrectionExplanationJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "already_covered":
+		return validateBriefCorrectionExplanationJSONValue3(generatedJSONChildPath(path, "value", false), branch, "")
+	case "needs_clarification":
+		return validateArchitectBriefJSONValue37(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateBriefCorrectionExplanationJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBriefCorrectionExplanationJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How the saved wording covers the person's request.",
+			); err != nil {
+				return err
+			}
+		case "subject":
+			if err := validateArchitectBriefJSONValue32(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The current scope or outcome whose wording covers the correction.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+				"subject",
 			})
 		}
 	}
@@ -137266,7 +142343,7 @@ func validateBriefDeliveryJSONValue(path string, value any, description string) 
 				return err
 			}
 		case "service":
-			if err := validateArchitectBriefJSONValue40(
+			if err := validateArchitectBriefJSONValue55(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Adopt an existing process or add a new service.",
 			); err != nil {
@@ -137294,6 +142371,69 @@ func validateBriefDeliveryJSONValue(path string, value any, description string) 
 				"state",
 				"strategy",
 			})
+		}
+	}
+	return nil
+}
+
+// validateBriefFeedbackJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBriefFeedbackJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "corrections":
+			if err := validateBriefFeedbackJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Accepted corrections in the order the person submitted them. Empty until the first correction is saved.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"corrections",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBriefFeedbackJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBriefFeedbackJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateArchitectBriefJSONValue29(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -137433,8 +142573,15 @@ func validateBriefSubmissionRecordJSONValue3(path string, value any, description
 			); err != nil {
 				return err
 			}
+		case "feedback":
+			if err := validateBriefFeedbackJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved corrections and their results when the browser requests correction_details.",
+			); err != nil {
+				return err
+			}
 		case "outcomes":
-			if err := validateArchitectBriefJSONValue27(
+			if err := validateArchitectBriefJSONValue43(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The Architect's saved direction, once it has reported what the proposed design should deliver.",
 			); err != nil {
@@ -137455,6 +142602,7 @@ func validateBriefSubmissionRecordJSONValue3(path string, value any, description
 				"brief",
 				"change_id",
 				"delivery",
+				"feedback",
 				"outcomes",
 				"submitted_at",
 			})
@@ -149188,14 +154336,14 @@ func validateCheckOutputPageJSONValue(path string, value any, description string
 	for _, key := range keys {
 		switch key {
 		case "captured_bytes":
-			if err := validateArchitectBriefJSONValue32(
+			if err := validateArchitectBriefJSONValue42(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Total bytes captured for the operation.",
 			); err != nil {
 				return err
 			}
 		case "dropped_bytes":
-			if err := validateArchitectBriefJSONValue32(
+			if err := validateArchitectBriefJSONValue42(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Bytes the operation produced beyond its capture limit and did not keep; nonzero means the output has a stated gap.",
 			); err != nil {
@@ -152565,7 +157713,7 @@ func validateEmbeddedDesignChangeJSONValue(path string, value any, description s
 				return err
 			}
 		case "size_bytes":
-			if err := validateArchitectBriefJSONValue32(
+			if err := validateArchitectBriefJSONValue42(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Size of the current file, or of the baseline file if it was removed.",
 			); err != nil {
@@ -156260,6 +161408,13 @@ func validateProposeChangePayloadJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "outcomes_revision":
+			if err := validateArchitectBriefJSONValue42(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Revision of the brief direction the author used for the analysis. Required when the brief has accepted a correction. Zero names a brief with no outcomes report.",
+			); err != nil {
+				return err
+			}
 		case "story_refresh_op_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -156271,6 +161426,7 @@ func validateProposeChangePayloadJSONValue(path string, value any, description s
 			return unknownJSONFieldError(path, key, []string{
 				"analysis",
 				"change_id",
+				"outcomes_revision",
 				"story_refresh_op_id",
 			})
 		}
@@ -156316,6 +161472,58 @@ func validateReadCheckOutputPayloadJSONValue(path string, value any, description
 			return unknownJSONFieldError(path, key, []string{
 				"cursor",
 				"op_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRecordBriefOutcomesResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRecordBriefOutcomesResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "direction":
+			if err := validateArchitectBriefJSONValue44(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The system's scope and the outcomes the Architect plans to cover.",
+			); err != nil {
+				return err
+			}
+		case "next_action":
+			if err := validateArchitectBriefJSONValue19(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Who acts next after this report and the one available step.",
+			); err != nil {
+				return err
+			}
+		case "revision":
+			if err := validateArchitectBriefJSONValue42(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Version to use when replacing this direction.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"direction",
+				"next_action",
+				"revision",
 			})
 		}
 	}
@@ -164645,7 +169853,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "dependency_floor_block":
-			if err := validateArchitectBriefJSONValue43(
+			if err := validateArchitectBriefJSONValue46(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Selected module versions that prevent Current design from being evaluated at head_commit.",
 			); err != nil {
@@ -164757,7 +169965,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "repository_documents":
-			if err := validateArchitectBriefJSONValue34(
+			if err := validateArchitectBriefJSONValue50(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Read-only repository Markdown paths at head_commit for the user in Current design.",
 			); err != nil {
@@ -166068,7 +171276,7 @@ func validateTeamConversationJSONValue3(path string, value any, description stri
 				return err
 			}
 		case "sent_at_ms":
-			if err := validateArchitectBriefJSONValue32(
+			if err := validateArchitectBriefJSONValue42(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Unix timestamp in milliseconds when Chorus recorded the message.",
 			); err != nil {
@@ -167504,7 +172712,7 @@ func validateTestRepairJSONValue3(path string, value any, description string) er
 	case "failed_baseline":
 		return validateArchitectBriefJSONValue13(generatedJSONChildPath(path, "value", false), branch, "Failed baseline whose original tests the repair must check.")
 	case "dependency_floor":
-		return validateArchitectBriefJSONValue43(generatedJSONChildPath(path, "value", false), branch, "Resolved dependencies that the repair must raise before Highbay can evaluate the design.")
+		return validateArchitectBriefJSONValue46(generatedJSONChildPath(path, "value", false), branch, "Resolved dependencies that the repair must raise before Highbay can evaluate the design.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -168666,7 +173874,7 @@ func validateTraceListJSONValue3(path string, value any, description string) err
 				return err
 			}
 		case "duration_ms":
-			if err := validateArchitectBriefJSONValue32(
+			if err := validateArchitectBriefJSONValue42(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Elapsed milliseconds.",
 			); err != nil {
@@ -172890,6 +178098,12 @@ func checkArchitectBriefBriefNextActionOutcomeValue(in *BriefNextActionOutcome, 
 				return generatedJSONChildPath(generatedJSONChildPath("", "action", false), "value", false) + suffix, err
 			}
 		}
+		if branch1, ok := in.Action.AsReadyToDraft(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefReadyToDraftValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "action", false), "value", false) + suffix, err
+			}
+		}
 		if branch1, ok := in.Action.AsInitializeProject(); ok {
 			_ = branch1
 			if suffix, err := checkArchitectBriefInitializeProjectValue(branch1, active); err != nil {
@@ -172899,6 +178113,30 @@ func checkArchitectBriefBriefNextActionOutcomeValue(in *BriefNextActionOutcome, 
 		if branch1, ok := in.Action.AsWorkspace(); ok {
 			_ = branch1
 			if suffix, err := checkArchitectBriefBriefWorkspaceActionValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "action", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Action.AsRecordOutcomes(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefBriefChecksInProgressValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "action", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Action.AsWaitForChecks(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefBriefChecksInProgressValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "action", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Action.AsAddressCorrection(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefBriefCorrectionValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "action", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Action.AsClarifyCorrection(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefBriefCorrectionValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "action", false), "value", false) + suffix, err
 			}
 		}
@@ -172963,6 +178201,21 @@ func checkArchitectBriefContinueDesignValue(in *ContinueDesign, active map[any]b
 	return "", nil
 }
 
+// checkArchitectBriefReadyToDraftValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefReadyToDraftValue(in *ReadyToDraft, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
 // checkArchitectBriefInitializeProjectValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
 func checkArchitectBriefInitializeProjectValue(in *InitializeProject, active map[any]bool) (string, error) {
 	if in == nil {
@@ -172992,6 +178245,255 @@ func checkArchitectBriefBriefWorkspaceActionValue(in *BriefWorkspaceAction, acti
 		if suffix, err := checkArchitectBriefWorkspaceNextActionValue(in.Action, active); err != nil {
 			return generatedJSONChildPath("", "action", false) + suffix, err
 		}
+	}
+	return "", nil
+}
+
+// checkArchitectBriefBriefChecksInProgressValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefBriefChecksInProgressValue(in *BriefChecksInProgress, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
+			return generatedJSONChildPath("", "commit", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkArchitectBriefBriefCorrectionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefBriefCorrectionValue(in *BriefCorrection, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.CorrectionID)) {
+			return generatedJSONChildPath("", "correction_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkArchitectBriefBriefCorrectionSubjectValue(in.Subject, active); err != nil {
+			return generatedJSONChildPath("", "subject", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.Original)) {
+			return generatedJSONChildPath("", "original", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Text)) {
+			return generatedJSONChildPath("", "text", false), fmt.Errorf("invalid UTF-8")
+		}
+		if branch1, ok := in.Disposition.AsPending(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefPendingBriefCorrectionValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "disposition", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Disposition.AsClarificationRequested(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefBriefCorrectionClarificationValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "disposition", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Disposition.AsAlreadyCovered(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefBriefCorrectionCoverageValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "disposition", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Disposition.AsReworded(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefRevisedBriefWordingValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "disposition", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Disposition.AsOutcomeRemoved(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefRemovedBriefOutcomeValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "disposition", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Disposition.AsWithdrawn(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefClosedBriefCorrectionValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "disposition", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Disposition.AsReplaced(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefClosedBriefCorrectionValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "disposition", false), "value", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkArchitectBriefBriefCorrectionSubjectValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefBriefCorrectionSubjectValue(in *BriefCorrectionSubject, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.Target.AsScope(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefBriefScopeValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "target", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Target.AsOutcome(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefBriefOutcomeNumberValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "target", false), "value", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkArchitectBriefBriefScopeValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefBriefScopeValue(in *BriefScope, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkArchitectBriefBriefOutcomeNumberValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefBriefOutcomeNumberValue(in *BriefOutcomeNumber, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkArchitectBriefPendingBriefCorrectionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefPendingBriefCorrectionValue(in *PendingBriefCorrection, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectBriefBriefCorrectionSubjectValue(in.Subject, active); err != nil {
+			return generatedJSONChildPath("", "subject", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkArchitectBriefBriefCorrectionClarificationValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefBriefCorrectionClarificationValue(in *BriefCorrectionClarification, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Reason)) {
+			return generatedJSONChildPath("", "reason", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkArchitectBriefBriefCorrectionCoverageValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefBriefCorrectionCoverageValue(in *BriefCorrectionCoverage, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Reason)) {
+			return generatedJSONChildPath("", "reason", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Wording)) {
+			return generatedJSONChildPath("", "wording", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkArchitectBriefRevisedBriefWordingValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefRevisedBriefWordingValue(in *RevisedBriefWording, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Wording)) {
+			return generatedJSONChildPath("", "wording", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkArchitectBriefRemovedBriefOutcomeValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefRemovedBriefOutcomeValue(in *RemovedBriefOutcome, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkArchitectBriefClosedBriefCorrectionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefClosedBriefCorrectionValue(in *ClosedBriefCorrection, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
 	}
 	return "", nil
 }
@@ -174145,6 +179647,126 @@ func checkBriefAttachmentInfoBriefAttachmentInfoValue(in *BriefAttachmentInfo, a
 	return "", nil
 }
 
+// checkBriefChecksInProgressValue checks text and cycles before conversion.
+func checkBriefChecksInProgressValue(in *BriefChecksInProgress) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefBriefChecksInProgressValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkBriefCorrectionValue checks text and cycles before conversion.
+func checkBriefCorrectionValue(in *BriefCorrection) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefBriefCorrectionValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkBriefCorrectionClarificationValue checks text and cycles before conversion.
+func checkBriefCorrectionClarificationValue(in *BriefCorrectionClarification) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefBriefCorrectionClarificationValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkBriefCorrectionCoverageValue checks text and cycles before conversion.
+func checkBriefCorrectionCoverageValue(in *BriefCorrectionCoverage) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefBriefCorrectionCoverageValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkBriefCorrectionExplanationValue checks text and cycles before conversion.
+func checkBriefCorrectionExplanationValue(in *BriefCorrectionExplanation) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkBriefCorrectionExplanationBriefCorrectionExplanationValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkBriefCorrectionExplanationBriefCorrectionExplanationValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBriefCorrectionExplanationBriefCorrectionExplanationValue(in *BriefCorrectionExplanation, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.Reason.AsAlreadyCovered(); ok {
+			_ = branch1
+			if suffix, err := checkBriefCorrectionExplanationExistingBriefWordingValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "reason", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Reason.AsNeedsClarification(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefBriefCorrectionClarificationValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "reason", false), "value", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkBriefCorrectionExplanationExistingBriefWordingValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBriefCorrectionExplanationExistingBriefWordingValue(in *ExistingBriefWording, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectBriefBriefCorrectionSubjectValue(in.Subject, active); err != nil {
+			return generatedJSONChildPath("", "subject", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.Reason)) {
+			return generatedJSONChildPath("", "reason", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkBriefCorrectionSubjectValue checks text and cycles before conversion.
+func checkBriefCorrectionSubjectValue(in *BriefCorrectionSubject) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefBriefCorrectionSubjectValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkBriefDeliveryValue checks text and cycles before conversion.
 func checkBriefDeliveryValue(in *BriefDelivery) error {
 	if in == nil {
@@ -174207,6 +179829,40 @@ func checkBriefDesignDirectionValue(in *BriefDesignDirection) error {
 	return nil
 }
 
+// checkBriefFeedbackValue checks text and cycles before conversion.
+func checkBriefFeedbackValue(in *BriefFeedback) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkBriefFeedbackBriefFeedbackValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkBriefFeedbackBriefFeedbackValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBriefFeedbackBriefFeedbackValue(in *BriefFeedback, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		for index1, item1 := range in.Corrections {
+			_ = index1
+			_ = item1
+			if suffix, err := checkArchitectBriefBriefCorrectionValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "corrections", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
 // checkBriefNextActionOutcomeValue checks text and cycles before conversion.
 func checkBriefNextActionOutcomeValue(in *BriefNextActionOutcome) error {
 	if in == nil {
@@ -174219,6 +179875,18 @@ func checkBriefNextActionOutcomeValue(in *BriefNextActionOutcome) error {
 	return nil
 }
 
+// checkBriefOutcomeNumberValue checks text and cycles before conversion.
+func checkBriefOutcomeNumberValue(in *BriefOutcomeNumber) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefBriefOutcomeNumberValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkBriefOutcomesValue checks text and cycles before conversion.
 func checkBriefOutcomesValue(in *BriefOutcomes) error {
 	if in == nil {
@@ -174226,6 +179894,18 @@ func checkBriefOutcomesValue(in *BriefOutcomes) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkArchitectBriefBriefOutcomesValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkBriefScopeValue checks text and cycles before conversion.
+func checkBriefScopeValue(in *BriefScope) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefBriefScopeValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -174316,6 +179996,9 @@ func checkBriefSubmissionRecordSubmittedBriefValue(in *SubmittedBrief, active ma
 		}
 		if suffix, err := checkArchitectBriefBriefOutcomesValue(in.Outcomes, active); err != nil {
 			return generatedJSONChildPath("", "outcomes", false) + suffix, err
+		}
+		if suffix, err := checkBriefFeedbackBriefFeedbackValue(in.Feedback, active); err != nil {
+			return generatedJSONChildPath("", "feedback", false) + suffix, err
 		}
 		if suffix, err := checkBriefDeliveryBriefDeliveryValue(in.Delivery, active); err != nil {
 			return generatedJSONChildPath("", "delivery", false) + suffix, err
@@ -180106,6 +185789,18 @@ func checkClientPackageNamingClientPackageNamingValue(in *ClientPackageNaming, a
 	return "", nil
 }
 
+// checkClosedBriefCorrectionValue checks text and cycles before conversion.
+func checkClosedBriefCorrectionValue(in *ClosedBriefCorrection) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefClosedBriefCorrectionValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkConfigureModelPayloadValue checks text and cycles before conversion.
 func checkConfigureModelPayloadValue(in *ConfigureModelPayload) error {
 	if in == nil {
@@ -182176,6 +187871,18 @@ func checkEndedManagedWorkerValue(in *EndedManagedWorker) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkBuildTargetProgressEndedManagedWorkerValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkExistingBriefWordingValue checks text and cycles before conversion.
+func checkExistingBriefWordingValue(in *ExistingBriefWording) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkBriefCorrectionExplanationExistingBriefWordingValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -184270,6 +189977,18 @@ func checkOutsideServiceDesignPackagesValue(in *OutsideServiceDesignPackages) er
 	return nil
 }
 
+// checkPendingBriefCorrectionValue checks text and cycles before conversion.
+func checkPendingBriefCorrectionValue(in *PendingBriefCorrection) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefPendingBriefCorrectionValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkPersonQuestionAnswerValue checks text and cycles before conversion.
 func checkPersonQuestionAnswerValue(in *PersonQuestionAnswer) error {
 	if in == nil {
@@ -184707,6 +190426,51 @@ func checkReadCheckOutputPayloadReadCheckOutputPayloadValue(in *ReadCheckOutputP
 	return "", nil
 }
 
+// checkReadyToDraftValue checks text and cycles before conversion.
+func checkReadyToDraftValue(in *ReadyToDraft) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefReadyToDraftValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkRecordBriefOutcomesResultValue checks text and cycles before conversion.
+func checkRecordBriefOutcomesResultValue(in *RecordBriefOutcomesResult) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkRecordBriefOutcomesResultRecordBriefOutcomesResultValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkRecordBriefOutcomesResultRecordBriefOutcomesResultValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkRecordBriefOutcomesResultRecordBriefOutcomesResultValue(in *RecordBriefOutcomesResult, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectBriefBriefNextActionOutcomeValue(in.NextAction, active); err != nil {
+			return generatedJSONChildPath("", "next_action", false) + suffix, err
+		}
+		if suffix, err := checkArchitectBriefBriefDesignDirectionValue(in.Direction, active); err != nil {
+			return generatedJSONChildPath("", "direction", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
 // checkRecordDissentResponsePayloadValue checks text and cycles before conversion.
 func checkRecordDissentResponsePayloadValue(in *RecordDissentResponsePayload) error {
 	if in == nil {
@@ -185044,6 +190808,18 @@ func checkRefusedImportRefusedImportValue(in *RefusedImport, active map[any]bool
 		}
 	}
 	return "", nil
+}
+
+// checkRemovedBriefOutcomeValue checks text and cycles before conversion.
+func checkRemovedBriefOutcomeValue(in *RemovedBriefOutcome) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefRemovedBriefOutcomeValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
 }
 
 // checkRepairApprovalAvailableValue checks text and cycles before conversion.
@@ -185952,6 +191728,18 @@ func checkReviseChangePayloadReviseChangePayloadValue(in *ReviseChangePayload, a
 		}
 	}
 	return "", nil
+}
+
+// checkRevisedBriefWordingValue checks text and cycles before conversion.
+func checkRevisedBriefWordingValue(in *RevisedBriefWording) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefRevisedBriefWordingValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
 }
 
 // checkRevisionDecisionValue checks text and cycles before conversion.

@@ -6271,12 +6271,12 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("actor")},
 		JSONType:    "string",
-		Description: "Who must act next: the person, or the Architect.",
+		Description: "The person, the Architect, or Highbay when the server is still finishing a check.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action")},
 		JSONType:    "object",
-		Description: "The single setup step that applies to this brief, derived by the server from the workspace adoption and the brief's saved scope. Exactly one variant is active.",
+		Description: "The one available step, derived from the brief's saved inputs, scope and current repository checks.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -6285,8 +6285,13 @@ var beginChangeResultFields = []tools.FieldMetadata{
 			"restart_for_current_commit",
 			"choose_service",
 			"continue_design",
+			"ready_to_draft",
 			"initialize_project",
 			"workspace",
+			"record_outcomes",
+			"wait_for_checks",
+			"address_correction",
+			"clarify_correction",
 		},
 	},
 	{
@@ -6369,6 +6374,17 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
+		Description: "The project is already ready for design work. The Architect can draft the first proposal for this brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "ready_to_draft",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
 		Description: "The bound folder is a clean new workspace. The Architect initializes the project in place; the owner has no setup step to finish first.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
@@ -6396,6 +6412,922 @@ var beginChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "workspace",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The exact commit Highbay is checking for this brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The exact commit Highbay is checking for this brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address the saved correction before continuing with the proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("correction_id")},
+		JSONType:    "string",
+		Description: "Identifier Highbay assigned when the person submitted the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The subject selected in the direction the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("original")},
+		JSONType:    "string",
+		Description: "Exact wording of the subject when the person submitted the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The person's requested change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("outcomes_revision")},
+		JSONType:    "integer",
+		Description: "Revision that saved the correction or its latest disposition.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition")},
+		JSONType:    "object",
+		Description: "What has happened to this correction and who needs to act next.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+		DiscriminatorValues: []string{
+			"pending",
+			"clarification_requested",
+			"already_covered",
+			"reworded",
+			"outcome_removed",
+			"withdrawn",
+			"replaced",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect can address the correction on the current saved direction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The subject in the current direction, even if another correction moved it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The reason the person needs to clarify the saved correction before it can proceed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "clarification_requested",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "The contradiction or missing detail the person needs to resolve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "clarification_requested",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect's explanation and the current brief wording that already covers the request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "How the reported direction covers the person's correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("wording")},
+		JSONType:    "string",
+		Description: "The exact saved scope or outcome that covers the request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect replaced the selected scope or outcome with this wording.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "reworded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("wording")},
+		JSONType:    "string",
+		Description: "The new wording in the saved direction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "reworded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect removed the outcome the person asked to change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "outcome_removed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person chose to stop waiting for this correction or supplied different words for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "withdrawn",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person chose to stop waiting for this correction or supplied different words for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "replaced",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person needs to clarify or withdraw the saved correction before the first proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("correction_id")},
+		JSONType:    "string",
+		Description: "Identifier Highbay assigned when the person submitted the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The subject selected in the direction the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("original")},
+		JSONType:    "string",
+		Description: "Exact wording of the subject when the person submitted the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The person's requested change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("outcomes_revision")},
+		JSONType:    "integer",
+		Description: "Revision that saved the correction or its latest disposition.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition")},
+		JSONType:    "object",
+		Description: "What has happened to this correction and who needs to act next.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+		DiscriminatorValues: []string{
+			"pending",
+			"clarification_requested",
+			"already_covered",
+			"reworded",
+			"outcome_removed",
+			"withdrawn",
+			"replaced",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect can address the correction on the current saved direction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The subject in the current direction, even if another correction moved it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The reason the person needs to clarify the saved correction before it can proceed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "clarification_requested",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "The contradiction or missing detail the person needs to resolve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "clarification_requested",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect's explanation and the current brief wording that already covers the request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "How the reported direction covers the person's correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("wording")},
+		JSONType:    "string",
+		Description: "The exact saved scope or outcome that covers the request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect replaced the selected scope or outcome with this wording.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "reworded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("wording")},
+		JSONType:    "string",
+		Description: "The new wording in the saved direction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "reworded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect removed the outcome the person asked to change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "outcome_removed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person chose to stop waiting for this correction or supplied different words for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "withdrawn",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person chose to stop waiting for this correction or supplied different words for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "replaced",
 			},
 		},
 	},
@@ -6836,12 +7768,12 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("actor")},
 		JSONType:    "string",
-		Description: "Who must act next: the person, or the Architect.",
+		Description: "The person, the Architect, or Highbay when the server is still finishing a check.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action")},
 		JSONType:    "object",
-		Description: "The single setup step that applies to this brief, derived by the server from the workspace adoption and the brief's saved scope. Exactly one variant is active.",
+		Description: "The one available step, derived from the brief's saved inputs, scope and current repository checks.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -6850,8 +7782,13 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 			"restart_for_current_commit",
 			"choose_service",
 			"continue_design",
+			"ready_to_draft",
 			"initialize_project",
 			"workspace",
+			"record_outcomes",
+			"wait_for_checks",
+			"address_correction",
+			"clarify_correction",
 		},
 	},
 	{
@@ -6934,6 +7871,17 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
+		Description: "The project is already ready for design work. The Architect can draft the first proposal for this brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "ready_to_draft",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
 		Description: "The bound folder is a clean new workspace. The Architect initializes the project in place; the owner has no setup step to finish first.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
@@ -6961,6 +7909,922 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "workspace",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The exact commit Highbay is checking for this brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The exact commit Highbay is checking for this brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address the saved correction before continuing with the proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("correction_id")},
+		JSONType:    "string",
+		Description: "Identifier Highbay assigned when the person submitted the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The subject selected in the direction the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("original")},
+		JSONType:    "string",
+		Description: "Exact wording of the subject when the person submitted the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The person's requested change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("outcomes_revision")},
+		JSONType:    "integer",
+		Description: "Revision that saved the correction or its latest disposition.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition")},
+		JSONType:    "object",
+		Description: "What has happened to this correction and who needs to act next.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+		DiscriminatorValues: []string{
+			"pending",
+			"clarification_requested",
+			"already_covered",
+			"reworded",
+			"outcome_removed",
+			"withdrawn",
+			"replaced",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect can address the correction on the current saved direction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The subject in the current direction, even if another correction moved it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The reason the person needs to clarify the saved correction before it can proceed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "clarification_requested",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "The contradiction or missing detail the person needs to resolve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "clarification_requested",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect's explanation and the current brief wording that already covers the request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "How the reported direction covers the person's correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("wording")},
+		JSONType:    "string",
+		Description: "The exact saved scope or outcome that covers the request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect replaced the selected scope or outcome with this wording.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "reworded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("wording")},
+		JSONType:    "string",
+		Description: "The new wording in the saved direction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "reworded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect removed the outcome the person asked to change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "outcome_removed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person chose to stop waiting for this correction or supplied different words for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "withdrawn",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person chose to stop waiting for this correction or supplied different words for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "replaced",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person needs to clarify or withdraw the saved correction before the first proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("correction_id")},
+		JSONType:    "string",
+		Description: "Identifier Highbay assigned when the person submitted the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The subject selected in the direction the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("original")},
+		JSONType:    "string",
+		Description: "Exact wording of the subject when the person submitted the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The person's requested change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("outcomes_revision")},
+		JSONType:    "integer",
+		Description: "Revision that saved the correction or its latest disposition.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition")},
+		JSONType:    "object",
+		Description: "What has happened to this correction and who needs to act next.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+		DiscriminatorValues: []string{
+			"pending",
+			"clarification_requested",
+			"already_covered",
+			"reworded",
+			"outcome_removed",
+			"withdrawn",
+			"replaced",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect can address the correction on the current saved direction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The subject in the current direction, even if another correction moved it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The reason the person needs to clarify the saved correction before it can proceed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "clarification_requested",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "The contradiction or missing detail the person needs to resolve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "clarification_requested",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect's explanation and the current brief wording that already covers the request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "How the reported direction covers the person's correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("wording")},
+		JSONType:    "string",
+		Description: "The exact saved scope or outcome that covers the request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect replaced the selected scope or outcome with this wording.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "reworded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("wording")},
+		JSONType:    "string",
+		Description: "The new wording in the saved direction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "reworded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect removed the outcome the person asked to change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "outcome_removed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person chose to stop waiting for this correction or supplied different words for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "withdrawn",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person chose to stop waiting for this correction or supplied different words for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "replaced",
 			},
 		},
 	},
@@ -14889,12 +16753,12 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("actor")},
 		JSONType:    "string",
-		Description: "Who must act next: the person, or the Architect.",
+		Description: "The person, the Architect, or Highbay when the server is still finishing a check.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action")},
 		JSONType:    "object",
-		Description: "The single setup step that applies to this brief, derived by the server from the workspace adoption and the brief's saved scope. Exactly one variant is active.",
+		Description: "The one available step, derived from the brief's saved inputs, scope and current repository checks.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
@@ -14903,8 +16767,13 @@ var getBriefResultFields = []tools.FieldMetadata{
 			"restart_for_current_commit",
 			"choose_service",
 			"continue_design",
+			"ready_to_draft",
 			"initialize_project",
 			"workspace",
+			"record_outcomes",
+			"wait_for_checks",
+			"address_correction",
+			"clarify_correction",
 		},
 	},
 	{
@@ -14987,6 +16856,17 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
 		JSONType:    "object",
+		Description: "The project is already ready for design work. The Architect can draft the first proposal for this brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "ready_to_draft",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
 		Description: "The bound folder is a clean new workspace. The Architect initializes the project in place; the owner has no setup step to finish first.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
@@ -15014,6 +16894,922 @@ var getBriefResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
 				Value:         "workspace",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The exact commit Highbay is checking for this brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The exact commit Highbay is checking for this brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address the saved correction before continuing with the proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("correction_id")},
+		JSONType:    "string",
+		Description: "Identifier Highbay assigned when the person submitted the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The subject selected in the direction the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("original")},
+		JSONType:    "string",
+		Description: "Exact wording of the subject when the person submitted the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The person's requested change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("outcomes_revision")},
+		JSONType:    "integer",
+		Description: "Revision that saved the correction or its latest disposition.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition")},
+		JSONType:    "object",
+		Description: "What has happened to this correction and who needs to act next.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+		DiscriminatorValues: []string{
+			"pending",
+			"clarification_requested",
+			"already_covered",
+			"reworded",
+			"outcome_removed",
+			"withdrawn",
+			"replaced",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect can address the correction on the current saved direction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The subject in the current direction, even if another correction moved it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The reason the person needs to clarify the saved correction before it can proceed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "clarification_requested",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "The contradiction or missing detail the person needs to resolve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "clarification_requested",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect's explanation and the current brief wording that already covers the request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "How the reported direction covers the person's correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("wording")},
+		JSONType:    "string",
+		Description: "The exact saved scope or outcome that covers the request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect replaced the selected scope or outcome with this wording.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "reworded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("wording")},
+		JSONType:    "string",
+		Description: "The new wording in the saved direction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "reworded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect removed the outcome the person asked to change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "outcome_removed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person chose to stop waiting for this correction or supplied different words for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "withdrawn",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person chose to stop waiting for this correction or supplied different words for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "replaced",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person needs to clarify or withdraw the saved correction before the first proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("correction_id")},
+		JSONType:    "string",
+		Description: "Identifier Highbay assigned when the person submitted the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The subject selected in the direction the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("original")},
+		JSONType:    "string",
+		Description: "Exact wording of the subject when the person submitted the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The person's requested change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("outcomes_revision")},
+		JSONType:    "integer",
+		Description: "Revision that saved the correction or its latest disposition.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition")},
+		JSONType:    "object",
+		Description: "What has happened to this correction and who needs to act next.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+		DiscriminatorValues: []string{
+			"pending",
+			"clarification_requested",
+			"already_covered",
+			"reworded",
+			"outcome_removed",
+			"withdrawn",
+			"replaced",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect can address the correction on the current saved direction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The subject in the current direction, even if another correction moved it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The reason the person needs to clarify the saved correction before it can proceed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "clarification_requested",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "The contradiction or missing detail the person needs to resolve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "clarification_requested",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect's explanation and the current brief wording that already covers the request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "How the reported direction covers the person's correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("wording")},
+		JSONType:    "string",
+		Description: "The exact saved scope or outcome that covers the request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect replaced the selected scope or outcome with this wording.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "reworded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("wording")},
+		JSONType:    "string",
+		Description: "The new wording in the saved direction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "reworded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect removed the outcome the person asked to change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "outcome_removed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person chose to stop waiting for this correction or supplied different words for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "withdrawn",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person chose to stop waiting for this correction or supplied different words for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "replaced",
 			},
 		},
 	},
@@ -36702,6 +39498,11 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 		Description: "Server-issued identifier of the submitted brief this proposal addresses.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes_revision")},
+		JSONType:    "integer",
+		Description: "Revision of the brief direction the author used for the analysis. Required when the brief has accepted a correction. Zero names a brief with no outcomes report.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("story_refresh_op_id")},
 		JSONType:    "string",
 		Description: "op_id of a succeeded refresh_story operation whose evaluated draft this card adopts: its design, Stories, architecture, go.mod and made-from list. Required when the project folder holds a go.mod; Highbay reads no file.",
@@ -41364,7 +44165,7 @@ var recordBriefOutcomesPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("previous_revision")},
 		JSONType:    "integer",
-		Description: "The outcomes revision returned by get_brief, or zero if the brief has no outcomes yet.",
+		Description: "The revision of the direction and corrections from get_brief, or zero before the first report.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("direction")},
@@ -41416,11 +44217,1222 @@ var recordBriefOutcomesPayloadFields = []tools.FieldMetadata{
 		JSONType:    "string",
 		Description: "The information from this source that matters to this change.",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("correction_explanation")},
+		JSONType:    "object",
+		Description: "For the next saved correction, explain why the existing wording covers it or what the person needs to clarify. Keep the current direction when supplying this explanation.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason")},
+		JSONType:    "object",
+		Description: "The existing wording already covers the request, or the person needs to clarify it.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"already_covered",
+			"needs_clarification",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect identifies wording that already covers the requested change and explains why.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The current scope or outcome whose wording covers the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "How the saved wording covers the person's request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The reason the person needs to clarify the saved correction before it can proceed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "needs_clarification",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "The contradiction or missing detail the person needs to resolve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("correction_explanation"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "needs_clarification",
+			},
+		},
+	},
 }
 var recordBriefOutcomesResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The saved design direction shown on the brief before its first proposal.",
+		Description: "The saved direction and the exact next action after Highbay accepts the Architect's outcomes report or correction response.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action")},
+		JSONType:    "object",
+		Description: "Who acts next after this report and the one available step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("actor")},
+		JSONType:    "string",
+		Description: "The person, the Architect, or Highbay when the server is still finishing a check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action")},
+		JSONType:    "object",
+		Description: "The one available step, derived from the brief's saved inputs, scope and current repository checks.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"restart_for_current_commit",
+			"choose_service",
+			"continue_design",
+			"ready_to_draft",
+			"initialize_project",
+			"workspace",
+			"record_outcomes",
+			"wait_for_checks",
+			"address_correction",
+			"clarify_correction",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The saved request was started for saved_commit, but the workspace now inspects commit. The owner restarts the same request in Discover for commit; its words and saved choices stay unchanged.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "restart_for_current_commit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("saved_commit")},
+		JSONType:    "string",
+		Description: "Commit stored with the saved request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "restart_for_current_commit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit currently inspected in the bound workspace.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "restart_for_current_commit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The owner must choose which existing main package this request adopts, in Discover, before design can start. Candidate packages are repository.main_packages in the brief's adoption.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "choose_service",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit currently inspected in the bound workspace.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "choose_service",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Repository setup matches the saved request, so the Architect proceeds with ordinary design work on this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "continue_design",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit the saved request and the inspected workspace agree on.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "continue_design",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The project is already ready for design work. The Architect can draft the first proposal for this brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "ready_to_draft",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The bound folder is a clean new workspace. The Architect initializes the project in place; the owner has no setup step to finish first.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "initialize_project",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "workspace",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("action")},
+		JSONType:    "string",
+		Description: "The workspace next step from the brief's adoption.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "workspace",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The exact commit Highbay is checking for this brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "record_outcomes",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The exact commit Highbay is checking for this brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "wait_for_checks",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address the saved correction before continuing with the proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("correction_id")},
+		JSONType:    "string",
+		Description: "Identifier Highbay assigned when the person submitted the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The subject selected in the direction the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("original")},
+		JSONType:    "string",
+		Description: "Exact wording of the subject when the person submitted the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The person's requested change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("outcomes_revision")},
+		JSONType:    "integer",
+		Description: "Revision that saved the correction or its latest disposition.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition")},
+		JSONType:    "object",
+		Description: "What has happened to this correction and who needs to act next.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+		},
+		DiscriminatorValues: []string{
+			"pending",
+			"clarification_requested",
+			"already_covered",
+			"reworded",
+			"outcome_removed",
+			"withdrawn",
+			"replaced",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect can address the correction on the current saved direction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The subject in the current direction, even if another correction moved it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The reason the person needs to clarify the saved correction before it can proceed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "clarification_requested",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "The contradiction or missing detail the person needs to resolve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "clarification_requested",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect's explanation and the current brief wording that already covers the request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "How the reported direction covers the person's correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("wording")},
+		JSONType:    "string",
+		Description: "The exact saved scope or outcome that covers the request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect replaced the selected scope or outcome with this wording.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "reworded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("wording")},
+		JSONType:    "string",
+		Description: "The new wording in the saved direction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "reworded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect removed the outcome the person asked to change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "outcome_removed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person chose to stop waiting for this correction or supplied different words for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "withdrawn",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person chose to stop waiting for this correction or supplied different words for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "address_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "replaced",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person needs to clarify or withdraw the saved correction before the first proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("correction_id")},
+		JSONType:    "string",
+		Description: "Identifier Highbay assigned when the person submitted the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The subject selected in the direction the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("original")},
+		JSONType:    "string",
+		Description: "Exact wording of the subject when the person submitted the correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The person's requested change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("outcomes_revision")},
+		JSONType:    "integer",
+		Description: "Revision that saved the correction or its latest disposition.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition")},
+		JSONType:    "object",
+		Description: "What has happened to this correction and who needs to act next.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+		},
+		DiscriminatorValues: []string{
+			"pending",
+			"clarification_requested",
+			"already_covered",
+			"reworded",
+			"outcome_removed",
+			"withdrawn",
+			"replaced",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect can address the correction on the current saved direction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "The subject in the current direction, even if another correction moved it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target")},
+		JSONType:    "object",
+		Description: "The scope sentence or the exact outcome the person selected.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+		},
+		DiscriminatorValues: []string{
+			"scope",
+			"outcome",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The system scope in the Architect's reported direction for the brief.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "scope",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "One outcome selected by its number in the saved direction the person is reading.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("value"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "One-based number shown next to that outcome.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "pending",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("subject"), tools.FixedField("target"), tools.FixedField("type")},
+				Value:         "outcome",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The reason the person needs to clarify the saved correction before it can proceed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "clarification_requested",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "The contradiction or missing detail the person needs to resolve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "clarification_requested",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect's explanation and the current brief wording that already covers the request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "How the reported direction covers the person's correction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("wording")},
+		JSONType:    "string",
+		Description: "The exact saved scope or outcome that covers the request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "already_covered",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect replaced the selected scope or outcome with this wording.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "reworded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value"), tools.FixedField("wording")},
+		JSONType:    "string",
+		Description: "The new wording in the saved direction.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "reworded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The Architect removed the outcome the person asked to change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "outcome_removed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person chose to stop waiting for this correction or supplied different words for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "withdrawn",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person chose to stop waiting for this correction or supplied different words for it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "clarify_correction",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("disposition"), tools.FixedField("type")},
+				Value:         "replaced",
+			},
+		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("revision")},
@@ -63593,6 +67605,7 @@ func MarshalProposeChangePayload(v *ProposeChangePayload) ([]byte, error) {
 	var out *toolhttp.ProposeChangePayloadTransport
 	out = &toolhttp.ProposeChangePayloadTransport{
 		ChangeID:         &in.ChangeID,
+		OutcomesRevision: in.OutcomesRevision,
 		StoryRefreshOpID: in.StoryRefreshOpID,
 	}
 	out.Analysis = encodeCP1AnalysisToCP1AnalysisTransport(in.Analysis)
@@ -63621,6 +67634,7 @@ func UnmarshalProposeChangePayload(data []byte) (*ProposeChangePayload, error) {
 	var out *ProposeChangePayload
 	out = &ProposeChangePayload{
 		ChangeID:         *in.ChangeID,
+		OutcomesRevision: in.OutcomesRevision,
 		StoryRefreshOpID: in.StoryRefreshOpID,
 	}
 	out.Analysis = decodeCP1AnalysisTransportToCP1Analysis(in.Analysis)
@@ -64310,6 +68324,9 @@ func MarshalRecordBriefOutcomesPayload(v *RecordBriefOutcomesPayload) ([]byte, e
 		PreviousRevision: &in.PreviousRevision,
 	}
 	out.Direction = encodeBriefDesignDirectionToBriefDesignDirectionTransport(in.Direction)
+	if in.CorrectionExplanation != nil {
+		out.CorrectionExplanation = encodeBriefCorrectionExplanationToBriefCorrectionExplanationTransport(in.CorrectionExplanation)
+	}
 	return json.Marshal(out)
 }
 
@@ -64338,6 +68355,9 @@ func UnmarshalRecordBriefOutcomesPayload(data []byte) (*RecordBriefOutcomesPaylo
 		PreviousRevision: *in.PreviousRevision,
 	}
 	out.Direction = decodeBriefDesignDirectionTransportToBriefDesignDirection(in.Direction)
+	if in.CorrectionExplanation != nil {
+		out.CorrectionExplanation = decodeBriefCorrectionExplanationTransportToBriefCorrectionExplanation(in.CorrectionExplanation)
+	}
 	return out, nil
 }
 
@@ -64352,6 +68372,7 @@ func MarshalRecordBriefOutcomesResult(v *RecordBriefOutcomesResult) ([]byte, err
 	out = &toolhttp.RecordBriefOutcomesResultTransport{
 		Revision: &in.Revision,
 	}
+	out.NextAction = encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport(in.NextAction)
 	out.Direction = encodeBriefDesignDirectionToBriefDesignDirectionTransport(in.Direction)
 	return json.Marshal(out)
 }
@@ -64379,6 +68400,7 @@ func UnmarshalRecordBriefOutcomesResult(data []byte) (*RecordBriefOutcomesResult
 	out = &RecordBriefOutcomesResult{
 		Revision: *in.Revision,
 	}
+	out.NextAction = decodeBriefNextActionOutcomeTransportToBriefNextActionOutcome(in.NextAction)
 	out.Direction = decodeBriefDesignDirectionTransportToBriefDesignDirection(in.Direction)
 	return out, nil
 }
@@ -67543,7 +71565,7 @@ func validateRecordBriefOutcomesResultJSON(data []byte) error {
 	if err != nil {
 		return err
 	}
-	return validateGetBriefResultBriefOutcomesTransportJSONValue("", root, "")
+	return validateRecordBriefOutcomesResultJSONValue("", root, "")
 }
 
 // validateBeginMigrationChangePayloadJSON parses one JSON document and checks the exact value
@@ -67952,6 +71974,13 @@ func validateProposeChangePayloadJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "outcomes_revision":
+			if err := validateInt64JSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Revision of the brief direction the author used for the analysis. Required when the brief has accepted a correction. Zero names a brief with no outcomes report.",
+			); err != nil {
+				return err
+			}
 		case "story_refresh_op_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -67963,6 +71992,7 @@ func validateProposeChangePayloadJSONValue(path string, value any, description s
 			return unknownJSONFieldError(path, key, []string{
 				"analysis",
 				"change_id",
+				"outcomes_revision",
 				"story_refresh_op_id",
 			})
 		}
@@ -68234,6 +72264,25 @@ func validateProposeChangePayloadCP1AnalysisExampleTransportJSONValue(path strin
 				"verification_kind",
 			})
 		}
+	}
+	return nil
+}
+
+// validateInt64JSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateInt64JSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "integer", "null", description)
+	}
+	typed, ok := value.(json.Number)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "integer", decodedJSONType(value), description)
+	}
+	if _, err := strconv.ParseInt(typed.String(), 10, 64); err != nil {
+		return invalidGeneratedFieldTypeError(field, "integer", "number", description)
 	}
 	return nil
 }
@@ -75571,25 +79620,6 @@ func validateReadCheckOutputResultJSONValue(path string, value any, description 
 	return nil
 }
 
-// validateInt64JSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateInt64JSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "integer", "null", description)
-	}
-	typed, ok := value.(json.Number)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "integer", decodedJSONType(value), description)
-	}
-	if _, err := strconv.ParseInt(typed.String(), 10, 64); err != nil {
-		return invalidGeneratedFieldTypeError(field, "integer", "number", description)
-	}
-	return nil
-}
-
 // validateListTracesPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateListTracesPayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -79127,14 +83157,14 @@ func validateBeginChangeResultBriefNextActionOutcomeTransportJSONValue(path stri
 		case "action":
 			if err := validateBeginChangeResultBriefNextActionOutcomeTransportActionJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The single setup step that applies to this brief, derived by the server from the workspace adoption and the brief's saved scope. Exactly one variant is active.",
+				typed[key], "The one available step, derived from the brief's saved inputs, scope and current repository checks.",
 			); err != nil {
 				return err
 			}
 		case "actor":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Who must act next: the person, or the Architect.",
+				typed[key], "The person, the Architect, or Highbay when the server is still finishing a check.",
 			); err != nil {
 				return err
 			}
@@ -79169,7 +83199,7 @@ func validateBeginChangeResultBriefNextActionOutcomeTransportActionJSONValue(pat
 	rawDiscriminator, discriminatorPresent := typed["type"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"restart_for_current_commit", "choose_service", "continue_design", "initialize_project", "workspace"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"restart_for_current_commit", "choose_service", "continue_design", "ready_to_draft", "initialize_project", "workspace", "record_outcomes", "wait_for_checks", "address_correction", "clarify_correction"})
 	}
 	branch, exists := typed["value"]
 	if !exists {
@@ -79182,12 +83212,22 @@ func validateBeginChangeResultBriefNextActionOutcomeTransportActionJSONValue(pat
 		return validateBeginChangeResultChooseServiceTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "continue_design":
 		return validateBeginChangeResultContinueDesignTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "ready_to_draft":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "initialize_project":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "workspace":
 		return validateBeginChangeResultBriefWorkspaceActionTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "record_outcomes":
+		return validateBeginChangeResultBriefChecksInProgressTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.")
+	case "wait_for_checks":
+		return validateBeginChangeResultBriefChecksInProgressTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.")
+	case "address_correction":
+		return validateBeginChangeResultBriefCorrectionTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Address the saved correction before continuing with the proposal.")
+	case "clarify_correction":
+		return validateBeginChangeResultBriefCorrectionTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The person needs to clarify or withdraw the saved correction before the first proposal.")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"restart_for_current_commit", "choose_service", "continue_design", "initialize_project", "workspace"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"restart_for_current_commit", "choose_service", "continue_design", "ready_to_draft", "initialize_project", "workspace", "record_outcomes", "wait_for_checks", "address_correction", "clarify_correction"})
 	}
 }
 
@@ -79337,6 +83377,426 @@ func validateBeginChangeResultBriefWorkspaceActionTransportJSONValue(path string
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"action",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultBriefChecksInProgressTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultBriefChecksInProgressTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact commit Highbay is checking for this brief.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultBriefCorrectionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultBriefCorrectionTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "correction_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier Highbay assigned when the person submitted the correction.",
+			); err != nil {
+				return err
+			}
+		case "disposition":
+			if err := validateBeginChangeResultBriefCorrectionTransportDispositionJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What has happened to this correction and who needs to act next.",
+			); err != nil {
+				return err
+			}
+		case "original":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact wording of the subject when the person submitted the correction.",
+			); err != nil {
+				return err
+			}
+		case "outcomes_revision":
+			if err := validateInt64JSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Revision that saved the correction or its latest disposition.",
+			); err != nil {
+				return err
+			}
+		case "subject":
+			if err := validateBeginChangeResultBriefCorrectionSubjectTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The subject selected in the direction the person reviewed.",
+			); err != nil {
+				return err
+			}
+		case "text":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's requested change.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"correction_id",
+				"disposition",
+				"original",
+				"outcomes_revision",
+				"subject",
+				"text",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultBriefCorrectionTransportDispositionJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultBriefCorrectionTransportDispositionJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	rawDiscriminator, discriminatorPresent := typed["type"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"pending", "clarification_requested", "already_covered", "reworded", "outcome_removed", "withdrawn", "replaced"})
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return missingJSONField(generatedJSONChildPath(path, "value", false))
+	}
+	switch discriminator {
+	case "pending":
+		return validateBeginChangeResultPendingBriefCorrectionTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "clarification_requested":
+		return validateBeginChangeResultBriefCorrectionClarificationTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "already_covered":
+		return validateBeginChangeResultBriefCorrectionCoverageTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "reworded":
+		return validateBeginChangeResultRevisedBriefWordingTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "outcome_removed":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "withdrawn":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "replaced":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"pending", "clarification_requested", "already_covered", "reworded", "outcome_removed", "withdrawn", "replaced"})
+	}
+}
+
+// validateBeginChangeResultPendingBriefCorrectionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultPendingBriefCorrectionTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "subject":
+			if err := validateBeginChangeResultBriefCorrectionSubjectTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The subject in the current direction, even if another correction moved it.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"subject",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultBriefCorrectionSubjectTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultBriefCorrectionSubjectTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "target":
+			if err := validateBeginChangeResultBriefCorrectionSubjectTransportTargetJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The scope sentence or the exact outcome the person selected.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"target",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultBriefCorrectionSubjectTransportTargetJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultBriefCorrectionSubjectTransportTargetJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	rawDiscriminator, discriminatorPresent := typed["type"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"scope", "outcome"})
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return missingJSONField(generatedJSONChildPath(path, "value", false))
+	}
+	switch discriminator {
+	case "scope":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "outcome":
+		return validateBeginChangeResultBriefOutcomeNumberTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"scope", "outcome"})
+	}
+}
+
+// validateBeginChangeResultBriefOutcomeNumberTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultBriefOutcomeNumberTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "number":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "One-based number shown next to that outcome.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"number",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultBriefCorrectionClarificationTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultBriefCorrectionClarificationTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The contradiction or missing detail the person needs to resolve.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultBriefCorrectionCoverageTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultBriefCorrectionCoverageTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How the reported direction covers the person's correction.",
+			); err != nil {
+				return err
+			}
+		case "wording":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact saved scope or outcome that covers the request.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+				"wording",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultRevisedBriefWordingTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultRevisedBriefWordingTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "wording":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The new wording in the saved direction.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"wording",
 			})
 		}
 	}
@@ -79978,6 +84438,13 @@ func validateRecordBriefOutcomesPayloadJSONValue(path string, value any, descrip
 			); err != nil {
 				return err
 			}
+		case "correction_explanation":
+			if err := validateRecordBriefOutcomesPayloadBriefCorrectionExplanationTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "For the next saved correction, explain why the existing wording covers it or what the person needs to clarify. Keep the current direction when supplying this explanation.",
+			); err != nil {
+				return err
+			}
 		case "direction":
 			if err := validateGetBriefResultBriefDesignDirectionTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -79988,15 +84455,185 @@ func validateRecordBriefOutcomesPayloadJSONValue(path string, value any, descrip
 		case "previous_revision":
 			if err := validateInt64JSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The outcomes revision returned by get_brief, or zero if the brief has no outcomes yet.",
+				typed[key], "The revision of the direction and corrections from get_brief, or zero before the first report.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
+				"correction_explanation",
 				"direction",
 				"previous_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRecordBriefOutcomesPayloadBriefCorrectionExplanationTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRecordBriefOutcomesPayloadBriefCorrectionExplanationTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateRecordBriefOutcomesPayloadBriefCorrectionExplanationTransportReasonJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The existing wording already covers the request, or the person needs to clarify it.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRecordBriefOutcomesPayloadBriefCorrectionExplanationTransportReasonJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRecordBriefOutcomesPayloadBriefCorrectionExplanationTransportReasonJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	rawDiscriminator, discriminatorPresent := typed["type"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"already_covered", "needs_clarification"})
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return missingJSONField(generatedJSONChildPath(path, "value", false))
+	}
+	switch discriminator {
+	case "already_covered":
+		return validateRecordBriefOutcomesPayloadExistingBriefWordingTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "needs_clarification":
+		return validateBeginChangeResultBriefCorrectionClarificationTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"already_covered", "needs_clarification"})
+	}
+}
+
+// validateRecordBriefOutcomesPayloadExistingBriefWordingTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRecordBriefOutcomesPayloadExistingBriefWordingTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How the saved wording covers the person's request.",
+			); err != nil {
+				return err
+			}
+		case "subject":
+			if err := validateBeginChangeResultBriefCorrectionSubjectTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The current scope or outcome whose wording covers the correction.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+				"subject",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRecordBriefOutcomesResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRecordBriefOutcomesResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "direction":
+			if err := validateGetBriefResultBriefDesignDirectionTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The system's scope and the outcomes the Architect plans to cover.",
+			); err != nil {
+				return err
+			}
+		case "next_action":
+			if err := validateBeginChangeResultBriefNextActionOutcomeTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Who acts next after this report and the one available step.",
+			); err != nil {
+				return err
+			}
+		case "revision":
+			if err := validateInt64JSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Version to use when replacing this direction.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"direction",
+				"next_action",
+				"revision",
 			})
 		}
 	}
@@ -90427,6 +95064,15 @@ func decodeBriefNextActionOutcomeTransportToBriefNextActionOutcome(v *toolhttp.B
 		u := res.Action
 		u.SetContinueDesign((*ContinueDesign)(obj))
 		res.Action = u
+	case "ready_to_draft":
+		actual, _ := v.Action.AsReadyToDraft()
+		var obj *ReadyToDraft
+		if actual != nil {
+			obj = decodeReadyToDraftTransportToReadyToDraft(actual)
+		}
+		u := res.Action
+		u.SetReadyToDraft((*ReadyToDraft)(obj))
+		res.Action = u
 	case "initialize_project":
 		actual, _ := v.Action.AsInitializeProject()
 		var obj *InitializeProject
@@ -90444,6 +95090,42 @@ func decodeBriefNextActionOutcomeTransportToBriefNextActionOutcome(v *toolhttp.B
 		}
 		u := res.Action
 		u.SetWorkspace((*BriefWorkspaceAction)(obj))
+		res.Action = u
+	case "record_outcomes":
+		actual, _ := v.Action.AsRecordOutcomes()
+		var obj *BriefChecksInProgress
+		if actual != nil {
+			obj = decodeBriefChecksInProgressTransportToBriefChecksInProgress(actual)
+		}
+		u := res.Action
+		u.SetRecordOutcomes((*BriefChecksInProgress)(obj))
+		res.Action = u
+	case "wait_for_checks":
+		actual, _ := v.Action.AsWaitForChecks()
+		var obj *BriefChecksInProgress
+		if actual != nil {
+			obj = decodeBriefChecksInProgressTransportToBriefChecksInProgress(actual)
+		}
+		u := res.Action
+		u.SetWaitForChecks((*BriefChecksInProgress)(obj))
+		res.Action = u
+	case "address_correction":
+		actual, _ := v.Action.AsAddressCorrection()
+		var obj *BriefCorrection
+		if actual != nil {
+			obj = decodeBriefCorrectionTransportToBriefCorrection(actual)
+		}
+		u := res.Action
+		u.SetAddressCorrection((*BriefCorrection)(obj))
+		res.Action = u
+	case "clarify_correction":
+		actual, _ := v.Action.AsClarifyCorrection()
+		var obj *BriefCorrection
+		if actual != nil {
+			obj = decodeBriefCorrectionTransportToBriefCorrection(actual)
+		}
+		u := res.Action
+		u.SetClarifyCorrection((*BriefCorrection)(obj))
 		res.Action = u
 	}
 
@@ -90471,6 +95153,11 @@ func decodeContinueDesignTransportToContinueDesign(v *toolhttp.ContinueDesignTra
 
 	return res
 }
+func decodeReadyToDraftTransportToReadyToDraft(v *toolhttp.ReadyToDraftTransport) *ReadyToDraft {
+	res := &ReadyToDraft{}
+
+	return res
+}
 func decodeInitializeProjectTransportToInitializeProject(v *toolhttp.InitializeProjectTransport) *InitializeProject {
 	res := &InitializeProject{}
 
@@ -90480,6 +95167,164 @@ func decodeBriefWorkspaceActionTransportToBriefWorkspaceAction(v *toolhttp.Brief
 	res := &BriefWorkspaceAction{
 		Action: WorkspaceNextAction(*v.Action),
 	}
+
+	return res
+}
+func decodeBriefChecksInProgressTransportToBriefChecksInProgress(v *toolhttp.BriefChecksInProgressTransport) *BriefChecksInProgress {
+	res := &BriefChecksInProgress{
+		Commit: RepositoryCommit(*v.Commit),
+	}
+
+	return res
+}
+func decodeBriefCorrectionTransportToBriefCorrection(v *toolhttp.BriefCorrectionTransport) *BriefCorrection {
+	res := &BriefCorrection{
+		CorrectionID:     *v.CorrectionID,
+		Original:         *v.Original,
+		Text:             *v.Text,
+		OutcomesRevision: *v.OutcomesRevision,
+	}
+	res.Subject = decodeBriefCorrectionSubjectTransportToBriefCorrectionSubject(v.Subject)
+	switch string(v.Disposition.Kind()) {
+	case "pending":
+		actual, _ := v.Disposition.AsPending()
+		var obj *PendingBriefCorrection
+		if actual != nil {
+			obj = decodePendingBriefCorrectionTransportToPendingBriefCorrection(actual)
+		}
+		u := res.Disposition
+		u.SetPending((*PendingBriefCorrection)(obj))
+		res.Disposition = u
+	case "clarification_requested":
+		actual, _ := v.Disposition.AsClarificationRequested()
+		var obj *BriefCorrectionClarification
+		if actual != nil {
+			obj = decodeBriefCorrectionClarificationTransportToBriefCorrectionClarification(actual)
+		}
+		u := res.Disposition
+		u.SetClarificationRequested((*BriefCorrectionClarification)(obj))
+		res.Disposition = u
+	case "already_covered":
+		actual, _ := v.Disposition.AsAlreadyCovered()
+		var obj *BriefCorrectionCoverage
+		if actual != nil {
+			obj = decodeBriefCorrectionCoverageTransportToBriefCorrectionCoverage(actual)
+		}
+		u := res.Disposition
+		u.SetAlreadyCovered((*BriefCorrectionCoverage)(obj))
+		res.Disposition = u
+	case "reworded":
+		actual, _ := v.Disposition.AsReworded()
+		var obj *RevisedBriefWording
+		if actual != nil {
+			obj = decodeRevisedBriefWordingTransportToRevisedBriefWording(actual)
+		}
+		u := res.Disposition
+		u.SetReworded((*RevisedBriefWording)(obj))
+		res.Disposition = u
+	case "outcome_removed":
+		actual, _ := v.Disposition.AsOutcomeRemoved()
+		var obj *RemovedBriefOutcome
+		if actual != nil {
+			obj = decodeRemovedBriefOutcomeTransportToRemovedBriefOutcome(actual)
+		}
+		u := res.Disposition
+		u.SetOutcomeRemoved((*RemovedBriefOutcome)(obj))
+		res.Disposition = u
+	case "withdrawn":
+		actual, _ := v.Disposition.AsWithdrawn()
+		var obj *ClosedBriefCorrection
+		if actual != nil {
+			obj = decodeClosedBriefCorrectionTransportToClosedBriefCorrection(actual)
+		}
+		u := res.Disposition
+		u.SetWithdrawn((*ClosedBriefCorrection)(obj))
+		res.Disposition = u
+	case "replaced":
+		actual, _ := v.Disposition.AsReplaced()
+		var obj *ClosedBriefCorrection
+		if actual != nil {
+			obj = decodeClosedBriefCorrectionTransportToClosedBriefCorrection(actual)
+		}
+		u := res.Disposition
+		u.SetReplaced((*ClosedBriefCorrection)(obj))
+		res.Disposition = u
+	}
+
+	return res
+}
+func decodeBriefCorrectionSubjectTransportToBriefCorrectionSubject(v *toolhttp.BriefCorrectionSubjectTransport) *BriefCorrectionSubject {
+	res := &BriefCorrectionSubject{}
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *BriefScope
+		if actual != nil {
+			obj = decodeBriefScopeTransportToBriefScope(actual)
+		}
+		u := res.Target
+		u.SetScope((*BriefScope)(obj))
+		res.Target = u
+	case "outcome":
+		actual, _ := v.Target.AsOutcome()
+		var obj *BriefOutcomeNumber
+		if actual != nil {
+			obj = decodeBriefOutcomeNumberTransportToBriefOutcomeNumber(actual)
+		}
+		u := res.Target
+		u.SetOutcome((*BriefOutcomeNumber)(obj))
+		res.Target = u
+	}
+
+	return res
+}
+func decodeBriefScopeTransportToBriefScope(v *toolhttp.BriefScopeTransport) *BriefScope {
+	res := &BriefScope{}
+
+	return res
+}
+func decodeBriefOutcomeNumberTransportToBriefOutcomeNumber(v *toolhttp.BriefOutcomeNumberTransport) *BriefOutcomeNumber {
+	res := &BriefOutcomeNumber{
+		Number: *v.Number,
+	}
+
+	return res
+}
+func decodePendingBriefCorrectionTransportToPendingBriefCorrection(v *toolhttp.PendingBriefCorrectionTransport) *PendingBriefCorrection {
+	res := &PendingBriefCorrection{}
+	res.Subject = decodeBriefCorrectionSubjectTransportToBriefCorrectionSubject(v.Subject)
+
+	return res
+}
+func decodeBriefCorrectionClarificationTransportToBriefCorrectionClarification(v *toolhttp.BriefCorrectionClarificationTransport) *BriefCorrectionClarification {
+	res := &BriefCorrectionClarification{
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+func decodeBriefCorrectionCoverageTransportToBriefCorrectionCoverage(v *toolhttp.BriefCorrectionCoverageTransport) *BriefCorrectionCoverage {
+	res := &BriefCorrectionCoverage{
+		Reason:  *v.Reason,
+		Wording: *v.Wording,
+	}
+
+	return res
+}
+func decodeRevisedBriefWordingTransportToRevisedBriefWording(v *toolhttp.RevisedBriefWordingTransport) *RevisedBriefWording {
+	res := &RevisedBriefWording{
+		Wording: *v.Wording,
+	}
+
+	return res
+}
+func decodeRemovedBriefOutcomeTransportToRemovedBriefOutcome(v *toolhttp.RemovedBriefOutcomeTransport) *RemovedBriefOutcome {
+	res := &RemovedBriefOutcome{}
+
+	return res
+}
+func decodeClosedBriefCorrectionTransportToClosedBriefCorrection(v *toolhttp.ClosedBriefCorrectionTransport) *ClosedBriefCorrection {
+	res := &ClosedBriefCorrection{}
 
 	return res
 }
@@ -90746,6 +95591,15 @@ func encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport(v *BriefNextA
 		u := actionValue
 		u.SetContinueDesign((*toolhttp.ContinueDesignTransport)(obj))
 		actionValue = u
+	case "ready_to_draft":
+		actual, _ := v.Action.AsReadyToDraft()
+		var obj *toolhttp.ReadyToDraftTransport
+		if actual != nil {
+			obj = encodeReadyToDraftToReadyToDraftTransport(actual)
+		}
+		u := actionValue
+		u.SetReadyToDraft((*toolhttp.ReadyToDraftTransport)(obj))
+		actionValue = u
 	case "initialize_project":
 		actual, _ := v.Action.AsInitializeProject()
 		var obj *toolhttp.InitializeProjectTransport
@@ -90763,6 +95617,42 @@ func encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport(v *BriefNextA
 		}
 		u := actionValue
 		u.SetWorkspace((*toolhttp.BriefWorkspaceActionTransport)(obj))
+		actionValue = u
+	case "record_outcomes":
+		actual, _ := v.Action.AsRecordOutcomes()
+		var obj *toolhttp.BriefChecksInProgressTransport
+		if actual != nil {
+			obj = encodeBriefChecksInProgressToBriefChecksInProgressTransport(actual)
+		}
+		u := actionValue
+		u.SetRecordOutcomes((*toolhttp.BriefChecksInProgressTransport)(obj))
+		actionValue = u
+	case "wait_for_checks":
+		actual, _ := v.Action.AsWaitForChecks()
+		var obj *toolhttp.BriefChecksInProgressTransport
+		if actual != nil {
+			obj = encodeBriefChecksInProgressToBriefChecksInProgressTransport(actual)
+		}
+		u := actionValue
+		u.SetWaitForChecks((*toolhttp.BriefChecksInProgressTransport)(obj))
+		actionValue = u
+	case "address_correction":
+		actual, _ := v.Action.AsAddressCorrection()
+		var obj *toolhttp.BriefCorrectionTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionToBriefCorrectionTransport(actual)
+		}
+		u := actionValue
+		u.SetAddressCorrection((*toolhttp.BriefCorrectionTransport)(obj))
+		actionValue = u
+	case "clarify_correction":
+		actual, _ := v.Action.AsClarifyCorrection()
+		var obj *toolhttp.BriefCorrectionTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionToBriefCorrectionTransport(actual)
+		}
+		u := actionValue
+		u.SetClarifyCorrection((*toolhttp.BriefCorrectionTransport)(obj))
 		actionValue = u
 	}
 	res.Action = &actionValue
@@ -90792,6 +95682,11 @@ func encodeContinueDesignToContinueDesignTransport(v *ContinueDesign) *toolhttp.
 
 	return res
 }
+func encodeReadyToDraftToReadyToDraftTransport(v *ReadyToDraft) *toolhttp.ReadyToDraftTransport {
+	res := &toolhttp.ReadyToDraftTransport{}
+
+	return res
+}
 func encodeInitializeProjectToInitializeProjectTransport(v *InitializeProject) *toolhttp.InitializeProjectTransport {
 	res := &toolhttp.InitializeProjectTransport{}
 
@@ -90801,6 +95696,168 @@ func encodeBriefWorkspaceActionToBriefWorkspaceActionTransport(v *BriefWorkspace
 	res := &toolhttp.BriefWorkspaceActionTransport{}
 	action := toolhttp.WorkspaceNextActionTransport(v.Action)
 	res.Action = &action
+
+	return res
+}
+func encodeBriefChecksInProgressToBriefChecksInProgressTransport(v *BriefChecksInProgress) *toolhttp.BriefChecksInProgressTransport {
+	res := &toolhttp.BriefChecksInProgressTransport{}
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+func encodeBriefCorrectionToBriefCorrectionTransport(v *BriefCorrection) *toolhttp.BriefCorrectionTransport {
+	res := &toolhttp.BriefCorrectionTransport{
+		CorrectionID:     &v.CorrectionID,
+		Original:         &v.Original,
+		Text:             &v.Text,
+		OutcomesRevision: &v.OutcomesRevision,
+	}
+	res.Subject = encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport(v.Subject)
+	var dispositionValue toolhttp.BriefCorrectionDisposition
+	switch string(v.Disposition.Kind()) {
+	case "pending":
+		actual, _ := v.Disposition.AsPending()
+		var obj *toolhttp.PendingBriefCorrectionTransport
+		if actual != nil {
+			obj = encodePendingBriefCorrectionToPendingBriefCorrectionTransport(actual)
+		}
+		u := dispositionValue
+		u.SetPending((*toolhttp.PendingBriefCorrectionTransport)(obj))
+		dispositionValue = u
+	case "clarification_requested":
+		actual, _ := v.Disposition.AsClarificationRequested()
+		var obj *toolhttp.BriefCorrectionClarificationTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionClarificationToBriefCorrectionClarificationTransport(actual)
+		}
+		u := dispositionValue
+		u.SetClarificationRequested((*toolhttp.BriefCorrectionClarificationTransport)(obj))
+		dispositionValue = u
+	case "already_covered":
+		actual, _ := v.Disposition.AsAlreadyCovered()
+		var obj *toolhttp.BriefCorrectionCoverageTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionCoverageToBriefCorrectionCoverageTransport(actual)
+		}
+		u := dispositionValue
+		u.SetAlreadyCovered((*toolhttp.BriefCorrectionCoverageTransport)(obj))
+		dispositionValue = u
+	case "reworded":
+		actual, _ := v.Disposition.AsReworded()
+		var obj *toolhttp.RevisedBriefWordingTransport
+		if actual != nil {
+			obj = encodeRevisedBriefWordingToRevisedBriefWordingTransport(actual)
+		}
+		u := dispositionValue
+		u.SetReworded((*toolhttp.RevisedBriefWordingTransport)(obj))
+		dispositionValue = u
+	case "outcome_removed":
+		actual, _ := v.Disposition.AsOutcomeRemoved()
+		var obj *toolhttp.RemovedBriefOutcomeTransport
+		if actual != nil {
+			obj = encodeRemovedBriefOutcomeToRemovedBriefOutcomeTransport(actual)
+		}
+		u := dispositionValue
+		u.SetOutcomeRemoved((*toolhttp.RemovedBriefOutcomeTransport)(obj))
+		dispositionValue = u
+	case "withdrawn":
+		actual, _ := v.Disposition.AsWithdrawn()
+		var obj *toolhttp.ClosedBriefCorrectionTransport
+		if actual != nil {
+			obj = encodeClosedBriefCorrectionToClosedBriefCorrectionTransport(actual)
+		}
+		u := dispositionValue
+		u.SetWithdrawn((*toolhttp.ClosedBriefCorrectionTransport)(obj))
+		dispositionValue = u
+	case "replaced":
+		actual, _ := v.Disposition.AsReplaced()
+		var obj *toolhttp.ClosedBriefCorrectionTransport
+		if actual != nil {
+			obj = encodeClosedBriefCorrectionToClosedBriefCorrectionTransport(actual)
+		}
+		u := dispositionValue
+		u.SetReplaced((*toolhttp.ClosedBriefCorrectionTransport)(obj))
+		dispositionValue = u
+	}
+	res.Disposition = &dispositionValue
+
+	return res
+}
+func encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport(v *BriefCorrectionSubject) *toolhttp.BriefCorrectionSubjectTransport {
+	res := &toolhttp.BriefCorrectionSubjectTransport{}
+	var targetValue toolhttp.BriefCorrectionTarget
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *toolhttp.BriefScopeTransport
+		if actual != nil {
+			obj = encodeBriefScopeToBriefScopeTransport(actual)
+		}
+		u := targetValue
+		u.SetScope((*toolhttp.BriefScopeTransport)(obj))
+		targetValue = u
+	case "outcome":
+		actual, _ := v.Target.AsOutcome()
+		var obj *toolhttp.BriefOutcomeNumberTransport
+		if actual != nil {
+			obj = encodeBriefOutcomeNumberToBriefOutcomeNumberTransport(actual)
+		}
+		u := targetValue
+		u.SetOutcome((*toolhttp.BriefOutcomeNumberTransport)(obj))
+		targetValue = u
+	}
+	res.Target = &targetValue
+
+	return res
+}
+func encodeBriefScopeToBriefScopeTransport(v *BriefScope) *toolhttp.BriefScopeTransport {
+	res := &toolhttp.BriefScopeTransport{}
+
+	return res
+}
+func encodeBriefOutcomeNumberToBriefOutcomeNumberTransport(v *BriefOutcomeNumber) *toolhttp.BriefOutcomeNumberTransport {
+	res := &toolhttp.BriefOutcomeNumberTransport{
+		Number: &v.Number,
+	}
+
+	return res
+}
+func encodePendingBriefCorrectionToPendingBriefCorrectionTransport(v *PendingBriefCorrection) *toolhttp.PendingBriefCorrectionTransport {
+	res := &toolhttp.PendingBriefCorrectionTransport{}
+	res.Subject = encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport(v.Subject)
+
+	return res
+}
+func encodeBriefCorrectionClarificationToBriefCorrectionClarificationTransport(v *BriefCorrectionClarification) *toolhttp.BriefCorrectionClarificationTransport {
+	res := &toolhttp.BriefCorrectionClarificationTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+func encodeBriefCorrectionCoverageToBriefCorrectionCoverageTransport(v *BriefCorrectionCoverage) *toolhttp.BriefCorrectionCoverageTransport {
+	res := &toolhttp.BriefCorrectionCoverageTransport{
+		Reason:  &v.Reason,
+		Wording: &v.Wording,
+	}
+
+	return res
+}
+func encodeRevisedBriefWordingToRevisedBriefWordingTransport(v *RevisedBriefWording) *toolhttp.RevisedBriefWordingTransport {
+	res := &toolhttp.RevisedBriefWordingTransport{
+		Wording: &v.Wording,
+	}
+
+	return res
+}
+func encodeRemovedBriefOutcomeToRemovedBriefOutcomeTransport(v *RemovedBriefOutcome) *toolhttp.RemovedBriefOutcomeTransport {
+	res := &toolhttp.RemovedBriefOutcomeTransport{}
+
+	return res
+}
+func encodeClosedBriefCorrectionToClosedBriefCorrectionTransport(v *ClosedBriefCorrection) *toolhttp.ClosedBriefCorrectionTransport {
+	res := &toolhttp.ClosedBriefCorrectionTransport{}
 
 	return res
 }
@@ -95629,6 +100686,74 @@ func encodeDesignEvidenceContentToDesignEvidenceContentTransport(v *DesignEviden
 		TotalBytes: &v.TotalBytes,
 		NextCursor: v.NextCursor,
 	}
+
+	return res
+}
+func decodeBriefCorrectionExplanationTransportToBriefCorrectionExplanation(v *toolhttp.BriefCorrectionExplanationTransport) *BriefCorrectionExplanation {
+	res := &BriefCorrectionExplanation{}
+	switch string(v.Reason.Kind()) {
+	case "already_covered":
+		actual, _ := v.Reason.AsAlreadyCovered()
+		var obj *ExistingBriefWording
+		if actual != nil {
+			obj = decodeExistingBriefWordingTransportToExistingBriefWording(actual)
+		}
+		u := res.Reason
+		u.SetAlreadyCovered((*ExistingBriefWording)(obj))
+		res.Reason = u
+	case "needs_clarification":
+		actual, _ := v.Reason.AsNeedsClarification()
+		var obj *BriefCorrectionClarification
+		if actual != nil {
+			obj = decodeBriefCorrectionClarificationTransportToBriefCorrectionClarification(actual)
+		}
+		u := res.Reason
+		u.SetNeedsClarification((*BriefCorrectionClarification)(obj))
+		res.Reason = u
+	}
+
+	return res
+}
+func decodeExistingBriefWordingTransportToExistingBriefWording(v *toolhttp.ExistingBriefWordingTransport) *ExistingBriefWording {
+	res := &ExistingBriefWording{
+		Reason: *v.Reason,
+	}
+	res.Subject = decodeBriefCorrectionSubjectTransportToBriefCorrectionSubject(v.Subject)
+
+	return res
+}
+func encodeBriefCorrectionExplanationToBriefCorrectionExplanationTransport(v *BriefCorrectionExplanation) *toolhttp.BriefCorrectionExplanationTransport {
+	res := &toolhttp.BriefCorrectionExplanationTransport{}
+	var reasonValue toolhttp.BriefCorrectionExplanationReason
+	switch string(v.Reason.Kind()) {
+	case "already_covered":
+		actual, _ := v.Reason.AsAlreadyCovered()
+		var obj *toolhttp.ExistingBriefWordingTransport
+		if actual != nil {
+			obj = encodeExistingBriefWordingToExistingBriefWordingTransport(actual)
+		}
+		u := reasonValue
+		u.SetAlreadyCovered((*toolhttp.ExistingBriefWordingTransport)(obj))
+		reasonValue = u
+	case "needs_clarification":
+		actual, _ := v.Reason.AsNeedsClarification()
+		var obj *toolhttp.BriefCorrectionClarificationTransport
+		if actual != nil {
+			obj = encodeBriefCorrectionClarificationToBriefCorrectionClarificationTransport(actual)
+		}
+		u := reasonValue
+		u.SetNeedsClarification((*toolhttp.BriefCorrectionClarificationTransport)(obj))
+		reasonValue = u
+	}
+	res.Reason = &reasonValue
+
+	return res
+}
+func encodeExistingBriefWordingToExistingBriefWordingTransport(v *ExistingBriefWording) *toolhttp.ExistingBriefWordingTransport {
+	res := &toolhttp.ExistingBriefWordingTransport{
+		Reason: &v.Reason,
+	}
+	res.Subject = encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport(v.Subject)
 
 	return res
 }

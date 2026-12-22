@@ -6956,8 +6956,9 @@ func DecodeReadSubmittedBriefRequest(mux goahttp.Muxer, decoder func(*http.Reque
 	return func(r *http.Request) (*highbay.ReadSubmittedBriefPayload, error) {
 		var payload *highbay.ReadSubmittedBriefPayload
 		var (
-			changeID string
-			err      error
+			changeID          string
+			correctionDetails *bool
+			err               error
 
 			params = mux.Vars(r)
 		)
@@ -6965,10 +6966,20 @@ func DecodeReadSubmittedBriefRequest(mux goahttp.Muxer, decoder func(*http.Reque
 		if utf8.RuneCountInString(changeID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
 		}
+		{
+			correctionDetailsRaw := r.URL.Query().Get("correction_details")
+			if correctionDetailsRaw != "" {
+				v, err2 := strconv.ParseBool(correctionDetailsRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("correction_details", correctionDetailsRaw, "boolean"))
+				}
+				correctionDetails = &v
+			}
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewReadSubmittedBriefPayload(changeID)
+		payload = NewReadSubmittedBriefPayload(changeID, correctionDetails)
 
 		return payload, nil
 	}
@@ -7283,7 +7294,7 @@ func EncodeGetBriefError(encoder func(context.Context, http.ResponseWriter) goah
 // by the highbay record_brief_outcomes endpoint.
 func EncodeRecordBriefOutcomesResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
 	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.BriefOutcomes)
+		res, _ := v.(*highbay.RecordBriefOutcomesResult)
 		enc := encoder(ctx, w)
 		body := NewRecordBriefOutcomesResponseBody(res)
 		w.WriteHeader(http.StatusOK)
@@ -7392,6 +7403,240 @@ func EncodeRecordBriefOutcomesError(encoder func(context.Context, http.ResponseW
 				body = formatter(ctx, res)
 			} else {
 				body = NewRecordBriefOutcomesForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeSubmitBriefCorrectionResponse returns an encoder for responses
+// returned by the highbay submit_brief_correction endpoint.
+func EncodeSubmitBriefCorrectionResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.BriefCorrection)
+		enc := encoder(ctx, w)
+		body := NewSubmitBriefCorrectionResponseBody(res)
+		w.WriteHeader(http.StatusAccepted)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeSubmitBriefCorrectionRequest returns a decoder for requests sent to
+// the highbay submit_brief_correction endpoint.
+func DecodeSubmitBriefCorrectionRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.SubmitBriefCorrectionPayload, error) {
+	return func(r *http.Request) (*highbay.SubmitBriefCorrectionPayload, error) {
+		var payload *highbay.SubmitBriefCorrectionPayload
+		var (
+			body SubmitBriefCorrectionRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateSubmitBriefCorrectionRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			changeID string
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewSubmitBriefCorrectionPayload(&body, changeID)
+
+		return payload, nil
+	}
+}
+
+// EncodeSubmitBriefCorrectionError returns an encoder for errors returned by
+// the submit_brief_correction highbay endpoint.
+func EncodeSubmitBriefCorrectionError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSubmitBriefCorrectionNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSubmitBriefCorrectionConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSubmitBriefCorrectionUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSubmitBriefCorrectionForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeWithdrawBriefCorrectionResponse returns an encoder for responses
+// returned by the highbay withdraw_brief_correction endpoint.
+func EncodeWithdrawBriefCorrectionResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.BriefCorrection)
+		enc := encoder(ctx, w)
+		body := NewWithdrawBriefCorrectionResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeWithdrawBriefCorrectionRequest returns a decoder for requests sent to
+// the highbay withdraw_brief_correction endpoint.
+func DecodeWithdrawBriefCorrectionRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.WithdrawBriefCorrectionPayload, error) {
+	return func(r *http.Request) (*highbay.WithdrawBriefCorrectionPayload, error) {
+		var payload *highbay.WithdrawBriefCorrectionPayload
+		var (
+			changeID         string
+			correctionID     string
+			outcomesRevision int64
+			err              error
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		correctionID = params["correction_id"]
+		if utf8.RuneCountInString(correctionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("correction_id", correctionID, utf8.RuneCountInString(correctionID), 1, true))
+		}
+		{
+			outcomesRevisionRaw := r.URL.Query().Get("outcomes_revision")
+			if outcomesRevisionRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("outcomes_revision", "query string"))
+			}
+			v, err2 := strconv.ParseInt(outcomesRevisionRaw, 10, 64)
+			if err2 != nil {
+				err = goa.MergeErrors(err, goa.InvalidFieldTypeError("outcomes_revision", outcomesRevisionRaw, "integer"))
+			}
+			outcomesRevision = v
+		}
+		if outcomesRevision < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("outcomes_revision", outcomesRevision, 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewWithdrawBriefCorrectionPayload(changeID, correctionID, outcomesRevision)
+
+		return payload, nil
+	}
+}
+
+// EncodeWithdrawBriefCorrectionError returns an encoder for errors returned by
+// the withdraw_brief_correction highbay endpoint.
+func EncodeWithdrawBriefCorrectionError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewWithdrawBriefCorrectionNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewWithdrawBriefCorrectionConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewWithdrawBriefCorrectionForbiddenResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusForbidden)
@@ -19927,6 +20172,224 @@ func marshalHighbayBriefSourceReadToBriefSourceReadResponseBody(v *highbay.Brief
 	return res
 }
 
+// marshalHighbayBriefFeedbackToBriefFeedbackResponseBody builds a value of
+// type *BriefFeedbackResponseBody from a value of type *highbay.BriefFeedback.
+func marshalHighbayBriefFeedbackToBriefFeedbackResponseBody(v *highbay.BriefFeedback) *BriefFeedbackResponseBody {
+	res := &BriefFeedbackResponseBody{}
+	if v.Corrections != nil {
+		res.Corrections = make([]*BriefCorrectionResponseBody, len(v.Corrections))
+		for i, val := range v.Corrections {
+			if val == nil {
+				res.Corrections[i] = nil
+				continue
+			}
+			res.Corrections[i] = marshalHighbayBriefCorrectionToBriefCorrectionResponseBody(val)
+		}
+	} else {
+		res.Corrections = []*BriefCorrectionResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayBriefCorrectionToBriefCorrectionResponseBody builds a value of
+// type *BriefCorrectionResponseBody from a value of type
+// *highbay.BriefCorrection.
+func marshalHighbayBriefCorrectionToBriefCorrectionResponseBody(v *highbay.BriefCorrection) *BriefCorrectionResponseBody {
+	res := &BriefCorrectionResponseBody{
+		CorrectionID:     v.CorrectionID,
+		Original:         v.Original,
+		Text:             v.Text,
+		OutcomesRevision: v.OutcomesRevision,
+	}
+	if v.Subject != nil {
+		res.Subject = marshalHighbayBriefCorrectionSubjectToBriefCorrectionSubjectResponseBody(v.Subject)
+	}
+	if v.Disposition.Kind() != "" {
+		switch string(v.Disposition.Kind()) {
+		case "pending":
+			actual, _ := v.Disposition.AsPending()
+			var obj *PendingBriefCorrectionResponseBody
+			if actual != nil {
+				obj = marshalHighbayPendingBriefCorrectionToPendingBriefCorrectionResponseBody(actual)
+			}
+			u := res.Disposition
+			u.SetPending((*PendingBriefCorrectionResponseBody)(obj))
+			res.Disposition = u
+		case "clarification_requested":
+			actual, _ := v.Disposition.AsClarificationRequested()
+			var obj *BriefCorrectionClarificationResponseBody
+			if actual != nil {
+				obj = marshalHighbayBriefCorrectionClarificationToBriefCorrectionClarificationResponseBody(actual)
+			}
+			u := res.Disposition
+			u.SetClarificationRequested((*BriefCorrectionClarificationResponseBody)(obj))
+			res.Disposition = u
+		case "already_covered":
+			actual, _ := v.Disposition.AsAlreadyCovered()
+			var obj *BriefCorrectionCoverageResponseBody
+			if actual != nil {
+				obj = marshalHighbayBriefCorrectionCoverageToBriefCorrectionCoverageResponseBody(actual)
+			}
+			u := res.Disposition
+			u.SetAlreadyCovered((*BriefCorrectionCoverageResponseBody)(obj))
+			res.Disposition = u
+		case "reworded":
+			actual, _ := v.Disposition.AsReworded()
+			var obj *RevisedBriefWordingResponseBody
+			if actual != nil {
+				obj = marshalHighbayRevisedBriefWordingToRevisedBriefWordingResponseBody(actual)
+			}
+			u := res.Disposition
+			u.SetReworded((*RevisedBriefWordingResponseBody)(obj))
+			res.Disposition = u
+		case "outcome_removed":
+			actual, _ := v.Disposition.AsOutcomeRemoved()
+			var obj *RemovedBriefOutcomeResponseBody
+			if actual != nil {
+				obj = marshalHighbayRemovedBriefOutcomeToRemovedBriefOutcomeResponseBody(actual)
+			}
+			u := res.Disposition
+			u.SetOutcomeRemoved((*RemovedBriefOutcomeResponseBody)(obj))
+			res.Disposition = u
+		case "withdrawn":
+			actual, _ := v.Disposition.AsWithdrawn()
+			var obj *ClosedBriefCorrectionResponseBody
+			if actual != nil {
+				obj = marshalHighbayClosedBriefCorrectionToClosedBriefCorrectionResponseBody(actual)
+			}
+			u := res.Disposition
+			u.SetWithdrawn((*ClosedBriefCorrectionResponseBody)(obj))
+			res.Disposition = u
+		case "replaced":
+			actual, _ := v.Disposition.AsReplaced()
+			var obj *ClosedBriefCorrectionResponseBody
+			if actual != nil {
+				obj = marshalHighbayClosedBriefCorrectionToClosedBriefCorrectionResponseBody(actual)
+			}
+			u := res.Disposition
+			u.SetReplaced((*ClosedBriefCorrectionResponseBody)(obj))
+			res.Disposition = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayBriefCorrectionSubjectToBriefCorrectionSubjectResponseBody
+// builds a value of type *BriefCorrectionSubjectResponseBody from a value of
+// type *highbay.BriefCorrectionSubject.
+func marshalHighbayBriefCorrectionSubjectToBriefCorrectionSubjectResponseBody(v *highbay.BriefCorrectionSubject) *BriefCorrectionSubjectResponseBody {
+	res := &BriefCorrectionSubjectResponseBody{}
+	if v.Target.Kind() != "" {
+		switch string(v.Target.Kind()) {
+		case "scope":
+			actual, _ := v.Target.AsScope()
+			var obj *BriefScopeResponseBody
+			if actual != nil {
+				obj = marshalHighbayBriefScopeToBriefScopeResponseBody(actual)
+			}
+			u := res.Target
+			u.SetScope((*BriefScopeResponseBody)(obj))
+			res.Target = u
+		case "outcome":
+			actual, _ := v.Target.AsOutcome()
+			var obj *BriefOutcomeNumberResponseBody
+			if actual != nil {
+				obj = marshalHighbayBriefOutcomeNumberToBriefOutcomeNumberResponseBody(actual)
+			}
+			u := res.Target
+			u.SetOutcome((*BriefOutcomeNumberResponseBody)(obj))
+			res.Target = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayBriefScopeToBriefScopeResponseBody builds a value of type
+// *BriefScopeResponseBody from a value of type *highbay.BriefScope.
+func marshalHighbayBriefScopeToBriefScopeResponseBody(v *highbay.BriefScope) *BriefScopeResponseBody {
+	res := &BriefScopeResponseBody{}
+
+	return res
+}
+
+// marshalHighbayBriefOutcomeNumberToBriefOutcomeNumberResponseBody builds a
+// value of type *BriefOutcomeNumberResponseBody from a value of type
+// *highbay.BriefOutcomeNumber.
+func marshalHighbayBriefOutcomeNumberToBriefOutcomeNumberResponseBody(v *highbay.BriefOutcomeNumber) *BriefOutcomeNumberResponseBody {
+	res := &BriefOutcomeNumberResponseBody{
+		Number: v.Number,
+	}
+
+	return res
+}
+
+// marshalHighbayPendingBriefCorrectionToPendingBriefCorrectionResponseBody
+// builds a value of type *PendingBriefCorrectionResponseBody from a value of
+// type *highbay.PendingBriefCorrection.
+func marshalHighbayPendingBriefCorrectionToPendingBriefCorrectionResponseBody(v *highbay.PendingBriefCorrection) *PendingBriefCorrectionResponseBody {
+	res := &PendingBriefCorrectionResponseBody{}
+	if v.Subject != nil {
+		res.Subject = marshalHighbayBriefCorrectionSubjectToBriefCorrectionSubjectResponseBody(v.Subject)
+	}
+
+	return res
+}
+
+// marshalHighbayBriefCorrectionClarificationToBriefCorrectionClarificationResponseBody
+// builds a value of type *BriefCorrectionClarificationResponseBody from a
+// value of type *highbay.BriefCorrectionClarification.
+func marshalHighbayBriefCorrectionClarificationToBriefCorrectionClarificationResponseBody(v *highbay.BriefCorrectionClarification) *BriefCorrectionClarificationResponseBody {
+	res := &BriefCorrectionClarificationResponseBody{
+		Reason: v.Reason,
+	}
+
+	return res
+}
+
+// marshalHighbayBriefCorrectionCoverageToBriefCorrectionCoverageResponseBody
+// builds a value of type *BriefCorrectionCoverageResponseBody from a value of
+// type *highbay.BriefCorrectionCoverage.
+func marshalHighbayBriefCorrectionCoverageToBriefCorrectionCoverageResponseBody(v *highbay.BriefCorrectionCoverage) *BriefCorrectionCoverageResponseBody {
+	res := &BriefCorrectionCoverageResponseBody{
+		Reason:  v.Reason,
+		Wording: v.Wording,
+	}
+
+	return res
+}
+
+// marshalHighbayRevisedBriefWordingToRevisedBriefWordingResponseBody builds a
+// value of type *RevisedBriefWordingResponseBody from a value of type
+// *highbay.RevisedBriefWording.
+func marshalHighbayRevisedBriefWordingToRevisedBriefWordingResponseBody(v *highbay.RevisedBriefWording) *RevisedBriefWordingResponseBody {
+	res := &RevisedBriefWordingResponseBody{
+		Wording: v.Wording,
+	}
+
+	return res
+}
+
+// marshalHighbayRemovedBriefOutcomeToRemovedBriefOutcomeResponseBody builds a
+// value of type *RemovedBriefOutcomeResponseBody from a value of type
+// *highbay.RemovedBriefOutcome.
+func marshalHighbayRemovedBriefOutcomeToRemovedBriefOutcomeResponseBody(v *highbay.RemovedBriefOutcome) *RemovedBriefOutcomeResponseBody {
+	res := &RemovedBriefOutcomeResponseBody{}
+
+	return res
+}
+
+// marshalHighbayClosedBriefCorrectionToClosedBriefCorrectionResponseBody
+// builds a value of type *ClosedBriefCorrectionResponseBody from a value of
+// type *highbay.ClosedBriefCorrection.
+func marshalHighbayClosedBriefCorrectionToClosedBriefCorrectionResponseBody(v *highbay.ClosedBriefCorrection) *ClosedBriefCorrectionResponseBody {
+	res := &ClosedBriefCorrectionResponseBody{}
+
+	return res
+}
+
 // unmarshalExistingServiceRequestBodyToHighbayExistingService builds a value
 // of type *highbay.ExistingService from a value of type
 // *ExistingServiceRequestBody.
@@ -19971,6 +20434,9 @@ func marshalHighbaySubmittedBriefToSubmittedBriefResponseBody(v *highbay.Submitt
 	}
 	if v.Outcomes != nil {
 		res.Outcomes = marshalHighbayBriefOutcomesToBriefOutcomesResponseBody(v.Outcomes)
+	}
+	if v.Feedback != nil {
+		res.Feedback = marshalHighbayBriefFeedbackToBriefFeedbackResponseBody(v.Feedback)
 	}
 	if v.Delivery != nil {
 		res.Delivery = marshalHighbayBriefDeliveryToBriefDeliveryResponseBody(v.Delivery)
@@ -20024,6 +20490,15 @@ func marshalHighbayBriefNextActionOutcomeToBriefNextActionOutcomeResponseBody(v 
 			u := res.Action
 			u.SetContinueDesign((*ContinueDesignResponseBody)(obj))
 			res.Action = u
+		case "ready_to_draft":
+			actual, _ := v.Action.AsReadyToDraft()
+			var obj *ReadyToDraftResponseBody
+			if actual != nil {
+				obj = marshalHighbayReadyToDraftToReadyToDraftResponseBody(actual)
+			}
+			u := res.Action
+			u.SetReadyToDraft((*ReadyToDraftResponseBody)(obj))
+			res.Action = u
 		case "initialize_project":
 			actual, _ := v.Action.AsInitializeProject()
 			var obj *InitializeProjectResponseBody
@@ -20041,6 +20516,42 @@ func marshalHighbayBriefNextActionOutcomeToBriefNextActionOutcomeResponseBody(v 
 			}
 			u := res.Action
 			u.SetWorkspace((*BriefWorkspaceActionResponseBody)(obj))
+			res.Action = u
+		case "record_outcomes":
+			actual, _ := v.Action.AsRecordOutcomes()
+			var obj *BriefChecksInProgressResponseBody
+			if actual != nil {
+				obj = marshalHighbayBriefChecksInProgressToBriefChecksInProgressResponseBody(actual)
+			}
+			u := res.Action
+			u.SetRecordOutcomes((*BriefChecksInProgressResponseBody)(obj))
+			res.Action = u
+		case "wait_for_checks":
+			actual, _ := v.Action.AsWaitForChecks()
+			var obj *BriefChecksInProgressResponseBody
+			if actual != nil {
+				obj = marshalHighbayBriefChecksInProgressToBriefChecksInProgressResponseBody(actual)
+			}
+			u := res.Action
+			u.SetWaitForChecks((*BriefChecksInProgressResponseBody)(obj))
+			res.Action = u
+		case "address_correction":
+			actual, _ := v.Action.AsAddressCorrection()
+			var obj *BriefCorrectionResponseBody
+			if actual != nil {
+				obj = marshalHighbayBriefCorrectionToBriefCorrectionResponseBody(actual)
+			}
+			u := res.Action
+			u.SetAddressCorrection((*BriefCorrectionResponseBody)(obj))
+			res.Action = u
+		case "clarify_correction":
+			actual, _ := v.Action.AsClarifyCorrection()
+			var obj *BriefCorrectionResponseBody
+			if actual != nil {
+				obj = marshalHighbayBriefCorrectionToBriefCorrectionResponseBody(actual)
+			}
+			u := res.Action
+			u.SetClarifyCorrection((*BriefCorrectionResponseBody)(obj))
 			res.Action = u
 		}
 	}
@@ -20081,6 +20592,14 @@ func marshalHighbayContinueDesignToContinueDesignResponseBody(v *highbay.Continu
 	return res
 }
 
+// marshalHighbayReadyToDraftToReadyToDraftResponseBody builds a value of type
+// *ReadyToDraftResponseBody from a value of type *highbay.ReadyToDraft.
+func marshalHighbayReadyToDraftToReadyToDraftResponseBody(v *highbay.ReadyToDraft) *ReadyToDraftResponseBody {
+	res := &ReadyToDraftResponseBody{}
+
+	return res
+}
+
 // marshalHighbayInitializeProjectToInitializeProjectResponseBody builds a
 // value of type *InitializeProjectResponseBody from a value of type
 // *highbay.InitializeProject.
@@ -20096,6 +20615,17 @@ func marshalHighbayInitializeProjectToInitializeProjectResponseBody(v *highbay.I
 func marshalHighbayBriefWorkspaceActionToBriefWorkspaceActionResponseBody(v *highbay.BriefWorkspaceAction) *BriefWorkspaceActionResponseBody {
 	res := &BriefWorkspaceActionResponseBody{
 		Action: string(v.Action),
+	}
+
+	return res
+}
+
+// marshalHighbayBriefChecksInProgressToBriefChecksInProgressResponseBody
+// builds a value of type *BriefChecksInProgressResponseBody from a value of
+// type *highbay.BriefChecksInProgress.
+func marshalHighbayBriefChecksInProgressToBriefChecksInProgressResponseBody(v *highbay.BriefChecksInProgress) *BriefChecksInProgressResponseBody {
+	res := &BriefChecksInProgressResponseBody{
+		Commit: string(v.Commit),
 	}
 
 	return res
@@ -20248,6 +20778,106 @@ func unmarshalBriefSourceReadRequestBodyToHighbayBriefSourceRead(v *BriefSourceR
 		Locator:  *v.Locator,
 		ReadAt:   v.ReadAt,
 		Observed: *v.Observed,
+	}
+
+	return res
+}
+
+// unmarshalBriefCorrectionExplanationRequestBodyToHighbayBriefCorrectionExplanation
+// builds a value of type *highbay.BriefCorrectionExplanation from a value of
+// type *BriefCorrectionExplanationRequestBody.
+func unmarshalBriefCorrectionExplanationRequestBodyToHighbayBriefCorrectionExplanation(v *BriefCorrectionExplanationRequestBody) *highbay.BriefCorrectionExplanation {
+	res := &highbay.BriefCorrectionExplanation{}
+	switch string(v.Reason.Kind()) {
+	case "already_covered":
+		actual, _ := v.Reason.AsAlreadyCovered()
+		var obj *highbay.ExistingBriefWording
+		if actual != nil {
+			obj = unmarshalExistingBriefWordingRequestBodyToHighbayExistingBriefWording(actual)
+		}
+		u := res.Reason
+		u.SetAlreadyCovered((*highbay.ExistingBriefWording)(obj))
+		res.Reason = u
+	case "needs_clarification":
+		actual, _ := v.Reason.AsNeedsClarification()
+		var obj *highbay.BriefCorrectionClarification
+		if actual != nil {
+			obj = unmarshalBriefCorrectionClarificationRequestBodyToHighbayBriefCorrectionClarification(actual)
+		}
+		u := res.Reason
+		u.SetNeedsClarification((*highbay.BriefCorrectionClarification)(obj))
+		res.Reason = u
+	}
+
+	return res
+}
+
+// unmarshalExistingBriefWordingRequestBodyToHighbayExistingBriefWording builds
+// a value of type *highbay.ExistingBriefWording from a value of type
+// *ExistingBriefWordingRequestBody.
+func unmarshalExistingBriefWordingRequestBodyToHighbayExistingBriefWording(v *ExistingBriefWordingRequestBody) *highbay.ExistingBriefWording {
+	res := &highbay.ExistingBriefWording{
+		Reason: *v.Reason,
+	}
+	res.Subject = unmarshalBriefCorrectionSubjectRequestBodyToHighbayBriefCorrectionSubject(v.Subject)
+
+	return res
+}
+
+// unmarshalBriefCorrectionSubjectRequestBodyToHighbayBriefCorrectionSubject
+// builds a value of type *highbay.BriefCorrectionSubject from a value of type
+// *BriefCorrectionSubjectRequestBody.
+func unmarshalBriefCorrectionSubjectRequestBodyToHighbayBriefCorrectionSubject(v *BriefCorrectionSubjectRequestBody) *highbay.BriefCorrectionSubject {
+	res := &highbay.BriefCorrectionSubject{}
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *highbay.BriefScope
+		if actual != nil {
+			obj = unmarshalBriefScopeRequestBodyToHighbayBriefScope(actual)
+		}
+		u := res.Target
+		u.SetScope((*highbay.BriefScope)(obj))
+		res.Target = u
+	case "outcome":
+		actual, _ := v.Target.AsOutcome()
+		var obj *highbay.BriefOutcomeNumber
+		if actual != nil {
+			obj = unmarshalBriefOutcomeNumberRequestBodyToHighbayBriefOutcomeNumber(actual)
+		}
+		u := res.Target
+		u.SetOutcome((*highbay.BriefOutcomeNumber)(obj))
+		res.Target = u
+	}
+
+	return res
+}
+
+// unmarshalBriefScopeRequestBodyToHighbayBriefScope builds a value of type
+// *highbay.BriefScope from a value of type *BriefScopeRequestBody.
+func unmarshalBriefScopeRequestBodyToHighbayBriefScope(v *BriefScopeRequestBody) *highbay.BriefScope {
+	res := &highbay.BriefScope{}
+
+	return res
+}
+
+// unmarshalBriefOutcomeNumberRequestBodyToHighbayBriefOutcomeNumber builds a
+// value of type *highbay.BriefOutcomeNumber from a value of type
+// *BriefOutcomeNumberRequestBody.
+func unmarshalBriefOutcomeNumberRequestBodyToHighbayBriefOutcomeNumber(v *BriefOutcomeNumberRequestBody) *highbay.BriefOutcomeNumber {
+	res := &highbay.BriefOutcomeNumber{
+		Number: *v.Number,
+	}
+
+	return res
+}
+
+// unmarshalBriefCorrectionClarificationRequestBodyToHighbayBriefCorrectionClarification
+// builds a value of type *highbay.BriefCorrectionClarification from a value of
+// type *BriefCorrectionClarificationRequestBody.
+func unmarshalBriefCorrectionClarificationRequestBodyToHighbayBriefCorrectionClarification(v *BriefCorrectionClarificationRequestBody) *highbay.BriefCorrectionClarification {
+	res := &highbay.BriefCorrectionClarification{
+		Reason: *v.Reason,
 	}
 
 	return res

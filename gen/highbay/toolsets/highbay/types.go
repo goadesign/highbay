@@ -1136,6 +1136,10 @@ type (
 	ProposeChangePayload = struct {
 		// Server-issued identifier of the submitted brief this proposal addresses.
 		ChangeID string
+		// Revision of the brief direction the author used for the analysis. Required
+		// when the brief has accepted a correction. Zero names a brief with no
+		// outcomes report.
+		OutcomesRevision *int64
 		// op_id of a succeeded refresh_story operation whose evaluated draft this card
 		// adopts: its design, Stories, architecture, go.mod and made-from list.
 		// Required when the project folder holds a go.mod; Highbay reads no file.
@@ -1304,14 +1308,20 @@ type (
 	RecordBriefOutcomesPayload = struct {
 		// The brief from get_brief.
 		ChangeID string
-		// The outcomes revision returned by get_brief, or zero if the brief has no
-		// outcomes yet.
+		// The revision of the direction and corrections from get_brief, or zero before
+		// the first report.
 		PreviousRevision int64
 		// The complete replacement scope and outcomes.
 		Direction *BriefDesignDirection
+		// For the next saved correction, explain why the existing wording covers it or
+		// what the person needs to clarify. Keep the current direction when supplying
+		// this explanation.
+		CorrectionExplanation *BriefCorrectionExplanation
 	}
 	// RecordBriefOutcomesResult defines the JSON result for the highbay.record_brief_outcomes tool.
 	RecordBriefOutcomesResult = struct {
+		// Who acts next after this report and the one available step.
+		NextAction *BriefNextActionOutcome
 		// Version to use when replacing this direction.
 		Revision int64
 		// The system's scope and the outcomes the Architect plans to cover.
@@ -1994,6 +2004,49 @@ type (
 		// Full commit ID on that branch.
 		HeadCommit string
 	}
+	// BriefChecksInProgress is a nested type used by the generated JSON contract.
+	BriefChecksInProgress = struct {
+		// The exact commit Highbay is checking for this brief.
+		Commit RepositoryCommit
+	}
+	// BriefCorrection is a nested type used by the generated JSON contract.
+	BriefCorrection = struct {
+		// Identifier Highbay assigned when the person submitted the correction.
+		CorrectionID string
+		// The subject selected in the direction the person reviewed.
+		Subject *BriefCorrectionSubject
+		// Exact wording of the subject when the person submitted the correction.
+		Original string
+		// The person's requested change.
+		Text string
+		// Revision that saved the correction or its latest disposition.
+		OutcomesRevision int64
+		// What has happened to this correction and who needs to act next.
+		Disposition BriefCorrectionDisposition
+	}
+	// BriefCorrectionClarification is a nested type used by the generated JSON contract.
+	BriefCorrectionClarification = struct {
+		// The contradiction or missing detail the person needs to resolve.
+		Reason string
+	}
+	// BriefCorrectionCoverage is a nested type used by the generated JSON contract.
+	BriefCorrectionCoverage = struct {
+		// How the reported direction covers the person's correction.
+		Reason string
+		// The exact saved scope or outcome that covers the request.
+		Wording string
+	}
+	// BriefCorrectionExplanation is a nested type used by the generated JSON contract.
+	BriefCorrectionExplanation = struct {
+		// The existing wording already covers the request, or the person needs to
+		// clarify it.
+		Reason BriefCorrectionExplanationReason
+	}
+	// BriefCorrectionSubject is a nested type used by the generated JSON contract.
+	BriefCorrectionSubject = struct {
+		// The scope sentence or the exact outcome the person selected.
+		Target BriefCorrectionTarget
+	}
 	// BriefDelivery is a nested type used by the generated JSON contract.
 	BriefDelivery = struct {
 		// Number of existing service boundary exceptions the owner chose to keep at
@@ -2023,12 +2076,17 @@ type (
 	}
 	// BriefNextActionOutcome is a nested type used by the generated JSON contract.
 	BriefNextActionOutcome = struct {
-		// Who must act next: the person, or the Architect.
+		// The person, the Architect, or Highbay when the server is still finishing a
+		// check.
 		Actor string
-		// The single setup step that applies to this brief, derived by the server from
-		// the workspace adoption and the brief's saved scope. Exactly one variant is
-		// active.
+		// The one available step, derived from the brief's saved inputs, scope and
+		// current repository checks.
 		Action BriefNextAction
+	}
+	// BriefOutcomeNumber is a nested type used by the generated JSON contract.
+	BriefOutcomeNumber = struct {
+		// One-based number shown next to that outcome.
+		Number int
 	}
 	// BriefOutcomes is a nested type used by the generated JSON contract.
 	BriefOutcomes = struct {
@@ -2036,6 +2094,9 @@ type (
 		Revision int64
 		// The system's scope and the outcomes the Architect plans to cover.
 		Direction *BriefDesignDirection
+	}
+	// BriefScope is a nested type used by the generated JSON contract.
+	BriefScope = struct {
 	}
 	// BriefSourceRead is a nested type used by the generated JSON contract.
 	BriefSourceRead = struct {
@@ -2561,6 +2622,9 @@ type (
 		// because a clientPackage override was empty.
 		AttemptedPackage *string
 	}
+	// ClosedBriefCorrection is a nested type used by the generated JSON contract.
+	ClosedBriefCorrection = struct {
+	}
 	// ConfirmedAnswer is a nested type used by the generated JSON contract.
 	ConfirmedAnswer = struct {
 		// Question identifier on the Change Card.
@@ -2994,6 +3058,13 @@ type (
 	// EndedManagedWorker is a nested type used by the generated JSON contract.
 	EndedManagedWorker = struct {
 	}
+	// ExistingBriefWording is a nested type used by the generated JSON contract.
+	ExistingBriefWording = struct {
+		// The current scope or outcome whose wording covers the correction.
+		Subject *BriefCorrectionSubject
+		// How the saved wording covers the person's request.
+		Reason string
+	}
 	// ExistingService is a nested type used by the generated JSON contract.
 	ExistingService = struct {
 		// Module-relative directory of the main package from the repository inspection.
@@ -3170,6 +3241,11 @@ type (
 		// First directory in path order, relative to the Go module. A dot denotes the
 		// module root.
 		ExampleDir string
+	}
+	// PendingBriefCorrection is a nested type used by the generated JSON contract.
+	PendingBriefCorrection = struct {
+		// The subject in the current direction, even if another correction moved it.
+		Subject *BriefCorrectionSubject
 	}
 	// PersonQuestionAnswer is a nested type used by the generated JSON contract.
 	PersonQuestionAnswer = struct {
@@ -3389,6 +3465,9 @@ type (
 	}
 	// QuestionSubjectChangeID is a nested type used by the generated JSON contract.
 	QuestionSubjectChangeID = string
+	// ReadyToDraft is a nested type used by the generated JSON contract.
+	ReadyToDraft = struct {
+	}
 	// RecordedCommitment is a nested type used by the generated JSON contract.
 	RecordedCommitment = struct {
 		// Label of the option the person chose.
@@ -3473,6 +3552,9 @@ type (
 		Examples []*AcceptanceExample
 		// Writer statements for this report; empty means Not stated.
 		CoverageStatements []*TestCoverageStatement
+	}
+	// RemovedBriefOutcome is a nested type used by the generated JSON contract.
+	RemovedBriefOutcome = struct {
 	}
 	// RepairCheck is a nested type used by the generated JSON contract.
 	RepairCheck = struct {
@@ -3668,6 +3750,11 @@ type (
 	}
 	// RetainQuestionAnswer is a nested type used by the generated JSON contract.
 	RetainQuestionAnswer = struct {
+	}
+	// RevisedBriefWording is a nested type used by the generated JSON contract.
+	RevisedBriefWording = struct {
+		// The new wording in the saved direction.
+		Wording string
 	}
 	// RunApprovalAvailable is a nested type used by the generated JSON contract.
 	RunApprovalAvailable = struct {

@@ -89,6 +89,8 @@ type Server struct {
 	BeginChange                   http.Handler
 	GetBrief                      http.Handler
 	RecordBriefOutcomes           http.Handler
+	SubmitBriefCorrection         http.Handler
+	WithdrawBriefCorrection       http.Handler
 	BeginMigrationChange          http.Handler
 	SkipLegacyCleanup             http.Handler
 	StartLegacyCleanup            http.Handler
@@ -255,6 +257,8 @@ func New(
 			{"BeginChange", "POST", "/changes/begin"},
 			{"GetBrief", "POST", "/changes/briefs/{change_id}/open"},
 			{"RecordBriefOutcomes", "PUT", "/changes/briefs/{change_id}/outcomes"},
+			{"SubmitBriefCorrection", "POST", "/changes/briefs/{change_id}/corrections"},
+			{"WithdrawBriefCorrection", "DELETE", "/changes/briefs/{change_id}/corrections/{correction_id}"},
 			{"BeginMigrationChange", "POST", "/changes/migration"},
 			{"SkipLegacyCleanup", "POST", "/workspace/adoption/migrations/{feature_change_id}/skip-cleanup"},
 			{"StartLegacyCleanup", "POST", "/workspace/adoption/migrations/{feature_change_id}/cleanup"},
@@ -388,6 +392,8 @@ func New(
 		BeginChange:                   NewBeginChangeHandler(e.BeginChange, mux, decoder, encoder, errhandler, formatter),
 		GetBrief:                      NewGetBriefHandler(e.GetBrief, mux, decoder, encoder, errhandler, formatter),
 		RecordBriefOutcomes:           NewRecordBriefOutcomesHandler(e.RecordBriefOutcomes, mux, decoder, encoder, errhandler, formatter),
+		SubmitBriefCorrection:         NewSubmitBriefCorrectionHandler(e.SubmitBriefCorrection, mux, decoder, encoder, errhandler, formatter),
+		WithdrawBriefCorrection:       NewWithdrawBriefCorrectionHandler(e.WithdrawBriefCorrection, mux, decoder, encoder, errhandler, formatter),
 		BeginMigrationChange:          NewBeginMigrationChangeHandler(e.BeginMigrationChange, mux, decoder, encoder, errhandler, formatter),
 		SkipLegacyCleanup:             NewSkipLegacyCleanupHandler(e.SkipLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
 		StartLegacyCleanup:            NewStartLegacyCleanupHandler(e.StartLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
@@ -528,6 +534,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.BeginChange = m(s.BeginChange)
 	s.GetBrief = m(s.GetBrief)
 	s.RecordBriefOutcomes = m(s.RecordBriefOutcomes)
+	s.SubmitBriefCorrection = m(s.SubmitBriefCorrection)
+	s.WithdrawBriefCorrection = m(s.WithdrawBriefCorrection)
 	s.BeginMigrationChange = m(s.BeginMigrationChange)
 	s.SkipLegacyCleanup = m(s.SkipLegacyCleanup)
 	s.StartLegacyCleanup = m(s.StartLegacyCleanup)
@@ -667,6 +675,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountBeginChangeHandler(mux, h.BeginChange)
 	MountGetBriefHandler(mux, h.GetBrief)
 	MountRecordBriefOutcomesHandler(mux, h.RecordBriefOutcomes)
+	MountSubmitBriefCorrectionHandler(mux, h.SubmitBriefCorrection)
+	MountWithdrawBriefCorrectionHandler(mux, h.WithdrawBriefCorrection)
 	MountBeginMigrationChangeHandler(mux, h.BeginMigrationChange)
 	MountSkipLegacyCleanupHandler(mux, h.SkipLegacyCleanup)
 	MountStartLegacyCleanupHandler(mux, h.StartLegacyCleanup)
@@ -4345,6 +4355,113 @@ func NewRecordBriefOutcomesHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "record_brief_outcomes")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountSubmitBriefCorrectionHandler configures the mux to serve the "highbay"
+// service "submit_brief_correction" endpoint.
+func MountSubmitBriefCorrectionHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/changes/briefs/{change_id}/corrections", f)
+}
+
+// NewSubmitBriefCorrectionHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "submit_brief_correction" endpoint.
+func NewSubmitBriefCorrectionHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeSubmitBriefCorrectionRequest(mux, decoder)
+		encodeResponse = EncodeSubmitBriefCorrectionResponse(encoder)
+		encodeError    = EncodeSubmitBriefCorrectionError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "submit_brief_correction")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountWithdrawBriefCorrectionHandler configures the mux to serve the
+// "highbay" service "withdraw_brief_correction" endpoint.
+func MountWithdrawBriefCorrectionHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("DELETE", "/changes/briefs/{change_id}/corrections/{correction_id}", f)
+}
+
+// NewWithdrawBriefCorrectionHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "withdraw_brief_correction"
+// endpoint.
+func NewWithdrawBriefCorrectionHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeWithdrawBriefCorrectionRequest(mux, decoder)
+		encodeResponse = EncodeWithdrawBriefCorrectionResponse(encoder)
+		encodeError    = EncodeWithdrawBriefCorrectionError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "withdraw_brief_correction")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

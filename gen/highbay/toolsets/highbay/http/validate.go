@@ -2031,6 +2031,11 @@ func ValidateProposeChangePayloadTransport(body *ProposeChangePayloadTransport) 
 	if body.Analysis == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "body"))
 	}
+	if body.OutcomesRevision != nil {
+		if *body.OutcomesRevision < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.outcomes_revision", *body.OutcomesRevision, 0, true))
+		}
+	}
 	if body.Analysis != nil {
 		if err2 := ValidateCP1AnalysisTransport(body.Analysis); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -2353,16 +2358,29 @@ func ValidateRecordBriefOutcomesPayloadTransport(body *RecordBriefOutcomesPayloa
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.CorrectionExplanation != nil {
+		if err2 := ValidateBriefCorrectionExplanationTransport(body.CorrectionExplanation); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
 // ValidateRecordBriefOutcomesResultTransport runs the validations defined on RecordBriefOutcomesResultTransport.
 func ValidateRecordBriefOutcomesResultTransport(body *RecordBriefOutcomesResultTransport) (err error) {
+	if body.NextAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_action", "body"))
+	}
 	if body.Revision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
 	}
 	if body.Direction == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("direction", "body"))
+	}
+	if body.NextAction != nil {
+		if err2 := ValidateBriefNextActionOutcomeTransport(body.NextAction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if body.Revision != nil {
 		if *body.Revision < 1 {
@@ -3930,6 +3948,181 @@ func ValidateBranchCommitTransport(body *BranchCommitTransport) (err error) {
 	return
 }
 
+// ValidateBriefChecksInProgressTransport runs the validations defined on BriefChecksInProgressTransport.
+func ValidateBriefChecksInProgressTransport(body *BriefChecksInProgressTransport) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// ValidateBriefCorrectionClarificationTransport runs the validations defined on BriefCorrectionClarificationTransport.
+func ValidateBriefCorrectionClarificationTransport(body *BriefCorrectionClarificationTransport) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", *body.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Reason) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 3500, false))
+		}
+	}
+	return
+}
+
+// ValidateBriefCorrectionCoverageTransport runs the validations defined on BriefCorrectionCoverageTransport.
+func ValidateBriefCorrectionCoverageTransport(body *BriefCorrectionCoverageTransport) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Wording == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("wording", "body"))
+	}
+	if body.Reason != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", *body.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Reason) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 3500, false))
+		}
+	}
+	return
+}
+
+// ValidateBriefCorrectionExplanationTransport runs the validations defined on BriefCorrectionExplanationTransport.
+func ValidateBriefCorrectionExplanationTransport(body *BriefCorrectionExplanationTransport) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+
+		if err2 := body.Reason.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Reason.Kind()) {
+			case "already_covered":
+				actual, _ := body.Reason.AsAlreadyCovered()
+				if actual != nil {
+					if err2 := ValidateExistingBriefWordingTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "needs_clarification":
+				actual, _ := body.Reason.AsNeedsClarification()
+				if actual != nil {
+					if err2 := ValidateBriefCorrectionClarificationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateBriefCorrectionSubjectTransport runs the validations defined on BriefCorrectionSubjectTransport.
+func ValidateBriefCorrectionSubjectTransport(body *BriefCorrectionSubjectTransport) (err error) {
+	if body.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if body.Target != nil {
+
+		if err2 := body.Target.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Target.Kind()) {
+			case "outcome":
+				actual, _ := body.Target.AsOutcome()
+				if actual != nil {
+					if err2 := ValidateBriefOutcomeNumberTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateBriefCorrectionTransport runs the validations defined on BriefCorrectionTransport.
+func ValidateBriefCorrectionTransport(body *BriefCorrectionTransport) (err error) {
+	if body.CorrectionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("correction_id", "body"))
+	}
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if body.Original == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original", "body"))
+	}
+	if body.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if body.OutcomesRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcomes_revision", "body"))
+	}
+	if body.Disposition == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("disposition", "body"))
+	}
+	if body.CorrectionID != nil {
+		if utf8.RuneCountInString(*body.CorrectionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.correction_id", *body.CorrectionID, utf8.RuneCountInString(*body.CorrectionID), 1, true))
+		}
+	}
+	if body.Subject != nil {
+		if err2 := ValidateBriefCorrectionSubjectTransport(body.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.OutcomesRevision != nil {
+		if *body.OutcomesRevision < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.outcomes_revision", *body.OutcomesRevision, 1, true))
+		}
+	}
+	if body.Disposition != nil {
+
+		if err2 := body.Disposition.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Disposition.Kind()) {
+			case "pending":
+				actual, _ := body.Disposition.AsPending()
+				if actual != nil {
+					if err2 := ValidatePendingBriefCorrectionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "clarification_requested":
+				actual, _ := body.Disposition.AsClarificationRequested()
+				if actual != nil {
+					if err2 := ValidateBriefCorrectionClarificationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "already_covered":
+				actual, _ := body.Disposition.AsAlreadyCovered()
+				if actual != nil {
+					if err2 := ValidateBriefCorrectionCoverageTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "reworded":
+				actual, _ := body.Disposition.AsReworded()
+				if actual != nil {
+					if err2 := ValidateRevisedBriefWordingTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
 // ValidateBriefDeliveryTransport runs the validations defined on BriefDeliveryTransport.
 func ValidateBriefDeliveryTransport(body *BriefDeliveryTransport) (err error) {
 	if body.State == nil {
@@ -4018,8 +4211,8 @@ func ValidateBriefNextActionOutcomeTransport(body *BriefNextActionOutcomeTranspo
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if body.Actor != nil {
-		if !(*body.Actor == "person" || *body.Actor == "architect") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor", *body.Actor, []any{"person", "architect"}))
+		if !(*body.Actor == "person" || *body.Actor == "architect" || *body.Actor == "highbay") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor", *body.Actor, []any{"person", "architect", "highbay"}))
 		}
 	}
 	if body.Action != nil {
@@ -4056,9 +4249,50 @@ func ValidateBriefNextActionOutcomeTransport(body *BriefNextActionOutcomeTranspo
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "record_outcomes":
+				actual, _ := body.Action.AsRecordOutcomes()
+				if actual != nil {
+					if err2 := ValidateBriefChecksInProgressTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "wait_for_checks":
+				actual, _ := body.Action.AsWaitForChecks()
+				if actual != nil {
+					if err2 := ValidateBriefChecksInProgressTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "address_correction":
+				actual, _ := body.Action.AsAddressCorrection()
+				if actual != nil {
+					if err2 := ValidateBriefCorrectionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "clarify_correction":
+				actual, _ := body.Action.AsClarifyCorrection()
+				if actual != nil {
+					if err2 := ValidateBriefCorrectionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
+	}
+	return
+}
+
+// ValidateBriefOutcomeNumberTransport runs the validations defined on BriefOutcomeNumberTransport.
+func ValidateBriefOutcomeNumberTransport(body *BriefOutcomeNumberTransport) (err error) {
+	if body.Number == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("number", "body"))
+	}
+	if body.Number != nil {
+		if *body.Number < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.number", *body.Number, 1, true))
+		}
 	}
 	return
 }
@@ -6327,6 +6561,28 @@ func ValidateEarlyAgreementReviewTransport(body *EarlyAgreementReviewTransport) 
 	return
 }
 
+// ValidateExistingBriefWordingTransport runs the validations defined on ExistingBriefWordingTransport.
+func ValidateExistingBriefWordingTransport(body *ExistingBriefWordingTransport) (err error) {
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Subject != nil {
+		if err2 := ValidateBriefCorrectionSubjectTransport(body.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Reason != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", *body.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Reason) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 3500, false))
+		}
+	}
+	return
+}
+
 // ValidateExistingServiceTransport runs the validations defined on ExistingServiceTransport.
 func ValidateExistingServiceTransport(body *ExistingServiceTransport) (err error) {
 	if body.PackageDir == nil {
@@ -6750,6 +7006,19 @@ func ValidateOutsideServiceDesignPackagesTransport(body *OutsideServiceDesignPac
 	if body.ExampleDir != nil {
 		if utf8.RuneCountInString(*body.ExampleDir) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_dir", *body.ExampleDir, utf8.RuneCountInString(*body.ExampleDir), 1, true))
+		}
+	}
+	return
+}
+
+// ValidatePendingBriefCorrectionTransport runs the validations defined on PendingBriefCorrectionTransport.
+func ValidatePendingBriefCorrectionTransport(body *PendingBriefCorrectionTransport) (err error) {
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if body.Subject != nil {
+		if err2 := ValidateBriefCorrectionSubjectTransport(body.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -7991,6 +8260,14 @@ func ValidateRestartForCurrentCommitTransport(body *RestartForCurrentCommitTrans
 	}
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// ValidateRevisedBriefWordingTransport runs the validations defined on RevisedBriefWordingTransport.
+func ValidateRevisedBriefWordingTransport(body *RevisedBriefWordingTransport) (err error) {
+	if body.Wording == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("wording", "body"))
 	}
 	return
 }
