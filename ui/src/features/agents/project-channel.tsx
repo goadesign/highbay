@@ -3,9 +3,10 @@
 import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Button, DockTabActive, DropdownItem, DropdownMenu, EditorSuggestions, FileInput, Icon, LinkButton,
-  RoleAvatar, Select, Textarea, renderMessageMarkdown, usePresence, type SelectOption,
+  RoleAvatar, Select, Textarea, WorkspaceLink, renderMessageMarkdown, usePresence, type SelectOption,
 } from "../../ui";
 import { attachmentError } from "../../domain/attachments";
+import { verificationReplyAddress, type VerdictAddress } from "../../domain/journey";
 import {
   channelMessageContent, channelReplyParent, decodeRecipient, encodeRecipient, replyRecipientForMessage,
   rewriteTeamMentions, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches, teamMessageToRef,
@@ -62,6 +63,7 @@ interface ProjectChannelProps {
   onConsumeMoveDraftFocus: (choice: ChannelReplyChoice) => boolean;
   onMoveDraft: () => void;
   onDismissReplyChoice: () => void;
+  onOpenVerificationLine?: (address: VerdictAddress) => void;
   onRecipient: (recipient: ChannelRecipientTarget) => void;
   onRefresh: () => void;
   onTerminal: (role: TeamRoleState, opener?: HTMLElement) => void;
@@ -95,8 +97,8 @@ export function ProjectChannel({
   dismissingQuestionIDs, onDismissQuestion,
   deliveryTracker, offline = false,
   readingPosition, onRememberReading, busy, disabled,
-  message, readError, replyTo, draftNotice, replyChoice, onCancelReply, onReplyMessage, onConsumeMoveDraftFocus, onMoveDraft,
-  onDismissReplyChoice, onRecipient, onRefresh, onTerminal, startRole,
+  message, readError, replyTo, draftNotice, replyChoice, onCancelReply, onReplyMessage, onConsumeMoveDraftFocus,
+  onMoveDraft, onDismissReplyChoice, onOpenVerificationLine, onRecipient, onRefresh, onTerminal, startRole,
   onWords, onFiles, onSend,
 }: ProjectChannelProps) {
   const active = useContext(DockTabActive);
@@ -607,7 +609,15 @@ export function ProjectChannel({
                           {parentPreview}
                         </LinkButton></div>
                       )}
-                      {prose === "" ? null : renderMessageMarkdown(prose)}
+                      {prose === "" ? null : renderMessageMarkdown(prose, {
+                        link: (label, destination, key) => {
+                          if (label !== "Show line" || onOpenVerificationLine === undefined || typeof window === "undefined") return;
+                          const address = verificationReplyAddress(destination, window.location.origin);
+                          return address === undefined ? undefined : (
+                            <WorkspaceLink key={key} address={address} onNavigate={() => onOpenVerificationLine(address)}>{label}</WorkspaceLink>
+                          );
+                        },
+                      })}
                       {content.files.length === 0 ? null : (
                         <ul className="channel-attachments" aria-label="Attached files">
                           {content.files.map((file, index) => (

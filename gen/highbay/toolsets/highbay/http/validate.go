@@ -10317,6 +10317,27 @@ func ValidateVerificationAttemptTransport(body *VerificationAttemptTransport) (e
 	return
 }
 
+// ValidateVerificationCheckLocationTransport runs the validations defined on VerificationCheckLocationTransport.
+func ValidateVerificationCheckLocationTransport(body *VerificationCheckLocationTransport) (err error) {
+	if body.ScenarioID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_id", "body"))
+	}
+	if body.CheckIndex == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check_index", "body"))
+	}
+	if body.ScenarioID != nil {
+		if utf8.RuneCountInString(*body.ScenarioID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.scenario_id", *body.ScenarioID, utf8.RuneCountInString(*body.ScenarioID), 1, true))
+		}
+	}
+	if body.CheckIndex != nil {
+		if *body.CheckIndex < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.check_index", *body.CheckIndex, 0, true))
+		}
+	}
+	return
+}
+
 // ValidateVerificationCheckTransport runs the validations defined on VerificationCheckTransport.
 func ValidateVerificationCheckTransport(body *VerificationCheckTransport) (err error) {
 	if body.Name == nil {
@@ -10380,6 +10401,16 @@ func ValidateVerificationFailureTransport(body *VerificationFailureTransport) (e
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 240, false))
 		}
 	}
+	if body.Check != nil {
+		if err2 := ValidateVerificationCheckLocationTransport(body.Check); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Builder != nil {
+		if err2 := ValidateVerificationRepairBuilderTransport(body.Builder); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -10421,6 +10452,31 @@ func ValidateVerificationPreparationTransport(body *VerificationPreparationTrans
 		if !(string(*body.Stage) == "checkout" || string(*body.Stage) == "build" || string(*body.Stage) == "compile" || string(*body.Stage) == "describe") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*body.Stage), []any{"checkout", "build", "compile", "describe"}))
 		}
+	}
+	return
+}
+
+// ValidateVerificationRepairBuilderTransport runs the validations defined on VerificationRepairBuilderTransport.
+func ValidateVerificationRepairBuilderTransport(body *VerificationRepairBuilderTransport) (err error) {
+	if body.Handle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("handle", "body"))
+	}
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if body.Generation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("generation", "body"))
+	}
+	if body.Handle != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.handle", *body.Handle, "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.Generation != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.generation", *body.Generation, "^[0-9a-f]{64}$"))
 	}
 	return
 }

@@ -628,7 +628,7 @@ async function collectMetrics(tab) {
       const failedAttemptSelector = ".build-attempt-card[data-tone='failed']";
       const failedAttempts = Array.from(document.querySelectorAll(failedAttemptSelector)).filter(visible).map(card => {
         const title = card.querySelector(".build-attempt-title");
-        const reasons = Array.from(card.querySelectorAll(".build-failure-list li > span:first-child"))
+        const reasons = Array.from(card.querySelectorAll("[data-verification-reason]"))
           .filter(visible).map(item => clean(item.textContent)).filter(Boolean);
         return { title: visible(title) ? clean(title.textContent) : "", reasons };
       });
@@ -2489,6 +2489,553 @@ async function checkFailedEvidenceKeyboard(tab, viewport, theme) {
       document.querySelector('.verdict-tabs [aria-current="page"]')?.textContent.trim() === ${JSON.stringify(to)}`);
     if (visible.timed_out) throw new Error(`Validate did not open ${to} from the keyboard`);
   }
+}
+
+// replyToFailedCheck reopens an attached draft, posts from Build, and leaves a
+// separate unsent reply to recover when the same check later leaves Build.
+async function replyToFailedCheck(tab, beforeAssignment, captureDir, viewports, themes) {
+  if (beforeAssignment === undefined || !(await evaluate(tab, `performance.timeOrigin === ${beforeAssignment.timeOrigin} &&
+      document.querySelector("#build-stage-detail")?.getAttribute("data-build-row") === "verify"`))) {
+    throw new Error("Verify reopened or refreshed instead of observing the repair assignment on the open screen");
+  }
+  const row = `Array.from(document.querySelectorAll('main li[data-verification-check]')).find(line =>
+    line.dataset.verificationRun === ${JSON.stringify(beforeAssignment.runID)} &&
+    Array.from(line.querySelectorAll('button')).some(button => button.textContent.trim() === 'Reply'))`;
+  if ((await until(tab, `Boolean(${row})`)).timed_out) {
+    throw new Error("the assigned Builder's public failed check has no Reply action");
+  }
+  if ((await until(tab, `(() => {
+    const summary = (${row})?.closest('[data-verification-summary]');
+    if (!summary || summary.querySelectorAll('[data-verification-reason]').length !== 1) return false;
+    const checks = [...summary.querySelectorAll('li[data-verification-check]')];
+    const title = summary.querySelector('.build-failure-flow')?.textContent;
+    const actions = checks.map(check => [...check.querySelectorAll('button')]
+      .find(button => button.textContent.trim() === 'Reply')?.getAttribute('aria-label'));
+    return title === 'See whether a book is available to reserve' &&
+      checks.length === 3 && checks.every(check => !check.firstElementChild.textContent.includes(title)) &&
+      actions.every(action => action?.startsWith('Reply about ') && action.endsWith(title)) &&
+      new Set(actions).size === 3;
+  })()`)).timed_out) {
+    throw new Error("the shared diagnostic and flow title did not preserve three named reply destinations");
+  }
+  const { run, scenario, check, diagnostic, build } = await evaluate(tab, `(() => {
+    const line = ${row};
+    Array.from(line.querySelectorAll('button')).find(button => button.textContent.trim() === 'Reply').click();
+    return { run: line.dataset.verificationRun, scenario: line.dataset.verificationScenario,
+      check: line.dataset.verificationCheck, diagnostic: document.getElementById(line.getAttribute('aria-describedby'))?.textContent,
+      build: location.href };
+  })()`);
+  const line = `Array.from(document.querySelectorAll('main li[data-verification-check]')).find(line =>
+    line.dataset.verificationRun === ${JSON.stringify(run)} && line.dataset.verificationScenario === ${JSON.stringify(scenario)} &&
+    line.dataset.verificationCheck === ${JSON.stringify(check)})`;
+  if ((await until(tab, `document.activeElement === (${line})?.querySelector('textarea')`)).timed_out) {
+    throw new Error("opening a failed-check reply did not focus its in-place composer");
+  }
+  const replyLabel = await evaluate(tab, `(() => {
+    const form = (${line}).querySelector('form');
+    const label = form?.querySelector('p')?.textContent;
+    return !form?.closest('[role="alert"]') && form?.querySelector('textarea')?.getAttribute('aria-label') === label ? label : null;
+  })()`);
+  const replyDestination = " in Project channel";
+  if (!replyLabel?.startsWith("Reply to Builder") || !replyLabel.endsWith(replyDestination)) {
+    throw new Error("the composer did not name the Builder and Project channel before sending");
+  }
+  const words = "Please confirm the expected result for this check.";
+  const fileName = "verification-notes-for-the-reservation-availability-check-after-update.txt";
+  async function saveReplyDraft(text, attachment) {
+    await tab.dt.send("Input.insertText", { text }, tab.sessionId);
+    await evaluate(tab, `(() => {
+      const input = (${line}).querySelector('input[type=file]');
+      const selected = new DataTransfer();
+      selected.items.add(new File(['Fixture notes about the failing check.'], ${JSON.stringify(attachment)}, {type: 'text/plain'}));
+      input.files = selected.files;
+      input.dispatchEvent(new Event('change', {bubbles: true}));
+    })()`);
+    const saved = await until(tab, `new Promise((resolve, reject) => {
+      const open = indexedDB.open('highbay-verification-replies');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const read = db.transaction('drafts').objectStore('drafts').getAll();
+        read.onerror = () => { db.close(); reject(read.error); };
+        read.onsuccess = () => {
+          const found = read.result.some(draft => draft.words === ${JSON.stringify(text)} &&
+            draft.files.some(file => file.name === ${JSON.stringify(attachment)}));
+          db.close();
+          resolve(found);
+        };
+      };
+    })`);
+    if (saved.timed_out) throw new Error("the failed-check draft did not save both its words and its file");
+  }
+
+  await saveReplyDraft(words, fileName);
+  await captureVerificationReplyViews(tab, line, captureDir, "reply-beside-check", viewports, themes);
+  await reloadWorkspace(tab);
+  const verifyTab = 'document.querySelector("[data-build-stage=verify]")';
+  if ((await until(tab, `Boolean(${verifyTab})`)).timed_out) throw new Error("reload did not return to Build");
+  await evaluate(tab, `${verifyTab}.click()`);
+  const openDraft = `Array.from((${line})?.querySelectorAll('button') ?? [])
+    .find(button => button.textContent.trim() === 'Open reply draft')`;
+  if ((await until(tab, `Boolean(${openDraft})`)).timed_out) throw new Error("Build lost the saved reply on reload");
+  await evaluate(tab, `(${openDraft}).click()`);
+  const restored = await until(tab, `(() => {
+    const exact = ${line};
+    const editor = exact?.querySelector('textarea');
+    return editor?.value === ${JSON.stringify(words)} && document.activeElement === editor &&
+      exact.querySelector('[aria-label="Attached files"]').textContent.includes(${JSON.stringify(fileName)});
+  })()`);
+  if (restored.timed_out) throw new Error("the reopened check did not restore the same draft words and file");
+  const sentBefore = tab.sentMessageRequests;
+  await evaluate(tab, `(${line}).querySelector('button[type=submit]').click()`);
+  const receipt = await until(tab, `(() => {
+    const confirmation = (${line})?.querySelector('.verification-reply');
+    return location.href === ${JSON.stringify(build)} && document.activeElement === confirmation &&
+      confirmation?.querySelector('[role=status]')?.textContent.includes('Sent to Builder');
+  })()`);
+  if (receipt.timed_out || tab.sentMessageRequests !== sentBefore + 1) {
+    throw new Error("the failed-check reply did not confirm one request in Build");
+  }
+  await evaluate(tab, `(${line}).querySelector('.verification-reply button').click()`);
+  const showLine = `Array.from(document.querySelectorAll('#highbay-agents .channel-message')).filter(message =>
+    message.textContent.includes(${JSON.stringify(words)}) &&
+    message.querySelector('[aria-label="Attached files"]')?.textContent.includes(${JSON.stringify(fileName)}) &&
+    message.querySelector('blockquote')?.textContent.trim() === ${JSON.stringify(diagnostic)}).flatMap(message =>
+      Array.from(message.querySelectorAll('a')).filter(link => link.textContent.trim() === 'Show line'))`;
+  if ((await until(tab, `(${showLine}).length === 1`)).timed_out) {
+    throw new Error("Project channel did not show the exact posted reply once");
+  }
+  const reference = await evaluate(tab, `(() => {
+    const link = (${showLine})[0];
+    const query = new URL(link.href).searchParams;
+    if (query.get('verdict') !== ${JSON.stringify(run)} || query.get('scenario') !== ${JSON.stringify(scenario)} ||
+        query.get('check') !== ${JSON.stringify(check)}) throw new Error('Show line linked to a different failed check');
+    link.click();
+    return link.href;
+  })()`);
+  if ((await until(tab, `location.href === ${JSON.stringify(build)} && document.activeElement === (${line})`)).timed_out) {
+    throw new Error("Show line did not return focus to the original failed check in Build");
+  }
+  const { result: { objectId } } = await tab.dt.send("Runtime.evaluate", { expression: line }, tab.sessionId);
+  const { nodes: [accessibleCheck] } = await tab.dt.send("Accessibility.getPartialAXTree", {
+    objectId, fetchRelatives: false,
+  }, tab.sessionId);
+  await tab.dt.send("Runtime.releaseObject", { objectId }, tab.sessionId);
+  if (accessibleCheck?.description?.value !== diagnostic) {
+    throw new Error("the focused failed check did not expose its shared diagnostic to assistive technology");
+  }
+  await closeAgentsDock(tab);
+
+  await reloadWorkspace(tab);
+  if ((await until(tab, `Boolean(${verifyTab})`)).timed_out) throw new Error("reload did not reopen the Build tabs");
+  await evaluate(tab, `${verifyTab}.click()`);
+  const reply = `Array.from((${line})?.querySelectorAll('button') ?? []).find(button => button.textContent.trim() === 'Reply')`;
+  if ((await until(tab, `Boolean(${reply})`)).timed_out) throw new Error("the same check did not offer a new reply after posting");
+  await evaluate(tab, `(${reply}).click()`);
+  const followupEditor = `(${line})?.querySelector('textarea')`;
+  if ((await until(tab, `document.activeElement === ${followupEditor}`)).timed_out) throw new Error("the new saved reply did not focus");
+  const savedWords = "One more question about this failed check.";
+  const savedFile = "verification-follow-up.txt";
+  if ((await evaluate(tab, `(${followupEditor}).getAttribute('aria-label')`)) !== replyLabel) {
+    throw new Error("the follow-up reopened with a different Builder or destination");
+  }
+  const savedRecipient = replyLabel.slice("Reply to ".length, -replyDestination.length);
+  await saveReplyDraft(savedWords, savedFile);
+  // Leave the draft available before the existing journey selects the Builder's
+  // service row. The transition compares the same Verify controls on both sides.
+  const postsBeforeClose = tab.sentMessageRequests;
+  await evaluate(tab, `Array.from((${line}).querySelectorAll('button'))
+    .find(button => button.textContent.trim() === 'Close').click()`);
+  if ((await until(tab, `Boolean(${openDraft}) && document.activeElement === (${openDraft}) && !(${followupEditor})`)).timed_out ||
+      tab.sentMessageRequests !== postsBeforeClose) {
+    throw new Error("closing the composer did not keep the unsent reply on its original check");
+  }
+  return { reference, diagnostic, savedWords, savedFile, savedRecipient };
+}
+
+// checkFailedReplyInterruption loses a real post receipt and exercises the
+// same failed check as its Builder assignment, stored draft and active tab change.
+async function checkFailedReplyInterruption(buildTab, captureDir, viewports, themes, testDirectory) {
+  const buildURL = await evaluate(buildTab, "location.href");
+  const origin = new URL(buildURL).origin;
+  const tab = await openTab(buildTab.dt);
+  const send = (method, params) => tab.dt.send(method, params, tab.sessionId);
+  const pauseResponse = (path, label) => {
+    return tab.dt.waitForEvent(event => event.sessionId === tab.sessionId && event.method === "Fetch.requestPaused" &&
+      new URL(event.params.request.url).pathname === path, label);
+  };
+  const respond = (requestId, responseCode, value) => send("Fetch.fulfillRequest", {
+    requestId, responseCode, responseHeaders: [
+      { name: "Content-Type", value: "application/json" },
+      ...(responseCode === 502 ? [{ name: "goa-error", value: value.name }] : []),
+    ],
+    body: Buffer.from(JSON.stringify(value)).toString("base64"),
+  });
+  const verify = 'document.querySelector("[data-build-stage=verify]")';
+  const openVerify = async (reader = tab) => {
+    if ((await until(reader, `Boolean(${verify})`)).timed_out) throw new Error("the interrupted reply could not reopen Verify");
+    await evaluate(reader, `${verify}.click()`);
+  };
+  const action = (row, name) => `Array.from((${row})?.querySelectorAll('button') ?? []).find(button =>
+    button.textContent.trim() === ${JSON.stringify(name)})`;
+  const words = "Please check why this service returned that result.";
+  const fileName = "_".repeat(20) + "verification-followup-" + "é".repeat(40) + ".txt";
+  const fileBytes = "Notes about the failed check.\nOne line for the Builder.\n";
+  // Replace only this check's generation once the live workspace advances.
+  // The real server still owns the accepted post and the original assignment.
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+    const read = window.fetch;
+    window.fetch = async (...args) => {
+      const response = await read(...args);
+      const configured = sessionStorage.getItem("test-reply-assignment");
+      if (!configured || !response.ok || new URL(response.url).pathname !== "/workspace/overview") return response;
+      const { run, scenario, check, generation, previousVersion } = JSON.parse(configured);
+      const workspace = await response.json();
+      const verification = workspace.open_build?.target_progress?.verification;
+      const attempts = [verification?.repair_attempt, verification?.latest_attempt].filter(attempt => attempt?.run_id === run);
+      if (workspace.version !== previousVersion) {
+        for (const attempt of attempts) {
+          const failure = attempt.failure_reasons.find(item =>
+            item.check?.scenario_id === scenario && item.check.check_index === check);
+          if (failure?.builder) failure.builder.generation = generation;
+        }
+      }
+      return new Response(JSON.stringify(workspace), { status: response.status, headers: response.headers });
+    };
+  })()` });
+  try {
+    await setViewportAndTheme(tab, viewports[0], themes[0]);
+    await navigate(tab, buildURL);
+    await openVerify();
+    // Use a sibling check so the first check keeps its separate archive draft.
+    const rows = `document.querySelectorAll('[data-verification-summary] li[data-verification-check]')`;
+    if ((await until(tab, `Boolean(${action(`${rows}[1]`, "Reply")})`)).timed_out) {
+      throw new Error("Verify did not offer a reply on the second public failed check");
+    }
+    const { verificationRun: run, verificationScenario: scenario, verificationCheck: check } =
+      await evaluate(tab, `({ ...${rows}[1].dataset })`);
+    const row = `Array.from(${rows}).find(line => line.dataset.verificationRun === ${JSON.stringify(run)} &&
+      line.dataset.verificationScenario === ${JSON.stringify(scenario)} && line.dataset.verificationCheck === ${JSON.stringify(check)})`;
+    const editor = `(${row})?.querySelector('textarea')`;
+    const submit = `(${row})?.querySelector('button[type="submit"]')`;
+    await evaluate(tab, `(${action(row, "Reply")}).click()`);
+    if ((await until(tab, `document.activeElement === (${editor})`)).timed_out) throw new Error("the second reply did not focus");
+    await send("Input.insertText", { text: words });
+    await evaluate(tab, `(() => {
+      const input = (${row}).querySelector('input[type=file]');
+      const selected = new DataTransfer();
+      selected.items.add(new File([${JSON.stringify(fileBytes)}], ${JSON.stringify(fileName)}, { type: 'text/plain' }));
+      input.files = selected.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+
+    await send("Fetch.enable", { patterns: [{ urlPattern: origin + "/team/messages", requestStage: "Response" }] });
+    const [post] = await Promise.all([
+      pauseResponse("/team/messages", "the failed check's post receipt"), evaluate(tab, `(${submit}).click()`),
+    ]);
+    if (post.params.responseStatusCode !== 201) throw new Error("the server did not accept the test reply before receipt loss");
+    await respond(post.params.requestId, 502, {
+      id: "fixture-receipt-loss", name: "delivery_unknown", message: "Highbay could not confirm delivery.",
+      temporary: false, timeout: false, fault: false,
+    });
+    const unknown = `(${row})?.textContent.includes('Highbay couldn’t confirm delivery')`;
+    const canRetry = `(${submit})?.textContent.trim() === 'Send again' && !(${submit}).disabled`;
+    if ((await until(tab, `${unknown} && ${canRetry} && (${editor}).value === ${JSON.stringify(words)}`)).timed_out) {
+      throw new Error("uncertain delivery did not keep an editable check reply and the explicit Send again action");
+    }
+    await send("Fetch.disable", {});
+    await captureVerificationReplyViews(tab, row, captureDir, "reply-delivery-unknown", viewports, themes);
+    await evaluate(tab, `(${action(row, "Open Project channel")}).click()`);
+    const transcript = `Array.from(document.querySelectorAll('#highbay-agents .channel-message'))
+      .filter(message => message.textContent.includes(${JSON.stringify(words)}) &&
+        message.querySelector('[aria-label="Attached files"]')?.textContent.includes('.txt · ')).length === 1`;
+    if ((await until(tab, transcript)).timed_out || tab.sentMessageRequests !== 1) {
+      throw new Error("checking Project channel did not show the possibly delivered message exactly once");
+    }
+    await closeAgentsDock(tab);
+
+    // Switch directly between two reply actions with the keyboard. Neither
+    // check's composer should pull focus away from the newly opened one.
+    const sibling = `${rows}[2]`;
+    const siblingEditor = `(${sibling})?.querySelector('textarea')`;
+    const openSaved = action(row, "Open saved reply");
+    const openDraft = action(row, "Open reply draft");
+    await pressEnterOn(tab, action(sibling, "Reply"));
+    if ((await until(tab, `(${siblingEditor})?.value === "" && !(${editor}) &&
+        document.activeElement === (${siblingEditor})`)).timed_out) {
+      throw new Error("switching to a sibling reply did not focus its empty composer");
+    }
+    await pressEnterOn(tab, openDraft);
+    if ((await until(tab, `(${editor})?.value === ${JSON.stringify(words)} && !(${editor}).readOnly &&
+        !(${siblingEditor}) && document.activeElement === (${editor})`)).timed_out) {
+      throw new Error("switching back did not focus the original Builder's saved reply");
+    }
+
+    const before = await waitForRenderedVersion(tab, origin, "the original Builder's reply");
+    const lastGeneration = "2".repeat(64);
+    const config = JSON.stringify({ run, scenario, check: Number(check), generation: lastGeneration, previousVersion: before.workspace_version });
+    await evaluate(tab, `sessionStorage.setItem("test-reply-assignment", ${JSON.stringify(config)});
+      void (window.__replyBeforeAssignment = (${row}));`);
+    const addedDuringRefresh = " I am still typing.";
+    const recoveredWords = words + addedDuringRefresh;
+    await evaluate(tab, `(${editor}).setSelectionRange((${editor}).value.length, (${editor}).value.length)`);
+    await send("Input.insertText", { text: addedDuringRefresh });
+    const next = await advanceStep(origin, "verify-repair-recovery/repair-in-progress");
+    const closeSaved = action(row, "Close saved reply");
+    if ((await until(tab, `(${row}) === window.__replyBeforeAssignment &&
+        document.activeElement === (${closeSaved}) && (${editor})?.readOnly &&
+        (${editor}).value === ${JSON.stringify(recoveredWords)} && !(${submit})`)).timed_out) {
+      throw new Error("live reassignment did not keep the focused reply and its latest words in recovery");
+    }
+    await requireSavedVerificationReply(tab, recoveredWords);
+    await reloadWorkspace(tab);
+    await openVerify();
+    const download = action(row, "Download " + fileName);
+    const openRecovery = async (expected) => {
+      if ((await until(tab, `Boolean(${openSaved})`)).timed_out) throw new Error("reload did not retain the saved reply action");
+      await pressEnterOn(tab, openSaved);
+      const recovered = await until(tab, `(${editor})?.readOnly && (${editor}).value === ${JSON.stringify(expected)} &&
+        (${row}).textContent.includes('Highbay couldn’t confirm whether this reply was sent') &&
+        (${row}).textContent.includes('The original Builder assignment is no longer available') &&
+        !(${submit}) && !(${action(row, "Attach files")}) && Boolean(${download}) &&
+        document.activeElement === (${closeSaved})`);
+      if (recovered.timed_out) throw new Error("the saved reply did not restore the original words, file and uncertain delivery without Send");
+    };
+    await openRecovery(recoveredWords);
+    await captureVerificationReplyViews(tab, row, captureDir, "reply-assignment-changed", viewports, themes);
+    await checkVerificationReplyDownload(tab, download, fileName, fileBytes, testDirectory);
+    await pressEnterOn(tab, closeSaved);
+    if ((await until(tab, `document.activeElement === (${openSaved})`)).timed_out) throw new Error("closing recovery did not focus its opener");
+    await openRecovery(recoveredWords);
+    const discard = action(row, "Discard draft");
+    const keep = action(row, "Keep draft");
+    const confirm = action(row, "Discard saved reply");
+    await pressEnterOn(tab, discard);
+    await pressEnterOn(tab, keep);
+    if ((await until(tab, `document.activeElement === (${discard}) && (${editor})?.value === ${JSON.stringify(recoveredWords)}`)).timed_out) {
+      throw new Error("canceling discard did not keep the draft or return focus");
+    }
+
+    // A second tab still sees the original Builder and saves new words. A
+    // confirmed discard in the reader must leave that newer revision alone.
+    const other = await openTab(tab.dt);
+    const extra = " I checked in another tab.";
+    try {
+      await navigate(other, buildURL);
+      await openVerify(other);
+      const originalDraft = action(row, "Open reply draft");
+      if ((await until(other, `Boolean(${originalDraft})`)).timed_out) throw new Error("the second tab did not find the draft");
+      await pressEnterOn(other, originalDraft);
+      if ((await until(other, `document.activeElement === (${editor}) && (${editor}).value === ${JSON.stringify(recoveredWords)}`)).timed_out) {
+        throw new Error("the second tab did not open the original reply for editing");
+      }
+      await evaluate(other, `(${editor}).setSelectionRange((${editor}).value.length, (${editor}).value.length)`);
+      await other.dt.send("Input.insertText", { text: extra }, other.sessionId);
+      await requireSavedVerificationReply(other, recoveredWords + extra);
+    } finally {
+      await closeTab(other);
+      await send("Page.bringToFront", {});
+    }
+    await pressEnterOn(tab, discard);
+    await pressEnterOn(tab, confirm);
+    if ((await until(tab, `(${row}).querySelector('[role="alert"]')?.textContent.includes('Another tab changed this reply') &&
+        (${editor})?.value === ${JSON.stringify(recoveredWords)} && Boolean(${download})`)).timed_out) {
+      throw new Error("a conflicting discard did not preserve the reader’s words and file");
+    }
+    await reloadWorkspace(tab);
+    await openVerify();
+    await openRecovery(recoveredWords + extra);
+    await pressEnterOn(tab, discard);
+    await pressEnterOn(tab, confirm);
+    const newReply = action(row, "Reply");
+    if ((await until(tab, `document.activeElement === (${newReply}) && !(${editor})`)).timed_out) {
+      throw new Error("a confirmed discard did not return focus to Reply for the current Builder");
+    }
+    await pressEnterOn(tab, newReply);
+    const freshWords = "A fresh reply for the current Builder.";
+    if ((await until(tab, `document.activeElement === (${editor}) && (${editor}).value === "" &&
+        !(${row}).querySelector('[aria-label="Attached files"]')`)).timed_out) {
+      throw new Error("the replacement Builder’s composer contained words or files from the previous assignment");
+    }
+    await send("Input.insertText", { text: freshWords });
+    await requireSavedVerificationReply(tab, freshWords, lastGeneration);
+    if (tab.sentMessageRequests !== 1) throw new Error("recovery, discard or reopening posted a message");
+    return next;
+  } finally {
+    await closeTab(tab);
+    await buildTab.dt.send("Page.bringToFront", {}, buildTab.sessionId);
+  }
+}
+
+// requireSavedVerificationReply waits for the words to commit in IndexedDB.
+async function requireSavedVerificationReply(tab, words, generation) {
+  const saved = await until(tab, `new Promise((resolve, reject) => {
+    const open = indexedDB.open('highbay-verification-replies');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const read = db.transaction('drafts').objectStore('drafts').getAll();
+      read.onerror = () => { db.close(); reject(read.error); };
+      read.onsuccess = () => {
+        const generation = ${generation === undefined ? "undefined" : JSON.stringify(generation)};
+        const found = read.result.some(draft => draft.words === ${JSON.stringify(words)} &&
+          (generation === undefined || draft.builder.generation === generation));
+        db.close();
+        resolve(found);
+      };
+    };
+  })`);
+  if (saved.timed_out) throw new Error("the reply words did not commit for the displayed Builder assignment");
+}
+
+// checkVerificationReplyDownload exercises the visible download and compares
+// the browser's suggested name and actual saved bytes.
+async function checkVerificationReplyDownload(tab, control, fileName, fileBytes, testDirectory) {
+  const directory = fs.mkdtempSync(path.join(testDirectory, "reply-download-"));
+  await tab.dt.send("Browser.setDownloadBehavior", { behavior: "allowAndName", downloadPath: directory, eventsEnabled: true });
+  try {
+    let download;
+    const events = tab.dt.waitForEvent((event) => {
+      if (event.method === "Browser.downloadWillBegin" && event.params.suggestedFilename === fileName) download = event.params.guid;
+      return event.method === "Browser.downloadProgress" && download !== undefined &&
+        event.params.guid === download && event.params.state !== "inProgress";
+    }, "recovering the original failed-check file");
+    const [{ params }] = await Promise.all([events, pressEnterOn(tab, control)]);
+    if (params.state !== "completed" || !fs.readFileSync(path.join(directory, download)).equals(Buffer.from(fileBytes))) {
+      throw new Error("the recovered reply file did not contain the original bytes");
+    }
+  } finally {
+    await tab.dt.send("Browser.setDownloadBehavior", { behavior: "default" });
+  }
+}
+
+// checkSavedReplyLine opens the post's saved check after repair and recovers the
+// separate unsent reply without posting to the previous assignment.
+async function checkSavedReplyLine(tab, reply, captureDir, viewports, themes) {
+  const reader = await openTab(tab.dt);
+  try {
+    await navigate(reader, reply.reference);
+    const exact = await until(reader, `(() => {
+      const line = document.querySelector('.verification-evidence [data-selected-check=true]');
+      return line?.textContent === ${JSON.stringify(reply.diagnostic)} && document.activeElement === line;
+    })()`);
+    if (exact.timed_out) throw new Error("the posted link did not reopen and focus its saved failed check after repair");
+    const selected = "document.querySelector('.verification-evidence [data-selected-check=true]')";
+    const savedReply = `(${selected})?.nextElementSibling`;
+    const button = (label) => `Array.from((${savedReply})?.querySelectorAll('button') ?? []).find(button =>
+      button.textContent.trim() === ${JSON.stringify(label)})`;
+    if ((await until(reader, `Boolean(${button("Open saved reply")})`)).timed_out) {
+      throw new Error("Evidence did not offer the saved reply on the original check");
+    }
+    if (!(await evaluate(reader, `document.querySelector('.verification-run-picker')?.textContent.includes('Saved reply')`))) {
+      throw new Error("the run picker did not identify the run that has the draft");
+    }
+    const sentBefore = reader.sentMessageRequests;
+    await evaluate(reader, `(${button("Open saved reply")}).click()`);
+    const recovery = `(() => {
+      const draft = ${savedReply};
+      const editor = draft?.querySelector('textarea');
+      return {
+        recipient: draft?.querySelector('p')?.textContent.trim() ?? null,
+        wordsMatch: editor?.value === ${JSON.stringify(reply.savedWords)},
+        readOnly: editor?.readOnly === true,
+        fileMatches: draft?.querySelector('[aria-label="Saved reply files"]')?.textContent.includes(${JSON.stringify(reply.savedFile)}) === true,
+        hasSubmit: Boolean(draft?.querySelector('button[type=submit]')),
+        error: draft?.querySelector('[role=alert]')?.textContent.trim() ?? null,
+      };
+    })()`;
+    const expectedRecipient = `Saved reply to ${reply.savedRecipient}`;
+    const recovered = await until(reader, `(() => {
+      const state = ${recovery};
+      return state.recipient === ${JSON.stringify(expectedRecipient)} && state.wordsMatch &&
+        state.readOnly && state.fileMatches && !state.hasSubmit;
+    })()`);
+    if (recovered.timed_out) {
+      const observed = await evaluate(reader, recovery);
+      if (captureDir) {
+        await capturePNG(reader, path.join(captureDir, "verification-replies", "earlier-check-saved-reply-failure.png"));
+      }
+      throw new Error(`Evidence did not reopen the saved reply for ${expectedRecipient}: ${JSON.stringify(observed)}`);
+    }
+    await captureVerificationReplyViews(reader, savedReply, captureDir, "earlier-check-saved-reply", viewports, themes);
+    await evaluate(reader, `(${button("Discard draft")}).click()`);
+    if ((await until(reader, `Boolean(${button("Keep draft")})`)).timed_out) {
+      throw new Error("Evidence did not ask before discarding the saved reply");
+    }
+    await evaluate(reader, `(${button("Keep draft")}).click()`);
+    if (!(await evaluate(reader, `(${savedReply}).querySelector('textarea').value === ${JSON.stringify(reply.savedWords)}`))) {
+      throw new Error("canceling discard lost the saved reply");
+    }
+    await evaluate(reader, `(${button("Discard draft")}).click()`);
+    if ((await until(reader, `Boolean(${button("Discard saved reply")})`)).timed_out) {
+      throw new Error("Evidence did not expose the explicit discard action");
+    }
+    await evaluate(reader, `(${button("Discard saved reply")}).focus(), (${button("Discard saved reply")}).click()`);
+    const removed = await until(reader, `document.activeElement === (${selected}) && !Boolean(${button("Open saved reply")})`);
+    if (removed.timed_out || reader.sentMessageRequests !== sentBefore) {
+      throw new Error("discarding the saved reply lost the original check or posted a message");
+    }
+    await navigate(reader, reply.reference);
+    if ((await until(reader, `Boolean(${selected}) && !Boolean(${button("Open saved reply")})`)).timed_out) {
+      throw new Error("reopening Evidence did not keep the explicit discard");
+    }
+    const cleared = await evaluate(reader, `new Promise((resolve, reject) => {
+      const open = indexedDB.open('highbay-verification-replies');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const read = db.transaction('drafts').objectStore('drafts').getAll();
+        read.onerror = () => { db.close(); reject(read.error); };
+        read.onsuccess = () => {
+          const present = read.result.some(draft => draft.words === ${JSON.stringify(reply.savedWords)} &&
+            draft.files.some(file => file.name === ${JSON.stringify(reply.savedFile)}));
+          db.close();
+          resolve(!present);
+        };
+      };
+    })`);
+    if (!cleared) throw new Error("the confirmed discard left the words and files in local storage");
+  } finally {
+    await closeTab(reader);
+    await tab.dt.send("Page.bringToFront", {}, tab.sessionId);
+  }
+}
+
+// captureVerificationReplyViews shows the normal composer and the earlier-run
+// reader alongside their exact check at the journey's widths and themes.
+async function captureVerificationReplyViews(tab, line, captureDir, name, viewports, themes) {
+  const inPlaceReply = name === "reply-beside-check";
+  const recovery = name === "reply-assignment-changed";
+  if (!captureDir && !inPlaceReply && !recovery) return;
+  const sizes = !captureDir && recovery ? viewports.filter(viewport => viewport.mobile).slice(0, 1) : viewports;
+  const colors = !captureDir && recovery ? themes.slice(0, 1) : themes;
+  for (const viewport of sizes) {
+    for (const theme of colors) {
+      await setViewportAndTheme(tab, viewport, theme);
+      if (inPlaceReply && !await evaluate(tab, `(() => {
+        const attachment = (${line}).querySelector('.brief-files li');
+        const remove = attachment.querySelector('button');
+        const label = document.createRange();
+        label.selectNodeContents(remove);
+        return label.getClientRects().length === 1 && attachment.scrollWidth <= attachment.clientWidth;
+      })()`)) {
+        throw new Error(`${viewport.name} ${theme}: the attachment row must fit and Remove must stay on one line`);
+      }
+      if (recovery && !await evaluate(tab, `(() => {
+        const reader = (${line}).querySelector('.verification-reply');
+        const download = reader.querySelector('[aria-label="Saved reply files"] li');
+        return reader.scrollWidth <= reader.clientWidth && download.scrollWidth <= download.clientWidth;
+      })()`)) {
+        throw new Error(`${viewport.name} ${theme}: the saved reply and its file action must fit`);
+      }
+      if (captureDir) {
+        await evaluate(tab, `(${line}).scrollIntoView({ block: 'center' })`);
+        await waitForPaint(tab);
+        await capturePNG(tab, path.join(captureDir, "verification-replies", `${name}-${viewport.name}-${theme}.png`));
+      }
+    }
+  }
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
 }
 
 // visitFailedResult opens and captures a failed result before resuming the repair.
@@ -7409,10 +7956,15 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
 
   // Step 0 (initial rendered state).
   let inspectionReference;
+  let failedCheckReply;
+  let verificationBeforeAssignment;
   if (scenarioName !== "answer-receipt") await recordStep(state, "initial", null, "", "");
 
   // Step through every subsequent milestone cleanly.
   while (!state.done) {
+    if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-assignment-read") {
+      failedCheckReply = await replyToFailedCheck(tab, verificationBeforeAssignment, captureDir, viewports, themes);
+    }
     // 1. Perform any user browser gesture required BEFORE advancing the server milestone,
     // so the pre-step snapshot reflects the clean state immediately before POST /__ux/step.
     if (scenarioName === "answer-receipt" && state.step_name === "proposal-with-choices") {
@@ -7514,6 +8066,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       const verifyAgain = await until(tab, `document.querySelector("#build-stage-detail")?.getAttribute("data-build-row") === "verify"`);
       if (verifyAgain.timed_out) throw new Error("Verify did not reopen after the Loans row");
       [repairAttemptBefore] = await elementAnchors(tab, repairViewports, themes, repairAttempt);
+      verificationBeforeAssignment = await evaluate(tab, `(() => {
+        const rows = Array.from(document.querySelectorAll('#build-stage-detail li[data-verification-check]'));
+        const hasReply = rows.some(row => Array.from(row.querySelectorAll('button'))
+          .some(button => button.textContent.trim() === 'Reply'));
+        if (rows.length === 0 || hasReply) throw new Error('Verify must show the public checks before offering a reply to a Builder');
+        return { runID: rows[0].dataset.verificationRun, timeOrigin: performance.timeOrigin };
+      })()`);
     }
     if (scenarioName === "reopen-architect-delivery" && state.step_name === "project-reopened") {
       const sentBefore = tab.sentMessageRequests;
@@ -7576,6 +8135,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       extraViews.push(await visitFailedResult(tab, origin, captureDir, scenarioName, viewports, themes));
     }
     if (scenarioName === "verify-repair-recovery" && state.step_name === "verification-passed" && validateAction === null) {
+      await checkSavedReplyLine(tab, failedCheckReply, captureDir, viewports, themes);
       const { action, nextState } = await approveAndMergeInValidate(tab, origin, captureDir, scenarioName, viewports, themes);
       if (Array.isArray(action.tab_views)) {
         extraViews.push(...action.tab_views);
@@ -7906,6 +8466,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       state = await checkHeldActivityRecovery(tab, origin, captureDir);
     } else if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-review") {
       state = await checkFilesFocusAcrossUpdate(tab, origin, primaryVP, primaryTheme);
+    } else if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-assignment-read") {
+      const stepped = await checkFailedReplyInterruption(tab, captureDir, viewports, themes, input.testDirectory);
+      state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${stepped.step_name}`);
     } else if (scenarioName === "answer-receipt" && state.step_name === "answers-applied") {
       state = await checkDesignCheckOffStage(tab, origin, captureDir);
     } else {
@@ -8364,6 +8927,7 @@ async function main() {
     throw new Error("usage: node ux_scenario_harness.cjs <input.json>");
   }
   const input = JSON.parse(fs.readFileSync(inputPath, "utf8"));
+  input.testDirectory = path.dirname(path.resolve(inputPath));
   const dt = await DevTools.connect(input.devtools);
   try {
     const version = await dt.send("Browser.getVersion");

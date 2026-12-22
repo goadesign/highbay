@@ -13287,6 +13287,7 @@ type TeamMessageSubject struct {
 	storyFlow           *StoryFlowRef
 	designNote          *DesignNoteReference
 	liveTarget          *LiveTargetTrialRef
+	verificationFailure *VerificationFailureReply
 }
 
 // TeamMessageSubjectKind records which TeamMessageSubject branch is selected.
@@ -13305,6 +13306,8 @@ const (
 	TeamMessageSubjectKindDesignNote TeamMessageSubjectKind = "design_note"
 	// TeamMessageSubjectKindLiveTarget identifies the live_target branch.
 	TeamMessageSubjectKindLiveTarget TeamMessageSubjectKind = "live_target"
+	// TeamMessageSubjectKindVerificationFailure identifies the verification_failure branch.
+	TeamMessageSubjectKindVerificationFailure TeamMessageSubjectKind = "verification_failure"
 )
 
 // Kind returns the selected branch.
@@ -13456,6 +13459,30 @@ func (u *TeamMessageSubject) SetLiveTarget(v *LiveTargetTrialRef) {
 	}
 }
 
+// NewTeamMessageSubjectVerificationFailure constructs TeamMessageSubject with the verification_failure branch set.
+func NewTeamMessageSubjectVerificationFailure(v *VerificationFailureReply) TeamMessageSubject {
+	return TeamMessageSubject{
+		kind:                TeamMessageSubjectKindVerificationFailure,
+		verificationFailure: v,
+	}
+}
+
+// AsVerificationFailure returns the value when the verification_failure branch is selected.
+func (u TeamMessageSubject) AsVerificationFailure() (_ *VerificationFailureReply, ok bool) {
+	if u.kind != TeamMessageSubjectKindVerificationFailure {
+		return
+	}
+	return u.verificationFailure, true
+}
+
+// SetVerificationFailure selects the verification_failure branch and stores v.
+func (u *TeamMessageSubject) SetVerificationFailure(v *VerificationFailureReply) {
+	*u = TeamMessageSubject{
+		kind:                TeamMessageSubjectKindVerificationFailure,
+		verificationFailure: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u TeamMessageSubject) Validate() error {
 	_, err := u.Value()
@@ -13474,6 +13501,7 @@ func (u TeamMessageSubject) Value() (any, error) {
 			string(TeamMessageSubjectKindStoryFlow),
 			string(TeamMessageSubjectKindDesignNote),
 			string(TeamMessageSubjectKindLiveTarget),
+			string(TeamMessageSubjectKindVerificationFailure),
 		})
 	case TeamMessageSubjectKindRefineChange:
 		if u.refineChange == nil {
@@ -13505,6 +13533,11 @@ func (u TeamMessageSubject) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubject")
 		}
 		return u.liveTarget, nil
+	case TeamMessageSubjectKindVerificationFailure:
+		if u.verificationFailure == nil {
+			return nil, goa.MissingFieldError("value", "TeamMessageSubject")
+		}
+		return u.verificationFailure, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(TeamMessageSubjectKindRefineChange),
@@ -13513,6 +13546,7 @@ func (u TeamMessageSubject) Value() (any, error) {
 			string(TeamMessageSubjectKindStoryFlow),
 			string(TeamMessageSubjectKindDesignNote),
 			string(TeamMessageSubjectKindLiveTarget),
+			string(TeamMessageSubjectKindVerificationFailure),
 		})
 	}
 }
@@ -13584,6 +13618,12 @@ func (u *TeamMessageSubject) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetLiveTarget(v)
+	case string(TeamMessageSubjectKindVerificationFailure):
+		var v *VerificationFailureReply
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetVerificationFailure(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "TeamMessageSubject")
@@ -13595,6 +13635,7 @@ func (u *TeamMessageSubject) UnmarshalJSON(data []byte) error {
 			string(TeamMessageSubjectKindStoryFlow),
 			string(TeamMessageSubjectKindDesignNote),
 			string(TeamMessageSubjectKindLiveTarget),
+			string(TeamMessageSubjectKindVerificationFailure),
 		})
 	}
 	return nil

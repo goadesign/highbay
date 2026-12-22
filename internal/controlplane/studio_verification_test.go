@@ -814,7 +814,10 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	require.NotNil(t, ready.Verification)
 	assert.Equal(t, publicTriageRun.Request.RunID, ready.Verification.LatestAttempt.RunID)
 	assert.Equal(t, 3, ready.Verification.LatestAttempt.Number)
-	assert.Equal(t, []*genhighbay.VerificationFailure{{Reason: "services/triage/service.go returned 500", ServiceKey: new("triage")}},
+	assert.Equal(t, []*genhighbay.VerificationFailure{{
+		Reason: "services/triage/service.go returned 500", ServiceKey: new("triage"),
+		Check: &genhighbay.VerificationCheckLocation{ScenarioID: "public_flow", CheckIndex: 0},
+	}},
 		ready.Verification.LatestAttempt.FailureReasons)
 
 	latestFailed, err := cp.latestCurrentStudioFailedRun(t.Context(), saved, rec, ownerPrincipal.ID)

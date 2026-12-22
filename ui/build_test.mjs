@@ -943,7 +943,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
     )).subjectError.message,
     build: async (request) => (await readOpenBuild(build, { targetID: "target" }, signal, request)).subjectError,
     findings: async (request) => (await readOpenBuild(build, { targetID: "target" }, signal, request)).testFindingsError,
-    verification: async (request) => (await readBookmarkedVerdict(verdict, signal, request)).error,
+    verification: async (request) => (await readBookmarkedVerdict(verdict, signal, request, { team: { team: "library" } })).error,
   };
   for (const [view, operation, status, name, expected] of [
     ["design", "get_change", 404, "not_found", "Highbay could not find a saved design for this request."],
@@ -8087,6 +8087,138 @@ test("a flow title starts the reader at that flow's heading and All flows return
   }
 });
 
+test("a Builder assignment update keeps focus with the failed check or the person's other work", async (t) => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const { window } = new JSDOM("<button id='other'>Other work</button><div id='root'></div>", {
+    url: "http://localhost/views", pretendToBeVisual: true,
+  });
+  const { document } = window;
+  const globals = { window, document, IS_REACT_ACT_ENVIRONMENT: true };
+  const previous = Object.fromEntries(Object.keys(globals).map(key => [key, globalThis[key]]));
+  Object.assign(globalThis, globals);
+  // React can load before jsdom and select its legacy focus event shim.
+  window.HTMLElement.prototype.attachEvent = () => {};
+  window.HTMLElement.prototype.detachEvent = () => {};
+
+  const original = { handle: "builder-1", service_key: "loans", generation: "1".repeat(64) };
+  const replacement = { ...original, generation: "2".repeat(64) };
+  const cases = [
+    { name: "focused words become read-only", words: "Please inspect this failed check.", next: replacement },
+    { name: "another control keeps focus", words: "Please inspect this failed check.", next: replacement, other: true },
+    { name: "no focus is reclaimed after the person leaves", words: "Please inspect this failed check.", next: replacement, other: true, blur: true },
+    { name: "the check takes focus when an empty composer loses its Builder" },
+    { name: "an empty composer closes without interrupting other work", other: true },
+  ];
+  const host = document.getElementById("root");
+  const other = document.getElementById("other");
+  let saved;
+  const indexedDB = {
+    open() {
+      const open = {};
+      queueMicrotask(() => {
+        open.result = {
+          close() {},
+          transaction() {
+            const transaction = {
+              objectStore: () => ({
+                get() {
+                  const read = { result: saved };
+                  queueMicrotask(() => {
+                    read.onsuccess();
+                    transaction.oncomplete();
+                  });
+                  return read;
+                },
+                delete() { saved = undefined; },
+                put(draft) { saved = draft; },
+              }),
+            };
+            return transaction;
+          },
+        };
+        open.onsuccess();
+      });
+      return open;
+    },
+  };
+  try {
+    await t.test("erasing the last words leaves no saved assignment", async () => {
+      const { readVerificationReplyDraft, writeVerificationReplyDraft } = bundleChannelModule(
+        "src/domain/verification-reply-drafts.ts", new Map(), { indexedDB, crypto: globalThis.crypto },
+      );
+      saved = { revision: "draft-1", builder: original, recipientLabel: "Builder · Loans",
+        words: "Words I will erase.", files: [], delivery: "draft" };
+      const key = "demo:run-1:check-loans";
+      const opened = await readVerificationReplyDraft(key);
+      assert.equal(opened.builder.generation, original.generation);
+      const erased = await writeVerificationReplyDraft(key, opened.revision, { ...opened, words: "" });
+      assert.equal(erased.written, true);
+      assert.equal(await readVerificationReplyDraft(key), undefined);
+    });
+    const { VerificationFailureReply } = bundleChannelModule(
+      "src/features/build/verification-failure-reply.tsx", new Map(), { ...globals, indexedDB },
+    );
+    const actions = {
+      draftScope: "demo", disabled: false, request: () => assert.fail("a workspace update must never send a reply"),
+      rememberPost: () => {}, viewChannel: () => {},
+    };
+    function Check({ builder }) {
+      const [open, setOpen] = React.useState(false);
+      const line = React.useRef(null);
+      return React.createElement("li", { ref: line, tabIndex: -1 },
+        React.createElement(VerificationFailureReply, {
+          actions, runID: "run-1", check: { scenario_id: "check-loans", check_index: 0 }, checkLabel: "Loans",
+          checkLine: () => line.current, builder, nameBuilder: () => "Builder · Loans", open,
+          onOpen: () => setOpen(true), onClose: () => setOpen(false),
+        }));
+    }
+    for (const scenario of cases) await t.test(scenario.name, async () => {
+      saved = scenario.words === undefined ? undefined : {
+        revision: "draft-1", builder: original, recipientLabel: "Builder · Loans", words: scenario.words,
+        files: [], delivery: "draft",
+      };
+      const root = createRoot(host);
+      const update = (builder) => React.act(async () => root.render(React.createElement(Check, { builder })));
+      try {
+        await update(original);
+        await React.act(() => host.querySelector("button").click());
+        const editor = host.querySelector("textarea");
+        assert.equal(editor.value, scenario.words ?? "");
+        assert.ok(document.activeElement === editor, "the open composer must own focus before the workspace update");
+        if (scenario.other) other.focus();
+        if (scenario.blur) other.blur();
+        await update(scenario.next);
+        if (scenario.words !== undefined) {
+          const reader = host.querySelector(".verification-reply");
+          const close = reader?.querySelector("button");
+          assert.equal(reader?.querySelector("textarea")?.value, scenario.words);
+          assert.ok(reader?.querySelector("textarea")?.readOnly, "the original words remain readable");
+          assert.ok(!reader?.querySelector('button[type="submit"]'), "the old recipient cannot receive this draft");
+          const expected = scenario.blur ? document.body : scenario.other ? other : close;
+          assert.ok(document.activeElement === expected, "the assignment update should only move focus from the removed composer");
+          assert.match(document.getElementById(close.getAttribute("aria-describedby"))?.textContent ?? "",
+            /original Builder assignment is no longer available/, "the focused control describes why the draft became read-only");
+        } else {
+          assert.equal(host.querySelector(".verification-reply"), null, "the empty composer closes when its Builder disappears");
+          const expected = scenario.other ? other : host.querySelector("li");
+          assert.ok(document.activeElement === expected, "focus only returns to the failed check when its composer owned focus");
+          await update(replacement);
+          assert.equal(host.querySelector("button")?.textContent, "Reply", "a new Builder gets a fresh action");
+          assert.ok(document.activeElement === expected, "the returned assignment should keep the reader's place");
+        }
+      } finally {
+        await React.act(() => root.unmount());
+      }
+    });
+  } finally {
+    Object.assign(globalThis, previous);
+    window.close();
+  }
+});
+
 test("inspection questions preserve existing drafts and send the selected source separately", async () => {
   const passage = "Budget `@all` requests & record the outcome.\n\n".repeat(14);
   const question = "How does this work after a retry?\n".repeat(100).slice(0, 3000);
@@ -10443,7 +10575,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   }));
   assert.ok(verifyingHtml.includes('data-build-row="verify"') && verifyingHtml.includes("Running verification · Run #2"),
     "running verification auto-selects Verify and displays current attempt number");
-  assert.ok(verifyingHtml.includes("Verifying fix for Run #1") && verifyingHtml.includes("Catalog stock check returned 500"),
+  assert.ok(verifyingHtml.includes("Run #1 failed · Verifying the fix") && verifyingHtml.includes("Catalog stock check returned 500"),
     "running re-verification keeps the Run #1 failure reason visible until it passes");
 
   // Passing build renders its exact run with one primary Review result action
@@ -15699,8 +15831,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         phase: "verification_failed",
         serviceTitles: new Map([["catalog", "Library"], ["loans", "Library"]]),
         flowLabels: new Map([
-          ["catalog_flow_2", "Library · Check book availability"],
-          ["loans_flow_1", "Library · Check book availability"],
+          ["catalog_flow_2", { title: "Check book availability", qualifier: "Library" }],
+          ["loans_flow_1", { title: "Check book availability", qualifier: "Library" }],
         ]),
         verification: {
           latest_attempt: {
@@ -15731,21 +15863,64 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       "raw snake_case flow_key never leaks into Build verification attempts");
     React.act(() => {
       root.render(React.createElement(BuildView, {
+        ...baseProps, targetID: "tgt-checked-failures", phase: "verification_failed",
+        serviceTitles: new Map([["catalog", "Catalog"], ["loans", "Loans"]]),
+        flowLabels: new Map([
+          ["catalog_flow_2", { title: "Check book availability", qualifier: "Catalog" }],
+          ["loans_flow_1", { title: "Check book availability", qualifier: "Loans" }],
+        ]),
+        verification: {
+          latest_attempt: {
+            number: 1, run_id: "run-checked", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
+            inputs_current: true,
+            failure_reasons: [
+              { reason: "Expected Available.", service_key: "catalog", flow_key: "catalog_flow_2",
+                check: { scenario_id: "catalog_availability", check_index: 0 } },
+              { reason: "Expected Available.", service_key: "catalog", flow_key: "catalog_flow_2",
+                check: { scenario_id: "member_approval", check_index: 1 } },
+              { reason: "Expected Available.", flow_key: "loans_flow_1",
+                check: { scenario_id: "loan_availability", check_index: 0 } },
+            ],
+          },
+        },
+      }));
+    });
+    const group = detail().querySelector("[data-verification-summary]");
+    assert.ok(group, "exact check rows share a summary");
+    const reason = group.querySelector("[data-verification-reason]");
+    assert.equal(reason.textContent, "Expected Available.");
+    assert.equal(detail().querySelectorAll("[data-verification-reason]").length, 1,
+      "adjacent exact checks share their complete evidence");
+    assert.equal(group.querySelector(".build-failure-flow").textContent, "Check book availability");
+    assert.equal((group.textContent.match(/Check book availability/g) ?? []).length, 1,
+      "separate flows with the same authored title share display text even when one has only a flow qualifier");
+    const checkRows = [...group.querySelectorAll("[data-verification-check]")];
+    assert.deepEqual(checkRows.map(row => row.firstElementChild.textContent),
+      ["Catalog · Catalog availability, check 1", "Catalog · Member approval, check 2", "Loans"]);
+    assert.deepEqual(checkRows.map(row => [row.dataset.verificationRun, row.dataset.verificationScenario, row.dataset.verificationCheck]),
+      [["run-checked", "catalog_availability", "0"], ["run-checked", "member_approval", "1"], ["run-checked", "loan_availability", "0"]]);
+    assert.ok(checkRows.every(row => row.getAttribute("aria-describedby") === reason.id && !row.closest('[role="alert"]')),
+      "each check points to the shared evidence and stays outside the live announcement");
+    assert.equal(detail().querySelector('.build-attempt-title [role="alert"]').textContent, "Run #1 failed");
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
         ...baseProps, targetID: "tgt-bounded-failures", phase: "verification_failed",
         verification: {
           latest_attempt: {
             number: 1, run_id: "run-bounded", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
             inputs_current: true,
             failure_reasons: [
-              { reason: "The diagnostic was shortened…", service_key: "catalog" },
-              { reason: "The diagnostic was shortened…", service_key: "loans" },
+              { reason: "The diagnostic was shortened…", service_key: "catalog",
+                check: { scenario_id: "catalog_availability", check_index: 0 } },
+              { reason: "The diagnostic was shortened…", service_key: "loans",
+                check: { scenario_id: "loan_availability", check_index: 0 } },
               { reason: "A private acceptance test did not pass." },
             ],
           },
         },
       }));
     });
-    const boundedReasons = [...detail().querySelectorAll(".build-failure-list li > span:first-child")];
+    const boundedReasons = [...detail().querySelectorAll("[data-verification-reason]")];
     assert.deepEqual(boundedReasons.map(reason => reason.textContent),
       ["The diagnostic was shortened…", "The diagnostic was shortened…", "A private acceptance test did not pass."],
       "Verify preserves separate truncated summaries and the safe unattributed failure in order");
@@ -16267,7 +16442,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   };
 
   // 1. Clean Validate URLs round-trip Overview, Try it live, and Evidence & runs (with optional earlier run).
-  const { addressFromURL, workspaceURL } = bundleModule("src/domain/journey.ts");
+  const { addressFromURL, workspaceURL, verificationReplyAddress } = bundleModule("src/domain/journey.ts");
   assert.equal(workspaceURL({ kind: "verdict", id: "chg-1", runID: "run-2" }), "/views?change=chg-1&verdict=run-2");
   assert.equal(workspaceURL({ kind: "verdict", id: "chg-1", runID: "run-2", tab: "try" }), "/views?change=chg-1&verdict=run-2&tab=try");
   assert.equal(
@@ -16282,6 +16457,21 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     JSON.parse(JSON.stringify(addressFromURL("?change=chg-1&verdict=run-2&tab=evidence&run=run-1"))),
     { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence", evidenceRunID: "run-1" },
   );
+  const origin = "http://127.0.0.1:8160";
+  const replyLink = "/views?change=chg-1&verdict=run-1&tab=evidence&project=shop&scenario=checkout%2Frefuse&check=0";
+  assert.equal(workspaceURL(verificationReplyAddress(origin + replyLink, origin)), replyLink);
+  for (const destination of [
+    "http://127.0.0.1:8161" + replyLink,
+    "http://localhost:8160" + replyLink,
+    origin + replyLink + "&run=run-2",
+    origin + replyLink + "&check=1",
+    origin + replyLink.replace("tab=evidence", "tab=overview"),
+    origin + replyLink.replace("check=0", "check=-1"),
+    origin + replyLink.replace("/views?", "/other?"),
+    origin + replyLink + "#link=unrelated",
+  ]) {
+    assert.equal(verificationReplyAddress(destination, origin), undefined, destination);
+  }
 
   // 2. ProjectTabsHeader & post-merge confirmation banner on Project Home.
   const { ProjectHome, ProjectTabsHeader } = bundleModule("src/features/project/project-view.tsx");
@@ -18218,6 +18408,33 @@ test("person-facing copy removes internal plumbing words", () => {
   );
   assert.ok(mixedHtml.includes("Alpha reason"), mixedHtml);
   assert.ok(mixedHtml.includes("2 more checks passed"), mixedHtml);
+
+  const replyResult = structuredClone(mixedResult);
+  replyResult.state.value.report.passed = false;
+  replyResult.state.value.report.scenarios[0] = {
+    id: "scenario-alpha",
+    outcome: "failed",
+    checks: [
+      { name: "Passed check", passed: true },
+      { name: "First failed check", passed: false },
+      { name: "Second failed check", passed: false },
+    ],
+  };
+  const replyHtml = renderToStaticMarkup(React.createElement(VerificationGroups, {
+    result: replyResult,
+    onNavigate: () => {},
+    savedReplies: {
+      scope: "fixture-project",
+      keys: new Set([
+        'highbay.fixture-project.verification-reply.["other-run","scenario-alpha",1]',
+        'highbay.fixture-project.verification-reply.["run-1","scenario-alpha",2]',
+      ]),
+      forget: () => {},
+    },
+  }));
+  assert.equal(Array.from(replyHtml.matchAll(/Open saved reply/g)).length, 1);
+  assert.ok(replyHtml.indexOf("Second failed check") < replyHtml.indexOf("Open saved reply"),
+    "recovery belongs to the exact run and saved check index, including earlier passed checks");
 });
 
 // B93: the Current design landing carries no tab, resolves to the first tab

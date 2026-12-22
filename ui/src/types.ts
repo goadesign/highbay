@@ -1147,7 +1147,7 @@ export interface SavedAgentChoice {
 
 export interface SendTeamMessagePayload {
   attachments?: TeamMessageAttachment[];
-  context?: ({ "type": "refine_change"; "value": ChangeRevisionRef } | { "type": "revise_answers"; "value": DraftAmbiguityAnswers } | { "type": "architecture_element"; "value": ArchitectureElementRef } | { "type": "story_flow"; "value": StoryFlowRef } | { "type": "design_note"; "value": DesignNoteReference } | { "type": "live_target"; "value": LiveTargetTrialRef });
+  context?: ({ "type": "refine_change"; "value": ChangeRevisionRef } | { "type": "revise_answers"; "value": DraftAmbiguityAnswers } | { "type": "architecture_element"; "value": ArchitectureElementRef } | { "type": "story_flow"; "value": StoryFlowRef } | { "type": "design_note"; "value": DesignNoteReference } | { "type": "live_target"; "value": LiveTargetTrialRef } | { "type": "verification_failure"; "value": VerificationFailureReply });
   guide_choice?: RoleAgentChoice;
   reply_to?: number;
   service_key?: string;
@@ -2093,6 +2093,11 @@ export interface VerificationCheck {
   passed: boolean;
 }
 
+export interface VerificationCheckLocation {
+  check_index: number;
+  scenario_id: string;
+}
+
 export interface VerificationCompleted {
   environment: string;
   report: BuilderVerificationReport;
@@ -2108,9 +2113,17 @@ export interface VerificationCounts {
 }
 
 export interface VerificationFailure {
+  builder?: VerificationRepairBuilder;
+  check?: VerificationCheckLocation;
   flow_key?: string;
   reason: string;
   service_key?: string;
+}
+
+export interface VerificationFailureReply {
+  builder: VerificationRepairBuilder;
+  check: VerificationCheckLocation;
+  run_id: string;
 }
 
 export interface VerificationNotCompleted {
@@ -2122,6 +2135,12 @@ export interface VerificationNotCompleted {
 
 export interface VerificationPreparation {
   stage: "checkout" | "build" | "compile" | "describe";
+}
+
+export interface VerificationRepairBuilder {
+  generation: string;
+  handle: string;
+  service_key: string;
 }
 
 export interface VerificationReview {
@@ -10839,6 +10858,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               }
             },
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "verification_failure"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationFailureReply"
+              }
+            },
+            "additionalProperties": false
           }
         ]
       },
@@ -15747,6 +15785,23 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "VerificationCheckLocation": {
+    "type": "object",
+    "required": [
+      "scenario_id",
+      "check_index"
+    ],
+    "properties": {
+      "check_index": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "scenario_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "VerificationCompleted": {
     "type": "object",
     "required": [
@@ -15801,6 +15856,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "reason"
     ],
     "properties": {
+      "builder": {
+        "$ref": "#/$defs/VerificationRepairBuilder"
+      },
+      "check": {
+        "$ref": "#/$defs/VerificationCheckLocation"
+      },
       "flow_key": {
         "type": "string"
       },
@@ -15808,6 +15869,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "service_key": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationFailureReply": {
+    "type": "object",
+    "required": [
+      "run_id",
+      "check",
+      "builder"
+    ],
+    "properties": {
+      "builder": {
+        "$ref": "#/$defs/VerificationRepairBuilder"
+      },
+      "check": {
+        "$ref": "#/$defs/VerificationCheckLocation"
+      },
+      "run_id": {
         "type": "string"
       }
     },
@@ -15864,6 +15945,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "compile",
           "describe"
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationRepairBuilder": {
+    "type": "object",
+    "required": [
+      "handle",
+      "service_key",
+      "generation"
+    ],
+    "properties": {
+      "generation": {
+        "type": "string"
+      },
+      "handle": {
+        "type": "string"
+      },
+      "service_key": {
+        "type": "string"
       }
     },
     "additionalProperties": false

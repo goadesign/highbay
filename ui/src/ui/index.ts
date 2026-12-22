@@ -19,6 +19,7 @@ export { SplitPane } from "./split-pane";
 export {
   EarlierCorrectionDrafts, Ledger, LedgerRow, QuestionCard, RowRequest, RowRequestLegend, type QuestionDraft,
 } from "./design-review";
+export { SavedVerificationReply } from "./saved-verification-reply";
 export { DesignDiagram, type AgreedDiagramExport } from "./design-diagram";
 export { DesignStudioHeader, type DesignStudioHeaderProps, type DesignStudioTab } from "./design-studio-header";
 export { FlowStepLane } from "./flow-lane";

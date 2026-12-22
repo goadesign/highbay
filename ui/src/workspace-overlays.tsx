@@ -24,10 +24,10 @@ import {
   canInspectTerminal, formatSenderName, isConfigurableAgentRole,
   serverRoleAttentionByHandle, type RoleAttentionMap,
 } from "./domain/roles";
-import { changeRevisionKey, workspaceURL, type WorkspaceAddress } from "./domain/journey";
+import { changeRevisionKey, workspaceURL, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import type { BrowserSession, ChangeCard, StudioSnapshot, TeamRoleState, UpdateStatusResult, WorkspaceActivity as ObservedActivity, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
-import { WorkspaceActivity, type AnswerHandoff } from "./workspace-activity";
+import { phoneQuery, WorkspaceActivity, type AnswerHandoff } from "./workspace-activity";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import type { WorkspaceNavigationOptions } from "./workspace-navigation";
@@ -228,6 +228,35 @@ export function WorkspaceOverlays({
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
   const { team } = workspace;
+  // Return to the precise displayed Build line while it exists. Once a
+  // repair replaces it, open the saved check in Evidence on that attempt.
+  function openVerificationLine(destination: VerdictAddress) {
+    const check = destination.checkLink;
+    const visible = (element: HTMLElement) => element.isConnected &&
+      element.closest("[hidden], [inert]") === null && element.getClientRects().length > 0;
+    const line = check?.kind === "check" && check.project === team.team &&
+      destination.id === workspace.open_build?.change_id
+      ? Array.from(document.querySelectorAll<HTMLElement>("[data-verification-check]")).find((element) =>
+        element.dataset.verificationRun === destination.runID &&
+        element.dataset.verificationScenario === check.location.scenario_id &&
+        element.dataset.verificationCheck === String(check.location.check_index) && visible(element))
+      : undefined;
+    const priorFocus = document.activeElement;
+    if (agents.state.open && window.matchMedia(phoneQuery).matches) agents.collapse();
+    if (line === undefined) {
+      onNavigate(destination);
+      return;
+    }
+    window.requestAnimationFrame(() => {
+      if (document.activeElement !== priorFocus && document.activeElement !== document.body) return;
+      if (!visible(line)) {
+        onNavigate(destination);
+        return;
+      }
+      line.scrollIntoView?.({ block: "nearest" });
+      line.focus({ preventScroll: true });
+    });
+  }
   const roleAttention = serverRoleAttentionByHandle(workspace.waiting, settledWorkerHandles);
   const agentsState = agents.state;
   const companionState = companion.state;
@@ -637,6 +666,7 @@ export function WorkspaceOverlays({
             onConsumeMoveDraftFocus={agents.consumeMoveDraftFocus}
             onMoveDraft={agents.moveChannelDraftToReply}
             onDismissReplyChoice={agents.dismissChannelReplyChoice}
+            onOpenVerificationLine={openVerificationLine}
             recipient={agentsState.channelDraft.recipient}
             onRecipient={agents.setChannelRecipient}
             onFiles={agents.setChannelFiles}

@@ -58,6 +58,11 @@ type (
 		SendMessage(
 			ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []RequestedAnswer,
 		) (*genhighbay.TeamMessage, error)
+		// SendVerificationReply resolves the check at dispatch and posts to its
+		// one registered Builder using the same Project channel send as other messages.
+		SendVerificationReply(
+			context.Context, *genhighbay.SendTeamMessagePayload, VerificationReplySourceReader,
+		) (*genhighbay.TeamMessage, error)
 		// AskPersonQuestion saves one agent's question to the person, posts it
 		// to Project channel as a service message, and returns every answer to
 		// this agent's earlier questions that no earlier result delivered.
@@ -436,6 +441,14 @@ func (c *ControlPlane) SendTeamMessage(
 	}
 	if strings.TrimSpace(p.Text) == "" && len(p.Attachments) == 0 {
 		return nil, genhighbay.MakeUnprocessable(errors.New("Write a message or attach a file before sending."))
+	}
+	if reply, ok := p.Context.AsVerificationFailure(); ok {
+		if p.To != "builder" || p.ServiceKey != nil || p.ReplyTo != nil || p.GuideChoice != nil {
+			return nil, genhighbay.MakeUnprocessable(errors.New("A reply about a failed check goes to its assigned Builder."))
+		}
+		return team.SendVerificationReply(ctx, p, func(ctx context.Context) (VerificationReplySource, error) {
+			return c.verificationReplySource(ctx, reply)
+		})
 	}
 	if trial, ok := p.Context.AsLiveTarget(); ok {
 		if p.To != "builder" || p.ServiceKey != nil {

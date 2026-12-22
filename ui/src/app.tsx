@@ -18,6 +18,7 @@ import { isUnblockedNewWorkspace } from "./domain/adoption";
 import { baselineRepairUnderway } from "./domain/test-repair";
 import type { AgentChoices } from "./domain/launch-choices";
 import type { SubjectReadError } from "./domain/subject-read";
+import { buildWorkspaceAgreementLists, hasMissingAgreementTitle } from "./domain/agreement-rows";
 import {
   changeRevisionKey, workspaceURL,
   type AnswerReceiptAddress, type VerdictAddress, type WorkspaceAddress,
@@ -35,9 +36,8 @@ import { createCurrentDesignReader } from "./workspace-current-design";
 import { announceProposalUpdate, WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
 import { createReviewOpenState } from "./workspace-review";
 import {
-  addressForBuildTarget, browserLink, browserPause, buildVerdictAddress, buildWorkspaceAgreementLists,
-  completedProposalArrival,
-  hasMissingAgreementTitle, hasUnsentProposalDraft,
+  addressForBuildTarget, browserLink, browserPause, buildVerdictAddress,
+  completedProposalArrival, hasUnsentProposalDraft,
   clearProposalAnswer, proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer, readSelectedChange, saveProposalAnswer,
   selectedDesignRevisionFor, sessionKey, showsOpenBuild, stageScrollKey,
   verdictAgreementFor, verdictRunKey,
@@ -287,7 +287,7 @@ function openWorkspace(
       testFindingsError = loaded.testFindingsError;
       subjectError = loaded.subjectError === null ? null : { message: loaded.subjectError };
     } else if (current.kind === "verdict") {
-      const read = await readBookmarkedVerdict(current, controller.signal, request, openBuild);
+      const read = await readBookmarkedVerdict(current, controller.signal, request, latest);
       if (!read.ok) {
         if (read.aborted) return false;
         verdictError = read.error ?? null;
