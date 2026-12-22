@@ -170,7 +170,9 @@ func TestParseBaseAndSliceBranchesAndNextNumber(t *testing.T) {
 }
 
 // TestSliceOwnsItsProjectCommand checks the working tree and committed paths
-// using the same published output record from the immutable base.
+// using the same published output record from the immutable base. A command
+// at the module root owns only the files Go builds into its package, judged
+// by name for every platform, whether the file is changed, added or deleted.
 func TestSliceOwnsItsProjectCommand(t *testing.T) {
 	const (
 		dependencies       = "services/orders-api/dependencies_gen.go"
@@ -182,19 +184,49 @@ func TestSliceOwnsItsProjectCommand(t *testing.T) {
 		generatedContract  = "gen/orders/service.go"
 		generationManifest = "gen/highbay_manifest.json"
 	)
+	// rootSource are files Go builds into a root package on some platform,
+	// including one that no build tag selects; rootOther are the other
+	// files beside them, including the module file.
+	rootSource := map[string]string{
+		"main.go": "package main\n", "main_test.go": "package main\n",
+		"main_windows.go": "package main\n", "asm_arm64.s": "TEXT ·f(SB),$0\n",
+		"hash.c": "int f(void);\n", "hash.h": "int f(void);\n",
+		"rsrc_windows_amd64.syso": "object\n", "tools.go": "//go:build ignore\n\npackage main\n",
+	}
+	rootOther := map[string]string{
+		"README.md": "orders\n", "AGENTS.md": "rules\n", "LICENSE": "MIT\n", "Dockerfile": "FROM scratch\n",
+		".gitignore": "bin/\n", "_draft.go": "package main\n", "go.mod": "module example.com/orders\n",
+	}
 	files := map[string]string{
 		dependencies: "package orders\n", wiring: "package main\n", config: "port: 3000\n",
 		generatedClient: "package payments\n", highbayDeps: "package payments\n",
 		highbayMain: "package main\n", generatedContract: "package orders\n",
 	}
+	maps.Copy(files, rootSource)
+	maps.Copy(files, rootOther)
+	// Files the slice adds or deletes beside the root command.
+	addedSource, addedOther := "routes.go", []string{"Makefile", "templates/page.html", "testdata/input.json"}
+	deletedSource, deletedOther := "legacy.go", "CONTRIBUTING.md"
 	baseFiles := maps.Clone(files)
 	baseFiles[generationManifest] = `{"` + generatedClient + `":""}`
+	baseFiles[deletedSource] = "package main\n"
+	baseFiles[deletedOther] = "Send changes.\n"
 	repo, _ := newProject(t, baseFiles)
 	base := runGit(t, repo, "rev-parse", "HEAD")
 	for name, contents := range files {
 		files[name] = contents + "\n"
 	}
+	files[addedSource] = "package main\n"
+	for _, name := range addedOther {
+		files[name] = "new\n"
+	}
 	writeFiles(t, repo, files)
+	require.NoError(t, os.Remove(filepath.Join(repo, deletedSource)))
+	require.NoError(t, os.Remove(filepath.Join(repo, deletedOther)))
+	changed := append(slices.Collect(maps.Keys(files)), deletedSource, deletedOther)
+	root := append(slices.Collect(maps.Keys(rootSource)), slices.Collect(maps.Keys(rootOther))...)
+	root = append(root, addedSource, deletedSource, deletedOther)
+	root = append(root, addedOther...)
 	cases := []struct {
 		name       string
 		location   importguard.ServiceLocation
@@ -206,7 +238,17 @@ func TestSliceOwnsItsProjectCommand(t *testing.T) {
 				Composition: importguard.ProjectComposition, Implementation: "services/orders-api",
 				Command: "cmd/run-orders",
 			},
-			disallowed: []string{generatedClient, highbayDeps, highbayMain, generatedContract},
+			disallowed: append([]string{generatedClient, highbayDeps, highbayMain, generatedContract}, root...),
+		},
+		{
+			name: "root command",
+			location: importguard.ServiceLocation{
+				Composition: importguard.ProjectComposition, Implementation: "services/orders-api",
+				Command: ".",
+			},
+			disallowed: append([]string{
+				generatedClient, highbayDeps, highbayMain, generatedContract, wiring, config, deletedOther,
+			}, append(slices.Collect(maps.Keys(rootOther)), addedOther...)...),
 		},
 		{
 			name: "sibling command",
@@ -214,11 +256,11 @@ func TestSliceOwnsItsProjectCommand(t *testing.T) {
 				Composition: importguard.ProjectComposition, Implementation: "services/refunds",
 				Command: "cmd/run-refunds",
 			},
-			disallowed: slices.Sorted(maps.Keys(files)),
+			disallowed: changed,
 		},
 		{
 			name: "Highbay command", location: importguard.HighbayServiceLocation("payments"),
-			disallowed: slices.Sorted(maps.Keys(files)),
+			disallowed: changed,
 		},
 	}
 	for _, tc := range cases {
@@ -228,7 +270,7 @@ func TestSliceOwnsItsProjectCommand(t *testing.T) {
 			assert.ElementsMatch(t, tc.disallowed, disallowed)
 		})
 	}
-	runGit(t, repo, append([]string{"add", "--"}, slices.Sorted(maps.Keys(files))...)...)
+	runGit(t, repo, "add", "--all")
 	runGit(t, repo, "commit", "-m", "Edit project and generated files")
 	tip := runGit(t, repo, "rev-parse", "HEAD")
 	for _, tc := range cases {

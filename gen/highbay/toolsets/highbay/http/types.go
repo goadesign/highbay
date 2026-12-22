@@ -2697,7 +2697,11 @@ type (
 		// service's implementation files.
 		ImplementationDir *string `json:"implementation_dir,omitempty"`
 		// Package directory relative to working_folder whose project-owned service
-		// command files the Builder can edit.
+		// command files the Builder can edit. When it is ".", the command sits at the
+		// module root beside repository files, and the Builder can edit only the files
+		// Go builds into that package: Go sources and tests for any platform, cgo and
+		// assembly sources, and .syso objects, for example main.go or main_test.go.
+		// Other root files such as README.md, AGENTS.md or a Dockerfile stay read-only.
 		WritableCommandDir *string `json:"writable_command_dir,omitempty"`
 		// Read-only Highbay-generated files in the assigned implementation or command
 		// package, sorted by path relative to working_folder. Highbay derives the list

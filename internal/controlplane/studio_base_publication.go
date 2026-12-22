@@ -291,8 +291,15 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 		return transplantedSliceOutcome{finding: msg, conflictPaths: conflict}
 	}
 	changed, disallowed, treeDigest, err := testwriter.CheckSliceOwnedPaths(ctx, repo, prefix, nextBaseCommit, newCommit, location)
-	if err != nil || len(disallowed) > 0 {
-		return transplantedSliceOutcome{finding: "Transplanted slice violated owned path rules."}
+	if err != nil {
+		return transplantedSliceOutcome{finding: fmt.Sprintf("Check the transplanted slice's changed paths: %v", err)}
+	}
+	if len(disallowed) > 0 {
+		return transplantedSliceOutcome{finding: fmt.Sprintf(
+			"Slice ownership check failed for service %q under base_generation g%d. The checked work must contain only "+
+				"allowed changes %s. Preserve the existing work and run check_project again. Disallowed modified paths: %s.",
+			sl.ServiceKey, nextGen, sliceChangeScope(location), strings.Join(disallowed, ", "),
+		)}
 	}
 	outcome := transplantedSliceOutcome{sliceCommit: newCommit, treeDigest: treeDigest}
 	base := gitread.NewModuleSource(ctx, repo, prefix, nextBaseCommit)

@@ -229,8 +229,8 @@ Read `highbay://golden-path` for the review rules and
   commit (`highbay/base-<n>-g0`), assigns each affected service slice
   (`highbay/build-<n>-<service_key>`) to up to 4 parallel Builder copies (or
   the Tester alone when only Flows or Examples changed). Edit project-owned
-  files under the assignment's `implementation_dir` and, when present,
-  `writable_command_dir`. Leave `gen/` and the files listed in
+  files under the assignment's `implementation_dir` and, when present, in the
+  `writable_command_dir` package. Leave `gen/` and the files listed in
   `highbay_generated_files` to Highbay. Highbay advances
   `base_generation` cleanly on `update_dependencies`, and assembles the combined
   candidate commit on `highbay/build-<n>` once every slice passes `check_project`.
