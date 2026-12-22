@@ -10424,49 +10424,53 @@ test("early agreement closes when the review finishes or the proposal changes", 
 test("Agree says what each earlier request needs and opens it", () => {
   const { earlierRequestStates, earlierRequestUpdateWords } = bundleChannelModule("src/domain/earlier-requests.ts");
   const key = (change, revision) => JSON.stringify([change, revision]);
-  // Design order: a ready proposal, one revised since, one blocked at the
-  // recorded revision, one sent back for redesign, one unreadable, one gone.
-  const pending = [
-    { change_id: "lookup", request_revision: "lookup-1" },
-    { change_id: "refunds", request_revision: "refunds-1" },
-    { change_id: "holds", request_revision: "holds-1" },
-    { change_id: "notes", request_revision: "notes-1" },
-    { change_id: "broken", request_revision: "broken-1" },
-    { change_id: "gone-order", request_revision: "gone-1" },
-  ];
+  // Saved change IDs are "change-" and 32 hex digits.
+  const change = (seed) => "change-" + seed.repeat(32 / seed.length);
+  const [lookup, holds, refunds, partial, notes, broken, untitled, gone] =
+    ["0a1b", "1c2d", "2e3f", "3a4b", "4c5d", "5e6f", "6a7b", "7c8d"].map(change);
+  const refundTitle = "Let a support agent refund a cancelled order that was paid with two cards and a gift balance";
+  // Design order: a ready proposal, one blocked at the recorded revision, two
+  // revised since with the same long title, one sent back for redesign, two
+  // unreadable (one without a summary), and one Highbay no longer lists.
+  const pending = [lookup, holds, refunds, partial, notes, broken, untitled, gone]
+    .map((id) => ({ change_id: id, request_revision: id + "@1" }));
   const states = earlierRequestStates(pending, {
     ready_proposals: [
-      { change_id: "refunds", request_revision: "refunds-2", summary: "Refund a cancelled order" },
-      { change_id: "lookup", request_revision: "lookup-1", summary: "Look up an order" },
+      { change_id: refunds, request_revision: refunds + "@2", summary: refundTitle },
+      { change_id: lookup, request_revision: lookup + "@1", summary: "Look up an order" },
+      { change_id: partial, request_revision: partial + "@2", summary: refundTitle },
     ],
     designing: [
-      { change_id: "notes", summary: "Add delivery notes", state: "reading" },
-      { change_id: "holds", summary: "Hold an order for review", state: "proposal", request_revision: "holds-1" },
+      { change_id: notes, summary: "Add delivery notes", state: "reading" },
+      { change_id: holds, summary: "Hold an order for review", state: "proposal", request_revision: holds + "@1" },
     ],
     agreement_summaries: [], merged: [],
-    unreadable: [{ change_id: "broken", summary: "Split an order" }],
+    unreadable: [{ change_id: broken, summary: "Split an order" }, { change_id: untitled }],
   });
+  const at = (id) => ({ kind: "change", id, proposal: { revision: id + "@1" } });
   assert.deepEqual(JSON.parse(JSON.stringify(states)), {
-    included: [{
-      id: key("lookup", "lookup-1"), title: "Look up an order",
-      address: { kind: "change", id: "lookup", proposal: { revision: "lookup-1" } },
-    }],
-    notReady: [{
-      id: key("holds", "holds-1"), title: "Hold an order for review",
-      address: { kind: "change", id: "holds", proposal: { revision: "holds-1" } },
-    }],
+    included: [{ id: key(lookup, lookup + "@1"), changeID: lookup, title: "Look up an order", address: at(lookup) }],
+    notReady: [{ id: key(holds, holds + "@1"), changeID: holds, title: "Hold an order for review", address: at(holds) }],
     changed: [
-      { id: key("refunds", "refunds-1"), title: "Refund a cancelled order", address: { kind: "change", id: "refunds" } },
-      { id: key("notes", "notes-1"), title: "Add delivery notes", address: { kind: "change", id: "notes" } },
+      { id: key(refunds, refunds + "@1"), changeID: refunds, title: refundTitle, address: { kind: "change", id: refunds } },
+      { id: key(partial, partial + "@1"), changeID: partial, title: refundTitle, address: { kind: "change", id: partial } },
+      { id: key(notes, notes + "@1"), changeID: notes, title: "Add delivery notes", address: { kind: "change", id: notes } },
     ],
-    unreadable: [{ id: key("broken", "broken-1"), title: "Split an order", address: { kind: "change", id: "broken" } }],
-    missing: [{ id: key("gone-order", "gone-1"), title: "Gone order" }],
+    unreadable: [
+      { id: key(broken, broken + "@1"), changeID: broken, title: "Split an order", address: { kind: "change", id: broken } },
+      { id: key(untitled, untitled + "@1"), changeID: untitled, address: { kind: "change", id: untitled } },
+    ],
+    missing: [{ id: key(gone, gone + "@1"), changeID: gone }],
   }, "only a request still at the recorded revision can become ready; an unreadable one is not assumed changed");
-  assert.equal(earlierRequestUpdateWords(states),
-    "Update this design to build on the current versions of “Refund a cancelled order” and “Add delivery notes”. " +
-    "It should no longer build on “Gone order”, which Highbay can’t find.");
-  assert.equal(earlierRequestUpdateWords({ changed: [], missing: states.missing }),
-    "Update this design so it no longer builds on “Gone order”, which Highbay can’t find.");
+  assert.equal(earlierRequestUpdateWords(states), [
+    "Update this design to use the current version of these earlier requests:",
+    `- “${refundTitle}” (${refunds})`,
+    `- “${refundTitle}” (${partial})`,
+    `- “Add delivery notes” (${notes})`,
+    "Highbay can’t find these earlier requests this design was made with:",
+    `- ${gone}`,
+    "Resolve this without dropping behavior I asked for, and ask me if it needs my decision.",
+  ].join("\n"), "the Architect matches each request by its exact change ID, and nothing asks it to drop one");
 
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
@@ -10491,42 +10495,49 @@ test("Agree says what each earlier request needs and opens it", () => {
     onNavigate: (address) => opened.push(address), onAgree: () => assert.fail("Agree waits for the earlier requests"),
     onRequestUpdate: editable ? () => { requested += 1; } : undefined,
   })));
-  const groups = () => [...host.querySelectorAll(".proposal-agreement-earlier")];
-  const lead = (group) => group.querySelector("p");
+  const consequence = () => host.querySelector(".proposal-agreement-earlier > .proposal-agreement-note");
+  const groups = () => [...host.querySelectorAll(".proposal-agreement-earlier-group")];
+  const label = (group) => group.querySelector(".proposal-agreement-earlier-label");
   const shown = (group) => [...group.querySelectorAll("li")].filter((item) => !item.hidden).map((item) => item.textContent);
-  const button = (label) => [...host.querySelectorAll("button")].find((item) => item.textContent === label);
+  const button = (text) => [...host.querySelectorAll("button")].find((item) => item.textContent === text);
+  const describedBy = () => button("Agree and build").getAttribute("aria-describedby");
   try {
     render(blocked);
-    assert.deepEqual(groups().map((group) => lead(group).textContent), [
-      "This earlier request isn’t ready to include yet:",
-      "This design was made with earlier versions of these 2 requests. The Architect needs to update the design before you can agree:",
-      "Highbay can’t read this earlier request. Open it to see why:",
-      "Highbay can’t find this earlier request. The Architect needs to update the design before you can agree:",
-    ]);
+    assert.equal(consequence().textContent, "The Architect needs to update this design before you can agree.",
+      "the consequence shows once for every kind");
+    assert.equal(host.querySelectorAll(".proposal-agreement-earlier .proposal-agreement-note").length, 1);
+    assert.deepEqual(groups().map((group) => label(group).textContent),
+      ["Not ready yet", "Revised since this design", "Can’t be read", "Can’t be found"]);
     assert.deepEqual(groups().map(shown), [
-      ["Hold an order for review"], ["Refund a cancelled order", "Add delivery notes"], ["Split an order"], ["Gone order"],
-    ]);
+      ["Hold an order for review"], [refundTitle + refunds, refundTitle + partial, "Add delivery notes"],
+      ["Split an order", untitled], [gone],
+    ], "a request without a title, or with a repeated one, shows its exact change ID");
     assert.equal(button("Agree and build").disabled, true);
-    assert.equal(button("Agree and build").getAttribute("aria-describedby"), groups().map((group) => lead(group).id).join(" "),
-      "the disabled Agree is described by each kind it waits for");
+    assert.equal(describedBy(), [consequence().id, ...groups().map((group) => label(group).id)].join(" "),
+      "the disabled Agree is described by what it waits for and each kind shown");
     for (const link of host.querySelectorAll(".proposal-agreement-earlier a")) React.act(() => link.click());
     assert.deepEqual(JSON.parse(JSON.stringify(opened)), [
-      { kind: "change", id: "holds", proposal: { revision: "holds-1" } },
-      { kind: "change", id: "refunds" }, { kind: "change", id: "notes" }, { kind: "change", id: "broken" },
-    ], "a request at the recorded revision opens there; a changed or unreadable one opens as it is now; a gone one has no link");
+      at(holds), { kind: "change", id: refunds }, { kind: "change", id: partial }, { kind: "change", id: notes },
+      { kind: "change", id: broken }, { kind: "change", id: untitled },
+    ], "a request at the recorded revision opens there; a changed or unreadable one opens as it is now; a missing one has no link");
     React.act(() => button("Request this update").click());
     assert.equal(requested, 1);
     render(blocked, false);
     assert.ok(button("Request this update") === undefined, "a proposal that cannot change offers no request");
 
-    for (const waiting of [{ ...none, notReady: blocked.notReady }, { ...none, unreadable: blocked.unreadable }]) {
+    for (const [waiting, line] of [
+      [{ ...none, notReady: blocked.notReady }, "You can agree once each earlier request below is ready."],
+      [{ ...none, unreadable: blocked.unreadable }, "You can agree once Highbay can read each earlier request below."],
+      [{ ...none, notReady: blocked.notReady, unreadable: blocked.unreadable },
+        "You can agree once each earlier request below is ready and Highbay can read it."],
+    ]) {
       render(waiting);
+      assert.equal(consequence().textContent, line);
       assert.ok(button("Request this update") === undefined, "only a changed or missing request needs this design updated");
     }
-    render({ ...none, notReady: blocked.notReady });
-    assert.equal(button("Agree and build").getAttribute("aria-describedby"), lead(groups()[0]).id);
 
-    const changed = ["One", "Two", "Three", "Four"].map((title) => ({ id: title, title, address: { kind: "change", id: title } }));
+    const changed = ["One", "Two", "Three", "Four"].map((title) => ({ id: title, changeID: change(title.length + "f"),
+      title, address: { kind: "change", id: title } }));
     render({ ...none, changed: changed.slice(0, 3) });
     assert.deepEqual(shown(groups()[0]), ["One", "Two", "Three"], "one more than the short list shows whole");
     assert.ok(host.querySelector("[aria-expanded]") === null, "a short list has nothing to expand");
@@ -10535,13 +10546,14 @@ test("Agree says what each earlier request needs and opens it", () => {
     const more = button("Show 2 more");
     assert.equal(more.getAttribute("aria-expanded"), "false");
     assert.equal(more.getAttribute("aria-controls"), groups()[0].querySelector("ul").id);
+    assert.ok(more.querySelector("svg") !== null, "the disclosure shows its chevron");
     React.act(() => more.click());
     assert.deepEqual(shown(groups()[0]), ["One", "Two", "Three", "Four"]);
     assert.equal(button("Show fewer").getAttribute("aria-expanded"), "true");
 
     render(none);
-    assert.equal(groups().length, 0);
-    assert.equal(button("Agree and build").getAttribute("aria-describedby"), null);
+    assert.ok(host.querySelector(".proposal-agreement-earlier") === null, "no earlier request leaves nothing to explain");
+    assert.equal(describedBy(), null);
   } finally {
     React.act(() => root.unmount());
     window.close();

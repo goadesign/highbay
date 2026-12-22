@@ -68,7 +68,41 @@
 .proposal-agreement-earlier {
   display: grid;
   justify-items: start;
-  gap: 4px;
+  gap: var(--s2);
+}
+
+.proposal-agreement-earlier-group {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+
+.proposal-agreement-earlier-label {
+  margin: 0;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.proposal-agreement-earlier-id {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.proposal-agreement-earlier-more .icon {
+  inline-size: 14px;
+  block-size: 14px;
+  transition: transform 120ms ease;
+}
+
+.proposal-agreement-earlier-more [aria-expanded="true"] .icon {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proposal-agreement-earlier-more .icon { transition: none; }
 }
 
 .proposal-agreement-earlier-list {

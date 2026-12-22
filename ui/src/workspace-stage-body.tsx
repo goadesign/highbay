@@ -733,7 +733,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const readyKeys = new Set(readyAgreements.map(changeRevisionKey));
     const readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item)));
     const { included, ...waiting } = earlierRequestStates(pendingPredecessors, workspace);
-    const includes = [...readyPredecessors.map(agreementRow), ...included];
+    const includes = [...readyPredecessors.map((agreement) => ({ ...agreementRow(agreement), changeID: agreement.change_id })), ...included];
     const addTo: AddAgreements["base"] = target === undefined
       ? { kind: "no_open_build", choices: buildOverrides }
       : { kind: "current_target", target_id: target.id };

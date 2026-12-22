@@ -4,20 +4,24 @@
 // revision, so Agree waits until each one is a ready proposal at it.
 import type { ChangeRevision, WorkspaceOverview } from "../types";
 import { changeRevisionKey, type WorkspaceAddress } from "./journey";
-import { humanizeSlug } from "./roles";
 
 // EarlierRequestLink opens one earlier request from the Agreement panel.
+// changeID is the exact key the Architect reads in the proposal's based_on.
 export interface EarlierRequestLink {
   id: string;
-  title: string;
+  changeID: string;
+  // title is the request's summary; absent when Highbay has none to show,
+  // and the panel then names the request by changeID.
+  title?: string;
   address: WorkspaceAddress;
 }
 
 // MissingEarlierRequest is an earlier request this workspace read does not
-// list at all, so the person cannot open it.
+// list at all. based_on records only a change ID and revision, so the exact
+// change ID is the only name Highbay has for it.
 export interface MissingEarlierRequest {
   id: string;
-  title: string;
+  changeID: string;
 }
 
 // EarlierRequestStates sorts the earlier requests the person has not agreed
@@ -35,8 +39,10 @@ export interface EarlierRequestStates {
   // unreadable are saved requests Highbay could not read; each opens to show
   // why, and nothing says whether they changed.
   unreadable: EarlierRequestLink[];
-  // missing are absent from this workspace read. Agree can never confirm
-  // them, so only an update to this design can let the person agree.
+  // missing are absent from every list in this workspace read. Highbay
+  // deletes no saved request, so one was most likely removed outside
+  // Highbay. Agree can never confirm them, so only an update to this design
+  // can let the person agree.
   missing: MissingEarlierRequest[];
 }
 
@@ -48,44 +54,46 @@ export function earlierRequestStates(pending: readonly ChangeRevision[], workspa
   const states: EarlierRequestStates = { included: [], notReady: [], changed: [], unreadable: [], missing: [] };
   for (const ref of pending) {
     const id = changeRevisionKey(ref);
+    const changeID = ref.change_id;
     const atRevision = { kind: "change", id: ref.change_id, proposal: { revision: ref.request_revision } } satisfies WorkspaceAddress;
     // Each list names the change's current revision, except a brief or a
     // redesign in progress, which has no proposal yet.
     const current = [
       ...workspace.ready_proposals, ...workspace.designing, ...workspace.agreement_summaries, ...workspace.merged,
     ].find((item) => item.change_id === ref.change_id);
-    if (ready.has(id)) {
-      states.included.push({ id, title: current?.summary ?? humanizeSlug(ref.change_id), address: atRevision });
+    if (current !== undefined && ready.has(id)) {
+      states.included.push({ id, changeID, title: current.summary, address: atRevision });
     } else if (current !== undefined && current.request_revision === ref.request_revision) {
-      states.notReady.push({ id, title: current.summary, address: atRevision });
+      states.notReady.push({ id, changeID, title: current.summary, address: atRevision });
     } else if (current !== undefined) {
-      states.changed.push({ id, title: current.summary, address: { kind: "change", id: ref.change_id } });
+      states.changed.push({ id, changeID, title: current.summary, address: { kind: "change", id: changeID } });
     } else {
-      const unreadable = workspace.unreadable.find((item) => item.change_id === ref.change_id);
-      if (unreadable === undefined) states.missing.push({ id, title: humanizeSlug(ref.change_id) });
-      else states.unreadable.push({ id, title: unreadable.summary ?? humanizeSlug(ref.change_id), address: { kind: "change", id: ref.change_id } });
+      const unreadable = workspace.unreadable.find((item) => item.change_id === changeID);
+      if (unreadable === undefined) states.missing.push({ id, changeID });
+      else states.unreadable.push({ id, changeID, title: unreadable.summary, address: { kind: "change", id: changeID } });
     }
   }
   return states;
 }
 
 // earlierRequestUpdateWords drafts the person's change request for the update
-// Agree needs: building on the current version of each changed request and no
-// longer building on each missing one. The person reads and edits it before
-// sending.
+// Agree needs. It names each request by its exact change ID, the key the
+// Architect reads in this proposal's based_on, so the Architect never matches
+// titles. A missing request is the person's decision, never a removal: the
+// words ask the Architect to keep the behavior asked for and to ask when that
+// needs a choice. The person reads and edits the words before sending.
 export function earlierRequestUpdateWords(
   { changed, missing }: Pick<EarlierRequestStates, "changed" | "missing">,
 ): string {
-  const names = (requests: readonly { title: string }[]) =>
-    new Intl.ListFormat("en").format(requests.map(({ title }) => `“${title}”`));
-  const sentences: string[] = [];
+  const lines: string[] = [];
   if (changed.length > 0) {
-    sentences.push(`Update this design to build on the current ${changed.length === 1 ? "version" : "versions"} of ${names(changed)}.`);
+    lines.push("Update this design to use the current version of these earlier requests:",
+      ...changed.map(({ changeID, title }) => title === undefined ? `- ${changeID}` : `- “${title}” (${changeID})`));
   }
   if (missing.length > 0) {
-    sentences.push(changed.length === 0
-      ? `Update this design so it no longer builds on ${names(missing)}, which Highbay can’t find.`
-      : `It should no longer build on ${names(missing)}, which Highbay can’t find.`);
+    lines.push("Highbay can’t find these earlier requests this design was made with:",
+      ...missing.map(({ changeID }) => `- ${changeID}`),
+      "Resolve this without dropping behavior I asked for, and ask me if it needs my decision.");
   }
-  return sentences.join(" ");
+  return lines.join("\n");
 }

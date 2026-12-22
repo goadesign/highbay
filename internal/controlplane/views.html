@@ -5056,7 +5056,37 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .proposal-agreement-earlier {
     display: grid;
     justify-items: start;
-    gap: 4px;
+    gap: var(--s2);
+  }
+  .proposal-agreement-earlier-group {
+    display: grid;
+    justify-items: start;
+    gap: 2px;
+  }
+  .proposal-agreement-earlier-label {
+    margin: 0;
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .proposal-agreement-earlier-id {
+    display: block;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+  .proposal-agreement-earlier-more .icon {
+    inline-size: 14px;
+    block-size: 14px;
+    transition: transform .12s ease;
+  }
+  .proposal-agreement-earlier-more [aria-expanded=true] .icon {
+    transform: rotate(90deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .proposal-agreement-earlier-more .icon {
+      transition: none;
+    }
   }
   .proposal-agreement-earlier-list {
     display: grid;
@@ -131537,57 +131567,61 @@ children: previewBody
 var import_react65 = __toESM(require_react());
 
 var import_react64 = __toESM(require_react());
-var import_jsx_runtime92 = __toESM(require_jsx_runtime()), shownWithoutExpanding = 2;
-function EarlierRequestBlockers({ waiting, leadIDs, onNavigate, onRequestUpdate }) {
-let { notReady, changed, unreadable, missing } = waiting, update = "The Architect needs to update the design before you can agree:";
-return /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(import_jsx_runtime92.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(
+var import_jsx_runtime92 = __toESM(require_jsx_runtime()), earlierRequestKinds = ["notReady", "changed", "unreadable", "missing"], kindLabels = {
+notReady: "Not ready yet",
+changed: "Revised since this design",
+unreadable: "Can\u2019t be read",
+missing: "Can\u2019t be found"
+}, shownWithoutExpanding = 2;
+function earlierRequestConsequence({ notReady, changed, unreadable, missing }) {
+if (changed.length + missing.length > 0) return "The Architect needs to update this design before you can agree.";
+if (notReady.length > 0 && unreadable.length > 0)
+return "You can agree once each earlier request below is ready and Highbay can read it.";
+if (notReady.length > 0) return "You can agree once each earlier request below is ready.";
+if (unreadable.length > 0) return "You can agree once Highbay can read each earlier request below.";
+}
+function EarlierRequestBlockers({ waiting, ids, onNavigate, onRequestUpdate }) {
+let consequence = earlierRequestConsequence(waiting);
+if (consequence === void 0) return null;
+let listed = {
+notReady: waiting.notReady,
+changed: waiting.changed,
+unreadable: waiting.unreadable,
+missing: waiting.missing.map((request) => ({ ...request, address: null }))
+}, titles = earlierRequestKinds.flatMap((kind) => listed[kind].flatMap(({ title }) => title ?? [])), repeated = new Set(titles.filter((title, index2) => titles.indexOf(title) !== index2));
+return /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("div", { className: "proposal-agreement-earlier", children: [
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { id: ids.consequence, className: "proposal-agreement-note", children: consequence }),
+earlierRequestKinds.map((kind) => /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(
 EarlierRequestGroup,
 {
-id: leadIDs.notReady,
-requests: notReady,
-onNavigate,
-lead: notReady.length === 1 ? "This earlier request isn\u2019t ready to include yet:" : "These ".concat(notReady.length, " earlier requests aren\u2019t ready to include yet:")
-}
-),
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(
-EarlierRequestGroup,
-{
-id: leadIDs.changed,
-requests: changed,
-onNavigate,
-lead: changed.length === 1 ? "This design was made with an earlier version of this request. ".concat(update) : "This design was made with earlier versions of these ".concat(changed.length, " requests. ").concat(update)
-}
-),
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(
-EarlierRequestGroup,
-{
-id: leadIDs.unreadable,
-requests: unreadable,
-onNavigate,
-lead: unreadable.length === 1 ? "Highbay can\u2019t read this earlier request. Open it to see why:" : "Highbay can\u2019t read these ".concat(unreadable.length, " earlier requests. Open each to see why:")
-}
-),
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(
-EarlierRequestGroup,
-{
-id: leadIDs.missing,
-requests: missing.map((item) => ({ ...item, address: null })),
-onNavigate,
-lead: missing.length === 1 ? "Highbay can\u2019t find this earlier request. ".concat(update) : "Highbay can\u2019t find these ".concat(missing.length, " earlier requests. ").concat(update)
-}
-),
-onRequestUpdate === void 0 || changed.length === 0 && missing.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(Button, { variant: "secondary", onClick: onRequestUpdate, children: "Request this update" })
+id: ids[kind],
+label: kindLabels[kind],
+requests: listed[kind],
+repeated,
+onNavigate
+},
+kind
+)),
+onRequestUpdate === void 0 || waiting.changed.length + waiting.missing.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(Button, { variant: "secondary", onClick: onRequestUpdate, children: "Request this update" })
 ] });
 }
-function EarlierRequestGroup({ id, lead, requests, onNavigate }) {
+function EarlierRequestGroup({ id, label, requests, repeated, onNavigate }) {
 let [expanded, setExpanded] = (0, import_react64.useState)(!1), listID = (0, import_react64.useId)();
 if (requests.length === 0) return null;
 let collapsed = requests.length > shownWithoutExpanding + 1 ? requests.length - shownWithoutExpanding : 0;
-return /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("div", { className: "proposal-agreement-earlier", children: [
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { id, className: "proposal-agreement-note", children: lead }),
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("ul", { id: listID, className: "proposal-agreement-earlier-list", children: requests.map(({ id: key, title, address }, index2) => /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("li", { hidden: !expanded && collapsed > 0 && index2 >= shownWithoutExpanding, children: address === null ? title : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(WorkspaceLink, { address, onNavigate, children: title }) }, key)) }),
-collapsed === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(LinkButton, { variant: "text", "aria-controls": listID, "aria-expanded": expanded, onClick: () => setExpanded(!expanded), children: expanded ? "Show fewer" : "Show ".concat(collapsed, " more") })
+return /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("div", { className: "proposal-agreement-earlier-group", children: [
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { id, className: "proposal-agreement-earlier-label", children: label }),
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("ul", { id: listID, className: "proposal-agreement-earlier-list", children: requests.map(({ id: key, changeID, title, address }, index2) => {
+let name = title === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("code", { children: changeID }) : repeated.has(title) ? /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(import_jsx_runtime92.Fragment, { children: [
+title,
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("span", { className: "proposal-agreement-earlier-id", children: /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("code", { children: changeID }) })
+] }) : title;
+return /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("li", { hidden: !expanded && collapsed > 0 && index2 >= shownWithoutExpanding, children: address === null ? name : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(WorkspaceLink, { address, onNavigate, children: name }) }, key);
+}) }),
+collapsed === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("div", { className: "proposal-agreement-earlier-more", children: /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(Button, { variant: "ghost", "aria-controls": listID, "aria-expanded": expanded, onClick: () => setExpanded(!expanded), children: [
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(Icon, { name: "chevron" }),
+expanded ? "Show fewer" : "Show ".concat(collapsed, " more")
+] }) })
 ] });
 }
 
@@ -131620,18 +131654,25 @@ moreActions,
 reassurance
 } = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, [controls, setControls] = (0, import_react65.useState)({ revision, reviewing, early: !1, expanded: !1 });
 (controls.revision !== revision || controls.reviewing !== reviewing) && setControls({ revision, reviewing, early: !1, expanded: !1 });
-let earlyOpen = reviewing && controls.early, blockerID = (0, import_react65.useId)(), coverageID = (0, import_react65.useId)(), flowListID = (0, import_react65.useId)(), leadIDs = { notReady: (0, import_react65.useId)(), changed: (0, import_react65.useId)(), unreadable: (0, import_react65.useId)(), missing: (0, import_react65.useId)() }, feedback = (0, import_react65.useRef)(null), message = admission?.message;
+let earlyOpen = reviewing && controls.early, blockerID = (0, import_react65.useId)(), coverageID = (0, import_react65.useId)(), flowListID = (0, import_react65.useId)(), earlierIDs = {
+consequence: (0, import_react65.useId)(),
+notReady: (0, import_react65.useId)(),
+changed: (0, import_react65.useId)(),
+unreadable: (0, import_react65.useId)(),
+missing: (0, import_react65.useId)()
+}, feedback = (0, import_react65.useRef)(null), message = admission?.message;
 (0, import_react65.useLayoutEffect)(() => {
 message !== void 0 && document.activeElement === document.body && feedback.current?.focus({ preventScroll: !0 });
 }, [message]);
 let earlier = /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)(import_jsx_runtime93.Fragment, { children: [
 includes.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("span", { children: "Includes" }),
-includes.map(({ id, title, address }) => /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(WorkspaceLink, { address, onNavigate, children: title }, id))
+includes.map(({ id, changeID: changeID2, title, address }) => /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(WorkspaceLink, { address, onNavigate, children: title ?? /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("code", { children: changeID2 }) }, id))
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime93.jsx)(EarlierRequestBlockers, { waiting, leadIDs, onNavigate, onRequestUpdate })
+/* @__PURE__ */ (0, import_jsx_runtime93.jsx)(EarlierRequestBlockers, { waiting, ids: earlierIDs, onNavigate, onRequestUpdate })
 ] }), unfinishedFlows = agreementUnfinishedFlows(props), qualifiers = flowTitleQualifiers(flows, (flow) => flow.key), describesCoverage = unfinishedFlows.length > 0 ? coverageID : void 0, describesAgree = [
-...["notReady", "changed", "unreadable", "missing"].filter((kind) => waiting[kind].length > 0).map((kind) => leadIDs[kind]),
+earlierRequestConsequence(waiting) === void 0 ? void 0 : earlierIDs.consequence,
+...earlierRequestKinds.filter((kind) => waiting[kind].length > 0).map((kind) => earlierIDs[kind]),
 describesCoverage
 ].filter((id) => id !== void 0).join(" ") || void 0, currentFlowKey = walk?.kind === "flow" ? walk.flowKey : void 0, otherFlows = unfinishedFlows.filter((flow) => flow.key !== currentFlowKey), currentUnfinished = otherFlows.length < unfinishedFlows.length, closeEarlyAgreement = () => setControls({ ...controls, early: !1, expanded: !1 }), openUnfinishedFlow = (address) => {
 closeEarlyAgreement(), onNavigate(address);
@@ -134860,28 +134901,35 @@ JSON.stringify([changeID, revision, row.target])
 function earlierRequestStates(pending, workspace) {
 let ready = new Set(workspace.ready_proposals.map(changeRevisionKey)), states = { included: [], notReady: [], changed: [], unreadable: [], missing: [] };
 for (let ref of pending) {
-let id = changeRevisionKey(ref), atRevision = { kind: "change", id: ref.change_id, proposal: { revision: ref.request_revision } }, current = [
+let id = changeRevisionKey(ref), changeID = ref.change_id, atRevision = { kind: "change", id: ref.change_id, proposal: { revision: ref.request_revision } }, current = [
 ...workspace.ready_proposals,
 ...workspace.designing,
 ...workspace.agreement_summaries,
 ...workspace.merged
 ].find((item) => item.change_id === ref.change_id);
-if (ready.has(id))
-states.included.push({ id, title: current?.summary ?? humanizeSlug(ref.change_id), address: atRevision });
+if (current !== void 0 && ready.has(id))
+states.included.push({ id, changeID, title: current.summary, address: atRevision });
 else if (current !== void 0 && current.request_revision === ref.request_revision)
-states.notReady.push({ id, title: current.summary, address: atRevision });
+states.notReady.push({ id, changeID, title: current.summary, address: atRevision });
 else if (current !== void 0)
-states.changed.push({ id, title: current.summary, address: { kind: "change", id: ref.change_id } });
+states.changed.push({ id, changeID, title: current.summary, address: { kind: "change", id: changeID } });
 else {
-let unreadable = workspace.unreadable.find((item) => item.change_id === ref.change_id);
-unreadable === void 0 ? states.missing.push({ id, title: humanizeSlug(ref.change_id) }) : states.unreadable.push({ id, title: unreadable.summary ?? humanizeSlug(ref.change_id), address: { kind: "change", id: ref.change_id } });
+let unreadable = workspace.unreadable.find((item) => item.change_id === changeID);
+unreadable === void 0 ? states.missing.push({ id, changeID }) : states.unreadable.push({ id, changeID, title: unreadable.summary, address: { kind: "change", id: changeID } });
 }
 }
 return states;
 }
 function earlierRequestUpdateWords({ changed, missing }) {
-let names = (requests) => new Intl.ListFormat("en").format(requests.map(({ title }) => "\u201C".concat(title, "\u201D"))), sentences = [];
-return changed.length > 0 && sentences.push("Update this design to build on the current ".concat(changed.length === 1 ? "version" : "versions", " of ").concat(names(changed), ".")), missing.length > 0 && sentences.push(changed.length === 0 ? "Update this design so it no longer builds on ".concat(names(missing), ", which Highbay can\u2019t find.") : "It should no longer build on ".concat(names(missing), ", which Highbay can\u2019t find.")), sentences.join(" ");
+let lines = [];
+return changed.length > 0 && lines.push(
+"Update this design to use the current version of these earlier requests:",
+...changed.map(({ changeID, title }) => title === void 0 ? "- ".concat(changeID) : "- \u201C".concat(title, "\u201D (").concat(changeID, ")"))
+), missing.length > 0 && lines.push(
+"Highbay can\u2019t find these earlier requests this design was made with:",
+...missing.map(({ changeID }) => "- ".concat(changeID)),
+"Resolve this without dropping behavior I asked for, and ask me if it needs my decision."
+), lines.join("\n");
 }
 
 var import_jsx_runtime106 = __toESM(require_jsx_runtime());
@@ -135398,7 +135446,7 @@ refreshError: agentsState.optionsError
 ) : /* @__PURE__ */ (0, import_jsx_runtime106.jsxs)("div", { className: "model-install", role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime106.jsx)("p", { children: agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents\u2026" : agentsState.optionsError ?? "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again." }),
 !agentsState.refreshingOptions && agentsState.optionsChecked ? /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(CheckInstalledAgentsButton, { refreshing: !1, onRefresh: () => void agents.refreshOptions() }) : null
-] }), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map(agreementRow), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, agreement = {
+] }), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, agreement = {
 newServiceCode: design.snapshot.new_service_code.map((placement) => ({
 ...placement,
 title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title ?? placement.service_key
