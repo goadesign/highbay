@@ -43,6 +43,7 @@ interface AdoptionPanelProps {
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
   requestSaved?: boolean;
+  baselineContinuesRequest?: boolean;
   hasUnsavedRequest?: boolean;
   serviceCheckAction?: ServiceCheckActionState;
   outputOpen?: boolean;
@@ -112,6 +113,7 @@ export function AdoptionPanel({
   hideServiceNotice = false,
   strategyChoiceShown = false,
   requestSaved = false,
+  baselineContinuesRequest = false,
   hasUnsavedRequest = false,
   serviceCheckAction,
   outputOpen = false,
@@ -153,17 +155,28 @@ export function AdoptionPanel({
   const servicePending = hasServiceCheck(adoption);
   const showReview = showBoundaryReviewBadge && next === "review_service_imports";
   const findings = repository.findings.filter(({ code }) =>
+    code !== "missing_golden_path_assets" &&
     !(hideServiceNotice && code === "no_serving_entrypoint") &&
     !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design")));
   const summary = showBaseline ? baselineSummary(adoption) : undefined;
   const canRunBaseline = showBaseline && currentCommit !== undefined && next === "run_baseline";
+  const continuesRequest = baselineContinuesRequest
+    ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
+    : undefined;
+  const baselineDetail = canRunBaseline
+    ? [
+      summary?.detail,
+      requestSaved ? "Runs your tests locally." : "Run the tests locally before submitting a request.",
+      continuesRequest,
+    ].filter(Boolean).join(" ")
+    : summary?.detail;
   const baselineButtonLabel = startingBaseline
     ? "Starting check…"
     : baseline !== undefined && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted")
-      ? "Retry baseline check"
+      ? "Retry tests"
       : summary?.stale
         ? `Check commit ${commitShort}`
-        : "Check baseline tests";
+        : "Test this commit";
   const openCheckOutput = baseline?.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput;
   const canViewOutput = baseline !== undefined && baseline.state !== "running" && baseline.op_id !== "" &&
     openCheckOutput !== undefined;
@@ -196,21 +209,13 @@ export function AdoptionPanel({
       data-quiet={quietNotes || undefined}>
       {findings.map((finding) => {
         const badge = findingBadge(finding.severity);
-        // The server's title and detail for missing assets list file paths
-        // for the Architect, who also reads this finding. The person reads
-        // this panel's plain words for that code instead.
-        const missingAssets = finding.code === "missing_golden_path_assets";
-        const title = missingAssets ? "Missing starting files" : finding.title;
-        const detail = missingAssets
-          ? "Highbay adds the missing starting files after you choose Start designing."
-          : finding.detail;
         return (
           <li key={finding.code} className="adoption-finding" data-severity={finding.severity}>
             <div className="adoption-finding-head">
               {quietNotes ? null : <Badge variant={badge.variant}>{badge.label}</Badge>}
-              <strong>{title}</strong>
+              <strong>{finding.title}</strong>
             </div>
-            <p className="adoption-finding-detail">{detail}</p>
+            <p className="adoption-finding-detail">{finding.detail}</p>
             {finding.files.type === "listed" ? renderFindingFiles(finding.files.value) : null}
           </li>
         );
@@ -294,29 +299,31 @@ export function AdoptionPanel({
       {showBaseline ? (
         <div className="adoption-baseline" data-recovery={compactRecovery || undefined}>
           {compactRecovery ? (
-            <p className="adoption-baseline-copy">
+            <p id={baselineNoticeID} className="adoption-baseline-copy">
               {baseline === undefined ? null : <>Checked commit <code>{shortCommit(baseline.commit)}</code>.{" "}</>}
-              Tests must pass before design can continue.
+              {requestSaved ? "Your request is saved. " : null}
+              Rerun the tests locally. {continuesRequest ?? "Tests must pass before design can continue."}
               {canStartRepair && onStartRepair !== undefined
                 ? " Highbay can prepare a fix on a separate branch for your review."
                 : null}
             </p>
-          ) : summary === undefined ? null : (
+          ) : (
             <>
-              <div className="adoption-baseline-head">
-                <strong>{summary.heading}</strong>
-                <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>
-              </div>
-              {summary.detail === undefined ? null : <p className="adoption-baseline-copy">{summary.detail}</p>}
+              {summary === undefined ? null : (
+                <div className="adoption-baseline-head">
+                  <strong>{summary.heading}</strong>
+                  <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>
+                </div>
+              )}
+              {baselineDetail === undefined ? null : (
+                <p id={baselineNoticeID} className="adoption-baseline-copy">
+                  {failedCheck && requestSaved ? "Your request is saved. " : null}{baselineDetail}
+                </p>
+              )}
             </>
           )}
           {baselineError === null ? null : <p className="workspace-error" role="alert">{baselineError}</p>}
           {canStartRepair && repairError !== null ? <p className="workspace-error" role="alert">{repairError}</p> : null}
-          {canRunBaseline || rerunnable !== undefined ? (
-            <p id={baselineNoticeID} className="adoption-baseline-copy">
-              Repository tests run with your file and network access.
-            </p>
-          ) : null}
           <div className="adoption-actions">
             {recovery ? openOutput : null}
             {canStartRepair && currentCommit !== undefined && onStartRepair !== undefined ? (
@@ -346,7 +353,7 @@ export function AdoptionPanel({
                 aria-describedby={baselineNoticeID}
                 onClick={() => onRerunBaseline(rerunnable.op_id)}
               >
-                {startingBaseline ? "Starting check…" : "Rerun baseline tests"}
+                {startingBaseline ? "Starting check…" : "Rerun tests"}
               </Button>
             )}
             {next === "fix_tests" || next === "resolve_findings" ? (

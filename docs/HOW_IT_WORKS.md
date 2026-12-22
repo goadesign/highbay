@@ -90,9 +90,10 @@ observed repository class, module path, commit, and any readiness findings:
   the owning declaration so the agent can correct it
   on the same branch. Review the diff, design check, and test results before
   choosing **Approve and merge**.
-- **Check baseline tests** runs `GOWORK=off go test ./...` with your installed
+- **Test this commit** runs `GOWORK=off go test ./...` with your installed
   Go toolchain on a copy of the selected commit to find test failures before
   you change the repository. You can run this check before writing a request.
+  A passing result can also advance a request already waiting on the same check.
   If a required command is missing, Highbay reports which command to install.
   [Commands required by Go tests](REFERENCE.md#test-commands)
 - **Start designing** saves your request, files, and selected commit first.
@@ -168,7 +169,7 @@ observed repository class, module path, commit, and any readiness findings:
   yourself, commit the fix and select **Check for repository changes**. Run the
   check on the new commit, then select **Start designing** once it passes.
   If you fixed the test runner and the committed code is the same, select
-  **Rerun baseline tests** on the current failure. Highbay runs that commit's
+  **Rerun tests** on the current failure. Highbay runs that commit's
   tests again with your file and network access. The earlier output and
   source stay available. If the passing run finds service boundary issues,
   review them before continuing.

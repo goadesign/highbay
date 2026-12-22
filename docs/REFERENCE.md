@@ -5535,8 +5535,8 @@ an existing Go or Goa repository; saved requests needing a service scope or a
 newer commit use [`start_saved_repository_brief`](#start_saved_repository_brief).
 **Check service boundaries** and **Retry boundary check** use
 [`start_saved_repository_brief`](#start_saved_repository_brief) with the tested
-commit. **Check baseline tests** uses [`run_baseline_check`](#run_baseline_check).
-**Rerun baseline tests** uses [`rerun_baseline_check`](#rerun_baseline_check).
+commit. **Test this commit** uses [`run_baseline_check`](#run_baseline_check).
+**Rerun tests** uses [`rerun_baseline_check`](#rerun_baseline_check).
 **View test results** on a failed baseline and **View starting test results**
 in its repair use [`get_baseline_test_failures`](#get_baseline_test_failures) to
 list reported tests by package. A test opens the log at its saved position.

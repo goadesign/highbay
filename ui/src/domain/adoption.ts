@@ -230,7 +230,7 @@ export interface DesignStartNoticeOptions {
   commit?: string;
 }
 
-// Start and retry actions explain which repository code can run.
+// Start and retry actions name the check and why it runs before design.
 export function designStartNotice(
   adoption: WorkspaceAdoption | undefined,
   options?: DesignStartNoticeOptions,
@@ -239,23 +239,17 @@ export function designStartNotice(
   const commit = options?.commit;
   switch (adoption?.next_action) {
     case "run_baseline":
-      return "Starting can run repository tests with your file and network access.";
+      return "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
     case "prepare_service_imports":
-      if (commit !== undefined) {
-        return migration
-          ? `To check service boundaries on commit ${commit} before migrating, Highbay will run the committed design code on this computer with your file and network access.`
-          : `To check service boundaries on commit ${commit}, Highbay will run the committed design code on this computer with your file and network access.`;
-      }
-      return migration
-        ? "To check service boundaries before migrating, Highbay will run the committed design code on this computer with your file and network access."
-        : "To check service boundaries, Highbay will run the committed design code on this computer with your file and network access.";
-    case "retry_service_imports":
-      return `To retry the service boundary check${commit === undefined ? "" : ` on commit ${commit}`}${migration ? " before migrating" : ""}, Highbay will run the committed design code on this computer with your file and network access.`;
+    case "retry_service_imports": {
+      const design = commit === undefined ? "the committed Goa design" : `the Goa design on commit ${commit}`;
+      return `Highbay runs ${design} locally to check service boundaries${migration ? " before migration" : ""}.`;
+    }
     case "checking_service_imports":
-      return "Highbay is running the committed design code on this computer with your file and network access.";
+      return "Highbay is comparing service imports with the committed Goa design.";
     case "check_design_dependencies":
     case "retry_design_dependencies":
-      return "Highbay checks the committed Go dependencies before notifying the Architect. If needed, repository tests and committed Goa design code run with your file and network access.";
+      return "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
     case "checking_design_dependencies":
       return "Highbay is checking the dependencies of this commit before notifying the Architect.";
   }
@@ -274,7 +268,7 @@ export function repositoryClassLabel(cls: RepositoryInspection["class"]): string
     case "goa_off_path":
       return "Existing Goa repository (custom layout)";
     case "goa_golden_path":
-      return "Existing Goa repository (Golden Path)";
+      return "Existing Goa repository";
     case "new":
       return "Existing Git repository";
     case "not_go":
@@ -419,7 +413,9 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeVariant: "destructive",
         badgeLabel: "Tests failed",
         heading: "Baseline tests",
-        detail: `Checked commit ${checkedShort}. Fix the failures before starting design.`,
+        detail: adoption.next_action === "fix_tests"
+          ? `Checked commit ${checkedShort}. Rerun the tests locally, or commit a fix and check again.`
+          : `Checked commit ${checkedShort}.`,
         stale: false,
       };
     case "setup_failed":
