@@ -84,6 +84,13 @@ export function returningProposalLink(proposal: string): string | undefined {
   return returning?.proposal === proposal ? returning.href : undefined;
 }
 
+// restoreWorkReadingPlace completes a return to Work even when its waiting group is gone.
+export function restoreWorkReadingPlace() {
+  if (returning?.waiting !== true) return;
+  const waiting = document.querySelector<HTMLElement>("main[data-view=project] [data-waiting-reading]");
+  if (!restoreDocumentReadingPlace(waiting)) returning = undefined;
+}
+
 // restoreDocumentReadingPlace returns focus and scroll to the link that opened
 // the reference. Keep the place pending while its saved document is still loading.
 export function restoreDocumentReadingPlace(region: HTMLElement | null): boolean {

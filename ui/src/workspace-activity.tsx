@@ -23,6 +23,7 @@ import {
 import { saveStoredValue, storedValue } from "./browser-storage";
 import { UnsentActivityReply } from "./features/agents/activity-reply-recovery";
 import { personReplyKey, unavailablePersonReplies, type AgentMessageDraft } from "./features/agents/message-draft";
+import { ProjectChannelAudience } from "./features/agents/quick-message";
 import type { AgentActivitySelection, AgentsController } from "./workspace-agents-controller";
 import { activityPreferenceKey, showsOpenBuild, type AgentsTab, type WorkspaceStageName } from "./workspace-route";
 
@@ -851,6 +852,7 @@ function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft
   onReplySubmit?: (form: HTMLFormElement) => void;
   send: () => Promise<void>;
 }) {
+  const audienceID = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const canSend = !disabled && !draft.sending && draft.words.trim() !== "";
@@ -879,7 +881,7 @@ function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft
 
   return (
     <form className="activity-panel-composer" ref={form} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      {!showParentLink ? null : <p>{parent === undefined ? `Message to ${name}` : `Replying to ${name}`}</p>}
+      <ProjectChannelAudience id={audienceID} notify={name} />
       {!showParentLink || parent === undefined ? null : (
         <LinkButton variant="text" onClick={() => agents.focusChannelMessage(teamMessageRefID(parent))}>
           Earlier message you’re replying to
@@ -887,6 +889,7 @@ function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft
       )}
       <div className="activity-panel-reply-row">
         <Textarea ref={field} value={draft.words} aria-label={`${parent === undefined ? "Message" : "Reply to"} ${name}`}
+          aria-describedby={audienceID}
           placeholder={parent === undefined ? "Write a message" : "Write a reply"} rows={2}
           maxLength={maxLength}
           readOnly={draft.sending} onChange={(event) => agents.setAgentMessageWords(draftKey, event.currentTarget.value)}

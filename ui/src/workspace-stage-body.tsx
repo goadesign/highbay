@@ -643,11 +643,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         const path = companionState.editablePath?.changeID === changeID && companionState.editablePath.file === file
           ? companionState.editablePath : undefined;
         const opening = path !== undefined && path.path === undefined && path.error === undefined;
-        return (
-          <Button variant="ghost" disabled={proposalDisabled || opening} onClick={() => void companion.copyEditablePath(changeID, requestRevision, file)}>
-            {opening ? "Opening…" : "Copy path"}
-          </Button>
-        );
+        return <Button variant="ghost" disabled={proposalDisabled || opening}
+          onClick={(event) => void companion.copyEditablePath(changeID, requestRevision, file, event.currentTarget)}>
+          {opening ? "Opening…" : "Copy path"}
+        </Button>;
       },
       pending: (file) => documentDrafts.status(changeID, file).accepted || pendingDocumentEdit(changeUpdates.items, file) !== undefined,
       feedback: (file, jump) => {
@@ -972,7 +971,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         }, replaces?.text)}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}
-        onSendNote={() => void companion.sendDesignNote()}
+        onSendNote={companion.sendDesignNote}
         onOpenModels={agents.openModels}
         onOpenTerminal={agents.openTerminal}
         onNavigate={onNavigate}

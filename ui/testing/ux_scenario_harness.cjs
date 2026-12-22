@@ -1880,13 +1880,13 @@ async function checkChannelRecipientCloses(tab) {
   const trigger = 'document.querySelector(".workspace-channel-compose button[aria-label=\'Notify agent\']")';
   await evaluate(tab, `${trigger}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
   const skeptic = 'Array.from(document.querySelectorAll(".ui-select-content [role=option]"))' +
-    '.find(option => option.textContent.trim().startsWith("To: Skeptic"))';
+    '.find(option => option.textContent.trim().startsWith("Notify Skeptic"))';
   const ready = await until(tab, `Boolean(${skeptic})`);
-  if (ready.timed_out) throw new Error("the Project channel recipient picker did not open");
+  if (ready.timed_out) throw new Error("the Project channel picker did not offer Notify Skeptic");
   await openWithoutOverlay(tab, `${skeptic}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`,
     ".ui-select-content", "the recipient picker stayed over the Project channel composer after selection");
-  const selected = await evaluate(tab, `${trigger}.innerText.includes("To: Skeptic")`);
-  if (!selected) throw new Error("Project channel did not select the Skeptic as the recipient");
+  const selected = await evaluate(tab, `${trigger}.innerText.trim() === "Notify Skeptic"`);
+  if (!selected) throw new Error("Project channel did not show that the Skeptic will be notified");
 }
 
 // openWorkspacePicker opens the real combobox and waits for its entry animation.
@@ -1984,8 +1984,8 @@ function rosterPosition(tab, selector) {
 async function checkLiveRosterMembership(tab, origin, viewports, theme, captureDir) {
   const option = ".ui-select-content [role=option]";
   const cases = [
-    { mode: "notify", picker: "Notify agent", focus: "To: Everyone", selector: option, vp: viewports[0] },
-    { mode: "quick-message", picker: "Message recipient", focus: "Everyone", selector: option, vp: viewports[0] },
+    { mode: "notify", picker: "Notify agent", focus: "Notify everyone", selector: option, vp: viewports[0] },
+    { mode: "quick-message", picker: "Notify agent", focus: "Notify everyone", selector: option, vp: viewports[0] },
     { mode: "terminals", picker: "Switch terminal", focus: "Tester", selector: option, vp: viewports[0] },
     { mode: "switcher", picker: "Switch terminal", focus: "Tester", selector: option, vp: viewports.find(vp => vp.mobile) },
   ];
