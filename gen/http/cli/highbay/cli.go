@@ -495,9 +495,10 @@ func ParseEndpoint(
 		highbayGetRevisionRepositoryDocumentExpectedCommitFlag  = new(cliStringFlag)
 		highbayGetRevisionRepositoryDocumentPathFlag            = new(cliStringFlag)
 
-		highbayGetStudioSnapshotFlags               = flag.NewFlagSet("get-studio-snapshot", flag.ExitOnError)
-		highbayGetStudioSnapshotChangeIDFlag        = new(cliStringFlag)
-		highbayGetStudioSnapshotRequestRevisionFlag = new(cliStringFlag)
+		highbayGetStudioSnapshotFlags                    = flag.NewFlagSet("get-studio-snapshot", flag.ExitOnError)
+		highbayGetStudioSnapshotChangeIDFlag             = new(cliStringFlag)
+		highbayGetStudioSnapshotRequestRevisionFlag      = new(cliStringFlag)
+		highbayGetStudioSnapshotEarlierRequestStatesFlag = new(cliStringFlag)
 
 		highbayGetStudioSourceIndexFlags    = flag.NewFlagSet("get-studio-source-index", flag.ExitOnError)
 		highbayGetStudioSourceIndexBodyFlag = new(cliStringFlag)
@@ -731,6 +732,7 @@ func ParseEndpoint(
 	highbayGetRevisionRepositoryDocumentFlags.Var(highbayGetRevisionRepositoryDocumentPathFlag, "path", "")
 	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotChangeIDFlag, "change-id", "")
 	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotRequestRevisionFlag, "request-revision", "")
+	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotEarlierRequestStatesFlag, "earlier-request-states", "")
 	highbayGetStudioSourceIndexFlags.Var(highbayGetStudioSourceIndexBodyFlag, "body", "")
 	highbayAnswerDecisionsFlags.Var(highbayAnswerDecisionsBodyFlag, "body", "")
 	highbayAnswerDecisionsFlags.Var(highbayAnswerDecisionsChangeIDFlag, "change-id", "Change Card identifier.")
@@ -1791,7 +1793,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildGetRevisionRepositoryDocumentPayload(highbayGetRevisionRepositoryDocumentChangeIDFlag.value, highbayGetRevisionRepositoryDocumentRequestRevisionFlag.value, highbayGetRevisionRepositoryDocumentExpectedCommitFlag.value, highbayGetRevisionRepositoryDocumentPathFlag.value)
 			case "get-studio-snapshot":
 				endpoint = c.GetStudioSnapshot()
-				data, err = highbayc.BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeIDFlag.value, highbayGetStudioSnapshotRequestRevisionFlag.value)
+				data, err = highbayc.BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeIDFlag.value, highbayGetStudioSnapshotRequestRevisionFlag.value, highbayGetStudioSnapshotEarlierRequestStatesFlag.value)
 			case "get-studio-source-index":
 				endpoint = c.GetStudioSourceIndex()
 				data, err = highbayc.BuildGetStudioSourceIndexPayload(highbayGetStudioSourceIndexBodyFlag.value)
@@ -4421,6 +4423,7 @@ func highbayGetStudioSnapshotUsage() {
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-studio-snapshot", os.Args[0])
 	fmt.Fprint(os.Stderr, " -change-id STRING")
 	fmt.Fprint(os.Stderr, " -request-revision STRING")
+	fmt.Fprint(os.Stderr, " -earlier-request-states BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -4430,10 +4433,11 @@ func highbayGetStudioSnapshotUsage() {
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -change-id STRING: `)
 	fmt.Fprintln(os.Stderr, `    -request-revision STRING: `)
+	fmt.Fprintln(os.Stderr, `    -earlier-request-states BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-studio-snapshot --change-id \"Delectus et cupiditate.\" --request-revision \"Labore nesciunt dolor incidunt autem provident.\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-studio-snapshot --change-id \"Delectus et cupiditate.\" --request-revision \"Labore nesciunt dolor incidunt autem provident.\" --earlier-request-states true")
 }
 
 func highbayGetStudioSourceIndexUsage() {

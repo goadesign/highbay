@@ -17,6 +17,7 @@ import { selectStageActivity } from "./workspace-stage-activity";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import { baselineRepairUnderway } from "./domain/test-repair";
 import type { AgentChoices } from "./domain/launch-choices";
+import type { SubjectReadError } from "./domain/subject-read";
 import {
   changeRevisionKey, workspaceURL,
   type AnswerReceiptAddress, type VerdictAddress, type WorkspaceAddress,
@@ -38,8 +39,7 @@ import {
   addressForBuildTarget, browserLink, browserPause, buildVerdictAddress,
   completedProposalArrival, hasUnsentProposalDraft,
   clearProposalAnswer, proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer, readSelectedChange, saveProposalAnswer,
-  selectedDesignRevisionFor,
-  sessionKey, showsOpenBuild, stageScrollKey,
+  selectedDesignRevisionFor, sessionKey, showsOpenBuild, stageScrollKey,
   verdictAgreementFor, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
   type AddAgreements, type BuildOperation,
@@ -118,7 +118,7 @@ function openWorkspace(
   let mergeNotice: { summary: string; branch: string; commit: string; designDocPath?: string } | undefined;
   let selected: SelectedChangeContent | null = null;
   let readError: { message: string; workspaceReplaced?: boolean } | null = null;
-  let subjectError: string | null = null;
+  let subjectError: SubjectReadError | null = null;
   let proposalError: string | null = null;
   let proposalPending = false;
   let agreementAction: { visit: number; phase: "saving" | "adding" } | undefined;
@@ -288,7 +288,7 @@ function openWorkspace(
       buildDesign = loaded.buildDesign;
       testFindings = loaded.testFindings;
       testFindingsError = loaded.testFindingsError;
-      subjectError = loaded.subjectError;
+      subjectError = loaded.subjectError === null ? null : { message: loaded.subjectError };
     } else if (current.kind === "verdict") {
       const read = await readBookmarkedVerdict(current, controller.signal, request, latest);
       if (!read.ok) {
@@ -868,7 +868,7 @@ function openWorkspace(
           onMergeVerdict={(op, payload, before) => void mergeVerdict(op, payload, before)}
           onCheckTargetAgain={(targetID, before) => void checkTargetAgain(targetID, before)}
           selected={selected} changeTitle={subject}
-          subjectError={address.kind === "project-design" ? currentDesign.state.error : subjectError}
+          subjectError={address.kind !== "project-design" ? subjectError : currentDesign.state.error === null ? null : { message: currentDesign.state.error }}
           proposalError={proposalError}
           proposalPending={proposalPending}
           questionDraft={questionDraft}

@@ -145,30 +145,65 @@ func changeRevisions(refs []*genhighbay.ChangeRevision) []changeRevision {
 	return revisions
 }
 
-// agreedDesignPredecessors resolves the prefix the owner can include without
-// asking them to agree to a predecessor they already confirmed unchanged.
-// Callers hold the card lock so an adoption cannot race this read.
-func (c *ControlPlane) agreedDesignPredecessors(owner string, basis []*genhighbay.ChangeRevision) ([]*genhighbay.BuildAgreement, error) {
+// designPredecessors reads each earlier request a design was made on once, in
+// design order. It returns the prefix the owner can include without agreeing
+// again to a predecessor they already confirmed unchanged, and every earlier
+// request with the state its Change Card shows now. Both come from the same
+// read and the same commitment check, so the Agreement panel never disagrees
+// with what Agree includes. A card that is missing or held by another owner is
+// unavailable and reveals nothing more; a card that cannot be read fails the
+// snapshot. Callers hold the card lock so an adoption cannot race this read.
+func (c *ControlPlane) designPredecessors(
+	owner string, basis []*genhighbay.ChangeRevision,
+) ([]*genhighbay.BuildAgreement, []*genhighbay.EarlierRequest, error) {
 	agreements := []*genhighbay.BuildAgreement{}
+	earlier := make([]*genhighbay.EarlierRequest, 0, len(basis))
 	for _, reference := range changeRevisions(basis) {
-		record, found, err := c.cards.loadWorkflow(reference.ChangeID)
+		state, err := c.earlierRequestState(owner, reference)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		if !found || record.owner != owner || record.agreedRevision() == "" {
-			break
+		if agreed, ok := state.AsAgreed(); ok && len(agreements) == len(earlier) {
+			agreements = append(agreements, &genhighbay.BuildAgreement{
+				ChangeID: reference.ChangeID, RequestRevision: agreed.AgreedRevision,
+			})
 		}
-		agreement := buildAgreement{ChangeID: reference.ChangeID, RequestRevision: record.agreedRevision()}
-		matching, err := sameDesignCommitments(record, reference.RequestRevision, agreement.RequestRevision)
-		if err != nil {
-			return nil, err
-		}
-		if !matching {
-			break
-		}
-		agreements = append(agreements, agreement.reference())
+		earlier = append(earlier, &genhighbay.EarlierRequest{
+			ChangeID: reference.ChangeID, RequestRevision: reference.RequestRevision, State: state,
+		})
 	}
-	return agreements, nil
+	return agreements, earlier, nil
+}
+
+// earlierRequestState says what the Change Card of one earlier request shows
+// now about the revision a design recorded. An agreement that keeps the
+// recorded commitments wins over a newer proposal waiting beside it, because
+// Agree includes that agreement, and the state names that agreement's exact
+// revision.
+func (c *ControlPlane) earlierRequestState(
+	owner string, reference changeRevision,
+) (genhighbay.EarlierRequestState, error) {
+	record, found, err := c.cards.loadWorkflow(reference.ChangeID)
+	if err != nil {
+		return genhighbay.EarlierRequestState{}, err
+	}
+	if !found || record.owner != owner {
+		return genhighbay.NewEarlierRequestStateUnavailable(&genhighbay.UnavailableEarlierRequest{}), nil
+	}
+	if revision := record.agreedRevision(); revision != "" {
+		matching, err := sameDesignCommitments(record, reference.RequestRevision, revision)
+		if err != nil {
+			return genhighbay.EarlierRequestState{}, err
+		}
+		if matching {
+			return genhighbay.NewEarlierRequestStateAgreed(&genhighbay.EarlierRequestAgreement{AgreedRevision: revision}), nil
+		}
+	}
+	latest := record.latest().card
+	if latest.RequestRevision == reference.RequestRevision && latest.Status == StatusNeedsConfirmation {
+		return genhighbay.NewEarlierRequestStateProposal(&genhighbay.EarlierProposal{}), nil
+	}
+	return genhighbay.NewEarlierRequestStateRevised(&genhighbay.RevisedEarlierRequest{}), nil
 }
 
 // designBasisMatches checks that every saved predecessor has the same design

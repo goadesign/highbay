@@ -3743,7 +3743,7 @@ type GetStudioSnapshotResponseBody struct {
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// Earlier design revisions Highbay recorded with this exact design, in design
 	// order. Empty for the project design and standalone changes.
-	BasedOn []*ChangeRevisionResponseBody `form:"based_on,omitempty" json:"based_on,omitempty" xml:"based_on,omitempty"`
+	BasedOn []*EarlierRequestResponseBody `form:"based_on,omitempty" json:"based_on,omitempty" xml:"based_on,omitempty"`
 	// The first earlier designs whose current agreements keep the reviewed design
 	// and commitments. Stops before the first predecessor that has no matching
 	// agreement.
@@ -18301,6 +18301,41 @@ type RunApprovalBlockedResponseBody struct {
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
+// EarlierRequestResponseBody is used to define fields on response body types.
+type EarlierRequestResponseBody struct {
+	// What the earlier request's Change Card shows now, read with this snapshot.
+	// Present on every item exactly when get_studio_snapshot is called with
+	// earlier_request_states.
+	State *EarlierRequestStateResponseBody `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Identifier of the Change Card.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+}
+
+// EarlierRequestAgreementResponseBody is used to define fields on response
+// body types.
+type EarlierRequestAgreementResponseBody struct {
+	// The request_revision of that agreement. It can differ from the recorded
+	// revision when the agreement was saved as a later revision. Open it to read
+	// what Agree relies on.
+	AgreedRevision *string `form:"agreed_revision,omitempty" json:"agreed_revision,omitempty" xml:"agreed_revision,omitempty"`
+}
+
+// EarlierProposalResponseBody is used to define fields on response body types.
+type EarlierProposalResponseBody struct {
+}
+
+// RevisedEarlierRequestResponseBody is used to define fields on response body
+// types.
+type RevisedEarlierRequestResponseBody struct {
+}
+
+// UnavailableEarlierRequestResponseBody is used to define fields on response
+// body types.
+type UnavailableEarlierRequestResponseBody struct {
+}
+
 // StudioModelViewResponseBody is used to define fields on response body types.
 type StudioModelViewResponseBody struct {
 	// Exact key to pass to the Model viewer.
@@ -27650,6 +27685,270 @@ func (u *DesignUpdateWorkResponseBody) UnmarshalJSON(data []byte) error {
 			string(DesignUpdateWorkResponseBodyKindIdle),
 			string(DesignUpdateWorkResponseBodyKindWaiting),
 			string(DesignUpdateWorkResponseBodyKindApplying),
+		})
+	}
+	return nil
+}
+
+// EarlierRequestStateResponseBody holds exactly one of its branch values.
+type EarlierRequestStateResponseBody struct {
+	kind        EarlierRequestStateResponseBodyKind
+	agreed      *EarlierRequestAgreementResponseBody
+	proposal    *EarlierProposalResponseBody
+	revised     *RevisedEarlierRequestResponseBody
+	unavailable *UnavailableEarlierRequestResponseBody
+}
+
+// EarlierRequestStateResponseBodyKind records which EarlierRequestStateResponseBody branch is selected.
+type EarlierRequestStateResponseBodyKind string
+
+const (
+	// EarlierRequestStateResponseBodyKindAgreed identifies the agreed branch.
+	EarlierRequestStateResponseBodyKindAgreed EarlierRequestStateResponseBodyKind = "agreed"
+	// EarlierRequestStateResponseBodyKindProposal identifies the proposal branch.
+	EarlierRequestStateResponseBodyKindProposal EarlierRequestStateResponseBodyKind = "proposal"
+	// EarlierRequestStateResponseBodyKindRevised identifies the revised branch.
+	EarlierRequestStateResponseBodyKindRevised EarlierRequestStateResponseBodyKind = "revised"
+	// EarlierRequestStateResponseBodyKindUnavailable identifies the unavailable branch.
+	EarlierRequestStateResponseBodyKindUnavailable EarlierRequestStateResponseBodyKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u EarlierRequestStateResponseBody) Kind() EarlierRequestStateResponseBodyKind {
+	return u.kind
+}
+
+// NewEarlierRequestStateResponseBodyAgreed constructs EarlierRequestStateResponseBody with the agreed branch set.
+func NewEarlierRequestStateResponseBodyAgreed(v *EarlierRequestAgreementResponseBody) EarlierRequestStateResponseBody {
+	return EarlierRequestStateResponseBody{
+		kind:   EarlierRequestStateResponseBodyKindAgreed,
+		agreed: v,
+	}
+}
+
+// AsAgreed returns the value when the agreed branch is selected.
+func (u EarlierRequestStateResponseBody) AsAgreed() (_ *EarlierRequestAgreementResponseBody, ok bool) {
+	if u.kind != EarlierRequestStateResponseBodyKindAgreed {
+		return
+	}
+	return u.agreed, true
+}
+
+// SetAgreed selects the agreed branch and stores v.
+func (u *EarlierRequestStateResponseBody) SetAgreed(v *EarlierRequestAgreementResponseBody) {
+	*u = EarlierRequestStateResponseBody{
+		kind:   EarlierRequestStateResponseBodyKindAgreed,
+		agreed: v,
+	}
+}
+
+// NewEarlierRequestStateResponseBodyProposal constructs EarlierRequestStateResponseBody with the proposal branch set.
+func NewEarlierRequestStateResponseBodyProposal(v *EarlierProposalResponseBody) EarlierRequestStateResponseBody {
+	return EarlierRequestStateResponseBody{
+		kind:     EarlierRequestStateResponseBodyKindProposal,
+		proposal: v,
+	}
+}
+
+// AsProposal returns the value when the proposal branch is selected.
+func (u EarlierRequestStateResponseBody) AsProposal() (_ *EarlierProposalResponseBody, ok bool) {
+	if u.kind != EarlierRequestStateResponseBodyKindProposal {
+		return
+	}
+	return u.proposal, true
+}
+
+// SetProposal selects the proposal branch and stores v.
+func (u *EarlierRequestStateResponseBody) SetProposal(v *EarlierProposalResponseBody) {
+	*u = EarlierRequestStateResponseBody{
+		kind:     EarlierRequestStateResponseBodyKindProposal,
+		proposal: v,
+	}
+}
+
+// NewEarlierRequestStateResponseBodyRevised constructs EarlierRequestStateResponseBody with the revised branch set.
+func NewEarlierRequestStateResponseBodyRevised(v *RevisedEarlierRequestResponseBody) EarlierRequestStateResponseBody {
+	return EarlierRequestStateResponseBody{
+		kind:    EarlierRequestStateResponseBodyKindRevised,
+		revised: v,
+	}
+}
+
+// AsRevised returns the value when the revised branch is selected.
+func (u EarlierRequestStateResponseBody) AsRevised() (_ *RevisedEarlierRequestResponseBody, ok bool) {
+	if u.kind != EarlierRequestStateResponseBodyKindRevised {
+		return
+	}
+	return u.revised, true
+}
+
+// SetRevised selects the revised branch and stores v.
+func (u *EarlierRequestStateResponseBody) SetRevised(v *RevisedEarlierRequestResponseBody) {
+	*u = EarlierRequestStateResponseBody{
+		kind:    EarlierRequestStateResponseBodyKindRevised,
+		revised: v,
+	}
+}
+
+// NewEarlierRequestStateResponseBodyUnavailable constructs EarlierRequestStateResponseBody with the unavailable branch set.
+func NewEarlierRequestStateResponseBodyUnavailable(v *UnavailableEarlierRequestResponseBody) EarlierRequestStateResponseBody {
+	return EarlierRequestStateResponseBody{
+		kind:        EarlierRequestStateResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u EarlierRequestStateResponseBody) AsUnavailable() (_ *UnavailableEarlierRequestResponseBody, ok bool) {
+	if u.kind != EarlierRequestStateResponseBodyKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *EarlierRequestStateResponseBody) SetUnavailable(v *UnavailableEarlierRequestResponseBody) {
+	*u = EarlierRequestStateResponseBody{
+		kind:        EarlierRequestStateResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u EarlierRequestStateResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u EarlierRequestStateResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(EarlierRequestStateResponseBodyKindAgreed),
+			string(EarlierRequestStateResponseBodyKindProposal),
+			string(EarlierRequestStateResponseBodyKindRevised),
+			string(EarlierRequestStateResponseBodyKindUnavailable),
+		})
+	case EarlierRequestStateResponseBodyKindAgreed:
+		if u.agreed == nil {
+			return nil, goa.MissingFieldError("value", "EarlierRequestStateResponseBody")
+		}
+		return u.agreed, nil
+	case EarlierRequestStateResponseBodyKindProposal:
+		if u.proposal == nil {
+			return nil, goa.MissingFieldError("value", "EarlierRequestStateResponseBody")
+		}
+		return u.proposal, nil
+	case EarlierRequestStateResponseBodyKindRevised:
+		if u.revised == nil {
+			return nil, goa.MissingFieldError("value", "EarlierRequestStateResponseBody")
+		}
+		return u.revised, nil
+	case EarlierRequestStateResponseBodyKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "EarlierRequestStateResponseBody")
+		}
+		return u.unavailable, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(EarlierRequestStateResponseBodyKindAgreed),
+			string(EarlierRequestStateResponseBodyKindProposal),
+			string(EarlierRequestStateResponseBodyKindRevised),
+			string(EarlierRequestStateResponseBodyKindUnavailable),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u EarlierRequestStateResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("EarlierRequestStateResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *EarlierRequestStateResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "EarlierRequestStateResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(EarlierRequestStateResponseBodyKindAgreed):
+		var v *EarlierRequestAgreementResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAgreed(v)
+	case string(EarlierRequestStateResponseBodyKindProposal):
+		var v *EarlierProposalResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProposal(v)
+	case string(EarlierRequestStateResponseBodyKindRevised):
+		var v *RevisedEarlierRequestResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRevised(v)
+	case string(EarlierRequestStateResponseBodyKindUnavailable):
+		var v *UnavailableEarlierRequestResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "EarlierRequestStateResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(EarlierRequestStateResponseBodyKindAgreed),
+			string(EarlierRequestStateResponseBodyKindProposal),
+			string(EarlierRequestStateResponseBodyKindRevised),
+			string(EarlierRequestStateResponseBodyKindUnavailable),
 		})
 	}
 	return nil
@@ -50915,13 +51214,13 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 		repositoryDocumentCommit := highbay.RepositoryCommit(*body.RepositoryDocumentCommit)
 		v.RepositoryDocumentCommit = &repositoryDocumentCommit
 	}
-	v.BasedOn = make([]*highbay.ChangeRevision, len(body.BasedOn))
+	v.BasedOn = make([]*highbay.EarlierRequest, len(body.BasedOn))
 	for i, val := range body.BasedOn {
 		if val == nil {
 			v.BasedOn[i] = nil
 			continue
 		}
-		v.BasedOn[i] = unmarshalChangeRevisionResponseBodyToHighbayChangeRevision(val)
+		v.BasedOn[i] = unmarshalEarlierRequestResponseBodyToHighbayEarlierRequest(val)
 	}
 	v.AgreedPredecessors = make([]*highbay.BuildAgreement, len(body.AgreedPredecessors))
 	for i, val := range body.AgreedPredecessors {
@@ -59987,7 +60286,7 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	}
 	for _, e := range body.BasedOn {
 		if e != nil {
-			if err2 := validateChangeRevisionResponseBody(e, "body.based_on[*]"); err2 != nil {
+			if err2 := validateEarlierRequestResponseBody(e, "body.based_on[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -92006,6 +92305,114 @@ func validateRunApprovalBlockedResponseBody(body *RunApprovalBlockedResponseBody
 	if body.Reason != nil {
 		if utf8.RuneCountInString(*body.Reason) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateEarlierRequestResponseBody runs the validations defined on
+// EarlierRequest
+func ValidateEarlierRequestResponseBody(body *EarlierRequestResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.State != nil {
+
+		if err2 := body.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.State.Kind()) {
+			case "agreed":
+				actual, _ := body.State.AsAgreed()
+				if actual != nil {
+					if err2 := validateEarlierRequestAgreementResponseBody(actual, "body.state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*body.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 128, false))
+		}
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// validateEarlierRequestResponseBody checks EarlierRequest and reports errors
+// using the path supplied by its caller
+func validateEarlierRequestResponseBody(body *EarlierRequestResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.State != nil {
+
+		if err2 := body.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.State.Kind()) {
+			case "agreed":
+				actual, _ := body.State.AsAgreed()
+				if actual != nil {
+					if err2 := validateEarlierRequestAgreementResponseBody(actual, path+".state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*body.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 128, false))
+		}
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// ValidateEarlierRequestAgreementResponseBody runs the validations defined on
+// EarlierRequestAgreement
+func ValidateEarlierRequestAgreementResponseBody(body *EarlierRequestAgreementResponseBody) (err error) {
+	if body.AgreedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreed_revision", "body"))
+	}
+	if body.AgreedRevision != nil {
+		if utf8.RuneCountInString(*body.AgreedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreed_revision", *body.AgreedRevision, utf8.RuneCountInString(*body.AgreedRevision), 1, true))
+		}
+	}
+	return
+}
+
+// validateEarlierRequestAgreementResponseBody checks EarlierRequestAgreement
+// and reports errors using the path supplied by its caller
+func validateEarlierRequestAgreementResponseBody(body *EarlierRequestAgreementResponseBody, path string) (err error) {
+	if body.AgreedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreed_revision", path))
+	}
+	if body.AgreedRevision != nil {
+		if utf8.RuneCountInString(*body.AgreedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".agreed_revision", *body.AgreedRevision, utf8.RuneCountInString(*body.AgreedRevision), 1, true))
 		}
 	}
 	return

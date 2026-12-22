@@ -1,9 +1,9 @@
 // The walk-ready proposal shows the decision and cases beside Architecture
 // or the reading detail the person opened.
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   Button, DesignDiagram, DesignMarkdown, DesignStudioHeader, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton,
-  PillSwitch, returningProposalLink, SplitPane, WorkspaceLink, WorkspaceStage,
+  PillSwitch, returningProposalLink, RowRequestLegend, SplitPane, WorkspaceLink, WorkspaceStage,
 } from "../../ui";
 import { designPath, diagramChanges, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
 import type { CorrectionRow, CorrectionTarget } from "../../domain/corrections";
@@ -121,7 +121,7 @@ export function ProposalPreview({
                         disabled={correction.disabled}
                         onClick={() => correction.onToggle(row)}
                       >
-                        Request a change
+                        <Icon name="request" /> Request a change
                       </LinkButton>}
                       <WorkspaceLink label={`Walk this flow: ${row.subject}`} variant="accent" proposalLink
                         address={walkAddress({ kind: "flow", flowKey: item.key, path: { kind: "example", key: show.key } })}
@@ -139,6 +139,7 @@ export function ProposalPreview({
         <section className="proposal-section" aria-label="Flows">
           <div className="walk-section-head">
             <h2>{snapshot.compared_with === "none" ? "Flows" : "Changed flows"} <small>{flows.length}</small></h2>
+            {correction === undefined ? null : <RowRequestLegend />}
           </div>
           <div className="overview-lanes" aria-label="Flows">
             {flows.map((item) => {
@@ -152,7 +153,7 @@ export function ProposalPreview({
                   heading={<WorkspaceLink address={walkAddress(startFlow(item))} onNavigate={onNavigate} variant="accent" proposalLink>{row.subject}</WorkspaceLink>}
                   contractAddress={(serviceKey) => designAddress({ kind: "contracts", serviceKey })}
                   correction={correction === undefined ? undefined : {
-                    label: "Correct " + row.subject,
+                    label: "Request a change to " + row.subject,
                     expanded: correction.isOpen(row.target),
                     disabled: correction.disabled,
                     onClick: () => correction.onToggle(row),
@@ -274,6 +275,98 @@ export function SavedProposalOverview({
   );
 }
 
+// ProposalFlows lists a proposal's flows, each with its request icon, and
+// opens the one flow the person picks in the list's place. A question's flow
+// stays beside its question, so the list never repeats it. The icon's legend
+// shows while the list or the opened flow's steps offer the icon; a draft flow
+// with no steps has none. A title press starts the reader at that flow's
+// heading, and All flows returns to that flow's title or, when the flow is
+// gone, to the list's heading.
+export function ProposalFlows({ flows, qualifiers, disabled, isCorrectionOpen, onToggleCorrection, renderCorrectionBox }: {
+  flows: StudioFlow[];
+  qualifiers: ReadonlyMap<StudioFlow, string>;
+  disabled: boolean;
+  isCorrectionOpen: (target: CorrectionTarget) => boolean;
+  onToggleCorrection: (row: CorrectionRow) => void;
+  renderCorrectionBox: (target: CorrectionTarget) => React.ReactNode | undefined;
+}) {
+  const [flowKey, setFlowKey] = useState<string>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  // titles holds each listed flow's title button by flow key, because two
+  // flows can render the same words ("Review · Returns" as a title, or as
+  // "Review" qualified by its Returns story).
+  const titles = useRef(new Map<string, HTMLButtonElement>());
+  const flowName = (item: StudioFlow) => [item.title, qualifiers.get(item)].filter(Boolean).join(" · ");
+  const flow = flows.find((item) => item.key === flowKey);
+
+  function openFlow(key: string) {
+    setFlowKey(key);
+    window.requestAnimationFrame(() => {
+      heading.current?.scrollIntoView({ block: "start", inline: "nearest" });
+      heading.current?.focus({ preventScroll: true });
+    });
+  }
+
+  function showAllFlows(key: string) {
+    setFlowKey(undefined);
+    window.requestAnimationFrame(() => {
+      const title = titles.current.get(key);
+      const target = title ?? heading.current;
+      target?.scrollIntoView({ block: title === undefined ? "start" : "center", inline: "nearest" });
+      target?.focus({ preventScroll: true });
+    });
+  }
+
+  return (
+    <section className="proposal-section">
+      <div className="section-heading">
+        <h2 ref={heading} tabIndex={-1}>{flow === undefined ? "Flows" : flowName(flow)}</h2>
+        {flow === undefined ? null : (
+          <LinkButton variant="text" onClick={() => showAllFlows(flow.key)}>All flows</LinkButton>
+        )}
+      </div>
+      {flow === undefined || flow.steps.length > 0 ? <RowRequestLegend /> : null}
+      {flow === undefined ? (
+        <Ledger label="Flows">
+          {flows.map((item) => {
+            const row: CorrectionRow = { target: ["flow", item.key], subject: flowName(item) };
+            const qualifier = qualifiers.get(item);
+            return (
+              <LedgerRow
+                key={item.key}
+                correction={{
+                  label: "Request a change to " + row.subject,
+                  expanded: isCorrectionOpen(row.target),
+                  disabled,
+                  onClick: () => onToggleCorrection(row),
+                }}
+                request={renderCorrectionBox(row.target)}
+              >
+                <LinkButton variant="text" aria-label={row.subject} onClick={() => openFlow(item.key)} ref={(title) => {
+                  if (title === null) return;
+                  titles.current.set(item.key, title);
+                  return () => { titles.current.delete(item.key); };
+                }}>{item.title}</LinkButton>
+                {qualifier === undefined ? null : <p className="highbay-muted">{qualifier}</p>}
+                {item.description === undefined ? null : <p>{item.description}</p>}
+              </LedgerRow>
+            );
+          })}
+        </Ledger>
+      ) : (
+        <ProposalFlow
+          flow={flow}
+          flowName={flowName(flow)}
+          disabled={disabled}
+          isCorrectionOpen={isCorrectionOpen}
+          onToggleCorrection={onToggleCorrection}
+          renderCorrectionBox={renderCorrectionBox}
+        />
+      )}
+    </section>
+  );
+}
+
 // ProposalFlow preserves the actual causal predecessors and authored branch labels.
 export function ProposalFlow({ flow, flowName, disabled, isCorrectionOpen, onToggleCorrection, renderCorrectionBox }: {
   flow: StudioFlow;
@@ -295,7 +388,7 @@ export function ProposalFlow({ flow, flowName, disabled, isCorrectionOpen, onTog
               key={step.key}
               index={index + 1}
               correction={{
-                label: "Correct " + row.subject,
+                label: "Request a change to " + row.subject,
                 expanded: isCorrectionOpen(row.target),
                 disabled,
                 onClick: () => onToggleCorrection(row),

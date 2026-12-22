@@ -3581,6 +3581,34 @@ type EarlierPreservedReview struct {
 	Current []string
 }
 
+// The earlier request's latest revision is the recorded one, and it still
+// waits for agreement.
+type EarlierProposal struct {
+}
+
+// An earlier request this design was made on, at the exact revision Highbay
+// recorded with the design. Agreeing to the design needs each earlier request
+// agreed with the commitments of that revision.
+type EarlierRequest struct {
+	// What the earlier request's Change Card shows now, read with this snapshot.
+	// Present on every item exactly when get_studio_snapshot is called with
+	// earlier_request_states.
+	State EarlierRequestState
+	// Identifier of the Change Card.
+	ChangeID string
+	// Identifier of the exact saved revision.
+	RequestRevision string
+}
+
+// The earlier request's current agreement keeps the commitments of the
+// recorded revision, so Agree on this design can rely on it.
+type EarlierRequestAgreement struct {
+	// The request_revision of that agreement. It can differ from the recorded
+	// revision when the agreement was saved as a later revision. Open it to read
+	// what Agree relies on.
+	AgreedRevision string
+}
+
 // Review evidence for an agreement made before the Skeptic finished. The
 // findings describe design risks and checks observed after agreement. The
 // verification result still describes the built candidate.
@@ -3845,6 +3873,9 @@ type GetStudioSnapshotPayload struct {
 	ChangeID *string
 	// Exact saved revision on change_id. Omit to open the latest revision.
 	RequestRevision *string
+	// Return the state of every earlier request in based_on. Omit to receive
+	// based_on without states.
+	EarlierRequestStates *bool
 }
 
 // GetTestFindingsPayload is the payload type of the highbay service
@@ -5745,6 +5776,11 @@ type RevisedBriefWording struct {
 	Wording string
 }
 
+// The earlier request's latest design is a different revision, so this design
+// needs an update before the person can agree.
+type RevisedEarlierRequest struct {
+}
+
 // Decision and choices shown for the selected design revision.
 type RevisionDecision struct {
 	// Stable Decision key.
@@ -7412,7 +7448,7 @@ type StudioSnapshot struct {
 	RequestRevision *string
 	// Earlier design revisions Highbay recorded with this exact design, in design
 	// order. Empty for the project design and standalone changes.
-	BasedOn []*ChangeRevision
+	BasedOn []*EarlierRequest
 	// The first earlier designs whose current agreements keep the reviewed design
 	// and commitments. Stops before the first predecessor that has no matching
 	// agreement.
@@ -8477,6 +8513,11 @@ type TraceTick struct {
 
 // An assigned worker has no session available to open or restart.
 type UnavailableBuildWorker struct {
+}
+
+// The caller cannot read the earlier request, and nothing more is said about
+// it.
+type UnavailableEarlierRequest struct {
 }
 
 // There are no changes to display for this pair of versions. An untracked file
@@ -17733,6 +17774,97 @@ func validatejsonEarlierPreservedReviewTransport(value *jsonEarlierPreservedRevi
 	return err
 }
 
+// jsonEarlierProposalTransport stores JSON fields until they have been validated.
+type jsonEarlierProposalTransport struct {
+}
+
+// validatejsonEarlierProposalTransport checks decoded JSON before it becomes a service value.
+func validatejsonEarlierProposalTransport(value *jsonEarlierProposalTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// jsonEarlierRequestAgreementTransport stores JSON fields until they have been validated.
+type jsonEarlierRequestAgreementTransport struct {
+	// The request_revision of that agreement. It can differ from the recorded
+	// revision when the agreement was saved as a later revision. Open it to read
+	// what Agree relies on.
+	AgreedRevision *string `json:"agreed_revision"`
+}
+
+// validatejsonEarlierRequestAgreementTransport checks decoded JSON before it becomes a service value.
+func validatejsonEarlierRequestAgreementTransport(value *jsonEarlierRequestAgreementTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.AgreedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreed_revision", "body"))
+	}
+	if value.AgreedRevision != nil {
+		if utf8.RuneCountInString(*value.AgreedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreed_revision", *value.AgreedRevision, utf8.RuneCountInString(*value.AgreedRevision), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonEarlierRequestTransport stores JSON fields until they have been validated.
+type jsonEarlierRequestTransport struct {
+	// What the earlier request's Change Card shows now, read with this snapshot.
+	// Present on every item exactly when get_studio_snapshot is called with
+	// earlier_request_states.
+	State *jsonEarlierRequestStateTransport `json:"state,omitempty"`
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// validatejsonEarlierRequestTransport checks decoded JSON before it becomes a service value.
+func validatejsonEarlierRequestTransport(value *jsonEarlierRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.State != nil {
+
+		if err2 := value.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.State.Kind()) {
+			case "agreed":
+				actual, _ := value.State.AsAgreed()
+				if actual != nil {
+					if err2 := validatejsonEarlierRequestAgreementTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // jsonEarlyAgreementReviewTransport stores JSON fields until they have been validated.
 type jsonEarlyAgreementReviewTransport struct {
 	// Exact proposal revision the person accepted before its review finished.
@@ -23049,6 +23181,19 @@ func validatejsonRevisedBriefWordingTransport(value *jsonRevisedBriefWordingTran
 	return err
 }
 
+// jsonRevisedEarlierRequestTransport stores JSON fields until they have been validated.
+type jsonRevisedEarlierRequestTransport struct {
+}
+
+// validatejsonRevisedEarlierRequestTransport checks decoded JSON before it becomes a service value.
+func validatejsonRevisedEarlierRequestTransport(value *jsonRevisedEarlierRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // jsonRevisionDecisionTransport stores JSON fields until they have been validated.
 type jsonRevisionDecisionTransport struct {
 	// Stable Decision key.
@@ -27865,7 +28010,7 @@ type jsonStudioSnapshotTransport struct {
 	RequestRevision *string `json:"request_revision,omitempty"`
 	// Earlier design revisions Highbay recorded with this exact design, in design
 	// order. Empty for the project design and standalone changes.
-	BasedOn []*jsonChangeRevisionTransport `json:"based_on"`
+	BasedOn []*jsonEarlierRequestTransport `json:"based_on"`
 	// The first earlier designs whose current agreements keep the reviewed design
 	// and commitments. Stops before the first predecessor that has no matching
 	// agreement.
@@ -28060,7 +28205,7 @@ func validatejsonStudioSnapshotTransport(value *jsonStudioSnapshotTransport) (er
 	}
 	for _, e := range value.BasedOn {
 		if e != nil {
-			if err2 := validatejsonChangeRevisionTransport(e); err2 != nil {
+			if err2 := validatejsonEarlierRequestTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -31158,6 +31303,19 @@ type jsonUnavailableBuildWorkerTransport struct {
 
 // validatejsonUnavailableBuildWorkerTransport checks decoded JSON before it becomes a service value.
 func validatejsonUnavailableBuildWorkerTransport(value *jsonUnavailableBuildWorkerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// jsonUnavailableEarlierRequestTransport stores JSON fields until they have been validated.
+type jsonUnavailableEarlierRequestTransport struct {
+}
+
+// validatejsonUnavailableEarlierRequestTransport checks decoded JSON before it becomes a service value.
+func validatejsonUnavailableEarlierRequestTransport(value *jsonUnavailableEarlierRequestTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
@@ -39792,6 +39950,43 @@ func validateDraftUpdateResultOriginal(value *DraftUpdateResult) (err error) {
 	return err
 }
 
+// validateEarlierRequestOriginal checks the original typed value before JSON conversion.
+func validateEarlierRequestOriginal(value *EarlierRequest) (err error) {
+
+	if value.State.Kind() != "" {
+		if err2 := value.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.State.Kind()) {
+			case "agreed":
+				actual, _ := value.State.AsAgreed()
+				if actual != nil {
+					if err2 := validateEarlierRequestAgreementOriginal(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+	}
+
+	if utf8.RuneCountInString(value.ChangeID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
+	}
+	if utf8.RuneCountInString(value.ChangeID) > 128 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 128, false))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.request_revision", value.RequestRevision, "^[0-9a-f]{64}$"))
+	return err
+}
+
+// validateEarlierRequestAgreementOriginal checks the original typed value before JSON conversion.
+func validateEarlierRequestAgreementOriginal(value *EarlierRequestAgreement) (err error) {
+	if utf8.RuneCountInString(value.AgreedRevision) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.agreed_revision", value.AgreedRevision, utf8.RuneCountInString(value.AgreedRevision), 1, true))
+	}
+	return err
+}
+
 // validateEditableDesignDocumentOriginal checks the original typed value before JSON conversion.
 func validateEditableDesignDocumentOriginal(value *EditableDesignDocument) (err error) {
 	if value.Base == nil {
@@ -42709,7 +42904,7 @@ func validateStudioSnapshotOriginal(value *StudioSnapshot) (err error) {
 	}
 	for _, e := range value.BasedOn {
 		if e != nil {
-			if err2 := validateChangeRevisionOriginal(e); err2 != nil {
+			if err2 := validateEarlierRequestOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -50804,6 +50999,245 @@ func (u *jsonDesignUpdateWorkTransport) UnmarshalJSON(data []byte) error {
 		u.Applying = value
 	default:
 		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonDesignUpdateWorkTransportKindIdle), string(jsonDesignUpdateWorkTransportKindWaiting), string(jsonDesignUpdateWorkTransportKindApplying)})
+	}
+	return u.Validate()
+}
+
+// jsonEarlierRequestStateTransport stores exactly one selected Goa OneOf branch.
+type jsonEarlierRequestStateTransport struct {
+	kind        jsonEarlierRequestStateTransportKind
+	Agreed      *jsonEarlierRequestAgreementTransport
+	Proposal    *jsonEarlierProposalTransport
+	Revised     *jsonRevisedEarlierRequestTransport
+	Unavailable *jsonUnavailableEarlierRequestTransport
+}
+
+// jsonEarlierRequestStateTransportKind identifies the selected branch of jsonEarlierRequestStateTransport.
+type jsonEarlierRequestStateTransportKind string
+
+const (
+	jsonEarlierRequestStateTransportKindAgreed      jsonEarlierRequestStateTransportKind = "agreed"
+	jsonEarlierRequestStateTransportKindProposal    jsonEarlierRequestStateTransportKind = "proposal"
+	jsonEarlierRequestStateTransportKindRevised     jsonEarlierRequestStateTransportKind = "revised"
+	jsonEarlierRequestStateTransportKindUnavailable jsonEarlierRequestStateTransportKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u jsonEarlierRequestStateTransport) Kind() jsonEarlierRequestStateTransportKind {
+	return u.kind
+}
+
+// newjsonEarlierRequestStateTransportAgreed creates jsonEarlierRequestStateTransport with its agreed branch selected.
+func newjsonEarlierRequestStateTransportAgreed(value *jsonEarlierRequestAgreementTransport) jsonEarlierRequestStateTransport {
+	return jsonEarlierRequestStateTransport{kind: jsonEarlierRequestStateTransportKindAgreed, Agreed: value}
+}
+
+// AsAgreed returns the agreed branch when it is selected.
+func (u jsonEarlierRequestStateTransport) AsAgreed() (_ *jsonEarlierRequestAgreementTransport, ok bool) {
+	if u.kind != jsonEarlierRequestStateTransportKindAgreed {
+		return
+	}
+	return u.Agreed, true
+}
+
+// SetAgreed selects the agreed branch.
+func (u *jsonEarlierRequestStateTransport) SetAgreed(value *jsonEarlierRequestAgreementTransport) {
+	u.kind = jsonEarlierRequestStateTransportKindAgreed
+	u.Agreed = value
+}
+
+// newjsonEarlierRequestStateTransportProposal creates jsonEarlierRequestStateTransport with its proposal branch selected.
+func newjsonEarlierRequestStateTransportProposal(value *jsonEarlierProposalTransport) jsonEarlierRequestStateTransport {
+	return jsonEarlierRequestStateTransport{kind: jsonEarlierRequestStateTransportKindProposal, Proposal: value}
+}
+
+// AsProposal returns the proposal branch when it is selected.
+func (u jsonEarlierRequestStateTransport) AsProposal() (_ *jsonEarlierProposalTransport, ok bool) {
+	if u.kind != jsonEarlierRequestStateTransportKindProposal {
+		return
+	}
+	return u.Proposal, true
+}
+
+// SetProposal selects the proposal branch.
+func (u *jsonEarlierRequestStateTransport) SetProposal(value *jsonEarlierProposalTransport) {
+	u.kind = jsonEarlierRequestStateTransportKindProposal
+	u.Proposal = value
+}
+
+// newjsonEarlierRequestStateTransportRevised creates jsonEarlierRequestStateTransport with its revised branch selected.
+func newjsonEarlierRequestStateTransportRevised(value *jsonRevisedEarlierRequestTransport) jsonEarlierRequestStateTransport {
+	return jsonEarlierRequestStateTransport{kind: jsonEarlierRequestStateTransportKindRevised, Revised: value}
+}
+
+// AsRevised returns the revised branch when it is selected.
+func (u jsonEarlierRequestStateTransport) AsRevised() (_ *jsonRevisedEarlierRequestTransport, ok bool) {
+	if u.kind != jsonEarlierRequestStateTransportKindRevised {
+		return
+	}
+	return u.Revised, true
+}
+
+// SetRevised selects the revised branch.
+func (u *jsonEarlierRequestStateTransport) SetRevised(value *jsonRevisedEarlierRequestTransport) {
+	u.kind = jsonEarlierRequestStateTransportKindRevised
+	u.Revised = value
+}
+
+// newjsonEarlierRequestStateTransportUnavailable creates jsonEarlierRequestStateTransport with its unavailable branch selected.
+func newjsonEarlierRequestStateTransportUnavailable(value *jsonUnavailableEarlierRequestTransport) jsonEarlierRequestStateTransport {
+	return jsonEarlierRequestStateTransport{kind: jsonEarlierRequestStateTransportKindUnavailable, Unavailable: value}
+}
+
+// AsUnavailable returns the unavailable branch when it is selected.
+func (u jsonEarlierRequestStateTransport) AsUnavailable() (_ *jsonUnavailableEarlierRequestTransport, ok bool) {
+	if u.kind != jsonEarlierRequestStateTransportKindUnavailable {
+		return
+	}
+	return u.Unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch.
+func (u *jsonEarlierRequestStateTransport) SetUnavailable(value *jsonUnavailableEarlierRequestTransport) {
+	u.kind = jsonEarlierRequestStateTransportKindUnavailable
+	u.Unavailable = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonEarlierRequestStateTransport) Validate() error {
+	switch u.kind {
+	case jsonEarlierRequestStateTransportKindAgreed:
+		if u.Agreed == nil {
+			return goa.MissingFieldError("value", "jsonEarlierRequestStateTransport")
+		}
+		return nil
+	case jsonEarlierRequestStateTransportKindProposal:
+		if u.Proposal == nil {
+			return goa.MissingFieldError("value", "jsonEarlierRequestStateTransport")
+		}
+		return nil
+	case jsonEarlierRequestStateTransportKindRevised:
+		if u.Revised == nil {
+			return goa.MissingFieldError("value", "jsonEarlierRequestStateTransport")
+		}
+		return nil
+	case jsonEarlierRequestStateTransportKindUnavailable:
+		if u.Unavailable == nil {
+			return goa.MissingFieldError("value", "jsonEarlierRequestStateTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "jsonEarlierRequestStateTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(jsonEarlierRequestStateTransportKindAgreed), string(jsonEarlierRequestStateTransportKindProposal), string(jsonEarlierRequestStateTransportKindRevised), string(jsonEarlierRequestStateTransportKindUnavailable)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonEarlierRequestStateTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonEarlierRequestStateTransportKindAgreed:
+		value = u.Agreed
+	case jsonEarlierRequestStateTransportKindProposal:
+		value = u.Proposal
+	case jsonEarlierRequestStateTransportKindRevised:
+		value = u.Revised
+	case jsonEarlierRequestStateTransportKindUnavailable:
+		value = u.Unavailable
+	default:
+		return nil, fmt.Errorf("unexpected jsonEarlierRequestStateTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("jsonEarlierRequestStateTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonEarlierRequestStateTransport) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "jsonEarlierRequestStateTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(jsonEarlierRequestStateTransportKindAgreed):
+		var value *jsonEarlierRequestAgreementTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonEarlierRequestStateTransportKindAgreed
+		u.Agreed = value
+	case string(jsonEarlierRequestStateTransportKindProposal):
+		var value *jsonEarlierProposalTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonEarlierRequestStateTransportKindProposal
+		u.Proposal = value
+	case string(jsonEarlierRequestStateTransportKindRevised):
+		var value *jsonRevisedEarlierRequestTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonEarlierRequestStateTransportKindRevised
+		u.Revised = value
+	case string(jsonEarlierRequestStateTransportKindUnavailable):
+		var value *jsonUnavailableEarlierRequestTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonEarlierRequestStateTransportKindUnavailable
+		u.Unavailable = value
+	default:
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(jsonEarlierRequestStateTransportKindAgreed), string(jsonEarlierRequestStateTransportKindProposal), string(jsonEarlierRequestStateTransportKindRevised), string(jsonEarlierRequestStateTransportKindUnavailable)})
 	}
 	return u.Validate()
 }
@@ -78095,6 +78529,370 @@ func DecodeEarlierPreservedReview(data []byte) (out *EarlierPreservedReview, err
 	return out, nil
 }
 
+// EncodeEarlierProposal turns a service value into JSON using the field names in the Goa design.
+func EncodeEarlierProposal(in *EarlierProposal) ([]byte, error) {
+	if err := checkEarlierProposalValue(in); err != nil {
+		return nil, fmt.Errorf("encode EarlierProposal JSON: %w", err)
+	}
+	var body *jsonEarlierProposalTransport
+	{
+		body = &jsonEarlierProposalTransport{}
+	}
+	if err := validatejsonEarlierProposalTransport(body); err != nil {
+		return nil, fmt.Errorf("validate EarlierProposal JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode EarlierProposal JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateEarlierProposalValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateEarlierProposalValue(in *EarlierProposal) error {
+	if err := checkEarlierProposalValue(in); err != nil {
+		return fmt.Errorf("validate EarlierProposal value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "EarlierProposal")
+	}
+
+	var body *jsonEarlierProposalTransport
+	{
+		body = &jsonEarlierProposalTransport{}
+	}
+	if err := validatejsonEarlierProposalTransport(body); err != nil {
+		return fmt.Errorf("validate EarlierProposal value: %w", err)
+	}
+	return nil
+}
+
+// DecodeEarlierProposal checks JSON field names from the Goa design and returns a service value.
+func DecodeEarlierProposal(data []byte) (out *EarlierProposal, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode EarlierProposal JSON: %w", err)
+	}
+	if err := validateEarlierProposalJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode EarlierProposal JSON: %w", err)
+	}
+	var body *jsonEarlierProposalTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode EarlierProposal JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode EarlierProposal JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode EarlierProposal JSON after first value: %w", err)
+	}
+	if err := validatejsonEarlierProposalTransport(body); err != nil {
+		return out, fmt.Errorf("validate EarlierProposal JSON: %w", err)
+	}
+	{
+		out = &EarlierProposal{}
+	}
+	return out, nil
+}
+
+// EncodeEarlierRequest turns a service value into JSON using the field names in the Goa design.
+func EncodeEarlierRequest(in *EarlierRequest) ([]byte, error) {
+	if err := checkEarlierRequestValue(in); err != nil {
+		return nil, fmt.Errorf("encode EarlierRequest JSON: %w", err)
+	}
+	if err := validateEarlierRequestOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate EarlierRequest value: %w", err)
+	}
+	var body *jsonEarlierRequestTransport
+	{
+		body = &jsonEarlierRequestTransport{
+			ChangeID:        &in.ChangeID,
+			RequestRevision: &in.RequestRevision,
+		}
+		if in.State.Kind() != "" {
+			var stateValue jsonEarlierRequestStateTransport
+			switch string(in.State.Kind()) {
+			case "agreed":
+				actual, _ := in.State.AsAgreed()
+				var obj *jsonEarlierRequestAgreementTransport
+				if actual != nil {
+					obj = encodeEarlierRequestAgreementToEarlierRequestAgreementTransport(actual)
+				}
+				u := stateValue
+				u.SetAgreed((*jsonEarlierRequestAgreementTransport)(obj))
+				stateValue = u
+			case "proposal":
+				actual, _ := in.State.AsProposal()
+				var obj *jsonEarlierProposalTransport
+				if actual != nil {
+					obj = encodeEarlierProposalToEarlierProposalTransport(actual)
+				}
+				u := stateValue
+				u.SetProposal((*jsonEarlierProposalTransport)(obj))
+				stateValue = u
+			case "revised":
+				actual, _ := in.State.AsRevised()
+				var obj *jsonRevisedEarlierRequestTransport
+				if actual != nil {
+					obj = encodeRevisedEarlierRequestToRevisedEarlierRequestTransport(actual)
+				}
+				u := stateValue
+				u.SetRevised((*jsonRevisedEarlierRequestTransport)(obj))
+				stateValue = u
+			case "unavailable":
+				actual, _ := in.State.AsUnavailable()
+				var obj *jsonUnavailableEarlierRequestTransport
+				if actual != nil {
+					obj = encodeUnavailableEarlierRequestToUnavailableEarlierRequestTransport(actual)
+				}
+				u := stateValue
+				u.SetUnavailable((*jsonUnavailableEarlierRequestTransport)(obj))
+				stateValue = u
+			}
+			body.State = &stateValue
+		}
+	}
+	if err := validatejsonEarlierRequestTransport(body); err != nil {
+		return nil, fmt.Errorf("validate EarlierRequest JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode EarlierRequest JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateEarlierRequestValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateEarlierRequestValue(in *EarlierRequest) error {
+	if err := checkEarlierRequestValue(in); err != nil {
+		return fmt.Errorf("validate EarlierRequest value: %w", err)
+	}
+	if err := validateEarlierRequestOriginal(in); err != nil {
+		return fmt.Errorf("validate EarlierRequest value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "EarlierRequest")
+	}
+
+	var body *jsonEarlierRequestTransport
+	{
+		body = &jsonEarlierRequestTransport{
+			ChangeID:        &in.ChangeID,
+			RequestRevision: &in.RequestRevision,
+		}
+		if in.State.Kind() != "" {
+			var stateValue jsonEarlierRequestStateTransport
+			switch string(in.State.Kind()) {
+			case "agreed":
+				actual, _ := in.State.AsAgreed()
+				var obj *jsonEarlierRequestAgreementTransport
+				if actual != nil {
+					obj = encodeEarlierRequestAgreementToEarlierRequestAgreementTransport(actual)
+				}
+				u := stateValue
+				u.SetAgreed((*jsonEarlierRequestAgreementTransport)(obj))
+				stateValue = u
+			case "proposal":
+				actual, _ := in.State.AsProposal()
+				var obj *jsonEarlierProposalTransport
+				if actual != nil {
+					obj = encodeEarlierProposalToEarlierProposalTransport(actual)
+				}
+				u := stateValue
+				u.SetProposal((*jsonEarlierProposalTransport)(obj))
+				stateValue = u
+			case "revised":
+				actual, _ := in.State.AsRevised()
+				var obj *jsonRevisedEarlierRequestTransport
+				if actual != nil {
+					obj = encodeRevisedEarlierRequestToRevisedEarlierRequestTransport(actual)
+				}
+				u := stateValue
+				u.SetRevised((*jsonRevisedEarlierRequestTransport)(obj))
+				stateValue = u
+			case "unavailable":
+				actual, _ := in.State.AsUnavailable()
+				var obj *jsonUnavailableEarlierRequestTransport
+				if actual != nil {
+					obj = encodeUnavailableEarlierRequestToUnavailableEarlierRequestTransport(actual)
+				}
+				u := stateValue
+				u.SetUnavailable((*jsonUnavailableEarlierRequestTransport)(obj))
+				stateValue = u
+			}
+			body.State = &stateValue
+		}
+	}
+	if err := validatejsonEarlierRequestTransport(body); err != nil {
+		return fmt.Errorf("validate EarlierRequest value: %w", err)
+	}
+	return nil
+}
+
+// DecodeEarlierRequest checks JSON field names from the Goa design and returns a service value.
+func DecodeEarlierRequest(data []byte) (out *EarlierRequest, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode EarlierRequest JSON: %w", err)
+	}
+	if err := validateEarlierRequestJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode EarlierRequest JSON: %w", err)
+	}
+	var body *jsonEarlierRequestTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode EarlierRequest JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode EarlierRequest JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode EarlierRequest JSON after first value: %w", err)
+	}
+	if err := validatejsonEarlierRequestTransport(body); err != nil {
+		return out, fmt.Errorf("validate EarlierRequest JSON: %w", err)
+	}
+	{
+		out = &EarlierRequest{
+			ChangeID:        *body.ChangeID,
+			RequestRevision: *body.RequestRevision,
+		}
+		if body.State != nil {
+			switch string(body.State.Kind()) {
+			case "agreed":
+				actual, _ := body.State.AsAgreed()
+				var obj *EarlierRequestAgreement
+				if actual != nil {
+					obj = decodeEarlierRequestAgreementTransportToEarlierRequestAgreement(actual)
+				}
+				u := out.State
+				u.SetAgreed((*EarlierRequestAgreement)(obj))
+				out.State = u
+			case "proposal":
+				actual, _ := body.State.AsProposal()
+				var obj *EarlierProposal
+				if actual != nil {
+					obj = decodeEarlierProposalTransportToEarlierProposal(actual)
+				}
+				u := out.State
+				u.SetProposal((*EarlierProposal)(obj))
+				out.State = u
+			case "revised":
+				actual, _ := body.State.AsRevised()
+				var obj *RevisedEarlierRequest
+				if actual != nil {
+					obj = decodeRevisedEarlierRequestTransportToRevisedEarlierRequest(actual)
+				}
+				u := out.State
+				u.SetRevised((*RevisedEarlierRequest)(obj))
+				out.State = u
+			case "unavailable":
+				actual, _ := body.State.AsUnavailable()
+				var obj *UnavailableEarlierRequest
+				if actual != nil {
+					obj = decodeUnavailableEarlierRequestTransportToUnavailableEarlierRequest(actual)
+				}
+				u := out.State
+				u.SetUnavailable((*UnavailableEarlierRequest)(obj))
+				out.State = u
+			}
+		}
+	}
+	return out, nil
+}
+
+// EncodeEarlierRequestAgreement turns a service value into JSON using the field names in the Goa design.
+func EncodeEarlierRequestAgreement(in *EarlierRequestAgreement) ([]byte, error) {
+	if err := checkEarlierRequestAgreementValue(in); err != nil {
+		return nil, fmt.Errorf("encode EarlierRequestAgreement JSON: %w", err)
+	}
+	if err := validateEarlierRequestAgreementOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate EarlierRequestAgreement value: %w", err)
+	}
+	var body *jsonEarlierRequestAgreementTransport
+	{
+		body = &jsonEarlierRequestAgreementTransport{
+			AgreedRevision: &in.AgreedRevision,
+		}
+	}
+	if err := validatejsonEarlierRequestAgreementTransport(body); err != nil {
+		return nil, fmt.Errorf("validate EarlierRequestAgreement JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode EarlierRequestAgreement JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateEarlierRequestAgreementValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateEarlierRequestAgreementValue(in *EarlierRequestAgreement) error {
+	if err := checkEarlierRequestAgreementValue(in); err != nil {
+		return fmt.Errorf("validate EarlierRequestAgreement value: %w", err)
+	}
+	if err := validateEarlierRequestAgreementOriginal(in); err != nil {
+		return fmt.Errorf("validate EarlierRequestAgreement value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "EarlierRequestAgreement")
+	}
+
+	var body *jsonEarlierRequestAgreementTransport
+	{
+		body = &jsonEarlierRequestAgreementTransport{
+			AgreedRevision: &in.AgreedRevision,
+		}
+	}
+	if err := validatejsonEarlierRequestAgreementTransport(body); err != nil {
+		return fmt.Errorf("validate EarlierRequestAgreement value: %w", err)
+	}
+	return nil
+}
+
+// DecodeEarlierRequestAgreement checks JSON field names from the Goa design and returns a service value.
+func DecodeEarlierRequestAgreement(data []byte) (out *EarlierRequestAgreement, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode EarlierRequestAgreement JSON: %w", err)
+	}
+	if err := validateEarlierRequestJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode EarlierRequestAgreement JSON: %w", err)
+	}
+	var body *jsonEarlierRequestAgreementTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode EarlierRequestAgreement JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode EarlierRequestAgreement JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode EarlierRequestAgreement JSON after first value: %w", err)
+	}
+	if err := validatejsonEarlierRequestAgreementTransport(body); err != nil {
+		return out, fmt.Errorf("validate EarlierRequestAgreement JSON: %w", err)
+	}
+	{
+		out = &EarlierRequestAgreement{
+			AgreedRevision: *body.AgreedRevision,
+		}
+	}
+	return out, nil
+}
+
 // EncodeEarlyAgreementReview turns a service value into JSON using the field names in the Goa design.
 func EncodeEarlyAgreementReview(in *EarlyAgreementReview) ([]byte, error) {
 	if err := checkEarlyAgreementReviewValue(in); err != nil {
@@ -91860,6 +92658,77 @@ func DecodeRevisedBriefWording(data []byte) (out *RevisedBriefWording, err error
 	return out, nil
 }
 
+// EncodeRevisedEarlierRequest turns a service value into JSON using the field names in the Goa design.
+func EncodeRevisedEarlierRequest(in *RevisedEarlierRequest) ([]byte, error) {
+	if err := checkRevisedEarlierRequestValue(in); err != nil {
+		return nil, fmt.Errorf("encode RevisedEarlierRequest JSON: %w", err)
+	}
+	var body *jsonRevisedEarlierRequestTransport
+	{
+		body = &jsonRevisedEarlierRequestTransport{}
+	}
+	if err := validatejsonRevisedEarlierRequestTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RevisedEarlierRequest JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RevisedEarlierRequest JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRevisedEarlierRequestValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRevisedEarlierRequestValue(in *RevisedEarlierRequest) error {
+	if err := checkRevisedEarlierRequestValue(in); err != nil {
+		return fmt.Errorf("validate RevisedEarlierRequest value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "RevisedEarlierRequest")
+	}
+
+	var body *jsonRevisedEarlierRequestTransport
+	{
+		body = &jsonRevisedEarlierRequestTransport{}
+	}
+	if err := validatejsonRevisedEarlierRequestTransport(body); err != nil {
+		return fmt.Errorf("validate RevisedEarlierRequest value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRevisedEarlierRequest checks JSON field names from the Goa design and returns a service value.
+func DecodeRevisedEarlierRequest(data []byte) (out *RevisedEarlierRequest, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RevisedEarlierRequest JSON: %w", err)
+	}
+	if err := validateEarlierRequestJSONValue4("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RevisedEarlierRequest JSON: %w", err)
+	}
+	var body *jsonRevisedEarlierRequestTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RevisedEarlierRequest JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RevisedEarlierRequest JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RevisedEarlierRequest JSON after first value: %w", err)
+	}
+	if err := validatejsonRevisedEarlierRequestTransport(body); err != nil {
+		return out, fmt.Errorf("validate RevisedEarlierRequest JSON: %w", err)
+	}
+	{
+		out = &RevisedEarlierRequest{}
+	}
+	return out, nil
+}
+
 // EncodeRevisionDecision turns a service value into JSON using the field names in the Goa design.
 func EncodeRevisionDecision(in *RevisionDecision) ([]byte, error) {
 	if err := checkRevisionDecisionValue(in); err != nil {
@@ -104282,13 +105151,13 @@ func EncodeStudioSnapshot(in *StudioSnapshot) ([]byte, error) {
 			repositoryDocumentCommit := jsonRepositoryCommitTransport(*in.RepositoryDocumentCommit)
 			body.RepositoryDocumentCommit = &repositoryDocumentCommit
 		}
-		body.BasedOn = make([]*jsonChangeRevisionTransport, len(in.BasedOn))
+		body.BasedOn = make([]*jsonEarlierRequestTransport, len(in.BasedOn))
 		for i, val := range in.BasedOn {
 			if val == nil {
 				body.BasedOn[i] = nil
 				continue
 			}
-			body.BasedOn[i] = encodeChangeRevisionToChangeRevisionTransport(val)
+			body.BasedOn[i] = encodeEarlierRequestToEarlierRequestTransport(val)
 		}
 		body.AgreedPredecessors = make([]*jsonBuildAgreementTransport, len(in.AgreedPredecessors))
 		for i, val := range in.AgreedPredecessors {
@@ -104487,13 +105356,13 @@ func ValidateStudioSnapshotValue(in *StudioSnapshot) error {
 			repositoryDocumentCommit := jsonRepositoryCommitTransport(*in.RepositoryDocumentCommit)
 			body.RepositoryDocumentCommit = &repositoryDocumentCommit
 		}
-		body.BasedOn = make([]*jsonChangeRevisionTransport, len(in.BasedOn))
+		body.BasedOn = make([]*jsonEarlierRequestTransport, len(in.BasedOn))
 		for i, val := range in.BasedOn {
 			if val == nil {
 				body.BasedOn[i] = nil
 				continue
 			}
-			body.BasedOn[i] = encodeChangeRevisionToChangeRevisionTransport(val)
+			body.BasedOn[i] = encodeEarlierRequestToEarlierRequestTransport(val)
 		}
 		body.AgreedPredecessors = make([]*jsonBuildAgreementTransport, len(in.AgreedPredecessors))
 		for i, val := range in.AgreedPredecessors {
@@ -104696,13 +105565,13 @@ func DecodeStudioSnapshot(data []byte) (out *StudioSnapshot, err error) {
 			repositoryDocumentCommit := RepositoryCommit(*body.RepositoryDocumentCommit)
 			out.RepositoryDocumentCommit = &repositoryDocumentCommit
 		}
-		out.BasedOn = make([]*ChangeRevision, len(body.BasedOn))
+		out.BasedOn = make([]*EarlierRequest, len(body.BasedOn))
 		for i, val := range body.BasedOn {
 			if val == nil {
 				out.BasedOn[i] = nil
 				continue
 			}
-			out.BasedOn[i] = decodeChangeRevisionTransportToChangeRevision(val)
+			out.BasedOn[i] = decodeEarlierRequestTransportToEarlierRequest(val)
 		}
 		out.AgreedPredecessors = make([]*BuildAgreement, len(body.AgreedPredecessors))
 		for i, val := range body.AgreedPredecessors {
@@ -112182,6 +113051,77 @@ func DecodeUnavailableBuildWorker(data []byte) (out *UnavailableBuildWorker, err
 	}
 	{
 		out = &UnavailableBuildWorker{}
+	}
+	return out, nil
+}
+
+// EncodeUnavailableEarlierRequest turns a service value into JSON using the field names in the Goa design.
+func EncodeUnavailableEarlierRequest(in *UnavailableEarlierRequest) ([]byte, error) {
+	if err := checkUnavailableEarlierRequestValue(in); err != nil {
+		return nil, fmt.Errorf("encode UnavailableEarlierRequest JSON: %w", err)
+	}
+	var body *jsonUnavailableEarlierRequestTransport
+	{
+		body = &jsonUnavailableEarlierRequestTransport{}
+	}
+	if err := validatejsonUnavailableEarlierRequestTransport(body); err != nil {
+		return nil, fmt.Errorf("validate UnavailableEarlierRequest JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode UnavailableEarlierRequest JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateUnavailableEarlierRequestValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateUnavailableEarlierRequestValue(in *UnavailableEarlierRequest) error {
+	if err := checkUnavailableEarlierRequestValue(in); err != nil {
+		return fmt.Errorf("validate UnavailableEarlierRequest value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "UnavailableEarlierRequest")
+	}
+
+	var body *jsonUnavailableEarlierRequestTransport
+	{
+		body = &jsonUnavailableEarlierRequestTransport{}
+	}
+	if err := validatejsonUnavailableEarlierRequestTransport(body); err != nil {
+		return fmt.Errorf("validate UnavailableEarlierRequest value: %w", err)
+	}
+	return nil
+}
+
+// DecodeUnavailableEarlierRequest checks JSON field names from the Goa design and returns a service value.
+func DecodeUnavailableEarlierRequest(data []byte) (out *UnavailableEarlierRequest, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode UnavailableEarlierRequest JSON: %w", err)
+	}
+	if err := validateEarlierRequestJSONValue5("", root, ""); err != nil {
+		return out, fmt.Errorf("decode UnavailableEarlierRequest JSON: %w", err)
+	}
+	var body *jsonUnavailableEarlierRequestTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode UnavailableEarlierRequest JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode UnavailableEarlierRequest JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode UnavailableEarlierRequest JSON after first value: %w", err)
+	}
+	if err := validatejsonUnavailableEarlierRequestTransport(body); err != nil {
+		return out, fmt.Errorf("validate UnavailableEarlierRequest JSON: %w", err)
+	}
+	{
+		out = &UnavailableEarlierRequest{}
 	}
 	return out, nil
 }
@@ -122099,6 +123039,69 @@ func decodeEarlierPreservedReviewTransportToEarlierPreservedReview(v *jsonEarlie
 	return res
 }
 
+func decodeEarlierProposalTransportToEarlierProposal(v *jsonEarlierProposalTransport) *EarlierProposal {
+	res := &EarlierProposal{}
+
+	return res
+}
+
+func decodeEarlierRequestAgreementTransportToEarlierRequestAgreement(v *jsonEarlierRequestAgreementTransport) *EarlierRequestAgreement {
+	res := &EarlierRequestAgreement{
+		AgreedRevision: *v.AgreedRevision,
+	}
+
+	return res
+}
+
+func decodeEarlierRequestTransportToEarlierRequest(v *jsonEarlierRequestTransport) *EarlierRequest {
+	res := &EarlierRequest{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+	if v.State != nil {
+		switch string(v.State.Kind()) {
+		case "agreed":
+			actual, _ := v.State.AsAgreed()
+			var obj *EarlierRequestAgreement
+			if actual != nil {
+				obj = decodeEarlierRequestAgreementTransportToEarlierRequestAgreement(actual)
+			}
+			u := res.State
+			u.SetAgreed((*EarlierRequestAgreement)(obj))
+			res.State = u
+		case "proposal":
+			actual, _ := v.State.AsProposal()
+			var obj *EarlierProposal
+			if actual != nil {
+				obj = decodeEarlierProposalTransportToEarlierProposal(actual)
+			}
+			u := res.State
+			u.SetProposal((*EarlierProposal)(obj))
+			res.State = u
+		case "revised":
+			actual, _ := v.State.AsRevised()
+			var obj *RevisedEarlierRequest
+			if actual != nil {
+				obj = decodeRevisedEarlierRequestTransportToRevisedEarlierRequest(actual)
+			}
+			u := res.State
+			u.SetRevised((*RevisedEarlierRequest)(obj))
+			res.State = u
+		case "unavailable":
+			actual, _ := v.State.AsUnavailable()
+			var obj *UnavailableEarlierRequest
+			if actual != nil {
+				obj = decodeUnavailableEarlierRequestTransportToUnavailableEarlierRequest(actual)
+			}
+			u := res.State
+			u.SetUnavailable((*UnavailableEarlierRequest)(obj))
+			res.State = u
+		}
+	}
+
+	return res
+}
+
 func decodeEarlyAgreementReviewTransportToEarlyAgreementReview(v *jsonEarlyAgreementReviewTransport) *EarlyAgreementReview {
 	res := &EarlyAgreementReview{
 		ProposalRevision: *v.ProposalRevision,
@@ -123535,6 +124538,12 @@ func decodeRevisedBriefWordingTransportToRevisedBriefWording(v *jsonRevisedBrief
 	res := &RevisedBriefWording{
 		Wording: *v.Wording,
 	}
+
+	return res
+}
+
+func decodeRevisedEarlierRequestTransportToRevisedEarlierRequest(v *jsonRevisedEarlierRequestTransport) *RevisedEarlierRequest {
+	res := &RevisedEarlierRequest{}
 
 	return res
 }
@@ -126057,6 +127066,12 @@ func decodeTraceTickTransportToTraceTick(v *jsonTraceTickTransport) *TraceTick {
 
 func decodeUnavailableBuildWorkerTransportToUnavailableBuildWorker(v *jsonUnavailableBuildWorkerTransport) *UnavailableBuildWorker {
 	res := &UnavailableBuildWorker{}
+
+	return res
+}
+
+func decodeUnavailableEarlierRequestTransportToUnavailableEarlierRequest(v *jsonUnavailableEarlierRequestTransport) *UnavailableEarlierRequest {
+	res := &UnavailableEarlierRequest{}
 
 	return res
 }
@@ -130439,6 +131454,71 @@ func encodeEarlierPreservedReviewToEarlierPreservedReviewTransport(v *EarlierPre
 	return res
 }
 
+func encodeEarlierProposalToEarlierProposalTransport(v *EarlierProposal) *jsonEarlierProposalTransport {
+	res := &jsonEarlierProposalTransport{}
+
+	return res
+}
+
+func encodeEarlierRequestAgreementToEarlierRequestAgreementTransport(v *EarlierRequestAgreement) *jsonEarlierRequestAgreementTransport {
+	res := &jsonEarlierRequestAgreementTransport{
+		AgreedRevision: &v.AgreedRevision,
+	}
+
+	return res
+}
+
+func encodeEarlierRequestToEarlierRequestTransport(v *EarlierRequest) *jsonEarlierRequestTransport {
+	res := &jsonEarlierRequestTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+	if v.State.Kind() != "" {
+		var stateValue jsonEarlierRequestStateTransport
+		switch string(v.State.Kind()) {
+		case "agreed":
+			actual, _ := v.State.AsAgreed()
+			var obj *jsonEarlierRequestAgreementTransport
+			if actual != nil {
+				obj = encodeEarlierRequestAgreementToEarlierRequestAgreementTransport(actual)
+			}
+			u := stateValue
+			u.SetAgreed((*jsonEarlierRequestAgreementTransport)(obj))
+			stateValue = u
+		case "proposal":
+			actual, _ := v.State.AsProposal()
+			var obj *jsonEarlierProposalTransport
+			if actual != nil {
+				obj = encodeEarlierProposalToEarlierProposalTransport(actual)
+			}
+			u := stateValue
+			u.SetProposal((*jsonEarlierProposalTransport)(obj))
+			stateValue = u
+		case "revised":
+			actual, _ := v.State.AsRevised()
+			var obj *jsonRevisedEarlierRequestTransport
+			if actual != nil {
+				obj = encodeRevisedEarlierRequestToRevisedEarlierRequestTransport(actual)
+			}
+			u := stateValue
+			u.SetRevised((*jsonRevisedEarlierRequestTransport)(obj))
+			stateValue = u
+		case "unavailable":
+			actual, _ := v.State.AsUnavailable()
+			var obj *jsonUnavailableEarlierRequestTransport
+			if actual != nil {
+				obj = encodeUnavailableEarlierRequestToUnavailableEarlierRequestTransport(actual)
+			}
+			u := stateValue
+			u.SetUnavailable((*jsonUnavailableEarlierRequestTransport)(obj))
+			stateValue = u
+		}
+		res.State = &stateValue
+	}
+
+	return res
+}
+
 func encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(v *EarlyAgreementReview) *jsonEarlyAgreementReviewTransport {
 	res := &jsonEarlyAgreementReviewTransport{
 		ProposalRevision: &v.ProposalRevision,
@@ -132447,6 +133527,12 @@ func encodeRevisedBriefWordingToRevisedBriefWordingTransport(v *RevisedBriefWord
 	res := &jsonRevisedBriefWordingTransport{
 		Wording: &v.Wording,
 	}
+
+	return res
+}
+
+func encodeRevisedEarlierRequestToRevisedEarlierRequestTransport(v *RevisedEarlierRequest) *jsonRevisedEarlierRequestTransport {
+	res := &jsonRevisedEarlierRequestTransport{}
 
 	return res
 }
@@ -136301,6 +137387,12 @@ func encodeTraceTickToTraceTickTransport(v *TraceTick) *jsonTraceTickTransport {
 
 func encodeUnavailableBuildWorkerToUnavailableBuildWorkerTransport(v *UnavailableBuildWorker) *jsonUnavailableBuildWorkerTransport {
 	res := &jsonUnavailableBuildWorkerTransport{}
+
+	return res
+}
+
+func encodeUnavailableEarlierRequestToUnavailableEarlierRequestTransport(v *UnavailableEarlierRequest) *jsonUnavailableEarlierRequestTransport {
+	res := &jsonUnavailableEarlierRequestTransport{}
 
 	return res
 }
@@ -158530,6 +159622,212 @@ func validateDraftUpdateResultJSONValue4(path string, value any, description str
 	return nil
 }
 
+// validateEarlierProposalJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateEarlierProposalJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateEarlierRequestJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateEarlierRequestJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the Change Card.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the exact saved revision.",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateEarlierRequestJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the earlier request's Change Card shows now, read with this snapshot. Present on every item exactly when get_studio_snapshot is called with earlier_request_states.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"request_revision",
+				"state",
+			})
+		}
+	}
+	return nil
+}
+
+// validateEarlierRequestJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateEarlierRequestJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	discriminator, ok := typed["kind"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "agreed":
+		return validateEarlierRequestJSONValue3(path, branch, "")
+	case "proposal":
+		return validateEarlierProposalJSONValue(path, branch, "")
+	case "revised":
+		return validateEarlierRequestJSONValue4(path, branch, "")
+	case "unavailable":
+		return validateEarlierRequestJSONValue5(path, branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateEarlierRequestJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateEarlierRequestJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "agreed_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The request_revision of that agreement. It can differ from the recorded revision when the agreement was saved as a later revision. Open it to read what Agree relies on.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"agreed_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateEarlierRequestJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateEarlierRequestJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateEarlierRequestJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateEarlierRequestJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
 // validateEditableDesignDocumentJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateEditableDesignDocumentJSONValue(path string, value any, description string) error {
 	field := path
@@ -171108,7 +172406,7 @@ func validateStudioSnapshotJSONValue18(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue68(
+		if err := validateEarlierRequestJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -188828,6 +190126,158 @@ func checkEarlierPreservedReviewValue(in *EarlierPreservedReview) error {
 	return nil
 }
 
+// checkEarlierProposalValue checks text and cycles before conversion.
+func checkEarlierProposalValue(in *EarlierProposal) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkEarlierProposalEarlierProposalValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkEarlierProposalEarlierProposalValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkEarlierProposalEarlierProposalValue(in *EarlierProposal, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkEarlierRequestValue checks text and cycles before conversion.
+func checkEarlierRequestValue(in *EarlierRequest) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkEarlierRequestEarlierRequestValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkEarlierRequestEarlierRequestValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkEarlierRequestEarlierRequestValue(in *EarlierRequest, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.State.AsAgreed(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkEarlierRequestEarlierRequestAgreementValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "state", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.State.AsProposal(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkEarlierProposalEarlierProposalValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "state", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.State.AsRevised(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkEarlierRequestRevisedEarlierRequestValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "state", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.State.AsUnavailable(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkEarlierRequestUnavailableEarlierRequestValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "state", false) + suffix, err
+			}
+		}
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.RequestRevision)) {
+			return generatedJSONChildPath("", "request_revision", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkEarlierRequestEarlierRequestAgreementValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkEarlierRequestEarlierRequestAgreementValue(in *EarlierRequestAgreement, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.AgreedRevision)) {
+			return generatedJSONChildPath("", "agreed_revision", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkEarlierRequestRevisedEarlierRequestValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkEarlierRequestRevisedEarlierRequestValue(in *RevisedEarlierRequest, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkEarlierRequestUnavailableEarlierRequestValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkEarlierRequestUnavailableEarlierRequestValue(in *UnavailableEarlierRequest, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkEarlierRequestAgreementValue checks text and cycles before conversion.
+func checkEarlierRequestAgreementValue(in *EarlierRequestAgreement) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkEarlierRequestEarlierRequestAgreementValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkEarlyAgreementReviewValue checks text and cycles before conversion.
 func checkEarlyAgreementReviewValue(in *EarlyAgreementReview) error {
 	if in == nil {
@@ -192843,6 +194293,18 @@ func checkRevisedBriefWordingValue(in *RevisedBriefWording) error {
 	return nil
 }
 
+// checkRevisedEarlierRequestValue checks text and cycles before conversion.
+func checkRevisedEarlierRequestValue(in *RevisedEarlierRequest) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkEarlierRequestRevisedEarlierRequestValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkRevisionDecisionValue checks text and cycles before conversion.
 func checkRevisionDecisionValue(in *RevisionDecision) error {
 	if in == nil {
@@ -196615,7 +198077,7 @@ func checkStudioSnapshotStudioSnapshotValue(in *StudioSnapshot, active map[any]b
 		for index1, item1 := range in.BasedOn {
 			_ = index1
 			_ = item1
-			if suffix, err := checkChangeCardChangeRevisionValue(item1, active); err != nil {
+			if suffix, err := checkEarlierRequestEarlierRequestValue(item1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "based_on", false), strconv.Itoa(index1), true) + suffix, err
 			}
 		}
@@ -198873,6 +200335,18 @@ func checkUnavailableBuildWorkerValue(in *UnavailableBuildWorker) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkBuildTargetProgressUnavailableBuildWorkerValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkUnavailableEarlierRequestValue checks text and cycles before conversion.
+func checkUnavailableEarlierRequestValue(in *UnavailableEarlierRequest) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkEarlierRequestUnavailableEarlierRequestValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil

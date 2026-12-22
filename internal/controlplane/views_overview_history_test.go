@@ -124,8 +124,9 @@ for (const [page, link, scroll] of [
   expect(!page.$$("main a").some(link => link.textContent.includes("Go to latest")),
     "the earlier Overview offered a duplicate link in the page body");
   expect(!page.$("main .proposal-agreement") && !page.$$('main button').some(
-    button => /^(Change what happens|Request a change|Ask the Architect|Correct )/.test(button.getAttribute("aria-label") ?? button.textContent.trim())),
+    button => /^(Change what happens|Request a change|Ask the Architect)/.test(button.getAttribute("aria-label") ?? button.textContent.trim())),
     "the earlier Overview offered an edit or approval");
+  expect(!page.$("main .row-request-legend"), "the earlier Overview named a request icon it does not offer");
 }
 
 const savedOverview = new URL(walkPage.win.location.href);

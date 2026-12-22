@@ -127,9 +127,9 @@ func studioDesignEvidence(design *studioDesign) []designEvidenceSection {
 			key := derefStr(t.BranchLabel) + "/" + derefStr(t.ExampleKey) + "/" + strconv.Itoa(t.TickIndex)
 			return evidenceEntry(key, t.FlowKey, "")
 		}, genhighbay.EncodeTraceTick),
-		evidenceSection("design_predecessors", s.BasedOn, func(source *genhighbay.ChangeRevision) designEvidenceEntry {
+		evidenceSection("design_predecessors", s.BasedOn, func(source *genhighbay.EarlierRequest) designEvidenceEntry {
 			return evidenceEntry(source.ChangeID, "", source.RequestRevision)
-		}, genhighbay.EncodeChangeRevision),
+		}, genhighbay.EncodeEarlierRequest),
 		evidenceSection("agreed_predecessors", s.AgreedPredecessors, func(source *genhighbay.BuildAgreement) designEvidenceEntry {
 			return evidenceEntry(source.ChangeID, "", source.RequestRevision)
 		}, genhighbay.EncodeBuildAgreement),
