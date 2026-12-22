@@ -12,12 +12,14 @@ import (
 )
 
 // TestViewsPageKeepsDismissFailureWithItsQuestion exercises delayed and
-// concurrent dismissals, a successful retry, and an answer from another tab.
+// concurrent dismissals, retry, and questions settled outside the page.
 func TestViewsPageKeepsDismissFailureWithItsQuestion(t *testing.T) {
 	t.Parallel()
 	const reservationError = "Could not save the reservation dismissal. Try again."
 	const receiptError = "Could not save the receipt dismissal. Try again."
+	const unknownQuestion = "unknown question_id"
 	var reservationAttempts atomic.Int32
+	var deliveryWithdrawn atomic.Bool
 	team := &teamServiceFixture{
 		snapshot: genhighbay.TeamSnapshot{
 			ChorusStatus: "connected",
@@ -27,6 +29,9 @@ func TestViewsPageKeepsDismissFailureWithItsQuestion(t *testing.T) {
 			}},
 		},
 		dismissQuestion: func(_ context.Context, id string) error {
+			if id == "delivery" && deliveryWithdrawn.Load() {
+				return genhighbay.MakeNotFound(errors.New(unknownQuestion))
+			}
 			if id == "receipt" {
 				return genhighbay.MakeTeamUnavailable(errors.New(receiptError))
 			}
@@ -66,7 +71,19 @@ func TestViewsPageKeepsDismissFailureWithItsQuestion(t *testing.T) {
 			return question.QuestionID == "receipt"
 		})
 	})
-	runPageScript(t, ps, map[string]any{"reservationError": reservationError, "receiptError": receiptError}, `
+	ps.act("withdraw-delivery", func() {
+		team.mu.Lock()
+		defer team.mu.Unlock()
+		team.personQuestions = slices.DeleteFunc(slices.Clone(team.personQuestions), func(question *genhighbay.PersonQuestionRequest) bool {
+			return question.QuestionID == "delivery"
+		})
+		deliveryWithdrawn.Store(true)
+	})
+	runPageScript(t, ps, map[string]any{
+		"reservationError": reservationError,
+		"receiptError":     receiptError,
+		"unknownQuestion":  unknownQuestion,
+	}, `
 const page = await openPage(origin, { link: input.link });
 const toast = ".arrival-toast";
 const tray = "#highbay-needs-you-tray";
@@ -140,6 +157,38 @@ await until(() => page.sent("POST", "/team/questions/receipt/dismiss").filter(({
 await frame();
 expect(!page.text(toast).includes(input.receiptError), "the settled question's late failure leaked into the new arrival");
 expect(page.doc.activeElement === toggle(), "a late dismissal moved focus away from the current control");
+
+// Keep automatic updates paused so only the dismiss response can refresh the row.
+const updates = { key: "GET /change-updates" };
+const overview = { key: "GET /workspace/overview" };
+const overviewReads = () => page.sent("GET", "/workspace/overview");
+const delivery = { key: "POST /team/questions/delivery/dismiss" };
+const deliveryRow = () => row("confirms delivery");
+await control(origin, "hold", updates);
+await control(origin, "wait-held", updates);
+const readsBeforeOpen = overviewReads().length;
+toggle().click();
+await until(() => overviewReads().slice(readsBeforeOpen).some(({status}) => status === 200) && deliveryRow(),
+  "the tray did not read the delivery question");
+const readsBeforeDismiss = overviewReads().length;
+await control(origin, "hold", overview);
+await control(origin, "hold", delivery);
+dismiss(deliveryRow()).click();
+await control(origin, "wait-held", delivery);
+await control(origin, "act", { key: "withdraw-delivery" });
+await control(origin, "release", delivery);
+await until(() => result(delivery, 404), "dismiss did not return the withdrawn question's refusal");
+const response = page.sent("POST", "/team/questions/delivery/dismiss").at(-1);
+expect(JSON.parse(response.answer).name === "not_found", "dismiss did not return the typed refusal");
+await until(() => overviewReads().length > readsBeforeDismiss || !dismiss(deliveryRow()).disabled,
+  "the browser did not handle the withdrawn question");
+expect(dismiss(deliveryRow()).disabled && !deliveryRow().textContent.includes(input.unknownQuestion),
+  "a withdrawn question showed a retryable dismissal failure before refresh");
+await control(origin, "wait-held", overview);
+await control(origin, "release", overview);
+await until(() => deliveryRow() === undefined, "refresh did not remove the withdrawn question");
+expect(overviewReads().length === readsBeforeDismiss + 1, "dismiss did not refresh the workspace exactly once");
+await control(origin, "release", updates);
 expect(page.sent("POST", "/team/messages").length === 0, "dismissing posted a message to Project channel");
 page.close();
 `)

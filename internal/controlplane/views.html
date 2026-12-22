@@ -121818,7 +121818,7 @@ if (state.questionDismissals.get(questionID)?.state === "pending" || !host.canAc
 let attempt = { state: "pending" };
 state.questionDismissals.set(questionID, attempt), host.render();
 try {
-let result = await host.request("dismiss_person_question", { question_id: questionID }), settled = result.ok || result.status === 409;
+let result = await host.request("dismiss_person_question", { question_id: questionID }), settled = result.ok || result.status === 409 || result.status === 404 && result.body?.name === "not_found";
 return state.questionDismissals.get(questionID) !== attempt ? settled : settled ? (messageKey !== void 0 && state.arrivalToastKey === messageKey && (state.arrivalToastKey = null), state.readConversationVersion = void 0, await host.refresh(), !0) : (state.questionDismissals.set(questionID, { state: "failed", message: result.message }), !1);
 } finally {
 state.questionDismissals.get(questionID) === attempt && state.questionDismissals.delete(questionID), host.render();

@@ -306,7 +306,9 @@ export function createAgentsController(host: AgentsControllerHost) {
     host.render();
     try {
       const result = await host.request("dismiss_person_question", { question_id: questionID });
-      const settled = result.ok || result.status === 409;
+      // A withdrawn question may disappear before this browser learns about it.
+      const settled = result.ok || result.status === 409 ||
+        (result.status === 404 && result.body?.name === "not_found");
       if (state.questionDismissals.get(questionID) !== attempt) return settled;
       if (settled) {
         if (messageKey !== undefined && state.arrivalToastKey === messageKey) state.arrivalToastKey = null;
