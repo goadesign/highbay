@@ -1334,6 +1334,7 @@ all act for that owner.
 | [`attach_role_terminal`](#terminal-stream) | ✓ | | | | | | WebSocket |
 | [`start_team_agents`](#start_team_agents) | ✓ | | | | | | HTTP |
 | [`list_team_agent_options`](#list_team_agent_options) | ✓ | | | | | | HTTP |
+| [`list_team_installed_agents`](#list_team_installed_agents) | ✓ | | | | | | HTTP |
 | [`dismiss_team_notice`](#dismiss_team_notice) | ✓ | | | | | | HTTP |
 | [`report_progress`](#report_progress) | | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP (plus `test_repair` and `legacy_cleanup` workers) |
 | [`ask_person`](#ask_person) | | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP (plus `test_repair` and `legacy_cleanup` workers) |
@@ -5249,6 +5250,17 @@ their current sessions. An explicit Architect choice can start an inactive
 Architect. An attempt to replace a running Architect or use an invalid client
 option returns `422`. A failed launch can leave saved registration and
 choices for the next request.
+
+### `list_team_installed_agents`
+
+`GET /team/installed-agents` gives the project owner the choices needed to
+start design or a build. Highbay looks up supported executables on PATH.
+Each entry in `agents` gives its `client`, `program`, and `title`.
+`suggested_choices` gives saved choices or installed defaults by role.
+`build_roles` gives the role choices for a new build under the current
+verification settings. A caller who needs model suggestions, supported
+switches, or sign-in status can use [`list_team_agent_options`](#list_team_agent_options).
+Highbay checks the selected executable and required switches at launch.
 
 ### `list_team_agent_options`
 

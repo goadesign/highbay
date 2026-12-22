@@ -110,7 +110,7 @@ export function createBriefController(host: BriefControllerHost) {
     const team = host.getTeam();
     const guide = team?.roles.find((role) => role.role === "guide");
     const roles: ("guide" | "skeptic")[] = agentIsRunning(guide) ? ["skeptic"] : ["guide", "skeptic"];
-    const options = host.agents.state.options;
+    const options = host.agents.state.installedChoices;
     const agents = options?.agents ?? [];
     const draft = { guide: state.draft.architectChoice, skeptic: state.draft.skepticChoice };
     const overrides: AgentModels = {};
@@ -337,24 +337,25 @@ export function createBriefController(host: BriefControllerHost) {
               <Button variant="secondary" onClick={() => editDraft({ ...state.draft, skipPermissions: undefined })}>Use saved permissions</Button>
             </div>
           ) : null}
-          {agentsState.options !== null && launch.agents.length > 0 ? (
+          {launch.agents.length > 0 ? (
             <LaunchChoicesBox
               roles={launch.roles}
               runningArchitect={agentIsRunning(launch.guide)}
               choices={launch.choices}
-              agents={launch.agents}
+              agents={agentsState.options?.agents ?? null}
               onChoice={(role, choice) => editDraft(role === "guide"
                 ? { ...state.draft, architectChoice: choice } : { ...state.draft, skepticChoice: choice })}
-              onRefresh={() => void host.agents.refreshOptions()}
+              onOpen={host.agents.loadPickerOptions}
+              onRefresh={host.agents.refreshPickerOptions}
               onModels={host.agents.openModels}
               refreshing={agentsState.refreshingOptions}
               refreshError={agentsState.optionsError}
             />
           ) : launch.unavailableRole !== undefined ? (
             <AgentDiscoveryNotice
-              checking={agentsState.refreshingOptions || !agentsState.optionsChecked}
-              error={agentsState.optionsError}
-              onRefresh={() => void host.agents.refreshOptions()}
+              checking={agentsState.waitingForInstalledChoices}
+              error={agentsState.installedChoicesError}
+              onRefresh={() => void host.agents.refreshInstalledChoices()}
             />
           ) : null}
         </>}

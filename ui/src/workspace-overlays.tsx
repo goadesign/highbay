@@ -528,7 +528,7 @@ export function WorkspaceOverlays({
           working={disabled || agentsState.pendingModelAction !== null || agentsState.restartRole}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
-          onRefresh={() => void agents.refreshOptions()}
+          onRefresh={agents.refreshPickerOptions}
           onChoice={agents.setModelDraftChoice}
           onSave={agents.saveModelChoice}
           onPermissions={agents.saveModelPermissions}

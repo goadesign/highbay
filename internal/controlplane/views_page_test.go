@@ -786,17 +786,26 @@ await until(() => !dialog(), "waiting left the dialog open");
 expect(page.sent("POST", "/changes/confirm").length === 0, "waiting agreed to the design");
 early.click();
 const form = await until(dialog, "the early agreement confirmation did not reopen");
+const agree = () => page.$$("#workspace-agree-early .highbay-modal-footer button").find((button) => button.textContent === "Agree now");
 const buildAgents = await until(() => Array.from(form.querySelectorAll("button")).find((button) => button.textContent.trim() === "Build agents"),
   "the Build agents settings did not load");
+const catalog = "/team/agent-options";
+expect(page.sent("GET", catalog).length === 0, "opening Agreement requested the catalog");
+await until(() => !agree().disabled, "Agreement did not become actionable before checking the catalog");
+await control(origin, "hold", { key: "GET " + catalog });
 buildAgents.click();
 const launch = await until(() => page.$('[role=dialog][aria-label="Build agents"]'), "the Build agents settings did not open");
+await control(origin, "wait-held", { key: "GET " + catalog });
+expect(!agree().disabled, "a pending catalog disabled Agreement");
+await control(origin, "release", { key: "GET " + catalog });
 expect(!launch.querySelector(".model-permissions input"), "Build agents exposed a shared permission toggle");
-launch.querySelector('.model-control-row[aria-label="Builders"] .model-picker button').click();
+const builder = await until(() => launch.querySelector('.model-control-row[aria-label="Builders"] .model-picker button'),
+  "the Builder options did not appear after discovery");
+builder.click();
 const claude = await until(() => page.$('[role="group"][aria-label="Claude Code"] [role="option"]'),
   "the Builder could not choose Claude Code");
 claude.click();
 buildAgents.click();
-const agree = () => page.$$("#workspace-agree-early .highbay-modal-footer button").find((button) => button.textContent === "Agree now");
 await until(() => !agree().disabled, "the browser could not agree on the installed options");
 await control(origin, "reply", {
   key: "POST /build/target", status: 409,
@@ -1253,17 +1262,18 @@ second.close();
 // an installation, and a failed refresh while editing the brief's choices.
 func TestViewsPageKeepsLaunchChoicesDuringDiscovery(t *testing.T) {
 	t.Parallel()
-	team := &teamServiceFixture{options: func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+	team := &teamServiceFixture{installedOptions: func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
 		return []*genhighbay.InstalledAgentOption{}, nil
 	}}
 	ps := startPageServer(t, pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}}))
 	ps.act("install-client", func() {
 		team.mu.Lock()
 		defer team.mu.Unlock()
-		team.options = nil
+		team.installedOptions = nil
 	})
 	runPageScript(t, ps, nil, `
 const page = await openPage(origin, { link: input.link });
+const catalog = "/team/agent-options";
 const brief = await until(() => page.$("textarea[name=brief]"), "the brief did not open");
 page.type(brief, "Track parcels.");
 const submit = () => page.$("[data-brief-form] button[type=submit]");
@@ -1273,8 +1283,21 @@ expect(submit().disabled, "a missing Architect could start without an installed 
 await control(origin, "act", { key: "install-client" });
 button("Check installed agents").click();
 await until(() => !submit().disabled, "refresh did not discover the installed agents");
+expect(page.sent("GET", catalog).length === 0, "Work requested the catalog before the picker opened");
 const designAgents = await until(() => button("Design agents"), "the Design agents settings did not load");
+await control(origin, "hold", { key: "GET " + catalog });
 designAgents.click();
+await until(() => page.text(".model-discovery-progress").includes("Checking available models"), "the open picker did not show its progress");
+await control(origin, "wait-held", { key: "GET " + catalog });
+expect(!submit().disabled, "a pending catalog blocked the Work action");
+expect(brief.value === "Track parcels.", "opening the picker changed the draft");
+const reopened = await openPage(origin, { storage: page.win.localStorage });
+await until(() => reopened.$("[data-brief-form] button[type=submit]")?.disabled === false,
+  "reopening Work while discovery was pending blocked the saved draft");
+expect(reopened.$("textarea[name=brief]").value === "Track parcels." && reopened.sent("GET", catalog).length === 0,
+  "reopening changed the draft or started another catalog read");
+reopened.close();
+await control(origin, "release", { key: "GET " + catalog });
 const architect = () => page.$('[aria-label="Design agents"] [aria-label="Architect"] .model-picker');
 const picker = await until(() => architect()?.querySelector("button"), "the Architect’s client picker did not open");
 picker.click();
@@ -1286,7 +1309,7 @@ await control(origin, "reply", {
   body: { name: "team_unavailable", id: "options-503", message: "Discovery failed.", fault: false, temporary: true, timeout: false },
 });
 button("Check installed agents").click();
-await until(() => page.sent("GET", "/team/agent-options").length === 3, "the picker did not retry discovery");
+await until(() => page.sent("GET", catalog).length === 2, "the picker did not retry discovery");
 await until(() => !button("Check installed agents").disabled, "the failed refresh never completed");
 expect(architect()?.textContent.includes("Claude Code") && brief.value === "Track parcels.",
   "refresh overwrote the user's draft or client choice");

@@ -1,5 +1,5 @@
 // Launch choices stay separate from each managed terminal's observed options.
-import type { InstalledAgentOption, RoleAgentChoice, RoleAgentModel, SavedAgentChoice, TeamRoleState } from "../types";
+import type { InstalledAgentExecutable, InstalledAgentOption, RoleAgentChoice, RoleAgentModel, SavedAgentChoice, TeamRoleState } from "../types";
 import type { ConfigurableAgentRole } from "./roles";
 
 // AgentChoices holds an optional launch preference for each eligible role.
@@ -59,8 +59,8 @@ export const ROLE_DUTIES: Readonly<Record<ConfigurableAgentRole, string>> = {
 };
 
 // installedClient matches the executable that the server returned for this choice.
-export function installedClient(
-  agents: readonly InstalledAgentOption[], choice: RoleAgentModel | undefined,
+export function installedClient<Agent extends InstalledAgentExecutable>(
+  agents: readonly Agent[], choice: RoleAgentModel | undefined,
 ) {
   return agents.find((agent) => agent.client === choice?.client && agent.program === choice.program);
 }
