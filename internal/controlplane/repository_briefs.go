@@ -99,7 +99,7 @@ func (c *ControlPlane) acceptRepositoryBrief(
 	}
 	c.startAcceptedBrief(ctx, brief, pickup)
 	accepted, readinessErr := c.inspectedWorkspaceAdoption(insp, target, false)
-	return brief, func() (*genhighbay.WorkspaceAdoption, error) { return accepted, readinessErr }, nil
+	return brief, func() (*genhighbay.WorkspaceAdoption, error) { return accepted.adoption, readinessErr }, nil
 }
 
 // claimRequestedCheck starts the first check a request just saved for this

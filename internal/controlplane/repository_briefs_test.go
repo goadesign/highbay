@@ -611,14 +611,25 @@ var _ = Service("shop", func() {})
 		require.NoError(t, err)
 		require.NotNil(t, recorded.Dependencies)
 		assert.Equal(t, "passed", recorded.Dependencies.State)
-		assert.EqualValues(t, "queued", delivery(t, cp, saved.ChangeID).State)
+		// The request reached the Architect while its dependency check ran, and
+		// the stopped follow-up leaves its checks authorized.
+		assert.EqualValues(t, "sent", delivery(t, cp, saved.ChangeID).State)
+		resume := func() string {
+			t.Helper()
+			stored, found, err := cp.cards.loadBrief(saved.ChangeID)
+			require.NoError(t, err)
+			require.True(t, found)
+			return stored.Delivery.Resume
+		}
+		assert.Equal(t, "checking", resume())
 
 		_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
 		require.NoError(t, err)
 		cp.work.wait(checkWork)
 		require.NotNil(t, baseline(t, cp))
 		assert.Equal(t, "passed", baseline(t, cp).State)
-		assert.EqualValues(t, "sent", delivery(t, cp, saved.ChangeID).State, "the owner's test resumes the request")
+		assert.EqualValues(t, "sent", delivery(t, cp, saved.ChangeID).State)
+		assert.Empty(t, resume(), "the owner's test settles the request's checks, owing no follow-up")
 	})
 
 	t.Run("a repeated submission is accepted while the checkout cannot be read", func(t *testing.T) {

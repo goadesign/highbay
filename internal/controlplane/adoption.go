@@ -306,18 +306,20 @@ func (c *ControlPlane) readAdoption(ctx context.Context, baselineDetails bool) (
 
 // inspectedWorkspaceAdoption returns first-use readiness for an inspection the
 // caller already holds, with the saved checks and the running baseline as
-// they are now. readWorkspaceAdoption reads the checkout for it; a new
-// repository request's reply uses the inspection that admitted it. The caller
-// holds the workspace read lock across the inspection and this call.
+// they are now, and the check slot they were read with. readAdoption reads
+// the checkout for it; a new repository request's reply uses the inspection
+// that admitted it. The caller holds the workspace read lock across the
+// inspection and this call.
 func (c *ControlPlane) inspectedWorkspaceAdoption(
 	insp repoclass.Inspection, target adoptionTarget, baselineDetails bool,
-) (*genhighbay.WorkspaceAdoption, error) {
+) (adoptionReading, error) {
+	c.mu.RLock()
+	active := c.activeAdoptionBaseline
 	if insp.Class == "" {
+		c.mu.RUnlock()
 		return adoptionReading{slot: active}, nil
 	}
-	c.mu.RLock()
 	saved, err := c.reviewedAdoption()
-	active = c.activeAdoptionBaseline
 	c.mu.RUnlock()
 	if err != nil {
 		return adoptionReading{}, err
