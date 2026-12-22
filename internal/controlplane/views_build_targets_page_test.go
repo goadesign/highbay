@@ -427,14 +427,28 @@ await until(() => page.text(waiting).includes('Waiting behind “' + input.older
   "Build did not pick up the restored blocker through the workspace wait");
 await openConfirmation(page, input.olderTitle);
 button(page, "Set aside", dialog).click();
-const action = await until(() => page.sent("POST", route)[0], "Build did not set aside the blocking agreement");
+const action = await until(() => page.sent("POST", route).find(item => item.status !== undefined),
+  "the Set aside request did not finish");
 expect(action.body.agreement.change_id === input.older.ChangeID &&
   action.body.agreement.request_revision === input.older.RequestRevision &&
   action.body.from.kind === "waiting" && action.body.from.target_id === undefined,
   "Build did not send the exact revision from waiting");
-await until(() => page.text(waiting).includes(input.fixTitle) &&
-  !page.text(waiting).includes(input.olderTitle) && page.text(waiting).includes("Ready to add"),
-  "the waiting list did not update after setting aside the blocker");
+expect(action.status === 200, "Build did not save Set aside: " + action.status + " " + action.answer);
+const saved = JSON.parse(action.answer);
+expect(saved.waiting_agreement_details.approval_blockers.some(item =>
+  item.change_id === input.fix.ChangeID && item.request_revision === input.fix.RequestRevision) &&
+  saved.set_aside_agreements.some(item => item.change_id === input.older.ChangeID),
+  "the updated workspace did not keep the required fix and the saved placement");
+try {
+  await until(() => page.text(waiting).includes(input.fixTitle) &&
+    !page.text(waiting).includes(input.olderTitle) && page.text(waiting).includes("Ready to add"),
+    "the waiting list did not update after setting aside the blocker");
+} catch (error) {
+  const response = page.sent("GET", "/workspace/overview").at(-1);
+  const overview = response?.status === 200 ? JSON.parse(response.answer) : null;
+  throw new Error(error.message + ": " + JSON.stringify({ status: response?.status,
+    ready: overview?.ready_agreements, waiting: overview?.waiting_agreements, page: page.text("main") }));
+}
 page.close();
 
 page = await openPage(origin, {link: input.link + "-2"});
