@@ -78,6 +78,23 @@ type (
 		DesignDocPath string                   `json:"design_doc_path,omitempty"`
 	}
 
+	// mergeAttempt records a prepared result the owner authorized before Git
+	// wrote anything. A divergent outcome stays open for the owner's recovery.
+	mergeAttempt struct {
+		// TargetID and RunID identify the exact eligible verification.
+		TargetID string `json:"target_id"`
+		RunID    string `json:"run_id"`
+		// Branch and BaseCommit identify the reviewed destination.
+		Branch     string `json:"branch"`
+		BaseCommit string `json:"base_commit"`
+		// Tree is the complete expected set of files after integration.
+		Tree string `json:"tree"`
+		// DesignDocPath is present when the result includes a system design document.
+		DesignDocPath string `json:"design_doc_path,omitempty"`
+		// Unconfirmed records a known refusal that did not restore the checkout.
+		Unconfirmed bool `json:"unconfirmed,omitempty"`
+	}
+
 	// buildFile is the project's numbered build, including a snapshot of
 	// the agreed revision.
 	buildFile struct {
@@ -106,6 +123,9 @@ type (
 		Number int `json:"number"`
 		// Targets are the build's generated targets in publication order.
 		Targets []publishedBuildTarget `json:"targets,omitempty"`
+		// MergeAttempt prevents a partial Highbay write from looking like a
+		// completed manual merge when the build is reopened.
+		MergeAttempt *mergeAttempt `json:"merge_attempt,omitempty"`
 		// PendingTargets keeps accepted targets in order before branch writes.
 		PendingTargets []buildTargetTransition `json:"pending_targets,omitempty"`
 		// TargetSetup is the saved preparation state of the accepted target.
@@ -566,6 +586,15 @@ func validateProjectBuilds(state projectBuilds) error {
 	}
 	if err := state.Current.validateBuilderCopyReviews(); err != nil {
 		return err
+	}
+	if attempt := state.Current.MergeAttempt; attempt != nil {
+		validTarget := slices.ContainsFunc(state.Current.Targets, func(target publishedBuildTarget) bool {
+			return target.ID == attempt.TargetID
+		})
+		if !validTarget || attempt.RunID == "" || attempt.Branch == "" ||
+			!commitIDPattern.MatchString(attempt.BaseCommit) || !commitIDPattern.MatchString(attempt.Tree) {
+			return errors.New("the current build has an invalid merge attempt")
+		}
 	}
 	return validateBuildTargets(*state.Current)
 }

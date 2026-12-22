@@ -42,7 +42,15 @@ func prepareMergeComparison(
 	if err := checkMergeGitSettings(ctx, repo, append([]string{baseCommit}, commits...)); err != nil {
 		return mergeComparison{}, err
 	}
+	return compareMergedProject(ctx, repo, prefix, branch, baseCommit, scratch, commits, evidence, layouts)
+}
 
+// compareMergedProject takes the destination and commits already resolved by
+// the merge owner. The successful object store belongs to the caller.
+func compareMergedProject(
+	ctx context.Context, repo, prefix, branch, baseCommit, scratch string, commits []string,
+	evidence mergedDesignEvidence, layouts map[string]json.RawMessage,
+) (_ mergeComparison, retErr error) {
 	objectRepo, err := os.MkdirTemp(scratch, "merge-comparison-")
 	if err != nil {
 		return mergeComparison{}, fmt.Errorf("create private merge object store: %w", err)
@@ -159,6 +167,12 @@ func prepareMergeCommits(
 		if err != nil {
 			var exit *exec.ExitError
 			if errors.As(err, &exit) && exit.ExitCode() == 1 && !errors.Is(err, errMergeGitProcessActive) {
+				_, conflicts, _ := strings.Cut(out, "\x00")
+				if first, _, _ := strings.Cut(conflicts, "\x00"); first != "" {
+					return "", genhighbay.MakeMergeConflict(fmt.Errorf(
+						"Git cannot combine the verified commit %s with the branch. Resolve the conflict in %q.",
+						commit, first))
+				}
 				return "", genhighbay.MakeMergeConflict(fmt.Errorf("Git cannot combine the verified commit %s with the branch.", commit))
 			}
 			return "", err

@@ -270,10 +270,32 @@ func (c *ControlPlane) mergeApproved(
 			}
 		}
 	}
-	landing, err := c.mergeIntoCurrentBranch(work, repo, prefix, p.TargetBranch, p.ExpectedHeadCommit,
-		evidence, layouts)
+	previous := state.Current.MergeAttempt
+	landing, err := recoverMergeAttempt(work, repo, p, previous, run)
 	if err != nil {
 		return nil, BuildIdentity{}, err
+	}
+	if landing == nil {
+		var started *mergeAttempt
+		landing, err = c.mergeIntoCurrentBranch(work, repo, prefix, p.TargetBranch,
+			p.ExpectedHeadCommit, evidence, layouts, func(comparison mergeComparison) error {
+				attempt := &mergeAttempt{
+					TargetID: string(p.TargetID), RunID: p.RunID, Branch: p.TargetBranch,
+					BaseCommit: p.ExpectedHeadCommit, Tree: comparison.tree, DesignDocPath: comparison.designPath,
+				}
+				state.Current.MergeAttempt = attempt
+				if err := c.cards.saveProjectBuilds(state); err != nil {
+					return err
+				}
+				started = attempt
+				return nil
+			})
+		if err != nil {
+			if started != nil {
+				err = c.recordMergeRefusal(ctx, repo, state, previous, started, err)
+			}
+			return nil, BuildIdentity{}, err
+		}
 	}
 	proof := buildMerge{
 		TargetID: string(p.TargetID), RunID: p.RunID,
@@ -287,6 +309,60 @@ func (c *ControlPlane) mergeApproved(
 		return nil, BuildIdentity{}, err
 	}
 	return mergedBranchResult(proof, run), BuildIdentity{ChangeID: current.ChangeID, StartedAt: current.StartedAt}, nil
+}
+
+// recoverMergeAttempt confirms a result that reached the branch before Highbay
+// could save the receipt. It never runs Git writes or hooks.
+func recoverMergeAttempt(
+	ctx context.Context, repo string, p *genhighbay.MergeChangePayload,
+	attempt *mergeAttempt, run verifyrun.Run,
+) (*genhighbay.MergedBranch, error) {
+	if attempt == nil || attempt.Unconfirmed || attempt.Branch != p.TargetBranch ||
+		attempt.RunID != p.RunID || attempt.TargetID != string(p.TargetID) {
+		return nil, nil
+	}
+	out, err := runGitRead(ctx, repo, "rev-parse", "--verify", "refs/heads/"+attempt.Branch)
+	if err != nil {
+		return nil, err
+	}
+	head := strings.TrimSpace(string(out))
+	if head == attempt.BaseCommit || (p.ExpectedHeadCommit != head && p.ExpectedHeadCommit != attempt.BaseCommit) {
+		return nil, nil
+	}
+	tree, err := runGitRead(ctx, repo, "rev-parse", "--verify", head+"^{tree}")
+	if err != nil || strings.TrimSpace(string(tree)) != attempt.Tree {
+		return nil, err
+	}
+	for _, commit := range mergeRunCommits(run) {
+		ancestor, err := buildCommitInHistory(ctx, repo, commit, head)
+		if err != nil || !ancestor {
+			return nil, err
+		}
+	}
+	landing := &genhighbay.MergedBranch{Branch: attempt.Branch, HeadCommit: head}
+	if attempt.DesignDocPath != "" {
+		landing.DesignDocPath = &attempt.DesignDocPath
+	}
+	return landing, nil
+}
+
+// recordMergeRefusal retires a harmless attempt when the original checkout is
+// intact. An unconfirmed attempt keeps ancestry-only observers from closing
+// the build around changes whose integration Highbay did not prove.
+func (c *ControlPlane) recordMergeRefusal(
+	ctx context.Context, repo string, state projectBuilds, previous, attempt *mergeAttempt, cause error,
+) error {
+	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), layoutReadTimeout)
+	defer cancel()
+	if checkMergeTip(work, repo, attempt.Branch, attempt.BaseCommit) == nil && checkMergeWorktree(work, repo) == nil {
+		state.Current.MergeAttempt = previous
+	} else {
+		attempt.Unconfirmed = true
+	}
+	if err := c.cards.saveProjectBuilds(state); err != nil {
+		return errors.Join(cause, err)
+	}
+	return cause
 }
 
 // mergedBranchResult combines Git's landing with the original run agreements.
@@ -316,6 +392,7 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 	repo, prefix, targetBranch, expectedHead string,
 	evidence mergedDesignEvidence,
 	diagramLayouts map[string]json.RawMessage,
+	saveAttempt func(mergeComparison) error,
 ) (*genhighbay.MergedBranch, error) {
 	branch, attached, err := checkedOutBranch(ctx, repo)
 	if err != nil {
@@ -364,12 +441,25 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 	// the transaction. Both commands and rollback remain bounded.
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.merge_change")
 	defer span.End()
+	comparison, err := compareMergedProject(ctx, repo, prefix, branch, origHEAD, c.cards.dir,
+		commits, evidence, diagramLayouts)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err := os.RemoveAll(comparison.repo); err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "remove private merge comparison")
+		}
+	}()
+	if err := saveAttempt(comparison); err != nil {
+		return nil, err
+	}
 	write, cancel := context.WithTimeout(context.WithoutCancel(ctx), mergeWriteTimeout)
 	defer cancel()
 	// tip is the commit the branch must still be at when the next write
 	// starts: the original HEAD, then each merge's result.
 	tip := origHEAD
-	var expectedTree string
 	for i, commit := range commits {
 		tree, err := mergeTreeWithoutOverwrites(write, repo, branch, commit)
 		if err != nil {
@@ -395,7 +485,7 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 		if err := checkIntegratedTree(write, repo, branch, merged, tree); err != nil {
 			return nil, mergeUnconfirmed(span, branch, err)
 		}
-		tip, expectedTree = merged, tree
+		tip = merged
 	}
 	// Save the diagram layout and the review record together in one generated
 	// commit. The existing Git merge and rollback keep the project's hooks,
@@ -415,6 +505,9 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 			}
 			return nil, rollbackMerge(ctx, span, repo, hooks, branch, origHEAD, tip, err)
 		}
+		if tree != comparison.tree {
+			return nil, mergeUnconfirmed(span, branch, errors.New("the generated files differ from the prepared result"))
+		}
 		if err := checkMergeTip(write, repo, branch, tip); err != nil {
 			if tip == origHEAD {
 				return nil, err
@@ -425,7 +518,7 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 			return nil, rollbackMerge(ctx, span, repo, hooks, branch, origHEAD, tip, err)
 		}
 		commits = append(commits, docCommit)
-		tip, expectedTree = docCommit, tree
+		tip = docCommit
 	}
 	requiredCommits := commits
 	if len(requiredCommits) == 0 {
@@ -434,7 +527,7 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 	// The target branch's own tip, never HEAD, proves completion: a hook may
 	// have switched branches after the last write. Success requires that tip
 	// to hold every approved commit and the content prepared for it.
-	landed, err := mergedTarget(write, repo, branch, tip, expectedTree, requiredCommits)
+	landed, err := mergedTarget(write, repo, branch, tip, comparison.tree, requiredCommits)
 	if err != nil {
 		return nil, mergeUnconfirmed(span, branch, err)
 	}
