@@ -147,6 +147,7 @@ export function ProjectHome({
         {adoptionFirst ? adoptionPanel : null}
         {discardedNotice === undefined ? null : <p className="repair-copy repair-discard-notice">{discardedNotice}</p>}
         {request}
+        {adoptionFirst ? null : adoptionPanel}
       </> : (
         <StageLead>
           <h1>Highbay is fixing the failing tests</h1>
@@ -217,7 +218,6 @@ export function ProjectHome({
         </div>}
       </section>}
       {setAside}
-      {repair === undefined && !adoptionFirst ? adoptionPanel : null}
     </WorkspaceStage>
   );
 }

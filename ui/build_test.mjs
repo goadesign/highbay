@@ -348,6 +348,19 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(controller.state.draft.words, "Add an order search before the fix.", "a reload while blocked keeps the words");
   host.getAdoption = () => ({ repository: { ...goRepository, commit: "d".repeat(40), findings: [] }, next_action: "run_baseline" });
   assert.equal(composer().draft.words, "Add an order search before the fix.", "the returning form holds the same words");
+
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const launchNotice = () => renderToStaticMarkup(composer().launchOptions);
+  Object.assign(host.agents.state, { options: null, optionsChecked: false, refreshingOptions: false, optionsError: null });
+  assert.match(launchNotice(), /class="model-discovery-progress" role="status">Looking for installed coding agents/);
+  assert.doesNotMatch(launchNotice(), /model-install|role="alert"|Check installed agents/);
+  Object.assign(host.agents.state, { optionsChecked: true, refreshingOptions: true });
+  assert.match(launchNotice(), /model-discovery-progress/);
+  assert.doesNotMatch(launchNotice(), /model-install|role="alert"/);
+  Object.assign(host.agents.state, { refreshingOptions: false, optionsError: "Could not check installed agents." });
+  assert.match(launchNotice(), /role="alert">Could not check installed agents\.[\s\S]*Check installed agents/);
+  Object.assign(host.agents.state, { options: { ...options, agents: [] }, optionsError: null });
+  assert.match(launchNotice(), /class="model-install"[\s\S]*Highbay found no supported coding agents\.[\s\S]*Check installed agents/);
 });
 
 // importReviewFixture describes a tested service with two uses of the same
@@ -1247,7 +1260,7 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   assert.equal(baselineSummary(earlierFailure).detail, "Checked commit 1111111.");
   const retry = baselineSummary({ ...earlierFailure, next_action: "fix_tests" });
   assert.equal(retry.badgeLabel, "Tests failed");
-  assert.match(retry.detail, /Checked commit 1111111\. Rerun the tests locally/);
+  assert.equal(retry.detail, "Checked commit 1111111. Rerun the tests locally. Commit your fix to test it here.");
   assert.equal(
     baselineSummary({
       ...ambiguousGo,
@@ -1584,7 +1597,8 @@ test("Discover views derive manual actions strictly from server brief.action and
     assert.match(failedHtml, /<h1>Existing tests failed<\/h1>/);
     assert.match(failedHtml, /Checked commit <code>bbbbbbb<\/code>/);
     assert.match(failedHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests/);
-    assert.match(failedHtml, /Check for repository changes[\s\S]*Add refund webhooks\.[\s\S]*requirements\.txt/);
+    assert.match(failedHtml, /Commit your fix to test it here\.[\s\S]*Add refund webhooks\.[\s\S]*requirements\.txt/);
+    assert.doesNotMatch(failedHtml, /Check for repository changes/);
     assert.equal((failedHtml.match(/class="brief-original"/g) ?? []).length, 1);
     assert.match(failedHtml, /Your request is saved\./);
     assert.doesNotMatch(failedHtml, /The Architect read this request|Start designing|Send to Architect/);
@@ -1750,8 +1764,8 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.equal(firstCommitHtml.includes("out of the commit"), false, "nothing is committed yet");
   assert.equal(firstCommitHtml.includes("Commit the fix"), false, "the first commit is itself the step");
 
-  // Optional project assets need no decision here. Actionable findings and
-  // the purpose of a standalone check still reach the person.
+  // Optional project assets need no decision here. Findings and the primary
+  // test action remain available when the test is the next step.
   const missingAssetsHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
     adoption: {
       repository: {
@@ -1786,7 +1800,8 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.doesNotMatch(missingAssetsHtml, /Missing starting files|Missing Golden Path assets|diagram\/design\.json|verification set/);
   assert.match(missingAssetsHtml, /Existing eval directory needs review/);
   assert.match(missingAssetsHtml, />Existing Goa repository<\/h2>/);
-  assert.match(missingAssetsHtml, /Run the tests locally before submitting a request\.[\s\S]*>Test this commit</);
+  assert.match(missingAssetsHtml, /class="adoption-baseline"[\s\S]*Runs your tests locally\.[\s\S]*>Test this commit<\/button>/);
+  assert.doesNotMatch(missingAssetsHtml, /before submitting a request/);
 
   // When an inline service picker is visible, AdoptionPanel omits the duplicate
   // no_serving_entrypoint finding and keeps a single baseline badge (no header double badge).
@@ -1796,12 +1811,13 @@ test("Discover views derive manual actions strictly from server brief.action and
         class: "go",
         source: "committed_tree",
         commit: commitA,
-        dirty: false,
+        dirty: true,
         module_path: "example.com/orders",
         main_packages: ["cmd/orders"],
         findings: [
           { code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick one.", files: noFindingFiles },
           { code: "repository_note", severity: "info", title: "Existing service", detail: "Highbay found a Go module.", files: noFindingFiles },
+          { code: "uncommitted_changes", severity: "warning", title: "Uncommitted changes in working tree", detail: "Commit or stash before starting a Build.", files: noFindingFiles },
         ],
       },
       next_action: "run_baseline",
@@ -1817,11 +1833,14 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   assert.equal(compactPanelHtml.includes("No serving entry point found"), false, "inline picker must prevent duplicate service notice");
   assert.equal(compactPanelHtml.includes("Baseline needed"), false, "baseline row already shows the single status badge");
-  assert.match(compactPanelHtml, /Run the tests locally before submitting a request\.[\s\S]*>Test this commit</);
+  assert.match(compactPanelHtml, /class="adoption-head"[\s\S]*Commit <code>aaaaaaa<\/code>[\s\S]*>Test this commit<\/button><\/div><\/header>/);
   assert.doesNotMatch(compactPanelHtml, />Baseline tests<|Not checked/);
   assert.doesNotMatch(compactPanelHtml, /catch existing failures|file and network access/);
   assert.match(compactPanelHtml, /aria-label="Repository notes" data-quiet="true"/);
   assert.match(compactPanelHtml, /Highbay found a Go module\./);
+  assert.match(compactPanelHtml, /Uncommitted changes · Checks use committed files/);
+  assert.equal(compactPanelHtml.match(/Uncommitted changes/g)?.length, 1);
+  assert.doesNotMatch(compactPanelHtml, /before starting a Build/);
   assert.doesNotMatch(compactPanelHtml, /<details/);
 
   const embeddedPickerHtml = renderToStaticMarkup(React.createElement(ServiceChoiceSection, {
@@ -2207,7 +2226,9 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onOpenBaselineOutput: () => {},
     onRefresh: () => {},
   }));
-  assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests[\s\S]*Check for repository changes/);
+  assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests[\s\S]*Rerun tests/);
+  assert.match(canStartHtml, /Commit your fix to test it here\./);
+  assert.doesNotMatch(canStartHtml, /Check for repository changes/);
   const activeRepairAdoptionHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
     adoption: failedAdoption,
     disabled: false,
@@ -15482,10 +15503,10 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
         assert.ok(form.querySelector('button[type="submit"]') === submit, "a new row must keep the same submit control");
         assert.equal(form.querySelector("label").textContent, "What do you want to build?");
         assert.equal(band.querySelectorAll("li").length, designing.length);
-        assert.ok(form.compareDocumentPosition(band) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
-          "Designing appears below the composer");
-        assert.ok(band.compareDocumentPosition(readiness) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
-          "The non-blocking repository card follows the work lists");
+        assert.ok(form.compareDocumentPosition(readiness) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
+          "Repository readiness follows the composer");
+        assert.ok(readiness.compareDocumentPosition(band) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
+          "Designing follows repository readiness as its rows arrive");
       }
     } finally {
       React.act(() => root.unmount());
@@ -18433,9 +18454,8 @@ test("Check again on a blocked commit says so once its own read still finds the 
       },
       next_action: "resolve_findings",
     });
-    const show = (adoption, inFeatureBrief = false) => ReactDOM.flushSync(() => root.render(React.createElement(panelModule.exports.AdoptionPanel, {
+    const show = (adoption) => ReactDOM.flushSync(() => root.render(React.createElement(panelModule.exports.AdoptionPanel, {
       adoption, disabled: false, startingBaseline: false, baselineError: null,
-      inFeatureBrief, canStartRepair: adoption.next_action === "fix_tests",
       onRunBaseline: () => {}, onOpenOutput: () => {}, onOpenBaselineOutput: () => {}, onStartRepair: () => {},
       renderFindingFiles: () => null,
       onRefresh: () => new Promise((resolve) => { reads.push(resolve); }),
@@ -18448,7 +18468,7 @@ test("Check again on a blocked commit says so once its own read still finds the 
       }
     };
     const button = () => Array.from(dom.window.document.querySelectorAll("button"))
-      .find((item) => ["Check again", "Check for repository changes", "Checking…"].includes(item.textContent));
+      .find((item) => ["Check again", "Checking…"].includes(item.textContent));
     const status = () => dom.window.document.querySelector('[role="status"]')?.textContent;
     const shown = read();
     show(shown);
@@ -18475,28 +18495,6 @@ test("Check again on a blocked commit says so once its own read still finds the 
     assert.equal(button().textContent, "Check again");
     assert.equal(status(), "", "a check whose read was not shown says nothing");
 
-    const failedCheck = (dirty) => ({
-      repository: { ...read().repository, dirty, findings: [] },
-      baseline: {
-        state: "tests_failed", op_id: "1".repeat(32), commit: read().repository.commit,
-        module_path: "example.com/orders",
-      },
-      next_action: "fix_tests",
-    });
-    for (const [index, inFeatureBrief] of [false, true].entries()) {
-      show(failedCheck(false), inFeatureBrief);
-      assert.equal(status(), "", "the failed check waits for an explicit recheck");
-      assert.equal(button().textContent, "Check for repository changes");
-      ReactDOM.flushSync(() => button().click());
-      await settle(2 + index * 3, true);
-      assert.equal(status(), "No new commit found.");
-      ReactDOM.flushSync(() => button().click());
-      show(failedCheck(true), inFeatureBrief);
-      await settle(3 + index * 3, true);
-      assert.equal(status(), "To check a local fix, commit it first.");
-      ReactDOM.flushSync(() => button().click());
-      await settle(4 + index * 3, false);
-    }
     ReactDOM.flushSync(() => root.unmount());
   } finally {
     Object.assign(globalThis, previous);

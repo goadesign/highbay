@@ -9017,6 +9017,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .brief-field textarea:focus-visible {
     display: block;
     width: 100%;
+    field-sizing: content;
     min-height: 128px;
     max-height: 45dvh;
     padding: var(--s4);
@@ -10563,6 +10564,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .model-install {
     margin-block-start: var(--s3);
+  }
+  .model-discovery-progress {
+    margin-block: var(--s3) 0;
+    color: var(--muted);
+    font-size: 13px;
   }
   .workspace-transcript-stage {
     position: relative;
@@ -46566,6 +46572,12 @@ pendingContent
 }
 function CheckInstalledAgentsButton({ refreshing, onRefresh }) {
 return /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { variant: "secondary", disabled: refreshing, onClick: onRefresh, children: refreshing ? "Checking for agents\u2026" : "Check installed agents" });
+}
+function AgentDiscoveryNotice({ checking, error: error62, onRefresh }) {
+return checking ? /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { className: "model-discovery-progress", role: "status", children: "Looking for installed coding agents\u2026" }) : /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "model-install", children: [
+/* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { role: error62 === null ? "status" : "alert", children: error62 ?? "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again." }),
+/* @__PURE__ */ (0, import_jsx_runtime29.jsx)(CheckInstalledAgentsButton, { refreshing: !1, onRefresh })
+] });
 }
 function LaunchOptionsNotice({ agents }) {
 let unchecked = agents.filter((agent) => agent.launch_options_status === "unavailable");
@@ -118950,10 +118962,13 @@ function adoptionBlocksStart(adoption) {
 return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update";
 }
 function adoptionLeadsProjectHome(adoption, repair, hasMigration) {
-return isActiveTestRepair(repair) || hasMigration ? !0 : adoption !== void 0 && (adoptionBlocksStart(adoption) || adoption.next_action === "fix_tests" || adoption.next_action === "retry_design_dependencies" || adoption.next_action === "retry_service_imports");
+return isActiveTestRepair(repair) || hasMigration ? !0 : adoption !== void 0 && (adoptionBlocksStart(adoption) || adoption.next_action === "retry_design_dependencies" || adoption.next_action === "retry_service_imports");
 }
 function isGoRepositoryClass(cls) {
 return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
+}
+function canRunFirstBaseline(adoption) {
+return adoption !== void 0 && adoption.next_action === "run_baseline" && adoption.baseline === void 0 && adoption.repository.commit !== void 0 && isGoRepositoryClass(adoption.repository.class);
 }
 function needsAdoptionStrategy(adoption) {
 return adoption === void 0 || currentServiceImports(adoption) !== void 0 ? !1 : adoption.repository.class === "go" || adoption.repository.class === "goa_off_path";
@@ -119122,7 +119137,7 @@ return {
 badgeVariant: "destructive",
 badgeLabel: "Tests failed",
 heading: "Baseline tests",
-detail: adoption.next_action === "fix_tests" ? "Checked commit ".concat(checkedShort, ". Rerun the tests locally, or commit a fix and check again.") : "Checked commit ".concat(checkedShort, "."),
+detail: adoption.next_action === "fix_tests" ? "Checked commit ".concat(checkedShort, ". Rerun the tests locally. Commit your fix to test it here.") : "Checked commit ".concat(checkedShort, "."),
 stale: !1
 };
 case "setup_failed":
@@ -119368,7 +119383,8 @@ return /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)(WorkspaceStage, { layout: 
 repair === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)(import_jsx_runtime51.Fragment, { children: [
 adoptionFirst ? adoptionPanel : null,
 discardedNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("p", { className: "repair-copy repair-discard-notice", children: discardedNotice }),
-request
+request,
+adoptionFirst ? null : adoptionPanel
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)(StageLead, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("h1", { children: "Highbay is fixing the failing tests" }),
 request,
@@ -119443,8 +119459,7 @@ mergeChecks.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(
 title
 ] }, id)) })
 ] }),
-setAside2,
-repair === void 0 && !adoptionFirst ? adoptionPanel : null
+setAside2
 ] });
 }
 function ProjectChangeRow({ change, state, proposalRevision, verdictRunID, kept, onNavigate }) {
@@ -121358,7 +121373,7 @@ onOpenBaselineOutput,
 onRefresh,
 renderFindingFiles
 }) {
-let serviceNoticeID = (0, import_react35.useId)(), baselineNoticeID = (0, import_react35.useId)(), { check: check2, recheck } = useRepositoryRecheck(onRefresh), { repository, baseline, next_action: next } = adoption;
+let serviceNoticeID = (0, import_react35.useId)(), baselineNoticeID = (0, import_react35.useId)(), { repository, baseline, next_action: next } = adoption;
 if (repository.dependency_floor_block !== void 0) {
 let commit = repository.commit, prepare = canStartRepair && commit !== void 0 && onStartRepair !== void 0 ? () => onStartRepair(commit) : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
@@ -121386,11 +121401,16 @@ onRefresh,
 renderFindingFiles
 }
 );
-let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineDetail = canRunBaseline ? [
-summary?.detail,
-requestSaved ? "Runs your tests locally." : "Run the tests locally before submitting a request.",
-continuesRequest
-].filter(Boolean).join(" ") : summary?.detail, baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry tests" : summary?.stale ? "Check commit ".concat(commitShort) : "Test this commit", openCheckOutput = baseline?.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test results" : baselineOnlyOutput ? "View baseline test output" : baseline?.state === "setup_failed" || baseline?.state === "interrupted" ? "View check details" : "View check output", failedCheck = next === "fix_tests", rerunnable = failedCheck ? baseline : void 0, recovery = failedCheck && canStartRepair, compactRecovery = inFeatureBrief && recovery, outputPaneTitle = baseline?.state === "tests_failed" ? "Baseline tests failed" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output", sameCheckedCommit = failedCheck && check2?.read === !0 && check2.from.baseline?.op_id === baseline?.op_id && check2.from.repository.commit === currentCommit, quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message, homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
+let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", firstCommitTest = canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : summary?.detail, baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry tests" : summary?.stale ? "Check commit ".concat(commitShort) : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
+Button,
+{
+variant: primaryBaselineAction ? "primary" : "secondary",
+disabled: disabled || startingBaseline,
+"aria-describedby": baselineNoticeID,
+onClick: () => onRunBaseline(currentCommit),
+children: baselineButtonLabel
+}
+) : null, openCheckOutput = baseline?.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test results" : baselineOnlyOutput ? "View baseline test output" : baseline?.state === "setup_failed" || baseline?.state === "interrupted" ? "View check details" : "View check output", rerunnable = failedCheck ? baseline : void 0, recovery = failedCheck && canStartRepair, compactRecovery = inFeatureBrief && recovery, outputPaneTitle = baseline?.state === "tests_failed" ? "Baseline tests failed" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message, homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
 "ul",
 {
 className: "adoption-findings",
@@ -121430,13 +121450,14 @@ compactRecovery ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("header"
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("h2", { children: repositoryClassLabel(repository.class) }),
 /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("div", { className: "adoption-meta", children: [
 repository.module_path === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("code", { children: repository.module_path }),
-commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("span", { children: [
+commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("span", { id: firstCommitTest ? baselineNoticeID : void 0, children: [
 "Commit ",
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("code", { children: commitShort })
 ] }),
-repository.dirty ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("span", { children: "Uncommitted changes" }) : null
+repository.dirty && !(committedGo && failedCheck) ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("span", { children: committedGo ? "Uncommitted changes \xB7 Checks use committed files" : "Uncommitted changes" }) : null
 ] })
 ] }),
+firstCommitTest ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("div", { className: "adoption-actions", children: baselineAction }) : null,
 showBaseline && !showReview && !servicePending || requestSaved && headBadge.label === "Ready" ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(Badge, { variant: headBadge.variant, children: headBadge.label })
 ] }),
 compactRecovery ? null : repositoryFindings,
@@ -121472,7 +121493,7 @@ children: serviceCheckAction.onRetry === void 0 ? "Open saved request to retry" 
 retryDependencies ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(Button, { variant: "ghost", disabled: disabled || retryStarting, onClick: onRefresh, children: "Check again" })
 ] })
 ] }) : null,
-showBaseline ? /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("div", { className: "adoption-baseline", "data-recovery": compactRecovery || void 0, children: [
+showBaseline && (!firstCommitTest || baselineError !== null) ? /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("div", { className: "adoption-baseline", "data-recovery": compactRecovery || void 0, children: [
 compactRecovery ? /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("p", { id: baselineNoticeID, className: "adoption-baseline-copy", children: [
 baseline === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(import_jsx_runtime57.Fragment, { children: [
 "Checked commit ",
@@ -121481,7 +121502,7 @@ baseline === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(impo
 " "
 ] }),
 requestSaved ? "Your request is saved. " : null,
-"Rerun the tests locally. ",
+"Rerun the tests locally. Commit your fix to test it here. ",
 continuesRequest ?? "Tests must pass before design can continue.",
 canStartRepair && onStartRepair !== void 0 ? " Highbay can prepare a fix on a separate branch for your review." : null
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(import_jsx_runtime57.Fragment, { children: [
@@ -121507,16 +121528,7 @@ onClick: () => onStartRepair(currentCommit),
 children: startingRepair ? "Starting repair\u2026" : "Have Highbay fix tests"
 }
 ) : null,
-canRunBaseline && currentCommit !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
-Button,
-{
-variant: primaryBaselineAction ? "primary" : "secondary",
-disabled: disabled || startingBaseline,
-"aria-describedby": baselineNoticeID,
-onClick: () => onRunBaseline(currentCommit),
-children: baselineButtonLabel
-}
-) : null,
+firstCommitTest ? null : baselineAction,
 recovery ? null : openOutput,
 rerunnable === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
 Button,
@@ -121528,17 +121540,8 @@ onClick: () => onRerunBaseline(rerunnable.op_id),
 children: startingBaseline ? "Starting check\u2026" : "Rerun tests"
 }
 ),
-next === "fix_tests" || next === "resolve_findings" ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
-Button,
-{
-variant: "secondary",
-disabled: disabled || failedCheck && check2?.read === !1,
-onClick: failedCheck ? () => recheck(adoption) : onRefresh,
-children: failedCheck ? check2?.read === !1 ? "Checking\u2026" : "Check for repository changes" : "Check again"
-}
-) : null
-] }),
-failedCheck ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("p", { className: "adoption-blocker-status", role: "status", children: sameCheckedCommit ? repository.dirty ? "To check a local fix, commit it first." : "No new commit found." : null }) : null
+next === "resolve_findings" ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(Button, { variant: "secondary", disabled, onClick: onRefresh, children: "Check again" }) : null
+] })
 ] }) : next === "resolve_findings" ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(Button, { variant: "secondary", disabled, onClick: onRefresh, children: "Check again" }) }) : null,
 compactRecovery ? repositoryFindings : null
 ]
@@ -122154,10 +122157,14 @@ onModels: host.agents.openModels,
 refreshing: agentsState.refreshingOptions,
 refreshError: agentsState.optionsError
 }
-) : launch.unavailableRole !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("div", { className: "model-install", role: "status", children: [
-/* @__PURE__ */ (0, import_jsx_runtime58.jsx)("p", { children: agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents\u2026" : agentsState.optionsError ?? "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again." }),
-!agentsState.refreshingOptions && agentsState.optionsChecked ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(CheckInstalledAgentsButton, { refreshing: !1, onRefresh: () => void host.agents.refreshOptions() }) : null
-] }) : null
+) : launch.unavailableRole !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(
+AgentDiscoveryNotice,
+{
+checking: agentsState.refreshingOptions || !agentsState.optionsChecked,
+error: agentsState.optionsError,
+onRefresh: () => void host.agents.refreshOptions()
+}
+) : null
 ] }),
 message: state.draftMessage,
 onWords: (words) => editDraft({ ...state.draft, words }),
@@ -135533,10 +135540,14 @@ onModels: agents.openModels,
 refreshing: agentsState.refreshingOptions,
 refreshError: agentsState.optionsError
 }
-) : /* @__PURE__ */ (0, import_jsx_runtime105.jsxs)("div", { className: "model-install", role: "status", children: [
-/* @__PURE__ */ (0, import_jsx_runtime105.jsx)("p", { children: agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents\u2026" : agentsState.optionsError ?? "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again." }),
-!agentsState.refreshingOptions && agentsState.optionsChecked ? /* @__PURE__ */ (0, import_jsx_runtime105.jsx)(CheckInstalledAgentsButton, { refreshing: !1, onRefresh: () => void agents.refreshOptions() }) : null
-] }), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), proposalsByRevision = new Map(workspace.ready_proposals.map((item) => [changeRevisionKey(item), item])), includedProposals = pendingPredecessors.flatMap((ref) => {
+) : /* @__PURE__ */ (0, import_jsx_runtime105.jsx)(
+AgentDiscoveryNotice,
+{
+checking: agentsState.refreshingOptions || !agentsState.optionsChecked,
+error: agentsState.optionsError,
+onRefresh: () => void agents.refreshOptions()
+}
+), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), proposalsByRevision = new Map(workspace.ready_proposals.map((item) => [changeRevisionKey(item), item])), includedProposals = pendingPredecessors.flatMap((ref) => {
 let proposal = proposalsByRevision.get(changeRevisionKey(ref));
 return proposal === void 0 ? [] : [{
 id: changeRevisionKey(proposal),

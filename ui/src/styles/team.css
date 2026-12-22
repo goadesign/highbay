@@ -42,6 +42,12 @@
   margin-block-start: var(--s3);
 }
 
+.model-discovery-progress {
+  margin-block: var(--s3) 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .workspace-transcript-stage {
   position: relative;
   flex: 1;
