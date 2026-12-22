@@ -118,7 +118,7 @@
 
 .walk-story h1 {
   margin: 0;
-  font: 650 clamp(24px, 2.5vw, 30px)/1.16 var(--font);
+  font: 650 clamp(24px, 2.5cqi, 30px)/1.16 var(--font);
   letter-spacing: -0.022em;
   text-wrap: balance;
 }

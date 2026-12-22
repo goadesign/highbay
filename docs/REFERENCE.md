@@ -3568,7 +3568,8 @@ or a separate copy when the original tests need a separate run.
    slice's targets and those changed replacement packages.
 5. It records the verdict on the slice. The Builder may change project-owned
    files under the assigned implementation directory and in the command
-   package if the assignment includes `writable_command_dir`. Highbay's
+   package if the assignment includes `writable_command_dir` (at the module
+   root, only the files Go builds into that package). Highbay's
    generated files and Go module files are read-only.
    The message names paths outside the Builder's scope. A failed check
    sets the slice to `needs_changes` and adds its latest
@@ -4880,7 +4881,11 @@ For a Studio slice, `service_key` names the service whose
 implementation the Builder can edit. `implementation_dir` names it relative
 to the working copy. When this service has an existing project-owned command,
 `writable_command_dir` names the package whose project-owned files the
-Builder can edit. `highbay_generated_files` lists the read-only files
+Builder can edit. When it is `.`, the command sits at the module root beside
+repository files, so only the files Go builds into that package are editable:
+Go sources and tests for any platform, cgo and assembly sources, and `.syso`
+objects. `README.md`, `AGENTS.md`, a `Dockerfile` and other root files stay
+read-only. `highbay_generated_files` lists the read-only files
 Highbay generates in these assigned directories, sorted by path relative to
 `working_folder` and read from `base_commit`. For example, a generated
 client appears in the list. A project-owned `dependencies_gen.go` stays

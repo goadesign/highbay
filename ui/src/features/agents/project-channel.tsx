@@ -1,9 +1,9 @@
 // The channel keeps the reader’s place, offers Chorus-style @mention autocomplete
 // and Cmd/Ctrl+Enter sending, and exposes terminal access beside its agents.
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  Button, DropdownItem, DropdownMenu, EditorSuggestions, FileInput, Icon, LinkButton, RoleAvatar, Select, Textarea,
-  renderMessageMarkdown, usePresence, type SelectOption,
+  Button, DockTabActive, DropdownItem, DropdownMenu, EditorSuggestions, FileInput, Icon, LinkButton,
+  RoleAvatar, Select, Textarea, renderMessageMarkdown, usePresence, type SelectOption,
 } from "../../ui";
 import { attachmentError } from "../../domain/attachments";
 import {
@@ -28,7 +28,6 @@ interface MentionCandidate {
 }
 
 interface ProjectChannelProps {
-  active: boolean;
   conversation: TeamConversation | null;
   team: TeamSnapshot | null;
   serviceTitles?: ReadonlyMap<string, string>;
@@ -75,7 +74,7 @@ function hasLayoutMetrics(pane: HTMLElement): boolean {
 // ProjectChannel keeps channel context attached to messages, supports @mention
 // autocomplete and Cmd/Ctrl+Enter sending, and opens terminals from their agents.
 export function ProjectChannel({
-  active, conversation, team, serviceTitles, singleServiceKey, words, files, recipient, focusSeq,
+  conversation, team, serviceTitles, singleServiceKey, words, files, recipient, focusSeq,
   focusMessageID, focusMessageSeq = 0,
   waitingMessageKeys, personQuestionMessageKeys, personQuestionByRefKey,
   dismissingQuestionIDs, onDismissQuestion,
@@ -84,6 +83,7 @@ export function ProjectChannel({
   message, readError, replyTo, onReply, onReplyMessage, onRecipient, onRefresh, onTerminal, startRole,
   onWords, onFiles, onSend,
 }: ProjectChannelProps) {
+  const active = useContext(DockTabActive);
   const mentionListID = useId();
   const roles = team?.roles ?? [];
   // Service posts stay out of the channel except person questions, whose
@@ -467,6 +467,7 @@ export function ProjectChannel({
       <div className="workspace-transcript-stage">
         <div className="workspace-transcript" ref={scroller} tabIndex={0} aria-label="Channel messages"
           onScroll={(event) => {
+            if (!active) return;
             const pane = event.currentTarget;
             const offscreen = isPaneScrolledUp(pane);
             const atLatest = !offscreen;

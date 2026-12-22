@@ -1263,7 +1263,7 @@ async function runMilestonesScenario(dt, input, facts) {
   // ends. The action stays with the saved review and opens that terminal.
   const skepticRow = `(${panel})?.querySelector('[data-activity-role="skeptic-1"]')`;
   const terminalAction = `Array.from((${skepticRow})?.querySelectorAll('button') ?? [])
-    .find(button => button.textContent.trim() === "Open terminal · Terminal active")`;
+    .find(button => button.textContent.trim() === "Open terminal · Active")`;
   await setViewport(tab, 390, 844, true);
   await evaluate(tab, `(${terminalAction})?.focus(), true`);
   if (!await evaluate(tab, `(() => {
@@ -2608,6 +2608,91 @@ async function runFirstBriefScenario(dt, input, facts) {
     if ((await until(tab, `!document.querySelector('.workspace-terminal') && document.activeElement === window.__terminalOpener`)).timed_out) {
       throw new Error("All agents did not return to the original terminal action");
     }
+    // At 1440 px the panel sits beside the stage, but an expanded terminal
+    // covers the stage and came up from below: closing it leaves the same
+    // way, down at its full width, and without motion when motion is reduced.
+    const darkScheme = await evaluate(tab, 'matchMedia("(prefers-color-scheme: dark)").matches');
+    // Expand the terminal beside the stage (1440) and below it (1280), check
+    // what the keyboard reaches, then close it; reduced motion has no exit.
+    const exits = [];
+    for (const { width, height, reduce } of [
+      { width: 1440, height: 900, reduce: false },
+      { width: 1280, height: 820, reduce: false },
+      { width: 1440, height: 900, reduce: true },
+    ]) {
+      await setViewport(tab, width, height);
+      await tab.dt.send("Emulation.setEmulatedMedia", { features: [
+        { name: "prefers-color-scheme", value: darkScheme ? "dark" : "light" },
+        { name: "prefers-reduced-motion", value: reduce ? "reduce" : "no-preference" },
+      ] }, tab.sessionId);
+      if (await evaluate(tab, `document.querySelector('#highbay-agents[data-state=open]') === null`)) {
+        await evaluate(tab, 'document.getElementById("highbay-agents-toggle").click(), true');
+        if ((await until(tab, `document.querySelector('#highbay-agents[data-state=open]') !== null`)).timed_out) {
+          throw new Error("Agents did not reopen after the expanded terminal closed");
+        }
+      }
+      await openActivityTerminal();
+      if ((await until(tab, `document.querySelector('.workspace-terminal') !== null && !!(${terminalSize})`)).timed_out) {
+        throw new Error("Activity did not reopen the terminal to expand");
+      }
+      await evaluate(tab, `(${terminalSize}).click(), true`);
+      if ((await until(tab, `document.querySelector('#highbay-agents[data-expanded=true][data-state=open]') !== null`)).timed_out) {
+        throw new Error("Expand terminal did not cover the stage again");
+      }
+      const settled = await until(tab, `document.getElementById("highbay-agents").getAnimations()
+        .every(animation => animation.effect?.getComputedTiming().endTime === Infinity)`);
+      if (settled.timed_out) throw new Error("The expanded terminal's motion did not finish");
+      if (!reduce) await checkExpandedTerminalKeyboard(tab, escape);
+      // The exit transition starts where the open panel is; halfway through
+      // it keeps its left edge and full width and sits lower; then it finishes
+      // and is removed. With reduced motion there is no transition at all.
+      const exit = await evaluate(tab, `(async () => {
+        const pane = document.getElementById("highbay-agents");
+        const box = (element) => {
+          const rect = element.getBoundingClientRect();
+          return { left: Math.round(rect.left), top: Math.round(rect.top), width: Math.round(rect.width), bottom: Math.round(rect.bottom) };
+        };
+        const open = { ...box(pane), bar: Math.round(document.querySelector("#highbay-workspace-view > .workspace-bar").getBoundingClientRect().bottom) };
+        document.getElementById("highbay-dock-close").click();
+        await new Promise(requestAnimationFrame);
+        const motions = pane.getAnimations().map(animation => animation.transitionProperty ?? animation.animationName);
+        const motion = pane.getAnimations().find(animation => animation.transitionProperty === "transform");
+        let start = null;
+        let halfway = null;
+        if (motion !== undefined) {
+          motion.pause();
+          motion.currentTime = 0;
+          start = box(pane);
+          motion.currentTime = motion.effect.getComputedTiming().duration / 2;
+          halfway = { ...box(pane), expanded: pane.dataset.expanded ?? null };
+          motion.play();
+          // Removal cancels the transition, which rejects its finished promise.
+          await motion.finished.catch(() => undefined);
+        }
+        for (const deadline = performance.now() + 1500; pane.isConnected && performance.now() < deadline;) {
+          await new Promise(requestAnimationFrame);
+        }
+        return { width: innerWidth, open, motions, start, halfway, removed: !pane.isConnected };
+      })()`);
+      // Open, it fills the window from the top bar down, so its last rows show.
+      const covers = exit.open.top === exit.open.bar && exit.open.bottom === height;
+      const down = covers && exit.start !== null && exit.halfway !== null &&
+        Math.abs(exit.open.width - exit.width) <= 1 && [exit.start, exit.halfway].every(frame =>
+          frame.left === exit.open.left && frame.width === exit.open.width) &&
+        Math.abs(exit.start.top - exit.open.top) <= 1 && exit.halfway.top > exit.open.top;
+      exits.push({ reduce, ok: exit.removed && (reduce ? covers && exit.motions.length === 0 : down), exit });
+    }
+    if (exits.some(({ ok }) => !ok)) {
+      throw new Error(`The expanded terminal did not fill the window below the top bar and close down from there, or moved with reduced motion: ${JSON.stringify(exits)}`);
+    }
+    await setViewport(tab, 1440, 900);
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [
+      { name: "prefers-color-scheme", value: darkScheme ? "dark" : "light" },
+    ] }, tab.sessionId);
+    await evaluate(tab, 'document.getElementById("highbay-agents-toggle").click(), true');
+    if ((await until(tab, `document.querySelector('#highbay-agents[data-state=open][data-tab=activity]') !== null`)).timed_out) {
+      throw new Error("Agents did not reopen on Activity after the exit checks");
+    }
     const stageForReading = 'document.querySelector("#highbay-workspace-view > main")';
     const scrollPosition = `(() => ({
       stage: (${stageForReading}).scrollTop,
@@ -3165,7 +3250,13 @@ async function checkManagedLaunchRefusal(tab, input) {
   await evaluate(tab, `(${restartInModels}).click(), true`);
   if ((await until(tab, `(${startArchitect})?.closest('.model-pending-line')?.querySelector('[role="alert"]')
       ?.textContent.startsWith("Couldn't restart Architect.") && !(${restartInModels})`)).timed_out) {
-    throw new Error("The restart refusal did not follow the stopped Architect to Start in Models");
+    const models = await evaluate(tab, `(() => {
+      const panel = ${modelsPanel};
+      return { open: panel !== null, restart: !!(${restartInModels}), start: !!(${startArchitect}),
+        pending: Array.from(panel?.querySelectorAll(".model-pending-line") ?? [], line => line.textContent.trim().slice(0, 160)),
+        alerts: Array.from(panel?.querySelectorAll('[role="alert"]') ?? [], alert => alert.textContent.trim().slice(0, 160)) };
+    })()`);
+    throw new Error(`The restart refusal did not follow the stopped Architect to Start in Models: ${JSON.stringify(models)}`);
   }
   if (!await evaluate(tab, `${modelsPanel}?.querySelector('[aria-label="Architect"] .model-status')?.textContent === "Stopped"`)) {
     throw new Error("Models did not report the same confirmed stop as Activity");
@@ -3282,6 +3373,75 @@ async function activateLogControl(tab, control) {
   })()`);
   for (const type of ["mousePressed", "mouseReleased"]) {
     await tab.dt.send("Input.dispatchMouseEvent", { ...target, type, button: "left", clickCount: 1 }, tab.sessionId);
+  }
+}
+
+// checkExpandedTerminalKeyboard proves an expanded terminal shows its last
+// rows, that Ctrl+Shift+Escape leaves the terminal for All agents, and that
+// Tab and Shift+Tab reach only what is in view: the panel and the top bar.
+// The terminal itself takes Tab as input, so the forward walk ends there.
+async function checkExpandedTerminalKeyboard(tab, escape) {
+  const screen = await evaluate(tab, `(() => {
+    const rect = document.querySelector("#highbay-agents .workspace-terminal .xterm-screen")?.getBoundingClientRect();
+    return { bottom: rect === undefined ? null : Math.round(rect.bottom), height: innerHeight };
+  })()`);
+  if (screen.bottom === null || screen.bottom > screen.height) {
+    throw new Error(`The expanded terminal's last rows were outside the window: ${JSON.stringify(screen)}`);
+  }
+  const terminalInput = `document.querySelector('#highbay-agents .workspace-terminal .xterm-helper-textarea')`;
+  await evaluate(tab, `(${terminalInput}).focus(), true`);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...escape }, tab.sessionId);
+  if ((await until(tab, "document.activeElement?.id === 'highbay-terminal-back'")).timed_out) {
+    throw new Error("Ctrl+Shift+Escape did not leave the expanded terminal for All agents");
+  }
+  const place = `(() => {
+    const element = document.activeElement;
+    if (element === null || element === document.body) return "outside the page";
+    if (element.matches(".xterm-helper-textarea")) return "terminal";
+    const shown = element.closest("#highbay-agents, #highbay-workspace-view > .workspace-bar, #highbay-skip-link") !== null &&
+      getComputedStyle(element).visibility === "visible";
+    return shown ? "in view" : "behind: " + (element.id || element.getAttribute("aria-label") || element.textContent.trim().slice(0, 40));
+  })()`;
+  const behind = [];
+  for (const modifiers of [0, 8]) {
+    await evaluate(tab, `document.getElementById("highbay-terminal-back").focus(), true`);
+    for (let step = 0; step < 30; step++) {
+      const tabKey = { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers };
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...tabKey }, tab.sessionId);
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...tabKey }, tab.sessionId);
+      const reached = await evaluate(tab, place);
+      if (reached.startsWith("behind")) behind.push(reached);
+      if (reached === "terminal") break;
+    }
+  }
+  if (behind.length > 0) {
+    throw new Error(`Keyboard focus moved behind the expanded terminal: ${JSON.stringify(behind)}`);
+  }
+  // A surface that floats above the terminal stays shown: Ctrl+J from All
+  // agents opens the quick message in view with its editor focused, and the
+  // same shortcut closes it.
+  await evaluate(tab, `document.getElementById("highbay-terminal-back").focus(), true`);
+  const quickMessage = async () => {
+    const key = { key: "j", code: "KeyJ", windowsVirtualKeyCode: 74, modifiers: 2 };
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...key }, tab.sessionId);
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...key }, tab.sessionId);
+  };
+  await quickMessage();
+  const shown = `(() => {
+    const popover = document.querySelector(".quick-message-popover");
+    const input = popover?.querySelector("textarea");
+    if (input === null || input === undefined || document.activeElement !== input) return false;
+    const bounds = input.getBoundingClientRect();
+    return getComputedStyle(popover).visibility === "visible" &&
+      input.contains(document.elementFromPoint((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2));
+  })()`;
+  if ((await until(tab, shown)).timed_out) {
+    throw new Error("The quick message opened hidden behind the expanded terminal");
+  }
+  await quickMessage();
+  if ((await until(tab, `document.querySelector(".quick-message-popover") === null`)).timed_out) {
+    throw new Error("Ctrl+J did not close the quick message it opened over the expanded terminal");
   }
 }
 
