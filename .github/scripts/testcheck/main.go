@@ -1,5 +1,5 @@
 // Command testcheck forwards go test -json output and rejects an invocation
-// that selected no named tests, examples, or fuzz tests across its packages or
+// that selected no named tests, omitted a name supplied as an argument, or
 // emitted any test, package, or build failure event.
 package main
 
@@ -11,7 +11,10 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"os"
+	"slices"
+	"strings"
 )
 
 // testEvent contains only the fields that establish actual test selection and
@@ -23,22 +26,24 @@ type testEvent struct {
 }
 
 // main forwards all JSON output bytes and exits non-zero when go test reports a
-// build, package, or test failure, malformed JSON, or empty selection. Checking
-// failure events here ensures test failures stay fatal even if a caller omits
-// shell pipefail.
+// build, package, or test failure, malformed JSON, or incomplete selection.
+// Checking failure events keeps them fatal even when the caller omits pipefail.
 func main() {
-	if err := check(os.Stdin, os.Stdout); err != nil {
+	if err := check(os.Stdin, os.Stdout, os.Args[1:]...); err != nil {
 		log.New(os.Stderr, "testcheck: ", 0).Fatal(err)
 	}
 }
 
 // check preserves original output bytes while inspecting one JSON event at a
-// time. It accepts testless packages when another package selects a named test,
-// and fails after forwarding the full stream if any build, package, or test
-// emitted a failure event. On malformed input it forwards the unread remainder
-// before returning failure.
-func check(input io.Reader, output io.Writer) error {
+// time. Each required name must have its own selection event. A selected test
+// may skip. On malformed input, check forwards the unread remainder before
+// returning failure.
+func check(input io.Reader, output io.Writer, required ...string) error {
 	reader := bufio.NewReader(input)
+	missing := make(map[string]struct{}, len(required))
+	for _, name := range required {
+		missing[name] = struct{}{}
+	}
 	selected := false
 	failed := false
 	buildFailed := false
@@ -73,6 +78,7 @@ func check(input io.Reader, output io.Writer) error {
 					switch event.Action {
 					case "run", "pass", "skip", "fail":
 						selected = true
+						delete(missing, event.Test)
 					}
 				}
 			}
@@ -89,6 +95,10 @@ func check(input io.Reader, output io.Writer) error {
 	}
 	if failed {
 		return errors.New("go test reported a test or package failure")
+	}
+	if len(missing) > 0 {
+		names := slices.Sorted(maps.Keys(missing))
+		return fmt.Errorf("go test did not select required tests: %s", strings.Join(names, ", "))
 	}
 	if !selected {
 		return errors.New("go test selected no named tests, examples, or fuzz tests")
