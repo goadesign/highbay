@@ -2498,12 +2498,20 @@ async function runFirstBriefScenario(dt, input, facts) {
     // covers the stage and came up from below: closing it leaves the same
     // way, down at its full width, and without motion when motion is reduced.
     const darkScheme = await evaluate(tab, 'matchMedia("(prefers-color-scheme: dark)").matches');
-    for (const reduce of [false, true]) {
+    // An expanded terminal leaves the way it came, down at its full width,
+    // beside the stage (1440) and below it (1280); reduced motion skips it.
+    const exits = [];
+    for (const { width, height, reduce } of [
+      { width: 1440, height: 900, reduce: false },
+      { width: 1280, height: 820, reduce: false },
+      { width: 1440, height: 900, reduce: true },
+    ]) {
+      await setViewport(tab, width, height);
       await tab.dt.send("Emulation.setEmulatedMedia", { features: [
         { name: "prefers-color-scheme", value: darkScheme ? "dark" : "light" },
         { name: "prefers-reduced-motion", value: reduce ? "reduce" : "no-preference" },
       ] }, tab.sessionId);
-      if (reduce) {
+      if (await evaluate(tab, `document.querySelector('#highbay-agents[data-state=open]') === null`)) {
         await evaluate(tab, 'document.getElementById("highbay-agents-toggle").click(), true');
         if ((await until(tab, `document.querySelector('#highbay-agents[data-state=open]') !== null`)).timed_out) {
           throw new Error("Agents did not reopen after the expanded terminal closed");
@@ -2520,26 +2528,49 @@ async function runFirstBriefScenario(dt, input, facts) {
       const settled = await until(tab, `document.getElementById("highbay-agents").getAnimations()
         .every(animation => animation.effect?.getComputedTiming().endTime === Infinity)`);
       if (settled.timed_out) throw new Error("The expanded terminal's motion did not finish");
+      // The exit transition starts where the open panel is; halfway through
+      // it keeps its left edge and full width and sits lower; then it finishes
+      // and is removed. With reduced motion there is no transition at all.
       const exit = await evaluate(tab, `(async () => {
         const pane = document.getElementById("highbay-agents");
+        const box = (element) => {
+          const rect = element.getBoundingClientRect();
+          return { left: Math.round(rect.left), top: Math.round(rect.top), width: Math.round(rect.width), bottom: Math.round(rect.bottom) };
+        };
+        const open = { ...box(pane), bar: Math.round(document.querySelector("#highbay-workspace-view > .workspace-bar").getBoundingClientRect().bottom) };
         document.getElementById("highbay-dock-close").click();
         await new Promise(requestAnimationFrame);
-        await new Promise(requestAnimationFrame);
-        const box = (rect) => ({ left: Math.round(rect.left), top: Math.round(rect.top), width: Math.round(rect.width) });
-        const first = box(pane.getBoundingClientRect());
-        const moving = pane.getAnimations().length > 0;
-        await new Promise(resolve => setTimeout(resolve, 80));
-        return { width: innerWidth, first, moving, later: pane.isConnected ? box(pane.getBoundingClientRect()) : null };
+        const motions = pane.getAnimations().map(animation => animation.transitionProperty ?? animation.animationName);
+        const motion = pane.getAnimations().find(animation => animation.transitionProperty === "transform");
+        let start = null;
+        let halfway = null;
+        if (motion !== undefined) {
+          motion.pause();
+          motion.currentTime = 0;
+          start = box(pane);
+          motion.currentTime = motion.effect.getComputedTiming().duration / 2;
+          halfway = { ...box(pane), expanded: pane.dataset.expanded ?? null };
+          motion.play();
+          // Removal cancels the transition, which rejects its finished promise.
+          await motion.finished.catch(() => undefined);
+        }
+        for (const deadline = performance.now() + 1500; pane.isConnected && performance.now() < deadline;) {
+          await new Promise(requestAnimationFrame);
+        }
+        return { width: innerWidth, open, motions, start, halfway, removed: !pane.isConnected };
       })()`);
-      const fullWidth = Math.abs(exit.first.width - exit.width) <= 1 && Math.abs(exit.first.left) <= 1;
-      const down = exit.later !== null && exit.later.left === exit.first.left && exit.later.top > exit.first.top;
-      if (reduce ? exit.moving : !fullWidth || !exit.moving || !down) {
-        throw new Error(`Closing the expanded terminal ${reduce ? "with reduced motion moved" : "did not leave down at its full width"}: ${JSON.stringify(exit)}`);
-      }
-      if ((await until(tab, `document.querySelector('#highbay-agents') === null`)).timed_out) {
-        throw new Error("The expanded terminal did not finish closing");
-      }
+      // Open, it fills the window from the top bar down, so its last rows show.
+      const covers = exit.open.top === exit.open.bar && exit.open.bottom === height;
+      const down = covers && exit.start !== null && exit.halfway !== null &&
+        Math.abs(exit.open.width - exit.width) <= 1 && [exit.start, exit.halfway].every(frame =>
+          frame.left === exit.open.left && frame.width === exit.open.width) &&
+        Math.abs(exit.start.top - exit.open.top) <= 1 && exit.halfway.top > exit.open.top;
+      exits.push({ reduce, ok: exit.removed && (reduce ? covers && exit.motions.length === 0 : down), exit });
     }
+    if (exits.some(({ ok }) => !ok)) {
+      throw new Error(`The expanded terminal did not fill the window below the top bar and close down from there, or moved with reduced motion: ${JSON.stringify(exits)}`);
+    }
+    await setViewport(tab, 1440, 900);
     await tab.dt.send("Emulation.setEmulatedMedia", { features: [
       { name: "prefers-color-scheme", value: darkScheme ? "dark" : "light" },
     ] }, tab.sessionId);
@@ -2993,7 +3024,13 @@ async function checkManagedLaunchRefusal(tab, input) {
   await evaluate(tab, `(${restartInModels}).click(), true`);
   if ((await until(tab, `(${startArchitect})?.closest('.model-pending-line')?.querySelector('[role="alert"]')
       ?.textContent.startsWith("Couldn't restart Architect.") && !(${restartInModels})`)).timed_out) {
-    throw new Error("The restart refusal did not follow the stopped Architect to Start in Models");
+    const models = await evaluate(tab, `(() => {
+      const panel = ${modelsPanel};
+      return { open: panel !== null, restart: !!(${restartInModels}), start: !!(${startArchitect}),
+        pending: Array.from(panel?.querySelectorAll(".model-pending-line") ?? [], line => line.textContent.trim().slice(0, 160)),
+        alerts: Array.from(panel?.querySelectorAll('[role="alert"]') ?? [], alert => alert.textContent.trim().slice(0, 160)) };
+    })()`);
+    throw new Error(`The restart refusal did not follow the stopped Architect to Start in Models: ${JSON.stringify(models)}`);
   }
   if (!await evaluate(tab, `${modelsPanel}?.querySelector('[aria-label="Architect"] .model-status')?.textContent === "Stopped"`)) {
     throw new Error("Models did not report the same confirmed stop as Activity");

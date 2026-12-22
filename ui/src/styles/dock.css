@@ -44,13 +44,27 @@
   min-block-size: min(var(--dock-resize-minimum), var(--dock-maximum));
 }
 
+/* An expanded terminal covers the stage and the header above it: it fills
+   the window below the top bar however much the stage keeps, so its live
+   bottom rows stay in view, and it closes down from where it is. */
 .ui-dock[data-expanded="true"] {
-  block-size: calc(100dvh - var(--topbar-h));
+  position: fixed;
+  inset: var(--topbar-h) 0 0;
+  z-index: 24;
+  block-size: auto;
   min-block-size: 0;
   max-block-size: none;
 }
 
 .ui-dock[data-expanded="true"] .ui-dock-grip { visibility: hidden; }
+
+/* What the expanded terminal covers waits behind it unchanged, with its
+   layout and reading position, but out of the focus order and the
+   accessibility tree: the project header, the stage and any detail open
+   beside it. The top bar, dialogs and live announcements stay. */
+#highbay-workspace-view:has(> .ui-dock[data-expanded="true"][data-state="open"]) > :not(.workspace-bar, .ui-dock, dialog, .highbay-visually-hidden) {
+  visibility: hidden;
+}
 
 .ui-dock[data-state="closing"] {
   position: fixed;
