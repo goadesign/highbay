@@ -7,10 +7,9 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-// TestViewsPageRestoresChannelDraft verifies that switching from a channel
-// reply to a direct reply drops the old parent, and that reopening the page
-// restores both the text and who will receive it. A reply chosen during a
-// send is still selected when the sent content clears.
+// TestViewsPageRestoresChannelDraft verifies that moving a draft to another
+// reply requires confirmation and that reopening restores its text and
+// routing. A reply chosen during a send opens empty once delivery is confirmed.
 func TestViewsPageRestoresChannelDraft(t *testing.T) {
 	t.Parallel()
 	messages := []*genhighbay.TeamMessage{
@@ -56,11 +55,10 @@ const reopen = async (page) => {
   page.close();
   return reopened;
 };
-const replyToSkeptic = async (page) => {
+const chooseSkepticReply = async (page) => {
   const directReply = await until(() => page.$('#channel-message-direct-2 button[aria-label="Reply to Skeptic"]'),
     "the Skeptic's direct message did not offer Reply");
   directReply.click();
-  await until(() => composer(page) && page.text(recipient).trim() === "To: Skeptic", "the direct reply did not select the Skeptic");
 };
 
 let page = await openPage(origin, { link: input.link });
@@ -75,7 +73,15 @@ expect(draft.value === "Retry the receipt after an hour.", "reopening lost the c
 await until(() => page.text(".channel-reply-draft").includes("Replying to Architect"),
   "reopening lost the channel reply's parent");
 
-await replyToSkeptic(page);
+await chooseSkepticReply(page);
+const move = await until(() => page.$$('.channel-draft-feedback button').find(
+  button => button.textContent.trim() === "Move draft to this reply"), "the reply did not ask before moving the draft");
+expect(page.text(".channel-reply-draft").includes("Replying to Architect") && draft.value === "Retry the receipt after an hour.",
+  "selecting another reply changed the original draft before confirmation");
+await until(() => page.win.document.activeElement === move, "the draft move choice did not get keyboard focus");
+move.click();
+await until(() => page.text(recipient).trim() === "To: Skeptic", "moving the draft did not select the Skeptic");
+await until(() => page.win.document.activeElement === composer(page), "moving the draft did not return focus to the composer");
 expect(!page.$(".channel-reply-draft"), "the direct reply retained the unrelated channel parent");
 
 const picker = page.$(recipient);
@@ -119,8 +125,11 @@ const request = page.sent("POST", "/team/messages")[0];
 expect(request.body.to === "test_writer" && request.body.reply_to === undefined
   && request.body.text === "Retry the receipt after an hour.", "the restored draft sent with the wrong recipient or parent");
 expect(request.body.attachments[0]?.name === attachment, "the sent draft lost its attachment");
-await replyToSkeptic(page);
-expect(composer(page).readOnly, "reopening the composer ended the pending send");
+await chooseSkepticReply(page);
+await until(() => page.text(".channel-draft-feedback").includes("start an empty reply to Skeptic"),
+  "the composer did not show the next reply");
+expect(composer(page).readOnly && page.text(recipient).trim() === "To: Tester",
+  "selecting the next reply changed the draft while the send was pending");
 await control(origin, "release", send);
 await until(() => composer(page)?.readOnly === false, "sending did not finish");
 expect(composer(page).value === "", "changing the reply during a send kept the sent text");

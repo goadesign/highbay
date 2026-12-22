@@ -16,6 +16,7 @@ import {
 } from "../../domain/roles";
 import type { TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot } from "../../types";
 import type { ChannelReadingPosition } from "../../workspace-agents-controller";
+import type { ChannelDraftNotice, ChannelReplyChoice } from "./channel-draft";
 import { ChannelReplyDraft, DeliveryStatusLine, type DeliveryStartAction } from "./quick-message";
 
 interface MentionCandidate {
@@ -52,8 +53,12 @@ interface ProjectChannelProps {
   message: string | null;
   readError: string | null;
   replyTo: number | undefined;
-  onReply: (seq: number | undefined) => void;
-  onReplyMessage?: (message: TeamMessage) => void;
+  draftNotice: ChannelDraftNotice | null;
+  replyChoice: ChannelReplyChoice | null;
+  onCancelReply: () => void;
+  onReplyMessage: (message: TeamMessage, name: string) => void;
+  onMoveDraft: () => void;
+  onDismissReplyChoice: () => void;
   onRecipient: (recipient: ChannelRecipientTarget) => void;
   onRefresh: () => void;
   onTerminal: (role: TeamRoleState, opener?: HTMLElement) => void;
@@ -62,6 +67,13 @@ interface ProjectChannelProps {
   onFiles: (files: File[]) => void;
   onSend: () => void;
 }
+
+// Shortcut feedback leaves the current draft and its delivery controls visible.
+const draftNotices: Record<ChannelDraftNotice, string> = {
+  existing_draft: "Your draft is already open. Finish it here, or change its recipient or reply.",
+  other_tab: "A draft is saved in another tab. You can finish it there.",
+  sending: "Your message is still sending. Wait for it to finish before starting a new draft here.",
+};
 
 function isPaneScrolledUp(pane: HTMLElement): boolean {
   return pane.scrollHeight - pane.clientHeight - pane.scrollTop >= 24;
@@ -80,7 +92,8 @@ export function ProjectChannel({
   dismissingQuestionIDs, onDismissQuestion,
   deliveryTracker, offline = false,
   readingPosition, onRememberReading, busy, disabled,
-  message, readError, replyTo, onReply, onReplyMessage, onRecipient, onRefresh, onTerminal, startRole,
+  message, readError, replyTo, draftNotice, replyChoice, onCancelReply, onReplyMessage, onMoveDraft,
+  onDismissReplyChoice, onRecipient, onRefresh, onTerminal, startRole,
   onWords, onFiles, onSend,
 }: ProjectChannelProps) {
   const active = useContext(DockTabActive);
@@ -105,6 +118,7 @@ export function ProjectChannel({
   const [highlightedID, setHighlightedID] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
+  const moveDraftButton = useRef<HTMLButtonElement>(null);
   const mentionList = useRef<HTMLUListElement>(null);
   const focusedSeq = useRef(0);
   const focusedMsgSeq = useRef(0);
@@ -133,6 +147,10 @@ export function ProjectChannel({
       focusedSeq.current = focusSeq;
     }
   }, [focusSeq, active]);
+
+  useEffect(() => {
+    if (active && replyChoice?.kind === "move") moveDraftButton.current?.focus({ preventScroll: true });
+  }, [active, replyChoice]);
 
   useLayoutEffect(() => {
     if (!active || conversation === null || focusMessageSeq <= focusedMsgSeq.current) return;
@@ -491,8 +509,7 @@ export function ProjectChannel({
               const content = channelMessageContent(entry.text);
               const prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey);
               const canChannelReply = entry.target === conversation?.channel;
-              const canDirectReply = !canChannelReply && onReplyMessage !== undefined &&
-                replyRecipientForMessage(entry, roles) !== undefined;
+              const directRecipient = !canChannelReply ? replyRecipientForMessage(entry, roles) : undefined;
               const entryRef = teamMessageToRef(entry);
               const entryRefKey = teamMessageRefKey(entryRef);
               const entryQuestionID = personQuestionByRefKey?.get(entryRefKey)?.questionID;
@@ -550,7 +567,7 @@ export function ProjectChannel({
                       {entry.sent_at_ms > 0 ? <time dateTime={new Date(entry.sent_at_ms).toISOString()}>
                         {formatRelativeTime(entry.sent_at_ms)}
                       </time> : null}
-                      {canChannelReply || canDirectReply || needsYouDismiss ? (
+                      {canChannelReply || directRecipient !== undefined || needsYouDismiss ? (
                         <span className="channel-reply-action">
                           {needsYouDismiss ? (
                             <Button
@@ -562,12 +579,12 @@ export function ProjectChannel({
                               {dismissingEntry ? "Dismissing…" : "Dismiss"}
                             </Button>
                           ) : null}
-                          {canChannelReply || canDirectReply ? (
-                            <Button variant="ghost" onClick={() => {
-                              if (canChannelReply) onReply(entry.seq);
-                              else onReplyMessage?.(entry);
-                              composer.current?.focus();
-                            }} aria-label={`Reply to ${sender}`}>Reply</Button>
+                          {canChannelReply || directRecipient !== undefined ? (
+                            <Button variant="ghost" onClick={() => onReplyMessage(entry,
+                              directRecipient?.to === "builder"
+                                ? formatSenderName("builder", directRecipient.serviceKey, serviceTitles, singleServiceKey)
+                                : personQuestionByRefKey?.get(entryRefKey)?.askerName ?? sender,
+                            )} aria-label={`Reply to ${sender}`}>Reply</Button>
                           ) : null}
                         </span>
                       ) : null}
@@ -617,12 +634,37 @@ export function ProjectChannel({
         />
       )}
       <form className="workspace-channel-compose" onSubmit={(event) => { event.preventDefault(); submitMessage(); }}>
+        {draftNotice ? <p className="channel-draft-feedback" role="status">{draftNotices[draftNotice]}</p> : null}
         {replyName === undefined ? null : (
           <ChannelReplyDraft name={replyName} disabled={busy} onCancel={() => {
-            onReply(undefined);
+            onCancelReply();
             composer.current?.focus({ preventScroll: true });
           }} />
         )}
+        {replyChoice ? (
+          <div className="channel-draft-feedback">
+            <p role="status">{replyChoice.kind === "next" ? "After this message is sent, start an empty reply to "
+              : "Move this draft to a reply to "}{replyChoice.reply.name}
+              {replyChoice.reply.replyTo === undefined ? " by direct message" : " in Project channel"}
+              {replyChoice.kind === "next" ? "." : "?"}
+              {replyChoice.kind === "move" && replyTo !== undefined
+                ? replyChoice.reply.replyTo === undefined ? " This removes the original reply link."
+                  : " This replaces the message your draft replies to."
+                : ""}
+            </p>
+            <div className="workspace-actions">
+              {replyChoice.kind === "move" ? (
+                <Button ref={moveDraftButton} type="button" variant="secondary" onClick={onMoveDraft}>Move draft to this reply</Button>
+              ) : null}
+              <Button type="button" variant="ghost" onClick={() => {
+                onDismissReplyChoice();
+                if (replyChoice.kind === "move") composer.current?.focus({ preventScroll: true });
+              }}>
+                {replyChoice.kind === "move" ? "Keep current draft" : "Cancel next reply"}
+              </Button>
+            </div>
+          </div>
+        ) : null}
         <EditorSuggestions open={mentionsOpen} editor={composer} onDismiss={() => setDismissedMentionAt(mentionAt)}
           list={(
             <ul

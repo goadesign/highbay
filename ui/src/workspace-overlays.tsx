@@ -565,7 +565,7 @@ export function WorkspaceOverlays({
         working={working}
         words={agentsState.channelDraft.words}
         recipient={agentsState.channelDraft.recipient}
-        reply={quickReply === undefined ? undefined : { name: quickReply, cancel: () => agents.setChannelReply(undefined) }}
+        reply={quickReply === undefined ? undefined : { name: quickReply, cancel: agents.cancelChannelReply }}
         busy={agentsState.sendingMessage}
         disabled={disabled}
         error={agentsState.channelError}
@@ -625,8 +625,12 @@ export function WorkspaceOverlays({
             readError={agentsState.channelReadError}
             onRefresh={agents.forceChannelRefresh}
             replyTo={agentsState.channelDraft.replyTo}
-            onReply={agents.setChannelReply}
-            onReplyMessage={(entry) => agents.replyToMessage(entry, team.roles)}
+            draftNotice={agentsState.channelDraftNotice}
+            replyChoice={agentsState.channelReplyChoice}
+            onCancelReply={agents.cancelChannelReply}
+            onReplyMessage={(entry, name) => agents.replyToMessage(entry, team.roles, name)}
+            onMoveDraft={agents.moveChannelDraftToReply}
+            onDismissReplyChoice={agents.dismissChannelReplyChoice}
             recipient={agentsState.channelDraft.recipient}
             onRecipient={agents.setChannelRecipient}
             onFiles={agents.setChannelFiles}

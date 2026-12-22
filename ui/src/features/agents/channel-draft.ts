@@ -1,0 +1,167 @@
+// The Project channel draft keeps its words, attachments, recipient, and reply
+// together when a shortcut opens the composer or a request is still sending.
+import { draftKey, saveStoredValue, storedValue } from "../../browser-storage";
+import { decodeRecipient, encodeRecipient, type ChannelRecipientTarget } from "../../domain/conversation";
+
+// ChannelDraft holds the fields restored from this workspace's browser storage.
+interface ChannelDraft {
+  words: string;
+  recipient: ChannelRecipientTarget;
+  replyTo: number | undefined;
+}
+
+// ChannelReply identifies the destination of a person's Reply action.
+export interface ChannelReply {
+  name: string;
+  recipient: ChannelRecipientTarget;
+  replyTo: number | undefined;
+}
+
+// ChannelReplyChoice describes either a move awaiting consent or an empty reply
+// that can open when the submitted message is confirmed.
+export interface ChannelReplyChoice {
+  kind: "move" | "next";
+  reply: ChannelReply;
+}
+
+// ChannelDraftNotice tells the composer why a shortcut left the draft intact.
+export type ChannelDraftNotice = "existing_draft" | "other_tab" | "sending";
+
+const emptyDraft: ChannelDraft = { words: "", recipient: { to: "team" }, replyTo: undefined };
+
+// createChannelDraft owns draft persistence and changes to the selected reply.
+export function createChannelDraft(scope: string) {
+  const wordsKey = draftKey(scope, "channel-draft");
+  const recipientKey = draftKey(scope, "channel-recipient");
+  const replyKey = draftKey(scope, "channel-reply");
+  const state = {
+    channelDraft: restore(),
+    channelFiles: [] as File[],
+    sendingMessage: false,
+    channelReplyChoice: null as ChannelReplyChoice | null,
+    channelDraftNotice: null as ChannelDraftNotice | null,
+  };
+
+  // prepareMessage returns whether the shortcut has a conflict to show in
+  // Project channel. A generic Quick message can reopen the same text.
+  function prepareMessage(recipient: ChannelRecipientTarget | undefined, words: string | undefined) {
+    if (state.channelReplyChoice?.kind === "move") state.channelReplyChoice = null;
+    state.channelDraftNotice = null;
+    if (recipient === undefined) return true;
+    const current = state.channelDraft;
+    const changesRoute = !sameRoute(current, { recipient, replyTo: undefined });
+    const addsWords = words !== undefined && words !== current.words;
+    if (!changesRoute && !addsWords) return true;
+    if (state.sendingMessage) state.channelDraftNotice = "sending";
+    else if (occupied()) state.channelDraftNotice = "existing_draft";
+    else if (anotherTabHasDraft()) state.channelDraftNotice = "other_tab";
+    else {
+      write({ words: words ?? "", recipient, replyTo: undefined });
+      return true;
+    }
+    return false;
+  }
+
+  // selectReply either opens an empty composer, offers to move an existing
+  // draft, or remembers a destination while a submitted draft is immutable.
+  function selectReply(reply: ChannelReply) {
+    state.channelReplyChoice = null;
+    state.channelDraftNotice = null;
+    if (state.sendingMessage) state.channelReplyChoice = { kind: "next", reply };
+    else if (sameRoute(state.channelDraft, reply)) return true;
+    else if (occupied()) state.channelReplyChoice = { kind: "move", reply };
+    else if (anotherTabHasDraft()) state.channelDraftNotice = "other_tab";
+    else {
+      write({ ...emptyDraft, recipient: reply.recipient, replyTo: reply.replyTo });
+      return true;
+    }
+    return false;
+  }
+
+  function moveToReply() {
+    const choice = state.channelReplyChoice;
+    if (choice?.kind !== "move") return false;
+    const { recipient, replyTo } = choice.reply;
+    edit({ ...state.channelDraft, recipient, replyTo });
+    return true;
+  }
+
+  // Editing the current draft supersedes a proposed move.
+  function edit(draft: ChannelDraft) {
+    if (state.sendingMessage) return;
+    clearChoice();
+    write(draft);
+  }
+
+  function setFiles(files: File[]) {
+    if (state.sendingMessage) return;
+    clearChoice();
+    state.channelFiles = files;
+  }
+
+  function clearChoice() {
+    state.channelReplyChoice = null;
+    state.channelDraftNotice = null;
+  }
+
+  function startSend() {
+    clearChoice();
+    state.sendingMessage = true;
+  }
+
+  // finishSend leaves a failed send open for correction. A confirmed send
+  // clears only what was submitted and opens any selected next reply empty.
+  function finishSend(posted: boolean) {
+    const choice = state.channelReplyChoice;
+    state.sendingMessage = false;
+    clearChoice();
+    if (!posted) return false;
+    state.channelFiles = [];
+    if (choice?.kind === "next") {
+      const { recipient, replyTo } = choice.reply;
+      write({ ...emptyDraft, recipient, replyTo });
+      return true;
+    }
+    write(emptyDraft);
+    return false;
+  }
+
+  function occupied() {
+    return state.channelDraft.words !== "" || state.channelDraft.replyTo !== undefined || state.channelFiles.length > 0;
+  }
+
+  function anotherTabHasDraft() {
+    const saved = restore();
+    return !sameDraft(saved, emptyDraft) && !sameDraft(saved, state.channelDraft);
+  }
+
+  function restore(): ChannelDraft {
+    const seq = Number(storedValue(replyKey));
+    return {
+      words: storedValue(wordsKey) ?? "",
+      recipient: decodeRecipient(storedValue(recipientKey)) ?? emptyDraft.recipient,
+      replyTo: Number.isSafeInteger(seq) && seq > 0 ? seq : undefined,
+    };
+  }
+
+  // An edit remains available in this view when another tab owns the saved draft.
+  function write(draft: ChannelDraft) {
+    const canSave = !anotherTabHasDraft();
+    state.channelDraft = draft;
+    if (!canSave) return;
+    saveStoredValue(wordsKey, draft.words === "" ? null : draft.words);
+    saveStoredValue(replyKey, draft.replyTo === undefined ? null : String(draft.replyTo));
+    const recipient = encodeRecipient(draft.recipient);
+    saveStoredValue(recipientKey, recipient === "team" ? null : recipient);
+  }
+
+  return { state, prepareMessage, selectReply, moveToReply, edit, setFiles, occupied, clearChoice, startSend, finishSend };
+}
+
+function sameDraft(left: ChannelDraft, right: ChannelDraft) {
+  return left.words === right.words && sameRoute(left, right);
+}
+
+function sameRoute(left: Pick<ChannelDraft, "recipient" | "replyTo">, right: Pick<ChannelDraft, "recipient" | "replyTo">) {
+  return left.replyTo === right.replyTo && encodeRecipient(left.recipient) === encodeRecipient(right.recipient);
+}

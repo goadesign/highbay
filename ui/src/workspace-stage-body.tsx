@@ -759,7 +759,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         ...buildRecovery,
         onRetry: retry === undefined ? undefined : () => onUpdateBuild({ operation: "add_to_build", payload: retry }),
         busy: buildBusy,
-        onAskArchitect: buildRecovery.message === undefined ? undefined : agents.askArchitect,
+        onAskArchitect: buildRecovery.message === undefined ? undefined : () => agents.askArchitect(),
       },
       blocker: currentDesign && updateBlocker !== undefined
         ? { message: blockingRequest !== undefined
@@ -994,6 +994,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       earlierDesign={selected?.earlierDesign} decisionKey={address.kind === "change" ? address.proposal?.decision : undefined}
       onRetry={subjectError === null || disabled ? undefined : onRefresh}
       openCurrent={address.kind === "change" && address.proposal !== undefined ? currentDesignAction : undefined}
-      onAsk={subjectError === null ? undefined : () => agents.askArchitect({ changeID: currentChangeID, error: subjectError })} />
+      onAsk={subjectError === null ? undefined : () => agents.askArchitect(`Please check why Highbay could not read this request. ${subjectError}`)} />
   );
 }
