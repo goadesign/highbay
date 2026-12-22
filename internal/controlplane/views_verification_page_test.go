@@ -569,6 +569,12 @@ func TestViewsPageMergesTheExplicitEarlierResult(t *testing.T) {
 const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
 const find = (text, root = "") => page.$$(root + " button").find(button => button.textContent === text && !button.disabled);
 const previous = await until(() => find("Merge last verified result", "main"), "the eligible earlier verification was unavailable");
+find("Review changes", "main").click();
+await until(() => page.text(".dp-sub").includes("Last verified result"), "the comparison did not identify the earlier verified result");
+expect(page.sent("POST", "/verifications/" + input.earlier + "/merge-review").length > 0 &&
+  page.sent("POST", "/verifications/" + input.run + "/merge-review").length === 0,
+  "opening Review changes prepared the failed run instead of the earlier result");
+page.$('button[aria-label="Close Review changes"]').click();
 previous.click();
 const panel = "#verification-merge-earlier[open]";
 const confirm = await until(() => find("Merge verified result", panel), "the earlier result was not named for confirmation");

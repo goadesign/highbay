@@ -136283,6 +136283,7 @@ type_changed: "Type changed"
 };
 function MergeReviewPane({
 runID,
+earlier,
 review,
 request,
 loading,
@@ -136326,7 +136327,7 @@ onClose,
 returnFocusTo: opener,
 bodyRef: body,
 sub: review === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime107.jsxs)(import_jsx_runtime107.Fragment, { children: [
-"Changes into ",
+earlier ? "Last verified result into " : "Changes into ",
 /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("code", { children: review.destination.branch }),
 " at ",
 /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("code", { children: review.destination.head_commit.slice(0, 8) })
@@ -137460,7 +137461,7 @@ setReviewPane({ runID: offer.runID, opener: event.currentTarget }), preparation.
 }, children: "Review changes" })
 ] }),
 review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime111.jsxs)("p", { className: "verification-destination", children: [
-"Merges this result into ",
+onMerge === void 0 ? "Merges the earlier verified result into " : "Merges this result into ",
 /* @__PURE__ */ (0, import_jsx_runtime111.jsx)("code", { children: review.destination.branch }),
 " at ",
 /* @__PURE__ */ (0, import_jsx_runtime111.jsx)("code", { children: review.destination.head_commit.slice(0, 8) }),
@@ -137507,6 +137508,7 @@ offer === void 0 || reviewOpener === void 0 ? null : /* @__PURE__ */ (0, import_
 MergeReviewPane,
 {
 runID: offer.runID,
+earlier: onMerge === void 0,
 review,
 request,
 loading: preparation.loading,

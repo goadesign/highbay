@@ -534,7 +534,8 @@ export function VerdictView({
             </div>
             {review === undefined ? null : (
               <p className="verification-destination">
-                Merges this result into <code>{review.destination.branch}</code> at <code>{review.destination.head_commit.slice(0, 8)}</code>.
+                {onMerge === undefined ? "Merges the earlier verified result into " : "Merges this result into "}
+                <code>{review.destination.branch}</code> at <code>{review.destination.head_commit.slice(0, 8)}</code>.
                 <small>Merging deploys nothing.</small>
               </p>
             )}
@@ -584,7 +585,7 @@ export function VerdictView({
         </div>
       </StageRail>
       {offer === undefined || reviewOpener === undefined ? null : (
-        <MergeReviewPane runID={offer.runID} review={review} request={request}
+        <MergeReviewPane runID={offer.runID} earlier={onMerge === undefined} review={review} request={request}
           loading={preparation.loading} message={preparation.message} opener={reviewOpener}
           onClose={() => setReviewPane(undefined)} onRefresh={preparation.refresh} onStale={preparation.invalidate} />
       )}

@@ -53,6 +53,7 @@ export function useMergeReview(request: WorkspaceRequest, offer: MergeReviewOffe
 
 interface MergeReviewPaneProps {
   runID: string;
+  earlier: boolean;
   review?: MergeReview;
   request: WorkspaceRequest;
   loading: boolean;
@@ -70,7 +71,7 @@ const fileChanges: Record<MergeReviewFile["change"], string> = {
 // MergeReviewPane retains the selected path and restores focus and scroll
 // when the owner returns to the list. Only visible selections fetch content.
 export function MergeReviewPane({
-  runID, review, request, loading, message, onClose, onRefresh, onStale, opener,
+  runID, earlier, review, request, loading, message, onClose, onRefresh, onStale, opener,
 }: MergeReviewPaneProps) {
   const reviewID = review?.id;
   const firstPage = review?.paths;
@@ -149,7 +150,10 @@ export function MergeReviewPane({
   return (
     <DetailPane place="side" title="Review changes" returnTo={selected === undefined ? "Validate" : "files"}
       onClose={onClose} returnFocusTo={opener} bodyRef={body}
-      sub={review === undefined ? undefined : <>Changes into <code>{review.destination.branch}</code> at <code>{review.destination.head_commit.slice(0, 8)}</code></>}
+      sub={review === undefined ? undefined : <>
+        {earlier ? "Last verified result into " : "Changes into "}
+        <code>{review.destination.branch}</code> at <code>{review.destination.head_commit.slice(0, 8)}</code>
+      </>}
       back={selected === undefined ? undefined : { ref: back, onClick: () => {
         setFailure(undefined);
         setBusy(false);
