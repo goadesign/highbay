@@ -353,12 +353,24 @@
   text-decoration: underline;
 }
 
-/* 7 s auto-tucking Arrival Toast fixed beneath the top-bar Needs you pill */
+/* 7 s auto-tucking Arrival Toast. Above phone widths it rises at the bottom
+   left of the work area. The band under the top bar holds every surface's
+   heading and controls (the stage's actions, a detail's Close, the Agents
+   tabs) and the right holds the Agents panel, details, the quick message
+   and the closed Agents row, so at the bottom left the notice lies over
+   stage content only, and it keeps that place whatever opens or closes at
+   the right. Its bottom edge is the one side and overlay details end at
+   (detail-pane.css), above the Agents panel below the stage and the closed
+   Agents row; below 900 px a diagram's card shelf (diagram.css) is the one
+   fixed row it can overlap. When a tall panel leaves less room than the
+   notice needs, the translate stops it just under the top bar, so all of
+   it stays on screen. */
 .arrival-toast {
   position: fixed;
-  inset-block-start: calc(var(--topbar-h) + 10px);
-  /* Beside the Agents panel when it docks at the right (dock.css). */
-  inset-inline-end: calc(var(--s4) + var(--workspace-dock-w));
+  inset-block-end: calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--s6));
+  inset-inline-start: var(--s6);
+  translate: 0 max(0px, calc(var(--topbar-h) + var(--s2) + var(--workspace-activity-h) +
+    var(--workspace-dock-h) + var(--s6) + 100% - 100dvh));
   z-index: 35;
   inline-size: min(380px, calc(100vw - 24px));
   display: grid;
@@ -370,7 +382,7 @@
   color: var(--text);
   box-shadow: var(--shadow-lg);
   overflow: clip;
-  transform-origin: top right;
+  transform-origin: bottom left;
   opacity: 1;
   transform: translateY(0) scale(1);
   transition:
@@ -381,8 +393,19 @@
 @starting-style {
   .arrival-toast {
     opacity: 0;
-    transform: translateY(calc(var(--motion-y-sm) * -1)) scale(var(--motion-scale-in));
+    transform: translateY(var(--motion-y-sm)) scale(var(--motion-scale-in));
   }
+}
+
+/* An expanded terminal covers the work area and publishes the window's
+   height as the dock's (dock.tsx). There the notice sits at the left,
+   halfway between the top bar and the window's bottom, over earlier
+   output: clear of the terminal's tabs and controls above it and of the
+   prompt the person types in at its bottom. */
+#highbay-workspace-view:has(> .ui-dock[data-expanded="true"][data-state="open"]) .arrival-toast {
+  inset-block: calc(50% + var(--topbar-h) / 2) auto;
+  translate: 0 -50%;
+  transform-origin: left center;
 }
 
 .arrival-toast::before {
@@ -464,9 +487,9 @@
   }
 
   .arrival-toast {
-    inset-block-start: auto;
     inset-block-end: calc(12px + env(safe-area-inset-bottom, 0px));
     inset-inline: 12px;
+    translate: none;
     inline-size: auto;
     gap: 6px;
     padding: 10px 12px 10px 16px;
@@ -476,13 +499,6 @@
   .arrival-toast-body {
     -webkit-line-clamp: 2;
     line-clamp: 2;
-  }
-
-  @starting-style {
-    .arrival-toast {
-      opacity: 0;
-      transform: translateY(var(--motion-y-sm)) scale(var(--motion-scale-in));
-    }
   }
 }
 
