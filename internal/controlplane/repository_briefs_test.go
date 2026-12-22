@@ -2,13 +2,16 @@ package controlplane
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -100,11 +103,326 @@ func TestRepositoryBriefSavesWithoutCheckRunner(t *testing.T) {
 			OpID: newOperationID(), Commit: commit, ModulePath: target.Module, State: "passed",
 		},
 	}))
-	assert.True(t, cp.notifyQueuedBriefs(t.Context(), commit))
+	cp.notifyQueuedBriefs(t.Context(), commit)
 	ready, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
 	require.NoError(t, err)
 	require.NotNil(t, ready.Delivery)
 	assert.EqualValues(t, "sent", ready.Delivery.State)
+}
+
+// TestRepositoryBriefAdmitsItsBaselineFromOneInspection checks who may start a
+// saved request's baseline and how often each start reads the checkout. The
+// step that finds the request admits the baseline from its own inspection, a
+// restart reads HEAD before inspecting, nothing starts without a request, a
+// checkout that moves after that inspection is refused, a repeated submission
+// answers without reading the checkout, and a restart reads only HEAD when
+// every saved request waits on another commit.
+func TestRepositoryBriefAdmitsItsBaselineFromOneInspection(t *testing.T) {
+	const passing = `{"Action":"pass","Package":"example.com/service"}` + "\n"
+	newRepo := func(t *testing.T) (string, genhighbay.RepositoryCommit) {
+		repo := realTempDir(t)
+		writeWorkspaceFiles(t, repo, map[string]string{
+			"go.mod":  "module example.com/service\n\ngo 1.27\n",
+			"main.go": "package main\nfunc main() {}\n",
+		})
+		adoptionTestGit(t, repo, "init", "--initial-branch=main")
+		adoptionTestGit(t, repo, "add", "go.mod", "main.go")
+		adoptionTestGit(t, repo, "commit", "-m", "Existing Go service")
+		return repo, genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	}
+	request := func(commit genhighbay.RepositoryCommit) *genhighbay.StartRepositoryBriefPayload {
+		return &genhighbay.StartRepositoryBriefPayload{
+			SubmissionKey: "5d0a7c1e-3f4b-4a8e-9c2d-6b1e0f7a8c93", Commit: commit,
+			Brief: "Add a readiness endpoint.", Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
+			Service:     genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
+			Attachments: []*genhighbay.TeamMessageAttachment{},
+		}
+	}
+	// counted inspects the checkout like the server and counts each reading.
+	// after runs once that reading is taken, before the server uses it.
+	counted := func(
+		inspections *atomic.Int32, after func(int32),
+	) func(context.Context, string) (WorkspaceObservation, error) {
+		return func(ctx context.Context, dir string) (WorkspaceObservation, error) {
+			view, err := ObserveLocalWorkspace(ctx, dir)
+			if n := inspections.Add(1); after != nil {
+				after(n)
+			}
+			return view, err
+		}
+	}
+	team := testTeamBinding()
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	delivery := func(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.BriefDelivery {
+		t.Helper()
+		got, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: changeID})
+		require.NoError(t, err)
+		require.NotNil(t, got.Delivery)
+		return got.Delivery
+	}
+	baseline := func(t *testing.T, cp *ControlPlane) *genhighbay.BaselineCheck {
+		t.Helper()
+		saved, err := cp.cards.loadAdoption()
+		require.NoError(t, err)
+		return saved.Baseline
+	}
+	// holdGoTests keeps every go test running until release. Register release
+	// with t.Cleanup after the control plane, so it runs before Close waits.
+	holdGoTests := func(t *testing.T) (release func()) {
+		held := make(chan struct{})
+		newFakeCheckGo(t).setOnRun(func(command *checkGoCommand) (string, string, int) {
+			if command.Args[0] != "test" {
+				return "", "", 0
+			}
+			<-held
+			return passing, "", 0
+		})
+		return sync.OnceFunc(func() { close(held) })
+	}
+	// goaRepo commits a Goa design whose dependency check passes on the fake Go.
+	goaRepo := func(t *testing.T) (string, genhighbay.RepositoryCommit) {
+		repo := realTempDir(t)
+		writeWorkspaceFiles(t, repo, testmodule.Module(t, "example.com/shop", "", map[string]string{
+			"design/design.go": `package design
+import . "goa.design/goa/v3/dsl"
+var _ = API("shop", func() {})
+var _ = Service("shop", func() {})
+`,
+			"gen/highbay_imports.json": shopInventoryFixture,
+			"services/shop/shop.go":    "package shop\n",
+		}))
+		require.NoError(t, initCommittedFixtureGit(repo))
+		return repo, genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	}
+	goaRequest := func(commit genhighbay.RepositoryCommit) *genhighbay.StartRepositoryBriefPayload {
+		return &genhighbay.StartRepositoryBriefPayload{
+			SubmissionKey: "0f3e6c52-7a1d-4c8b-b5e2-9d4a1f6c3e87", Commit: commit,
+			Brief: "Add an order lookup.", Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
+			Attachments: []*genhighbay.TeamMessageAttachment{},
+		}
+	}
+	// within bounds a wait for a step the server runs in the background.
+	within := func(t *testing.T, done <-chan struct{}, step string) {
+		t.Helper()
+		select {
+		case <-done:
+		case <-time.After(time.Minute):
+			require.FailNow(t, "timed out waiting for "+step)
+		}
+	}
+
+	t.Run("a new request answers with its baseline already running", func(t *testing.T) {
+		release := holdGoTests(t)
+		repo, commit := newRepo(t)
+		var inspections atomic.Int32
+		cp := newControlPlane(t, Options{
+			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: counted(&inspections, nil),
+			CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		})
+		t.Cleanup(release)
+		before := inspections.Load()
+		saved, err := cp.StartRepositoryBrief(user, request(commit))
+		require.NoError(t, err)
+		assert.EqualValues(t, 1, inspections.Load()-before, "the submit admits its baseline from its own reading")
+		assert.EqualValues(t, "none", saved.Action, "the response offers no step while its baseline runs")
+		adoption, err := cp.readWorkspaceAdoption(user)
+		require.NoError(t, err)
+		assert.EqualValues(t, "wait_for_baseline", adoption.NextAction)
+		release()
+		cp.work.wait(checkWork)
+		require.NotNil(t, baseline(t, cp))
+		assert.Equal(t, "passed", baseline(t, cp).State)
+		assert.EqualValues(t, "sent", delivery(t, cp, saved.ChangeID).State)
+		assert.EqualValues(t, 3, inspections.Load()-before,
+			"the submit, the read above and the step after the pass each read the checkout once")
+	})
+
+	t.Run("a request saved before a restart starts its baseline after one inspection", func(t *testing.T) {
+		repo, commit := newRepo(t)
+		cards := t.TempDir()
+		first := newControlPlane(t, Options{
+			CardsDir: cards, WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		})
+		saved, err := first.StartRepositoryBrief(user, request(commit))
+		require.NoError(t, err)
+		first.work.wait(checkWork)
+		require.Nil(t, baseline(t, first), "a server without a check runner only saves the request")
+		require.NoError(t, first.Close())
+
+		startFakeGoTests(t, passing, 0)
+		var inspections atomic.Int32
+		cp := newControlPlane(t, Options{
+			CardsDir: cards, WorkspaceDir: repo, Team: team, ObserveWorkspace: counted(&inspections, nil),
+			CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		})
+		cp.work.wait(checkWork)
+		require.NotNil(t, baseline(t, cp))
+		assert.Equal(t, "passed", baseline(t, cp).State)
+		assert.EqualValues(t, "sent", delivery(t, cp, saved.ChangeID).State)
+		assert.EqualValues(t, 2, inspections.Load(),
+			"after a restart only the step that starts the baseline and the step after it passes read the checkout")
+	})
+
+	t.Run("nothing starts a baseline without a request for the commit", func(t *testing.T) {
+		startFakeGoTests(t, passing, 0)
+		repo, commit := newRepo(t)
+		cp := newControlPlane(t, Options{
+			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+			CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		})
+		cp.advanceRepositoryBriefs(user, commit, "")
+		cp.work.wait(checkWork)
+		assert.Nil(t, baseline(t, cp), "a check finishing after its request moved cannot start a baseline")
+	})
+
+	t.Run("a checkout that moves after the step's inspection is refused", func(t *testing.T) {
+		repo, commit := newRepo(t)
+		cards := t.TempDir()
+		first := newControlPlane(t, Options{
+			CardsDir: cards, WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		})
+		saved, err := first.StartRepositoryBrief(user, request(commit))
+		require.NoError(t, err)
+		first.work.wait(checkWork)
+		require.NoError(t, first.Close())
+
+		startFakeGoTests(t, passing, 0)
+		var inspections atomic.Int32
+		var moveErr error
+		// The person commits right after the restart's step reads the checkout.
+		moveAfterStep := func(n int32) {
+			if n != 1 {
+				return
+			}
+			move := exec.Command("git", "-C", repo, "-c", "user.name=Highbay Test", "-c", "user.email=test@example.com",
+				"commit", "--quiet", "--allow-empty", "-m", "Move on")
+			moveErr = move.Run()
+		}
+		cp := newControlPlane(t, Options{
+			CardsDir: cards, WorkspaceDir: repo, Team: team,
+			ObserveWorkspace: counted(&inspections, moveAfterStep),
+			CheckHelper:      testCheckHelper(t), CheckTimeout: time.Minute,
+		})
+		cp.work.wait(checkWork)
+		require.NoError(t, moveErr)
+		assert.Nil(t, baseline(t, cp), "a baseline never starts on a commit the checkout has left")
+		assert.EqualValues(t, "queued", delivery(t, cp, saved.ChangeID).State)
+	})
+
+	t.Run("a passed dependency check stays the shown step until its baseline starts", func(t *testing.T) {
+		release := holdGoTests(t)
+		repo, commit := goaRepo(t)
+		var inspections atomic.Int32
+		following, resume := make(chan struct{}), make(chan struct{})
+		// The follow-up step after the dependency pass is the second reading.
+		holdFollowUp := func(n int32) {
+			if n == 2 {
+				close(following)
+				<-resume
+			}
+		}
+		cp := newControlPlane(t, Options{
+			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: counted(&inspections, holdFollowUp),
+			CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		})
+		resumeFollowUp := sync.OnceFunc(func() { close(resume) })
+		t.Cleanup(release)
+		t.Cleanup(resumeFollowUp)
+		saved, err := cp.StartRepositoryBrief(user, goaRequest(commit))
+		require.NoError(t, err)
+		within(t, following, "the step after the dependency check")
+		adoption, err := cp.readWorkspaceAdoption(user)
+		require.NoError(t, err)
+		assert.EqualValues(t, "checking_design_dependencies", adoption.NextAction,
+			"Discover offers no baseline while the passed check's follow-up reads the checkout")
+		recorded, err := cp.cards.loadAdoption()
+		require.NoError(t, err)
+		require.NotNil(t, recorded.Dependencies)
+		assert.Equal(t, "passed", recorded.Dependencies.State, "the passed result is saved before the follow-up reads")
+		resumeFollowUp()
+		release()
+		cp.work.wait(checkWork)
+		require.NotNil(t, baseline(t, cp))
+		assert.Equal(t, "passed", baseline(t, cp).State)
+		assert.EqualValues(t, "sent", delivery(t, cp, saved.ChangeID).State)
+	})
+
+	t.Run("a follow-up that cannot read the checkout keeps the dependency result and offers the baseline", func(t *testing.T) {
+		startFakeGoTests(t, passing, 0)
+		repo, commit := goaRepo(t)
+		var inspections atomic.Int32
+		cp := newControlPlane(t, Options{
+			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team,
+			ObserveWorkspace: func(ctx context.Context, dir string) (WorkspaceObservation, error) {
+				if inspections.Add(1) == 2 {
+					return WorkspaceObservation{}, errors.New("the checkout could not be read")
+				}
+				return ObserveLocalWorkspace(ctx, dir)
+			},
+			CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		})
+		saved, err := cp.StartRepositoryBrief(user, goaRequest(commit))
+		require.NoError(t, err)
+		cp.work.wait(checkWork)
+		adoption, err := cp.readWorkspaceAdoption(user)
+		require.NoError(t, err)
+		require.NotNil(t, adoption.Repository.Commit)
+		assert.EqualValues(t, "run_baseline", adoption.NextAction, "Test this commit is the stopped step")
+		assert.Nil(t, baseline(t, cp))
+		recorded, err := cp.cards.loadAdoption()
+		require.NoError(t, err)
+		require.NotNil(t, recorded.Dependencies)
+		assert.Equal(t, "passed", recorded.Dependencies.State)
+		assert.EqualValues(t, "queued", delivery(t, cp, saved.ChangeID).State)
+
+		_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
+		require.NoError(t, err)
+		cp.work.wait(checkWork)
+		require.NotNil(t, baseline(t, cp))
+		assert.Equal(t, "passed", baseline(t, cp).State)
+		assert.EqualValues(t, "sent", delivery(t, cp, saved.ChangeID).State, "the owner's test resumes the request")
+	})
+
+	t.Run("a repeated submission answers without reading the checkout", func(t *testing.T) {
+		repo, commit := newRepo(t)
+		var inspections atomic.Int32
+		cp := newControlPlane(t, Options{
+			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: counted(&inspections, nil),
+		})
+		first, err := cp.StartRepositoryBrief(user, request(commit))
+		require.NoError(t, err)
+		cp.work.wait(checkWork)
+		require.NoError(t, os.Rename(repo, repo+"-moved"))
+		inspections.Store(0)
+		replay, err := cp.StartRepositoryBrief(user, request(commit))
+		require.NoError(t, err, "the saved request answers even though the checkout is gone")
+		assert.Equal(t, first, replay)
+		changed := request(commit)
+		changed.Brief = "Add a liveness endpoint."
+		_, err = cp.StartRepositoryBrief(user, changed)
+		assertRefusalSays(t, err, "conflict", "this submission key already saved different input")
+		assert.Zero(t, inspections.Load(), "neither the replay nor the refused resubmission reads the checkout")
+	})
+
+	t.Run("a restart reads only HEAD when requests wait on other commits", func(t *testing.T) {
+		repo, commit := newRepo(t)
+		cards := t.TempDir()
+		first := newControlPlane(t, Options{
+			CardsDir: cards, WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		})
+		_, err := first.StartRepositoryBrief(user, request(commit))
+		require.NoError(t, err)
+		first.work.wait(checkWork)
+		require.NoError(t, first.Close())
+		adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Move on")
+
+		var inspections atomic.Int32
+		cp := newControlPlane(t, Options{
+			CardsDir: cards, WorkspaceDir: repo, Team: team, ObserveWorkspace: counted(&inspections, nil),
+		})
+		cp.work.wait(checkWork)
+		assert.Zero(t, inspections.Load(), "a request on another commit waits without an inspection")
+	})
 }
 
 // TestRepositoryBriefReportsMissingDesignManifest verifies the workspace can

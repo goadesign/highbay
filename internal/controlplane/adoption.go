@@ -304,6 +304,12 @@ func (c *ControlPlane) adoptionForDesign(
 		return state
 	}
 	result := c.adoptionDependencyResult(saved, target)
+	if result != nil && result.OpID == active {
+		// A passed check keeps the slot until its follow-up step starts the
+		// baseline or releases it, so Discover never offers that step meanwhile.
+		state.NextAction = "checking_design_dependencies"
+		return state
+	}
 	if result == nil || result.State != "passed" {
 		switch {
 		case result != nil && result.State == "update":
@@ -318,8 +324,6 @@ func (c *ControlPlane) adoptionForDesign(
 				Files: genhighbay.NewRepositoryFindingFilesNone(&genhighbay.NoRepositoryFindingFiles{}),
 			})
 			state.NextAction = "resolve_findings"
-		case result != nil && result.OpID == active:
-			state.NextAction = "checking_design_dependencies"
 		case result != nil && result.State == "checking",
 			state.NextAction == "send_request", state.NextAction == "review_service_imports":
 			state.NextAction = "check_design_dependencies"

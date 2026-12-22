@@ -13,6 +13,44 @@ import (
 	"go.opentelemetry.io/otel"
 )
 
+// queuedBaseline is the inspection a saved request's baseline starts from. It
+// is valid only while the workspace lock that covered the inspection is held.
+type queuedBaseline struct {
+	// insp is the inspection of the checkout that found the request.
+	insp repoclass.Inspection
+	// target is the checkout, module and commit that inspection observed.
+	target adoptionTarget
+}
+
+// firstUseStep names what Highbay does next for the requests saved on an
+// inspected checkout.
+type firstUseStep int
+
+const (
+	// firstUseWaits leaves the requests to the owner or to a running check:
+	// blocking findings, a stopped check, or a check of service imports.
+	firstUseWaits firstUseStep = iota
+	// firstUseChecksDependencies starts the Goa design's dependency check.
+	firstUseChecksDependencies
+	// firstUseChecksImports starts the check of the committed design's services.
+	firstUseChecksImports
+	// firstUseAdmitsBaseline starts the baseline, reuses its saved result, or
+	// completes a passing result an earlier server saved.
+	firstUseAdmitsBaseline
+	// firstUseDelivers notifies the Architect.
+	firstUseDelivers
+)
+
+// checkHandoff is the first-use check slot a finished check kept for the step
+// after it, so Discover offers no step while that step reads the checkout. The
+// step takes it once: it passes the slot to the check it claims within the
+// same card-lock hold, or releases it before delivering or on any other exit.
+// An empty opID hands nothing on.
+type checkHandoff struct {
+	// opID is the finished check's operation ID until the step takes the slot.
+	opID string
+}
+
 // StartRepositoryBrief saves the original request and its authorization to
 // start design together. Once saved, testing and notification belong to the server.
 func (c *ControlPlane) StartRepositoryBrief(
@@ -21,26 +59,91 @@ func (c *ControlPlane) StartRepositoryBrief(
 	if err := c.requireAdoptionOwner(ctx); err != nil {
 		return nil, err
 	}
-	c.workspaceMu.RLock()
-	owner, key := c.team.Owner, strings.ToLower(p.SubmissionKey)
-	changeID := briefIdentity(owner, "browser", key, 0)
-	delivery := queuedRepositoryDelivery(p.Commit, p.Service)
-	delivery.Strategy = p.Strategy
-	brief, created, err := c.acceptBrowserBrief(ctx, owner, changeID, key, &genhighbay.SubmitBriefPayload{
-		SubmissionKey: p.SubmissionKey, Brief: p.Brief, Attachments: p.Attachments,
-		ArchitectChoice: p.ArchitectChoice, SkepticChoice: p.SkepticChoice,
-	}, delivery, func() error {
-		_, err := c.repositoryBriefAdoption(ctx, delivery, p.ImportCheckOpID)
-		return err
-	})
-	if err == nil && created {
-		c.startAcceptedBrief(ctx, brief.Delivery)
-	}
-	c.workspaceMu.RUnlock()
+	brief, err := c.acceptRepositoryBrief(ctx, p)
 	if err != nil {
 		return nil, err
 	}
 	return c.submittedBriefResponse(ctx, brief), nil
+}
+
+// acceptRepositoryBrief returns the saved request for a repeated submission
+// without reading the checkout, so a slow or unreadable checkout cannot delay
+// it. A new request reads the checkout before taking the card lock, so other
+// card reads continue meanwhile; admission under the lock then refuses a
+// checkout whose commit moved since that reading.
+func (c *ControlPlane) acceptRepositoryBrief(
+	ctx context.Context, p *genhighbay.StartRepositoryBriefPayload,
+) (briefRecord, error) {
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	owner, key := c.team.Owner, strings.ToLower(p.SubmissionKey)
+	changeID := briefIdentity(owner, "browser", key, 0)
+	delivery := queuedRepositoryDelivery(p.Commit, p.Service)
+	delivery.Strategy = p.Strategy
+	submission := &genhighbay.SubmitBriefPayload{
+		SubmissionKey: p.SubmissionKey, Brief: p.Brief, Attachments: p.Attachments,
+		ArchitectChoice: p.ArchitectChoice, SkepticChoice: p.SkepticChoice,
+	}
+	c.mu.RLock()
+	saved, found, err := c.cards.loadBrief(changeID)
+	c.mu.RUnlock()
+	if err != nil {
+		return briefRecord{}, err
+	}
+	if found {
+		attachments := briefAttachmentInfo(submission.Attachments)
+		if err := matchBrowserSubmission(saved, owner, key, submission.Brief, attachments, delivery); err != nil {
+			return briefRecord{}, err
+		}
+		return saved, nil
+	}
+	insp, target, inspectErr := c.inspectAdoption(ctx)
+	pickup := false
+	brief, created, err := c.acceptBrowserBrief(ctx, owner, changeID, key, submission, delivery, func() error {
+		if inspectErr != nil {
+			return inspectErr
+		}
+		_, err := c.admitRepositoryBrief(ctx, insp, target, delivery, p.ImportCheckOpID)
+		return err
+	}, func() {
+		pickup = c.claimRequestedCheck(ctx, insp, target, delivery.DesignTarget != nil)
+	})
+	if err == nil && created && pickup {
+		c.startAcceptedBrief(ctx, brief.Delivery)
+	}
+	return brief, err
+}
+
+// claimRequestedCheck starts the first check a request just saved for this
+// exact checkout waits for, from the inspection that admitted it, so the
+// response and every later read show the check running. The check's own
+// completion takes the next step. It reports whether the request still needs
+// the pickup step instead: delivery, or a slot another check holds. A refused
+// or failed claim leaves the saved request and its response
+// unchanged; Discover then offers the step to the owner. authorizedDesign
+// reports that the request names this checkout as its design target. The
+// caller holds the workspace read lock and the card lock.
+func (c *ControlPlane) claimRequestedCheck(
+	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, authorizedDesign bool,
+) (pickup bool) {
+	if c.activeAdoptionBaseline != "" {
+		return true
+	}
+	saved, err := c.reviewedAdoption()
+	if err != nil {
+		otel.Handle(err)
+		return true
+	}
+	adoption := c.adoptionForDesign(insp, target, saved, "")
+	step := c.nextFirstUseStep(adoption, saved, target, authorizedDesign)
+	if step == firstUseDelivers {
+		return true
+	}
+	err = c.claimFirstUseStep(ctx, step, insp, target, saved.Baseline, &checkHandoff{})
+	if err != nil && !expectedRequestRefusal(err) {
+		otel.Handle(err)
+	}
+	return false
 }
 
 // StartSavedRepositoryBrief authorizes design for the same saved request and
@@ -229,21 +332,31 @@ func (c *ControlPlane) saveAcceptedRepositoryScope(brief briefRecord) error {
 	return c.acceptDesignCheckRetry(brief.Delivery)
 }
 
-// repositoryBriefAdoption checks current checkout, optional service, and
-// baseline conditions before accepting scope for a new or saved request. The
-// caller holds the workspace and card locks across the save.
+// repositoryBriefAdoption inspects the checkout and admits the scope of a
+// saved request. The caller holds the workspace and card locks across the save.
 func (c *ControlPlane) repositoryBriefAdoption(
 	ctx context.Context, delivery *briefDelivery, importCheck *string,
+) (*genhighbay.WorkspaceAdoption, error) {
+	insp, target, err := c.inspectAdoption(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return c.admitRepositoryBrief(ctx, insp, target, delivery, importCheck)
+}
+
+// admitRepositoryBrief checks the inspected checkout, optional service, and
+// baseline conditions before accepting scope for a new or saved request. The
+// caller holds the workspace lock across the inspection and the card lock
+// across the save; the commit recheck refuses a checkout that moved since.
+func (c *ControlPlane) admitRepositoryBrief(
+	ctx context.Context, insp repoclass.Inspection, target adoptionTarget,
+	delivery *briefDelivery, importCheck *string,
 ) (*genhighbay.WorkspaceAdoption, error) {
 	scope := delivery.briefRepositoryScope
 	if c.serverCtx.Err() != nil {
 		return nil, genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
 	}
 	if err := c.requirePendingAdoption(); err != nil {
-		return nil, err
-	}
-	insp, target, err := c.inspectAdoption(ctx)
-	if err != nil {
 		return nil, err
 	}
 	if err := validateAdoptionCommit(insp, target, scope.Commit); err != nil {
@@ -488,18 +601,20 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 	if len(queued) == 0 {
 		return
 	}
+	// One HEAD read picks the checked-out commit; requests saved on other
+	// commits wait until the checkout returns to them.
 	c.work.start(checkWork, func() {
-		ctx, cancel := context.WithTimeout(c.serverCtx, workspaceGitTimeout)
-		defer cancel()
 		c.workspaceMu.RLock()
-		_, target, err := c.inspectAdoption(ctx)
+		_, _, head, err := currentProjectCommit(c.serverCtx, c.activeWorkspaceDir)
 		c.workspaceMu.RUnlock()
 		if err != nil {
-			otel.Handle(err)
+			if c.serverCtx.Err() == nil {
+				otel.Handle(err)
+			}
 			return
 		}
-		if _, pending := queued[target.Commit]; pending {
-			c.advanceRepositoryBriefs(c.serverCtx, target.Commit)
+		if _, pending := queued[genhighbay.RepositoryCommit(head)]; pending {
+			c.advanceRepositoryBriefs(c.serverCtx, genhighbay.RepositoryCommit(head), "")
 		}
 	})
 }
@@ -536,36 +651,114 @@ func (c *ControlPlane) advanceBriefsAfterCheckoutChange(completed genhighbay.Rep
 	if slices.ContainsFunc(briefs.pending, func(brief briefRecord) bool {
 		return repositoryBriefQueuedFor(brief, current)
 	}) {
-		c.advanceRepositoryBriefs(c.serverCtx, current)
+		c.advanceRepositoryBriefs(c.serverCtx, current, "")
 	}
 }
 
-// advanceRepositoryBriefs advances the exact commit's dependency, baseline and
-// design checks before notifying the Architect about a queued request.
-func (c *ControlPlane) advanceRepositoryBriefs(ctx context.Context, commit genhighbay.RepositoryCommit) {
-	if c.notifyQueuedBriefs(ctx, commit) || c.serverCtx.Err() != nil {
+// advanceRepositoryBriefs takes the next step for requests saved on the
+// current commit: it starts the dependency or design check they wait for,
+// notifies the Architect once the commit passes, or admits the baseline. A
+// baseline starts only from the inspection that found a request authorizing
+// this exact checkout, module and commit, within the same workspace lock hold.
+// handoff names a finished check that kept the slot for this step, or is
+// empty; the step passes that slot to the check it claims or releases it.
+func (c *ControlPlane) advanceRepositoryBriefs(
+	ctx context.Context, commit genhighbay.RepositoryCommit, handoff string,
+) {
+	held := &checkHandoff{opID: handoff}
+	defer c.releaseHandoff(held)
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	next := c.stepQueuedBriefs(ctx, commit, held)
+	if next == nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
 	defer cancel()
-	_, err := c.runBaselineCheck(ctx, commit, false)
+	err := c.takeFirstUseStep(ctx, firstUseAdmitsBaseline, next.insp, next.target, nil, held)
 	if err != nil && !expectedRequestRefusal(err) && ctx.Err() == nil {
 		otel.Handle(err)
 	}
 }
 
-// notifyQueuedBriefs starts authorized design checks and delivers requests
-// queued for the current commit once it passes its checks. The caller can
-// try running baseline tests when this returns false.
-func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay.RepositoryCommit) bool {
+// notifyQueuedBriefs takes the same step after a check finishes, without
+// admitting a baseline: each caller's check already settled the commit's.
+func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay.RepositoryCommit) {
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	c.stepQueuedBriefs(ctx, commit, &checkHandoff{})
+}
+
+// takeFirstUseStep claims step's check under the card lock; see
+// claimFirstUseStep.
+func (c *ControlPlane) takeFirstUseStep(
+	ctx context.Context, step firstUseStep, insp repoclass.Inspection, target adoptionTarget,
+	baseline *genhighbay.BaselineCheck, held *checkHandoff,
+) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.claimFirstUseStep(ctx, step, insp, target, baseline, held)
+}
+
+// claimFirstUseStep claims the check step names for the inspected checkout,
+// taking the slot held hands on in the same hold, so no reader sees the slot
+// free between the finished check and the next one. baseline is the saved
+// baseline whose operation the design imports check. A refused claim leaves
+// the saved request for the owner's step. The caller holds the workspace read
+// lock and the card lock.
+func (c *ControlPlane) claimFirstUseStep(
+	ctx context.Context, step firstUseStep, insp repoclass.Inspection, target adoptionTarget,
+	baseline *genhighbay.BaselineCheck, held *checkHandoff,
+) error {
+	c.handOn(held)
+	switch step {
+	case firstUseChecksDependencies:
+		return c.claimAdoptionDependencyCheck(ctx, insp, target)
+	case firstUseChecksImports:
+		return c.claimDesignImports(ctx, insp, target, baseline.OpID)
+	case firstUseAdmitsBaseline:
+		if err := c.requireBaselineRunner(); err != nil {
+			return err
+		}
+		_, err := c.admitBaselineCheck(ctx, insp, target, target.Commit, false)
+		return err
+	}
+	return nil
+}
+
+// releaseHandoff frees the slot held still keeps, on any exit of the step that
+// did not pass it to a check.
+func (c *ControlPlane) releaseHandoff(held *checkHandoff) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.handOn(held)
+}
+
+// handOn takes the slot from held: it frees the slot when the finished check
+// still holds it, and leaves held empty so nothing releases it again. The
+// caller holds the card lock.
+func (c *ControlPlane) handOn(held *checkHandoff) {
+	if held.opID != "" && c.activeAdoptionBaseline == held.opID {
+		c.activeAdoptionBaseline = ""
+	}
+	held.opID = ""
+}
+
+// stepQueuedBriefs starts authorized design checks and delivers requests
+// queued for the current commit once it passes its checks. It returns the
+// inspection a baseline would start from when that is the next step, and nil
+// when nothing authorizes one. The slot held keeps counts as free, and the
+// step takes it before claiming a check or delivering. The caller holds the
+// workspace lock.
+func (c *ControlPlane) stepQueuedBriefs(
+	ctx context.Context, commit genhighbay.RepositoryCommit, held *checkHandoff,
+) *queuedBaseline {
 	ctx, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(c.serverCtx, cancel)
 	defer cancel()
 	defer stop()
-	c.workspaceMu.RLock()
-	defer c.workspaceMu.RUnlock()
 	if c.serverCtx.Err() != nil {
-		return false
+		return nil
 	}
 	// A finished check for an older commit can update its saved result,
 	// but there is no work to advance for it in the current checkout.
@@ -574,17 +767,17 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 		if ctx.Err() == nil {
 			otel.Handle(err)
 		}
-		return false
+		return nil
 	}
 	if genhighbay.RepositoryCommit(head) != commit {
-		return true
+		return nil
 	}
 	c.mu.RLock()
 	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
 	c.mu.RUnlock()
 	if err != nil {
 		otel.Handle(err)
-		return false
+		return nil
 	}
 	var queued []briefRecord
 	for _, brief := range briefs.pending {
@@ -597,10 +790,10 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 	finishProbe()
 	if err != nil {
 		otel.Handle(err)
-		return false
+		return nil
 	}
 	if target.Commit != commit {
-		return true
+		return nil
 	}
 	// A queued request for the same Git commit can still belong to another
 	// physical checkout. Only its own saved target can authorize a restart.
@@ -619,41 +812,38 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 	c.mu.RUnlock()
 	if err != nil {
 		otel.Handle(err)
-		return false
+		return nil
+	}
+	if active == held.opID {
+		active = ""
 	}
 	checkedBaseline := c.sameAdoptionTarget(saved.BaselineTarget, target) && saved.Baseline != nil &&
 		(saved.Baseline.State == "passed" || saved.Baseline.State == "tests_failed")
 	if len(queued) == 0 && queuedCount != 0 && !authorizedDesign {
-		return true
+		return nil
 	}
+	// Without a request for this checkout, only a saved test result lets the
+	// commit move forward. Nothing authorizes a new baseline.
 	if len(queued) == 0 && !authorizedDesign && !checkedBaseline {
-		return false
+		return nil
 	}
 	adoption := c.adoptionForDesign(insp, target, saved, active)
-	if adoption.NextAction == "resolve_findings" {
-		return true
-	}
-	if target.Class.IsGoa() {
-		result := c.adoptionDependencyResult(saved, target)
-		if result == nil || result.State == "checking" {
-			if err := c.startAdoptionDependencyCheck(ctx, insp, target); err != nil && !expectedRequestRefusal(err) {
-				otel.Handle(err)
-			}
-			return true
-		}
-		if result.State != "passed" {
-			return true
-		}
-	}
-	if authorizedDesign && adoption.NextAction == "prepare_service_imports" {
-		if err := c.startDesignImports(ctx, insp, target, saved.Baseline.OpID); err != nil && !expectedRequestRefusal(err) {
+	switch step := c.nextFirstUseStep(adoption, saved, target, authorizedDesign); step {
+	case firstUseWaits:
+		return nil
+	case firstUseChecksDependencies, firstUseChecksImports:
+		if err := c.takeFirstUseStep(ctx, step, insp, target, saved.Baseline, held); err != nil &&
+			!expectedRequestRefusal(err) {
 			otel.Handle(err)
 		}
-		return true
+		return nil
+	case firstUseAdmitsBaseline:
+		// Admission starts a baseline for a request, or finishes the import
+		// scan of a saved pass; it reuses this inspection for either.
+		return &queuedBaseline{insp: insp, target: target}
 	}
-	if adoption.NextAction != "send_request" {
-		return adoption.NextAction == "checking_service_imports" || adoption.NextAction == "retry_service_imports"
-	}
+	// Delivery is no check: the saved sending claim keeps it to one notice.
+	c.releaseHandoff(held)
 	for _, brief := range queued {
 		probe, finishProbe := context.WithTimeout(ctx, workspaceGitTimeout)
 		err := c.requireCurrentAdoption(probe, target)
@@ -674,7 +864,37 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 			otel.Handle(err)
 		}
 	}
-	return true
+	return nil
+}
+
+// nextFirstUseStep owns the order of the checks a request authorizing this
+// exact checkout waits for: dependencies for a Goa design, the baseline, the
+// design's service imports, then delivery. adoption is the readiness of the
+// inspected checkout with the saved results; authorizedDesign reports a saved
+// request whose design target is this checkout.
+func (c *ControlPlane) nextFirstUseStep(
+	adoption *genhighbay.WorkspaceAdoption, saved savedAdoption, target adoptionTarget, authorizedDesign bool,
+) firstUseStep {
+	if adoption.NextAction == "resolve_findings" {
+		return firstUseWaits
+	}
+	if target.Class.IsGoa() {
+		switch result := c.adoptionDependencyResult(saved, target); {
+		case result == nil || result.State == "checking":
+			return firstUseChecksDependencies
+		case result.State != "passed":
+			return firstUseWaits
+		}
+	}
+	switch {
+	case authorizedDesign && adoption.NextAction == "prepare_service_imports":
+		return firstUseChecksImports
+	case adoption.NextAction == "send_request":
+		return firstUseDelivers
+	case adoption.NextAction == "checking_service_imports", adoption.NextAction == "retry_service_imports":
+		return firstUseWaits
+	}
+	return firstUseAdmitsBaseline
 }
 
 // repositoryBriefQueuedFor identifies an accepted request that still needs

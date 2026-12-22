@@ -103,7 +103,7 @@ func init() {
 	other.Inode++
 	stored.Delivery.DesignTarget = &other
 	require.NoError(t, cp.cards.replaceBriefManifest(stored))
-	cp.advanceRepositoryBriefs(user, commit)
+	cp.advanceRepositoryBriefs(user, commit, "")
 	cp.work.wait(checkWork)
 	assert.NoDirExists(t, first)
 

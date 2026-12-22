@@ -32,7 +32,15 @@ func (c *ControlPlane) RunBaselineCheck(
 	if err := c.requireAdoptionOwner(ctx); err != nil {
 		return nil, err
 	}
-	return c.runBaselineCheck(ctx, p.Commit, true)
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	insp, target, err := c.inspectBaselineCheck(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.admitBaselineCheck(ctx, insp, target, p.Commit, true)
 }
 
 // RerunBaselineCheck replaces exactly the current failed check shown to the
@@ -75,22 +83,19 @@ func (c *ControlPlane) RerunBaselineCheck(
 	return c.startBaselineCheck(ctx, insp, next)
 }
 
-// runBaselineCheck starts or reuses an authorized baseline. Only a direct
-// owner action can retry an explicit rerun that stopped before a test verdict.
-func (c *ControlPlane) runBaselineCheck(
-	ctx context.Context, commit genhighbay.RepositoryCommit, ownerAction bool,
+// admitBaselineCheck starts or reuses the baseline for the inspected checkout.
+// The owner's Test this commit and a request saved for this exact checkout,
+// module and commit are its callers; each passes the inspection it already
+// made. Only a direct owner action can retry an explicit rerun that stopped
+// before a test verdict. The caller holds the workspace lock across the
+// inspection and this admission, and the card lock.
+func (c *ControlPlane) admitBaselineCheck(
+	ctx context.Context, insp repoclass.Inspection, target adoptionTarget,
+	commit genhighbay.RepositoryCommit, ownerAction bool,
 ) (*genhighbay.BaselineCheck, error) {
-	c.workspaceMu.RLock()
-	defer c.workspaceMu.RUnlock()
-	insp, target, err := c.inspectBaselineCheck(ctx)
-	if err != nil {
-		return nil, err
-	}
 	if err := validateAdoptionCommit(insp, target, commit); err != nil {
 		return nil, err
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	if err := c.requirePendingAdoption(); err != nil {
 		return nil, err
 	}
@@ -134,20 +139,27 @@ func (c *ControlPlane) runBaselineCheck(
 	return c.startBaselineCheck(ctx, insp, next)
 }
 
-// inspectBaselineCheck requires a configured runner on a project still
-// accepting work. The caller holds the workspace lock across acceptance.
+// inspectBaselineCheck refuses before reading the checkout when no baseline
+// can start. The caller holds the workspace lock across acceptance.
 func (c *ControlPlane) inspectBaselineCheck(
 	ctx context.Context,
 ) (repoclass.Inspection, adoptionTarget, error) {
-	if c.checkHelper == nil || c.checkWorkDir == "" {
-		return repoclass.Inspection{}, adoptionTarget{},
-			genhighbay.MakeNotImplemented(errors.New("the project server has no configured check runner"))
-	}
-	if c.serverCtx.Err() != nil {
-		return repoclass.Inspection{}, adoptionTarget{},
-			genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
+	if err := c.requireBaselineRunner(); err != nil {
+		return repoclass.Inspection{}, adoptionTarget{}, err
 	}
 	return c.inspectAdoption(ctx)
+}
+
+// requireBaselineRunner requires a configured runner on a project still
+// accepting work.
+func (c *ControlPlane) requireBaselineRunner() error {
+	if c.checkHelper == nil || c.checkWorkDir == "" {
+		return genhighbay.MakeNotImplemented(errors.New("the project server has no configured check runner"))
+	}
+	if c.serverCtx.Err() != nil {
+		return genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
+	}
+	return nil
 }
 
 // startBaselineCheck saves the operation before handing it to the runner.
