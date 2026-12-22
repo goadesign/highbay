@@ -50,3 +50,12 @@ var FilePatch = Type("FilePatch", func() {
 	})
 	Required("content")
 })
+
+// FileChangeDetail holds both versions of one changed file and their comparison.
+var FileChangeDetail = Type("FileChangeDetail", func() {
+	Description("One file changed between two fixed versions: its text before and after the change, and the comparison between them.")
+	Attribute("before", FileText, "The file in the earlier version.")
+	Attribute("after", FileText, "The file in the later version.")
+	Attribute("patch", FilePatch, "The changes from the earlier version to the later one.")
+	Required("before", "after", "patch")
+})
