@@ -26,13 +26,12 @@ export const rightDockQuery = "(min-width: 1360px)";
 type RightSlotHolder = "agents" | "detail";
 
 // RightSlotDetail is one open side or overlay detail pane, the control that
-// opened it (null when focus sat on no control, as when code opened it), and
-// the action that moves focus into it when it comes back.
+// opened it, and its heading for focus when the pane returns.
 interface RightSlotDetail {
   id: number;
   title: string;
   opener: HTMLElement | null;
-  focus: () => void;
+  heading: () => HTMLElement | null;
 }
 
 // SetAsideDetail is the detail pane waiting behind Agents, and the action
@@ -76,12 +75,12 @@ export function reportAgentsDocked(docked: boolean) {
 // openDetailSlot registers a side or overlay detail pane, opened by opener,
 // and gives it the slot. It returns the pane's handle for retitling and
 // closing.
-export function openDetailSlot(title: string, opener: HTMLElement | null, focus: () => void): number {
+export function openDetailSlot(title: string, opener: HTMLElement | null, heading: () => HTMLElement | null): number {
   const id = nextDetailID++;
   // Only a control can be pressed again; focus on the page or a container
   // when the pane opened names none.
   const control = opener?.matches("button, a[href], [role='button']") ? opener : null;
-  details = [...details, { id, title, opener: control, focus }];
+  details = [...details, { id, title, opener: control, heading }];
   holder = "detail";
   if (!openerClicks && typeof document !== "undefined") {
     openerClicks = true;
@@ -98,11 +97,15 @@ export function retitleDetailSlot(id: number, title: string) {
   publish();
 }
 
-// closeDetailSlot removes a pane. When it held the slot, Agents shows again
-// before the pane returns focus to its opener, which may be inside Agents.
-export function closeDetailSlot(id: number) {
+// closeDetailSlot removes a pane. When another detail still holds the slot,
+// the closing pane can use its heading if its own opener is unavailable.
+export function closeDetailSlot(id: number): (() => HTMLElement | null) | undefined {
+  const heldSlot = shown === "detail" && details.at(-1)?.id === id;
   details = details.filter((detail) => detail.id !== id);
   publish();
+  const remaining = details.at(-1);
+  if (!heldSlot || shown !== "detail" || remaining === undefined) return undefined;
+  return () => shown === "detail" && details.at(-1)?.id === remaining.id ? remaining.heading() : null;
 }
 
 // agentsWaiting reports whether the open Agents panel waits hidden behind a
@@ -162,7 +165,7 @@ function publish() {
       restore: () => {
         holder = "detail";
         publish();
-        waiting.focus();
+        waiting.heading()?.focus({ preventScroll: true });
       },
     };
   }

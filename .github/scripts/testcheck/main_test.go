@@ -110,9 +110,7 @@ func TestCheckIOFailures(t *testing.T) {
 }
 
 // TestCheckRejectsRenamedTest exercises the real Go CLI seam: go test exits
-// successfully when -run names a removed test. One tiny standard-library-only
-// fixture build is needed to prove that behavior; it reuses the default/shared
-// Go cache, bounds execution, and creates only mutable scratch in t.TempDir.
+// successfully when one name in a selection has been removed and another runs.
 func TestCheckRejectsRenamedTest(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module testcheckfixture\n\ngo 1.27.3\n"), 0o600))
@@ -120,7 +118,7 @@ func TestCheckRejectsRenamedTest(t *testing.T) {
 		"package fixture\nimport \"testing\"\nfunc TestAfterRename(t *testing.T) {}\n"), 0o600))
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, "go", "test", "-json", "-count=1", "-run", "^TestBeforeRename$", ".")
+	command := exec.CommandContext(ctx, "go", "test", "-json", "-count=1", "-run", "^(TestBeforeRename|TestAfterRename)$", ".")
 	command.Dir = dir
 	command.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local")
 	var stderr bytes.Buffer
@@ -128,8 +126,28 @@ func TestCheckRejectsRenamedTest(t *testing.T) {
 	output, err := command.Output()
 	require.NoError(t, err, "Go should accept the stale selector: %s", stderr.String())
 	var forwarded bytes.Buffer
-	assert.ErrorContains(t, check(bytes.NewReader(output), &forwarded), "selected no named")
+	assert.NoError(t, check(bytes.NewReader(output), io.Discard, "TestAfterRename"))
+	assert.EqualError(t, check(bytes.NewReader(output), &forwarded, "TestBeforeRename", "TestAfterRename"),
+		"go test did not select required tests: TestBeforeRename")
 	assert.Equal(t, output, forwarded.Bytes())
+}
+
+// TestCheckRequiresExactNames preserves skips and failure precedence while
+// rejecting output and subtest events as evidence for a missing exact name.
+func TestCheckRequiresExactNames(t *testing.T) {
+	const skipped = "{\"Action\":\"skip\",\"Test\":\"TestOne\"}\n"
+	const child = "{\"Action\":\"run\",\"Test\":\"TestTwo/subtest\"}\n"
+	const output = "{\"Action\":\"output\",\"Test\":\"TestThree\"}\n"
+	assert.NoError(t, check(strings.NewReader(skipped), io.Discard, "TestOne"))
+	assert.EqualError(t, check(strings.NewReader(skipped+child+output), io.Discard, "TestOne", "TestTwo", "TestThree"),
+		"go test did not select required tests: TestThree, TestTwo")
+	for _, failed := range []struct{ action, error string }{
+		{"build-fail", "go test reported a build failure"},
+		{"fail", "go test reported a test or package failure"},
+	} {
+		events := skipped + "{\"Action\":\"" + failed.action + "\"}\n"
+		assert.EqualError(t, check(strings.NewReader(events), io.Discard, "TestTwo"), failed.error)
+	}
 }
 
 // TestCheckRejectsFailedTest proves that a failing go test -json stream fails

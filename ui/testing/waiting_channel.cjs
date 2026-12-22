@@ -12,6 +12,9 @@ const view = `
   import { createAgentsController } from "./src/workspace-agents-controller";
   import { createAdoptionController } from "./src/workspace-adoption-controller";
   import { createCompanionController } from "./src/workspace-companion-controller";
+  import { createReviewOpenState } from "./src/workspace-review";
+  import { createWorkspaceNavigation } from "./src/workspace-navigation";
+  import { workspaceURL } from "./src/domain/journey";
   import { DetailPane } from "./src/ui/detail-pane";
 
   const root = createRoot(document.getElementById("highbay-workspace-view"));
@@ -28,12 +31,25 @@ const view = `
   let detailsOpen = false;
   let detailOpener;
   let waiting = [];
+  let address = { kind: "project" };
+  let selected = null;
   const idle = () => {};
   const agents = createAgentsController({ draftScope: "waiting-channel", render,
     request: async () => { throw new Error("Unexpected server request"); },
     refresh: async () => true, canAct: () => true, isSessionActive: () => true });
   const adoption = createAdoptionController({ render });
   const companion = createCompanionController({ render });
+  const review = createReviewOpenState(render);
+  const proposal = { brief: { change_id: "notifications" }, design: {
+    revision: { request_revision: "r1" }, snapshot: { request_revision: "r1" },
+  } };
+  const navigation = createWorkspaceNavigation({
+    getAddress: () => address, setAddress: (next) => { address = next; },
+    setSelected: (content) => { selected = content; }, clearAnswerHandoff: idle,
+    setProposalArrival: idle, clearMergeNotice: idle, clearNavigationErrors: idle, clearWakeMessage: idle,
+    resetCompanionSession: companion.resetSession, focusStage: () => document.querySelector("main").focus(), render,
+    refresh: () => { selected = proposal; render(); },
+  });
   agents.reconcileRoles(roles, waiting);
   agents.state.conversation = conversation;
 
@@ -56,15 +72,34 @@ const view = `
     agents.reconcileRoles(roles, waiting);
     render();
   }
+  export function prepareReviewHistory() {
+    address = { kind: "change", id: "notifications", proposal: { revision: "r1", design: { kind: "architecture" } } };
+    selected = proposal;
+    window.history.replaceState(null, "", workspaceURL(address));
+    review.forSelection(address, selected, false).onToggleReview();
+    navigation.navigate({ ...address, proposal: { ...address.proposal, design: { kind: "contracts" } } }, selected);
+    adoption.closeEvidence();
+    companion.state.referenceOpen = true;
+    render();
+  }
+  export function traverseHistory(direction) {
+    return new Promise((resolve) => {
+      window.addEventListener("popstate", () => { navigation.onPopState(); resolve(); }, { once: true });
+      window.history.go(direction);
+    });
+  }
   export function render() {
+    const { reviewOpen, onToggleReview } = review.forSelection(address, selected, false);
     root.render(<>
-      <main>
+      <main tabIndex={-1}>
         <button onClick={(event) => openDetails(event.currentTarget)}>Open details</button>
         <textarea aria-label="Request" />
       </main>
+      {reviewOpen && selected !== null && address.proposal?.design?.kind === "architecture"
+        ? <DetailPane place="overlay" title="Independent review" returnTo="the design" onClose={onToggleReview} /> : null}
       {detailsOpen ? <DetailPane place="side" title="Details" returnTo="project" returnFocusTo={detailOpener}
         onClose={() => { detailsOpen = false; render(); }}><p>Project details</p></DetailPane> : null}
-      <WorkspaceOverlays address={{ kind: "project" }} displayedChangeID={null} backgroundWork={[]}
+      <WorkspaceOverlays address={address} displayedChangeID={null} backgroundWork={[]}
         stageAgents={[]} disabled={false} buildBusy={false} onClosePauseBuild={idle} onCloseVerdictSetAside={idle}
         selected={null} mergedDesign={null} session={{ draft_scope: "waiting-channel" }}
         workspace={{ ...workspace, waiting }} working={new Set()} changes={[]}
@@ -112,7 +147,7 @@ module.exports = async function testWaitingChannel() {
     },
   });
   win.eval(outputFiles[0].text + "\nwindow.waitingChannel = waitingChannel;");
-  const { act, agents, arrive, openDetails, unmount } = win.waitingChannel;
+  const { act, agents, arrive, openDetails, prepareReviewHistory, traverseHistory, unmount } = win.waitingChannel;
   const find = (selector) => {
     const node = win.document.querySelector(selector);
     assert.ok(node, selector);
@@ -196,6 +231,30 @@ module.exports = async function testWaitingChannel() {
     assert.equal(dock.hidden, false, "the same dock returns when the keyboard closes");
     assert.equal(transcript.scrollTop, 800, "reading resumes when the keyboard closes");
     assert.equal(composer.value, "Keep this draft");
+
+    // Back reopens the same proposal's review, while Reference stays open
+    // behind the dock and the composer still has focus.
+    width = 1440;
+    await act(prepareReviewHistory);
+    const reference = find('[data-detail-pane][data-place="side"] h2');
+    assert.equal(reference.textContent, "How Highbay designs your system");
+    await act(agents.toggle);
+    await act(() => composer.focus());
+    await act(() => traverseHistory(-1));
+    const reviewHeading = find('[data-detail-pane][data-place="overlay"] h2');
+    assert.ok(win.document.activeElement === reviewHeading, "Back opens the same proposal’s review from the dock");
+    assert.equal(dock.hidden, true);
+    assert.equal(reference.isConnected, true, "Reference remains mounted beside the review");
+    await act(() => traverseHistory(1));
+    assert.equal(dock.hidden, true, "Reference still holds the slot when the review leaves");
+    assert.ok(win.document.activeElement === reference, "leaving the review returns focus to visible Reference");
+
+    await act(agents.toggle);
+    await act(() => composer.focus());
+    await act(() => traverseHistory(-1));
+    await act(() => details.focus());
+    await act(() => traverseHistory(1));
+    assert.ok(win.document.activeElement === details, "leaving the review keeps focus the reader moved elsewhere");
   } finally {
     await act(unmount);
     win.close();

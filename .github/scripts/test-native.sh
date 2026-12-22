@@ -21,27 +21,31 @@ run_group() {
   fi
 }
 
-# Keep instrumentation with the existing owner and reject an empty test batch.
+# Use the shared race policy and emit Go's selection and results for each batch.
 run_tests() {
   local pattern=$1
   shift
   bash "$repository/.github/scripts/go-test.sh" -vet=all -count=1 -timeout 20m -json \
-    -run "$pattern" -- "$@" </dev/null \
-    | go run "$repository/.github/scripts/testcheck/main.go"
+    -run "$pattern" -- "$@" </dev/null
 }
 
-# Exact names distinguish native boundary cases from portable logic in a package.
+# Require a named test across the full resource packages.
+run_packages() {
+  run_tests . "$@" | go run "$repository/.github/scripts/testcheck/main.go"
+}
+
+# Each exact native selection must appear in the same run's test events.
 run_selected() {
   local package=$1
   shift
   local names
   names=$(IFS='|'; printf '%s' "$*")
-  run_tests "^($names)$" "$package"
+  run_tests "^($names)$" "$package" | go run "$repository/.github/scripts/testcheck/main.go" "$@"
 }
 
 # These complete resource owners exercise Darwin syscalls, executable files,
 # process groups, signals, descriptor paths, atomic rename and private storage.
-run_group resources run_tests . \
+run_group resources run_packages \
   ./internal/abspath \
   ./internal/renameat \
   ./internal/procgroup \
@@ -98,10 +102,9 @@ run_group server run_selected ./internal/controlplane \
   TestCloseEndsAStartInProgressAndRefusesLaterStarts \
   TestAStartThatTimesOutSaysSo \
   TestCheckHelperFinishesTheOperationWhenItsServerIsKilled \
-  TestNewSkipsAnOperationWhoseHelperStillHoldsItsLock \
-  TestRecoveryAfterACrashInEachWindow \
-  TestOwnerRecordIsWrittenBeforeEachStep \
-  TestCheckModuleCacheAdmission
+  TestCheckRecoversOnlyItsIdleScratch \
+  TestCheckReclaimsScratchWhenTheHelperExitsBeforeStarting \
+  TestCheckLaunchFailureUnlocksBeforeAnInheritedDescriptorCloses
 
 # Project process start/attach/stop, signal survival, private paths and native command launch.
 run_group cli run_selected ./cmd/highbay \
@@ -160,7 +163,7 @@ run_group cli run_selected ./cmd/highbay \
   TestUpdateRunsTheReleaseItChecked \
   TestWorkspaceCaseAliasAdmission \
   TestWorkspaceGitAdmission \
-  TestCheckModuleCacheFixtureCleanup
+  TestCheckGoToolchainKeepsDeveloperCaches
 
 # Stored physical paths, private ownership/mode, start locks and roster folder identity.
 run_group server run_selected ./internal/project \

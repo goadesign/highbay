@@ -22,7 +22,7 @@
 // is transform and opacity only, and reduced motion shows the pane at once.
 
 import React, { useEffect, useLayoutEffect, useRef } from "react";
-import { resolveDialogReturnFocus } from "./dialog";
+import { restoreDialogReturnFocus } from "./dialog";
 import { Icon } from "./icon";
 import { Button } from "./primitives";
 import { closeDetailSlot, openDetailSlot, retitleDetailSlot } from "./right-slot";
@@ -86,6 +86,7 @@ export function DetailPane({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const slotRef = useRef<number | null>(null);
+  const remainingHeading = useRef<(() => HTMLElement | null) | undefined>(undefined);
   const headingID = "dp-h-" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
   const sharesRightSlot = place === "side" || place === "overlay";
 
@@ -99,12 +100,13 @@ export function DetailPane({
       ? active : null);
   }, []);
   useLayoutEffect(() => {
+    remainingHeading.current = undefined;
     if (!sharesRightSlot) return;
-    const id = openDetailSlot(title, openerRef.current, () => headingRef.current?.focus({ preventScroll: true }));
+    const id = openDetailSlot(title, openerRef.current, () => headingRef.current);
     slotRef.current = id;
     return () => {
       slotRef.current = null;
-      closeDetailSlot(id);
+      remainingHeading.current = closeDetailSlot(id);
     };
     // A new title is recorded below without taking the slot again.
   }, [sharesRightSlot]);
@@ -119,25 +121,15 @@ export function DetailPane({
     return () => {
       if (typeof document === "undefined") return;
       const opener = openerRef.current;
-      const restore = () => {
-        const target = resolveDialogReturnFocus({
-          active: document.activeElement,
-          body: document.body,
-          documentElement: document.documentElement,
-          dialog: null,
-          opener,
-        });
-        target?.focus();
-      };
+      const fallback = remainingHeading.current;
+      const restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
       // Closing Details releases the slot before React reveals Agents.
       // Restore only after the opener is visible and focus still belongs
       // to the close action.
-      if (opener?.closest("#highbay-agents[hidden]") != null) {
+      if (fallback === undefined && opener?.closest("#highbay-agents[hidden]") != null) {
         const previousFocus = document.activeElement;
         window.requestAnimationFrame(() => {
-          if (document.activeElement === previousFocus && opener.closest("[hidden], [inert]") === null) {
-            restore();
-          }
+          if (document.activeElement === previousFocus) restore();
         });
       } else {
         restore();
