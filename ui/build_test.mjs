@@ -10517,11 +10517,11 @@ test("Agree says what each earlier request needs and opens it", () => {
     React.act(() => button("Request this update").click());
     assert.equal(requested, 1);
     render(blocked, false);
-    assert.equal(button("Request this update") === undefined, true, "a proposal that cannot change offers no request");
+    assert.ok(button("Request this update") === undefined, "a proposal that cannot change offers no request");
 
     for (const waiting of [{ ...none, notReady: blocked.notReady }, { ...none, unreadable: blocked.unreadable }]) {
       render(waiting);
-      assert.equal(button("Request this update") === undefined, true, "only a changed or missing request needs this design updated");
+      assert.ok(button("Request this update") === undefined, "only a changed or missing request needs this design updated");
     }
     render({ ...none, notReady: blocked.notReady });
     assert.equal(button("Agree and build").getAttribute("aria-describedby"), lead(groups()[0]).id);
@@ -10529,7 +10529,7 @@ test("Agree says what each earlier request needs and opens it", () => {
     const changed = ["One", "Two", "Three", "Four"].map((title) => ({ id: title, title, address: { kind: "change", id: title } }));
     render({ ...none, changed: changed.slice(0, 3) });
     assert.deepEqual(shown(groups()[0]), ["One", "Two", "Three"], "one more than the short list shows whole");
-    assert.equal(host.querySelector("[aria-expanded]") === null, true, "a short list has nothing to expand");
+    assert.ok(host.querySelector("[aria-expanded]") === null, "a short list has nothing to expand");
     render({ ...none, changed });
     assert.deepEqual(shown(groups()[0]), ["One", "Two"]);
     const more = button("Show 2 more");
