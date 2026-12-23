@@ -2218,6 +2218,16 @@ ready list.
 defects in the current build. Each entry names the saved change and revision.
 Validate also shows the first required fix when it is still a proposal.
 
+`conversation_activity` gives the latest readable incoming position in the
+Project channel and among the messages sent directly to you. Each position
+names its target, its Chorus stream generation when known, and the latest
+incoming sequence. Zero means the current view has no retained incoming post
+from someone else. Service and system notices do not count. When Chorus is
+unavailable or Highbay has yet to read a view, the result omits
+`conversation_activity`. An omitted generation gives no evidence that a
+stream was replaced. Read positions come from [the displayed
+conversation](#get_team_conversation).
+
 The running server returns `workspace_replaced` (`422`) when it confirms
 the project folder was replaced. Discover shows how the owner can reopen the
 project. It shows its ordinary reconnect state for a lost connection.
@@ -5180,6 +5190,11 @@ this with @Skeptic` addresses `several`, and so does a reply to the
 Builder that names the Skeptic. The page shows whether a message was read
 only for a message with `one` recipient. New messages, answers to person
 questions, and silent question dismissals advance `wait_for_changes`.
+
+In a connected Chorus view, readable incoming posts carry
+`incoming_generation`. The page can mark a displayed message's target,
+generation, and sequence as seen. A message without `incoming_generation`
+cannot advance that position.
 
 ### `send_team_message`
 

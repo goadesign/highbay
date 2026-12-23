@@ -54,7 +54,7 @@ type (
 		RecordRoleProgress(
 			role, callerID, program, terminal string, progress *genhighbay.TeamRoleProgress, work *BuildWork,
 		) error
-		ReadConversation(context.Context) (*genhighbay.TeamConversation, error)
+		ReadConversation(ctx context.Context) (*genhighbay.TeamConversation, error)
 		SendMessage(
 			ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []RequestedAnswer,
 		) (*genhighbay.TeamMessage, error)
@@ -154,6 +154,9 @@ type (
 	WorkspaceTeam struct {
 		// Snapshot contains the roles and history version for the project read.
 		Snapshot *genhighbay.TeamSnapshot
+		// ConversationActivity records readable incoming positions from the same
+		// Chorus observation as Snapshot. It is nil without a connected view.
+		ConversationActivity *genhighbay.ConversationActivity
 		// PendingActivities marks role slots (keyed by RoleActivityKey) whose
 		// exposed Activity is an in-flight Highbay operation that has not
 		// completed yet.
