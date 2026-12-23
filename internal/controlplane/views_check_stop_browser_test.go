@@ -1,0 +1,291 @@
+//go:build browser && (darwin || linux)
+
+// This test stops and restarts first-use baseline tests from Discover in a
+// real browser.
+package controlplane
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser runs the baseline
+// through the real check helper with its dependency download held past the
+// local test budget, so only the owner's Stop ends it. The script stops the
+// tests with the keyboard and reloads. It stops a second commit's tests and
+// checks out the first commit again, where it saves a request. Its Restart
+// reaches the server after another tab restarted the tests, and a stop is
+// shown while the server ends the download. A last Stop reaches the server
+// after the restarted tests passed. The saved request reaches the Architect
+// once, when those tests pass.
+func TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		missingPageTool(t, "node is required to drive the browser through DevTools")
+	}
+	repo := realTempDir(t)
+	writeTree(t, repo, map[string]string{
+		"go.mod":  "module example.com/orders\n\ngo 1.27\n",
+		"main.go": "package main\n\nfunc main() {}\n",
+	})
+	require.NoError(t, initCommittedFixtureGit(repo))
+	first := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	branch := adoptionTestGit(t, repo, "symbolic-ref", "--short", "HEAD")
+	fake := newFakeCheckGo(t)
+	var (
+		// hold keeps each download running until passed closes or the
+		// check's context ends.
+		hold atomic.Bool
+		// downloads counts the dependency downloads the checks started.
+		downloads atomic.Int64
+	)
+	hold.Store(true)
+	passed := make(chan struct{})
+	fake.setBeforeRun(func(ctx context.Context, command string) {
+		if command != "mod" {
+			return
+		}
+		downloads.Add(1)
+		if hold.Load() {
+			select {
+			case <-ctx.Done():
+			case <-passed:
+			}
+		}
+	})
+	// The held download outlives this local test budget; only Stop ends it.
+	const budget = 2 * time.Second
+	team := &teamServiceFixture{}
+	cp := pageControlPlane(t, Options{
+		WorkspaceDir: repo, ObserveWorkspace: ObserveLocalWorkspace,
+		CheckHelper: testCheckHelper(t), CheckTimeout: budget,
+		Team: &TeamBinding{Owner: pageOwner, Service: team},
+	})
+	owner := WithPrincipal(t.Context(), Principal{ID: pageOwner, Kind: CallerUser})
+	ps := startPageServer(t, cp)
+	var (
+		// mu guards the fields below.
+		mu sync.Mutex
+		// withheld ends the check whose stop stop-window saved.
+		withheld context.CancelCauseFunc
+		// held is the key of the page request a gate holds.
+		held string
+		// returned is the download count when the first commit was checked
+		// out again.
+		returned int64
+	)
+	// stoppedOp names the stop of the checked-out commit's tests.
+	stoppedOp := func() string {
+		_, target, err := cp.inspectAdoption(owner)
+		if !assert.NoError(t, err) {
+			return ""
+		}
+		cp.mu.RLock()
+		defer cp.mu.RUnlock()
+		saved, err := cp.cards.loadAdoption()
+		if !assert.NoError(t, err) {
+			return ""
+		}
+		entry, stopped := cp.stoppedCheckOf(saved, target)
+		assert.True(t, stopped, "the checked-out commit's tests are stopped")
+		return entry.OpID
+	}
+	// savedRequest reads the change ID and delivery of the one request the
+	// page saved.
+	savedRequest := func() (string, *briefDelivery) {
+		cp.mu.RLock()
+		defer cp.mu.RUnlock()
+		entries, err := os.ReadDir(filepath.Join(cp.cards.dir, briefsDirectory))
+		if !assert.NoError(t, err) || !assert.Len(t, entries, 1) {
+			return "", nil
+		}
+		brief, found, err := cp.cards.loadBriefDirectory(entries[0].Name())
+		if !assert.NoError(t, err) || !assert.True(t, found) || !assert.NotNil(t, brief.Delivery) {
+			return "", nil
+		}
+		return brief.ChangeID, brief.Delivery
+	}
+	// wakes counts the Architect notices for change and fails on any other.
+	wakes := func(change string) int {
+		team.mu.Lock()
+		defer team.mu.Unlock()
+		count := 0
+		for _, call := range team.calls {
+			if call == "wake:"+change {
+				count++
+			} else {
+				assert.NotContains(t, call, "wake", "only the saved request's notice")
+			}
+		}
+		return count
+	}
+	gate := func(key string) {
+		mu.Lock()
+		held = key
+		mu.Unlock()
+		ps.mu.Lock()
+		defer ps.mu.Unlock()
+		ps.gates[key] = newPageGate(false)
+	}
+	reached := func() {
+		mu.Lock()
+		key := held
+		mu.Unlock()
+		ps.mu.Lock()
+		reached := ps.gates[key].reached
+		ps.mu.Unlock()
+		select {
+		case <-reached:
+		case <-time.After(10 * time.Second):
+			t.Errorf("the page's %s did not reach the server", key)
+		}
+	}
+	release := func() {
+		mu.Lock()
+		key := held
+		mu.Unlock()
+		ps.mu.Lock()
+		open := ps.gates[key].open
+		delete(ps.gates, key)
+		ps.mu.Unlock()
+		close(open)
+	}
+
+	ps.act("advance", func() {
+		adoptionTestGit(t, repo, "checkout", "-q", "-b", "next")
+		adoptionTestGit(t, repo, "commit", "-q", "--allow-empty", "-m", "Advance to the next commit")
+	})
+	ps.act("return", func() {
+		adoptionTestGit(t, repo, "checkout", "-q", branch)
+		mu.Lock()
+		defer mu.Unlock()
+		returned = downloads.Load()
+	})
+	ps.act("check-no-run", func() {
+		mu.Lock()
+		before := returned
+		mu.Unlock()
+		assert.Equal(t, before, downloads.Load(), "the stopped commit ran no Go after it was checked out")
+		cp.mu.RLock()
+		defer cp.mu.RUnlock()
+		assert.Empty(t, cp.activeAdoptionBaseline, "the stopped commit started no check")
+	})
+	// The one request the page saved waits on the stopped commit with the
+	// default strategy, and neither starts a check nor wakes the Architect.
+	ps.act("check-saved-request", func() {
+		change, delivery := savedRequest()
+		if delivery == nil {
+			return
+		}
+		assert.Equal(t, first, delivery.Commit)
+		assert.Equal(t, "queued", delivery.State)
+		if assert.NotNil(t, delivery.Strategy) {
+			assert.Equal(t, genhighbay.RepositoryStrategy("adopt_with_request"), *delivery.Strategy)
+		}
+		assert.Zero(t, wakes(change), "saving wakes no Architect")
+		cp.mu.RLock()
+		defer cp.mu.RUnlock()
+		assert.Empty(t, cp.activeAdoptionBaseline, "saving starts no check")
+	})
+	ps.act("hold-restart", func() {
+		gate("POST /workspace/adoption/checks/" + stoppedOp() + "/retry")
+	})
+	ps.act("wait-restart-held", reached)
+	// Another tab restarts the tests while this page's Restart is on its way.
+	ps.act("restart-elsewhere", func() {
+		op := stoppedOp()
+		assert.NoError(t, cp.RetryRepositoryCheck(owner, &genhighbay.RetryRepositoryCheckPayload{OpID: op}))
+	})
+	ps.act("release-restart", release)
+	// stop-window saves the owner's stop but withholds its cancel until
+	// end-stop-window: the state a long download shows until its commands
+	// return.
+	ps.act("stop-window", func() {
+		cp.mu.Lock()
+		op, cancel := cp.activeAdoptionBaseline, cp.stopActiveCheck
+		cp.stopActiveCheck = func(error) {}
+		cp.mu.Unlock()
+		mu.Lock()
+		withheld = cancel
+		mu.Unlock()
+		assert.NoError(t, cp.StopRepositoryCheck(owner, &genhighbay.StopRepositoryCheckPayload{OpID: op}))
+	})
+	ps.act("end-stop-window", func() {
+		mu.Lock()
+		cancel := withheld
+		withheld = nil
+		mu.Unlock()
+		cancel(errCheckStoppedByOwner)
+	})
+	ps.act("hold-stop", func() {
+		cp.mu.RLock()
+		op := cp.activeAdoptionBaseline
+		cp.mu.RUnlock()
+		gate("POST /workspace/adoption/checks/" + op + "/stop")
+	})
+	ps.act("wait-stop-held", reached)
+	// The download ends and the restarted tests pass. The saved request has
+	// waited through every stop and restart.
+	ps.act("pass-download", func() {
+		change, _ := savedRequest()
+		assert.Zero(t, wakes(change), "the request waits until the restarted tests pass")
+		hold.Store(false)
+		close(passed)
+	})
+	ps.act("wait-passed", func() {
+		cp.work.wait(checkWork)
+		cp.mu.RLock()
+		defer cp.mu.RUnlock()
+		saved, err := cp.cards.loadAdoption()
+		if assert.NoError(t, err) && assert.NotNil(t, saved.Baseline) {
+			assert.Equal(t, "passed", saved.Baseline.State)
+			assert.Equal(t, first, saved.Baseline.Commit)
+		}
+	})
+	ps.act("release-stop", release)
+	ps.act("check-delivered", func() {
+		change, delivery := savedRequest()
+		if delivery == nil {
+			return
+		}
+		assert.NotEqual(t, "queued", delivery.State, "the request left the queue")
+		assert.Equal(t, 1, wakes(change), "the request reaches the Architect once, when the restarted tests pass")
+	})
+
+	devtools, stop := startMilestoneBrowser(t)
+	defer stop()
+	raw, err := json.Marshal(map[string]any{
+		"devtools": devtools, "origin": ps.server.URL, "link": pageLink,
+		"repository_check_stop": true, "outlive_ms": (budget + budget/2).Milliseconds(),
+		"capture_directory": os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+	})
+	require.NoError(t, err)
+	input := filepath.Join(t.TempDir(), "check-stop.json")
+	require.NoError(t, os.WriteFile(input, raw, 0o600))
+	ctx, cancelRun := context.WithTimeout(t.Context(), 4*time.Minute)
+	defer cancelRun()
+	output, err := exec.CommandContext(ctx, node, "../../ui/testing/browser_harness.cjs", input).CombinedOutput()
+	require.NoError(t, err, "%s", output)
+	t.Logf("browser facts: %s", strings.TrimSpace(string(output)))
+	cp.work.wait(checkWork)
+	saved, err := cp.cards.loadAdoption()
+	require.NoError(t, err)
+	require.NotNil(t, saved.Baseline)
+	assert.Equal(t, "passed", saved.Baseline.State, "the late Stop left the passed result in place")
+	if assert.Len(t, saved.Stopped, 1, "only the second commit stays stopped") {
+		assert.NotEqual(t, first, saved.Stopped[0].Target.Commit)
+	}
+}

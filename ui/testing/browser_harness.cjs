@@ -1474,10 +1474,11 @@ const CHECK_STOP_LABELS = {
   stop: "Stop tests",
   stopping: "Stopping…",
   restart: "Restart tests",
+  restarting: "Restarting…",
   stopped: "Tests stopped",
   request: "Let staff look up an order by its number.",
   save: "Save request",
-  wait: "Your request will wait until you restart the check.",
+  wait: "Your request will wait until you restart the tests.",
   heading: "Baseline tests stopped",
   stale: "This check changed. Discover shows its current state.",
 };
@@ -1487,10 +1488,11 @@ const CHECK_STOP_LABELS = {
 // stops with Enter and lands on Restart. Reload keeps the stop. A second
 // commit's tests run at once and are stopped too; checking out the first
 // commit again shows its own stop. A request saved there waits, through a
-// reload, and Restart on it runs the tests again. The stopping state shows
-// while the server ends the download, and a Stop that reaches the server
-// after the tests passed is refused with an announcement, leaving the result
-// and the request's delivery in place.
+// reload. Its Restart reaches the server after another tab restarted the
+// tests and only announces the change. The stopping state shows while the
+// server ends the download, and a Stop that reaches the server after the
+// tests passed is refused with an announcement, leaving the result and the
+// request's single delivery in place.
 async function runRepositoryCheckStopScenario(dt, input, facts) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
@@ -1587,12 +1589,18 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   await reload(tab);
   facts.check_stop.reloaded = await waitFor("The reloaded page lost the stopped check", stopped);
 
-  // Another commit's tests run at once, and the owner stops them too.
+  // Another commit offers its own tests, named by its commit since the
+  // stopped check is on an earlier one; the owner stops them too.
   await act("advance");
-  await waitFor("The next commit did not offer its own tests", startable);
+  await waitFor("The next commit did not offer its own tests",
+    `actions.some((label) => label.startsWith('Check commit '))`);
   const second = await shownCommit();
   if (second === first) throw new Error("Discover still shows commit " + first);
-  await click(CHECK_STOP_LABELS.start);
+  facts.check_stop.next_commit = await read();
+  if (!facts.check_stop.next_commit.copy.startsWith("The check on earlier commit " + first + " was stopped.")) {
+    throw new Error("The next commit misnamed the earlier stop: " + JSON.stringify(facts.check_stop.next_commit));
+  }
+  await click("Check commit " + second);
   await waitFor("The next commit's tests did not run", running);
   await click(CHECK_STOP_LABELS.stop);
   facts.check_stop.second = await waitFor("The next commit's tests did not stop", stopped);
@@ -1631,10 +1639,28 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   await act("check-saved-request");
   await capture("check-stop-saved");
 
-  // Restart runs the tests again. While the server ends their download the
-  // page shows the stop under way, with no Stop or Restart.
+  // A Restart that reaches the server after another tab restarted the tests
+  // changes nothing: the page shows the running tests and says the check
+  // changed, with no error.
+  await evaluate(tab, `${status}.textContent = '', true`);
+  await act("hold-restart");
   await click(CHECK_STOP_LABELS.restart);
-  await waitFor("Restart did not run the tests again", running);
+  await act("wait-restart-held");
+  await waitFor("The pending Restart did not show its progress",
+    `actions.includes(${JSON.stringify(CHECK_STOP_LABELS.restarting)})`);
+  await act("restart-elsewhere");
+  await act("release-restart");
+  if ((await until(tab, `${status}?.textContent === ${JSON.stringify(CHECK_STOP_LABELS.stale)}`)).timed_out) {
+    throw new Error("The late Restart was not announced: " + JSON.stringify(await read()));
+  }
+  facts.check_stop.stale_restart = await waitFor("The page did not show the tests another tab restarted", running);
+  if (facts.check_stop.stale_restart.alert !== "") {
+    throw new Error("The late Restart showed an error: " + JSON.stringify(facts.check_stop.stale_restart));
+  }
+  await capture("check-stop-stale-restart");
+
+  // While the server ends the download of a stop, the page shows the stop
+  // under way, with no Stop or Restart.
   await act("stop-window");
   facts.check_stop.stopping = await waitFor("The page did not show the stop under way",
     `head.includes('Stopping') && actions.length === 0`);
