@@ -563,25 +563,28 @@ func (damaged damagedSavedChoice) Error() string {
 	return fmt.Sprintf("saved choice %q %s", damaged.role, damaged.reason)
 }
 
-// repair is the step that fixes only this choice in the record at path. A
-// stale copy of the whole record would also replace the agents and every
-// other role's newer settings, so each step edits one saved_choices entry.
-// When only the permission is unusable, the first step is the in-place edit
-// that keeps the role's model and turns permission prompts on, which needs
-// no copy; a known-good copy restores a different permission.
+// repair is the smallest edit that fixes only this choice in the record at
+// path, so no newer setting is lost and no older permission comes back. A
+// repaired role starts with permission prompts on, and the person chooses
+// another permission in Models once the project opens. A key that names no
+// role is renamed, never onto an entry the record already has: that would
+// replace it or leave the key twice in the file.
 func (damaged damagedSavedChoice) repair(path string) string {
 	const unchanged = "leaving the rest of the record as it is, then try again"
+	const prompts = `{"type":"checks_on","value":{}}`
+	const later = "Models can change its permission once the project opens"
 	switch {
 	case !choiceRole(damaged.role):
-		return fmt.Sprintf("in %s, give saved_choices.%q the role key a known-good copy of that file uses for it, %s",
-			path, damaged.role, unchanged)
+		return fmt.Sprintf("in %s, rename saved_choices.%q to the role key a known-good copy of that file uses for it, %s. "+
+			"If saved_choices already has an entry under that key, keep that entry as it is and remove saved_choices.%q instead",
+			path, damaged.role, unchanged, damaged.role)
 	case damaged.permissionOnly:
-		return fmt.Sprintf(`in %s, set "permission" in saved_choices.%q to {"type":"checks_on","value":{}}, %s: `+
-			"the role keeps its model and starts with permission prompts on. To keep a different permission, "+
-			"copy saved_choices.%q from a known-good copy of that file instead", path, damaged.role, unchanged, damaged.role)
+		return fmt.Sprintf(`in %s, set "permission" in saved_choices.%q to %s, %s: `+
+			"the role keeps its model and starts with permission prompts on, and %s",
+			path, damaged.role, prompts, unchanged, later)
 	default:
-		return fmt.Sprintf("copy saved_choices.%q from a known-good copy of %s into %s, %s",
-			damaged.role, path, path, unchanged)
+		return fmt.Sprintf(`in %s, copy saved_choices.%q from a known-good copy of that file and set its "permission" to %s, %s: `+
+			"the role starts with permission prompts on, and %s", path, damaged.role, prompts, unchanged, later)
 	}
 }
 

@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
 )
 
@@ -221,17 +222,52 @@ func saveGuideChoice(t *testing.T, state *State, choice string) {
 // choice under the key role, written as raw JSON.
 func saveRoleChoice(t *testing.T, state *State, role, choice string) {
 	t.Helper()
+	key, err := json.Marshal(role)
+	require.NoError(t, err)
+	rewriteRecord(t, state, func(record map[string]json.RawMessage) {
+		record["saved_choices"] = json.RawMessage(`{` + string(key) + `:` + choice + `}`)
+	})
+}
+
+// editSavedChoices makes a person's hand edit to the fields of each saved
+// choice in project.json and leaves the rest of the record as it was.
+func editSavedChoices(t *testing.T, state *State, edit func(map[string]map[string]json.RawMessage)) {
+	t.Helper()
+	rewriteRecord(t, state, func(record map[string]json.RawMessage) {
+		var choices map[string]map[string]json.RawMessage
+		require.NoError(t, json.Unmarshal(record["saved_choices"], &choices))
+		edit(choices)
+		raw, err := json.Marshal(choices)
+		require.NoError(t, err)
+		record["saved_choices"] = raw
+	})
+}
+
+// rewriteRecord changes the top-level fields of state's project.json.
+func rewriteRecord(t *testing.T, state *State, change func(map[string]json.RawMessage)) {
+	t.Helper()
 	path := filepath.Join(state.Dir, "project.json")
 	raw, err := os.ReadFile(path)
 	require.NoError(t, err)
 	var record map[string]json.RawMessage
 	require.NoError(t, json.Unmarshal(raw, &record))
-	key, err := json.Marshal(role)
-	require.NoError(t, err)
-	record["saved_choices"] = json.RawMessage(`{` + string(key) + `:` + choice + `}`)
+	change(record)
 	raw, err = json.Marshal(record)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(path, raw, 0o600))
+}
+
+// guideWithPrompts is the edit a refused permission names: permission
+// prompts on in the Architect's entry, nothing else changed.
+func guideWithPrompts(choices map[string]map[string]json.RawMessage) {
+	choices["guide"]["permission"] = json.RawMessage(`{"type":"checks_on","value":{}}`)
+}
+
+// archtectRenamed is the edit a key that names no role asks for when no
+// entry has the right key yet: the same entry moves to the Architect's key.
+func archtectRenamed(choices map[string]map[string]json.RawMessage) {
+	choices["guide"] = choices["archtect"]
+	delete(choices, "archtect")
 }
 
 // TestBrokenStateNamesPathAndStep reports a state folder or record that discovery or the
@@ -266,6 +302,9 @@ func TestBrokenStateNamesPathAndStep(t *testing.T) {
 		absent []string
 		// keepsRecord asks that the refused open leave project.json unchanged.
 		keepsRecord bool
+		// repair is the hand edit the message names. After it, the project
+		// opens with the Architect's model and permission prompts on.
+		repair func(choices map[string]map[string]json.RawMessage)
 	}{
 		{
 			name:   "record others can read",
@@ -315,10 +354,11 @@ func TestBrokenStateNamesPathAndStep(t *testing.T) {
 					"Highbay project in " + state.Record.Directory,
 					`saved choice "guide" has no valid permission; in ` + record(state) +
 						`, set "permission" in saved_choices."guide" to {"type":"checks_on","value":{}}, leaving the rest of the record as it is`,
-					`To keep a different permission, copy saved_choices."guide" from a known-good copy of that file instead`,
+					"the role keeps its model and starts with permission prompts on, and Models can change its permission once the project opens",
 				}
 			},
-			absent: []string{"delete", "move the folder", "restore"}, keepsRecord: true,
+			absent: []string{"delete", "move the folder", "restore", "known-good"}, keepsRecord: true,
+			repair: guideWithPrompts,
 		},
 		{
 			name:   "record with a saved choice whose permission is damaged",
@@ -327,18 +367,23 @@ func TestBrokenStateNamesPathAndStep(t *testing.T) {
 				return []string{
 					`saved choice "guide" has no valid permission; in ` + record(state) +
 						`, set "permission" in saved_choices."guide" to {"type":"checks_on","value":{}}, leaving the rest of the record as it is`,
-					`To keep a different permission, copy saved_choices."guide" from a known-good copy of that file instead`,
+					"the role keeps its model and starts with permission prompts on, and Models can change its permission once the project opens",
 				}
 			},
-			absent: []string{"delete", "move the folder", "restore"}, keepsRecord: true,
+			absent: []string{"delete", "move the folder", "restore", "known-good"}, keepsRecord: true,
+			repair: guideWithPrompts,
 		},
 		{
 			name:   "record with a saved choice whose model is invalid",
 			damage: func(t *testing.T, state *State) { saveGuideChoice(t, state, choiceWithInvalidModel) },
 			want: func(state *State) []string {
-				return []string{`saved choice "guide" has no valid model; ` + `copy saved_choices."guide" from a known-good copy of ` + record(state) + " into " + record(state) + ", leaving the rest of the record as it is"}
+				return []string{
+					`saved choice "guide" has no valid model; in ` + record(state) +
+						`, copy saved_choices."guide" from a known-good copy of that file and set its "permission" to {"type":"checks_on","value":{}}, leaving the rest of the record as it is`,
+					"the role starts with permission prompts on, and Models can change its permission once the project opens",
+				}
 			},
-			absent: []string{"checks_on", "delete", "move the folder", "restore"}, keepsRecord: true,
+			absent: []string{"delete", "move the folder", "restore"}, keepsRecord: true,
 		},
 		{
 			name: "record with a saved choice under a key that names no role",
@@ -346,10 +391,14 @@ func TestBrokenStateNamesPathAndStep(t *testing.T) {
 				saveRoleChoice(t, state, "archtect", `{"client":"codex","program":"/bin/codex","permission":{"type":"checks_on","value":{}}}`)
 			},
 			want: func(state *State) []string {
-				return []string{`saved choice "archtect" names no Highbay role; in ` + record(state) +
-					`, give saved_choices."archtect" the role key a known-good copy of that file uses for it, leaving the rest of the record as it is`}
+				return []string{
+					`saved choice "archtect" names no Highbay role; in ` + record(state) +
+						`, rename saved_choices."archtect" to the role key a known-good copy of that file uses for it, leaving the rest of the record as it is`,
+					`If saved_choices already has an entry under that key, keep that entry as it is and remove saved_choices."archtect" instead`,
+				}
 			},
 			absent: []string{"checks_on", "delete", "move the folder", "restore"}, keepsRecord: true,
+			repair: archtectRenamed,
 		},
 		{
 			name:   "folder others can open",
@@ -407,6 +456,20 @@ func TestBrokenStateNamesPathAndStep(t *testing.T) {
 				require.NoError(t, err)
 				assert.True(t, bytes.Equal(saved, after), "the refused open leaves project.json as it was")
 			}
+			if tc.repair == nil {
+				return
+			}
+			editSavedChoices(t, state, tc.repair)
+			repaired, err := Discover(root, inside)
+			require.NoError(t, err)
+			lock, err := repaired.StartLock(context.Background())
+			require.NoError(t, err)
+			require.NoError(t, lock.Close())
+			choice := repaired.Record.SavedChoices["guide"]
+			assert.Len(t, repaired.Record.SavedChoices, 1)
+			assert.Equal(t, "codex", choice.Client)
+			assert.Equal(t, "/bin/codex", choice.Program)
+			assert.Equal(t, genhighbay.RolePermissionKindChecksOn, choice.Permission.Kind())
 		})
 	}
 }

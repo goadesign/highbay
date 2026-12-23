@@ -539,13 +539,14 @@ choice in `project.json` has the same generated shape `GET /team` returns:
 the executable, model and effort, and a required permission
 (`project_default`, `checks_on`, or `unattended` for one exact executable).
 Opening the project refuses a saved choice whose permission is absent or
-does not decode, and names the role whose one saved_choices entry the
-person repairs: with permission prompts in place, or from a known-good copy. It never reads that choice as `project_default`, which
-would start the role unattended. The record still decodes, so other projects
-keep its port reserved. A Discover or Build request carries the chosen
-executable, model, and effort. The project server saves those fields under
-the same lock that protects explicit permission edits, so a draft cannot
-replace the current permission choice. A permission edit and a managed start
+does not decode, and names the role whose one `saved_choices` entry the
+person repairs in place, with permission prompts on. It never reads that
+choice as `project_default`, which would start the role unattended. The
+record still decodes, so other projects keep its port reserved. A Discover
+or Build request carries the chosen executable, model, and effort. The
+project server saves those fields under the same lock that protects
+explicit permission edits, so a draft cannot replace the current permission
+choice. A permission edit and a managed start
 take the same team operation lock. A start already in progress finishes
 before the edit is saved. A later start reads the new permission. The same
 resolver serves **Models** suggestions and starts managed agents. The managed

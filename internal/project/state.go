@@ -699,8 +699,8 @@ func recordReadError(dir, project string, err error) error {
 
 // stateFileError names the record of the project folder project, kept in its private
 // state folder dir, and the step that repairs it: a record this account cannot read
-// gets its permissions back, a saved choice Highbay refuses is copied back from a
-// known-good copy or given permission prompts, never deleted, and a damaged record is
+// gets its permissions back, a saved choice Highbay refuses is repaired in place with
+// permission prompts on, never deleted, and a damaged record is
 // restored, or its folder
 // set aside so the project folder starts again as a new, empty project. Discovery walks up through
 // parent folders, so project can be a parent of the folder where Highbay starts; the step
