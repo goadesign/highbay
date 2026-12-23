@@ -5394,9 +5394,9 @@ func ValidateBeginChangeResultTransport(value *BeginChangeResultTransport) (err 
 type BeginChangeResultUnconfirmedCheckTransport struct {
 	// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
 	OpID *string `json:"op_id"`
-	// Which check it was: dependencies, the design dependency check that downloads
-	// and selects modules, or baseline, the check that downloads modules and runs
-	// the module's tests.
+	// Which check it was: dependencies selects Go modules, baseline runs the
+	// module's tests, and service_imports runs the committed design to check
+	// service boundaries.
 	Check *string `json:"check"`
 	// Exact commit the check read.
 	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
@@ -5438,8 +5438,8 @@ func ValidateBeginChangeResultUnconfirmedCheckTransport(value *BeginChangeResult
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
 	}
 	if value.Check != nil {
-		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		if !(*value.Check == "dependencies" || *value.Check == "baseline" || *value.Check == "service_imports") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline", "service_imports"}))
 		}
 	}
 	if value.Commit != nil {
@@ -6761,9 +6761,9 @@ func ValidateBeginMigrationChangeResultTransport(value *BeginMigrationChangeResu
 type BeginMigrationChangeResultUnconfirmedCheckTransport struct {
 	// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
 	OpID *string `json:"op_id"`
-	// Which check it was: dependencies, the design dependency check that downloads
-	// and selects modules, or baseline, the check that downloads modules and runs
-	// the module's tests.
+	// Which check it was: dependencies selects Go modules, baseline runs the
+	// module's tests, and service_imports runs the committed design to check
+	// service boundaries.
 	Check *string `json:"check"`
 	// Exact commit the check read.
 	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
@@ -6805,8 +6805,8 @@ func ValidateBeginMigrationChangeResultUnconfirmedCheckTransport(value *BeginMig
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
 	}
 	if value.Check != nil {
-		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		if !(*value.Check == "dependencies" || *value.Check == "baseline" || *value.Check == "service_imports") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline", "service_imports"}))
 		}
 	}
 	if value.Commit != nil {
@@ -15122,9 +15122,9 @@ func ValidateGetBriefResultTransport(value *GetBriefResultTransport) (err error)
 type GetBriefResultUnconfirmedCheckTransport struct {
 	// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
 	OpID *string `json:"op_id"`
-	// Which check it was: dependencies, the design dependency check that downloads
-	// and selects modules, or baseline, the check that downloads modules and runs
-	// the module's tests.
+	// Which check it was: dependencies selects Go modules, baseline runs the
+	// module's tests, and service_imports runs the committed design to check
+	// service boundaries.
 	Check *string `json:"check"`
 	// Exact commit the check read.
 	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
@@ -15166,8 +15166,8 @@ func ValidateGetBriefResultUnconfirmedCheckTransport(value *GetBriefResultUnconf
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
 	}
 	if value.Check != nil {
-		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		if !(*value.Check == "dependencies" || *value.Check == "baseline" || *value.Check == "service_imports") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline", "service_imports"}))
 		}
 	}
 	if value.Commit != nil {

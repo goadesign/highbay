@@ -121,6 +121,10 @@ func serviceImportCategory(rule importguard.SourceRule) (genhighbay.ServiceImpor
 // The caller holds the card lock.
 func (c *ControlPlane) reviewedAdoption() (savedAdoption, error) {
 	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		return saved, err
+	}
+	saved.ImportGeneration, _, err = c.readServiceImportGeneration(saved)
 	if err != nil || saved.ServiceImports == nil {
 		return saved, err
 	}

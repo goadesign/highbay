@@ -118,9 +118,12 @@ observed repository class, module path, commit, and any readiness findings:
   Goa system design has no such list, starting design authorizes Highbay to
   run that commit's design code **on your computer with your file and network
   access** after the tests pass. The same applies to **Start migration**.
-  Highbay generates the list in a temporary copy. If the check fails, open
-  the saved request and select **Retry boundary check** to try the same commit
-  again. If you changed the design, commit the fix and start on the new commit.
+  Highbay generates the list in a temporary copy. If Highbay cannot verify
+  that the service boundary check's commands stopped, Discover asks you to
+  check them and select **Confirm commands stopped**. The baseline tests
+  stay passed. To run the boundary check again, open the saved request and
+  select **Retry boundary check**. If you changed the design, commit the fix
+  and start on the new commit.
   The Architect can read your request and report what the change should cover
   while Highbay runs the checks. Drafting and proposing start after the checks
   pass and you finish any required review.

@@ -199,43 +199,58 @@ func init() {
 	assert.Equal(t, importguard.RuleUnknownService, approved[0].Rule)
 }
 
-// TestServiceCheckFailureNamesGoCommandsThatMayStillRun checks that a service
-// check whose Go commands were not confirmed stopped says so, even when its
-// time limit ended it, instead of offering an ordinary retry.
-func TestServiceCheckFailureNamesGoCommandsThatMayStillRun(t *testing.T) {
+// TestServiceCheckFailureKeepsTheStep explains an ordinary service check failure.
+func TestServiceCheckFailureKeepsTheStep(t *testing.T) {
 	expired, cancel := context.WithDeadlineCause(t.Context(), time.Now().Add(-time.Second), errCheckTimeLimit)
 	t.Cleanup(cancel)
-	stuck := fmt.Errorf("reading the module's Go packages: %w", &procgroup.StopError{PGID: 4242, Err: errors.New("the group did not empty")})
-	generated := "Code generation failed while compiling the design.\nCommit any fixes, then retry."
-	cases := []struct {
-		name    string
-		ctx     context.Context
-		failure error
-		want    string
-	}{
-		{
-			name: "commands that may still run after the time limit", ctx: expired, failure: stuck,
-			want: "Highbay could not confirm that the service check's Go commands stopped, so it kept their files. " +
-				"Make sure none of them is still running, then retry the service check.",
-		},
-		{
-			name: "the time limit", ctx: expired, failure: context.DeadlineExceeded,
-			want: "The service check timed out. Retry the check on this commit.",
-		},
-		{name: "the step's own explanation", ctx: t.Context(), failure: errors.New("design compile failed"), want: generated},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			assert.Equal(t, tc.want, serviceCheckFailure(tc.ctx, tc.failure, generated))
-		})
-	}
+	const step = "Code generation failed while compiling the design. Commit any fixes, then retry."
+	assert.Equal(t, "The service check timed out. Retry the check on this commit.", serviceCheckFailure(expired, step))
+	assert.Equal(t, step, serviceCheckFailure(t.Context(), step))
 }
 
-// TestServiceCheckKeepsItsStopAcrossShutdown settles a service check while
-// the server stops, as the check's own work does after shutdown cancels it.
-// Only a check whose Go commands may still run saves its failure then, and
-// the next server keeps that failure instead of starting the check again.
-// A report, an ordinary stop, or a replaced check's result saves nothing.
+// TestServiceImportSettlementReleasesTheOperation checks the boundary a
+// queued request reaches after a finished service check unlocks the cards.
+// It must find the slot and the operation directory free together.
+func TestServiceImportSettlementReleasesTheOperation(t *testing.T) {
+	cp := newControlPlane(t, Options{})
+	dir := realTempDir(t)
+	lock, held, err := lockCheckOperation(dir)
+	require.NoError(t, err)
+	require.False(t, held)
+	require.NotNil(t, lock)
+	t.Cleanup(func() {
+		if lock != nil {
+			assert.NoError(t, releaseCheckLock(lock))
+		}
+	})
+	scan := serviceImportScan{
+		Outcome: needsDesignInventory, Generation: &serviceImportGeneration{StartedAt: time.Now().UTC()},
+	}
+	require.NoError(t, scan.saveLocked(lock))
+	opID := newOperationID()
+	cp.mu.Lock()
+	cp.activeAdoptionBaseline = opID
+	cp.mu.Unlock()
+	settling := lock
+	lock = nil
+	// No request owns the old checkout now. Its stopped commands make it
+	// safe to release both locks even though no result can be saved.
+	require.Error(t, cp.settleDesignImports(t.Context(), adoptionTarget{}, opID, settling,
+		serviceImportScan{}, "", context.Canceled))
+
+	cp.mu.Lock()
+	defer cp.mu.Unlock()
+	require.Empty(t, cp.activeAdoptionBaseline)
+	next, held, err := lockCheckOperation(dir)
+	require.NoError(t, err)
+	require.False(t, held, "the next admission cannot be left waiting on a completed check")
+	require.NotNil(t, next)
+	require.NoError(t, releaseCheckLock(next))
+}
+
+// TestServiceCheckKeepsItsStopAcrossShutdown proves the operation's own scan
+// prevents a saved request, a different commit, or reopening from losing an
+// unconfirmed service check even when the adoption record cannot be saved.
 func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
 	newFakeCheckGo(t)
 	repo := realTempDir(t)
@@ -249,64 +264,132 @@ func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
 	}
 	cp := newControlPlane(t, opts)
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
-	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, CallerID: "guide", Kind: CallerGuide})
 	check, err := cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
-	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add health reports."})
+	accepted, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
+	require.Equal(t, "passed", accepted.Adoption.Baseline.State)
 	_, target, err := cp.inspectAdoption(user)
 	require.NoError(t, err)
-	// The owner's saved request names this checkout, so its design may run.
+	dir := filepath.Join(cp.checkWorkDir, check.OpID)
+	lock, held, err := lockCheckOperation(dir)
+	require.NoError(t, err)
+	require.False(t, held)
+	require.NotNil(t, lock)
+	t.Cleanup(func() {
+		if lock != nil {
+			assert.NoError(t, releaseCheckLock(lock))
+		}
+	})
+	started := time.Now().UTC()
+	scan := serviceImportScan{Outcome: needsDesignInventory, Generation: &serviceImportGeneration{StartedAt: started}}
+	require.NoError(t, scan.saveLocked(lock))
 	cp.mu.Lock()
-	stored, found, err := cp.cards.loadBrief(brief.ChangeID)
-	require.NoError(t, err)
-	require.True(t, found)
-	stored.Delivery = queuedRepositoryDelivery(commit, genhighbay.AdoptionService{})
-	stored.Delivery.DesignTarget = &target
-	require.NoError(t, cp.cards.replaceBriefManifest(stored))
-	before, err := cp.cards.loadAdoption()
+	cp.activeAdoptionBaseline = check.OpID
 	cp.mu.Unlock()
+	scratch := filepath.Join(dir, "committed-design-test")
+	require.NoError(t, os.Mkdir(scratch, 0o700))
+
+	running, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
-	require.True(t, before.needsDesignCheck())
-	require.Nil(t, before.ImportCheckFailure)
+	assert.EqualValues(t, "checking_service_imports", running.Adoption.NextAction)
+	assert.Nil(t, running.Adoption.UnconfirmedCheck)
+	confirm := &genhighbay.ConfirmCheckStoppedPayload{OpID: check.OpID}
+	require.ErrorContains(t, cp.ConfirmCheckStopped(user, confirm), "still holds its files")
+	staging := filepath.Join(cp.cards.dir, adoptionStaging)
+	adoption := filepath.Join(cp.cards.dir, adoptionFile)
+	before, err := os.ReadFile(adoption)
+	require.NoError(t, err)
+	require.NoError(t, os.Mkdir(staging, 0o700))
+
+	stuck := fmt.Errorf("evaluating the design: %w", &procgroup.StopError{
+		PGID: 4242, Err: errors.New("the group did not empty"),
+	})
+	settling := lock
+	lock = nil
+	require.ErrorIs(t, cp.settleDesignImports(user, target, check.OpID, settling, serviceImportScan{}, "", stuck), stuck)
+	after, err := os.ReadFile(adoption)
+	require.NoError(t, err)
+	assert.Equal(t, before, after, "the operation record keeps the stop without the adoption save")
+	inUse, err := CheckOperationsInUse(cp.cards.dir)
+	require.NoError(t, err)
+	assert.True(t, inUse)
+	assert.DirExists(t, scratch)
+
+	brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "ffb57bdd-8918-4041-8e15-8831c563671f",
+		Brief:         "Add health reports.",
+		Commit:        commit,
+	})
+	require.NoError(t, err)
+	assert.EqualValues(t, "none", brief.Action)
+	cp.work.wait(checkWork)
+	adoptionTestGit(t, repo, "switch", "-c", "another-commit")
+	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Select another commit")
+	other := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: other})
+	require.Error(t, err, "a new baseline cannot hide the earlier generation")
+
+	reopen := func() {
+		t.Helper()
+		require.NoError(t, cp.Close())
+		cp = newControlPlane(t, opts)
+		cp.work.wait(checkWork)
+	}
+	requireHeld := func() {
+		t.Helper()
+		view, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		require.EqualValues(t, "confirm_check_stopped", view.Adoption.NextAction)
+		require.NotNil(t, view.Adoption.UnconfirmedCheck)
+		assert.Equal(t, check.OpID, view.Adoption.UnconfirmedCheck.OpID)
+		assert.Equal(t, commit, view.Adoption.UnconfirmedCheck.Commit)
+		assert.Equal(t, "service_imports", view.Adoption.UnconfirmedCheck.Check)
+		assert.Equal(t, started.Format(time.RFC3339Nano), view.Adoption.UnconfirmedCheck.StartedAt)
+	}
+	reopen()
+	requireHeld()
+	require.Error(t, cp.ConfirmCheckStopped(user, confirm), "save refused before adoption rename")
+	requireHeld()
+	require.DirExists(t, scratch)
+	require.NoError(t, os.Remove(staging))
+
+	reopen()
+	requireHeld()
+	flushFailed := errors.New("simulated adoption directory flush failure")
+	cp.mu.Lock()
+	syncAdoptionDir := cp.cards.syncAdoptionDir
+	cp.cards.syncAdoptionDir = func(_ string) error { return flushFailed }
+	cp.mu.Unlock()
+	require.ErrorIs(t, cp.ConfirmCheckStopped(user, confirm), flushFailed)
+	cp.mu.Lock()
+	cp.cards.syncAdoptionDir = syncAdoptionDir
+	cp.mu.Unlock()
+	requireHeld()
+	require.DirExists(t, scratch)
+
+	// A refused cleanup leaves the confirmed operation discoverable as well.
+	receipt := filepath.Join(dir, checkScratchFile)
+	require.NoError(t, os.WriteFile(receipt, []byte("damaged receipt"), 0o600))
+	require.Error(t, cp.ConfirmCheckStopped(user, confirm))
+	requireHeld()
+	require.DirExists(t, scratch)
+	require.NoError(t, os.Remove(receipt))
+	require.NoError(t, cp.ConfirmCheckStopped(user, confirm))
+	require.NoDirExists(t, scratch)
+
+	adoptionTestGit(t, repo, "switch", "-")
+	cp.advanceRepositoryBriefs(user, commit, "")
+	cp.work.wait(checkWork)
+	reopen()
 	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
-
-	cp.cancelServer()
-	stopped, cancel := context.WithCancel(t.Context())
-	cancel()
-	dir := filepath.Join(cp.checkWorkDir, check.OpID)
-	stuck := fmt.Errorf("evaluating the design: %w", &procgroup.StopError{PGID: 4242, Err: errors.New("the group did not empty")})
-	for _, tc := range []struct {
-		name    string
-		opID    string
-		scan    serviceImportScan
-		failure error
-	}{
-		{name: "a replaced check's stop", opID: newOperationID(), failure: stuck},
-		{name: "a report", opID: check.OpID, scan: serviceImportScan{Outcome: importsChecked}},
-		{name: "an ordinary stop", opID: check.OpID, failure: context.Canceled},
-	} {
-		assert.Error(t, cp.settleDesignImports(stopped, target, tc.opID, dir, tc.scan, "", tc.failure), tc.name)
-		cp.mu.RLock()
-		after, err := cp.cards.loadAdoption()
-		cp.mu.RUnlock()
-		require.NoError(t, err)
-		assert.Equal(t, before, after, "%s saves nothing while the server stops", tc.name)
-	}
-
-	err = cp.settleDesignImports(stopped, target, check.OpID, dir, serviceImportScan{}, "", stuck)
-	assert.ErrorIs(t, err, stuck)
-	const kept = "Highbay could not confirm that the service check's Go commands stopped, so it kept their files. " +
-		"Make sure none of them is still running, then retry the service check."
-	require.NoError(t, cp.Close())
-	cp = newControlPlane(t, opts)
-	cp.work.wait(checkWork)
-	reopened, err := cp.GetWorkspace(user)
+	assert.EqualValues(t, "retry_service_imports", view.Adoption.NextAction)
+	assert.Nil(t, view.Adoption.UnconfirmedCheck)
+	require.Equal(t, accepted.Adoption.Baseline, view.Adoption.Baseline)
+	saved, err := readServiceImports(dir)
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.WorkspaceNextAction("retry_service_imports"), reopened.Adoption.NextAction)
-	require.NotNil(t, reopened.Adoption.ImportCheckFailure)
-	assert.Equal(t, kept, reopened.Adoption.ImportCheckFailure.Message, "the next server did not run the check again")
-	assert.Equal(t, view.Adoption.Baseline, reopened.Adoption.Baseline)
+	assert.Equal(t, needsDesignInventory, saved.Outcome)
+	assert.Nil(t, saved.Generation, "confirmation and reopening start no new generation")
 }

@@ -17951,9 +17951,9 @@ type ServiceFilesWithoutOwnerResponseBody struct {
 type UnconfirmedCheckResponseBody struct {
 	// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
 	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
-	// Which check it was: dependencies, the design dependency check that downloads
-	// and selects modules, or baseline, the check that downloads modules and runs
-	// the module's tests.
+	// Which check it was: dependencies selects Go modules, baseline runs the
+	// module's tests, and service_imports runs the committed design to check
+	// service boundaries.
 	Check string `form:"check" json:"check" xml:"check"`
 	// Exact commit the check read.
 	Commit string `form:"commit" json:"commit" xml:"commit"`

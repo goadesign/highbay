@@ -47,7 +47,7 @@ type checkHandoff struct {
 func (c *ControlPlane) nextFirstUseStep(
 	adoption *genhighbay.WorkspaceAdoption, saved savedAdoption, target adoptionTarget, authorizedDesign bool,
 ) firstUseStep {
-	if adoption.NextAction == "resolve_findings" {
+	if adoption.NextAction == "resolve_findings" || adoption.NextAction == "confirm_check_stopped" {
 		return firstUseWaits
 	}
 	if target.Class.IsGoa() {

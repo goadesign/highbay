@@ -131,14 +131,21 @@ func (c *ControlPlane) admitBaselineCheck(
 			return state.Baseline, nil
 		}
 		if saved.needsImportScan() {
-			if saved, err = c.saveCheckedAdoption(saved); err != nil {
+			saved, err = c.saveCheckedAdoption(saved)
+			if !savePublished(err) {
 				return nil, err
 			}
-			// Completing the earlier pass can record a setup failure instead.
-			if saved.Baseline.State != "passed" {
-				return saved.Baseline, nil
+			// The summary is visible even if its flush failed. A scan that
+			// instead recorded a setup failure has no readiness to hand off.
+			if saved.Baseline.State == "passed" {
+				c.work.start(checkWork, func() { c.notifyQueuedBriefs(c.serverCtx, commit) })
 			}
-			c.work.start(checkWork, func() { c.notifyQueuedBriefs(c.serverCtx, commit) })
+			if err != nil {
+				return nil, unflushedAdoptionFault(ctx, err,
+					"Highbay saved the service boundary scan for this commit. Discover shows the current result. "+
+						"Highbay could not flush the save to disk, so the result may need to be read again after a restart.")
+			}
+			return saved.Baseline, nil
 		}
 		switch state.Baseline.State {
 		case "running", "passed", "tests_failed":

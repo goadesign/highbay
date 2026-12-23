@@ -231,6 +231,12 @@ func clearConfirmedCheck(dir string) error {
 // waiting. It returns no lock for a missing folder, and held when a check
 // helper holds the lock.
 func lockCheckOperation(dir string) (lock *os.File, held bool, err error) {
+	return openCheckOperation(dir, unix.LOCK_EX)
+}
+
+// openCheckOperation holds the named directory with the selected lock mode.
+// Shared reads can overlap without looking like an active writer.
+func openCheckOperation(dir string, mode int) (lock *os.File, held bool, err error) {
 	fd, err := unix.Open(dir, openDirFlags, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, false, nil
@@ -239,7 +245,7 @@ func lockCheckOperation(dir string) (lock *os.File, held bool, err error) {
 		return nil, false, err
 	}
 	lock = os.NewFile(uintptr(fd), dir)
-	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
+	if err := unix.Flock(fd, mode|unix.LOCK_NB); err != nil {
 		if errors.Is(err, unix.EWOULDBLOCK) {
 			return nil, true, lock.Close()
 		}
@@ -267,6 +273,10 @@ func recoverHeldCheck(lock *os.File) (bool, error) {
 				filepath.Base(lock.Name()), filepath.Join(lock.Name(), activeCheckFile))
 		}
 		return true, activeErr
+	}
+	scan, scanErr := readServiceImportsAt(fd)
+	if scanErr != nil || scan.Generation != nil {
+		return true, scanErr
 	}
 	if receiptErr == nil {
 		return false, removeOperationScratch(lock)

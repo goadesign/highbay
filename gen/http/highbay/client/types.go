@@ -17951,9 +17951,9 @@ type ServiceFilesWithoutOwnerResponseBody struct {
 type UnconfirmedCheckResponseBody struct {
 	// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
 	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
-	// Which check it was: dependencies, the design dependency check that downloads
-	// and selects modules, or baseline, the check that downloads modules and runs
-	// the module's tests.
+	// Which check it was: dependencies selects Go modules, baseline runs the
+	// module's tests, and service_imports runs the committed design to check
+	// service boundaries.
 	Check *string `form:"check,omitempty" json:"check,omitempty" xml:"check,omitempty"`
 	// Exact commit the check read.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
@@ -90428,8 +90428,8 @@ func ValidateUnconfirmedCheckResponseBody(body *UnconfirmedCheckResponseBody) (e
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *body.OpID, "^[0-9a-f]{32}$"))
 	}
 	if body.Check != nil {
-		if !(*body.Check == "dependencies" || *body.Check == "baseline") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *body.Check, []any{"dependencies", "baseline"}))
+		if !(*body.Check == "dependencies" || *body.Check == "baseline" || *body.Check == "service_imports") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *body.Check, []any{"dependencies", "baseline", "service_imports"}))
 		}
 	}
 	if body.Commit != nil {
@@ -90466,8 +90466,8 @@ func validateUnconfirmedCheckResponseBody(body *UnconfirmedCheckResponseBody, pa
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".op_id", *body.OpID, "^[0-9a-f]{32}$"))
 	}
 	if body.Check != nil {
-		if !(*body.Check == "dependencies" || *body.Check == "baseline") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".check", *body.Check, []any{"dependencies", "baseline"}))
+		if !(*body.Check == "dependencies" || *body.Check == "baseline" || *body.Check == "service_imports") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".check", *body.Check, []any{"dependencies", "baseline", "service_imports"}))
 		}
 	}
 	if body.Commit != nil {

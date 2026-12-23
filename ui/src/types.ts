@@ -2101,7 +2101,7 @@ export type UnchangedFile = Record<string, never>;
 
 export interface UnconfirmedCheck {
   accepts_requests: boolean;
-  check: "dependencies" | "baseline";
+  check: "dependencies" | "baseline" | "service_imports";
   commit: string;
   module_path: string;
   op_id: string;
@@ -16209,7 +16209,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "dependencies",
-          "baseline"
+          "baseline",
+          "service_imports"
         ]
       },
       "commit": {

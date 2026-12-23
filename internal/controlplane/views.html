@@ -116196,7 +116196,8 @@ check: {
 type: "string",
 enum: [
 "dependencies",
-"baseline"
+"baseline",
+"service_imports"
 ]
 },
 commit: {
@@ -137103,7 +137104,7 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("header", { className: "adoption-head", children: /* @__PURE__ */ (0, import_jsx_runtime109.jsxs)("div", { className: "adoption-title", children: [
 namedByStage ? null : /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("h2", { id: headingID2, children: "Check whether the earlier commands stopped" }),
 /* @__PURE__ */ (0, import_jsx_runtime109.jsxs)("div", { className: "adoption-meta", children: [
-/* @__PURE__ */ (0, import_jsx_runtime109.jsx)("span", { children: check2.check === "baseline" ? "Baseline tests" : "Dependency check" }),
+/* @__PURE__ */ (0, import_jsx_runtime109.jsx)("span", { children: check2.check === "baseline" ? "Baseline tests" : check2.check === "service_imports" ? "Service boundary check" : "Dependency check" }),
 /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("code", { children: check2.module_path }),
 /* @__PURE__ */ (0, import_jsx_runtime109.jsxs)("span", { children: [
 "Commit ",
@@ -137116,7 +137117,7 @@ namedByStage ? null : /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("h2", { id:
 ] })
 ] }) }),
 /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("p", { className: "adoption-baseline-copy", children: "Highbay couldn\u2019t verify that all commands ended." }),
-/* @__PURE__ */ (0, import_jsx_runtime109.jsx)("p", { className: "adoption-baseline-copy", id: effectID, children: "Confirm only when the commands have ended. This removes temporary files and lets other checks run. It won\u2019t stop programs or restart checks you stopped." }),
+/* @__PURE__ */ (0, import_jsx_runtime109.jsx)("p", { className: "adoption-baseline-copy", id: effectID, children: check2.check === "service_imports" ? "Confirm only when the commands have ended. Highbay removes the temporary files. Open the saved request and select Retry boundary check to run it again." : "Confirm only when the commands have ended. This removes temporary files and lets other checks run. It won\u2019t stop programs or restart checks you stopped." }),
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
 /* @__PURE__ */ (0, import_jsx_runtime109.jsxs)("div", { className: "adoption-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime109.jsx)(LinkButton, { variant: "text", "aria-pressed": guideOpen || void 0, onClick: onOpenGuide, children: "How to check" }),
@@ -137151,6 +137152,14 @@ check2.check === "baseline" ? /* @__PURE__ */ (0, import_jsx_runtime109.jsxs)("l
 "; the test programs it built, whose names end in ",
 /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("code", { children: ".test" }),
 "; anything those tests start, for example a database, a web server or a browser; and downloads by ",
+/* @__PURE__ */ (0, import_jsx_runtime109.jsx)("code", { children: "git" }),
+", ",
+/* @__PURE__ */ (0, import_jsx_runtime109.jsx)("code", { children: "ssh" }),
+" and their helpers."
+] }) : check2.check === "service_imports" ? /* @__PURE__ */ (0, import_jsx_runtime109.jsxs)("li", { children: [
+"Look for programs this check could have started: ",
+/* @__PURE__ */ (0, import_jsx_runtime109.jsx)("code", { children: "go" }),
+", the compiled design program, and downloads by ",
 /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("code", { children: "git" }),
 ", ",
 /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("code", { children: "ssh" }),

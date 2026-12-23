@@ -79,6 +79,9 @@ type (
 		ImportScan importScanOutcome `json:"import_scan,omitempty"`
 		// ImportCheckFailure persists a failed generation until the owner retries.
 		ImportCheckFailure *genhighbay.ServiceImportCheckFailure `json:"import_check_failure,omitempty"`
+		// ImportGeneration is read from the passed baseline's operation
+		// when its generation no longer holds the operation lock.
+		ImportGeneration *serviceImportGeneration `json:"-"`
 		// ServiceImports summarizes the check output for Discover.
 		ServiceImports *genhighbay.ServiceImportReview `json:"service_imports,omitempty"`
 		// ImportDecision comes from the accepted request, never a second saved copy.
@@ -404,6 +407,12 @@ func (c *ControlPlane) presentUnconfirmedCheck(state *genhighbay.WorkspaceAdopti
 			OpID: saved.Baseline.OpID, Check: stoppedBaseline,
 			Commit: saved.Baseline.Commit, ModulePath: saved.Baseline.ModulePath,
 			StartedAt: saved.BaselineStartedAt.Format(time.RFC3339),
+		}
+	case saved.ImportGeneration != nil:
+		check = &genhighbay.UnconfirmedCheck{
+			OpID: saved.Baseline.OpID, Check: "service_imports",
+			Commit: saved.Baseline.Commit, ModulePath: saved.Baseline.ModulePath,
+			StartedAt: saved.ImportGeneration.StartedAt.Format(time.RFC3339Nano),
 		}
 	default:
 		return

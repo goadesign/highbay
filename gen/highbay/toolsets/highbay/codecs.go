@@ -7722,7 +7722,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("check")},
 		JSONType:    "string",
-		Description: "Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module's tests.",
+		Description: "Which check it was: dependencies selects Go modules, baseline runs the module's tests, and service_imports runs the committed design to check service boundaries.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("commit")},
@@ -9274,7 +9274,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("check")},
 		JSONType:    "string",
-		Description: "Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module's tests.",
+		Description: "Which check it was: dependencies selects Go modules, baseline runs the module's tests, and service_imports runs the committed design to check service boundaries.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("commit")},
@@ -18314,7 +18314,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("check")},
 		JSONType:    "string",
-		Description: "Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module's tests.",
+		Description: "Which check it was: dependencies selects Go modules, baseline runs the module's tests, and service_imports runs the committed design to check service boundaries.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("commit")},
@@ -85431,7 +85431,7 @@ func validateBeginChangeResultUnconfirmedCheckTransportJSONValue(path string, va
 		case "check":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module's tests.",
+				typed[key], "Which check it was: dependencies selects Go modules, baseline runs the module's tests, and service_imports runs the committed design to check service boundaries.",
 			); err != nil {
 				return err
 			}

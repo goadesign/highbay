@@ -1534,12 +1534,13 @@ rerun waits for an explicit owner action.
 
 `POST /workspace/adoption/checks/{op_id}/confirm-stopped`, the project owner.
 A design dependency check and the baseline tests run Go in a check helper.
-When the project server restarts and finds that the helper started Go but
-cannot confirm that Go and the programs it started have exited, or when a
-check's own stop cannot confirm it, the check becomes unconfirmed. On every
-checkout, `adoption.next_action` is then `confirm_check_stopped`, and
+A service boundary check runs Go in a private copy of the committed design
+when the commit has no generated service inventory. Discover offers
+confirmation after one of these checks loses its operation lock and Highbay
+cannot confirm that its commands exited. On every checkout,
+`adoption.next_action` is then `confirm_check_stopped` and
 `adoption.unconfirmed_check` names the check: `op_id`, `check`
-(`dependencies` or `baseline`), `commit`, `module_path`, and `started_at`. Its
+(`dependencies`, `baseline`, or `service_imports`), `commit`, `module_path`, and `started_at`. Its
 `accepts_requests` says whether
 [`start_repository_brief`](#start_repository_brief) can save a new request on
 the current checkout to wait for the confirmation. Until the owner confirms,
@@ -1547,17 +1548,19 @@ Highbay starts no other repository check in the project. Saving words and an
 established project's other work stay available.
 
 Once you have checked that those commands ended, send the check's `op_id`.
-Highbay removes the check's temporary files and saves it as a check that did
-not finish. On its checkout, `adoption.next_action` becomes
-`retry_design_dependencies` for a dependency check, which you retry from the
-saved request, or `run_baseline` for the baseline tests, saved as
-`interrupted` with `failure_reason` `cleanup_confirmed`. Only you start that
+Highbay removes the check's temporary files and records the need for a
+retry. On its checkout, `adoption.next_action` becomes
+`retry_design_dependencies` for a dependency check or `run_baseline` for
+baseline tests, saved as `interrupted` with `failure_reason`
+`cleanup_confirmed`. A service boundary check keeps its passing baseline
+and offers `retry_service_imports` on the saved request. Only you start that
 check again, with the retry Discover offers: a request saved on that checkout
 waits for it, also after a restart. A check you had
 [stopped](#stop_repository_check) stays stopped: its step is `restart_check`.
-A request saved on another current checkout then takes its next step. The
-project keeps one saved result of each check, so the wait lasts until a check
-on another checkout replaces it. The response is empty (`204 No Content`).
+After confirmation of a dependency check or baseline, a request saved on
+another current checkout takes its next step. For a service boundary check,
+confirmation completes cleanup and leaves repository checks to their own
+actions. The response is empty (`204 No Content`).
 
 Anyone but the project owner gets `forbidden` (`403`). The call returns
 `conflict` (`409`) and removes nothing when no check with this `op_id` waits

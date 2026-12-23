@@ -533,9 +533,9 @@ type Service interface {
 	RerunBaselineCheck(context.Context, *RerunBaselineCheckPayload) (res *BaselineCheck, err error)
 	// Record the project owner's confirmation that the commands of the unconfirmed
 	// check Discover shows have ended. Highbay removes that check's temporary
-	// files and records the check as unfinished, so its commit offers a retry,
-	// then lets queued work on the current commit continue. It stops no process
-	// and keeps every saved request. Read get_workspace for the next action.
+	// files and gives the owner a separate retry. A confirmed service boundary
+	// check keeps its passing baseline tests. Confirmation stops no process and
+	// keeps every saved request. Read get_workspace for the next action.
 	ConfirmCheckStopped(context.Context, *ConfirmCheckStoppedPayload) (err error)
 	// Stop the repository check Discover shows as running: the design dependency
 	// check or the baseline check, named by its operation ID. Highbay saves that
@@ -8809,16 +8809,15 @@ type UnavailableEarlierRequest struct {
 type UnchangedFile struct {
 }
 
-// A design dependency check or baseline check that ended without Highbay
-// confirming that the Go commands it may have started, and the programs they
-// started, exited. Highbay starts no other repository check in the project
-// until the owner confirms with confirm_check_stopped that they ended.
+// A design dependency check, baseline check, or service boundary check whose
+// commands and child programs may still be running. Other repository checks in
+// this project wait for the owner to confirm through confirm_check_stopped.
 type UnconfirmedCheck struct {
 	// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
 	OpID string
-	// Which check it was: dependencies, the design dependency check that downloads
-	// and selects modules, or baseline, the check that downloads modules and runs
-	// the module's tests.
+	// Which check it was: dependencies selects Go modules, baseline runs the
+	// module's tests, and service_imports runs the committed design to check
+	// service boundaries.
 	Check string
 	// Exact commit the check read.
 	Commit RepositoryCommit
@@ -32175,9 +32174,9 @@ func validatejsonUnchangedFileTransport(value *jsonUnchangedFileTransport) (err 
 type jsonUnconfirmedCheckTransport struct {
 	// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
 	OpID *string `json:"op_id"`
-	// Which check it was: dependencies, the design dependency check that downloads
-	// and selects modules, or baseline, the check that downloads modules and runs
-	// the module's tests.
+	// Which check it was: dependencies selects Go modules, baseline runs the
+	// module's tests, and service_imports runs the committed design to check
+	// service boundaries.
 	Check *string `json:"check"`
 	// Exact commit the check read.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
@@ -32219,8 +32218,8 @@ func validatejsonUnconfirmedCheckTransport(value *jsonUnconfirmedCheckTransport)
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
 	}
 	if value.Check != nil {
-		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		if !(*value.Check == "dependencies" || *value.Check == "baseline" || *value.Check == "service_imports") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline", "service_imports"}))
 		}
 	}
 	if value.Commit != nil {
@@ -36285,8 +36284,8 @@ func validateServiceFilesWithoutOwnerOriginal(value *ServiceFilesWithoutOwner) (
 // validateUnconfirmedCheckOriginal checks the original typed value before JSON conversion.
 func validateUnconfirmedCheckOriginal(value *UnconfirmedCheck) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.op_id", value.OpID, "^[0-9a-f]{32}$"))
-	if !(value.Check == "dependencies" || value.Check == "baseline") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.check", value.Check, []any{"dependencies", "baseline"}))
+	if !(value.Check == "dependencies" || value.Check == "baseline" || value.Check == "service_imports") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.check", value.Check, []any{"dependencies", "baseline", "service_imports"}))
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.started_at", value.StartedAt, goa.FormatDateTime))
@@ -144746,7 +144745,7 @@ func validateArchitectBriefJSONValue18(path string, value any, description strin
 		case "check":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module's tests.",
+				typed[key], "Which check it was: dependencies selects Go modules, baseline runs the module's tests, and service_imports runs the committed design to check service boundaries.",
 			); err != nil {
 				return err
 			}

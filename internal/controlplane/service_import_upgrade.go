@@ -112,6 +112,11 @@ func (scan serviceImportScan) publish(dir string) (retErr error) {
 		return err
 	}
 	defer func() { retErr = errors.Join(retErr, evidence.Close()) }()
+	return scan.publishTo(evidence)
+}
+
+// publishTo writes the report and scan in the opened operation directory.
+func (scan serviceImportScan) publishTo(evidence *os.Root) error {
 	if len(scan.Findings) > 0 {
 		if err := scan.appendReport(evidence); err != nil {
 			return err

@@ -101,6 +101,10 @@ func (c *ControlPlane) ConfirmCheckStopped(ctx context.Context, p *genhighbay.Co
 	if err != nil {
 		return err
 	}
+	if c.checkWorkDir != "" && saved.needsDesignCheck() && saved.Baseline.OpID == p.OpID &&
+		c.sameAdoptionWorkspace(saved.BaselineTarget, target) {
+		return c.confirmServiceImportStop(ctx, saved, p.OpID)
+	}
 	// The requested check must be the saved one, have read this project
 	// folder, and hold the slot.
 	check := saved.Dependencies
@@ -474,11 +478,16 @@ func (c *ControlPlane) settleSavedDependencyCheck() (settled bool, err error) {
 		baselineState, readErr = readCheckOperation(filepath.Join(c.checkWorkDir, baseline.OpID))
 		err = errors.Join(err, readErr)
 	}
+	importGeneration, importHeld, importErr := c.readServiceImportGeneration(saved)
+	err = errors.Join(err, importErr)
 	switch {
 	case check != nil && check.State == "cleanup_failed":
 		c.activeAdoptionBaseline = check.OpID
 		settled = true
 	case unconfirmedBaseline(saved):
+		c.activeAdoptionBaseline = baseline.OpID
+		settled = true
+	case importGeneration != nil || importHeld || importErr != nil:
 		c.activeAdoptionBaseline = baseline.OpID
 		settled = true
 	case checkState == checkOperationHeld:

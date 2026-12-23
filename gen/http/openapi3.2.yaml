@@ -630,7 +630,7 @@ paths:
                                         total: 7672735837828766138
                                     unconfirmed_check:
                                         accepts_requests: false
-                                        check: baseline
+                                        check: dependencies
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         module_path: Ut quam.
                                         op_id: 057333205aeaf1816bf252defd871348
@@ -1688,7 +1688,7 @@ paths:
                                         total: 7672735837828766138
                                     unconfirmed_check:
                                         accepts_requests: false
-                                        check: baseline
+                                        check: dependencies
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         module_path: Ut quam.
                                         op_id: 057333205aeaf1816bf252defd871348
@@ -9115,7 +9115,7 @@ paths:
                                         total: 7672735837828766138
                                     unconfirmed_check:
                                         accepts_requests: false
-                                        check: baseline
+                                        check: dependencies
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         module_path: Ut quam.
                                         op_id: 057333205aeaf1816bf252defd871348
@@ -14396,7 +14396,7 @@ paths:
                                         total: 7672735837828766138
                                     unconfirmed_check:
                                         accepts_requests: false
-                                        check: baseline
+                                        check: dependencies
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         module_path: Ut quam.
                                         op_id: 057333205aeaf1816bf252defd871348
@@ -15283,7 +15283,7 @@ paths:
                                         total: 7672735837828766138
                                     unconfirmed_check:
                                         accepts_requests: false
-                                        check: baseline
+                                        check: dependencies
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         module_path: Ut quam.
                                         op_id: 057333205aeaf1816bf252defd871348
@@ -18569,7 +18569,7 @@ paths:
                                         total: 7672735837828766138
                                     unconfirmed_check:
                                         accepts_requests: false
-                                        check: baseline
+                                        check: dependencies
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         module_path: Ut quam.
                                         op_id: 057333205aeaf1816bf252defd871348
@@ -30673,7 +30673,7 @@ paths:
             tags:
                 - highbay
             summary: confirm_check_stopped highbay
-            description: Record the project owner's confirmation that the commands of the unconfirmed check Discover shows have ended. Highbay removes that check's temporary files and records the check as unfinished, so its commit offers a retry, then lets queued work on the current commit continue. It stops no process and keeps every saved request. Read get_workspace for the next action.
+            description: Record the project owner's confirmation that the commands of the unconfirmed check Discover shows have ended. Highbay removes that check's temporary files and gives the owner a separate retry. A confirmed service boundary check keeps its passing baseline tests. Confirmation stops no process and keeps every saved request. Read get_workspace for the next action.
             operationId: highbay#confirm_check_stopped
             parameters:
                 - name: op_id
@@ -33997,7 +33997,7 @@ paths:
                                         total: 7672735837828766138
                                     unconfirmed_check:
                                         accepts_requests: false
-                                        check: baseline
+                                        check: dependencies
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         module_path: Ut quam.
                                         op_id: 057333205aeaf1816bf252defd871348
@@ -36658,7 +36658,7 @@ components:
                         total: 7672735837828766138
                     unconfirmed_check:
                         accepts_requests: false
-                        check: baseline
+                        check: dependencies
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         module_path: Ut quam.
                         op_id: 057333205aeaf1816bf252defd871348
@@ -37630,7 +37630,7 @@ components:
                         total: 7672735837828766138
                     unconfirmed_check:
                         accepts_requests: false
-                        check: baseline
+                        check: dependencies
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         module_path: Ut quam.
                         op_id: 057333205aeaf1816bf252defd871348
@@ -78541,11 +78541,12 @@ components:
                     example: false
                 check:
                     type: string
-                    description: 'Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module''s tests.'
-                    example: baseline
+                    description: 'Which check it was: dependencies selects Go modules, baseline runs the module''s tests, and service_imports runs the committed design to check service boundaries.'
+                    example: dependencies
                     enum:
                         - dependencies
                         - baseline
+                        - service_imports
                 commit:
                     $ref: '#/components/schemas/RepositoryCommit'
                 module_path:
@@ -78562,10 +78563,10 @@ components:
                     description: When Highbay started the check.
                     example: "1976-10-29T07:15:57Z"
                     format: date-time
-            description: A design dependency check or baseline check that ended without Highbay confirming that the Go commands it may have started, and the programs they started, exited. Highbay starts no other repository check in the project until the owner confirms with confirm_check_stopped that they ended.
+            description: A design dependency check, baseline check, or service boundary check whose commands and child programs may still be running. Other repository checks in this project wait for the owner to confirm through confirm_check_stopped.
             example:
                 accepts_requests: false
-                check: baseline
+                check: dependencies
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 module_path: Ut quam.
                 op_id: 057333205aeaf1816bf252defd871348
@@ -82161,7 +82162,7 @@ components:
                     total: 7672735837828766138
                 unconfirmed_check:
                     accepts_requests: false
-                    check: baseline
+                    check: dependencies
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     module_path: Ut quam.
                     op_id: 057333205aeaf1816bf252defd871348
@@ -83228,7 +83229,7 @@ components:
                         total: 7672735837828766138
                     unconfirmed_check:
                         accepts_requests: false
-                        check: baseline
+                        check: dependencies
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         module_path: Ut quam.
                         op_id: 057333205aeaf1816bf252defd871348

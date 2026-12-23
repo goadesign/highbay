@@ -220,6 +220,64 @@ func TestAdoptionUpgradesPassingCheck(t *testing.T) {
 	assert.Equal(t, next, after)
 }
 
+// TestPublishedStaticImportScanNotifiesSavedRequest follows the owner reading
+// an earlier passing baseline while a saved request waits for its import scan.
+// Only a published workspace result can release the request's notice.
+func TestPublishedStaticImportScanNotifiesSavedRequest(t *testing.T) {
+	pass := saveLegacyPass(t, map[string]string{
+		"go.mod":                  "module example.com/shop\n\ngo 1.27\n",
+		"main.go":                 "package main\n\nfunc main() {}\n",
+		importguard.InventoryPath: "{}",
+	})
+	adoptionTestGit(t, pass.repo, "switch", "-c", "later")
+	adoptionTestGit(t, pass.repo, "commit", "--allow-empty", "-m", "Another commit")
+	cp := newControlPlane(t, pass.opts)
+	cp.work.wait(checkWork)
+	adoptionTestGit(t, pass.repo, "switch", "main")
+
+	guide := WithPrincipal(t.Context(), Principal{ID: pass.opts.Team.Owner, CallerID: "guide", Kind: CallerGuide})
+	request, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add an order lookup."})
+	require.NoError(t, err)
+	cp.mu.Lock()
+	brief, found, err := cp.cards.loadBrief(request.ChangeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	brief.Delivery = queuedRepositoryDelivery(pass.target.Commit, genhighbay.AdoptionService{})
+	require.NoError(t, cp.cards.replaceBriefManifest(brief))
+	cp.mu.Unlock()
+	team := pass.opts.Team.Service.(*teamServiceFixture)
+	wakes := func() int {
+		team.mu.Lock()
+		defer team.mu.Unlock()
+		return slicesCount(team.calls, "wake:"+request.ChangeID)
+	}
+
+	payload := &genhighbay.RunBaselineCheckPayload{Commit: pass.target.Commit}
+	staging := filepath.Join(cp.cards.dir, adoptionStaging)
+	require.NoError(t, os.Mkdir(staging, 0o700))
+	_, err = cp.RunBaselineCheck(pass.user, payload)
+	require.Error(t, err)
+	cp.work.wait(checkWork)
+	require.Zero(t, wakes(), "the previous summary still held the request")
+	require.NoError(t, os.Remove(staging))
+
+	cp.mu.Lock()
+	cp.cards.syncAdoptionDir = func(_ string) error { return errors.New("fixture adoption directory flush failed") }
+	cp.mu.Unlock()
+	_, err = cp.RunBaselineCheck(pass.user, payload)
+	require.ErrorContains(t, err, "could not flush the save to disk")
+	cp.work.wait(checkWork)
+	require.Equal(t, 1, wakes(), "the published scan releases this request once")
+	submitted, err := cp.ReadSubmittedBrief(pass.user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: request.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, submitted.Delivery)
+	require.Equal(t, pass.target.Commit, submitted.Delivery.Commit)
+	assert.EqualValues(t, "sent", submitted.Delivery.State)
+	view, err := cp.GetWorkspace(pass.user)
+	require.NoError(t, err)
+	assert.Equal(t, &pass.baseline, view.Adoption.Baseline)
+}
+
 // TestReviewedDesignIssuesReadTheReviewedCommit checks that a review which
 // left an unowned service design file as it is keeps only what today's rules
 // refuse in that file of the reviewed commit. A later change to a package the

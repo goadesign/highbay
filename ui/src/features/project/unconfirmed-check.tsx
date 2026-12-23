@@ -66,7 +66,8 @@ export function UnconfirmedCheckNotice({
         <div className="adoption-title">
           {namedByStage ? null : <h2 id={headingID}>Check whether the earlier commands stopped</h2>}
           <div className="adoption-meta">
-            <span>{check.check === "baseline" ? "Baseline tests" : "Dependency check"}</span>
+            <span>{check.check === "baseline" ? "Baseline tests"
+              : check.check === "service_imports" ? "Service boundary check" : "Dependency check"}</span>
             <code>{check.module_path}</code>
             <span>Commit <code>{shortCommit(check.commit)}</code></span>
             <span>Started <time dateTime={check.started_at}>{started}</time></span>
@@ -75,8 +76,9 @@ export function UnconfirmedCheckNotice({
       </header>
       <p className="adoption-baseline-copy">Highbay couldn’t verify that all commands ended.</p>
       <p className="adoption-baseline-copy" id={effectID}>
-        Confirm only when the commands have ended. This removes temporary files and lets other checks run. It won’t stop
-        programs or restart checks you stopped.
+        {check.check === "service_imports"
+          ? "Confirm only when the commands have ended. Highbay removes the temporary files. Open the saved request and select Retry boundary check to run it again."
+          : "Confirm only when the commands have ended. This removes temporary files and lets other checks run. It won’t stop programs or restart checks you stopped."}
       </p>
       {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
       <div className="adoption-actions">
@@ -99,6 +101,11 @@ export function UnconfirmedCheckNotice({
                 Look for programs this check could have started: <code>go</code>; the test programs it built, whose
                 names end in <code>.test</code>; anything those tests start, for example a database, a web server or a
                 browser; and downloads by <code>git</code>, <code>ssh</code> and their helpers.
+              </li>
+            ) : check.check === "service_imports" ? (
+              <li>
+                Look for programs this check could have started: <code>go</code>, the compiled design program,
+                and downloads by <code>git</code>, <code>ssh</code> and their helpers.
               </li>
             ) : (
               <li>

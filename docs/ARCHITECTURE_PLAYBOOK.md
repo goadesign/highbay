@@ -1420,6 +1420,16 @@ scratch. It never signals the earlier processes. While a helper from an
 earlier run still holds the directory, the server waits for it to exit. While
 the saved adoption cannot be read, the server waits too and reads it again
 every minute.
+For a service boundary check that needs to run the committed design, the
+project server holds the passed baseline's operation lock and saves the
+generation's start in its import scan before executing any commands. The
+same directory owns the committed copy and the compiler's scratch files. A
+completed scan replaces that record once the commands have ended. If the
+commands may still be running, the scan keeps its start record and the
+baseline remains passed. The owner confirms through the same Discover
+action. The server durably saves confirmation and the requirement for a
+separate retry before removing the generation's files and retiring its
+record. Queued requests and a reopened server both observe the same hold.
 Go runs with the project server user's ordinary file and network access.
 Docker starts only declared verification service dependencies backed by an
 approved image.
