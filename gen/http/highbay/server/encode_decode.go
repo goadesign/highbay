@@ -12659,6 +12659,7 @@ func DecodeListProposalCommandFilesRequest(mux goahttp.Muxer, decoder func(*http
 		var (
 			changeID        string
 			requestRevision string
+			serviceKey      string
 			cursor          *string
 			err             error
 
@@ -12672,7 +12673,15 @@ func DecodeListProposalCommandFilesRequest(mux goahttp.Muxer, decoder func(*http
 		if utf8.RuneCountInString(requestRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("request_revision", requestRevision, utf8.RuneCountInString(requestRevision), 1, true))
 		}
-		cursorRaw := r.URL.Query().Get("cursor")
+		qp := r.URL.Query()
+		serviceKey = qp.Get("service_key")
+		if serviceKey == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "query string"))
+		}
+		if utf8.RuneCountInString(serviceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 1, true))
+		}
+		cursorRaw := qp.Get("cursor")
 		if cursorRaw != "" {
 			cursor = &cursorRaw
 		}
@@ -12684,7 +12693,7 @@ func DecodeListProposalCommandFilesRequest(mux goahttp.Muxer, decoder func(*http
 		if err != nil {
 			return payload, err
 		}
-		payload = NewListProposalCommandFilesPayload(changeID, requestRevision, cursor)
+		payload = NewListProposalCommandFilesPayload(changeID, requestRevision, serviceKey, cursor)
 
 		return payload, nil
 	}
@@ -12791,6 +12800,7 @@ func DecodeGetProposalCommandFileRequest(mux goahttp.Muxer, decoder func(*http.R
 		var (
 			changeID        string
 			requestRevision string
+			serviceKey      string
 			path            string
 			err             error
 
@@ -12804,7 +12814,15 @@ func DecodeGetProposalCommandFileRequest(mux goahttp.Muxer, decoder func(*http.R
 		if utf8.RuneCountInString(requestRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("request_revision", requestRevision, utf8.RuneCountInString(requestRevision), 1, true))
 		}
-		path = r.URL.Query().Get("path")
+		qp := r.URL.Query()
+		serviceKey = qp.Get("service_key")
+		if serviceKey == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "query string"))
+		}
+		if utf8.RuneCountInString(serviceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 1, true))
+		}
+		path = qp.Get("path")
 		if path == "" {
 			err = goa.MergeErrors(err, goa.MissingFieldError("path", "query string"))
 		}
@@ -12817,7 +12835,7 @@ func DecodeGetProposalCommandFileRequest(mux goahttp.Muxer, decoder func(*http.R
 		if err != nil {
 			return payload, err
 		}
-		payload = NewGetProposalCommandFilePayload(changeID, requestRevision, path)
+		payload = NewGetProposalCommandFilePayload(changeID, requestRevision, serviceKey, path)
 
 		return payload, nil
 	}

@@ -839,11 +839,12 @@ type Service interface {
 	// repository baseline. The browser sends the baseline commit it saw so Highbay
 	// can refuse a read if the saved baseline changed.
 	GetRevisionRepositoryDocument(context.Context, *GetRevisionRepositoryDocumentPayload) (res *GetRevisionRepositoryDocumentResult, err error)
-	// List the committed files in the command the current proposal adopts. Only
-	// the project owner can read the list.
+	// List the committed files in the existing command the selected service adopts
+	// in the current proposal. Only the project owner can read the list.
 	ListProposalCommandFiles(context.Context, *ListProposalCommandFilesPayload) (res *ProposalCommandFiles, err error)
-	// Read one regular file from the adopted command's directory at the current
-	// proposal's inspected commit. Only the project owner can read the file.
+	// Read one regular file from the selected service's adopted command at the
+	// current proposal's inspected commit. Only the project owner can read the
+	// file.
 	GetProposalCommandFile(context.Context, *GetProposalCommandFilePayload) (res *CheckedFileSource, err error)
 	// Return the evaluated design for repository HEAD or an exact saved revision
 	// of a change, including previously applied Design updates.
@@ -3848,7 +3849,9 @@ type GetProposalCommandFilePayload struct {
 	ChangeID string
 	// Exact saved proposal revision before Agreement.
 	RequestRevision string
-	// A module-relative path in the proposal's command file list.
+	// The selected service from the proposal's service placements.
+	ServiceKey string
+	// A module-relative path in this service's command file list.
 	Path string
 }
 
@@ -4226,7 +4229,10 @@ type ListProposalCommandFilesPayload struct {
 	ChangeID string
 	// Exact saved proposal revision before Agreement.
 	RequestRevision string
-	// The next cursor from this proposal's file list.
+	// The selected service from the proposal's service placements.
+	ServiceKey string
+	// The next cursor from this service's command file list at the same proposal
+	// revision.
 	Cursor *string
 }
 
@@ -4874,8 +4880,8 @@ type ProposalCommandFiles struct {
 	// Module-relative paths within the selected command's writable scope, in path
 	// order.
 	Paths []string
-	// Selects the next page of this proposal's files. Omitted at the end of the
-	// list.
+	// Selects the next page for this service at this proposal revision. Omitted at
+	// the end of the list.
 	NextCursor *string
 }
 
@@ -20932,8 +20938,8 @@ type jsonProposalCommandFilesTransport struct {
 	// Module-relative paths within the selected command's writable scope, in path
 	// order.
 	Paths []string `json:"paths"`
-	// Selects the next page of this proposal's files. Omitted at the end of the
-	// list.
+	// Selects the next page for this service at this proposal revision. Omitted at
+	// the end of the list.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
@@ -164373,7 +164379,7 @@ func validateProposalCommandFilesJSONValue(path string, value any, description s
 		case "next_cursor":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Selects the next page of this proposal's files. Omitted at the end of the list.",
+				typed[key], "Selects the next page for this service at this proposal revision. Omitted at the end of the list.",
 			); err != nil {
 				return err
 			}

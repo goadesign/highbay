@@ -75,13 +75,11 @@ When a request selects a plain Go program in Discover, the Architect names
 that main package in `commandPackage` and a free implementation directory in
 `implementationPackage`. Story refresh verifies the command's active Go files
 declare `func main` and checks placement at the draft's project commit.
-Saving a proposal or a refreshed
-revision requires the same command and commit in that request's saved scope.
-The proposal places an explicitly selected main package on one service. A
-later proposal can keep earlier selections on their original services while
-it adds another service. Highbay checks the earlier request's saved choice
-and the exact revision included in the later proposal, then refuses a selection
-whose request is no longer active in the design.
+To save a proposal or refreshed revision, the request must place that command
+on one service at the saved commit. A later proposal can add a service while
+keeping active earlier selections on their original services. Highbay checks
+each earlier request's saved choice against the exact revision included in
+the later proposal.
 
 The proposal records a file count for each adopted command. The owner can
 page through those files and open each one at the inspected commit using the

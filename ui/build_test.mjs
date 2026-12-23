@@ -8549,7 +8549,7 @@ test("adopted programs share one files pane that pages, opens a file, and return
   Object.assign(globalThis, runtime);
   try {
     const { ProposalAgreement } = bundleChannelModule("src/features/proposal/proposal-agreement.tsx", new Map(), runtime);
-    // Ping's 74 committed files make two pages of the server's 50; pong has 3.
+    // The fixture serves ping's 74 committed files in two pages and pong's three on one page.
     const files = {
       ping: Array.from({ length: 74 }, (_, index) => `cmd/ping/file_${String(index + 1).padStart(2, "0")}.go`),
       pong: ["cmd/pong/main.go", "cmd/pong/pong.go", "cmd/pong/wire.go"],
@@ -8588,72 +8588,61 @@ test("adopted programs share one files pane that pages, opens a file, and return
       })),
     };
     const root = createRoot(document.getElementById("root"));
-    const flush = () => React.act(async () => {});
     const button = (name) => [...document.querySelectorAll("button")].find((item) => item.textContent === name);
     const heading = () => document.querySelector(".dp h2")?.textContent;
     const range = () => document.querySelector("[data-command-file-pages] [role=status]")?.textContent;
     const rows = () => [...document.querySelectorAll('[aria-label="Existing command files"] button')];
-    await React.act(() => root.render(React.createElement(ProposalAgreement, agreement)));
+    await React.act(async () => root.render(React.createElement(ProposalAgreement, agreement)));
     try {
       assert.equal(reads.length, 0, "the proposal reads no file names before Browse");
       const browse = button("Browse 74 existing files");
-      await React.act(() => browse.click());
-      await flush();
+      await React.act(async () => browse.click());
       assert.equal(heading(), "Existing files in cmd/ping");
       assert.equal(range(), "Files 1–50 of 74");
       assert.equal(rows().length, 50);
       assert.equal(rows()[0].textContent, "file_01.go", "a row leads with the file name; the heading names its folder");
       assert.equal(button("Previous files").getAttribute("aria-disabled"), "true");
-      await React.act(() => browse.click());
-      await flush();
+      await React.act(async () => browse.click());
       assert.equal(range(), "Files 1–50 of 74", "pressing Browse again keeps the open pane's page");
 
       const next = button("Next files");
       next.focus();
-      await React.act(() => next.click());
-      await flush();
+      await React.act(async () => next.click());
       assert.equal(range(), "Files 51–74 of 74");
       assert.equal(rows().length, 24);
       assert.ok(document.activeElement === next, "Next keeps focus after the page changes");
       assert.equal(next.getAttribute("aria-disabled"), "true", "the last page has no next page");
 
-      await React.act(() => rows()[2].click());
-      await flush();
+      await React.act(async () => rows()[2].click());
       assert.equal(heading(), "file_53.go");
       assert.ok(document.activeElement === document.querySelector(".dp-back"), "an opened file starts at Back");
       assert.ok(document.querySelector('[aria-label="Existing command files"]').closest("[hidden]") !== null,
         "the file replaces the list in the same pane");
       assert.equal(document.querySelectorAll(".dp").length, 1, "one pane, never a second one stacked over the list");
 
-      await React.act(() => document.querySelector(".dp-back").click());
-      await flush();
+      await React.act(async () => document.querySelector(".dp-back").click());
       assert.equal(heading(), "Existing files in cmd/ping");
       assert.equal(range(), "Files 51–74 of 74", "Back returns to the same page");
       assert.ok(document.activeElement === rows()[2], "Back returns to the row that opened the file");
 
       const back = button("Previous files");
       back.focus();
-      await React.act(() => back.click());
-      await flush();
+      await React.act(async () => back.click());
       assert.equal(range(), "Files 1–50 of 74");
       assert.ok(document.activeElement === back, "Previous keeps focus after the page changes");
 
       failNextList = true;
-      await React.act(() => button("Next files").click());
-      await flush();
+      await React.act(async () => button("Next files").click());
       assert.equal(document.querySelector(".dp [role=alert]")?.textContent, "The committed command directory could not be listed.");
       assert.equal(range(), "Files 1–50 of 74", "a failed page read keeps the page on screen");
-      await React.act(() => button("Try again").click());
-      await flush();
+      await React.act(async () => button("Try again").click());
       assert.equal(range(), "Files 51–74 of 74");
       assert.equal(document.querySelector(".dp [role=alert]"), null);
 
       // Opening the other program replaces the pane and stops ping's read.
       heldFile = null;
-      await React.act(() => rows()[0].click());
-      await flush();
-      await React.act(() => button("Browse 3 existing files").click());
-      await flush();
+      await React.act(async () => rows()[0].click());
+      await React.act(async () => button("Browse 3 existing files").click());
       assert.equal(heldFile?.signal.aborted, true, "switching programs stops the earlier program's file read");
       assert.equal(document.querySelectorAll(".dp").length, 1, "one pane for the proposal");
       assert.equal(heading(), "Existing files in cmd/pong");
@@ -8661,22 +8650,22 @@ test("adopted programs share one files pane that pages, opens a file, and return
       const pongHeading = document.querySelector(".dp h2");
       assert.ok(document.activeElement === pongHeading, "the replaced pane starts at its heading");
       // Ping's answer arrives after pong opened: it neither shows nor moves focus.
-      await React.act(() => heldFile.resolve({ ok: true, result: {
+      await React.act(async () => heldFile.resolve({ ok: true, result: {
         commit: "c".repeat(40), path: "cmd/ping/file_51.go", content: { type: "text", value: "late ping source\n" },
       } }));
-      await flush();
       assert.equal(heading(), "Existing files in cmd/pong");
       assert.equal(document.querySelector(".dp")?.textContent.includes("late ping source"), false);
       assert.ok(document.activeElement === pongHeading, "a late answer for ping leaves focus in pong's pane");
       heldFile = undefined;
-      await React.act(() => browse.click());
-      await flush();
+      await React.act(async () => browse.click());
       assert.equal(document.querySelectorAll(".dp").length, 1);
       assert.equal(heading(), "file_51.go", "ping's pane comes back to the file the person left");
       assert.ok(document.querySelector(".dp .dp-body")?.textContent.includes("package main"), "the file reads again");
+      await React.act(async () => document.querySelector('.dp button[aria-label="Back to files"]').click());
+      assert.equal(heading(), "Existing files in cmd/ping");
+      assert.ok(document.activeElement === rows()[0], "Back restores the row after the pane remounts");
 
-      await React.act(() => document.querySelector(".dp-close").click());
-      await flush();
+      await React.act(async () => document.querySelector(".dp-close").click());
       assert.equal(document.querySelectorAll(".dp").length, 0, "Close leaves no earlier program's pane behind");
       assert.ok(document.activeElement === browse, "Close returns to Browse");
       assert.deepEqual(reads, [
@@ -8692,7 +8681,7 @@ test("adopted programs share one files pane that pages, opens a file, and return
         "get_proposal_command_file ping cmd/ping/file_51.go",
       ], "every read names its own program, and Back reads nothing again");
     } finally {
-      await React.act(() => root.unmount());
+      await React.act(async () => root.unmount());
     }
   } finally {
     Object.assign(globalThis, previous);

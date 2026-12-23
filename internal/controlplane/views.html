@@ -103274,13 +103274,13 @@ return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/s
 }
 function encodeListProposalCommandFiles(request) {
 let query = new URLSearchParams();
-request.cursor !== void 0 && query.set("cursor", String(request.cursor));
+query.set("service_key", String(request.service_key)), request.cursor !== void 0 && query.set("cursor", String(request.cursor));
 let search = query.toString();
 return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/revisions/" + encodeURIComponent(String(request.request_revision)) + "/command-files" + (search === "" ? "" : "?" + search), body: void 0 };
 }
 function encodeGetProposalCommandFile(request) {
 let query = new URLSearchParams();
-query.set("path", String(request.path));
+query.set("service_key", String(request.service_key)), query.set("path", String(request.path));
 let search = query.toString();
 return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/revisions/" + encodeURIComponent(String(request.request_revision)) + "/command-file" + (search === "" ? "" : "?" + search), body: void 0 };
 }
@@ -134519,35 +134519,55 @@ var import_jsx_runtime99 = __toESM(require_jsx_runtime());
 function ProgramAdoptionReview({
 changeID,
 revision,
+serviceKey,
 serviceTitle: serviceTitle2,
 command,
 implementation,
 fileCount,
+active,
+onOpen,
+onClose,
 request
 }) {
-let groupID = (0, import_react72.useId)(), [expanded, setExpanded] = (0, import_react72.useState)(!1), [cursors, setCursors] = (0, import_react72.useState)([]), [listAttempt, setListAttempt] = (0, import_react72.useState)(0), [list2, setList] = (0, import_react72.useState)({ loading: !0 }), [selected, setSelected] = (0, import_react72.useState)(), [fileAttempt, setFileAttempt] = (0, import_react72.useState)(0), [file2, setFile] = (0, import_react72.useState)({ kind: "loading" }), cursor = cursors.at(-1);
+let [opener, setOpener] = (0, import_react72.useState)(), [pages, setPages] = (0, import_react72.useState)({
+current: { start: 0 },
+earlier: []
+}), [listAttempt, setListAttempt] = (0, import_react72.useState)(0), [list2, setList] = (0, import_react72.useState)({ start: 0, loading: !0 }), [selected, setSelected] = (0, import_react72.useState)(), [fileAttempt, setFileAttempt] = (0, import_react72.useState)(0), [file2, setFile] = (0, import_react72.useState)({ kind: "loading" }), openedFile = (0, import_react72.useRef)(void 0), body = (0, import_react72.useRef)(null), back = (0, import_react72.useRef)(null), listScrollTop = (0, import_react72.useRef)(0), open2 = active && opener !== void 0, folder = command === "." ? "the root Go package" : command;
 (0, import_react72.useEffect)(() => {
-if (!expanded) return;
-let controller = new AbortController();
+if (!open2) return;
+let controller = new AbortController(), { cursor, start } = pages.current;
 return request("list_proposal_command_files", {
 change_id: changeID,
 request_revision: revision,
+service_key: serviceKey,
 cursor
 }, controller.signal).then((result) => {
-controller.signal.aborted || setList((current) => result.ok ? { loading: !1, page: result.result } : { loading: !1, page: current.page, error: result.message });
+controller.signal.aborted || setList((current) => result.ok ? { loading: !1, page: result.result, start } : { ...current, loading: !1, error: result.message });
 }), () => controller.abort();
-}, [request, changeID, revision, expanded, cursor, listAttempt]), (0, import_react72.useEffect)(() => {
-if (selected === void 0) return;
+}, [request, changeID, revision, serviceKey, open2, pages, listAttempt]), (0, import_react72.useEffect)(() => {
+if (!open2 || selected === void 0) return;
 let controller = new AbortController();
 return request("get_proposal_command_file", {
 change_id: changeID,
 request_revision: revision,
-path: selected.path
+service_key: serviceKey,
+path: selected
 }, controller.signal).then((result) => {
 controller.signal.aborted || setFile(result.ok ? { kind: "ready", value: result.result } : { kind: "failed", message: result.message });
 }), () => controller.abort();
-}, [request, changeID, revision, selected, fileAttempt]);
-let next = list2.page?.next_cursor, canGoBack = !list2.loading && cursors.length > 0, canGoNext = !list2.loading && list2.error === void 0 && next !== void 0, startListRead = () => setList((current) => ({ page: current.page, loading: !0 }));
+}, [request, changeID, revision, serviceKey, open2, selected, fileAttempt]), (0, import_react72.useLayoutEffect)(() => {
+!open2 || selected === void 0 || (back.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = 0));
+}, [open2, selected]), (0, import_react72.useLayoutEffect)(() => {
+if (!open2 || selected !== void 0 || list2.loading) return;
+let path = openedFile.current;
+if (path === void 0 || body.current === null) return;
+openedFile.current = void 0;
+let row = Array.from(body.current.querySelectorAll("[data-command-file]")).find((button) => button.dataset.commandFile === path);
+row !== void 0 && (row.focus({ preventScroll: !0 }), body.current.scrollTop = listScrollTop.current);
+}, [open2, selected, list2.loading]);
+let startListRead = (next) => {
+setList((current) => ({ ...current, loading: !0, error: void 0 })), setPages(next);
+}, shown2 = list2.page, nextCursor = shown2?.next_cursor, canGoBack = !list2.loading && pages.earlier.length > 0, canGoNext = !list2.loading && list2.error === void 0 && nextCursor !== void 0 && shown2 !== void 0, fileName = (path) => displayFilePath(command === "." ? path : path.slice(command.length + 1));
 return /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("section", { "aria-label": "Existing program", children: [
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("strong", { children: [
 "Connect ",
@@ -134564,56 +134584,70 @@ command === "." ? "files in the root Go package" : "files directly in this folde
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("code", { className: "change-file-text", children: implementation }),
 ". Highbay generates the API and transport code."
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(LinkButton, { variant: "text", "aria-controls": groupID, "aria-expanded": expanded, onClick: () => {
-expanded ? setSelected(void 0) : startListRead(), setExpanded(!expanded);
+/* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(LinkButton, { variant: "text", onClick: (event) => {
+open2 || (setList((current) => ({ ...current, loading: !0, error: void 0 })), selected !== void 0 && setFile({ kind: "loading" }), setOpener(event.currentTarget), onOpen());
 }, children: [
-expanded ? "Hide" : "Browse",
-" ",
+"Browse ",
 fileCount,
 " existing ",
 fileCount === 1 ? "file" : "files"
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("div", { id: groupID, hidden: !expanded, "aria-busy": list2.loading, children: [
-list2.page === void 0 || list2.page.paths.length === fileCount ? null : /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("div", { className: "workspace-actions", "data-command-file-pages": !0, children: [
-/* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Button, { variant: "secondary", "aria-disabled": !canGoBack, tabIndex: canGoBack ? void 0 : -1, onClick: () => {
-canGoBack && (startListRead(), setCursors(cursors.slice(0, -1)));
-}, children: "Previous files" }),
-/* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Button, { variant: "secondary", "aria-disabled": !canGoNext, tabIndex: canGoNext ? void 0 : -1, onClick: () => {
-!canGoNext || next === void 0 || (startListRead(), setCursors([...cursors, next]));
-}, children: "Next files" })
-] }),
-list2.loading ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { role: "status", children: "Loading command files\u2026" }) : null,
-list2.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(import_jsx_runtime99.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { role: "alert", children: list2.error }),
-/* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Button, { variant: "secondary", onClick: () => {
-startListRead(), setListAttempt(listAttempt + 1);
-}, children: "Try again" })
-] }),
-list2.page === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Ledger, { label: "Existing command files", children: list2.page.paths.map((path) => /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(LedgerRow, { children: /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(LinkButton, { variant: "text", disabled: list2.loading, onClick: (event) => {
-setFile({ kind: "loading" }), setSelected({ path, opener: event.currentTarget });
-}, children: /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("code", { className: "change-file-text", children: displayFilePath(path) }) }) }, path)) })
-] }),
-selected === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(
+open2 ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(
 DetailPane,
 {
 place: "side",
-title: displayFilePath(selected.path),
-returnTo: "command files",
-returnFocusTo: selected.opener,
-sub: file2.kind === "ready" ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(import_jsx_runtime99.Fragment, { children: [
+title: selected === void 0 ? "Existing files in ".concat(folder) : fileName(selected),
+returnTo: selected === void 0 ? "the proposal" : "files",
+returnFocusTo: opener,
+sub: selected === void 0 ? shown2 === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(import_jsx_runtime99.Fragment, { children: [
+"Commit ",
+/* @__PURE__ */ (0, import_jsx_runtime99.jsx)("code", { children: shortCommit(shown2.commit) })
+] }) : file2.kind === "ready" ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(import_jsx_runtime99.Fragment, { children: [
 "Commit ",
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("code", { children: shortCommit(file2.value.commit) })
 ] }) : void 0,
-onClose: () => setSelected(void 0),
-children: file2.kind === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { role: "status", children: "Loading committed source\u2026" }) : file2.kind === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(import_jsx_runtime99.Fragment, { children: [
+bodyRef: body,
+back: selected === void 0 ? void 0 : { onClick: () => setSelected(void 0), ref: back },
+onClose: () => {
+openedFile.current = void 0, setSelected(void 0), setOpener(void 0), onClose();
+},
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("div", { hidden: selected !== void 0, "aria-busy": list2.loading, children: [
+shown2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("div", { className: "workspace-actions", "data-command-file-pages": !0, children: [
+/* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { role: "status", children: shown2.paths.length === fileCount ? "".concat(fileCount, " ").concat(fileCount === 1 ? "file" : "files") : "Files ".concat(list2.start + 1, "\u2013").concat(list2.start + shown2.paths.length, " of ").concat(fileCount) }),
+shown2.paths.length === fileCount && pages.earlier.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(import_jsx_runtime99.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Button, { variant: "secondary", "aria-disabled": !canGoBack, tabIndex: canGoBack ? void 0 : -1, onClick: () => {
+let previous = pages.earlier.at(-1);
+!canGoBack || previous === void 0 || startListRead({ current: previous, earlier: pages.earlier.slice(0, -1) });
+}, children: "Previous files" }),
+/* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Button, { variant: "secondary", "aria-disabled": !canGoNext, tabIndex: canGoNext ? void 0 : -1, onClick: () => {
+!canGoNext || nextCursor === void 0 || startListRead({
+current: { cursor: nextCursor, start: list2.start + shown2.paths.length },
+earlier: [...pages.earlier, pages.current]
+});
+}, children: "Next files" })
+] })
+] }),
+list2.loading ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { role: "status", children: "Loading files\u2026" }) : null,
+list2.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(import_jsx_runtime99.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { role: "alert", children: list2.error }),
+/* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Button, { variant: "secondary", onClick: () => {
+setList((current) => ({ ...current, loading: !0, error: void 0 })), setListAttempt(listAttempt + 1);
+}, children: "Try again" })
+] }),
+shown2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Ledger, { label: "Existing command files", children: shown2.paths.map((path) => /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(LedgerRow, { children: /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(LinkButton, { variant: "text", "data-command-file": path, disabled: list2.loading, onClick: () => {
+openedFile.current = path, listScrollTop.current = body.current?.scrollTop ?? 0, setFile({ kind: "loading" }), setSelected(path);
+}, children: /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("code", { className: "change-file-text", children: fileName(path) }) }) }, path)) })
+] }),
+selected === void 0 ? null : file2.kind === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { role: "status", children: "Loading committed source\u2026" }) : file2.kind === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(import_jsx_runtime99.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { role: "alert", children: file2.message }),
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Button, { variant: "secondary", onClick: () => {
 setFile({ kind: "loading" }), setFileAttempt(fileAttempt + 1);
 }, children: "Try again" })
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(CommittedCommandSource, { source: file2.value })
-},
-selected.path
-)
+]
+}
+) : null
 ] });
 }
 function CommittedCommandSource({ source }) {
@@ -134659,7 +134693,7 @@ reassurance,
 request
 } = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, [controls, setControls] = (0, import_react73.useState)({ revision, reviewing, early: !1, expanded: !1 });
 (controls.revision !== revision || controls.reviewing !== reviewing) && setControls({ revision, reviewing, early: !1, expanded: !1 });
-let earlyOpen = reviewing && controls.early, blockerID = (0, import_react73.useId)(), coverageID = (0, import_react73.useId)(), flowListID = (0, import_react73.useId)(), earlierIDs = {
+let earlyOpen = reviewing && controls.early, [filesPane, setFilesPane] = (0, import_react73.useState)(), blockerID = (0, import_react73.useId)(), coverageID = (0, import_react73.useId)(), flowListID = (0, import_react73.useId)(), earlierIDs = {
 consequence: (0, import_react73.useId)(),
 agreeFirst: (0, import_react73.useId)(),
 alreadyAgreed: (0, import_react73.useId)(),
@@ -134782,10 +134816,14 @@ ProgramAdoptionReview,
 {
 changeID,
 revision,
+serviceKey: placement.service_key,
 serviceTitle: placement.title,
 command: placement.command_dir,
 implementation: placement.implementation_dir,
 fileCount: placement.adopted_command_file_count,
+active: filesPane?.changeID === changeID && filesPane.revision === revision && filesPane.serviceKey === placement.service_key,
+onOpen: () => setFilesPane({ changeID, revision, serviceKey: placement.service_key }),
+onClose: () => setFilesPane((current) => current?.changeID === changeID && current.revision === revision && current.serviceKey === placement.service_key ? void 0 : current),
 request
 },
 "".concat(changeID, ":").concat(revision, ":").concat(placement.service_key)

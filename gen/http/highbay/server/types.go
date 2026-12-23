@@ -3761,8 +3761,8 @@ type ListProposalCommandFilesResponseBody struct {
 	// Module-relative paths within the selected command's writable scope, in path
 	// order.
 	Paths []string `form:"paths" json:"paths" xml:"paths"`
-	// Selects the next page of this proposal's files. Omitted at the end of the
-	// list.
+	// Selects the next page for this service at this proposal revision. Omitted at
+	// the end of the list.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
 
@@ -55194,10 +55194,11 @@ func NewGetRevisionRepositoryDocumentPayload(changeID string, requestRevision st
 
 // NewListProposalCommandFilesPayload builds a highbay service
 // list_proposal_command_files endpoint payload.
-func NewListProposalCommandFilesPayload(changeID string, requestRevision string, cursor *string) *highbay.ListProposalCommandFilesPayload {
+func NewListProposalCommandFilesPayload(changeID string, requestRevision string, serviceKey string, cursor *string) *highbay.ListProposalCommandFilesPayload {
 	v := &highbay.ListProposalCommandFilesPayload{}
 	v.ChangeID = changeID
 	v.RequestRevision = requestRevision
+	v.ServiceKey = serviceKey
 	v.Cursor = cursor
 
 	return v
@@ -55205,10 +55206,11 @@ func NewListProposalCommandFilesPayload(changeID string, requestRevision string,
 
 // NewGetProposalCommandFilePayload builds a highbay service
 // get_proposal_command_file endpoint payload.
-func NewGetProposalCommandFilePayload(changeID string, requestRevision string, path string) *highbay.GetProposalCommandFilePayload {
+func NewGetProposalCommandFilePayload(changeID string, requestRevision string, serviceKey string, path string) *highbay.GetProposalCommandFilePayload {
 	v := &highbay.GetProposalCommandFilePayload{}
 	v.ChangeID = changeID
 	v.RequestRevision = requestRevision
+	v.ServiceKey = serviceKey
 	v.Path = path
 
 	return v

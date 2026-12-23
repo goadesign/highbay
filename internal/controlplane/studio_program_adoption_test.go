@@ -59,8 +59,12 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 
 	alphaSelection := genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "cmd/alpha"})
 	betaSelection := genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "cmd/beta"})
-	alpha := importguard.ServiceLocation{Command: "cmd/alpha", Implementation: "services/alpha"}
-	beta := importguard.ServiceLocation{Command: "cmd/beta", Implementation: "services/beta"}
+	alpha := importguard.ServiceLocation{
+		Command: "cmd/alpha", Implementation: "services/alpha", Composition: importguard.ProjectComposition,
+	}
+	beta := importguard.ServiceLocation{
+		Command: "cmd/beta", Implementation: "services/beta", Composition: importguard.ProjectComposition,
+	}
 	program := designeval.AdoptedProgram{FileCount: proposalCommandFilePageSize + 1}
 	first := &designeval.SystemEvaluation{
 		ServiceLocations: map[string]importguard.ServiceLocation{"alpha": alpha},

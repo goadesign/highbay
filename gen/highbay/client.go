@@ -2244,9 +2244,9 @@ func (c *Client) GetRevisionRepositoryDocument(ctx context.Context, p *GetRevisi
 // ListProposalCommandFiles calls the "list_proposal_command_files" endpoint of
 // the "highbay" service.
 // ListProposalCommandFiles may return the following errors:
-//   - "not_found" (type *goa.ServiceError): The proposal has no existing command or its repository is unavailable.
-//   - "conflict" (type *goa.ServiceError): The current proposal or its repository module changed.
-//   - "unprocessable" (type *goa.ServiceError): The cursor is invalid or belongs to another proposal.
+//   - "not_found" (type *goa.ServiceError): The service has no existing command in the proposal or its repository is unavailable.
+//   - "conflict" (type *goa.ServiceError): The current proposal, its saved program selection, or its repository module changed.
+//   - "unprocessable" (type *goa.ServiceError): The cursor is invalid or belongs to another service or proposal revision.
 //   - "unavailable" (type *goa.ServiceError): The committed directory could not be listed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -2262,8 +2262,8 @@ func (c *Client) ListProposalCommandFiles(ctx context.Context, p *ListProposalCo
 // GetProposalCommandFile calls the "get_proposal_command_file" endpoint of the
 // "highbay" service.
 // GetProposalCommandFile may return the following errors:
-//   - "not_found" (type *goa.ServiceError): The proposal has no existing command, or the path is not one of its committed command files.
-//   - "conflict" (type *goa.ServiceError): The current proposal or its repository module changed.
+//   - "not_found" (type *goa.ServiceError): The service has no existing command in the proposal, or the path is outside its committed command files.
+//   - "conflict" (type *goa.ServiceError): The current proposal, its saved program selection, or its repository module changed.
 //   - "unprocessable" (type *goa.ServiceError): The path is not a valid module-relative file path.
 //   - "unavailable" (type *goa.ServiceError): The committed file could not be read.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.

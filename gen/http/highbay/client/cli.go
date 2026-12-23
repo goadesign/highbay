@@ -4036,7 +4036,7 @@ func BuildGetRevisionRepositoryDocumentPayload(highbayGetRevisionRepositoryDocum
 
 // BuildListProposalCommandFilesPayload builds the payload for the highbay
 // list_proposal_command_files endpoint from CLI flags.
-func BuildListProposalCommandFilesPayload(highbayListProposalCommandFilesChangeID *string, highbayListProposalCommandFilesRequestRevision *string, highbayListProposalCommandFilesCursor *string) (*highbay.ListProposalCommandFilesPayload, error) {
+func BuildListProposalCommandFilesPayload(highbayListProposalCommandFilesChangeID *string, highbayListProposalCommandFilesRequestRevision *string, highbayListProposalCommandFilesServiceKey *string, highbayListProposalCommandFilesCursor *string) (*highbay.ListProposalCommandFilesPayload, error) {
 	var err error
 	var changeID string
 	{
@@ -4064,6 +4064,19 @@ func BuildListProposalCommandFilesPayload(highbayListProposalCommandFilesChangeI
 			return nil, err
 		}
 	}
+	var serviceKey string
+	{
+		if highbayListProposalCommandFilesServiceKey == nil {
+			return nil, fmt.Errorf("missing required flag --service-key")
+		}
+		serviceKey = *highbayListProposalCommandFilesServiceKey
+		if utf8.RuneCountInString(serviceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
 	var cursor *string
 	{
 		if highbayListProposalCommandFilesCursor != nil {
@@ -4079,6 +4092,7 @@ func BuildListProposalCommandFilesPayload(highbayListProposalCommandFilesChangeI
 	v := &highbay.ListProposalCommandFilesPayload{}
 	v.ChangeID = changeID
 	v.RequestRevision = requestRevision
+	v.ServiceKey = serviceKey
 	v.Cursor = cursor
 
 	return v, nil
@@ -4086,7 +4100,7 @@ func BuildListProposalCommandFilesPayload(highbayListProposalCommandFilesChangeI
 
 // BuildGetProposalCommandFilePayload builds the payload for the highbay
 // get_proposal_command_file endpoint from CLI flags.
-func BuildGetProposalCommandFilePayload(highbayGetProposalCommandFileChangeID *string, highbayGetProposalCommandFileRequestRevision *string, highbayGetProposalCommandFilePath *string) (*highbay.GetProposalCommandFilePayload, error) {
+func BuildGetProposalCommandFilePayload(highbayGetProposalCommandFileChangeID *string, highbayGetProposalCommandFileRequestRevision *string, highbayGetProposalCommandFileServiceKey *string, highbayGetProposalCommandFilePath *string) (*highbay.GetProposalCommandFilePayload, error) {
 	var err error
 	var changeID string
 	{
@@ -4114,6 +4128,19 @@ func BuildGetProposalCommandFilePayload(highbayGetProposalCommandFileChangeID *s
 			return nil, err
 		}
 	}
+	var serviceKey string
+	{
+		if highbayGetProposalCommandFileServiceKey == nil {
+			return nil, fmt.Errorf("missing required flag --service-key")
+		}
+		serviceKey = *highbayGetProposalCommandFileServiceKey
+		if utf8.RuneCountInString(serviceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
 	var path string
 	{
 		if highbayGetProposalCommandFilePath == nil {
@@ -4133,6 +4160,7 @@ func BuildGetProposalCommandFilePayload(highbayGetProposalCommandFileChangeID *s
 	v := &highbay.GetProposalCommandFilePayload{}
 	v.ChangeID = changeID
 	v.RequestRevision = requestRevision
+	v.ServiceKey = serviceKey
 	v.Path = path
 
 	return v, nil

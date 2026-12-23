@@ -17483,6 +17483,7 @@ func EncodeListProposalCommandFilesRequest(encoder func(*http.Request) goahttp.E
 			return goahttp.ErrInvalidType("highbay", "list_proposal_command_files", "*highbay.ListProposalCommandFilesPayload", v)
 		}
 		values := req.URL.Query()
+		values.Add("service_key", p.ServiceKey)
 		if p.Cursor != nil {
 			values.Add("cursor", *p.Cursor)
 		}
@@ -17660,6 +17661,7 @@ func EncodeGetProposalCommandFileRequest(encoder func(*http.Request) goahttp.Enc
 			return goahttp.ErrInvalidType("highbay", "get_proposal_command_file", "*highbay.GetProposalCommandFilePayload", v)
 		}
 		values := req.URL.Query()
+		values.Add("service_key", p.ServiceKey)
 		values.Add("path", p.Path)
 		req.URL.RawQuery = values.Encode()
 		return nil

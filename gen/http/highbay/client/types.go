@@ -3761,8 +3761,8 @@ type ListProposalCommandFilesResponseBody struct {
 	// Module-relative paths within the selected command's writable scope, in path
 	// order.
 	Paths []string `form:"paths,omitempty" json:"paths,omitempty" xml:"paths,omitempty"`
-	// Selects the next page of this proposal's files. Omitted at the end of the
-	// list.
+	// Selects the next page for this service at this proposal revision. Omitted at
+	// the end of the list.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
 

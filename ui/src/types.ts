@@ -2648,12 +2648,14 @@ export interface GetRevisionRepositoryDocumentRequest {
 }
 
 export interface ListProposalCommandFilesRequest {
+  "service_key": string;
   "cursor"?: string;
   "change_id": string;
   "request_revision": string;
 }
 
 export interface GetProposalCommandFileRequest {
+  "service_key": string;
   "path": string;
   "change_id": string;
   "request_revision": string;
@@ -3250,6 +3252,7 @@ function encodeGetRevisionRepositoryDocument(request: GetRevisionRepositoryDocum
 
 function encodeListProposalCommandFiles(request: ListProposalCommandFilesRequest): EncodedRequest {
   const query = new URLSearchParams();
+  query.set("service_key", String(request.service_key));
   if (request.cursor !== undefined) {
     query.set("cursor", String(request.cursor));
   }
@@ -3259,6 +3262,7 @@ function encodeListProposalCommandFiles(request: ListProposalCommandFilesRequest
 
 function encodeGetProposalCommandFile(request: GetProposalCommandFileRequest): EncodedRequest {
   const query = new URLSearchParams();
+  query.set("service_key", String(request.service_key));
   query.set("path", String(request.path));
   const search = query.toString();
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/revisions/" + encodeURIComponent(String(request.request_revision)) + "/command-file" + (search === "" ? "" : "?" + search), body: undefined };

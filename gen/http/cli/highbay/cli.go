@@ -493,11 +493,13 @@ func ParseEndpoint(
 		highbayListProposalCommandFilesFlags               = flag.NewFlagSet("list-proposal-command-files", flag.ExitOnError)
 		highbayListProposalCommandFilesChangeIDFlag        = new(cliStringFlag)
 		highbayListProposalCommandFilesRequestRevisionFlag = new(cliStringFlag)
+		highbayListProposalCommandFilesServiceKeyFlag      = new(cliStringFlag)
 		highbayListProposalCommandFilesCursorFlag          = new(cliStringFlag)
 
 		highbayGetProposalCommandFileFlags               = flag.NewFlagSet("get-proposal-command-file", flag.ExitOnError)
 		highbayGetProposalCommandFileChangeIDFlag        = new(cliStringFlag)
 		highbayGetProposalCommandFileRequestRevisionFlag = new(cliStringFlag)
+		highbayGetProposalCommandFileServiceKeyFlag      = new(cliStringFlag)
 		highbayGetProposalCommandFilePathFlag            = new(cliStringFlag)
 
 		highbayGetStudioSnapshotFlags               = flag.NewFlagSet("get-studio-snapshot", flag.ExitOnError)
@@ -733,9 +735,11 @@ func ParseEndpoint(
 	highbayGetRevisionRepositoryDocumentFlags.Var(highbayGetRevisionRepositoryDocumentPathFlag, "path", "")
 	highbayListProposalCommandFilesFlags.Var(highbayListProposalCommandFilesChangeIDFlag, "change-id", "The owner's Change Card identifier.")
 	highbayListProposalCommandFilesFlags.Var(highbayListProposalCommandFilesRequestRevisionFlag, "request-revision", "Exact saved proposal revision before Agreement.")
+	highbayListProposalCommandFilesFlags.Var(highbayListProposalCommandFilesServiceKeyFlag, "service-key", "")
 	highbayListProposalCommandFilesFlags.Var(highbayListProposalCommandFilesCursorFlag, "cursor", "")
 	highbayGetProposalCommandFileFlags.Var(highbayGetProposalCommandFileChangeIDFlag, "change-id", "The owner's Change Card identifier.")
 	highbayGetProposalCommandFileFlags.Var(highbayGetProposalCommandFileRequestRevisionFlag, "request-revision", "Exact saved proposal revision before Agreement.")
+	highbayGetProposalCommandFileFlags.Var(highbayGetProposalCommandFileServiceKeyFlag, "service-key", "")
 	highbayGetProposalCommandFileFlags.Var(highbayGetProposalCommandFilePathFlag, "path", "")
 	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotChangeIDFlag, "change-id", "")
 	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotRequestRevisionFlag, "request-revision", "")
@@ -1799,10 +1803,10 @@ func ParseEndpoint(
 				data, err = highbayc.BuildGetRevisionRepositoryDocumentPayload(highbayGetRevisionRepositoryDocumentChangeIDFlag.value, highbayGetRevisionRepositoryDocumentRequestRevisionFlag.value, highbayGetRevisionRepositoryDocumentExpectedCommitFlag.value, highbayGetRevisionRepositoryDocumentPathFlag.value)
 			case "list-proposal-command-files":
 				endpoint = c.ListProposalCommandFiles()
-				data, err = highbayc.BuildListProposalCommandFilesPayload(highbayListProposalCommandFilesChangeIDFlag.value, highbayListProposalCommandFilesRequestRevisionFlag.value, highbayListProposalCommandFilesCursorFlag.value)
+				data, err = highbayc.BuildListProposalCommandFilesPayload(highbayListProposalCommandFilesChangeIDFlag.value, highbayListProposalCommandFilesRequestRevisionFlag.value, highbayListProposalCommandFilesServiceKeyFlag.value, highbayListProposalCommandFilesCursorFlag.value)
 			case "get-proposal-command-file":
 				endpoint = c.GetProposalCommandFile()
-				data, err = highbayc.BuildGetProposalCommandFilePayload(highbayGetProposalCommandFileChangeIDFlag.value, highbayGetProposalCommandFileRequestRevisionFlag.value, highbayGetProposalCommandFilePathFlag.value)
+				data, err = highbayc.BuildGetProposalCommandFilePayload(highbayGetProposalCommandFileChangeIDFlag.value, highbayGetProposalCommandFileRequestRevisionFlag.value, highbayGetProposalCommandFileServiceKeyFlag.value, highbayGetProposalCommandFilePathFlag.value)
 			case "get-studio-snapshot":
 				endpoint = c.GetStudioSnapshot()
 				data, err = highbayc.BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeIDFlag.value, highbayGetStudioSnapshotRequestRevisionFlag.value)
@@ -2194,8 +2198,8 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    review-verification: Read one saved run for the authenticated user before approval: its existing builder-safe result, the Story recorded at acceptance and exact required-test mapping when known, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.`)
 	fmt.Fprintln(os.Stderr, `    get-repository-document: Read one repository Markdown reference shown in Current design. The browser supplies the displayed commit and the selected path relative to the project folder. Highbay reads only that regular file from the commit, within the 1 MiB document read limit.`)
 	fmt.Fprintln(os.Stderr, `    get-revision-repository-document: Read one regular Markdown reference from an owned design revision's saved repository baseline. The browser sends the baseline commit it saw so Highbay can refuse a read if the saved baseline changed.`)
-	fmt.Fprintln(os.Stderr, `    list-proposal-command-files: List the committed files in the command the current proposal adopts. Only the project owner can read the list.`)
-	fmt.Fprintln(os.Stderr, `    get-proposal-command-file: Read one regular file from the adopted command's directory at the current proposal's inspected commit. Only the project owner can read the file.`)
+	fmt.Fprintln(os.Stderr, `    list-proposal-command-files: List the committed files in the existing command the selected service adopts in the current proposal. Only the project owner can read the list.`)
+	fmt.Fprintln(os.Stderr, `    get-proposal-command-file: Read one regular file from the selected service's adopted command at the current proposal's inspected commit. Only the project owner can read the file.`)
 	fmt.Fprintln(os.Stderr, `    get-studio-snapshot: Return the evaluated design for repository HEAD or an exact saved revision of a change, including previously applied Design updates.`)
 	fmt.Fprintln(os.Stderr, `    get-studio-source-index: Read definitions and references in the authored Go files of the exact design already open in the browser.`)
 	fmt.Fprintln(os.Stderr, `    answer-decisions: Save answers to Story Decisions or responses to changes to earlier Change Card answers on the exact revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.`)
@@ -4414,21 +4418,23 @@ func highbayListProposalCommandFilesUsage() {
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay list-proposal-command-files", os.Args[0])
 	fmt.Fprint(os.Stderr, " -change-id STRING")
 	fmt.Fprint(os.Stderr, " -request-revision STRING")
+	fmt.Fprint(os.Stderr, " -service-key STRING")
 	fmt.Fprint(os.Stderr, " -cursor STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `List the committed files in the command the current proposal adopts. Only the project owner can read the list.`)
+	fmt.Fprintln(os.Stderr, `List the committed files in the existing command the selected service adopts in the current proposal. Only the project owner can read the list.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -change-id STRING: The owner's Change Card identifier.`)
 	fmt.Fprintln(os.Stderr, `    -request-revision STRING: Exact saved proposal revision before Agreement.`)
+	fmt.Fprintln(os.Stderr, `    -service-key STRING: `)
 	fmt.Fprintln(os.Stderr, `    -cursor STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-proposal-command-files --change-id \"63\" --request-revision \"1\" --cursor \"p0u\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-proposal-command-files --change-id \"63\" --request-revision \"1\" --service-key \"xz\" --cursor \"p0u\"")
 }
 
 func highbayGetProposalCommandFileUsage() {
@@ -4436,21 +4442,23 @@ func highbayGetProposalCommandFileUsage() {
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-proposal-command-file", os.Args[0])
 	fmt.Fprint(os.Stderr, " -change-id STRING")
 	fmt.Fprint(os.Stderr, " -request-revision STRING")
+	fmt.Fprint(os.Stderr, " -service-key STRING")
 	fmt.Fprint(os.Stderr, " -path STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Read one regular file from the adopted command's directory at the current proposal's inspected commit. Only the project owner can read the file.`)
+	fmt.Fprintln(os.Stderr, `Read one regular file from the selected service's adopted command at the current proposal's inspected commit. Only the project owner can read the file.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -change-id STRING: The owner's Change Card identifier.`)
 	fmt.Fprintln(os.Stderr, `    -request-revision STRING: Exact saved proposal revision before Agreement.`)
+	fmt.Fprintln(os.Stderr, `    -service-key STRING: `)
 	fmt.Fprintln(os.Stderr, `    -path STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-proposal-command-file --change-id \"cej\" --request-revision \"yu\" --path \"ztr\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-proposal-command-file --change-id \"cej\" --request-revision \"yu\" --service-key \"rg\" --path \"ztr\"")
 }
 
 func highbayGetStudioSnapshotUsage() {

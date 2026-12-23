@@ -3276,12 +3276,18 @@ paths:
             tags:
                 - highbay
             summary: get_proposal_command_file highbay
-            description: Read one regular file from the adopted command's directory at the current proposal's inspected commit. Only the project owner can read the file.
+            description: Read one regular file from the selected service's adopted command at the current proposal's inspected commit. Only the project owner can read the file.
             operationId: highbay#get_proposal_command_file
             parameters:
+                - name: service_key
+                  in: query
+                  description: The selected service from the proposal's service placements.
+                  required: true
+                  type: string
+                  minLength: 1
                 - name: path
                   in: query
-                  description: A module-relative path in the proposal's command file list.
+                  description: A module-relative path in this service's command file list.
                   required: true
                   type: string
                   maxLength: 4096
@@ -3320,7 +3326,7 @@ paths:
                             temporary: false
                             timeout: false
                 "404":
-                    description: 'not_found: The proposal has no existing command, or the path is not one of its committed command files.'
+                    description: 'not_found: The service has no existing command in the proposal, or the path is outside its committed command files.'
                     schema:
                         $ref: '#/definitions/HighbayGetProposalCommandFileNotFoundResponseBody'
                     examples:
@@ -3332,7 +3338,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The current proposal or its repository module changed.'
+                    description: 'conflict: The current proposal, its saved program selection, or its repository module changed.'
                     schema:
                         $ref: '#/definitions/HighbayGetProposalCommandFileConflictResponseBody'
                     examples:
@@ -3374,12 +3380,18 @@ paths:
             tags:
                 - highbay
             summary: list_proposal_command_files highbay
-            description: List the committed files in the command the current proposal adopts. Only the project owner can read the list.
+            description: List the committed files in the existing command the selected service adopts in the current proposal. Only the project owner can read the list.
             operationId: highbay#list_proposal_command_files
             parameters:
+                - name: service_key
+                  in: query
+                  description: The selected service from the proposal's service placements.
+                  required: true
+                  type: string
+                  minLength: 1
                 - name: cursor
                   in: query
-                  description: The next cursor from this proposal's file list.
+                  description: The next cursor from this service's command file list at the same proposal revision.
                   required: false
                   type: string
                   maxLength: 512
@@ -3416,7 +3428,7 @@ paths:
                             temporary: false
                             timeout: false
                 "404":
-                    description: 'not_found: The proposal has no existing command or its repository is unavailable.'
+                    description: 'not_found: The service has no existing command in the proposal or its repository is unavailable.'
                     schema:
                         $ref: '#/definitions/HighbayListProposalCommandFilesNotFoundResponseBody'
                     examples:
@@ -3428,7 +3440,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The current proposal or its repository module changed.'
+                    description: 'conflict: The current proposal, its saved program selection, or its repository module changed.'
                     schema:
                         $ref: '#/definitions/HighbayListProposalCommandFilesConflictResponseBody'
                     examples:
@@ -3440,7 +3452,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The cursor is invalid or belongs to another proposal.'
+                    description: 'unprocessable: The cursor is invalid or belongs to another service or proposal revision.'
                     schema:
                         $ref: '#/definitions/HighbayListProposalCommandFilesUnprocessableResponseBody'
                     examples:
@@ -51800,7 +51812,7 @@ definitions:
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             next_cursor:
                 type: string
-                description: Selects the next page of this proposal's files. Omitted at the end of the list.
+                description: Selects the next page for this service at this proposal revision. Omitted at the end of the list.
                 example: Ex at tempore repellendus tempora.
             paths:
                 type: array
@@ -51812,7 +51824,7 @@ definitions:
                     - Et commodi.
                     - Unde atque quis ut dolorem qui.
                     - Consequatur vero.
-        description: A page of the existing command's committed files the owner can open before agreeing to the proposal.
+        description: A page of the selected service's committed command files the owner can open before agreeing to the proposal.
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             next_cursor: Ex at tempore repellendus tempora.

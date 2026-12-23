@@ -51,7 +51,7 @@ export function ProgramAdoptionReview({
   const [selected, setSelected] = useState<string>();
   const [fileAttempt, setFileAttempt] = useState(0);
   const [file, setFile] = useState<FileRead>({ kind: "loading" });
-  const openedRow = useRef<HTMLButtonElement | null>(null);
+  const openedFile = useRef<string | undefined>(undefined);
   const body = useRef<HTMLDivElement | null>(null);
   const back = useRef<HTMLButtonElement | null>(null);
   const listScrollTop = useRef(0);
@@ -84,23 +84,27 @@ export function ProgramAdoptionReview({
     return () => controller.abort();
   }, [request, changeID, revision, serviceKey, open, selected, fileAttempt]);
 
-  // Opening a file starts at its Back control and the top of the file. Back
-  // returns to the row that opened it, at the list's reading position, or to
-  // the pane heading when that row is gone.
+  // Opening a file starts at its Back control and the top of the file.
   useLayoutEffect(() => {
-    if (selected !== undefined) {
-      back.current?.focus({ preventScroll: true });
-      if (body.current !== null) body.current.scrollTop = 0;
-      return;
-    }
-    const row = openedRow.current;
-    if (row === null) return;
-    openedRow.current = null;
-    if (row.isConnected) {
+    if (!open || selected === undefined) return;
+    back.current?.focus({ preventScroll: true });
+    if (body.current !== null) body.current.scrollTop = 0;
+  }, [open, selected]);
+
+  // Back returns to the row that opened the file, even if switching programs
+  // remounted the pane. Wait for the list read to make that row focusable.
+  useLayoutEffect(() => {
+    if (!open || selected !== undefined || list.loading) return;
+    const path = openedFile.current;
+    if (path === undefined || body.current === null) return;
+    openedFile.current = undefined;
+    const row = Array.from(body.current.querySelectorAll<HTMLButtonElement>("[data-command-file]"))
+      .find((button) => button.dataset.commandFile === path);
+    if (row !== undefined) {
       row.focus({ preventScroll: true });
-      if (body.current !== null) body.current.scrollTop = listScrollTop.current;
+      body.current.scrollTop = listScrollTop.current;
     }
-  }, [selected]);
+  }, [open, selected, list.loading]);
 
   const startListRead = (next: { current: ListPage; earlier: readonly ListPage[] }) => {
     setList((current) => ({ ...current, loading: true, error: undefined }));
@@ -136,6 +140,7 @@ export function ProgramAdoptionReview({
       bodyRef={body}
       back={selected === undefined ? undefined : { onClick: () => setSelected(undefined), ref: back }}
       onClose={() => {
+        openedFile.current = undefined;
         setSelected(undefined);
         setOpener(undefined);
         onClose();
@@ -169,8 +174,8 @@ export function ProgramAdoptionReview({
         </>}
         {shown === undefined ? null : <Ledger label="Existing command files">
           {shown.paths.map((path) => <LedgerRow key={path}>
-            <LinkButton variant="text" disabled={list.loading} onClick={(event) => {
-              openedRow.current = event.currentTarget;
+            <LinkButton variant="text" data-command-file={path} disabled={list.loading} onClick={() => {
+              openedFile.current = path;
               listScrollTop.current = body.current?.scrollTop ?? 0;
               setFile({ kind: "loading" });
               setSelected(path);
