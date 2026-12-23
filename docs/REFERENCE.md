@@ -6324,8 +6324,9 @@ Developers can opt in with the `herdr` build tag. With `hc`, `chorus`, and
 `redis-server` installed, the tagged test starts its own Redis process.
 
 The separate **Full / browser (Linux)** job runs native browser tests for
-sessions, phone layout, build and test review, keyboard access, and browser
-cleanup. The page-policy journey checks browser session recovery, vertical
+sessions, phone layout, build and test review, keyboard access, browser
+cleanup, stopping and restarting a first-use check, and confirming that a
+lost check's commands ended. The page-policy journey checks browser session recovery, vertical
 Story journeys, and layouts down to 375 pixels. See the exact selections in
 [the integration workflow](../.github/workflows/integration.yml).
 
