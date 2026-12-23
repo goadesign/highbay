@@ -265,7 +265,7 @@ func TestPublishedStaticImportScanNotifiesSavedRequest(t *testing.T) {
 	cp.cards.syncAdoptionDir = func(_ string) error { return errors.New("fixture adoption directory flush failed") }
 	cp.mu.Unlock()
 	_, err = cp.RunBaselineCheck(pass.user, payload)
-	require.ErrorContains(t, err, "could not flush the save to disk")
+	assert.ErrorContains(t, err, "could not flush the save to disk")
 	cp.work.wait(checkWork)
 	require.Equal(t, 1, wakes(), "the published scan releases this request once")
 	submitted, err := cp.ReadSubmittedBrief(pass.user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: request.ChangeID})
