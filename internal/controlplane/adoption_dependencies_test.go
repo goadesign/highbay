@@ -480,6 +480,20 @@ func TestLoadAdoptionValidatesSavedChecks(t *testing.T) {
 		{"missing update details", func(s *savedAdoption) { s.Dependencies.State = "update" }, "invalid saved dependency update"},
 		{"invalid current baseline operation", func(s *savedAdoption) { s.Baseline.OpID = "incomplete" }, "saved baseline has an invalid operation ID"},
 		{"invalid previous baseline state", func(s *savedAdoption) { s.PreviousBaseline.State = "unknown" }, "invalid saved baseline"},
+		{"missing running baseline start time", func(s *savedAdoption) { s.Baseline.State = "running" }, "saved baseline has no start time"},
+		{"missing unconfirmed baseline start time", func(s *savedAdoption) {
+			s.Baseline.State, s.Baseline.FailureReason = "interrupted", new(genhighbay.BaselineFailureReason("cleanup_failed"))
+		}, "saved baseline has no start time"},
+		{"missing stop operation", func(s *savedAdoption) { s.Stopped[0].OpID = "" }, "saved stop has an invalid operation ID"},
+		{"unknown stopped check", func(s *savedAdoption) { s.Stopped[0].Check = "tests" }, "saved stop names an unknown check"},
+		{"missing stop workspace identity", func(s *savedAdoption) { s.Stopped[0].Target.Inode = 0 }, "saved stop has an invalid workspace identity"},
+		{"missing stop commit", func(s *savedAdoption) { s.Stopped[0].Target.Commit = "" }, "saved stop has an invalid target commit"},
+		{"stopped dependency check without a start time", func(s *savedAdoption) {
+			s.Dependencies.State, s.Dependencies.StartedAt = "stopped", time.Time{}
+		}, ""},
+		{"running baseline with its start time", func(s *savedAdoption) {
+			s.Baseline.State, s.BaselineStartedAt = "running", dependencyCheckStart
+		}, ""},
 		{"settled result without a start time", func(s *savedAdoption) {
 			s.Dependencies.State, s.Dependencies.StartedAt = "passed", time.Time{}
 		}, ""},
@@ -490,6 +504,7 @@ func TestLoadAdoptionValidatesSavedChecks(t *testing.T) {
 			saved := savedAdoption{
 				Baseline: &current, BaselineTarget: check.Target, PreviousBaseline: &previous,
 				Dependencies: &dependency,
+				Stopped:      []stoppedCheck{{Target: check.Target, Check: stoppedBaseline, OpID: newOperationID()}},
 			}
 			tc.change(&saved)
 			require.NoError(t, store.saveAdoption(saved))

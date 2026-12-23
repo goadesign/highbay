@@ -325,6 +325,10 @@ func TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck(t *testing.T) {
 	unconfirmedDependencies := checkingDependencies
 	unconfirmedDependencies.State = "cleanup_failed"
 	running := &genhighbay.BaselineCheck{OpID: baseline, Commit: commit, ModulePath: design.Module, State: "running"}
+	// runningOn is the running baseline on target as the server saves it.
+	runningOn := func(target adoptionTarget) savedAdoption {
+		return savedAdoption{Baseline: running, BaselineStartedAt: dependencyCheckStart, BaselineTarget: target}
+	}
 	for i, tc := range []struct {
 		name     string
 		target   *adoptionTarget
@@ -338,17 +342,20 @@ func TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck(t *testing.T) {
 		{name: "a dependency check waiting for the owner's confirmation", target: &design, slot: dependencies,
 			saved: savedAdoption{Dependencies: &unconfirmedDependencies}},
 		{name: "the baseline that check handed the slot to", target: &design, slot: baseline, claims: true,
-			saved: savedAdoption{Dependencies: passedDependencies, Baseline: running, BaselineTarget: design}},
+			saved: savedAdoption{
+				Dependencies: passedDependencies, Baseline: running, BaselineStartedAt: dependencyCheckStart,
+				BaselineTarget: design,
+			}},
 		{name: "another module's baseline on the same commit", target: &design, slot: baseline,
-			saved: savedAdoption{Baseline: running, BaselineTarget: otherModule}},
+			saved: runningOn(otherModule)},
 		{name: "a free slot", target: &design,
-			saved: savedAdoption{Baseline: running, BaselineTarget: design}},
+			saved: runningOn(design)},
 		{name: "a migration first", target: &design, strategy: "migrate_first", slot: baseline,
-			saved: savedAdoption{Baseline: running, BaselineTarget: design}},
+			saved: runningOn(design)},
 		{name: "the bound folder's check for a service without a design", slot: baseline, claims: true,
-			saved: savedAdoption{Baseline: running, BaselineTarget: bound}},
+			saved: runningOn(bound)},
 		{name: "another folder's check for a service without a design", slot: baseline,
-			saved: savedAdoption{Baseline: running, BaselineTarget: otherFolder}},
+			saved: runningOn(otherFolder)},
 	} {
 		changeID := "request-" + string(rune('a'+i))
 		delivery := queuedRepositoryDelivery(commit, genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}))

@@ -770,6 +770,9 @@ func (saved savedAdoption) validate() error {
 			return err
 		}
 	}
+	if err := validateStoppedChecks(saved.Stopped); err != nil {
+		return err
+	}
 	for _, baseline := range []*genhighbay.BaselineCheck{saved.Baseline, saved.PreviousBaseline} {
 		if baseline == nil {
 			continue
@@ -784,6 +787,11 @@ func (saved savedAdoption) validate() error {
 			return fmt.Errorf("invalid saved baseline: %w", err)
 		}
 	}
+	// A baseline that may still hold the slot shows the owner its start time.
+	if baseline := saved.Baseline; baseline != nil && (baseline.State == "running" || unconfirmedBaseline(saved)) &&
+		saved.BaselineStartedAt.IsZero() {
+		return errors.New("saved baseline has no start time")
+	}
 	return nil
 }
 
@@ -791,18 +799,14 @@ func (saved savedAdoption) validate() error {
 // and the metadata each outcome needs. A repair can save a passed check
 // without a start time. Only a check that may still hold the slot needs one.
 func validateSavedDependencyCheck(check *adoptionDependencies) error {
-	target := check.Target
 	switch {
 	case !opIDPattern.MatchString(check.OpID):
 		return errors.New("saved dependency check has an invalid operation ID")
-	case !filepath.IsAbs(target.Directory) || target.Device == 0 || target.Inode == 0 || !target.Class.IsGo():
-		return errors.New("saved dependency check has an invalid workspace identity")
-	case !commitIDPattern.MatchString(string(target.Commit)):
-		return errors.New("saved dependency check has an invalid target commit")
-	case strings.TrimSpace(target.Module) == "":
-		return errors.New("saved dependency check has no module path")
 	case strings.TrimSpace(check.Policy) == "":
 		return errors.New("saved dependency check has no policy")
+	}
+	if err := validateSavedTarget(check.Target); err != nil {
+		return fmt.Errorf("saved dependency check has %w", err)
 	}
 	switch check.State {
 	case "checking", "cleanup_failed":
@@ -813,9 +817,23 @@ func validateSavedDependencyCheck(check *adoptionDependencies) error {
 		if err := genhighbay.ValidateDependencyFloorBlockValue(check.Block); err != nil {
 			return fmt.Errorf("invalid saved dependency update: %w", err)
 		}
-	case "passed", "missing_manifest", "failed":
+	case "passed", "missing_manifest", "failed", "stopped":
 	default:
 		return fmt.Errorf("invalid dependency check state %q", check.State)
+	}
+	return nil
+}
+
+// validateSavedTarget checks the checkout identity a saved check selects its
+// folder and commit by. Its error completes "<saved check> has ...".
+func validateSavedTarget(target adoptionTarget) error {
+	switch {
+	case !filepath.IsAbs(target.Directory) || target.Device == 0 || target.Inode == 0 || !target.Class.IsGo():
+		return errors.New("an invalid workspace identity")
+	case !commitIDPattern.MatchString(string(target.Commit)):
+		return errors.New("an invalid target commit")
+	case strings.TrimSpace(target.Module) == "":
+		return errors.New("no module path")
 	}
 	return nil
 }

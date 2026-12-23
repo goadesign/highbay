@@ -261,7 +261,7 @@ func TestStoppingCheckStartsNothingAndWakesNoArchitect(t *testing.T) {
 				saved, err := s.cp.cards.loadAdoption()
 				require.NoError(t, err)
 				saved.Dependencies.State = "passed"
-				saved.BaselineTarget, op = s.target, newOperationID()
+				saved.BaselineTarget, saved.BaselineStartedAt, op = s.target, dependencyCheckStart, newOperationID()
 				saved.Baseline = &genhighbay.BaselineCheck{
 					OpID: op, Commit: s.target.Commit, ModulePath: s.target.Module, State: "running",
 				}
@@ -334,7 +334,7 @@ func TestStopDecidesAgainstTheOutcomeInTheSameHold(t *testing.T) {
 				saved, err := s.cp.cards.loadAdoption()
 				require.NoError(t, err)
 				saved.Dependencies.State = "passed"
-				saved.BaselineTarget, op = s.target, newOperationID()
+				saved.BaselineTarget, saved.BaselineStartedAt, op = s.target, dependencyCheckStart, newOperationID()
 				accepted = genhighbay.BaselineCheck{
 					OpID: op, Commit: s.target.Commit, ModulePath: s.target.Module, State: "running",
 				}

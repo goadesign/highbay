@@ -5,6 +5,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -133,6 +134,24 @@ func (c *ControlPlane) RetryRepositoryCheck(ctx context.Context, p *genhighbay.R
 		return genhighbay.MakeUnprocessable(errors.New("resolve the repository setup shown in Discover before restarting this check"))
 	}
 	return c.claimAdoptionDependencyCheck(ctx, insp, target, entry.OpID)
+}
+
+// validateStoppedChecks checks the saved stops before a gate compares their
+// operation IDs or a restart selects their checkout: an entry without a valid
+// ID would match a start that names no stop and lift the stop unasked.
+func validateStoppedChecks(entries []stoppedCheck) error {
+	for _, entry := range entries {
+		switch {
+		case !opIDPattern.MatchString(entry.OpID):
+			return errors.New("saved stop has an invalid operation ID")
+		case entry.Check != stoppedDependencies && entry.Check != stoppedBaseline:
+			return fmt.Errorf("saved stop names an unknown check %q", entry.Check)
+		}
+		if err := validateSavedTarget(entry.Target); err != nil {
+			return fmt.Errorf("saved stop has %w", err)
+		}
+	}
+	return nil
 }
 
 // stoppedCheckOf returns the owner's saved stop for the checkout target.
