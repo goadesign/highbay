@@ -3611,6 +3611,7 @@ error means nothing was written; a warning means the mocks were written.
 | `working_folder_missing` (`409`) | The Builder's working folder is missing or not a directory. |
 | `working_copy_busy` (`409`) | Another operation is using the copy or an owner review is pending. The refusal says when the Builder can retry. |
 | `unprocessable` (`422`) | The working copy's module cannot be opened or read, the base commit's inventory does not list the service, or a client interface cannot be used to generate its mock (for example, a mock path held by a hand-written file). |
+| A server fault (`500`) for Go commands that may still run | Highbay could not confirm that the Go commands of mock generation stopped, even when the call was canceled: `Highbay could not confirm that the mock generation's Go commands stopped, so it kept their files. The person running Highbay must make sure none of them is still running before the mock generation runs again.` The kept folder and the cause are on the server trace only. |
 | A server fault (`500`) | Mock generation fails for another reason; the message states the failed phase and says to call `generate_code` again. |
 
 #### `check_project`

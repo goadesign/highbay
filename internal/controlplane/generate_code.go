@@ -28,7 +28,7 @@ import (
 // publication so another assignment cannot move the working copy mid-call.
 func (c *ControlPlane) GenerateCode(
 	ctx context.Context, _ *genhighbay.GenerateCodePayload,
-) (res *genhighbay.GenerateCodeResult, retErr error) {
+) (res *genhighbay.GenerateCodeResult, _ error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -72,12 +72,8 @@ func (c *ControlPlane) GenerateCode(
 			closeErr = errors.Join(closeErr, roots[i].Close())
 		}
 		if closeErr != nil {
-			if res == nil {
-				retErr = failGenerateFault(span, "closing the module directory failed", errors.Join(retErr, closeErr))
-			} else {
-				span.RecordError(closeErr)
-				res.Warnings = append(res.Warnings, "generated files were updated; closing a module directory failed; inspect the server trace for details")
-			}
+			recordCloseFailure(span, res, closeErr,
+				"generated files were updated; closing a module directory failed; inspect the server trace for details")
 		}
 	}()
 	ready, err := c.builderCopyReadyForSlot(genCtx, c.activeWorkspaceDir, "generate_code", slot)
@@ -165,7 +161,7 @@ func (c *ControlPlane) generateStudioSliceExternalMocks(
 	span trace.Span,
 	module *os.Root,
 	moduleDir, serviceKey, baseCommit string,
-) (_ *genhighbay.GenerateCodeResult, resultErr error) {
+) (res *genhighbay.GenerateCodeResult, _ error) {
 	if baseCommit == "" {
 		return nil, genhighbay.MakeConflict(errors.New(
 			"The open Studio build has no base generation commit; start the build again from the views page.",
@@ -201,7 +197,7 @@ func (c *ControlPlane) generateStudioSliceExternalMocks(
 		))
 	}
 	if len(svcInv.ExternalClients) == 0 {
-		res := &genhighbay.GenerateCodeResult{
+		res = &genhighbay.GenerateCodeResult{
 			FilesWritten: []string{}, Warnings: []string{},
 		}
 		if err := reportProgress(ctx, 3, 3, "Service "+serviceKey+" declares no external clients; no mocks to update"); err != nil {
@@ -247,17 +243,15 @@ func (c *ControlPlane) generateStudioSliceExternalMocks(
 	}
 	singleInv := importguard.Inventory{serviceKey: svcInv}
 	source := gitread.NewModuleSource(ctx, repo, prefix, baseCommit)
-	defer func() { resultErr = errors.Join(resultErr, source.Close()) }()
+	defer func() {
+		if closeErr := source.Close(); closeErr != nil {
+			recordCloseFailure(span, res, closeErr,
+				"external mocks were updated; closing the Studio base source failed; inspect the server trace for details")
+		}
+	}()
 	mocks, err := c.evaluator.GenerateExternalMocks(ctx, designeval.ModuleSnapshot{Files: files, Source: source}, singleInv)
 	if err != nil {
-		if c.serverCtx.Err() != nil || ctx.Err() != nil {
-			return nil, failGenerateFault(span, "code generation was canceled; call again on a running server", err)
-		}
-		diag := designeval.GenerationDiagnostic(err)
-		if designeval.FailedOnModule(err) {
-			return nil, genhighbay.MakeUnprocessable(errors.New(diag))
-		}
-		return nil, failGenerateFault(span, diag+"\nCorrect any reported local design or dependency problem, or ask the server operator to address compiler setup, storage, or dependency access. Then call generate_code again on the same server.", err)
+		return nil, c.mockGenerationFailure(ctx, span, err)
 	}
 	if err := reportProgress(ctx, 2, 3, "Publishing external client mocks"); err != nil {
 		return nil, failGenerateFault(span, "could not report code-generation progress; call again", err)
@@ -272,7 +266,7 @@ func (c *ControlPlane) generateStudioSliceExternalMocks(
 		}
 		return nil, failGenerateFault(span, "external mock publication did not finish; inspect the server trace, then call generate_code again", err)
 	}
-	res := &genhighbay.GenerateCodeResult{
+	res = &genhighbay.GenerateCodeResult{
 		FilesWritten: published.WrittenFiles, Warnings: published.Warnings,
 	}
 	if len(res.FilesWritten) == 0 {
@@ -290,6 +284,37 @@ func (c *ControlPlane) generateStudioSliceExternalMocks(
 		res.Warnings = append(res.Warnings, "external mocks were updated; the final progress notification could not be delivered")
 	}
 	return res, nil
+}
+
+// mockGenerationFailure is what the caller of generate_code gets when the
+// external mock generation run under ctx failed with err. Go commands that
+// may still run outrank every other reading, a cancellation included: a new
+// call would start another load beside them. A canceled call may be made
+// again on a running server. A failure in the slice's own files is the
+// caller's to fix; any other failure names both owners.
+func (c *ControlPlane) mockGenerationFailure(ctx context.Context, span trace.Span, err error) error {
+	if fault, stuck := unconfirmedStopFault(span, err, "mock generation"); stuck {
+		return fault
+	}
+	if c.serverCtx.Err() != nil || ctx.Err() != nil {
+		return failGenerateFault(span, "code generation was canceled; call again on a running server", err)
+	}
+	diag := designeval.GenerationDiagnostic(err)
+	if designeval.FailedOnModule(err) {
+		return genhighbay.MakeUnprocessable(errors.New(diag))
+	}
+	return failGenerateFault(span, diag+"\nCorrect any reported local design or dependency problem, or ask the server operator to address compiler setup, storage, or dependency access. Then call generate_code again on the same server.", err)
+}
+
+// recordCloseFailure applies a failure to close a directory or source that
+// generation used. Its raw error goes only to span. After publication the
+// call still succeeds and res carries warning; after an earlier failure,
+// that failure stays what the caller acts on.
+func recordCloseFailure(span trace.Span, res *genhighbay.GenerateCodeResult, closeErr error, warning string) {
+	span.RecordError(closeErr)
+	if res != nil {
+		res.Warnings = append(res.Warnings, warning)
+	}
 }
 
 // reportProgress sends one MCP progress update for the current request:

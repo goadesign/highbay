@@ -14,7 +14,9 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
+	goa "goa.design/goa/v3/pkg"
 
 	"github.com/goadesign/highbay/internal/procgroup"
 )
@@ -51,6 +53,28 @@ func stopUnconfirmed(err error, step string) (message string, ok bool) {
 	}
 	return "Highbay could not confirm that the " + step + "'s Go commands stopped, so it kept their files. " +
 		"Make sure none of them is still running, then retry the " + step + ".", true
+}
+
+// unconfirmedStopFault is the one refusal an API caller gets when err, from
+// the Go commands Highbay ran for step (such as "mock generation"), holds a
+// *procgroup.StopError. Highbay could not confirm those commands stopped and
+// kept their files. It still admits a later run of step, which would work
+// beside them, so the message asks the person running Highbay to make sure
+// they ended and does not suggest calling again. Callers check it first,
+// before a cancellation or a caller-fixable failure, and return the fault
+// unchanged. Its message names no folder or process
+// group; err, which does, goes only to span. ok is false, and span is left
+// alone, for any other err.
+func unconfirmedStopFault(span trace.Span, err error, step string) (fault error, ok bool) {
+	if stuck := (*procgroup.StopError)(nil); !errors.As(err, &stuck) {
+		return nil, false
+	}
+	message := "Highbay could not confirm that the " + step + "'s Go commands stopped, so it kept their files. " +
+		"The person running Highbay must make sure none of them is still running before the " + step +
+		" runs again."
+	span.RecordError(err)
+	span.SetStatus(codes.Error, message)
+	return goa.Fault("%s", message), true
 }
 
 // runGo executes a command from its selected module in the operation's source.
