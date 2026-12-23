@@ -4206,6 +4206,76 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       /autofocus|Retry dependency check|Test this commit|Repository readiness|Start designing|Start migration|Waiting for the repository checks/i, place);
     if (onRequest) assert.match(html, /Your request is saved\./, place);
   }
+
+  const earlierCheck = { ...lostCheck, op_id: "88888888888888888888888888888888", commit: startCommit };
+  const newerCheck = { ...lostCheck, op_id: "99999999999999999999999999999999", commit: cleanupCommitA };
+  const refused = { ok: false, status: 409, message: "The earlier check helper still holds its folder." };
+  for (const earlierReply of [refused, { ok: true, result: undefined }]) {
+    const earlier = Promise.withResolvers();
+    const newer = Promise.withResolvers();
+    const calls = [];
+    const statuses = [];
+    let shown = unconfirmed;
+    let refreshes = 0;
+    const adoption = createAdoptionController({
+      getUnconfirmedCheck: () => shown.unconfirmed_check,
+      request: async (op, { op_id: opID }) => {
+        assert.equal(op, "confirm_check_stopped");
+        calls.push(opID);
+        if (opID === lostCheck.op_id) return refused;
+        return opID === earlierCheck.op_id ? earlier.promise : newer.promise;
+      },
+      refresh: async () => { refreshes += 1; return true; },
+      render: () => {},
+      canAct: () => true,
+      announceStatus: (text) => statuses.push(text),
+    });
+    const show = (check) => {
+      shown = { ...unconfirmed, unconfirmed_check: check,
+        next_action: check === undefined ? "retry_design_dependencies" : "confirm_check_stopped" };
+      adoption.reconcileWorkspace(shown, undefined, undefined);
+    };
+    const discover = () => renderToStaticMarkup(WorkspaceAdoptionCards({
+      ...homeHeldProps, workspaceAdoption: shown, adoption,
+    }));
+    const saved = () => renderToStaticMarkup(WorkspaceBriefStage({
+      ...checkedCommit, brief: heldBrief, workspaceAdoption: shown, adoption,
+    }));
+
+    await adoption.confirmCheckStopped(lostCheck.op_id);
+    assert.ok(discover().includes(refused.message));
+    show(undefined);
+    show(earlierCheck);
+    assert.doesNotMatch(discover(), /helper still holds/);
+    assert.doesNotMatch(saved(), /helper still holds/);
+
+    // Follow the newer check while the earlier reply is held. Both places
+    // stay actionable, even when a captured handler from the old view runs.
+    const confirmingEarlier = adoption.confirmCheckStopped(earlierCheck.op_id);
+    assert.match(discover(), />Confirming…</);
+    show(undefined);
+    show(newerCheck);
+    for (const html of [discover(), saved()]) {
+      assert.match(html, /<button(?![^>]*disabled)[^>]*>Confirm commands stopped</);
+    }
+    void adoption.confirmCheckStopped(earlierCheck.op_id);
+    const confirmingNewer = adoption.confirmCheckStopped(newerCheck.op_id);
+    assert.deepEqual(calls, [lostCheck.op_id, earlierCheck.op_id, newerCheck.op_id]);
+    earlier.resolve(earlierReply);
+    await confirmingEarlier;
+    assert.equal(refreshes, 1, "the older reply does not replace a newer workspace read");
+    assert.deepEqual(statuses, []);
+    assert.match(saved(), />Confirming…</);
+
+    const newerMessage = "The newer check cannot be confirmed yet.";
+    newer.resolve({ ...refused, message: newerMessage });
+    await confirmingNewer;
+    assert.equal(refreshes, 2);
+    for (const html of [discover(), saved()]) {
+      assert.match(html, new RegExp(newerMessage));
+      assert.doesNotMatch(html, /helper still holds|Confirming…/);
+    }
+  }
   for (const migration of [undefined, queuedMigration]) {
     assert.equal(deliveryRowLabel({ ...heldBrief, state: "brief_saved" }, unconfirmed, undefined, migration),
       "Check whether the earlier commands stopped", migration === undefined ? "Work row" : "Work row held by a migration");
@@ -5240,13 +5310,13 @@ test("a check Highbay lost track of names its start time and confirms only the c
       announceStatus: (text) => statuses.push(text),
     });
     const confirming = controller.confirmCheckStopped(opID);
-    assert.equal(controller.state.unconfirmed.pending, "confirm", name);
+    assert.equal(controller.confirmationFor(opID)?.pending, "confirm", name);
     controller.confirmCheckStopped(opID);
     await confirming;
     assert.equal(JSON.stringify(calls), JSON.stringify([{ op: "confirm_check_stopped", payload: { op_id: opID } }]),
       `${name}: one request per click`);
-    assert.equal(controller.state.unconfirmed.pending, null, name);
-    assert.equal(controller.state.unconfirmed.error, error, name);
+    assert.equal(controller.confirmationFor(opID)?.pending ?? null, null, name);
+    assert.equal(controller.confirmationFor(opID)?.error ?? null, error, name);
     assert.deepEqual(statuses, announced === undefined ? [] : [announced], name);
     assert.equal(controller.state.baseline.error, null, `${name}: the baseline section shows no confirm error`);
   }

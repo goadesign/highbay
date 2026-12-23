@@ -124,6 +124,7 @@ export function WorkspaceAdoptionCards({
   // A check Highbay lost track of is the one repository step on every commit,
   // so its notice takes the place of the readiness panel.
   const unconfirmedCheck = workspaceAdoption?.unconfirmed_check;
+  const confirmation = unconfirmedCheck === undefined ? undefined : adoption.confirmationFor(unconfirmedCheck.op_id);
   const showAdoptionPanel = unconfirmedCheck === undefined && !underway && workspaceAdoption !== undefined &&
     !isUnblockedNewWorkspace(workspaceAdoption) &&
     !(migration !== undefined && migrationCheckAction === undefined && hasServiceCheck(workspaceAdoption)) &&
@@ -241,8 +242,8 @@ export function WorkspaceAdoptionCards({
           key={unconfirmedCheck.op_id}
           check={unconfirmedCheck}
           disabled={disabled}
-          confirming={adoption.state.unconfirmed.pending === "confirm"}
-          error={adoption.state.unconfirmed.error}
+          confirming={confirmation?.pending === "confirm"}
+          error={confirmation?.error ?? null}
           placement={options?.placement}
           namedByStage={options?.inFeatureBrief}
           guideOpen={adoption.isCheckGuideOpen(unconfirmedCheck.op_id)}

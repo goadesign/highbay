@@ -44,6 +44,9 @@ export function workspaceAfterDiscard(
 
 type ActionState<Step> = { pending: Step | null; error: string | null };
 
+// CheckConfirmation belongs to the operation the owner saw when confirming.
+type CheckConfirmation = ActionState<"confirm"> & { opID: string };
+
 function actionState<Step>(): ActionState<Step> {
   return { pending: null, error: null };
 }
@@ -151,6 +154,7 @@ function emptyStoryReport(): CleanupStoryReportState {
 }
 
 export function createAdoptionController(host: AdoptionControllerHost) {
+  let confirmation: CheckConfirmation | undefined;
   let diffSeq = 0;
   // evidenceSeq orders every evidence change and read; a reply started
   // before a newer change is dropped.
@@ -160,7 +164,6 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   let sourceRead: AbortController | undefined;
   const state = {
     baseline: actionState<"start">(),
-    unconfirmed: actionState<"confirm">(),
     repair: actionState<"start" | "approve" | "discard">(),
     confirmedRepairKey: null as string | null,
     cleanup: actionState<"start" | "skip" | "approve" | "discard">(),
@@ -176,7 +179,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     reportSeq += 1;
     clearEvidence();
     state.baseline = actionState();
-    state.unconfirmed = actionState();
+    confirmation = undefined;
     state.repair = actionState();
     state.confirmedRepairKey = null;
     state.cleanup = actionState();
@@ -270,26 +273,33 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       () => "Baseline check started.");
   }
 
+  // confirmationFor gives the notice only the action for its own check.
+  function confirmationFor(opID: string): CheckConfirmation | undefined {
+    return confirmation?.opID === opID ? confirmation : undefined;
+  }
+
   // Confirm that the commands of the check Highbay lost track of ended. A
-  // refusal shows on the notice only while the refreshed workspace still
-  // shows that same check. Otherwise another tab or the server changed the
-  // check first, and the page announces that Discover shows its current state.
+  // different check can be confirmed while this response is still on its way.
   async function confirmCheckStopped(opID: string) {
-    const action = state.unconfirmed;
-    if (action.pending !== null || !host.canAct()) return;
+    if (!host.canAct() || host.getUnconfirmedCheck()?.op_id !== opID ||
+        confirmationFor(opID)?.pending === "confirm") return;
     // The guide's subject ends with this confirmation, so it closes first.
     if (isCheckGuideOpen(opID)) clearEvidence();
-    action.pending = "confirm";
-    action.error = null;
+    const action: CheckConfirmation = { opID, pending: "confirm", error: null };
+    confirmation = action;
     host.render();
     const result = await host.request("confirm_check_stopped", { op_id: opID });
-    if (state.unconfirmed !== action) return;
-    await host.refresh();
-    if (state.unconfirmed !== action) return;
-    action.pending = null;
-    if (result.ok) host.announceStatus("Highbay removed the check’s temporary files.");
-    else if (host.getUnconfirmedCheck()?.op_id === opID) action.error = result.message;
-    else host.announceStatus(changedCheckStatus);
+    if (confirmation !== action) return;
+    // The workspace follow may already have read the change. Otherwise read
+    // the saved state before interpreting the reply, even after a refusal.
+    if (host.getUnconfirmedCheck()?.op_id === opID) await host.refresh();
+    if (confirmation !== action) return;
+    const current = host.getUnconfirmedCheck()?.op_id;
+    confirmation = undefined;
+    if (current === opID && !result.ok) confirmation = { opID, pending: null, error: result.message };
+    else if (result.ok && (current === undefined || current === opID)) {
+      host.announceStatus("Highbay removed the check’s temporary files.");
+    } else host.announceStatus(changedCheckStatus);
     host.render();
   }
 
@@ -557,19 +567,21 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     if (await host.refresh() && seq === evidenceSeq) closeEvidence();
   }
 
-  // reconcileWorkspace keeps the side pane on evidence the latest workspace
-  // still owns. The caller renders after accepting the workspace.
+  // reconcileWorkspace clears the refusal and side pane when the latest
+  // workspace no longer owns them. The caller renders after accepting it.
   function reconcileWorkspace(
     adoption: WorkspaceAdoption | undefined,
     repair: TestRepair | undefined,
     cleanup: LegacyCleanup | undefined,
   ) {
+    const checkOpID = adoption?.unconfirmed_check?.op_id;
+    if (confirmation?.pending === null && confirmation.opID !== checkOpID) confirmation = undefined;
     const output = shownOutput();
     if (output?.failures !== undefined && baselineEvidenceForOperation(output.opID, adoption, repair) === undefined) {
       clearEvidence();
     }
     const guide = state.evidence;
-    if (guide?.kind === "check_guide" && adoption?.unconfirmed_check?.op_id !== guide.opID) {
+    if (guide?.kind === "check_guide" && checkOpID !== guide.opID) {
       clearEvidence();
       host.announceStatus(changedCheckStatus);
     }
@@ -870,6 +882,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     followAddress,
     runBaseline,
     rerunBaseline,
+    confirmationFor,
     confirmCheckStopped,
     openCheckGuide,
     isCheckGuideOpen,
