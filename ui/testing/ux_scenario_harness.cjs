@@ -6889,9 +6889,13 @@ async function checkMergeReviewLayout(tab, stage) {
     for (const row of body.querySelectorAll('.file-review-row')) {
       const name = row.querySelector('.file-review-name').getBoundingClientRect();
       if (name.width === 0) continue;
-      const parent = row.querySelector('.file-review-parent')?.getBoundingClientRect();
+      const parent = row.querySelector('button .file-review-parent')?.getBoundingClientRect();
+      const folder = row.querySelector('.file-review-folder')?.getBoundingClientRect();
       const kind = row.querySelector('.file-review-kind')?.getBoundingClientRect();
-      if ((parent && parent.top < name.bottom - 1) || (kind && Math.max(name.right, parent?.right ?? 0) > kind.left + 1)) {
+      if ((folder && (folder.bottom > name.top + 1 || folder.left < bodyBounds.left - 1 ||
+          folder.right > bodyBounds.right + 1)) ||
+          (parent && parent.top < name.bottom - 1) ||
+          (kind && Math.max(name.right, parent?.right ?? 0) > kind.left + 1)) {
         failures.push(row.querySelector('button').getAttribute('aria-label'));
       }
     }
