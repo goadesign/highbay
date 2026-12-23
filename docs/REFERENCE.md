@@ -1577,16 +1577,22 @@ Highbay. A file that does not decode says so instead.
 If Highbay records your confirmation or stop but cannot flush that save to
 disk, the call still takes effect: a confirmation frees the slot and Discover
 offers the check's retry, and a stop ends the check's commands. It returns
-`fault` (`500`), saying that a restart of the computer before Highbay saves
-again can undo it. A new check whose save is not flushed runs no Go command:
-[`run_baseline_check`](#run_baseline_check) and
-[`retry_repository_check`](#retry_repository_check) return `fault` (`500`),
-and for a check a saved request starts, the server trace records the error.
-Discover then shows the baseline as `interrupted` with `run_baseline`, or the
-dependency check with `check_design_dependencies`, and you start it again. A
-finished check's result that is recorded but not flushed counts as recorded:
-requests waiting for it take their next step. A save that fails before
-Highbay records it changes nothing and returns its error.
+`fault` (`500`), saying that a restart of the computer can undo it; only a
+restart before Highbay saves again can. A new check whose save is not flushed
+runs no Go command:
+[`run_baseline_check`](#run_baseline_check),
+[`rerun_baseline_check`](#rerun_baseline_check) and
+[`retry_repository_check`](#retry_repository_check) return `fault` (`500`)
+naming the check that did not start. Discover then shows the baseline as
+`interrupted` with `run_baseline`, or the dependency check with
+`check_design_dependencies`, and you start it again. Each answer says what
+took effect and what to do next, without the folder or the disk's error.
+Discover keeps it on the page through refreshes, after the check's own panel
+is gone, until your next action on a repository check or a new sign-in. The
+server trace records the error, also for a check a saved request starts. A
+dependency or baseline check's verdict that is recorded but not flushed counts
+as recorded: requests waiting for it take their next step. A save that fails
+before Highbay records it changes nothing and returns its error.
 
 #### `stop_repository_check`
 

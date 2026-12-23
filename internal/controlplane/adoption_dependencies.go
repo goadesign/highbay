@@ -138,9 +138,8 @@ func (c *ControlPlane) ConfirmCheckStopped(ctx context.Context, p *genhighbay.Co
 	c.activeAdoptionBaseline = ""
 	c.work.start(checkWork, func() { c.advanceBriefsAfterCheckoutChange("") })
 	if err != nil {
-		return unflushedAdoptionFault(ctx, err, "Highbay saved your confirmation and removed the check's files, "+
-			"so the check's commit offers its retry. It could not flush that save to disk: if this computer "+
-			"restarts before Highbay saves again, Discover can ask you to confirm again.")
+		return unflushedAdoptionFault(ctx, err, "You confirmed the earlier commands stopped. You can continue now. "+
+			"A disk error means Highbay may ask you again after this computer restarts.")
 	}
 	return nil
 }
@@ -233,8 +232,8 @@ func (c *ControlPlane) claimAdoptionDependencyCheck(
 	}
 	if err := c.cards.saveAdoption(saved); err != nil {
 		if savePublished(err) {
-			return unflushedAdoptionFault(ctx, err, "Highbay could not flush the new dependency check to disk, "+
-				"so it did not start it. Check the design dependencies again from the saved request.")
+			return unflushedAdoptionFault(ctx, err, "Highbay did not start the dependency check because of a "+
+				"disk error. Start it again from the saved request.")
 		}
 		return err
 	}

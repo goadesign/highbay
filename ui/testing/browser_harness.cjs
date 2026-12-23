@@ -1317,6 +1317,12 @@ const UNCONFIRMED_CHECK_LABELS = {
   save: "Save request",
   wait: "Your request will wait for confirmation.",
   saved: "Your request is saved.",
+  // unflushed is the server's whole answer to a confirmation whose save it
+  // could not flush, and unflushedStart is how it begins.
+  unflushed: "You confirmed the earlier commands stopped. You can continue now. A disk error means Highbay may " +
+    "ask you again after this computer restarts.",
+  unflushedStart: "You confirmed the earlier commands stopped.",
+  retry: "Retry dependency check",
 };
 
 // runUnconfirmedCheckScenario opens Discover on a check Highbay lost track
@@ -1326,7 +1332,10 @@ const UNCONFIRMED_CHECK_LABELS = {
 // guide with an announcement. A confirmation that reaches the server after
 // another tab confirmed first is refused and announced the same way. A request
 // saved while a check waits opens, and reopens, as the saved request that the
-// paused step names.
+// paused step names. A confirmation from that request whose save cannot be
+// flushed takes effect: its notice leaves, and the server's answer stays
+// readable on the smallest phone and on a laptop, holds the focus, and is
+// followed by the request's retry.
 async function runUnconfirmedCheckScenario(dt, input, facts) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
@@ -1466,6 +1475,78 @@ async function runUnconfirmedCheckScenario(dt, input, facts) {
   await act("check-saved-request");
   facts.unconfirmed_check.saved = await read();
   await capture("unconfirmed-check-saved");
+
+  // The confirmation's save is in place but its flush fails. On the smallest
+  // phone, the owner scrolls Confirm as far up the screen as it goes and
+  // presses it. The notice leaves, and the server's answer takes the focus in
+  // a visible alert that the page brings into view.
+  await act("fail-flush");
+  await setViewport(tab, 320, 844, true);
+  await evaluate(tab, `(() => {
+    const confirm = ${control(UNCONFIRMED_CHECK_LABELS.confirm)};
+    confirm.scrollIntoView({ block: "start" });
+    confirm.focus({ preventScroll: true });
+    return true;
+  })()`);
+  await press("Enter", "Enter", 13);
+  const answer = `Array.from(document.querySelectorAll('p.workspace-error[role="alert"]'))
+    .find((item) => item.textContent.startsWith(${JSON.stringify(UNCONFIRMED_CHECK_LABELS.unflushedStart)}))`;
+  const answered = await until(tab, `Boolean(${answer}) && !(${control(UNCONFIRMED_CHECK_LABELS.confirm)}) &&
+    document.activeElement === (${answer})`);
+  if (answered.timed_out) {
+    throw new Error("The unflushed confirmation left no readable answer: " + JSON.stringify(await read()));
+  }
+  const answerText = await evaluate(tab, `(${answer}).textContent`);
+  if (answerText !== UNCONFIRMED_CHECK_LABELS.unflushed) {
+    throw new Error("The answer is not the server's whole message: " + JSON.stringify(answerText));
+  }
+  const answeredPage = await evaluate(tab, "document.body.innerText");
+  for (const text of input.unflushed_forbidden_text) {
+    if (answeredPage.includes(text)) throw new Error("The answer shows " + JSON.stringify(text));
+  }
+  if ((await read()).status === UNCONFIRMED_CHECK_LABELS.stale) {
+    throw new Error("The unflushed confirmation was announced as a changed check");
+  }
+  await act("check-request-after-confirm");
+  await act("restore-flush");
+  // readAnswer reads the answer's place in the viewport and its reading size.
+  const readAnswer = () => evaluate(tab, `(() => {
+    const node = ${answer};
+    const rect = node.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+      fontSize: parseFloat(getComputedStyle(node).fontSize), overflow: document.documentElement.scrollWidth - innerWidth,
+      innerWidth, innerHeight };
+  })()`);
+  // tabFromAnswer reports the control that Tab reaches from the answer.
+  const tabFromAnswer = async () => {
+    await press("Tab", "Tab", 9);
+    return evaluate(tab, "document.activeElement?.textContent.trim() ?? ''");
+  };
+  // At each size the answer is readable in view where the page left it, and
+  // Tab leaves it for the step the saved request offers next. The laptop
+  // layout gets the focus back on the answer, as the browser places it.
+  facts.unconfirmed_check.unflushed = { text: answerText, sizes: {} };
+  for (const [width, height, viewport] of [[320, 844, "small-phone"], [1280, 820, "laptop"]]) {
+    if (viewport === "laptop") {
+      await setViewport(tab, width, height);
+      await evaluate(tab, `(${answer}).focus(), true`);
+    }
+    const box = await readAnswer();
+    if (box.left < 0 || box.right > box.innerWidth || box.top < 0 || box.bottom > box.innerHeight ||
+        box.fontSize < 14 || box.overflow > 0) {
+      throw new Error(`The answer is not readable in view on the ${viewport}: ` + JSON.stringify(box));
+    }
+    if (!(await evaluate(tab, `document.activeElement === (${answer})`))) {
+      throw new Error(`The answer lost the focus on the ${viewport}: ` + JSON.stringify(await read()));
+    }
+    const next = await tabFromAnswer();
+    if (next !== UNCONFIRMED_CHECK_LABELS.retry) {
+      throw new Error(`Tab from the answer on the ${viewport} reached ` + JSON.stringify(next) + ", not the request's retry");
+    }
+    facts.unconfirmed_check.unflushed.sizes[viewport] = { ...box, next };
+  }
+  await evaluate(tab, `(${answer}).focus(), true`);
+  await capture("unconfirmed-check-unflushed");
 }
 
 // CHECK_STOP_LABELS are the visible words the Stop journey reads and drives.

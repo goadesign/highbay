@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testmodule"
 )
 
 // TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser opens Discover on a
@@ -28,18 +30,21 @@ import (
 // is open. A second check, started today, is confirmed by another tab while
 // this tab's confirmation is on its way. While a third check waits, the
 // owner saves a request, which keeps its commit and choices and neither
-// starts a check nor wakes the Architect.
+// starts a check nor wakes the Architect. The owner then confirms the third
+// check from the saved request while its save cannot be flushed: Highbay acts
+// on it, and the page keeps the server's answer readable with the focus.
 func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
 		missingPageTool(t, "node is required to drive the browser through DevTools")
 	}
+	// The checkout is a Goa design module, the only kind of project whose
+	// first use runs a dependency check, with resolved manifests.
 	const module = "example.com/orders/services/a-very-long-module-path-that-has-to-wrap/inside-the-card"
 	repo := realTempDir(t)
-	writeTree(t, repo, map[string]string{
-		"go.mod":  "module " + module + "\n\ngo 1.27\n",
-		"main.go": "package main\n\nfunc main() {}\n",
-	})
+	writeWorkspaceFiles(t, repo, testmodule.Module(t, module, "", map[string]string{
+		"design/design.go": "package design\nimport . \"goa.design/goa/v3/dsl\"\nvar _ = API(\"orders\", func() {})\n",
+	}))
 	require.NoError(t, initCommittedFixtureGit(repo))
 	team := &teamServiceFixture{}
 	cp := pageControlPlane(t, Options{
@@ -92,9 +97,11 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 	ps := startPageServer(t, cp)
 	ps.act("lose-check-today", func() { loseCheck(time.Now()) })
 	ps.act("lose-check-again", func() { loseCheck(time.Now()) })
-	// The one request the page saved waits on the checked-out commit with the
-	// default strategy; the check that waits for confirmation keeps the slot.
-	ps.act("check-saved-request", func() {
+	// checkSavedRequest reports, under the control plane's lock, that the one
+	// request the page saved still waits on the checked-out commit with the
+	// default strategy, that holder holds the check slot, and that no
+	// Architect was woken.
+	checkSavedRequest := func(holder, step string) {
 		cp.mu.RLock()
 		defer cp.mu.RUnlock()
 		entries, err := os.ReadDir(filepath.Join(cp.cards.dir, briefsDirectory))
@@ -110,15 +117,20 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 		if assert.NotNil(t, brief.Delivery.Strategy) {
 			assert.Equal(t, genhighbay.RepositoryStrategy("adopt_with_request"), *brief.Delivery.Strategy)
 		}
-		mu.Lock()
-		holder := current
-		mu.Unlock()
-		assert.Equal(t, holder, cp.activeAdoptionBaseline, "saving starts no check")
+		assert.Equal(t, holder, cp.activeAdoptionBaseline, step+" leaves the check slot to its holder")
 		team.mu.Lock()
 		defer team.mu.Unlock()
 		for _, call := range team.calls {
-			assert.NotContains(t, call, "wake", "saving wakes no Architect")
+			assert.NotContains(t, call, "wake", step+" wakes no Architect")
 		}
+	}
+	// Saving the request starts no check: the check that waits for
+	// confirmation keeps the slot.
+	ps.act("check-saved-request", func() {
+		mu.Lock()
+		holder := current
+		mu.Unlock()
+		checkSavedRequest(holder, "saving")
 	})
 	ps.act("confirm-elsewhere", func() {
 		mu.Lock()
@@ -141,6 +153,37 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 			t.Error("the page's confirmation did not reach the server")
 		}
 	})
+	// fail-flush makes the save that confirms the waiting check fail only its
+	// folder flush, once, after the new file is in place. Every other save,
+	// including any step the confirmation starts, flushes. unflushed counts
+	// the failed flushes under the control plane's lock.
+	var (
+		restoreFlush func()
+		unflushed    int
+	)
+	ps.act("fail-flush", func() {
+		mu.Lock()
+		opID := current
+		mu.Unlock()
+		restoreFlush = failAdoptionFlushes(t, cp, func(saved savedAdoption) bool {
+			confirmed := unflushed == 0 && saved.Dependencies != nil && saved.Dependencies.OpID == opID &&
+				saved.Dependencies.State == "failed"
+			if confirmed {
+				unflushed++
+			}
+			return confirmed
+		})
+	})
+	ps.act("restore-flush", func() { restoreFlush() })
+	// The unflushed confirmation still freed the slot, only the person's
+	// retry starts the dependency check again, and the request stays queued.
+	ps.act("check-request-after-confirm", func() {
+		cp.work.wait(checkWork)
+		checkSavedRequest("", "an unflushed confirmation")
+		cp.mu.RLock()
+		defer cp.mu.RUnlock()
+		assert.Equal(t, 1, unflushed, "only the confirmation's own save fails its flush")
+	})
 	ps.act("release-confirm", func() {
 		key := held()
 		ps.mu.Lock()
@@ -154,8 +197,11 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 	raw, err := json.Marshal(map[string]any{
 		"devtools": devtools, "origin": ps.server.URL, "link": pageLink, "unconfirmed_check": true,
 		// The notice names the check by its typed fields only.
-		"forbidden_text":    []string{cp.checkWorkDir, first, "check-work", "mod download", "-modfile"},
-		"capture_directory": os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+		"forbidden_text": []string{cp.checkWorkDir, first, "check-work", "mod download", "-modfile"},
+		// The answer to the unflushed confirmation names neither the cards
+		// folder nor the flush's own error.
+		"unflushed_forbidden_text": []string{cp.cards.dir, syscall.EIO.Error()},
+		"capture_directory":        os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
 	require.NoError(t, err)
 	input := filepath.Join(t.TempDir(), "unconfirmed-check.json")
@@ -168,8 +214,7 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 	ops := slices.Clone(lost)
 	mu.Unlock()
 	require.Len(t, ops, 3)
-	for _, opID := range ops[:2] {
+	for _, opID := range ops {
 		assert.NoFileExists(t, filepath.Join(cp.checkWorkDir, opID, activeCheckFile), "each confirmation that reached the server removed its marker")
 	}
-	assert.FileExists(t, filepath.Join(cp.checkWorkDir, ops[2], activeCheckFile), "the check still waiting keeps its marker")
 }

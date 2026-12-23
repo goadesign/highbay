@@ -142,7 +142,7 @@ func TestStopDependencyCheckHoldsThatCommitUntilTheOwnerRestartsIt(t *testing.T)
 	// request checks A's dependencies again.
 	commands = held.started.Load()
 	restore := failAdoptionFlushes(t, s.cp, everyAdoption)
-	assertRefusalSays(t, restart(a2), "fault", "so it did not start it")
+	assertRefusalSays(t, restart(a2), "fault", "did not start the dependency check")
 	settleChecks(t, s.cp)
 	restore()
 	assert.Equal(t, commands, held.started.Load(), "the unflushed check runs no Go")
@@ -190,7 +190,7 @@ func TestStopBaselineHoldsThatCommitUntilTheOwnerRestartsIt(t *testing.T) {
 	// owner hears that a restart of the computer could lose it.
 	restore := failAdoptionFlushes(t, cp, everyAdoption)
 	err = cp.StopRepositoryCheck(owner, &genhighbay.StopRepositoryCheckPayload{OpID: accepted.OpID})
-	assertRefusalSays(t, err, "fault", "Highbay saved your stop and is ending the check's commands")
+	assertRefusalSays(t, err, "fault", "Highbay is stopping the baseline tests")
 	settleChecks(t, cp)
 	restore()
 	want := &genhighbay.BaselineCheck{

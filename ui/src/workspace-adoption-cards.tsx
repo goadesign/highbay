@@ -72,6 +72,30 @@ export interface WorkspaceAdoptionCardsProps {
   onRefresh: () => Promise<boolean>;
 }
 
+// CheckNotice shows the server's answer to the owner's last Confirm, Stop or
+// Restart of a repository check. Each page places it just before the step it
+// offers next. Focus that fell to the page, or to the stage holding the
+// notice, moves here once, so the next Tab reaches that step; the browser
+// scrolls only to bring the notice into view.
+function CheckNotice({ message, adoption }: { message: string; adoption: AdoptionController }) {
+  return (
+    <p
+      className="workspace-error"
+      role="alert"
+      tabIndex={-1}
+      ref={(node) => {
+        const active = document.activeElement;
+        if (node !== null && adoption.takeCheckNoticeFocus() &&
+            (active === document.body || (active instanceof HTMLElement && active.contains(node)))) {
+          node.focus();
+        }
+      }}
+    >
+      {message}
+    </p>
+  );
+}
+
 function workerAttentionTerminal(
   roles: readonly TeamRoleState[],
   roleAttention: RoleAttentionMap,
@@ -136,8 +160,12 @@ export function WorkspaceAdoptionCards({
   const showMigrationPanel = migration !== undefined &&
     !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== undefined ||
       migrationOffersImportReview(migration) || (migration.state === "ready" && migration.migration_commit === undefined)));
-  if (unconfirmedCheck === undefined && !showAdoptionPanel && activeRepair === undefined && !showMigrationPanel &&
-      discardedNotice === undefined && !showEarlierOutput) return null;
+  // The server's answer to the owner's last Confirm, Stop or Restart stays
+  // readable when no panel for that check remains. The saved request page
+  // places it before its own next step instead.
+  const checkNotice = options?.inFeatureBrief ? null : adoption.checkNotice();
+  if (checkNotice === null && unconfirmedCheck === undefined && !showAdoptionPanel && activeRepair === undefined &&
+      !showMigrationPanel && discardedNotice === undefined && !showEarlierOutput) return null;
   const repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal);
   const evidence = adoption.state.evidence;
   const selectedFindingFile = evidence?.kind === "repository_file" ? evidence.read.selected : undefined;
@@ -181,6 +209,7 @@ export function WorkspaceAdoptionCards({
     : undefined;
   return (
     <>
+      {checkNotice === null ? null : <CheckNotice message={checkNotice} adoption={adoption} />}
       {discardedNotice === undefined ? null : <p className="repair-copy repair-discard-notice">{discardedNotice}</p>}
       {activeRepair === undefined ? null : (
         <TestRepairPanel
@@ -415,6 +444,7 @@ export function WorkspaceBriefStage({
   // so a check of another commit leaves this request where it was saved.
   const openRequest: OpenRequestCheck | undefined = waitsOnCheck ? "waits" : staleSavedBrief ? "other_commit" : undefined;
   const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption);
+  const checkNotice = adoption.checkNotice();
   const adoptionPanel = !showAdoptionPanel && activeRepair === undefined && migrationForBrief === undefined
     ? undefined
     : (
@@ -460,6 +490,7 @@ export function WorkspaceBriefStage({
       testRepair={testRepair}
       migration={migrationForBrief}
       adoptionPanel={adoptionPanel}
+      checkNotice={checkNotice === null ? undefined : <CheckNotice message={checkNotice} adoption={adoption} />}
       waitsOnCheck={waitsOnCheck}
       onOpenStartingOutput={adoption.openBaselineOutput}
       originalRepairEvidence={testRepair !== undefined && originalProof !== undefined && originalProofDiverged(originalProof) ? (

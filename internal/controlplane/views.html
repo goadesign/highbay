@@ -121656,6 +121656,77 @@ let across = joined.indexOf(query);
 return across !== -1 && across < prefixLength ? start + across : -1;
 }
 
+var changedCheckStatus = "This check changed. Discover shows its current state.";
+function serverAnswerAfterChange(result) {
+return !result.ok && result.kind === "server" && result.body?.name !== "conflict";
+}
+function createCheckActions(host, closeCheckGuide) {
+let confirmation, restartFocus, checkChange, actionSeq = 0, notice = null, noticeFocus = !1;
+function beginAction() {
+return actionSeq += 1, notice = null, noticeFocus = !1, actionSeq;
+}
+function showNotice(seq, message) {
+seq === actionSeq && (notice = message, noticeFocus = !0);
+}
+function reset() {
+confirmation = void 0, checkChange = void 0, restartFocus = void 0, beginAction();
+}
+function reconcile(adoption) {
+confirmation?.pending === null && confirmation.opID !== adoption?.unconfirmed_check?.op_id && (confirmation = void 0), checkChange?.pending === null && ![stoppableCheck(adoption)?.opID, restartableCheck(adoption)?.opID].includes(checkChange.opID) && (checkChange = void 0);
+}
+function confirmationFor2(opID) {
+return confirmation?.opID === opID ? confirmation : void 0;
+}
+async function confirmCheckStopped(opID) {
+if (!host.canAct() || host.getAdoption()?.unconfirmed_check?.op_id !== opID || confirmationFor2(opID)?.pending === "confirm") return;
+closeCheckGuide(opID);
+let action = { opID, pending: "confirm", error: null };
+confirmation = action;
+let seq = beginAction();
+host.render();
+let result = await host.request("confirm_check_stopped", { op_id: opID });
+if (confirmation !== action || (host.getAdoption()?.unconfirmed_check?.op_id === opID && await host.refresh(), confirmation !== action)) return;
+let current = host.getAdoption()?.unconfirmed_check?.op_id;
+confirmation = void 0, current === opID && !result.ok ? confirmation = { opID, pending: null, error: result.message } : result.ok && (current === void 0 || current === opID) ? host.announceStatus("Highbay removed the check\u2019s temporary files.") : serverAnswerAfterChange(result) ? showNotice(seq, result.message) : host.announceStatus(changedCheckStatus), host.render();
+}
+function checkChangeFor(opID) {
+return checkChange?.opID === opID ? checkChange : void 0;
+}
+async function changeCheck(step, check2) {
+if ((checkChangeFor(check2.opID)?.pending ?? null) !== null || !host.canAct()) return;
+let action = { opID: check2.opID, pending: step, error: null };
+checkChange = action;
+let seq = beginAction();
+step === "stop" && (restartFocus = check2.opID), host.render();
+let payload = { op_id: check2.opID }, result = step === "stop" ? await host.request("stop_repository_check", payload) : await host.request("retry_repository_check", payload);
+if (checkChange !== action || (await host.refresh(), checkChange !== action)) return;
+checkChange = void 0;
+let adoption = host.getAdoption(), offered = step === "stop" ? stoppableCheck(adoption) : restartableCheck(adoption), subject = check2.check === "dependencies" ? "dependency check" : "tests";
+step === "stop" && !result.ok && restartFocus === check2.opID && (restartFocus = void 0), result.ok ? host.announceStatus(step === "stop" ? "Stopping the ".concat(subject, ".") : "Restarted the ".concat(subject, ".")) : offered?.opID === check2.opID ? checkChange = { ...action, pending: null, error: result.message } : serverAnswerAfterChange(result) ? showNotice(seq, result.message) : host.announceStatus(changedCheckStatus), host.render();
+}
+function takeRestartFocus(opID) {
+return restartFocus !== opID ? !1 : (restartFocus = void 0, !0);
+}
+function takeCheckNoticeFocus() {
+let take = noticeFocus;
+return noticeFocus = !1, take;
+}
+return {
+beginAction,
+reset,
+reconcile,
+confirmationFor: confirmationFor2,
+confirmCheckStopped,
+stopCheck: (check2) => changeCheck("stop", check2),
+restartCheck: (check2) => changeCheck("restart", check2),
+takeRestartFocus,
+// checkNotice reads the server's answer the page shows, if any.
+checkNotice: () => notice,
+takeCheckNoticeFocus,
+checkChangeFor
+};
+}
+
 function workspaceAfterDiscard(workspace, attempt) {
 if (workspace === null) return null;
 if ("repair_id" in attempt)
@@ -121666,7 +121737,6 @@ return migration?.cleanup?.cleanup_id !== attempt.cleanup_id ? workspace : { ...
 function actionState() {
 return { pending: null, error: null };
 }
-var changedCheckStatus = "This check changed. Discover shows its current state.";
 function checkedSourceRead(result) {
 return result.ok ? { status: "ready", file: result.result } : result.status === 404 || result.status === 409 ? { status: "stale" } : { status: "unavailable", message: result.message };
 }
@@ -121729,7 +121799,7 @@ error: null
 };
 }
 function createAdoptionController(host) {
-let confirmation, diffSeq = 0, evidenceSeq = 0, outputRead, reportSeq = 0, sourceRead, restartFocus, checkChange, state = {
+let diffSeq = 0, evidenceSeq = 0, outputRead, reportSeq = 0, sourceRead, state = {
 baseline: actionState(),
 repair: actionState(),
 confirmedRepairKey: null,
@@ -121739,9 +121809,11 @@ findingRecheck: 0,
 evidence: null,
 diff: emptyDiff(),
 storyReport: emptyStoryReport()
-};
+}, checks = createCheckActions(host, (opID) => {
+isCheckGuideOpen(opID) && clearEvidence();
+});
 function resetSession() {
-diffSeq += 1, reportSeq += 1, clearEvidence(), state.baseline = actionState(), confirmation = void 0, checkChange = void 0, restartFocus = void 0, state.repair = actionState(), state.confirmedRepairKey = null, state.cleanup = actionState(), state.confirmedCleanupKey = null, state.findingRecheck = 0, state.diff = emptyDiff(), state.storyReport = emptyStoryReport();
+diffSeq += 1, reportSeq += 1, clearEvidence(), state.baseline = actionState(), checks.reset(), state.repair = actionState(), state.confirmedRepairKey = null, state.cleanup = actionState(), state.confirmedCleanupKey = null, state.findingRecheck = 0, state.diff = emptyDiff(), state.storyReport = emptyStoryReport();
 }
 function showEvidence(next) {
 clearEvidence(), state.evidence = next, host.closeReference(), host.render();
@@ -121771,7 +121843,7 @@ reportSeq += 1, state.storyReport = emptyStoryReport(), host.render();
 async function runAction(group, step, request, accept) {
 let action = state[group];
 if (action.pending !== null || !host.canAct()) return;
-action.pending = step, action.error = null, host.render();
+group === "baseline" && checks.beginAction(), action.pending = step, action.error = null, host.render();
 let result = await request();
 state[group] === action && (result.ok && host.announceStatus(accept(result.result)), await host.refresh(), state[group] === action && (action.pending = null, result.ok || (action.error = result.message), host.render()));
 }
@@ -121790,35 +121862,6 @@ return runAction(
 () => host.request("rerun_baseline_check", { op_id: opID }),
 () => "Baseline check started."
 );
-}
-function confirmationFor2(opID) {
-return confirmation?.opID === opID ? confirmation : void 0;
-}
-async function confirmCheckStopped(opID) {
-if (!host.canAct() || host.getAdoption()?.unconfirmed_check?.op_id !== opID || confirmationFor2(opID)?.pending === "confirm") return;
-isCheckGuideOpen(opID) && clearEvidence();
-let action = { opID, pending: "confirm", error: null };
-confirmation = action, host.render();
-let result = await host.request("confirm_check_stopped", { op_id: opID });
-if (confirmation !== action || (host.getAdoption()?.unconfirmed_check?.op_id === opID && await host.refresh(), confirmation !== action)) return;
-let current = host.getAdoption()?.unconfirmed_check?.op_id;
-confirmation = void 0, current === opID && !result.ok ? confirmation = { opID, pending: null, error: result.message } : result.ok && (current === void 0 || current === opID) ? host.announceStatus("Highbay removed the check\u2019s temporary files.") : host.announceStatus(changedCheckStatus), host.render();
-}
-function checkChangeFor(opID) {
-return checkChange?.opID === opID ? checkChange : void 0;
-}
-async function changeCheck(step, check2) {
-if ((checkChangeFor(check2.opID)?.pending ?? null) !== null || !host.canAct()) return;
-let action = { opID: check2.opID, pending: step, error: null };
-checkChange = action, step === "stop" && (restartFocus = check2.opID), host.render();
-let payload = { op_id: check2.opID }, result = step === "stop" ? await host.request("stop_repository_check", payload) : await host.request("retry_repository_check", payload);
-if (checkChange !== action || (await host.refresh(), checkChange !== action)) return;
-checkChange = void 0;
-let adoption = host.getAdoption(), offered = step === "stop" ? stoppableCheck(adoption) : restartableCheck(adoption), subject = check2.check === "dependencies" ? "dependency check" : "tests";
-step === "stop" && !result.ok && restartFocus === check2.opID && (restartFocus = void 0), result.ok ? host.announceStatus(step === "stop" ? "Stopping the ".concat(subject, ".") : "Restarted the ".concat(subject, ".")) : offered?.opID === check2.opID ? checkChange = { ...action, pending: null, error: result.message } : host.announceStatus(changedCheckStatus), host.render();
-}
-function takeRestartFocus(opID) {
-return restartFocus !== opID ? !1 : (restartFocus = void 0, !0);
 }
 function openCheckGuide(opID) {
 showEvidence({ kind: "check_guide", opID });
@@ -121975,7 +122018,7 @@ await host.refresh() && seq === evidenceSeq && closeEvidence();
 }
 function reconcileWorkspace(adoption, repair, cleanup) {
 let checkOpID = adoption?.unconfirmed_check?.op_id;
-confirmation?.pending === null && confirmation.opID !== checkOpID && (confirmation = void 0), checkChange?.pending === null && ![stoppableCheck(adoption)?.opID, restartableCheck(adoption)?.opID].includes(checkChange.opID) && (checkChange = void 0);
+checks.reconcile(adoption);
 let output2 = shownOutput();
 output2?.failures !== void 0 && baselineEvidenceForOperation(output2.opID, adoption, repair) === void 0 && clearEvidence();
 let guide = state.evidence;
@@ -122202,12 +122245,14 @@ openCleanupSource,
 followAddress,
 runBaseline,
 rerunBaseline,
-confirmationFor: confirmationFor2,
-confirmCheckStopped,
-stopCheck: (check2) => changeCheck("stop", check2),
-restartCheck: (check2) => changeCheck("restart", check2),
-takeRestartFocus,
-checkChangeFor,
+confirmationFor: checks.confirmationFor,
+confirmCheckStopped: checks.confirmCheckStopped,
+stopCheck: checks.stopCheck,
+restartCheck: checks.restartCheck,
+takeRestartFocus: checks.takeRestartFocus,
+checkNotice: checks.checkNotice,
+takeCheckNoticeFocus: checks.takeCheckNoticeFocus,
+checkChangeFor: checks.checkChangeFor,
 openCheckGuide,
 isCheckGuideOpen,
 openOutput,
@@ -131488,6 +131533,7 @@ adoption,
 testRepair,
 migration,
 adoptionPanel,
+checkNotice,
 waitsOnCheck,
 onOpenStartingOutput,
 originalRepairEvidence,
@@ -131669,6 +131715,7 @@ commitMoveNotice,
 check2?.import_check_failure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("p", { role: "alert", className: "workspace-error", children: check2.import_check_failure.message }),
 dependencyFailure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("p", { role: "alert", className: "workspace-error", children: dependencyFailure }),
 check2 !== void 0 && !canStartSaved && !waitsOnCheck && notice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("p", { className: "stage-subtitle", role: "status", children: notice }) : null,
+canStartSaved ? null : checkNotice,
 waitingOnAdoption && !canStartSaved ? adoptionPanel : null,
 requestLeads && setupHeading !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)(import_jsx_runtime91.Fragment, { children: [
 original,
@@ -131676,6 +131723,7 @@ requestStatus
 ] }) : null,
 blockedByTests && direction !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("div", { className: "brief-request-jump", children: /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(LinkButton, { variant: "text", onClick: () => document.getElementById("highbay-saved-repair-request")?.focus(), children: "Read your submitted request" }) }) : null,
 canStartSaved && currentCommitShort !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("div", { className: "brief-delivery", children: [
+checkNotice,
 migrationRestart ? /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("p", { children: [
 "Baseline tests now pass on commit ",
 /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("code", { children: currentCommitShort }),
@@ -137181,6 +137229,21 @@ started,
 }
 
 var import_jsx_runtime110 = __toESM(require_jsx_runtime());
+function CheckNotice({ message, adoption }) {
+return /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(
+"p",
+{
+className: "workspace-error",
+role: "alert",
+tabIndex: -1,
+ref: (node2) => {
+let active = document.activeElement;
+node2 !== null && adoption.takeCheckNoticeFocus() && (active === document.body || active instanceof HTMLElement && active.contains(node2)) && node2.focus();
+},
+children: message
+}
+);
+}
 function workerAttentionTerminal(roles, roleAttention, roleKind, label, onOpenTerminal) {
 let role = roles.find((item) => item.role === roleKind && item.has_terminal);
 if (role === void 0) return;
@@ -137211,8 +137274,8 @@ onOpenTerminal,
 onNavigate,
 onRefresh
 }) {
-let activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, startingCheck = repairStartingBaseline(activeRepair), repairShowsCurrentOutput = startingCheck !== void 0 && startingCheck.op_id === workspaceAdoption?.baseline?.op_id, previous = workspaceAdoption?.previous_baseline, showEarlierOutput = !options?.inFeatureBrief && previous !== void 0 && previous.op_id !== startingCheck?.op_id, discardedNotice = discardedRepairNotice(testRepair), underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== void 0, migrationCheckAction = migration === void 0 ? void 0 : serviceCheckStep(workspaceAdoption, migration), unconfirmedCheck = workspaceAdoption?.unconfirmed_check, confirmation = unconfirmedCheck === void 0 ? void 0 : adoption.confirmationFor(unconfirmedCheck.op_id), showAdoptionPanel = unconfirmedCheck === void 0 && !underway && workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption) && !(migration !== void 0 && migrationCheckAction === void 0 && hasServiceCheck(workspaceAdoption)) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && workspaceAdoption.next_action === "prepare_dependency_update"), migrationCheck = migrationCheckAction !== void 0 ? workspaceAdoption : void 0, showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== void 0 || migrationOffersImportReview(migration) || migration.state === "ready" && migration.migration_commit === void 0));
-if (unconfirmedCheck === void 0 && !showAdoptionPanel && activeRepair === void 0 && !showMigrationPanel && discardedNotice === void 0 && !showEarlierOutput) return null;
+let activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, startingCheck = repairStartingBaseline(activeRepair), repairShowsCurrentOutput = startingCheck !== void 0 && startingCheck.op_id === workspaceAdoption?.baseline?.op_id, previous = workspaceAdoption?.previous_baseline, showEarlierOutput = !options?.inFeatureBrief && previous !== void 0 && previous.op_id !== startingCheck?.op_id, discardedNotice = discardedRepairNotice(testRepair), underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== void 0, migrationCheckAction = migration === void 0 ? void 0 : serviceCheckStep(workspaceAdoption, migration), unconfirmedCheck = workspaceAdoption?.unconfirmed_check, confirmation = unconfirmedCheck === void 0 ? void 0 : adoption.confirmationFor(unconfirmedCheck.op_id), showAdoptionPanel = unconfirmedCheck === void 0 && !underway && workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption) && !(migration !== void 0 && migrationCheckAction === void 0 && hasServiceCheck(workspaceAdoption)) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && workspaceAdoption.next_action === "prepare_dependency_update"), migrationCheck = migrationCheckAction !== void 0 ? workspaceAdoption : void 0, showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== void 0 || migrationOffersImportReview(migration) || migration.state === "ready" && migration.migration_commit === void 0)), checkNotice = options?.inFeatureBrief ? null : adoption.checkNotice();
+if (checkNotice === null && unconfirmedCheck === void 0 && !showAdoptionPanel && activeRepair === void 0 && !showMigrationPanel && discardedNotice === void 0 && !showEarlierOutput) return null;
 let repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal), evidence = adoption.state.evidence, selectedFindingFile = evidence?.kind === "repository_file" ? evidence.read.selected : void 0, cleanupAttention = workerAttentionTerminal(roles, roleAttention, "legacy_cleanup", "Legacy cleanup", onOpenTerminal), serviceCheckCommit = workspaceAdoption?.repository.commit, serviceCheckBrief = workspaceAdoption !== void 0 && hasServiceCheck(workspaceAdoption) && serviceCheckCommit !== void 0 ? designing?.find((item) => item.state !== "proposal" && item.delivery?.commit === serviceCheckCommit && (migration === void 0 || item.change_id === migration.feature_change_id)) : void 0, onRetryServiceCheck = onStartSavedBrief !== void 0 && serviceCheckCommit !== void 0 && (serviceCheckBrief !== void 0 ? serviceCheckBrief.action === "start" : migration !== void 0) ? () => {
 let id = serviceCheckBrief?.change_id ?? migration?.feature_change_id;
 id !== void 0 && onStartSavedBrief(
@@ -137229,6 +137292,7 @@ onRetry: onRetryServiceCheck,
 onNavigate
 } : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime110.jsxs)(import_jsx_runtime110.Fragment, { children: [
+checkNotice === null ? null : /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(CheckNotice, { message: checkNotice, adoption }),
 discardedNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime110.jsx)("p", { className: "repair-copy repair-discard-notice", children: discardedNotice }),
 activeRepair === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(
 TestRepairPanel,
@@ -137405,7 +137469,7 @@ onNavigate,
 onRefresh,
 request
 }) {
-let changeID = brief.change_id, migrationForBrief = migration?.feature_change_id === changeID ? migration : void 0, postMigrationReady = migrationForBrief?.state === "ready" && migrationForBrief.feature_commit !== void 0, migrationRestart = migrationForBrief?.state === "restart", currentCommit = postMigrationReady ? migrationForBrief.feature_commit : workspaceAdoption?.repository.commit, serviceStep = serviceCheckStep(workspaceAdoption, migrationForBrief), canStartSaved = brief.action === "start" && currentCommit !== void 0, offersImportReview = migrationForBrief === void 0 ? workspaceAdoption?.next_action === "review_service_imports" : migrationOffersImportReview(migrationForBrief), review = canStartSaved && offersImportReview ? currentServiceImports(workspaceAdoption) : void 0, sameCommitMigrationReview = migrationForBrief?.state === "review_service_imports" && review !== void 0 && brief.delivery?.commit === review.baseline.commit, continuingReview = migrationForBrief === void 0 && review !== void 0 && brief.delivery?.state === "sent" && brief.delivery.commit === review.baseline.commit, savedScope = continuingReview || sameCommitMigrationReview || serviceStep !== void 0 && (brief.delivery?.commit === currentCommit || migrationForBrief !== void 0) ? brief.delivery : void 0, strategyRepository = savedScope === void 0 && !postMigrationReady && !migrationRestart && brief.action === "start" && needsAdoptionStrategy(workspaceAdoption) ? workspaceAdoption?.repository : void 0, chosenSavedStrategy = savedStrategyChoices[changeID] ?? brief.delivery?.strategy, resolvedSavedStrategy = strategyRepository !== void 0 ? resolveStrategySelection(chosenSavedStrategy) : migrationForBrief === void 0 ? savedScope?.strategy : void 0, showSavedService = savedScope === void 0 && !postMigrationReady && brief.action === "start" && workspaceAdoption !== void 0 && needsServiceChoice(workspaceAdoption), chosenSavedService = savedServiceChoices[changeID] ?? brief.delivery?.service, resolvedSavedService = showSavedService && workspaceAdoption !== void 0 ? resolveServiceSelection(workspaceAdoption.repository.main_packages, chosenSavedService) : savedScope?.service, staleSavedBrief = !postMigrationReady && brief.delivery !== void 0 && currentCommit !== void 0 && brief.delivery.commit !== currentCommit, originalProof = testRepair?.candidate?.original_test_proof, activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, waitsOnCheck = designAddress === void 0 && migrationForBrief === void 0 && activeRepair === void 0 && requestWaitsOnCheck(workspaceAdoption, brief.delivery?.commit), openRequest = waitsOnCheck ? "waits" : staleSavedBrief ? "other_commit" : void 0, adoptionPanel = !(workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption)) && activeRepair === void 0 && migrationForBrief === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(
+let changeID = brief.change_id, migrationForBrief = migration?.feature_change_id === changeID ? migration : void 0, postMigrationReady = migrationForBrief?.state === "ready" && migrationForBrief.feature_commit !== void 0, migrationRestart = migrationForBrief?.state === "restart", currentCommit = postMigrationReady ? migrationForBrief.feature_commit : workspaceAdoption?.repository.commit, serviceStep = serviceCheckStep(workspaceAdoption, migrationForBrief), canStartSaved = brief.action === "start" && currentCommit !== void 0, offersImportReview = migrationForBrief === void 0 ? workspaceAdoption?.next_action === "review_service_imports" : migrationOffersImportReview(migrationForBrief), review = canStartSaved && offersImportReview ? currentServiceImports(workspaceAdoption) : void 0, sameCommitMigrationReview = migrationForBrief?.state === "review_service_imports" && review !== void 0 && brief.delivery?.commit === review.baseline.commit, continuingReview = migrationForBrief === void 0 && review !== void 0 && brief.delivery?.state === "sent" && brief.delivery.commit === review.baseline.commit, savedScope = continuingReview || sameCommitMigrationReview || serviceStep !== void 0 && (brief.delivery?.commit === currentCommit || migrationForBrief !== void 0) ? brief.delivery : void 0, strategyRepository = savedScope === void 0 && !postMigrationReady && !migrationRestart && brief.action === "start" && needsAdoptionStrategy(workspaceAdoption) ? workspaceAdoption?.repository : void 0, chosenSavedStrategy = savedStrategyChoices[changeID] ?? brief.delivery?.strategy, resolvedSavedStrategy = strategyRepository !== void 0 ? resolveStrategySelection(chosenSavedStrategy) : migrationForBrief === void 0 ? savedScope?.strategy : void 0, showSavedService = savedScope === void 0 && !postMigrationReady && brief.action === "start" && workspaceAdoption !== void 0 && needsServiceChoice(workspaceAdoption), chosenSavedService = savedServiceChoices[changeID] ?? brief.delivery?.service, resolvedSavedService = showSavedService && workspaceAdoption !== void 0 ? resolveServiceSelection(workspaceAdoption.repository.main_packages, chosenSavedService) : savedScope?.service, staleSavedBrief = !postMigrationReady && brief.delivery !== void 0 && currentCommit !== void 0 && brief.delivery.commit !== currentCommit, originalProof = testRepair?.candidate?.original_test_proof, activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, waitsOnCheck = designAddress === void 0 && migrationForBrief === void 0 && activeRepair === void 0 && requestWaitsOnCheck(workspaceAdoption, brief.delivery?.commit), openRequest = waitsOnCheck ? "waits" : staleSavedBrief ? "other_commit" : void 0, showAdoptionPanel = workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption), checkNotice = adoption.checkNotice(), adoptionPanel = !showAdoptionPanel && activeRepair === void 0 && migrationForBrief === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(
 WorkspaceAdoptionCards,
 {
 workspaceAdoption,
@@ -137445,6 +137509,7 @@ adoption: workspaceAdoption,
 testRepair,
 migration: migrationForBrief,
 adoptionPanel,
+checkNotice: checkNotice === null ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(CheckNotice, { message: checkNotice, adoption }),
 waitsOnCheck,
 onOpenStartingOutput: adoption.openBaselineOutput,
 originalRepairEvidence: testRepair !== void 0 && originalProof !== void 0 && originalProofDiverged(originalProof) ? /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(

@@ -38,6 +38,11 @@ interface BriefViewProps {
   testRepair?: TestRepair;
   migration?: RepositoryMigration;
   adoptionPanel?: React.ReactNode;
+  // checkNotice is the server's answer to the owner's last Confirm, Stop or
+  // Restart of a repository check, if any. It comes before the first control
+  // of the step the page offers next: first in the saved request's start,
+  // after the request's status, or else before the check's panel.
+  checkNotice?: React.ReactNode;
   // waitsOnCheck: the request waits only on a repository check of its own
   // commit, whose card in adoptionPanel owns that state. The page then says
   // only that the request is saved.
@@ -79,6 +84,7 @@ export function BriefView({
   testRepair,
   migration,
   adoptionPanel,
+  checkNotice,
   waitsOnCheck,
   onOpenStartingOutput,
   originalRepairEvidence,
@@ -464,6 +470,7 @@ export function BriefView({
         {dependencyFailure === undefined ? null : <p role="alert" className="workspace-error">{dependencyFailure}</p>}
         {check !== undefined && !canStartSaved && !waitsOnCheck && notice !== undefined
           ? <p className="stage-subtitle" role="status">{notice}</p> : null}
+        {canStartSaved ? null : checkNotice}
         {waitingOnAdoption && !canStartSaved ? adoptionPanel : null}
         {requestLeads && setupHeading !== undefined ? <>{original}{requestStatus}</> : null}
         {blockedByTests && direction !== undefined ? (
@@ -475,6 +482,7 @@ export function BriefView({
         ) : null}
         {canStartSaved && currentCommitShort !== undefined ? (
           <div className="brief-delivery">
+            {checkNotice}
             {migrationRestart ? (
               <p>
                 Baseline tests now pass on commit <code>{currentCommitShort}</code>. Your original words and files stay saved while Highbay migrates the existing behavior first.
