@@ -8528,6 +8528,131 @@ test("a flow title starts the reader at that flow's heading and All flows return
   }
 });
 
+test("an adopted program's files open a page at a time in one pane and Back returns to the opened row", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const dom = new JSDOM("<!doctype html><button id='other'>Other work</button><div id='root'></div>", {
+    url: "http://localhost/", pretendToBeVisual: true,
+  });
+  const { window } = dom;
+  const { document } = window;
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const runtime = {
+    window, document, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+    MutationObserver: window.MutationObserver, getComputedStyle: window.getComputedStyle,
+    requestAnimationFrame: window.requestAnimationFrame, cancelAnimationFrame: window.cancelAnimationFrame,
+    AbortController, TextEncoder, IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  try {
+    const { ProgramAdoptionReview } = bundleChannelModule("src/features/proposal/program-adoption-review.tsx", new Map(), runtime);
+    // 74 committed files make two pages of the server's 50.
+    const files = Array.from({ length: 74 }, (_, index) => `cmd/ping/file_${String(index + 1).padStart(2, "0")}.go`);
+    const reads = [];
+    let failNextList = false;
+    const request = async (op, payload) => {
+      reads.push(`${op} ${payload.service_key} ${payload.cursor ?? payload.path ?? "first"}`);
+      if (op === "get_proposal_command_file") {
+        return { ok: true, result: { commit: "c".repeat(40), path: payload.path, content: { type: "text", value: "package main\n" } } };
+      }
+      if (failNextList) {
+        failNextList = false;
+        return { ok: false, kind: "server", status: 503, message: "The committed command directory could not be listed." };
+      }
+      const start = payload.cursor === undefined ? 0 : Number(payload.cursor);
+      const end = Math.min(start + 50, files.length);
+      return { ok: true, result: {
+        commit: "c".repeat(40), paths: files.slice(start, end), ...(end < files.length ? { next_cursor: String(end) } : {}),
+      } };
+    };
+    const root = createRoot(document.getElementById("root"));
+    const flush = () => React.act(async () => {});
+    const button = (name) => [...document.querySelectorAll("button")].find((item) => item.textContent === name);
+    const heading = () => document.querySelector(".dp h2")?.textContent;
+    const range = () => document.querySelector("[data-command-file-pages] [role=status]")?.textContent;
+    const rows = () => [...document.querySelectorAll('[aria-label="Existing command files"] button')];
+    await React.act(() => root.render(React.createElement(ProgramAdoptionReview, {
+      changeID: "chg-ping", revision: "rev-2", serviceKey: "ping", serviceTitle: "Ping", command: "cmd/ping",
+      implementation: "services/ping", fileCount: files.length, request,
+    })));
+    try {
+      assert.equal(reads.length, 0, "the proposal reads no file names before Browse");
+      const browse = button("Browse 74 existing files");
+      await React.act(() => browse.click());
+      await flush();
+      assert.equal(heading(), "Existing files in cmd/ping");
+      assert.equal(range(), "Files 1–50 of 74");
+      assert.equal(rows().length, 50);
+      assert.equal(rows()[0].textContent, "file_01.go", "a row leads with the file name; the heading names its folder");
+      assert.equal(button("Previous files").getAttribute("aria-disabled"), "true");
+      await React.act(() => browse.click());
+      await flush();
+      assert.equal(range(), "Files 1–50 of 74", "pressing Browse again keeps the open pane's page");
+
+      const next = button("Next files");
+      next.focus();
+      await React.act(() => next.click());
+      await flush();
+      assert.equal(range(), "Files 51–74 of 74");
+      assert.equal(rows().length, 24);
+      assert.ok(document.activeElement === next, "Next keeps focus after the page changes");
+      assert.equal(next.getAttribute("aria-disabled"), "true", "the last page has no next page");
+
+      await React.act(() => rows()[2].click());
+      await flush();
+      assert.equal(heading(), "file_53.go");
+      assert.ok(document.activeElement === document.querySelector(".dp-back"), "an opened file starts at Back");
+      assert.ok(document.querySelector('[aria-label="Existing command files"]').closest("[hidden]") !== null,
+        "the file replaces the list in the same pane");
+      assert.equal(document.querySelectorAll(".dp").length, 1, "one pane, never a second one stacked over the list");
+
+      await React.act(() => document.querySelector(".dp-back").click());
+      await flush();
+      assert.equal(heading(), "Existing files in cmd/ping");
+      assert.equal(range(), "Files 51–74 of 74", "Back returns to the same page");
+      assert.ok(document.activeElement === rows()[2], "Back returns to the row that opened the file");
+
+      const back = button("Previous files");
+      back.focus();
+      await React.act(() => back.click());
+      await flush();
+      assert.equal(range(), "Files 1–50 of 74");
+      assert.ok(document.activeElement === back, "Previous keeps focus after the page changes");
+
+      failNextList = true;
+      await React.act(() => button("Next files").click());
+      await flush();
+      assert.equal(document.querySelector(".dp [role=alert]")?.textContent, "The committed command directory could not be listed.");
+      assert.equal(range(), "Files 1–50 of 74", "a failed page read keeps the page on screen");
+      await React.act(() => button("Try again").click());
+      await flush();
+      assert.equal(range(), "Files 51–74 of 74");
+      assert.equal(document.querySelector(".dp [role=alert]"), null);
+
+      await React.act(() => document.querySelector(".dp-close").click());
+      await flush();
+      assert.equal(document.querySelectorAll(".dp").length, 0);
+      assert.ok(document.activeElement === browse, "Close returns to Browse");
+      assert.deepEqual(reads, [
+        "list_proposal_command_files ping first",
+        "list_proposal_command_files ping 50",
+        "get_proposal_command_file ping cmd/ping/file_53.go",
+        "list_proposal_command_files ping first",
+        "list_proposal_command_files ping 50",
+        "list_proposal_command_files ping 50",
+      ], "every read names the service, and Back reads nothing again");
+    } finally {
+      await React.act(() => root.unmount());
+    }
+  } finally {
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  }
+});
+
 test("a Builder assignment update keeps focus with the failed check or the person's other work", async (t) => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
@@ -13040,7 +13165,8 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
   assertAppearsBefore(proposalHtml, "Connect Receipts to the program in the root Go package", "Agree and build",
     "the adoption plan appears before Agreement");
   assert.match(proposalHtml, /will add the service in <code[^>]*>services\/receipts-api<\/code>/);
-  assert.match(proposalHtml, /aria-expanded="false">Browse 16 existing files/);
+  assert.match(proposalHtml, />Browse 16 existing files</);
+  assert.ok(!proposalHtml.includes("Existing command files"), "the proposal lists no file until Browse opens its pane");
   assert.match(proposalHtml, /The Builder can edit files in the root Go package/);
 
   const { InspectView } = bundleModule("src/features/inspect/inspect-view.tsx");
