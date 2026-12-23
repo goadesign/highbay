@@ -3386,29 +3386,72 @@ type CheckBuildWorkingCopyResponseBody struct {
 type ListBuildWorkingCopyFilesResponseBody struct {
 	// Listing identity to send when the owner opens a selected file.
 	Revision string `form:"revision" json:"revision" xml:"revision"`
+	// Handle of the Builder whose copy Highbay read.
+	Builder string `form:"builder" json:"builder" xml:"builder"`
+	// The branch Highbay assigned to this service's Builder.
+	Branch string `form:"branch" json:"branch" xml:"branch"`
+	// The commit on which Highbay based the assignment.
+	Base string `form:"base" json:"base" xml:"base"`
+	// The commit checked out in the copy when Highbay read it.
+	Head string `form:"head" json:"head" xml:"head"`
+	// When Highbay read the copy. The listing does not change after this time.
+	ReadAt string `form:"read_at" json:"read_at" xml:"read_at"`
+	// Whether the files state the Builder's committed changes.
+	Committed *CommittedChangesResponseBody `form:"committed" json:"committed" xml:"committed"`
 	// Matching paths in this page.
 	Files []*WorkingCopyFileResponseBody `form:"files" json:"files" xml:"files"`
 	// Number of paths in the current listing that match the search.
 	Total int `form:"total" json:"total" xml:"total"`
 	// Continuation for the same listing and search when more paths match.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
-	// Exact matches for paths named by the last check. This is an empty array on
-	// search results and continuation pages. Ambiguous display names have no match.
+	// Exact matches for paths named by the last check of an unresolved
+	// working-copy review. This is an empty array when the service has no
+	// unresolved review, and on search results and continuation pages. Ambiguous
+	// display names have no match.
 	LastCheckMatches []*WorkingCopyPathMatchResponseBody `form:"last_check_matches" json:"last_check_matches" xml:"last_check_matches"`
 }
 
 // GetBuildWorkingCopyFileResponseBody is the type of the "highbay" service
 // "get_build_working_copy_file" endpoint HTTP response body.
 type GetBuildWorkingCopyFileResponseBody struct {
-	// The selected path and the current status used to read it.
+	// The selected path and the statuses used to read it.
 	File *WorkingCopyFileResponseBody `form:"file" json:"file" xml:"file"`
-	// The current checked-out commit used for the staged comparison.
+	// The checked-out commit used for the committed and staged comparisons.
 	Head string `form:"head" json:"head" xml:"head"`
 	// The current working file.
 	Current *FileTextResponseBody `form:"current" json:"current" xml:"current"`
+	// Changes from the assignment's base to HEAD.
+	Committed *CommittedFileChangeResponseBody `form:"committed" json:"committed" xml:"committed"`
 	// The path's index state: one entry with its staged and unstaged comparisons,
 	// or unresolved merge stages with neither.
 	Index WorkingCopyIndexResponseBody `form:"index" json:"index" xml:"index"`
+}
+
+// ListServiceCommitFilesResponseBody is the type of the "highbay" service
+// "list_service_commit_files" endpoint HTTP response body.
+type ListServiceCommitFilesResponseBody struct {
+	// The commit the service started from.
+	Base string `form:"base" json:"base" xml:"base"`
+	// The service's checked commit. Opening a file sends it, so a later check
+	// never shows a different version silently.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// How many changed paths match the search.
+	Total int `form:"total" json:"total" xml:"total"`
+	// The matching paths on this page, in byte order.
+	Files []*ServiceCommitFileResponseBody `form:"files" json:"files" xml:"files"`
+	// Continuation for the next page of the same listing and search.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+}
+
+// GetServiceCommitFileResponseBody is the type of the "highbay" service
+// "get_service_commit_file" endpoint HTTP response body.
+type GetServiceCommitFileResponseBody struct {
+	// The file in the earlier version.
+	Before *FileTextResponseBody `form:"before" json:"before" xml:"before"`
+	// The file in the later version.
+	After *FileTextResponseBody `form:"after" json:"after" xml:"after"`
+	// The changes from the earlier version to the later one.
+	Patch *FilePatchResponseBody `form:"patch" json:"patch" xml:"patch"`
 }
 
 // SetAsideChangeResponseBody is the type of the "highbay" service
@@ -12618,6 +12661,44 @@ type ListBuildWorkingCopyFilesNotFoundResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// ListBuildWorkingCopyFilesServiceNotInProgressResponseBody is the type of the
+// "highbay" service "list_build_working_copy_files" endpoint HTTP response
+// body for the "service_not_in_progress" error.
+type ListBuildWorkingCopyFilesServiceNotInProgressResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListBuildWorkingCopyFilesWorkingCopyBusyResponseBody is the type of the
+// "highbay" service "list_build_working_copy_files" endpoint HTTP response
+// body for the "working_copy_busy" error.
+type ListBuildWorkingCopyFilesWorkingCopyBusyResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // ListBuildWorkingCopyFilesConflictResponseBody is the type of the "highbay"
 // service "list_build_working_copy_files" endpoint HTTP response body for the
 // "conflict" error.
@@ -12745,6 +12826,44 @@ type GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// GetBuildWorkingCopyFileServiceNotInProgressResponseBody is the type of the
+// "highbay" service "get_build_working_copy_file" endpoint HTTP response body
+// for the "service_not_in_progress" error.
+type GetBuildWorkingCopyFileServiceNotInProgressResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetBuildWorkingCopyFileWorkingCopyBusyResponseBody is the type of the
+// "highbay" service "get_build_working_copy_file" endpoint HTTP response body
+// for the "working_copy_busy" error.
+type GetBuildWorkingCopyFileWorkingCopyBusyResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // GetBuildWorkingCopyFileConflictResponseBody is the type of the "highbay"
 // service "get_build_working_copy_file" endpoint HTTP response body for the
 // "conflict" error.
@@ -12819,6 +12938,317 @@ type GetBuildWorkingCopyFileUnavailableResponseBody struct {
 // service "get_build_working_copy_file" endpoint HTTP response body for the
 // "forbidden" error.
 type GetBuildWorkingCopyFileForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListServiceCommitFilesNotFoundResponseBody is the type of the "highbay"
+// service "list_service_commit_files" endpoint HTTP response body for the
+// "not_found" error.
+type ListServiceCommitFilesNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListServiceCommitFilesServiceNotCheckedResponseBody is the type of the
+// "highbay" service "list_service_commit_files" endpoint HTTP response body
+// for the "service_not_checked" error.
+type ListServiceCommitFilesServiceNotCheckedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListServiceCommitFilesCommitUnavailableResponseBody is the type of the
+// "highbay" service "list_service_commit_files" endpoint HTTP response body
+// for the "commit_unavailable" error.
+type ListServiceCommitFilesCommitUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListServiceCommitFilesConflictResponseBody is the type of the "highbay"
+// service "list_service_commit_files" endpoint HTTP response body for the
+// "conflict" error.
+type ListServiceCommitFilesConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListServiceCommitFilesTargetChangedResponseBody is the type of the "highbay"
+// service "list_service_commit_files" endpoint HTTP response body for the
+// "target_changed" error.
+type ListServiceCommitFilesTargetChangedResponseBody struct {
+	// Error name.
+	Name string `form:"name" json:"name" xml:"name"`
+	// What the owner can review before trying the action again.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Newest target already accepted into the open build, including a target whose
+	// setup is still underway.
+	Target *BuildTargetResponseBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+}
+
+// ListServiceCommitFilesUnprocessableResponseBody is the type of the "highbay"
+// service "list_service_commit_files" endpoint HTTP response body for the
+// "unprocessable" error.
+type ListServiceCommitFilesUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListServiceCommitFilesUnavailableResponseBody is the type of the "highbay"
+// service "list_service_commit_files" endpoint HTTP response body for the
+// "unavailable" error.
+type ListServiceCommitFilesUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListServiceCommitFilesForbiddenResponseBody is the type of the "highbay"
+// service "list_service_commit_files" endpoint HTTP response body for the
+// "forbidden" error.
+type ListServiceCommitFilesForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetServiceCommitFileNotFoundResponseBody is the type of the "highbay"
+// service "get_service_commit_file" endpoint HTTP response body for the
+// "not_found" error.
+type GetServiceCommitFileNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetServiceCommitFileServiceCommitFileMissingResponseBody is the type of the
+// "highbay" service "get_service_commit_file" endpoint HTTP response body for
+// the "service_commit_file_missing" error.
+type GetServiceCommitFileServiceCommitFileMissingResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetServiceCommitFileServiceNotCheckedResponseBody is the type of the
+// "highbay" service "get_service_commit_file" endpoint HTTP response body for
+// the "service_not_checked" error.
+type GetServiceCommitFileServiceNotCheckedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetServiceCommitFileCommitUnavailableResponseBody is the type of the
+// "highbay" service "get_service_commit_file" endpoint HTTP response body for
+// the "commit_unavailable" error.
+type GetServiceCommitFileCommitUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetServiceCommitFileConflictResponseBody is the type of the "highbay"
+// service "get_service_commit_file" endpoint HTTP response body for the
+// "conflict" error.
+type GetServiceCommitFileConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetServiceCommitFileTargetChangedResponseBody is the type of the "highbay"
+// service "get_service_commit_file" endpoint HTTP response body for the
+// "target_changed" error.
+type GetServiceCommitFileTargetChangedResponseBody struct {
+	// Error name.
+	Name string `form:"name" json:"name" xml:"name"`
+	// What the owner can review before trying the action again.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Newest target already accepted into the open build, including a target whose
+	// setup is still underway.
+	Target *BuildTargetResponseBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+}
+
+// GetServiceCommitFileUnprocessableResponseBody is the type of the "highbay"
+// service "get_service_commit_file" endpoint HTTP response body for the
+// "unprocessable" error.
+type GetServiceCommitFileUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetServiceCommitFileUnavailableResponseBody is the type of the "highbay"
+// service "get_service_commit_file" endpoint HTTP response body for the
+// "unavailable" error.
+type GetServiceCommitFileUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetServiceCommitFileForbiddenResponseBody is the type of the "highbay"
+// service "get_service_commit_file" endpoint HTTP response body for the
+// "forbidden" error.
+type GetServiceCommitFileForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -19119,6 +19549,25 @@ type TestWriterNoWorkResponseBody struct {
 	Reason string `form:"reason" json:"reason" xml:"reason"`
 }
 
+// CommittedChangesResponseBody is used to define fields on response body types.
+type CommittedChangesResponseBody struct {
+	// Compared, or the reason the commits are not compared.
+	State CommittedChangesStateResponseBody `form:"state" json:"state" xml:"state"`
+}
+
+// ComparedCommitsResponseBody is used to define fields on response body types.
+type ComparedCommitsResponseBody struct {
+}
+
+// BaseNotContainedResponseBody is used to define fields on response body types.
+type BaseNotContainedResponseBody struct {
+}
+
+// MissingBaseCommitResponseBody is used to define fields on response body
+// types.
+type MissingBaseCommitResponseBody struct {
+}
+
 // WorkingCopyFileResponseBody is used to define fields on response body types.
 type WorkingCopyFileResponseBody struct {
 	// Identity to send when the owner opens this file.
@@ -19128,6 +19577,11 @@ type WorkingCopyFileResponseBody struct {
 	// whitespace characters, spaces at its edges or in runs, and bytes that are
 	// not UTF-8, so two paths never share a label.
 	Name string `form:"name" json:"name" xml:"name"`
+	// How the Builder's commits change the path from the assignment's base to
+	// HEAD: A added, M modified, D deleted or T type changed. A space when the
+	// commits leave it unchanged, and always a space when the listing does not
+	// compare the commits.
+	CommittedStatus string `form:"committed_status" json:"committed_status" xml:"committed_status"`
 	// Git's first status column, describing the index or a merge conflict.
 	IndexStatus string `form:"index_status" json:"index_status" xml:"index_status"`
 	// Git's second status column, describing the file in the working copy or a
@@ -19144,6 +19598,18 @@ type WorkingCopyPathMatchResponseBody struct {
 	Key string `form:"key" json:"key" xml:"key"`
 }
 
+// CommittedFileChangeResponseBody is used to define fields on response body
+// types.
+type CommittedFileChangeResponseBody struct {
+	// The comparison from the base to HEAD, or that the commits are not compared.
+	Content CommittedFileChangeContentResponseBody `form:"content" json:"content" xml:"content"`
+}
+
+// NotComparedCommitsResponseBody is used to define fields on response body
+// types.
+type NotComparedCommitsResponseBody struct {
+}
+
 // ResolvedWorkingCopyIndexResponseBody is used to define fields on response
 // body types.
 type ResolvedWorkingCopyIndexResponseBody struct {
@@ -19156,6 +19622,19 @@ type ResolvedWorkingCopyIndexResponseBody struct {
 // UnresolvedWorkingCopyIndexResponseBody is used to define fields on response
 // body types.
 type UnresolvedWorkingCopyIndexResponseBody struct {
+}
+
+// ServiceCommitFileResponseBody is used to define fields on response body
+// types.
+type ServiceCommitFileResponseBody struct {
+	// Identity to send when the owner opens this file.
+	Key string `form:"key" json:"key" xml:"key"`
+	// The path's label. Characters a reader can't tell apart are escaped one path
+	// part at a time, the same way the Builder's working-copy listing labels them.
+	Name string `form:"name" json:"name" xml:"name"`
+	// How the commits change the path: added, modified, deleted, or changed in
+	// type.
+	Status string `form:"status" json:"status" xml:"status"`
 }
 
 // VerifiedBuildTargetResponseBody is used to define fields on response body
@@ -25708,6 +26187,445 @@ func (u *CheckedSourceContentResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(CheckedSourceContentResponseBodyKindSource),
 			string(CheckedSourceContentResponseBodyKindOmitted),
+		})
+	}
+	return nil
+}
+
+// CommittedChangesStateResponseBody holds exactly one of its branch values.
+type CommittedChangesStateResponseBody struct {
+	kind             CommittedChangesStateResponseBodyKind
+	compared         *ComparedCommitsResponseBody
+	otherBranch      *WorkingCopyBranchResponseBody
+	detached         *DetachedWorkingCopyResponseBody
+	baseNotContained *BaseNotContainedResponseBody
+	baseMissing      *MissingBaseCommitResponseBody
+}
+
+// CommittedChangesStateResponseBodyKind records which CommittedChangesStateResponseBody branch is selected.
+type CommittedChangesStateResponseBodyKind string
+
+const (
+	// CommittedChangesStateResponseBodyKindCompared identifies the compared branch.
+	CommittedChangesStateResponseBodyKindCompared CommittedChangesStateResponseBodyKind = "compared"
+	// CommittedChangesStateResponseBodyKindOtherBranch identifies the other_branch branch.
+	CommittedChangesStateResponseBodyKindOtherBranch CommittedChangesStateResponseBodyKind = "other_branch"
+	// CommittedChangesStateResponseBodyKindDetached identifies the detached branch.
+	CommittedChangesStateResponseBodyKindDetached CommittedChangesStateResponseBodyKind = "detached"
+	// CommittedChangesStateResponseBodyKindBaseNotContained identifies the base_not_contained branch.
+	CommittedChangesStateResponseBodyKindBaseNotContained CommittedChangesStateResponseBodyKind = "base_not_contained"
+	// CommittedChangesStateResponseBodyKindBaseMissing identifies the base_missing branch.
+	CommittedChangesStateResponseBodyKindBaseMissing CommittedChangesStateResponseBodyKind = "base_missing"
+)
+
+// Kind returns the selected branch.
+func (u CommittedChangesStateResponseBody) Kind() CommittedChangesStateResponseBodyKind {
+	return u.kind
+}
+
+// NewCommittedChangesStateResponseBodyCompared constructs CommittedChangesStateResponseBody with the compared branch set.
+func NewCommittedChangesStateResponseBodyCompared(v *ComparedCommitsResponseBody) CommittedChangesStateResponseBody {
+	return CommittedChangesStateResponseBody{
+		kind:     CommittedChangesStateResponseBodyKindCompared,
+		compared: v,
+	}
+}
+
+// AsCompared returns the value when the compared branch is selected.
+func (u CommittedChangesStateResponseBody) AsCompared() (_ *ComparedCommitsResponseBody, ok bool) {
+	if u.kind != CommittedChangesStateResponseBodyKindCompared {
+		return
+	}
+	return u.compared, true
+}
+
+// SetCompared selects the compared branch and stores v.
+func (u *CommittedChangesStateResponseBody) SetCompared(v *ComparedCommitsResponseBody) {
+	*u = CommittedChangesStateResponseBody{
+		kind:     CommittedChangesStateResponseBodyKindCompared,
+		compared: v,
+	}
+}
+
+// NewCommittedChangesStateResponseBodyOtherBranch constructs CommittedChangesStateResponseBody with the other_branch branch set.
+func NewCommittedChangesStateResponseBodyOtherBranch(v *WorkingCopyBranchResponseBody) CommittedChangesStateResponseBody {
+	return CommittedChangesStateResponseBody{
+		kind:        CommittedChangesStateResponseBodyKindOtherBranch,
+		otherBranch: v,
+	}
+}
+
+// AsOtherBranch returns the value when the other_branch branch is selected.
+func (u CommittedChangesStateResponseBody) AsOtherBranch() (_ *WorkingCopyBranchResponseBody, ok bool) {
+	if u.kind != CommittedChangesStateResponseBodyKindOtherBranch {
+		return
+	}
+	return u.otherBranch, true
+}
+
+// SetOtherBranch selects the other_branch branch and stores v.
+func (u *CommittedChangesStateResponseBody) SetOtherBranch(v *WorkingCopyBranchResponseBody) {
+	*u = CommittedChangesStateResponseBody{
+		kind:        CommittedChangesStateResponseBodyKindOtherBranch,
+		otherBranch: v,
+	}
+}
+
+// NewCommittedChangesStateResponseBodyDetached constructs CommittedChangesStateResponseBody with the detached branch set.
+func NewCommittedChangesStateResponseBodyDetached(v *DetachedWorkingCopyResponseBody) CommittedChangesStateResponseBody {
+	return CommittedChangesStateResponseBody{
+		kind:     CommittedChangesStateResponseBodyKindDetached,
+		detached: v,
+	}
+}
+
+// AsDetached returns the value when the detached branch is selected.
+func (u CommittedChangesStateResponseBody) AsDetached() (_ *DetachedWorkingCopyResponseBody, ok bool) {
+	if u.kind != CommittedChangesStateResponseBodyKindDetached {
+		return
+	}
+	return u.detached, true
+}
+
+// SetDetached selects the detached branch and stores v.
+func (u *CommittedChangesStateResponseBody) SetDetached(v *DetachedWorkingCopyResponseBody) {
+	*u = CommittedChangesStateResponseBody{
+		kind:     CommittedChangesStateResponseBodyKindDetached,
+		detached: v,
+	}
+}
+
+// NewCommittedChangesStateResponseBodyBaseNotContained constructs CommittedChangesStateResponseBody with the base_not_contained branch set.
+func NewCommittedChangesStateResponseBodyBaseNotContained(v *BaseNotContainedResponseBody) CommittedChangesStateResponseBody {
+	return CommittedChangesStateResponseBody{
+		kind:             CommittedChangesStateResponseBodyKindBaseNotContained,
+		baseNotContained: v,
+	}
+}
+
+// AsBaseNotContained returns the value when the base_not_contained branch is selected.
+func (u CommittedChangesStateResponseBody) AsBaseNotContained() (_ *BaseNotContainedResponseBody, ok bool) {
+	if u.kind != CommittedChangesStateResponseBodyKindBaseNotContained {
+		return
+	}
+	return u.baseNotContained, true
+}
+
+// SetBaseNotContained selects the base_not_contained branch and stores v.
+func (u *CommittedChangesStateResponseBody) SetBaseNotContained(v *BaseNotContainedResponseBody) {
+	*u = CommittedChangesStateResponseBody{
+		kind:             CommittedChangesStateResponseBodyKindBaseNotContained,
+		baseNotContained: v,
+	}
+}
+
+// NewCommittedChangesStateResponseBodyBaseMissing constructs CommittedChangesStateResponseBody with the base_missing branch set.
+func NewCommittedChangesStateResponseBodyBaseMissing(v *MissingBaseCommitResponseBody) CommittedChangesStateResponseBody {
+	return CommittedChangesStateResponseBody{
+		kind:        CommittedChangesStateResponseBodyKindBaseMissing,
+		baseMissing: v,
+	}
+}
+
+// AsBaseMissing returns the value when the base_missing branch is selected.
+func (u CommittedChangesStateResponseBody) AsBaseMissing() (_ *MissingBaseCommitResponseBody, ok bool) {
+	if u.kind != CommittedChangesStateResponseBodyKindBaseMissing {
+		return
+	}
+	return u.baseMissing, true
+}
+
+// SetBaseMissing selects the base_missing branch and stores v.
+func (u *CommittedChangesStateResponseBody) SetBaseMissing(v *MissingBaseCommitResponseBody) {
+	*u = CommittedChangesStateResponseBody{
+		kind:        CommittedChangesStateResponseBodyKindBaseMissing,
+		baseMissing: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u CommittedChangesStateResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u CommittedChangesStateResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(CommittedChangesStateResponseBodyKindCompared),
+			string(CommittedChangesStateResponseBodyKindOtherBranch),
+			string(CommittedChangesStateResponseBodyKindDetached),
+			string(CommittedChangesStateResponseBodyKindBaseNotContained),
+			string(CommittedChangesStateResponseBodyKindBaseMissing),
+		})
+	case CommittedChangesStateResponseBodyKindCompared:
+		if u.compared == nil {
+			return nil, goa.MissingFieldError("value", "CommittedChangesStateResponseBody")
+		}
+		return u.compared, nil
+	case CommittedChangesStateResponseBodyKindOtherBranch:
+		if u.otherBranch == nil {
+			return nil, goa.MissingFieldError("value", "CommittedChangesStateResponseBody")
+		}
+		return u.otherBranch, nil
+	case CommittedChangesStateResponseBodyKindDetached:
+		if u.detached == nil {
+			return nil, goa.MissingFieldError("value", "CommittedChangesStateResponseBody")
+		}
+		return u.detached, nil
+	case CommittedChangesStateResponseBodyKindBaseNotContained:
+		if u.baseNotContained == nil {
+			return nil, goa.MissingFieldError("value", "CommittedChangesStateResponseBody")
+		}
+		return u.baseNotContained, nil
+	case CommittedChangesStateResponseBodyKindBaseMissing:
+		if u.baseMissing == nil {
+			return nil, goa.MissingFieldError("value", "CommittedChangesStateResponseBody")
+		}
+		return u.baseMissing, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(CommittedChangesStateResponseBodyKindCompared),
+			string(CommittedChangesStateResponseBodyKindOtherBranch),
+			string(CommittedChangesStateResponseBodyKindDetached),
+			string(CommittedChangesStateResponseBodyKindBaseNotContained),
+			string(CommittedChangesStateResponseBodyKindBaseMissing),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u CommittedChangesStateResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *CommittedChangesStateResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "CommittedChangesStateResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(CommittedChangesStateResponseBodyKindCompared):
+		var v *ComparedCommitsResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCompared(v)
+	case string(CommittedChangesStateResponseBodyKindOtherBranch):
+		var v *WorkingCopyBranchResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOtherBranch(v)
+	case string(CommittedChangesStateResponseBodyKindDetached):
+		var v *DetachedWorkingCopyResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDetached(v)
+	case string(CommittedChangesStateResponseBodyKindBaseNotContained):
+		var v *BaseNotContainedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBaseNotContained(v)
+	case string(CommittedChangesStateResponseBodyKindBaseMissing):
+		var v *MissingBaseCommitResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBaseMissing(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "CommittedChangesStateResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(CommittedChangesStateResponseBodyKindCompared),
+			string(CommittedChangesStateResponseBodyKindOtherBranch),
+			string(CommittedChangesStateResponseBodyKindDetached),
+			string(CommittedChangesStateResponseBodyKindBaseNotContained),
+			string(CommittedChangesStateResponseBodyKindBaseMissing),
+		})
+	}
+	return nil
+}
+
+// CommittedFileChangeContentResponseBody holds exactly one of its branch values.
+type CommittedFileChangeContentResponseBody struct {
+	kind        CommittedFileChangeContentResponseBodyKind
+	compared    *FilePatchResponseBody
+	notCompared *NotComparedCommitsResponseBody
+}
+
+// CommittedFileChangeContentResponseBodyKind records which CommittedFileChangeContentResponseBody branch is selected.
+type CommittedFileChangeContentResponseBodyKind string
+
+const (
+	// CommittedFileChangeContentResponseBodyKindCompared identifies the compared branch.
+	CommittedFileChangeContentResponseBodyKindCompared CommittedFileChangeContentResponseBodyKind = "compared"
+	// CommittedFileChangeContentResponseBodyKindNotCompared identifies the not_compared branch.
+	CommittedFileChangeContentResponseBodyKindNotCompared CommittedFileChangeContentResponseBodyKind = "not_compared"
+)
+
+// Kind returns the selected branch.
+func (u CommittedFileChangeContentResponseBody) Kind() CommittedFileChangeContentResponseBodyKind {
+	return u.kind
+}
+
+// NewCommittedFileChangeContentResponseBodyCompared constructs CommittedFileChangeContentResponseBody with the compared branch set.
+func NewCommittedFileChangeContentResponseBodyCompared(v *FilePatchResponseBody) CommittedFileChangeContentResponseBody {
+	return CommittedFileChangeContentResponseBody{
+		kind:     CommittedFileChangeContentResponseBodyKindCompared,
+		compared: v,
+	}
+}
+
+// AsCompared returns the value when the compared branch is selected.
+func (u CommittedFileChangeContentResponseBody) AsCompared() (_ *FilePatchResponseBody, ok bool) {
+	if u.kind != CommittedFileChangeContentResponseBodyKindCompared {
+		return
+	}
+	return u.compared, true
+}
+
+// SetCompared selects the compared branch and stores v.
+func (u *CommittedFileChangeContentResponseBody) SetCompared(v *FilePatchResponseBody) {
+	*u = CommittedFileChangeContentResponseBody{
+		kind:     CommittedFileChangeContentResponseBodyKindCompared,
+		compared: v,
+	}
+}
+
+// NewCommittedFileChangeContentResponseBodyNotCompared constructs CommittedFileChangeContentResponseBody with the not_compared branch set.
+func NewCommittedFileChangeContentResponseBodyNotCompared(v *NotComparedCommitsResponseBody) CommittedFileChangeContentResponseBody {
+	return CommittedFileChangeContentResponseBody{
+		kind:        CommittedFileChangeContentResponseBodyKindNotCompared,
+		notCompared: v,
+	}
+}
+
+// AsNotCompared returns the value when the not_compared branch is selected.
+func (u CommittedFileChangeContentResponseBody) AsNotCompared() (_ *NotComparedCommitsResponseBody, ok bool) {
+	if u.kind != CommittedFileChangeContentResponseBodyKindNotCompared {
+		return
+	}
+	return u.notCompared, true
+}
+
+// SetNotCompared selects the not_compared branch and stores v.
+func (u *CommittedFileChangeContentResponseBody) SetNotCompared(v *NotComparedCommitsResponseBody) {
+	*u = CommittedFileChangeContentResponseBody{
+		kind:        CommittedFileChangeContentResponseBodyKindNotCompared,
+		notCompared: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u CommittedFileChangeContentResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u CommittedFileChangeContentResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(CommittedFileChangeContentResponseBodyKindCompared),
+			string(CommittedFileChangeContentResponseBodyKindNotCompared),
+		})
+	case CommittedFileChangeContentResponseBodyKindCompared:
+		if u.compared == nil {
+			return nil, goa.MissingFieldError("value", "CommittedFileChangeContentResponseBody")
+		}
+		return u.compared, nil
+	case CommittedFileChangeContentResponseBodyKindNotCompared:
+		if u.notCompared == nil {
+			return nil, goa.MissingFieldError("value", "CommittedFileChangeContentResponseBody")
+		}
+		return u.notCompared, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(CommittedFileChangeContentResponseBodyKindCompared),
+			string(CommittedFileChangeContentResponseBodyKindNotCompared),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u CommittedFileChangeContentResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *CommittedFileChangeContentResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "CommittedFileChangeContentResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(CommittedFileChangeContentResponseBodyKindCompared):
+		var v *FilePatchResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCompared(v)
+	case string(CommittedFileChangeContentResponseBodyKindNotCompared):
+		var v *NotComparedCommitsResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotCompared(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "CommittedFileChangeContentResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(CommittedFileChangeContentResponseBodyKindCompared),
+			string(CommittedFileChangeContentResponseBodyKindNotCompared),
 		})
 	}
 	return nil
@@ -44220,8 +45138,16 @@ func NewCheckBuildWorkingCopyResponseBody(res *highbay.BuildTargetProgress) *Che
 func NewListBuildWorkingCopyFilesResponseBody(res *highbay.WorkingCopyFiles) *ListBuildWorkingCopyFilesResponseBody {
 	body := &ListBuildWorkingCopyFilesResponseBody{
 		Revision:   string(res.Revision),
+		Builder:    res.Builder,
+		Branch:     res.Branch,
+		Base:       string(res.Base),
+		Head:       string(res.Head),
+		ReadAt:     res.ReadAt,
 		Total:      res.Total,
 		NextCursor: res.NextCursor,
+	}
+	if res.Committed != nil {
+		body.Committed = marshalHighbayCommittedChangesToCommittedChangesResponseBody(res.Committed)
 	}
 	if res.Files != nil {
 		body.Files = make([]*WorkingCopyFileResponseBody, len(res.Files))
@@ -44263,6 +45189,9 @@ func NewGetBuildWorkingCopyFileResponseBody(res *highbay.WorkingCopyFileDetail) 
 	if res.Current != nil {
 		body.Current = marshalHighbayFileTextToFileTextResponseBody(res.Current)
 	}
+	if res.Committed != nil {
+		body.Committed = marshalHighbayCommittedFileChangeToCommittedFileChangeResponseBody(res.Committed)
+	}
 	if res.Index.Kind() != "" {
 		switch string(res.Index.Kind()) {
 		case "resolved":
@@ -44284,6 +45213,46 @@ func NewGetBuildWorkingCopyFileResponseBody(res *highbay.WorkingCopyFileDetail) 
 			u.SetUnresolved((*UnresolvedWorkingCopyIndexResponseBody)(obj))
 			body.Index = u
 		}
+	}
+	return body
+}
+
+// NewListServiceCommitFilesResponseBody builds the HTTP response body from the
+// result of the "list_service_commit_files" endpoint of the "highbay" service.
+func NewListServiceCommitFilesResponseBody(res *highbay.ServiceCommitFiles) *ListServiceCommitFilesResponseBody {
+	body := &ListServiceCommitFilesResponseBody{
+		Base:       string(res.Base),
+		Commit:     string(res.Commit),
+		Total:      res.Total,
+		NextCursor: res.NextCursor,
+	}
+	if res.Files != nil {
+		body.Files = make([]*ServiceCommitFileResponseBody, len(res.Files))
+		for i, val := range res.Files {
+			if val == nil {
+				body.Files[i] = nil
+				continue
+			}
+			body.Files[i] = marshalHighbayServiceCommitFileToServiceCommitFileResponseBody(val)
+		}
+	} else {
+		body.Files = []*ServiceCommitFileResponseBody{}
+	}
+	return body
+}
+
+// NewGetServiceCommitFileResponseBody builds the HTTP response body from the
+// result of the "get_service_commit_file" endpoint of the "highbay" service.
+func NewGetServiceCommitFileResponseBody(res *highbay.FileChangeDetail) *GetServiceCommitFileResponseBody {
+	body := &GetServiceCommitFileResponseBody{}
+	if res.Before != nil {
+		body.Before = marshalHighbayFileTextToFileTextResponseBody(res.Before)
+	}
+	if res.After != nil {
+		body.After = marshalHighbayFileTextToFileTextResponseBody(res.After)
+	}
+	if res.Patch != nil {
+		body.Patch = marshalHighbayFilePatchToFilePatchResponseBody(res.Patch)
 	}
 	return body
 }
@@ -53458,6 +54427,36 @@ func NewListBuildWorkingCopyFilesNotFoundResponseBody(res *goa.ServiceError) *Li
 	return body
 }
 
+// NewListBuildWorkingCopyFilesServiceNotInProgressResponseBody builds the HTTP
+// response body from the result of the "list_build_working_copy_files"
+// endpoint of the "highbay" service.
+func NewListBuildWorkingCopyFilesServiceNotInProgressResponseBody(res *goa.ServiceError) *ListBuildWorkingCopyFilesServiceNotInProgressResponseBody {
+	body := &ListBuildWorkingCopyFilesServiceNotInProgressResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListBuildWorkingCopyFilesWorkingCopyBusyResponseBody builds the HTTP
+// response body from the result of the "list_build_working_copy_files"
+// endpoint of the "highbay" service.
+func NewListBuildWorkingCopyFilesWorkingCopyBusyResponseBody(res *goa.ServiceError) *ListBuildWorkingCopyFilesWorkingCopyBusyResponseBody {
+	body := &ListBuildWorkingCopyFilesWorkingCopyBusyResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewListBuildWorkingCopyFilesConflictResponseBody builds the HTTP response
 // body from the result of the "list_build_working_copy_files" endpoint of the
 // "highbay" service.
@@ -53562,6 +54561,36 @@ func NewGetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody(res *goa.Servi
 	return body
 }
 
+// NewGetBuildWorkingCopyFileServiceNotInProgressResponseBody builds the HTTP
+// response body from the result of the "get_build_working_copy_file" endpoint
+// of the "highbay" service.
+func NewGetBuildWorkingCopyFileServiceNotInProgressResponseBody(res *goa.ServiceError) *GetBuildWorkingCopyFileServiceNotInProgressResponseBody {
+	body := &GetBuildWorkingCopyFileServiceNotInProgressResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetBuildWorkingCopyFileWorkingCopyBusyResponseBody builds the HTTP
+// response body from the result of the "get_build_working_copy_file" endpoint
+// of the "highbay" service.
+func NewGetBuildWorkingCopyFileWorkingCopyBusyResponseBody(res *goa.ServiceError) *GetBuildWorkingCopyFileWorkingCopyBusyResponseBody {
+	body := &GetBuildWorkingCopyFileWorkingCopyBusyResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewGetBuildWorkingCopyFileConflictResponseBody builds the HTTP response body
 // from the result of the "get_build_working_copy_file" endpoint of the
 // "highbay" service.
@@ -53626,6 +54655,259 @@ func NewGetBuildWorkingCopyFileUnavailableResponseBody(res *goa.ServiceError) *G
 // "highbay" service.
 func NewGetBuildWorkingCopyFileForbiddenResponseBody(res *goa.ServiceError) *GetBuildWorkingCopyFileForbiddenResponseBody {
 	body := &GetBuildWorkingCopyFileForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListServiceCommitFilesNotFoundResponseBody builds the HTTP response body
+// from the result of the "list_service_commit_files" endpoint of the "highbay"
+// service.
+func NewListServiceCommitFilesNotFoundResponseBody(res *goa.ServiceError) *ListServiceCommitFilesNotFoundResponseBody {
+	body := &ListServiceCommitFilesNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListServiceCommitFilesServiceNotCheckedResponseBody builds the HTTP
+// response body from the result of the "list_service_commit_files" endpoint of
+// the "highbay" service.
+func NewListServiceCommitFilesServiceNotCheckedResponseBody(res *goa.ServiceError) *ListServiceCommitFilesServiceNotCheckedResponseBody {
+	body := &ListServiceCommitFilesServiceNotCheckedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListServiceCommitFilesCommitUnavailableResponseBody builds the HTTP
+// response body from the result of the "list_service_commit_files" endpoint of
+// the "highbay" service.
+func NewListServiceCommitFilesCommitUnavailableResponseBody(res *goa.ServiceError) *ListServiceCommitFilesCommitUnavailableResponseBody {
+	body := &ListServiceCommitFilesCommitUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListServiceCommitFilesConflictResponseBody builds the HTTP response body
+// from the result of the "list_service_commit_files" endpoint of the "highbay"
+// service.
+func NewListServiceCommitFilesConflictResponseBody(res *goa.ServiceError) *ListServiceCommitFilesConflictResponseBody {
+	body := &ListServiceCommitFilesConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListServiceCommitFilesTargetChangedResponseBody builds the HTTP response
+// body from the result of the "list_service_commit_files" endpoint of the
+// "highbay" service.
+func NewListServiceCommitFilesTargetChangedResponseBody(res *highbay.BuildTargetChanged) *ListServiceCommitFilesTargetChangedResponseBody {
+	body := &ListServiceCommitFilesTargetChangedResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	if res.Target != nil {
+		body.Target = marshalHighbayBuildTargetToBuildTargetResponseBody(res.Target)
+	}
+	return body
+}
+
+// NewListServiceCommitFilesUnprocessableResponseBody builds the HTTP response
+// body from the result of the "list_service_commit_files" endpoint of the
+// "highbay" service.
+func NewListServiceCommitFilesUnprocessableResponseBody(res *goa.ServiceError) *ListServiceCommitFilesUnprocessableResponseBody {
+	body := &ListServiceCommitFilesUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListServiceCommitFilesUnavailableResponseBody builds the HTTP response
+// body from the result of the "list_service_commit_files" endpoint of the
+// "highbay" service.
+func NewListServiceCommitFilesUnavailableResponseBody(res *goa.ServiceError) *ListServiceCommitFilesUnavailableResponseBody {
+	body := &ListServiceCommitFilesUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListServiceCommitFilesForbiddenResponseBody builds the HTTP response body
+// from the result of the "list_service_commit_files" endpoint of the "highbay"
+// service.
+func NewListServiceCommitFilesForbiddenResponseBody(res *goa.ServiceError) *ListServiceCommitFilesForbiddenResponseBody {
+	body := &ListServiceCommitFilesForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetServiceCommitFileNotFoundResponseBody builds the HTTP response body
+// from the result of the "get_service_commit_file" endpoint of the "highbay"
+// service.
+func NewGetServiceCommitFileNotFoundResponseBody(res *goa.ServiceError) *GetServiceCommitFileNotFoundResponseBody {
+	body := &GetServiceCommitFileNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetServiceCommitFileServiceCommitFileMissingResponseBody builds the HTTP
+// response body from the result of the "get_service_commit_file" endpoint of
+// the "highbay" service.
+func NewGetServiceCommitFileServiceCommitFileMissingResponseBody(res *goa.ServiceError) *GetServiceCommitFileServiceCommitFileMissingResponseBody {
+	body := &GetServiceCommitFileServiceCommitFileMissingResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetServiceCommitFileServiceNotCheckedResponseBody builds the HTTP
+// response body from the result of the "get_service_commit_file" endpoint of
+// the "highbay" service.
+func NewGetServiceCommitFileServiceNotCheckedResponseBody(res *goa.ServiceError) *GetServiceCommitFileServiceNotCheckedResponseBody {
+	body := &GetServiceCommitFileServiceNotCheckedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetServiceCommitFileCommitUnavailableResponseBody builds the HTTP
+// response body from the result of the "get_service_commit_file" endpoint of
+// the "highbay" service.
+func NewGetServiceCommitFileCommitUnavailableResponseBody(res *goa.ServiceError) *GetServiceCommitFileCommitUnavailableResponseBody {
+	body := &GetServiceCommitFileCommitUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetServiceCommitFileConflictResponseBody builds the HTTP response body
+// from the result of the "get_service_commit_file" endpoint of the "highbay"
+// service.
+func NewGetServiceCommitFileConflictResponseBody(res *goa.ServiceError) *GetServiceCommitFileConflictResponseBody {
+	body := &GetServiceCommitFileConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetServiceCommitFileTargetChangedResponseBody builds the HTTP response
+// body from the result of the "get_service_commit_file" endpoint of the
+// "highbay" service.
+func NewGetServiceCommitFileTargetChangedResponseBody(res *highbay.BuildTargetChanged) *GetServiceCommitFileTargetChangedResponseBody {
+	body := &GetServiceCommitFileTargetChangedResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	if res.Target != nil {
+		body.Target = marshalHighbayBuildTargetToBuildTargetResponseBody(res.Target)
+	}
+	return body
+}
+
+// NewGetServiceCommitFileUnprocessableResponseBody builds the HTTP response
+// body from the result of the "get_service_commit_file" endpoint of the
+// "highbay" service.
+func NewGetServiceCommitFileUnprocessableResponseBody(res *goa.ServiceError) *GetServiceCommitFileUnprocessableResponseBody {
+	body := &GetServiceCommitFileUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetServiceCommitFileUnavailableResponseBody builds the HTTP response body
+// from the result of the "get_service_commit_file" endpoint of the "highbay"
+// service.
+func NewGetServiceCommitFileUnavailableResponseBody(res *goa.ServiceError) *GetServiceCommitFileUnavailableResponseBody {
+	body := &GetServiceCommitFileUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetServiceCommitFileForbiddenResponseBody builds the HTTP response body
+// from the result of the "get_service_commit_file" endpoint of the "highbay"
+// service.
+func NewGetServiceCommitFileForbiddenResponseBody(res *goa.ServiceError) *GetServiceCommitFileForbiddenResponseBody {
+	body := &GetServiceCommitFileForbiddenResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -56768,10 +58050,10 @@ func NewCheckBuildWorkingCopyPayload(targetID string, reviewID string) *highbay.
 
 // NewListBuildWorkingCopyFilesPayload builds a highbay service
 // list_build_working_copy_files endpoint payload.
-func NewListBuildWorkingCopyFilesPayload(targetID string, reviewID string, query *string, cursor *string) *highbay.ListBuildWorkingCopyFilesPayload {
+func NewListBuildWorkingCopyFilesPayload(targetID string, serviceKey string, query *string, cursor *string) *highbay.ListBuildWorkingCopyFilesPayload {
 	v := &highbay.ListBuildWorkingCopyFilesPayload{}
 	v.TargetID = highbay.BuildTargetID(targetID)
-	v.ReviewID = highbay.WorkingCopyReviewID(reviewID)
+	v.ServiceKey = serviceKey
 	v.Query = query
 	v.Cursor = cursor
 
@@ -56780,12 +58062,36 @@ func NewListBuildWorkingCopyFilesPayload(targetID string, reviewID string, query
 
 // NewGetBuildWorkingCopyFilePayload builds a highbay service
 // get_build_working_copy_file endpoint payload.
-func NewGetBuildWorkingCopyFilePayload(targetID string, reviewID string, revision string, file string) *highbay.GetBuildWorkingCopyFilePayload {
+func NewGetBuildWorkingCopyFilePayload(targetID string, serviceKey string, revision string, file string) *highbay.GetBuildWorkingCopyFilePayload {
 	v := &highbay.GetBuildWorkingCopyFilePayload{}
 	v.TargetID = highbay.BuildTargetID(targetID)
-	v.ReviewID = highbay.WorkingCopyReviewID(reviewID)
+	v.ServiceKey = serviceKey
 	v.Revision = highbay.WorkingCopyListingRevision(revision)
-	v.File = highbay.WorkingCopyFileKey(file)
+	v.File = highbay.GitPathKey(file)
+
+	return v
+}
+
+// NewListServiceCommitFilesPayload builds a highbay service
+// list_service_commit_files endpoint payload.
+func NewListServiceCommitFilesPayload(targetID string, serviceKey string, query *string, cursor *string) *highbay.ListServiceCommitFilesPayload {
+	v := &highbay.ListServiceCommitFilesPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+	v.ServiceKey = serviceKey
+	v.Query = query
+	v.Cursor = cursor
+
+	return v
+}
+
+// NewGetServiceCommitFilePayload builds a highbay service
+// get_service_commit_file endpoint payload.
+func NewGetServiceCommitFilePayload(targetID string, serviceKey string, commit string, file string) *highbay.GetServiceCommitFilePayload {
+	v := &highbay.GetServiceCommitFilePayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+	v.ServiceKey = serviceKey
+	v.Commit = highbay.RepositoryCommit(commit)
+	v.File = highbay.GitPathKey(file)
 
 	return v
 }

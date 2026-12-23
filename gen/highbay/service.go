@@ -815,18 +815,30 @@ type Service interface {
 	// owner saw. Running and attached workers keep their terminals.
 	StartBuildWorkers(context.Context, *StartBuildWorkersPayload) (res *BuildTargetProgress, err error)
 	// Recheck the working copy the project owner reviewed without modifying its
-	// files, index or refs. If the obstruction cleared, retire the request and
-	// notify the assigned Builder. Otherwise return the current evidence on the
-	// same build.
+	// files, index or refs. A completed check returns fresh evidence or retires
+	// the request and notifies the assigned Builder. An in-use conflict leaves the
+	// previous evidence in place.
 	CheckBuildWorkingCopy(context.Context, *CheckBuildWorkingCopyPayload) (res *BuildTargetProgress, err error)
-	// List the files currently affected in the Builder's working copy for the
-	// owner of an unresolved review. More files can be read from the same listing
-	// and search.
+	// List the files the Builder working on one service in the current target
+	// changed: its commits since the assignment's base and what it has not
+	// committed yet, read from its working copy now. Only the project owner can
+	// read them. More files can be read from the same listing and search.
 	ListBuildWorkingCopyFiles(context.Context, *ListBuildWorkingCopyFilesPayload) (res *WorkingCopyFiles, err error)
-	// Open one currently affected file for the owner of an unresolved working-copy
-	// review. Return its current text and the staged and unstaged comparisons,
-	// when available.
+	// Open one file from a listing of the Builder's changes on one service. Return
+	// its current text and its committed, staged and unstaged comparisons. Only
+	// the project owner can read it.
 	GetBuildWorkingCopyFile(context.Context, *GetBuildWorkingCopyFilePayload) (res *WorkingCopyFileDetail, err error)
+	// List the paths the commits of one finished service changed in the current
+	// target, from the commit the service started from to the commit Highbay
+	// checked. Highbay reads the project's commits, never a Builder's working
+	// copy, so the listing stays the same after the Builder's slot takes other
+	// work. Only the project owner can read it. More files can be read from the
+	// same listing and search.
+	ListServiceCommitFiles(context.Context, *ListServiceCommitFilesPayload) (res *ServiceCommitFiles, err error)
+	// Open one file from a listing of a finished service's commits. Return its
+	// text at the commit the service started from and at its checked commit, with
+	// the comparison between them. Only the project owner can read it.
+	GetServiceCommitFile(context.Context, *GetServiceCommitFilePayload) (res *FileChangeDetail, err error)
 	// Keep the agreement and take it out of build work. Highbay checks that it
 	// still waits or belongs to the target the person saw. Dependent designs
 	// return to the Architect for reconciliation. Setting aside the last agreement
@@ -990,7 +1002,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [147]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [149]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -1426,6 +1438,11 @@ type AutoVerifyFailure struct {
 	Reason string
 	// UTC time when automatic verification failed to start.
 	FailedAt string
+}
+
+// HEAD is on the assigned branch but does not contain the assignment's base
+// commit, so the commits are not compared with it.
+type BaseNotContained struct {
 }
 
 // BaselineCheck is the result type of the highbay service run_baseline_check
@@ -2718,6 +2735,26 @@ type ClientPackageNaming struct {
 type ClosedBriefCorrection struct {
 }
 
+// Whether the Builder's commits are compared with the assignment's base. When
+// they are not, the reason applies to the whole listing, which then lists only
+// the changes not committed yet.
+type CommittedChanges struct {
+	// Compared, or the reason the commits are not compared.
+	State CommittedChangesState
+}
+
+// How the Builder's commits change the file from the assignment's base to
+// HEAD, or that they are not compared.
+type CommittedFileChange struct {
+	// The comparison from the base to HEAD, or that the commits are not compared.
+	Content CommittedFileChangeContent
+}
+
+// HEAD is on the assigned branch and contains the assignment's base, so each
+// file's committed_status compares that base with HEAD.
+type ComparedCommits struct {
+}
+
 // ConfigureModelPayload is the payload type of the highbay service
 // configure_model method.
 type ConfigureModelPayload struct {
@@ -3905,14 +3942,14 @@ type GetBuildPayload struct {
 // GetBuildWorkingCopyFilePayload is the payload type of the highbay service
 // get_build_working_copy_file method.
 type GetBuildWorkingCopyFilePayload struct {
-	// Current build target containing the review.
+	// The build target of the listing.
 	TargetID BuildTargetID
-	// Unresolved review that authorized the listing.
-	ReviewID WorkingCopyReviewID
-	// Current working-copy listing from which the owner selected the file.
+	// The service of the listing.
+	ServiceKey string
+	// The listing from which the owner selected the file.
 	Revision WorkingCopyListingRevision
 	// File identity from that listing.
-	File WorkingCopyFileKey
+	File GitPathKey
 }
 
 // GetChangePayload is the payload type of the highbay service get_change
@@ -4021,6 +4058,19 @@ type GetRevisionRepositoryDocumentResult struct {
 	Markdown string
 }
 
+// GetServiceCommitFilePayload is the payload type of the highbay service
+// get_service_commit_file method.
+type GetServiceCommitFilePayload struct {
+	// The build target of the listing.
+	TargetID BuildTargetID
+	// The service of the listing.
+	ServiceKey string
+	// The checked commit of the listing from which the owner selected the file.
+	Commit RepositoryCommit
+	// File identity from that listing.
+	File GitPathKey
+}
+
 // GetServiceImportFilePayload is the payload type of the highbay service
 // get_service_import_file method.
 type GetServiceImportFilePayload struct {
@@ -4086,6 +4136,11 @@ type GetVerificationPayload struct {
 	// Verification run identifier returned by verify_change.
 	RunID string
 }
+
+// Identity of one path in a file listing: Git's exact path bytes,
+// base64url-encoded without padding. The browser uses it to select the file
+// without copying or normalizing the display name.
+type GitPathKey string
 
 // A physical position in an authored Go file from the same design.
 type GoSourceLocation struct {
@@ -4332,10 +4387,10 @@ type LegacyCleanupState string
 // ListBuildWorkingCopyFilesPayload is the payload type of the highbay service
 // list_build_working_copy_files method.
 type ListBuildWorkingCopyFilesPayload struct {
-	// Current build target containing the review.
+	// The current build target, as Build shows it.
 	TargetID BuildTargetID
-	// Unresolved review whose working copy the owner needs to inspect.
-	ReviewID WorkingCopyReviewID
+	// The service whose Builder's copy the owner opens.
+	ServiceKey string
 	// Case-insensitive text to find in the displayed label or the exact path.
 	Query *string
 	// Continuation if the owner is reading more matches from this listing.
@@ -4377,6 +4432,19 @@ type ListRepositoryFindingFilesPayload struct {
 	// The selection in the repository finding's file summary.
 	Selection RepositoryFindingFileSelection
 	// Cursor returned for the next page of these files. Omit for the first page.
+	Cursor *string
+}
+
+// ListServiceCommitFilesPayload is the payload type of the highbay service
+// list_service_commit_files method.
+type ListServiceCommitFilesPayload struct {
+	// The current build target, as Build shows it.
+	TargetID BuildTargetID
+	// The finished service whose commits the owner opens.
+	ServiceKey string
+	// Case-insensitive text to find in the displayed label or the exact path.
+	Query *string
+	// Continuation if the owner is reading more matches from this listing.
 	Cursor *string
 }
 
@@ -4675,6 +4743,11 @@ type MessageRecipientBranchOne string
 type MigrationAvailable struct {
 }
 
+// The repository no longer has the assignment's base commit, so the commits
+// cannot be compared with it.
+type MissingBaseCommit struct {
+}
+
 // ModelConfig is the result type of the highbay service configure_model method.
 type ModelConfig struct {
 	// Active direct model provider when a direct provider is configured.
@@ -4754,6 +4827,11 @@ type NoRepositoryFindingFiles struct {
 type NoSavedBrief struct {
 	// Change Card identifier whose recorded request to read.
 	ChangeID string
+}
+
+// The listing this file was selected from does not compare the Builder's
+// commits with the assignment's base. Its committed state says why.
+type NotComparedCommits struct {
 }
 
 // A stale drop_build request that returns the build currently shown by the
@@ -6264,6 +6342,35 @@ type SendTeamMessagePayload struct {
 	// Optional structured workspace context formatted into the Chorus message by
 	// the server.
 	Context TeamMessageSubject
+}
+
+// A path the commits of a finished service changed, from the commit the
+// service started from to its checked commit.
+type ServiceCommitFile struct {
+	// Identity to send when the owner opens this file.
+	Key GitPathKey
+	// The path's label. Characters a reader can't tell apart are escaped one path
+	// part at a time, the same way the Builder's working-copy listing labels them.
+	Name string
+	// How the commits change the path: added, modified, deleted, or changed in
+	// type.
+	Status string
+}
+
+// ServiceCommitFiles is the result type of the highbay service
+// list_service_commit_files method.
+type ServiceCommitFiles struct {
+	// The commit the service started from.
+	Base RepositoryCommit
+	// The service's checked commit. Opening a file sends it, so a later check
+	// never shows a different version silently.
+	Commit RepositoryCommit
+	// How many changed paths match the search.
+	Total int
+	// The matching paths on this page, in byte order.
+	Files []*ServiceCommitFile
+	// Continuation for the next page of the same listing and search.
+	NextCursor *string
 }
 
 // Go files in service folders that no service in the system design owns. A
@@ -9337,15 +9444,21 @@ type WorkingCopyBranch struct {
 	Name string
 }
 
-// A path currently affected in the reviewed Builder working copy.
+// A path the Builder changed in its commits since the assignment's base, in
+// its copy without committing, or both.
 type WorkingCopyFile struct {
 	// Identity to send when the owner opens this file.
-	Key WorkingCopyFileKey
+	Key GitPathKey
 	// Repository-relative label to show as is. Each part between slashes doubles
 	// backslashes and escapes control, format, default-ignorable and non-space
 	// whitespace characters, spaces at its edges or in runs, and bytes that are
 	// not UTF-8, so two paths never share a label.
 	Name string
+	// How the Builder's commits change the path from the assignment's base to
+	// HEAD: A added, M modified, D deleted or T type changed. A space when the
+	// commits leave it unchanged, and always a space when the listing does not
+	// compare the commits.
+	CommittedStatus string
 	// Git's first status column, describing the index or a merge conflict.
 	IndexStatus string
 	// Git's second status column, describing the file in the working copy or a
@@ -9356,39 +9469,52 @@ type WorkingCopyFile struct {
 // WorkingCopyFileDetail is the result type of the highbay service
 // get_build_working_copy_file method.
 type WorkingCopyFileDetail struct {
-	// The selected path and the current status used to read it.
+	// The selected path and the statuses used to read it.
 	File *WorkingCopyFile
-	// The current checked-out commit used for the staged comparison.
+	// The checked-out commit used for the committed and staged comparisons.
 	Head RepositoryCommit
 	// The current working file.
 	Current *FileText
+	// Changes from the assignment's base to HEAD.
+	Committed *CommittedFileChange
 	// The path's index state: one entry with its staged and unstaged comparisons,
 	// or unresolved merge stages with neither.
 	Index WorkingCopyIndex
 }
-
-// File identity returned by a current working-copy listing. The browser uses
-// it to select the file without copying or normalizing the display name.
-type WorkingCopyFileKey string
 
 // WorkingCopyFiles is the result type of the highbay service
 // list_build_working_copy_files method.
 type WorkingCopyFiles struct {
 	// Listing identity to send when the owner opens a selected file.
 	Revision WorkingCopyListingRevision
+	// Handle of the Builder whose copy Highbay read.
+	Builder string
+	// The branch Highbay assigned to this service's Builder.
+	Branch string
+	// The commit on which Highbay based the assignment.
+	Base RepositoryCommit
+	// The commit checked out in the copy when Highbay read it.
+	Head RepositoryCommit
+	// When Highbay read the copy. The listing does not change after this time.
+	ReadAt string
+	// Whether the files state the Builder's committed changes.
+	Committed *CommittedChanges
 	// Matching paths in this page.
 	Files []*WorkingCopyFile
 	// Number of paths in the current listing that match the search.
 	Total int
 	// Continuation for the same listing and search when more paths match.
 	NextCursor *string
-	// Exact matches for paths named by the last check. This is an empty array on
-	// search results and continuation pages. Ambiguous display names have no match.
+	// Exact matches for paths named by the last check of an unresolved
+	// working-copy review. This is an empty array when the service has no
+	// unresolved review, and on search results and continuation pages. Ambiguous
+	// display names have no match.
 	LastCheckMatches []*WorkingCopyPathMatch
 }
 
-// Identity of a registered working copy and its current Git status. A changed
-// listing requires the owner to reopen it before selecting another file.
+// Identity of one Builder's assignment, its registered working copy, its
+// commits and its current Git status. A changed listing requires the owner to
+// reopen it before selecting another file.
 type WorkingCopyListingRevision string
 
 // A path named in the last check that still appears in the current changes
@@ -9397,7 +9523,7 @@ type WorkingCopyPathMatch struct {
 	// The full, printable path saved by the last check.
 	Name string
 	// The same identity the current list uses to open this file.
-	Key WorkingCopyFileKey
+	Key GitPathKey
 }
 
 // A Builder stopped at a Git check because the copy holds changes that need
@@ -10003,9 +10129,29 @@ func MakeTestsBranchInUse(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "tests_branch_in_use", false, false, false)
 }
 
+// MakeServiceNotInProgress builds a goa.ServiceError from an error.
+func MakeServiceNotInProgress(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "service_not_in_progress", false, false, false)
+}
+
 // MakeWorkingCopyFileMissing builds a goa.ServiceError from an error.
 func MakeWorkingCopyFileMissing(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "working_copy_file_missing", false, false, false)
+}
+
+// MakeServiceNotChecked builds a goa.ServiceError from an error.
+func MakeServiceNotChecked(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "service_not_checked", false, false, false)
+}
+
+// MakeCommitUnavailable builds a goa.ServiceError from an error.
+func MakeCommitUnavailable(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "commit_unavailable", false, false, false)
+}
+
+// MakeServiceCommitFileMissing builds a goa.ServiceError from an error.
+func MakeServiceCommitFileMissing(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "service_commit_file_missing", false, false, false)
 }
 
 // MakeAnswerUpdateStarted builds a goa.ServiceError from an error.
@@ -11456,6 +11602,19 @@ func validatejsonAutoVerifyFailureTransport(value *jsonAutoVerifyFailureTranspor
 	if value.FailedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *value.FailedAt, goa.FormatDateTime))
 	}
+	return err
+}
+
+// jsonBaseNotContainedTransport stores JSON fields until they have been validated.
+type jsonBaseNotContainedTransport struct {
+}
+
+// validatejsonBaseNotContainedTransport checks decoded JSON before it becomes a service value.
+func validatejsonBaseNotContainedTransport(value *jsonBaseNotContainedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -15202,6 +15361,87 @@ func validatejsonClosedBriefCorrectionTransport(value *jsonClosedBriefCorrection
 	return err
 }
 
+// jsonCommittedChangesTransport stores JSON fields until they have been validated.
+type jsonCommittedChangesTransport struct {
+	// Compared, or the reason the commits are not compared.
+	State *jsonCommittedChangesStateTransport `json:"state"`
+}
+
+// validatejsonCommittedChangesTransport checks decoded JSON before it becomes a service value.
+func validatejsonCommittedChangesTransport(value *jsonCommittedChangesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.State != nil {
+
+		if err2 := value.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.State.Kind()) {
+			case "other_branch":
+				actual, _ := value.State.AsOtherBranch()
+				if actual != nil {
+					if err2 := validatejsonWorkingCopyBranchTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// jsonCommittedFileChangeTransport stores JSON fields until they have been validated.
+type jsonCommittedFileChangeTransport struct {
+	// The comparison from the base to HEAD, or that the commits are not compared.
+	Content *jsonCommittedFileChangeContentTransport `json:"content"`
+}
+
+// validatejsonCommittedFileChangeTransport checks decoded JSON before it becomes a service value.
+func validatejsonCommittedFileChangeTransport(value *jsonCommittedFileChangeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if value.Content != nil {
+
+		if err2 := value.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Content.Kind()) {
+			case "compared":
+				actual, _ := value.Content.AsCompared()
+				if actual != nil {
+					if err2 := validatejsonFilePatchTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// jsonComparedCommitsTransport stores JSON fields until they have been validated.
+type jsonComparedCommitsTransport struct {
+}
+
+// validatejsonComparedCommitsTransport checks decoded JSON before it becomes a service value.
+func validatejsonComparedCommitsTransport(value *jsonComparedCommitsTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // jsonConfigureModelPayloadTransport stores JSON fields until they have been validated.
 type jsonConfigureModelPayloadTransport struct {
 	// Direct model provider name when configuring a direct provider; must be
@@ -18770,6 +19010,18 @@ func validatejsonGetVerificationPayloadTransport(value *jsonGetVerificationPaylo
 	return err
 }
 
+// jsonGitPathKeyTransport stores JSON fields until they have been validated.
+type jsonGitPathKeyTransport string
+
+// validatejsonGitPathKeyTransport checks decoded JSON before it becomes a service value.
+func validatejsonGitPathKeyTransport(value jsonGitPathKeyTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[A-Za-z0-9_-]+$"))
+	if utf8.RuneCountInString(string(value)) > 8192 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 8192, false))
+	}
+	return err
+}
+
 // jsonGoSourceLocationTransport stores JSON fields until they have been validated.
 type jsonGoSourceLocationTransport struct {
 	// Repository-relative design file containing the position.
@@ -20361,6 +20613,19 @@ func validatejsonMigrationAvailableTransport(value *jsonMigrationAvailableTransp
 	return err
 }
 
+// jsonMissingBaseCommitTransport stores JSON fields until they have been validated.
+type jsonMissingBaseCommitTransport struct {
+}
+
+// validatejsonMissingBaseCommitTransport checks decoded JSON before it becomes a service value.
+func validatejsonMissingBaseCommitTransport(value *jsonMissingBaseCommitTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // jsonModelConfigTransport stores JSON fields until they have been validated.
 type jsonModelConfigTransport struct {
 	// Active direct model provider when a direct provider is configured.
@@ -20651,6 +20916,19 @@ func validatejsonNoSavedBriefTransport(value *jsonNoSavedBriefTransport) (err er
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
+	return err
+}
+
+// jsonNotComparedCommitsTransport stores JSON fields until they have been validated.
+type jsonNotComparedCommitsTransport struct {
+}
+
+// validatejsonNotComparedCommitsTransport checks decoded JSON before it becomes a service value.
+func validatejsonNotComparedCommitsTransport(value *jsonNotComparedCommitsTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -24612,6 +24890,99 @@ func validatejsonSendTeamMessagePayloadTransport(value *jsonSendTeamMessagePaylo
 			}
 		}
 
+	}
+	return err
+}
+
+// jsonServiceCommitFileTransport stores JSON fields until they have been validated.
+type jsonServiceCommitFileTransport struct {
+	// Identity to send when the owner opens this file.
+	Key *jsonGitPathKeyTransport `json:"key"`
+	// The path's label. Characters a reader can't tell apart are escaped one path
+	// part at a time, the same way the Builder's working-copy listing labels them.
+	Name *string `json:"name"`
+	// How the commits change the path: added, modified, deleted, or changed in
+	// type.
+	Status *string `json:"status"`
+}
+
+// validatejsonServiceCommitFileTransport checks decoded JSON before it becomes a service value.
+func validatejsonServiceCommitFileTransport(value *jsonServiceCommitFileTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.Key != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.key", string(*value.Key), "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(string(*value.Key)) > 8192 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", string(*value.Key), utf8.RuneCountInString(string(*value.Key)), 8192, false))
+		}
+	}
+	if value.Status != nil {
+		if !(*value.Status == "A" || *value.Status == "M" || *value.Status == "D" || *value.Status == "T") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"A", "M", "D", "T"}))
+		}
+	}
+	return err
+}
+
+// jsonServiceCommitFilesTransport stores JSON fields until they have been validated.
+type jsonServiceCommitFilesTransport struct {
+	// The commit the service started from.
+	Base *jsonRepositoryCommitTransport `json:"base"`
+	// The service's checked commit. Opening a file sends it, so a later check
+	// never shows a different version silently.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
+	// How many changed paths match the search.
+	Total *serviceCommitFilesIntTransport `json:"total"`
+	// The matching paths on this page, in byte order.
+	Files []*jsonServiceCommitFileTransport `json:"files"`
+	// Continuation for the next page of the same listing and search.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// validatejsonServiceCommitFilesTransport checks decoded JSON before it becomes a service value.
+func validatejsonServiceCommitFilesTransport(value *jsonServiceCommitFilesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Base == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if value.Base != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base", string(*value.Base), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Total != nil {
+		if int(*value.Total) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", int(*value.Total), 0, true))
+		}
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := validatejsonServiceCommitFileTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -33739,12 +34110,14 @@ func validatejsonWorkingCopyBranchTransport(value *jsonWorkingCopyBranchTranspor
 
 // jsonWorkingCopyFileDetailTransport stores JSON fields until they have been validated.
 type jsonWorkingCopyFileDetailTransport struct {
-	// The selected path and the current status used to read it.
+	// The selected path and the statuses used to read it.
 	File *jsonWorkingCopyFileTransport `json:"file"`
-	// The current checked-out commit used for the staged comparison.
+	// The checked-out commit used for the committed and staged comparisons.
 	Head *jsonRepositoryCommitTransport `json:"head"`
 	// The current working file.
 	Current *jsonFileTextTransport `json:"current"`
+	// Changes from the assignment's base to HEAD.
+	Committed *jsonCommittedFileChangeTransport `json:"committed"`
 	// The path's index state: one entry with its staged and unstaged comparisons,
 	// or unresolved merge stages with neither.
 	Index *jsonWorkingCopyIndexTransport `json:"index"`
@@ -33764,6 +34137,9 @@ func validatejsonWorkingCopyFileDetailTransport(value *jsonWorkingCopyFileDetail
 	if value.Current == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("current", "body"))
 	}
+	if value.Committed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("committed", "body"))
+	}
 	if value.Index == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("index", "body"))
 	}
@@ -33777,6 +34153,11 @@ func validatejsonWorkingCopyFileDetailTransport(value *jsonWorkingCopyFileDetail
 	}
 	if value.Current != nil {
 		if err2 := validatejsonFileTextTransport(value.Current); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Committed != nil {
+		if err2 := validatejsonCommittedFileChangeTransport(value.Committed); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -33800,27 +34181,20 @@ func validatejsonWorkingCopyFileDetailTransport(value *jsonWorkingCopyFileDetail
 	return err
 }
 
-// jsonWorkingCopyFileKeyTransport stores JSON fields until they have been validated.
-type jsonWorkingCopyFileKeyTransport string
-
-// validatejsonWorkingCopyFileKeyTransport checks decoded JSON before it becomes a service value.
-func validatejsonWorkingCopyFileKeyTransport(value jsonWorkingCopyFileKeyTransport) (err error) {
-	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[A-Za-z0-9_-]+$"))
-	if utf8.RuneCountInString(string(value)) > 8192 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 8192, false))
-	}
-	return err
-}
-
 // jsonWorkingCopyFileTransport stores JSON fields until they have been validated.
 type jsonWorkingCopyFileTransport struct {
 	// Identity to send when the owner opens this file.
-	Key *jsonWorkingCopyFileKeyTransport `json:"key"`
+	Key *jsonGitPathKeyTransport `json:"key"`
 	// Repository-relative label to show as is. Each part between slashes doubles
 	// backslashes and escapes control, format, default-ignorable and non-space
 	// whitespace characters, spaces at its edges or in runs, and bytes that are
 	// not UTF-8, so two paths never share a label.
 	Name *string `json:"name"`
+	// How the Builder's commits change the path from the assignment's base to
+	// HEAD: A added, M modified, D deleted or T type changed. A space when the
+	// commits leave it unchanged, and always a space when the listing does not
+	// compare the commits.
+	CommittedStatus *string `json:"committed_status"`
 	// Git's first status column, describing the index or a merge conflict.
 	IndexStatus *string `json:"index_status"`
 	// Git's second status column, describing the file in the working copy or a
@@ -33839,6 +34213,9 @@ func validatejsonWorkingCopyFileTransport(value *jsonWorkingCopyFileTransport) (
 	if value.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
+	if value.CommittedStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("committed_status", "body"))
+	}
 	if value.IndexStatus == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("index_status", "body"))
 	}
@@ -33854,6 +34231,11 @@ func validatejsonWorkingCopyFileTransport(value *jsonWorkingCopyFileTransport) (
 	if value.Name != nil {
 		if utf8.RuneCountInString(*value.Name) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.CommittedStatus != nil {
+		if !(*value.CommittedStatus == " " || *value.CommittedStatus == "A" || *value.CommittedStatus == "M" || *value.CommittedStatus == "D" || *value.CommittedStatus == "T") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.committed_status", *value.CommittedStatus, []any{" ", "A", "M", "D", "T"}))
 		}
 	}
 	if value.IndexStatus != nil {
@@ -33873,14 +34255,28 @@ func validatejsonWorkingCopyFileTransport(value *jsonWorkingCopyFileTransport) (
 type jsonWorkingCopyFilesTransport struct {
 	// Listing identity to send when the owner opens a selected file.
 	Revision *jsonWorkingCopyListingRevisionTransport `json:"revision"`
+	// Handle of the Builder whose copy Highbay read.
+	Builder *string `json:"builder"`
+	// The branch Highbay assigned to this service's Builder.
+	Branch *string `json:"branch"`
+	// The commit on which Highbay based the assignment.
+	Base *jsonRepositoryCommitTransport `json:"base"`
+	// The commit checked out in the copy when Highbay read it.
+	Head *jsonRepositoryCommitTransport `json:"head"`
+	// When Highbay read the copy. The listing does not change after this time.
+	ReadAt *string `json:"read_at"`
+	// Whether the files state the Builder's committed changes.
+	Committed *jsonCommittedChangesTransport `json:"committed"`
 	// Matching paths in this page.
 	Files []*jsonWorkingCopyFileTransport `json:"files"`
 	// Number of paths in the current listing that match the search.
 	Total *workingCopyFilesIntTransport `json:"total"`
 	// Continuation for the same listing and search when more paths match.
 	NextCursor *string `json:"next_cursor,omitempty"`
-	// Exact matches for paths named by the last check. This is an empty array on
-	// search results and continuation pages. Ambiguous display names have no match.
+	// Exact matches for paths named by the last check of an unresolved
+	// working-copy review. This is an empty array when the service has no
+	// unresolved review, and on search results and continuation pages. Ambiguous
+	// display names have no match.
 	LastCheckMatches []*jsonWorkingCopyPathMatchTransport `json:"last_check_matches"`
 }
 
@@ -33891,6 +34287,24 @@ func validatejsonWorkingCopyFilesTransport(value *jsonWorkingCopyFilesTransport)
 	}
 	if value.Revision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
+	}
+	if value.Builder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("builder", "body"))
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.Base == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base", "body"))
+	}
+	if value.Head == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head", "body"))
+	}
+	if value.ReadAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_at", "body"))
+	}
+	if value.Committed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("committed", "body"))
 	}
 	if value.Files == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
@@ -33903,6 +34317,30 @@ func validatejsonWorkingCopyFilesTransport(value *jsonWorkingCopyFilesTransport)
 	}
 	if value.Revision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.revision", string(*value.Revision), "^[0-9a-f]{64}$"))
+	}
+	if value.Builder != nil {
+		if utf8.RuneCountInString(*value.Builder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.builder", *value.Builder, utf8.RuneCountInString(*value.Builder), 1, true))
+		}
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 1, true))
+		}
+	}
+	if value.Base != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base", string(*value.Base), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Head != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head", string(*value.Head), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *value.ReadAt, goa.FormatDateTime))
+	}
+	if value.Committed != nil {
+		if err2 := validatejsonCommittedChangesTransport(value.Committed); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	for _, e := range value.Files {
 		if e != nil {
@@ -33948,7 +34386,7 @@ type jsonWorkingCopyPathMatchTransport struct {
 	// The full, printable path saved by the last check.
 	Name *string `json:"name"`
 	// The same identity the current list uses to open this file.
-	Key *jsonWorkingCopyFileKeyTransport `json:"key"`
+	Key *jsonGitPathKeyTransport `json:"key"`
 }
 
 // validatejsonWorkingCopyPathMatchTransport checks decoded JSON before it becomes a service value.
@@ -35262,6 +35700,26 @@ func (value *sendTeamMessagePayloadIntTransport) UnmarshalJSON(data []byte) erro
 
 // ValidatesendTeamMessagePayloadIntTransport checks decoded JSON before it becomes a service value.
 func ValidatesendTeamMessagePayloadIntTransport(value sendTeamMessagePayloadIntTransport) (err error) {
+
+	return err
+}
+
+// serviceCommitFilesIntTransport stores JSON fields until they have been validated.
+type serviceCommitFilesIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *serviceCommitFilesIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode serviceCommitFilesIntTransport integer: %w", err)
+	}
+	*value = serviceCommitFilesIntTransport(number)
+	return nil
+}
+
+// ValidateserviceCommitFilesIntTransport checks decoded JSON before it becomes a service value.
+func ValidateserviceCommitFilesIntTransport(value serviceCommitFilesIntTransport) (err error) {
 
 	return err
 }
@@ -40188,6 +40646,73 @@ func validateClientPackageNamingOriginal(value *ClientPackageNaming) (err error)
 	return err
 }
 
+// validateCommittedChangesOriginal checks the original typed value before JSON conversion.
+func validateCommittedChangesOriginal(value *CommittedChanges) (err error) {
+	if value.State.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "value"))
+	}
+
+	if err2 := value.State.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.State.Kind()) {
+		case "other_branch":
+			actual, _ := value.State.AsOtherBranch()
+			if actual != nil {
+				if err2 := validateWorkingCopyBranchOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	return err
+}
+
+// validateCommittedFileChangeOriginal checks the original typed value before JSON conversion.
+func validateCommittedFileChangeOriginal(value *CommittedFileChange) (err error) {
+	if value.Content.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "value"))
+	}
+
+	if err2 := value.Content.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Content.Kind()) {
+		case "compared":
+			actual, _ := value.Content.AsCompared()
+			if actual != nil {
+				if err2 := validateFilePatchOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	return err
+}
+
+// validateFilePatchOriginal checks the original typed value before JSON conversion.
+func validateFilePatchOriginal(value *FilePatch) (err error) {
+	if value.Content.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "value"))
+	}
+
+	if err2 := value.Content.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Content.Kind()) {
+		case "omitted":
+			actual, _ := value.Content.AsOmitted()
+			if !(string(actual) == "non_regular" || string(actual) == "non_text" || string(actual) == "too_large") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.content.value", string(actual), []any{"non_regular", "non_text", "too_large"}))
+			}
+		}
+	}
+
+	return err
+}
+
 // validateConfigureModelPayloadOriginal checks the original typed value before JSON conversion.
 func validateConfigureModelPayloadOriginal(value *ConfigureModelPayload) (err error) {
 	if value.Provider != nil {
@@ -41071,27 +41596,6 @@ func validateFileTextOriginal(value *FileText) (err error) {
 	return err
 }
 
-// validateFilePatchOriginal checks the original typed value before JSON conversion.
-func validateFilePatchOriginal(value *FilePatch) (err error) {
-	if value.Content.Kind() == "" {
-		err = goa.MergeErrors(err, goa.MissingFieldError("content", "value"))
-	}
-
-	if err2 := value.Content.Validate(); err2 != nil {
-		err = goa.MergeErrors(err, err2)
-	} else {
-		switch string(value.Content.Kind()) {
-		case "omitted":
-			actual, _ := value.Content.AsOmitted()
-			if !(string(actual) == "non_regular" || string(actual) == "non_text" || string(actual) == "too_large") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.content.value", string(actual), []any{"non_regular", "non_text", "too_large"}))
-			}
-		}
-	}
-
-	return err
-}
-
 // validateFileTextOmissionOriginal checks the original typed value before JSON conversion.
 func validateFileTextOmissionOriginal(value FileTextOmission) (err error) {
 	if !(string(value) == "non_regular" || string(value) == "non_text" || string(value) == "too_large") {
@@ -41107,6 +41611,15 @@ func validateGenerateCodeResultOriginal(value *GenerateCodeResult) (err error) {
 	}
 	if value.Warnings == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("warnings", "value"))
+	}
+	return err
+}
+
+// validateGitPathKeyOriginal checks the original typed value before JSON conversion.
+func validateGitPathKeyOriginal(value GitPathKey) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value", string(value), "^[A-Za-z0-9_-]+$"))
+	if utf8.RuneCountInString(string(value)) > 8192 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value", string(value), utf8.RuneCountInString(string(value)), 8192, false))
 	}
 	return err
 }
@@ -42746,6 +43259,38 @@ func validateVerificationFailureReplyOriginal(value *VerificationFailureReply) (
 	if value.Builder != nil {
 		if err2 := validateVerificationRepairBuilderOriginal(value.Builder); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateServiceCommitFileOriginal checks the original typed value before JSON conversion.
+func validateServiceCommitFileOriginal(value *ServiceCommitFile) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.key", string(value.Key), "^[A-Za-z0-9_-]+$"))
+	if utf8.RuneCountInString(string(value.Key)) > 8192 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.key", string(value.Key), utf8.RuneCountInString(string(value.Key)), 8192, false))
+	}
+	if !(value.Status == "A" || value.Status == "M" || value.Status == "D" || value.Status == "T") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"A", "M", "D", "T"}))
+	}
+	return err
+}
+
+// validateServiceCommitFilesOriginal checks the original typed value before JSON conversion.
+func validateServiceCommitFilesOriginal(value *ServiceCommitFiles) (err error) {
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "value"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.base", string(value.Base), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if value.Total < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.total", value.Total, 0, true))
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := validateServiceCommitFileOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -45521,6 +46066,9 @@ func validateWorkingCopyFileOriginal(value *WorkingCopyFile) (err error) {
 	if utf8.RuneCountInString(value.Name) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.name", value.Name, utf8.RuneCountInString(value.Name), 1, true))
 	}
+	if !(value.CommittedStatus == " " || value.CommittedStatus == "A" || value.CommittedStatus == "M" || value.CommittedStatus == "D" || value.CommittedStatus == "T") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.committed_status", value.CommittedStatus, []any{" ", "A", "M", "D", "T"}))
+	}
 	if !(value.IndexStatus == " " || value.IndexStatus == "M" || value.IndexStatus == "T" || value.IndexStatus == "A" || value.IndexStatus == "D" || value.IndexStatus == "U" || value.IndexStatus == "?") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.index_status", value.IndexStatus, []any{" ", "M", "T", "A", "D", "U", "?"}))
 	}
@@ -45538,6 +46086,9 @@ func validateWorkingCopyFileDetailOriginal(value *WorkingCopyFileDetail) (err er
 	if value.Current == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("current", "value"))
 	}
+	if value.Committed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("committed", "value"))
+	}
 	if value.Index.Kind() == "" {
 		err = goa.MergeErrors(err, goa.MissingFieldError("index", "value"))
 	}
@@ -45549,6 +46100,11 @@ func validateWorkingCopyFileDetailOriginal(value *WorkingCopyFileDetail) (err er
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.head", string(value.Head), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	if value.Current != nil {
 		if err2 := validateFileTextOriginal(value.Current); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Committed != nil {
+		if err2 := validateCommittedFileChangeOriginal(value.Committed); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -45570,17 +46126,11 @@ func validateWorkingCopyFileDetailOriginal(value *WorkingCopyFileDetail) (err er
 	return err
 }
 
-// validateWorkingCopyFileKeyOriginal checks the original typed value before JSON conversion.
-func validateWorkingCopyFileKeyOriginal(value WorkingCopyFileKey) (err error) {
-	err = goa.MergeErrors(err, goa.ValidatePattern("value", string(value), "^[A-Za-z0-9_-]+$"))
-	if utf8.RuneCountInString(string(value)) > 8192 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value", string(value), utf8.RuneCountInString(string(value)), 8192, false))
-	}
-	return err
-}
-
 // validateWorkingCopyFilesOriginal checks the original typed value before JSON conversion.
 func validateWorkingCopyFilesOriginal(value *WorkingCopyFiles) (err error) {
+	if value.Committed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("committed", "value"))
+	}
 	if value.Files == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "value"))
 	}
@@ -45588,6 +46138,20 @@ func validateWorkingCopyFilesOriginal(value *WorkingCopyFiles) (err error) {
 		err = goa.MergeErrors(err, goa.MissingFieldError("last_check_matches", "value"))
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.revision", string(value.Revision), "^[0-9a-f]{64}$"))
+	if utf8.RuneCountInString(value.Builder) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.builder", value.Builder, utf8.RuneCountInString(value.Builder), 1, true))
+	}
+	if utf8.RuneCountInString(value.Branch) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.branch", value.Branch, utf8.RuneCountInString(value.Branch), 1, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.base", string(value.Base), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.head", string(value.Head), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	err = goa.MergeErrors(err, goa.ValidateFormat("value.read_at", value.ReadAt, goa.FormatDateTime))
+	if value.Committed != nil {
+		if err2 := validateCommittedChangesOriginal(value.Committed); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	for _, e := range value.Files {
 		if e != nil {
 			if err2 := validateWorkingCopyFileOriginal(e); err2 != nil {
@@ -49577,6 +50141,415 @@ func (u *jsonCheckedSourceContentTransport) UnmarshalJSON(data []byte) error {
 		u.Omitted = value
 	default:
 		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonCheckedSourceContentTransportKindSource), string(jsonCheckedSourceContentTransportKindOmitted)})
+	}
+	return u.Validate()
+}
+
+// jsonCommittedChangesStateTransport stores exactly one selected Goa OneOf branch.
+type jsonCommittedChangesStateTransport struct {
+	kind             jsonCommittedChangesStateTransportKind
+	Compared         *jsonComparedCommitsTransport
+	OtherBranch      *jsonWorkingCopyBranchTransport
+	Detached         *jsonDetachedWorkingCopyTransport
+	BaseNotContained *jsonBaseNotContainedTransport
+	BaseMissing      *jsonMissingBaseCommitTransport
+}
+
+// jsonCommittedChangesStateTransportKind identifies the selected branch of jsonCommittedChangesStateTransport.
+type jsonCommittedChangesStateTransportKind string
+
+const (
+	jsonCommittedChangesStateTransportKindCompared         jsonCommittedChangesStateTransportKind = "compared"
+	jsonCommittedChangesStateTransportKindOtherBranch      jsonCommittedChangesStateTransportKind = "other_branch"
+	jsonCommittedChangesStateTransportKindDetached         jsonCommittedChangesStateTransportKind = "detached"
+	jsonCommittedChangesStateTransportKindBaseNotContained jsonCommittedChangesStateTransportKind = "base_not_contained"
+	jsonCommittedChangesStateTransportKindBaseMissing      jsonCommittedChangesStateTransportKind = "base_missing"
+)
+
+// Kind returns the selected branch.
+func (u jsonCommittedChangesStateTransport) Kind() jsonCommittedChangesStateTransportKind {
+	return u.kind
+}
+
+// newjsonCommittedChangesStateTransportCompared creates jsonCommittedChangesStateTransport with its compared branch selected.
+func newjsonCommittedChangesStateTransportCompared(value *jsonComparedCommitsTransport) jsonCommittedChangesStateTransport {
+	return jsonCommittedChangesStateTransport{kind: jsonCommittedChangesStateTransportKindCompared, Compared: value}
+}
+
+// AsCompared returns the compared branch when it is selected.
+func (u jsonCommittedChangesStateTransport) AsCompared() (_ *jsonComparedCommitsTransport, ok bool) {
+	if u.kind != jsonCommittedChangesStateTransportKindCompared {
+		return
+	}
+	return u.Compared, true
+}
+
+// SetCompared selects the compared branch.
+func (u *jsonCommittedChangesStateTransport) SetCompared(value *jsonComparedCommitsTransport) {
+	u.kind = jsonCommittedChangesStateTransportKindCompared
+	u.Compared = value
+}
+
+// newjsonCommittedChangesStateTransportOtherBranch creates jsonCommittedChangesStateTransport with its other_branch branch selected.
+func newjsonCommittedChangesStateTransportOtherBranch(value *jsonWorkingCopyBranchTransport) jsonCommittedChangesStateTransport {
+	return jsonCommittedChangesStateTransport{kind: jsonCommittedChangesStateTransportKindOtherBranch, OtherBranch: value}
+}
+
+// AsOtherBranch returns the other_branch branch when it is selected.
+func (u jsonCommittedChangesStateTransport) AsOtherBranch() (_ *jsonWorkingCopyBranchTransport, ok bool) {
+	if u.kind != jsonCommittedChangesStateTransportKindOtherBranch {
+		return
+	}
+	return u.OtherBranch, true
+}
+
+// SetOtherBranch selects the other_branch branch.
+func (u *jsonCommittedChangesStateTransport) SetOtherBranch(value *jsonWorkingCopyBranchTransport) {
+	u.kind = jsonCommittedChangesStateTransportKindOtherBranch
+	u.OtherBranch = value
+}
+
+// newjsonCommittedChangesStateTransportDetached creates jsonCommittedChangesStateTransport with its detached branch selected.
+func newjsonCommittedChangesStateTransportDetached(value *jsonDetachedWorkingCopyTransport) jsonCommittedChangesStateTransport {
+	return jsonCommittedChangesStateTransport{kind: jsonCommittedChangesStateTransportKindDetached, Detached: value}
+}
+
+// AsDetached returns the detached branch when it is selected.
+func (u jsonCommittedChangesStateTransport) AsDetached() (_ *jsonDetachedWorkingCopyTransport, ok bool) {
+	if u.kind != jsonCommittedChangesStateTransportKindDetached {
+		return
+	}
+	return u.Detached, true
+}
+
+// SetDetached selects the detached branch.
+func (u *jsonCommittedChangesStateTransport) SetDetached(value *jsonDetachedWorkingCopyTransport) {
+	u.kind = jsonCommittedChangesStateTransportKindDetached
+	u.Detached = value
+}
+
+// newjsonCommittedChangesStateTransportBaseNotContained creates jsonCommittedChangesStateTransport with its base_not_contained branch selected.
+func newjsonCommittedChangesStateTransportBaseNotContained(value *jsonBaseNotContainedTransport) jsonCommittedChangesStateTransport {
+	return jsonCommittedChangesStateTransport{kind: jsonCommittedChangesStateTransportKindBaseNotContained, BaseNotContained: value}
+}
+
+// AsBaseNotContained returns the base_not_contained branch when it is selected.
+func (u jsonCommittedChangesStateTransport) AsBaseNotContained() (_ *jsonBaseNotContainedTransport, ok bool) {
+	if u.kind != jsonCommittedChangesStateTransportKindBaseNotContained {
+		return
+	}
+	return u.BaseNotContained, true
+}
+
+// SetBaseNotContained selects the base_not_contained branch.
+func (u *jsonCommittedChangesStateTransport) SetBaseNotContained(value *jsonBaseNotContainedTransport) {
+	u.kind = jsonCommittedChangesStateTransportKindBaseNotContained
+	u.BaseNotContained = value
+}
+
+// newjsonCommittedChangesStateTransportBaseMissing creates jsonCommittedChangesStateTransport with its base_missing branch selected.
+func newjsonCommittedChangesStateTransportBaseMissing(value *jsonMissingBaseCommitTransport) jsonCommittedChangesStateTransport {
+	return jsonCommittedChangesStateTransport{kind: jsonCommittedChangesStateTransportKindBaseMissing, BaseMissing: value}
+}
+
+// AsBaseMissing returns the base_missing branch when it is selected.
+func (u jsonCommittedChangesStateTransport) AsBaseMissing() (_ *jsonMissingBaseCommitTransport, ok bool) {
+	if u.kind != jsonCommittedChangesStateTransportKindBaseMissing {
+		return
+	}
+	return u.BaseMissing, true
+}
+
+// SetBaseMissing selects the base_missing branch.
+func (u *jsonCommittedChangesStateTransport) SetBaseMissing(value *jsonMissingBaseCommitTransport) {
+	u.kind = jsonCommittedChangesStateTransportKindBaseMissing
+	u.BaseMissing = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonCommittedChangesStateTransport) Validate() error {
+	switch u.kind {
+	case jsonCommittedChangesStateTransportKindCompared:
+		if u.Compared == nil {
+			return goa.MissingFieldError("value", "jsonCommittedChangesStateTransport")
+		}
+		return nil
+	case jsonCommittedChangesStateTransportKindOtherBranch:
+		if u.OtherBranch == nil {
+			return goa.MissingFieldError("value", "jsonCommittedChangesStateTransport")
+		}
+		return nil
+	case jsonCommittedChangesStateTransportKindDetached:
+		if u.Detached == nil {
+			return goa.MissingFieldError("value", "jsonCommittedChangesStateTransport")
+		}
+		return nil
+	case jsonCommittedChangesStateTransportKindBaseNotContained:
+		if u.BaseNotContained == nil {
+			return goa.MissingFieldError("value", "jsonCommittedChangesStateTransport")
+		}
+		return nil
+	case jsonCommittedChangesStateTransportKindBaseMissing:
+		if u.BaseMissing == nil {
+			return goa.MissingFieldError("value", "jsonCommittedChangesStateTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonCommittedChangesStateTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonCommittedChangesStateTransportKindCompared), string(jsonCommittedChangesStateTransportKindOtherBranch), string(jsonCommittedChangesStateTransportKindDetached), string(jsonCommittedChangesStateTransportKindBaseNotContained), string(jsonCommittedChangesStateTransportKindBaseMissing)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonCommittedChangesStateTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonCommittedChangesStateTransportKindCompared:
+		value = u.Compared
+	case jsonCommittedChangesStateTransportKindOtherBranch:
+		value = u.OtherBranch
+	case jsonCommittedChangesStateTransportKindDetached:
+		value = u.Detached
+	case jsonCommittedChangesStateTransportKindBaseNotContained:
+		value = u.BaseNotContained
+	case jsonCommittedChangesStateTransportKindBaseMissing:
+		value = u.BaseMissing
+	default:
+		return nil, fmt.Errorf("unexpected jsonCommittedChangesStateTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonCommittedChangesStateTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonCommittedChangesStateTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonCommittedChangesStateTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonCommittedChangesStateTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonCommittedChangesStateTransportKindCompared):
+		var value *jsonComparedCommitsTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonCommittedChangesStateTransportKindCompared
+		u.Compared = value
+	case string(jsonCommittedChangesStateTransportKindOtherBranch):
+		var value *jsonWorkingCopyBranchTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonCommittedChangesStateTransportKindOtherBranch
+		u.OtherBranch = value
+	case string(jsonCommittedChangesStateTransportKindDetached):
+		var value *jsonDetachedWorkingCopyTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonCommittedChangesStateTransportKindDetached
+		u.Detached = value
+	case string(jsonCommittedChangesStateTransportKindBaseNotContained):
+		var value *jsonBaseNotContainedTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonCommittedChangesStateTransportKindBaseNotContained
+		u.BaseNotContained = value
+	case string(jsonCommittedChangesStateTransportKindBaseMissing):
+		var value *jsonMissingBaseCommitTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonCommittedChangesStateTransportKindBaseMissing
+		u.BaseMissing = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonCommittedChangesStateTransportKindCompared), string(jsonCommittedChangesStateTransportKindOtherBranch), string(jsonCommittedChangesStateTransportKindDetached), string(jsonCommittedChangesStateTransportKindBaseNotContained), string(jsonCommittedChangesStateTransportKindBaseMissing)})
+	}
+	return u.Validate()
+}
+
+// jsonCommittedFileChangeContentTransport stores exactly one selected Goa OneOf branch.
+type jsonCommittedFileChangeContentTransport struct {
+	kind        jsonCommittedFileChangeContentTransportKind
+	Compared    *jsonFilePatchTransport
+	NotCompared *jsonNotComparedCommitsTransport
+}
+
+// jsonCommittedFileChangeContentTransportKind identifies the selected branch of jsonCommittedFileChangeContentTransport.
+type jsonCommittedFileChangeContentTransportKind string
+
+const (
+	jsonCommittedFileChangeContentTransportKindCompared    jsonCommittedFileChangeContentTransportKind = "compared"
+	jsonCommittedFileChangeContentTransportKindNotCompared jsonCommittedFileChangeContentTransportKind = "not_compared"
+)
+
+// Kind returns the selected branch.
+func (u jsonCommittedFileChangeContentTransport) Kind() jsonCommittedFileChangeContentTransportKind {
+	return u.kind
+}
+
+// newjsonCommittedFileChangeContentTransportCompared creates jsonCommittedFileChangeContentTransport with its compared branch selected.
+func newjsonCommittedFileChangeContentTransportCompared(value *jsonFilePatchTransport) jsonCommittedFileChangeContentTransport {
+	return jsonCommittedFileChangeContentTransport{kind: jsonCommittedFileChangeContentTransportKindCompared, Compared: value}
+}
+
+// AsCompared returns the compared branch when it is selected.
+func (u jsonCommittedFileChangeContentTransport) AsCompared() (_ *jsonFilePatchTransport, ok bool) {
+	if u.kind != jsonCommittedFileChangeContentTransportKindCompared {
+		return
+	}
+	return u.Compared, true
+}
+
+// SetCompared selects the compared branch.
+func (u *jsonCommittedFileChangeContentTransport) SetCompared(value *jsonFilePatchTransport) {
+	u.kind = jsonCommittedFileChangeContentTransportKindCompared
+	u.Compared = value
+}
+
+// newjsonCommittedFileChangeContentTransportNotCompared creates jsonCommittedFileChangeContentTransport with its not_compared branch selected.
+func newjsonCommittedFileChangeContentTransportNotCompared(value *jsonNotComparedCommitsTransport) jsonCommittedFileChangeContentTransport {
+	return jsonCommittedFileChangeContentTransport{kind: jsonCommittedFileChangeContentTransportKindNotCompared, NotCompared: value}
+}
+
+// AsNotCompared returns the not_compared branch when it is selected.
+func (u jsonCommittedFileChangeContentTransport) AsNotCompared() (_ *jsonNotComparedCommitsTransport, ok bool) {
+	if u.kind != jsonCommittedFileChangeContentTransportKindNotCompared {
+		return
+	}
+	return u.NotCompared, true
+}
+
+// SetNotCompared selects the not_compared branch.
+func (u *jsonCommittedFileChangeContentTransport) SetNotCompared(value *jsonNotComparedCommitsTransport) {
+	u.kind = jsonCommittedFileChangeContentTransportKindNotCompared
+	u.NotCompared = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonCommittedFileChangeContentTransport) Validate() error {
+	switch u.kind {
+	case jsonCommittedFileChangeContentTransportKindCompared:
+		if u.Compared == nil {
+			return goa.MissingFieldError("value", "jsonCommittedFileChangeContentTransport")
+		}
+		return nil
+	case jsonCommittedFileChangeContentTransportKindNotCompared:
+		if u.NotCompared == nil {
+			return goa.MissingFieldError("value", "jsonCommittedFileChangeContentTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonCommittedFileChangeContentTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonCommittedFileChangeContentTransportKindCompared), string(jsonCommittedFileChangeContentTransportKindNotCompared)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonCommittedFileChangeContentTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonCommittedFileChangeContentTransportKindCompared:
+		value = u.Compared
+	case jsonCommittedFileChangeContentTransportKindNotCompared:
+		value = u.NotCompared
+	default:
+		return nil, fmt.Errorf("unexpected jsonCommittedFileChangeContentTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonCommittedFileChangeContentTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonCommittedFileChangeContentTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonCommittedFileChangeContentTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonCommittedFileChangeContentTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonCommittedFileChangeContentTransportKindCompared):
+		var value *jsonFilePatchTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonCommittedFileChangeContentTransportKindCompared
+		u.Compared = value
+	case string(jsonCommittedFileChangeContentTransportKindNotCompared):
+		var value *jsonNotComparedCommitsTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonCommittedFileChangeContentTransportKindNotCompared
+		u.NotCompared = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonCommittedFileChangeContentTransportKindCompared), string(jsonCommittedFileChangeContentTransportKindNotCompared)})
 	}
 	return u.Validate()
 }
@@ -63643,6 +64616,77 @@ func DecodeAutoVerifyFailure(data []byte) (out *AutoVerifyFailure, err error) {
 	return out, nil
 }
 
+// EncodeBaseNotContained turns a service value into JSON using the field names in the Goa design.
+func EncodeBaseNotContained(in *BaseNotContained) ([]byte, error) {
+	if err := checkBaseNotContainedValue(in); err != nil {
+		return nil, fmt.Errorf("encode BaseNotContained JSON: %w", err)
+	}
+	var body *jsonBaseNotContainedTransport
+	{
+		body = &jsonBaseNotContainedTransport{}
+	}
+	if err := validatejsonBaseNotContainedTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BaseNotContained JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BaseNotContained JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBaseNotContainedValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBaseNotContainedValue(in *BaseNotContained) error {
+	if err := checkBaseNotContainedValue(in); err != nil {
+		return fmt.Errorf("validate BaseNotContained value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BaseNotContained")
+	}
+
+	var body *jsonBaseNotContainedTransport
+	{
+		body = &jsonBaseNotContainedTransport{}
+	}
+	if err := validatejsonBaseNotContainedTransport(body); err != nil {
+		return fmt.Errorf("validate BaseNotContained value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBaseNotContained checks JSON field names from the Goa design and returns a service value.
+func DecodeBaseNotContained(data []byte) (out *BaseNotContained, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BaseNotContained JSON: %w", err)
+	}
+	if err := validateBaseNotContainedJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BaseNotContained JSON: %w", err)
+	}
+	var body *jsonBaseNotContainedTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BaseNotContained JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BaseNotContained JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BaseNotContained JSON after first value: %w", err)
+	}
+	if err := validatejsonBaseNotContainedTransport(body); err != nil {
+		return out, fmt.Errorf("validate BaseNotContained JSON: %w", err)
+	}
+	{
+		out = &BaseNotContained{}
+	}
+	return out, nil
+}
+
 // EncodeBaselineCheck turns a service value into JSON using the field names in the Goa design.
 func EncodeBaselineCheck(in *BaselineCheck) ([]byte, error) {
 	if err := checkBaselineCheckValue(in); err != nil {
@@ -73519,6 +74563,440 @@ func DecodeClosedBriefCorrection(data []byte) (out *ClosedBriefCorrection, err e
 	return out, nil
 }
 
+// EncodeCommittedChanges turns a service value into JSON using the field names in the Goa design.
+func EncodeCommittedChanges(in *CommittedChanges) ([]byte, error) {
+	if err := checkCommittedChangesValue(in); err != nil {
+		return nil, fmt.Errorf("encode CommittedChanges JSON: %w", err)
+	}
+	if err := validateCommittedChangesOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate CommittedChanges value: %w", err)
+	}
+	var body *jsonCommittedChangesTransport
+	{
+		body = &jsonCommittedChangesTransport{}
+		var stateValue jsonCommittedChangesStateTransport
+		switch string(in.State.Kind()) {
+		case "compared":
+			actual, _ := in.State.AsCompared()
+			var obj *jsonComparedCommitsTransport
+			if actual != nil {
+				obj = encodeComparedCommitsToComparedCommitsTransport(actual)
+			}
+			u := stateValue
+			u.SetCompared((*jsonComparedCommitsTransport)(obj))
+			stateValue = u
+		case "other_branch":
+			actual, _ := in.State.AsOtherBranch()
+			var obj *jsonWorkingCopyBranchTransport
+			if actual != nil {
+				obj = encodeWorkingCopyBranchToWorkingCopyBranchTransport2(actual)
+			}
+			u := stateValue
+			u.SetOtherBranch((*jsonWorkingCopyBranchTransport)(obj))
+			stateValue = u
+		case "detached":
+			actual, _ := in.State.AsDetached()
+			var obj *jsonDetachedWorkingCopyTransport
+			if actual != nil {
+				obj = encodeDetachedWorkingCopyToDetachedWorkingCopyTransport2(actual)
+			}
+			u := stateValue
+			u.SetDetached((*jsonDetachedWorkingCopyTransport)(obj))
+			stateValue = u
+		case "base_not_contained":
+			actual, _ := in.State.AsBaseNotContained()
+			var obj *jsonBaseNotContainedTransport
+			if actual != nil {
+				obj = encodeBaseNotContainedToBaseNotContainedTransport(actual)
+			}
+			u := stateValue
+			u.SetBaseNotContained((*jsonBaseNotContainedTransport)(obj))
+			stateValue = u
+		case "base_missing":
+			actual, _ := in.State.AsBaseMissing()
+			var obj *jsonMissingBaseCommitTransport
+			if actual != nil {
+				obj = encodeMissingBaseCommitToMissingBaseCommitTransport(actual)
+			}
+			u := stateValue
+			u.SetBaseMissing((*jsonMissingBaseCommitTransport)(obj))
+			stateValue = u
+		}
+		body.State = &stateValue
+	}
+	if err := validatejsonCommittedChangesTransport(body); err != nil {
+		return nil, fmt.Errorf("validate CommittedChanges JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode CommittedChanges JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateCommittedChangesValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateCommittedChangesValue(in *CommittedChanges) error {
+	if err := checkCommittedChangesValue(in); err != nil {
+		return fmt.Errorf("validate CommittedChanges value: %w", err)
+	}
+	if err := validateCommittedChangesOriginal(in); err != nil {
+		return fmt.Errorf("validate CommittedChanges value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "CommittedChanges")
+	}
+
+	var body *jsonCommittedChangesTransport
+	{
+		body = &jsonCommittedChangesTransport{}
+		var stateValue jsonCommittedChangesStateTransport
+		switch string(in.State.Kind()) {
+		case "compared":
+			actual, _ := in.State.AsCompared()
+			var obj *jsonComparedCommitsTransport
+			if actual != nil {
+				obj = encodeComparedCommitsToComparedCommitsTransport(actual)
+			}
+			u := stateValue
+			u.SetCompared((*jsonComparedCommitsTransport)(obj))
+			stateValue = u
+		case "other_branch":
+			actual, _ := in.State.AsOtherBranch()
+			var obj *jsonWorkingCopyBranchTransport
+			if actual != nil {
+				obj = encodeWorkingCopyBranchToWorkingCopyBranchTransport2(actual)
+			}
+			u := stateValue
+			u.SetOtherBranch((*jsonWorkingCopyBranchTransport)(obj))
+			stateValue = u
+		case "detached":
+			actual, _ := in.State.AsDetached()
+			var obj *jsonDetachedWorkingCopyTransport
+			if actual != nil {
+				obj = encodeDetachedWorkingCopyToDetachedWorkingCopyTransport2(actual)
+			}
+			u := stateValue
+			u.SetDetached((*jsonDetachedWorkingCopyTransport)(obj))
+			stateValue = u
+		case "base_not_contained":
+			actual, _ := in.State.AsBaseNotContained()
+			var obj *jsonBaseNotContainedTransport
+			if actual != nil {
+				obj = encodeBaseNotContainedToBaseNotContainedTransport(actual)
+			}
+			u := stateValue
+			u.SetBaseNotContained((*jsonBaseNotContainedTransport)(obj))
+			stateValue = u
+		case "base_missing":
+			actual, _ := in.State.AsBaseMissing()
+			var obj *jsonMissingBaseCommitTransport
+			if actual != nil {
+				obj = encodeMissingBaseCommitToMissingBaseCommitTransport(actual)
+			}
+			u := stateValue
+			u.SetBaseMissing((*jsonMissingBaseCommitTransport)(obj))
+			stateValue = u
+		}
+		body.State = &stateValue
+	}
+	if err := validatejsonCommittedChangesTransport(body); err != nil {
+		return fmt.Errorf("validate CommittedChanges value: %w", err)
+	}
+	return nil
+}
+
+// DecodeCommittedChanges checks JSON field names from the Goa design and returns a service value.
+func DecodeCommittedChanges(data []byte) (out *CommittedChanges, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode CommittedChanges JSON: %w", err)
+	}
+	if err := validateCommittedChangesJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode CommittedChanges JSON: %w", err)
+	}
+	var body *jsonCommittedChangesTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode CommittedChanges JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode CommittedChanges JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode CommittedChanges JSON after first value: %w", err)
+	}
+	if err := validatejsonCommittedChangesTransport(body); err != nil {
+		return out, fmt.Errorf("validate CommittedChanges JSON: %w", err)
+	}
+	{
+		out = &CommittedChanges{}
+		switch string(body.State.Kind()) {
+		case "compared":
+			actual, _ := body.State.AsCompared()
+			var obj *ComparedCommits
+			if actual != nil {
+				obj = decodeComparedCommitsTransportToComparedCommits(actual)
+			}
+			u := out.State
+			u.SetCompared((*ComparedCommits)(obj))
+			out.State = u
+		case "other_branch":
+			actual, _ := body.State.AsOtherBranch()
+			var obj *WorkingCopyBranch
+			if actual != nil {
+				obj = decodeWorkingCopyBranchTransportToWorkingCopyBranch(actual)
+			}
+			u := out.State
+			u.SetOtherBranch((*WorkingCopyBranch)(obj))
+			out.State = u
+		case "detached":
+			actual, _ := body.State.AsDetached()
+			var obj *DetachedWorkingCopy
+			if actual != nil {
+				obj = decodeDetachedWorkingCopyTransportToDetachedWorkingCopy(actual)
+			}
+			u := out.State
+			u.SetDetached((*DetachedWorkingCopy)(obj))
+			out.State = u
+		case "base_not_contained":
+			actual, _ := body.State.AsBaseNotContained()
+			var obj *BaseNotContained
+			if actual != nil {
+				obj = decodeBaseNotContainedTransportToBaseNotContained(actual)
+			}
+			u := out.State
+			u.SetBaseNotContained((*BaseNotContained)(obj))
+			out.State = u
+		case "base_missing":
+			actual, _ := body.State.AsBaseMissing()
+			var obj *MissingBaseCommit
+			if actual != nil {
+				obj = decodeMissingBaseCommitTransportToMissingBaseCommit(actual)
+			}
+			u := out.State
+			u.SetBaseMissing((*MissingBaseCommit)(obj))
+			out.State = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeCommittedFileChange turns a service value into JSON using the field names in the Goa design.
+func EncodeCommittedFileChange(in *CommittedFileChange) ([]byte, error) {
+	if err := checkCommittedFileChangeValue(in); err != nil {
+		return nil, fmt.Errorf("encode CommittedFileChange JSON: %w", err)
+	}
+	if err := validateCommittedFileChangeOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate CommittedFileChange value: %w", err)
+	}
+	var body *jsonCommittedFileChangeTransport
+	{
+		body = &jsonCommittedFileChangeTransport{}
+		var contentValue jsonCommittedFileChangeContentTransport
+		switch string(in.Content.Kind()) {
+		case "compared":
+			actual, _ := in.Content.AsCompared()
+			var obj *jsonFilePatchTransport
+			if actual != nil {
+				obj = encodeFilePatchToFilePatchTransport(actual)
+			}
+			u := contentValue
+			u.SetCompared((*jsonFilePatchTransport)(obj))
+			contentValue = u
+		case "not_compared":
+			actual, _ := in.Content.AsNotCompared()
+			var obj *jsonNotComparedCommitsTransport
+			if actual != nil {
+				obj = encodeNotComparedCommitsToNotComparedCommitsTransport(actual)
+			}
+			u := contentValue
+			u.SetNotCompared((*jsonNotComparedCommitsTransport)(obj))
+			contentValue = u
+		}
+		body.Content = &contentValue
+	}
+	if err := validatejsonCommittedFileChangeTransport(body); err != nil {
+		return nil, fmt.Errorf("validate CommittedFileChange JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode CommittedFileChange JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateCommittedFileChangeValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateCommittedFileChangeValue(in *CommittedFileChange) error {
+	if err := checkCommittedFileChangeValue(in); err != nil {
+		return fmt.Errorf("validate CommittedFileChange value: %w", err)
+	}
+	if err := validateCommittedFileChangeOriginal(in); err != nil {
+		return fmt.Errorf("validate CommittedFileChange value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "CommittedFileChange")
+	}
+
+	var body *jsonCommittedFileChangeTransport
+	{
+		body = &jsonCommittedFileChangeTransport{}
+		var contentValue jsonCommittedFileChangeContentTransport
+		switch string(in.Content.Kind()) {
+		case "compared":
+			actual, _ := in.Content.AsCompared()
+			var obj *jsonFilePatchTransport
+			if actual != nil {
+				obj = encodeFilePatchToFilePatchTransport(actual)
+			}
+			u := contentValue
+			u.SetCompared((*jsonFilePatchTransport)(obj))
+			contentValue = u
+		case "not_compared":
+			actual, _ := in.Content.AsNotCompared()
+			var obj *jsonNotComparedCommitsTransport
+			if actual != nil {
+				obj = encodeNotComparedCommitsToNotComparedCommitsTransport(actual)
+			}
+			u := contentValue
+			u.SetNotCompared((*jsonNotComparedCommitsTransport)(obj))
+			contentValue = u
+		}
+		body.Content = &contentValue
+	}
+	if err := validatejsonCommittedFileChangeTransport(body); err != nil {
+		return fmt.Errorf("validate CommittedFileChange value: %w", err)
+	}
+	return nil
+}
+
+// DecodeCommittedFileChange checks JSON field names from the Goa design and returns a service value.
+func DecodeCommittedFileChange(data []byte) (out *CommittedFileChange, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode CommittedFileChange JSON: %w", err)
+	}
+	if err := validateCommittedFileChangeJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode CommittedFileChange JSON: %w", err)
+	}
+	var body *jsonCommittedFileChangeTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode CommittedFileChange JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode CommittedFileChange JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode CommittedFileChange JSON after first value: %w", err)
+	}
+	if err := validatejsonCommittedFileChangeTransport(body); err != nil {
+		return out, fmt.Errorf("validate CommittedFileChange JSON: %w", err)
+	}
+	{
+		out = &CommittedFileChange{}
+		switch string(body.Content.Kind()) {
+		case "compared":
+			actual, _ := body.Content.AsCompared()
+			var obj *FilePatch
+			if actual != nil {
+				obj = decodeFilePatchTransportToFilePatch(actual)
+			}
+			u := out.Content
+			u.SetCompared((*FilePatch)(obj))
+			out.Content = u
+		case "not_compared":
+			actual, _ := body.Content.AsNotCompared()
+			var obj *NotComparedCommits
+			if actual != nil {
+				obj = decodeNotComparedCommitsTransportToNotComparedCommits(actual)
+			}
+			u := out.Content
+			u.SetNotCompared((*NotComparedCommits)(obj))
+			out.Content = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeComparedCommits turns a service value into JSON using the field names in the Goa design.
+func EncodeComparedCommits(in *ComparedCommits) ([]byte, error) {
+	if err := checkComparedCommitsValue(in); err != nil {
+		return nil, fmt.Errorf("encode ComparedCommits JSON: %w", err)
+	}
+	var body *jsonComparedCommitsTransport
+	{
+		body = &jsonComparedCommitsTransport{}
+	}
+	if err := validatejsonComparedCommitsTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ComparedCommits JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ComparedCommits JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateComparedCommitsValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateComparedCommitsValue(in *ComparedCommits) error {
+	if err := checkComparedCommitsValue(in); err != nil {
+		return fmt.Errorf("validate ComparedCommits value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ComparedCommits")
+	}
+
+	var body *jsonComparedCommitsTransport
+	{
+		body = &jsonComparedCommitsTransport{}
+	}
+	if err := validatejsonComparedCommitsTransport(body); err != nil {
+		return fmt.Errorf("validate ComparedCommits value: %w", err)
+	}
+	return nil
+}
+
+// DecodeComparedCommits checks JSON field names from the Goa design and returns a service value.
+func DecodeComparedCommits(data []byte) (out *ComparedCommits, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ComparedCommits JSON: %w", err)
+	}
+	if err := validateCommittedChangesJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ComparedCommits JSON: %w", err)
+	}
+	var body *jsonComparedCommitsTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ComparedCommits JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ComparedCommits JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ComparedCommits JSON after first value: %w", err)
+	}
+	if err := validatejsonComparedCommitsTransport(body); err != nil {
+		return out, fmt.Errorf("validate ComparedCommits JSON: %w", err)
+	}
+	{
+		out = &ComparedCommits{}
+	}
+	return out, nil
+}
+
 // EncodeConfigureModelPayload turns a service value into JSON using the field names in the Goa design.
 func EncodeConfigureModelPayload(in *ConfigureModelPayload) ([]byte, error) {
 	if err := checkConfigureModelPayloadValue(in); err != nil {
@@ -81475,7 +82953,7 @@ func EncodeFileChangeDetail(in *FileChangeDetail) ([]byte, error) {
 		body = &jsonFileChangeDetailTransport{}
 		body.Before = encodeFileTextToFileTextTransport2(in.Before)
 		body.After = encodeFileTextToFileTextTransport(in.After)
-		body.Patch = encodeFilePatchToFilePatchTransport(in.Patch)
+		body.Patch = encodeFilePatchToFilePatchTransport2(in.Patch)
 	}
 	if err := validatejsonFileChangeDetailTransport(body); err != nil {
 		return nil, fmt.Errorf("validate FileChangeDetail JSON: %w", err)
@@ -81507,7 +82985,7 @@ func ValidateFileChangeDetailValue(in *FileChangeDetail) error {
 		body = &jsonFileChangeDetailTransport{}
 		body.Before = encodeFileTextToFileTextTransport2(in.Before)
 		body.After = encodeFileTextToFileTextTransport(in.After)
-		body.Patch = encodeFilePatchToFilePatchTransport(in.Patch)
+		body.Patch = encodeFilePatchToFilePatchTransport2(in.Patch)
 	}
 	if err := validatejsonFileChangeDetailTransport(body); err != nil {
 		return fmt.Errorf("validate FileChangeDetail value: %w", err)
@@ -81595,7 +83073,7 @@ func DecodeFileMetadataChange(data []byte) (out *FileMetadataChange, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode FileMetadataChange JSON: %w", err)
 	}
-	if err := validateFileChangeDetailJSONValue7("", root, ""); err != nil {
+	if err := validateCommittedFileChangeJSONValue6("", root, ""); err != nil {
 		return out, fmt.Errorf("decode FileMetadataChange JSON: %w", err)
 	}
 	var body *jsonFileMetadataChangeTransport
@@ -81744,7 +83222,7 @@ func DecodeFilePatch(data []byte) (out *FilePatch, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode FilePatch JSON: %w", err)
 	}
-	if err := validateFileChangeDetailJSONValue4("", root, ""); err != nil {
+	if err := validateCommittedFileChangeJSONValue3("", root, ""); err != nil {
 		return out, fmt.Errorf("decode FilePatch JSON: %w", err)
 	}
 	var body *jsonFilePatchTransport
@@ -82353,6 +83831,79 @@ func DecodeGetVerificationPayload(data []byte) (out *GetVerificationPayload, err
 		out = &GetVerificationPayload{
 			RunID: *body.RunID,
 		}
+	}
+	return out, nil
+}
+
+// EncodeGitPathKey turns a service value into JSON using the field names in the Goa design.
+func EncodeGitPathKey(in GitPathKey) ([]byte, error) {
+	if err := checkGitPathKeyValue(in); err != nil {
+		return nil, fmt.Errorf("encode GitPathKey JSON: %w", err)
+	}
+	if err := validateGitPathKeyOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate GitPathKey value: %w", err)
+	}
+	var body jsonGitPathKeyTransport
+	{
+		body = jsonGitPathKeyTransport(in)
+	}
+	if err := validatejsonGitPathKeyTransport(body); err != nil {
+		return nil, fmt.Errorf("validate GitPathKey JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode GitPathKey JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateGitPathKeyValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateGitPathKeyValue(in GitPathKey) error {
+	if err := checkGitPathKeyValue(in); err != nil {
+		return fmt.Errorf("validate GitPathKey value: %w", err)
+	}
+	if err := validateGitPathKeyOriginal(in); err != nil {
+		return fmt.Errorf("validate GitPathKey value: %w", err)
+	}
+
+	var body jsonGitPathKeyTransport
+	{
+		body = jsonGitPathKeyTransport(in)
+	}
+	if err := validatejsonGitPathKeyTransport(body); err != nil {
+		return fmt.Errorf("validate GitPathKey value: %w", err)
+	}
+	return nil
+}
+
+// DecodeGitPathKey checks JSON field names from the Goa design and returns a service value.
+func DecodeGitPathKey(data []byte) (out GitPathKey, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode GitPathKey JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode GitPathKey JSON: %w", err)
+	}
+	var body jsonGitPathKeyTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode GitPathKey JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode GitPathKey JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode GitPathKey JSON after first value: %w", err)
+	}
+	if err := validatejsonGitPathKeyTransport(body); err != nil {
+		return out, fmt.Errorf("validate GitPathKey JSON: %w", err)
+	}
+	{
+		out = GitPathKey(body)
 	}
 	return out, nil
 }
@@ -86456,6 +88007,77 @@ func DecodeMigrationAvailable(data []byte) (out *MigrationAvailable, err error) 
 	return out, nil
 }
 
+// EncodeMissingBaseCommit turns a service value into JSON using the field names in the Goa design.
+func EncodeMissingBaseCommit(in *MissingBaseCommit) ([]byte, error) {
+	if err := checkMissingBaseCommitValue(in); err != nil {
+		return nil, fmt.Errorf("encode MissingBaseCommit JSON: %w", err)
+	}
+	var body *jsonMissingBaseCommitTransport
+	{
+		body = &jsonMissingBaseCommitTransport{}
+	}
+	if err := validatejsonMissingBaseCommitTransport(body); err != nil {
+		return nil, fmt.Errorf("validate MissingBaseCommit JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode MissingBaseCommit JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateMissingBaseCommitValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateMissingBaseCommitValue(in *MissingBaseCommit) error {
+	if err := checkMissingBaseCommitValue(in); err != nil {
+		return fmt.Errorf("validate MissingBaseCommit value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "MissingBaseCommit")
+	}
+
+	var body *jsonMissingBaseCommitTransport
+	{
+		body = &jsonMissingBaseCommitTransport{}
+	}
+	if err := validatejsonMissingBaseCommitTransport(body); err != nil {
+		return fmt.Errorf("validate MissingBaseCommit value: %w", err)
+	}
+	return nil
+}
+
+// DecodeMissingBaseCommit checks JSON field names from the Goa design and returns a service value.
+func DecodeMissingBaseCommit(data []byte) (out *MissingBaseCommit, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode MissingBaseCommit JSON: %w", err)
+	}
+	if err := validateCommittedChangesJSONValue4("", root, ""); err != nil {
+		return out, fmt.Errorf("decode MissingBaseCommit JSON: %w", err)
+	}
+	var body *jsonMissingBaseCommitTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode MissingBaseCommit JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode MissingBaseCommit JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode MissingBaseCommit JSON after first value: %w", err)
+	}
+	if err := validatejsonMissingBaseCommitTransport(body); err != nil {
+		return out, fmt.Errorf("validate MissingBaseCommit JSON: %w", err)
+	}
+	{
+		out = &MissingBaseCommit{}
+	}
+	return out, nil
+}
+
 // EncodeModelConfig turns a service value into JSON using the field names in the Goa design.
 func EncodeModelConfig(in *ModelConfig) ([]byte, error) {
 	if err := checkModelConfigValue(in); err != nil {
@@ -87535,6 +89157,77 @@ func DecodeNoSavedBrief(data []byte) (out *NoSavedBrief, err error) {
 		out = &NoSavedBrief{
 			ChangeID: *body.ChangeID,
 		}
+	}
+	return out, nil
+}
+
+// EncodeNotComparedCommits turns a service value into JSON using the field names in the Goa design.
+func EncodeNotComparedCommits(in *NotComparedCommits) ([]byte, error) {
+	if err := checkNotComparedCommitsValue(in); err != nil {
+		return nil, fmt.Errorf("encode NotComparedCommits JSON: %w", err)
+	}
+	var body *jsonNotComparedCommitsTransport
+	{
+		body = &jsonNotComparedCommitsTransport{}
+	}
+	if err := validatejsonNotComparedCommitsTransport(body); err != nil {
+		return nil, fmt.Errorf("validate NotComparedCommits JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode NotComparedCommits JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateNotComparedCommitsValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateNotComparedCommitsValue(in *NotComparedCommits) error {
+	if err := checkNotComparedCommitsValue(in); err != nil {
+		return fmt.Errorf("validate NotComparedCommits value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "NotComparedCommits")
+	}
+
+	var body *jsonNotComparedCommitsTransport
+	{
+		body = &jsonNotComparedCommitsTransport{}
+	}
+	if err := validatejsonNotComparedCommitsTransport(body); err != nil {
+		return fmt.Errorf("validate NotComparedCommits value: %w", err)
+	}
+	return nil
+}
+
+// DecodeNotComparedCommits checks JSON field names from the Goa design and returns a service value.
+func DecodeNotComparedCommits(data []byte) (out *NotComparedCommits, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode NotComparedCommits JSON: %w", err)
+	}
+	if err := validateCommittedFileChangeJSONValue7("", root, ""); err != nil {
+		return out, fmt.Errorf("decode NotComparedCommits JSON: %w", err)
+	}
+	var body *jsonNotComparedCommitsTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode NotComparedCommits JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode NotComparedCommits JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode NotComparedCommits JSON after first value: %w", err)
+	}
+	if err := validatejsonNotComparedCommitsTransport(body); err != nil {
+		return out, fmt.Errorf("validate NotComparedCommits JSON: %w", err)
+	}
+	{
+		out = &NotComparedCommits{}
 	}
 	return out, nil
 }
@@ -95304,8 +96997,8 @@ func EncodeResolvedWorkingCopyIndex(in *ResolvedWorkingCopyIndex) ([]byte, error
 	var body *jsonResolvedWorkingCopyIndexTransport
 	{
 		body = &jsonResolvedWorkingCopyIndexTransport{}
-		body.Staged = encodeFilePatchToFilePatchTransport2(in.Staged)
-		body.Unstaged = encodeFilePatchToFilePatchTransport3(in.Unstaged)
+		body.Staged = encodeFilePatchToFilePatchTransport3(in.Staged)
+		body.Unstaged = encodeFilePatchToFilePatchTransport4(in.Unstaged)
 	}
 	if err := validatejsonResolvedWorkingCopyIndexTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ResolvedWorkingCopyIndex JSON: %w", err)
@@ -95335,8 +97028,8 @@ func ValidateResolvedWorkingCopyIndexValue(in *ResolvedWorkingCopyIndex) error {
 	var body *jsonResolvedWorkingCopyIndexTransport
 	{
 		body = &jsonResolvedWorkingCopyIndexTransport{}
-		body.Staged = encodeFilePatchToFilePatchTransport2(in.Staged)
-		body.Unstaged = encodeFilePatchToFilePatchTransport3(in.Unstaged)
+		body.Staged = encodeFilePatchToFilePatchTransport3(in.Staged)
+		body.Unstaged = encodeFilePatchToFilePatchTransport4(in.Unstaged)
 	}
 	if err := validatejsonResolvedWorkingCopyIndexTransport(body); err != nil {
 		return fmt.Errorf("validate ResolvedWorkingCopyIndex value: %w", err)
@@ -97760,6 +99453,219 @@ func DecodeSendTeamMessagePayload(data []byte) (out *SendTeamMessagePayload, err
 				u.SetVerificationFailure((*VerificationFailureReply)(obj))
 				out.Context = u
 			}
+		}
+	}
+	return out, nil
+}
+
+// EncodeServiceCommitFile turns a service value into JSON using the field names in the Goa design.
+func EncodeServiceCommitFile(in *ServiceCommitFile) ([]byte, error) {
+	if err := checkServiceCommitFileValue(in); err != nil {
+		return nil, fmt.Errorf("encode ServiceCommitFile JSON: %w", err)
+	}
+	if err := validateServiceCommitFileOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ServiceCommitFile value: %w", err)
+	}
+	var body *jsonServiceCommitFileTransport
+	{
+		body = &jsonServiceCommitFileTransport{
+			Name:   &in.Name,
+			Status: &in.Status,
+		}
+		key := jsonGitPathKeyTransport(in.Key)
+		body.Key = &key
+	}
+	if err := validatejsonServiceCommitFileTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ServiceCommitFile JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ServiceCommitFile JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateServiceCommitFileValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateServiceCommitFileValue(in *ServiceCommitFile) error {
+	if err := checkServiceCommitFileValue(in); err != nil {
+		return fmt.Errorf("validate ServiceCommitFile value: %w", err)
+	}
+	if err := validateServiceCommitFileOriginal(in); err != nil {
+		return fmt.Errorf("validate ServiceCommitFile value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ServiceCommitFile")
+	}
+
+	var body *jsonServiceCommitFileTransport
+	{
+		body = &jsonServiceCommitFileTransport{
+			Name:   &in.Name,
+			Status: &in.Status,
+		}
+		key := jsonGitPathKeyTransport(in.Key)
+		body.Key = &key
+	}
+	if err := validatejsonServiceCommitFileTransport(body); err != nil {
+		return fmt.Errorf("validate ServiceCommitFile value: %w", err)
+	}
+	return nil
+}
+
+// DecodeServiceCommitFile checks JSON field names from the Goa design and returns a service value.
+func DecodeServiceCommitFile(data []byte) (out *ServiceCommitFile, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ServiceCommitFile JSON: %w", err)
+	}
+	if err := validateServiceCommitFileJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ServiceCommitFile JSON: %w", err)
+	}
+	var body *jsonServiceCommitFileTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ServiceCommitFile JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ServiceCommitFile JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ServiceCommitFile JSON after first value: %w", err)
+	}
+	if err := validatejsonServiceCommitFileTransport(body); err != nil {
+		return out, fmt.Errorf("validate ServiceCommitFile JSON: %w", err)
+	}
+	{
+		out = &ServiceCommitFile{
+			Key:    GitPathKey(*body.Key),
+			Name:   *body.Name,
+			Status: *body.Status,
+		}
+	}
+	return out, nil
+}
+
+// EncodeServiceCommitFiles turns a service value into JSON using the field names in the Goa design.
+func EncodeServiceCommitFiles(in *ServiceCommitFiles) ([]byte, error) {
+	if err := checkServiceCommitFilesValue(in); err != nil {
+		return nil, fmt.Errorf("encode ServiceCommitFiles JSON: %w", err)
+	}
+	if err := validateServiceCommitFilesOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ServiceCommitFiles value: %w", err)
+	}
+	var body *jsonServiceCommitFilesTransport
+	{
+		body = &jsonServiceCommitFilesTransport{
+			NextCursor: in.NextCursor,
+		}
+		base := jsonRepositoryCommitTransport(in.Base)
+		body.Base = &base
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		total := serviceCommitFilesIntTransport(in.Total)
+		body.Total = &total
+		body.Files = make([]*jsonServiceCommitFileTransport, len(in.Files))
+		for i, val := range in.Files {
+			if val == nil {
+				body.Files[i] = nil
+				continue
+			}
+			body.Files[i] = encodeServiceCommitFileToServiceCommitFileTransport(val)
+		}
+	}
+	if err := validatejsonServiceCommitFilesTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ServiceCommitFiles JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ServiceCommitFiles JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateServiceCommitFilesValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateServiceCommitFilesValue(in *ServiceCommitFiles) error {
+	if err := checkServiceCommitFilesValue(in); err != nil {
+		return fmt.Errorf("validate ServiceCommitFiles value: %w", err)
+	}
+	if err := validateServiceCommitFilesOriginal(in); err != nil {
+		return fmt.Errorf("validate ServiceCommitFiles value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ServiceCommitFiles")
+	}
+
+	var body *jsonServiceCommitFilesTransport
+	{
+		body = &jsonServiceCommitFilesTransport{
+			NextCursor: in.NextCursor,
+		}
+		base := jsonRepositoryCommitTransport(in.Base)
+		body.Base = &base
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		total := serviceCommitFilesIntTransport(in.Total)
+		body.Total = &total
+		body.Files = make([]*jsonServiceCommitFileTransport, len(in.Files))
+		for i, val := range in.Files {
+			if val == nil {
+				body.Files[i] = nil
+				continue
+			}
+			body.Files[i] = encodeServiceCommitFileToServiceCommitFileTransport(val)
+		}
+	}
+	if err := validatejsonServiceCommitFilesTransport(body); err != nil {
+		return fmt.Errorf("validate ServiceCommitFiles value: %w", err)
+	}
+	return nil
+}
+
+// DecodeServiceCommitFiles checks JSON field names from the Goa design and returns a service value.
+func DecodeServiceCommitFiles(data []byte) (out *ServiceCommitFiles, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ServiceCommitFiles JSON: %w", err)
+	}
+	if err := validateServiceCommitFilesJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ServiceCommitFiles JSON: %w", err)
+	}
+	var body *jsonServiceCommitFilesTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ServiceCommitFiles JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ServiceCommitFiles JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ServiceCommitFiles JSON after first value: %w", err)
+	}
+	if err := validatejsonServiceCommitFilesTransport(body); err != nil {
+		return out, fmt.Errorf("validate ServiceCommitFiles JSON: %w", err)
+	}
+	{
+		out = &ServiceCommitFiles{
+			Base:       RepositoryCommit(*body.Base),
+			Commit:     RepositoryCommit(*body.Commit),
+			Total:      int(*body.Total),
+			NextCursor: body.NextCursor,
+		}
+		out.Files = make([]*ServiceCommitFile, len(body.Files))
+		for i, val := range body.Files {
+			if val == nil {
+				out.Files[i] = nil
+				continue
+			}
+			out.Files[i] = decodeServiceCommitFileTransportToServiceCommitFile(val)
 		}
 	}
 	return out, nil
@@ -116476,7 +118382,7 @@ func DecodeUnchangedFile(data []byte) (out *UnchangedFile, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode UnchangedFile JSON: %w", err)
 	}
-	if err := validateFileChangeDetailJSONValue6("", root, ""); err != nil {
+	if err := validateCommittedFileChangeJSONValue5("", root, ""); err != nil {
 		return out, fmt.Errorf("decode UnchangedFile JSON: %w", err)
 	}
 	var body *jsonUnchangedFileTransport
@@ -120533,11 +122439,12 @@ func EncodeWorkingCopyFile(in *WorkingCopyFile) ([]byte, error) {
 	var body *jsonWorkingCopyFileTransport
 	{
 		body = &jsonWorkingCopyFileTransport{
-			Name:           &in.Name,
-			IndexStatus:    &in.IndexStatus,
-			WorktreeStatus: &in.WorktreeStatus,
+			Name:            &in.Name,
+			CommittedStatus: &in.CommittedStatus,
+			IndexStatus:     &in.IndexStatus,
+			WorktreeStatus:  &in.WorktreeStatus,
 		}
-		key := jsonWorkingCopyFileKeyTransport(in.Key)
+		key := jsonGitPathKeyTransport(in.Key)
 		body.Key = &key
 	}
 	if err := validatejsonWorkingCopyFileTransport(body); err != nil {
@@ -120568,11 +122475,12 @@ func ValidateWorkingCopyFileValue(in *WorkingCopyFile) error {
 	var body *jsonWorkingCopyFileTransport
 	{
 		body = &jsonWorkingCopyFileTransport{
-			Name:           &in.Name,
-			IndexStatus:    &in.IndexStatus,
-			WorktreeStatus: &in.WorktreeStatus,
+			Name:            &in.Name,
+			CommittedStatus: &in.CommittedStatus,
+			IndexStatus:     &in.IndexStatus,
+			WorktreeStatus:  &in.WorktreeStatus,
 		}
-		key := jsonWorkingCopyFileKeyTransport(in.Key)
+		key := jsonGitPathKeyTransport(in.Key)
 		body.Key = &key
 	}
 	if err := validatejsonWorkingCopyFileTransport(body); err != nil {
@@ -120607,10 +122515,11 @@ func DecodeWorkingCopyFile(data []byte) (out *WorkingCopyFile, err error) {
 	}
 	{
 		out = &WorkingCopyFile{
-			Key:            WorkingCopyFileKey(*body.Key),
-			Name:           *body.Name,
-			IndexStatus:    *body.IndexStatus,
-			WorktreeStatus: *body.WorktreeStatus,
+			Key:             GitPathKey(*body.Key),
+			Name:            *body.Name,
+			CommittedStatus: *body.CommittedStatus,
+			IndexStatus:     *body.IndexStatus,
+			WorktreeStatus:  *body.WorktreeStatus,
 		}
 	}
 	return out, nil
@@ -120631,6 +122540,7 @@ func EncodeWorkingCopyFileDetail(in *WorkingCopyFileDetail) ([]byte, error) {
 		body.Head = &head
 		body.File = encodeWorkingCopyFileToWorkingCopyFileTransport(in.File)
 		body.Current = encodeFileTextToFileTextTransport3(in.Current)
+		body.Committed = encodeCommittedFileChangeToCommittedFileChangeTransport(in.Committed)
 		var indexValue jsonWorkingCopyIndexTransport
 		switch string(in.Index.Kind()) {
 		case "resolved":
@@ -120686,6 +122596,7 @@ func ValidateWorkingCopyFileDetailValue(in *WorkingCopyFileDetail) error {
 		body.Head = &head
 		body.File = encodeWorkingCopyFileToWorkingCopyFileTransport(in.File)
 		body.Current = encodeFileTextToFileTextTransport3(in.Current)
+		body.Committed = encodeCommittedFileChangeToCommittedFileChangeTransport(in.Committed)
 		var indexValue jsonWorkingCopyIndexTransport
 		switch string(in.Index.Kind()) {
 		case "resolved":
@@ -120745,6 +122656,7 @@ func DecodeWorkingCopyFileDetail(data []byte) (out *WorkingCopyFileDetail, err e
 		}
 		out.File = decodeWorkingCopyFileTransportToWorkingCopyFile(body.File)
 		out.Current = decodeFileTextTransportToFileText(body.Current)
+		out.Committed = decodeCommittedFileChangeTransportToCommittedFileChange(body.Committed)
 		switch string(body.Index.Kind()) {
 		case "resolved":
 			actual, _ := body.Index.AsResolved()
@@ -120769,79 +122681,6 @@ func DecodeWorkingCopyFileDetail(data []byte) (out *WorkingCopyFileDetail, err e
 	return out, nil
 }
 
-// EncodeWorkingCopyFileKey turns a service value into JSON using the field names in the Goa design.
-func EncodeWorkingCopyFileKey(in WorkingCopyFileKey) ([]byte, error) {
-	if err := checkWorkingCopyFileKeyValue(in); err != nil {
-		return nil, fmt.Errorf("encode WorkingCopyFileKey JSON: %w", err)
-	}
-	if err := validateWorkingCopyFileKeyOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate WorkingCopyFileKey value: %w", err)
-	}
-	var body jsonWorkingCopyFileKeyTransport
-	{
-		body = jsonWorkingCopyFileKeyTransport(in)
-	}
-	if err := validatejsonWorkingCopyFileKeyTransport(body); err != nil {
-		return nil, fmt.Errorf("validate WorkingCopyFileKey JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode WorkingCopyFileKey JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateWorkingCopyFileKeyValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateWorkingCopyFileKeyValue(in WorkingCopyFileKey) error {
-	if err := checkWorkingCopyFileKeyValue(in); err != nil {
-		return fmt.Errorf("validate WorkingCopyFileKey value: %w", err)
-	}
-	if err := validateWorkingCopyFileKeyOriginal(in); err != nil {
-		return fmt.Errorf("validate WorkingCopyFileKey value: %w", err)
-	}
-
-	var body jsonWorkingCopyFileKeyTransport
-	{
-		body = jsonWorkingCopyFileKeyTransport(in)
-	}
-	if err := validatejsonWorkingCopyFileKeyTransport(body); err != nil {
-		return fmt.Errorf("validate WorkingCopyFileKey value: %w", err)
-	}
-	return nil
-}
-
-// DecodeWorkingCopyFileKey checks JSON field names from the Goa design and returns a service value.
-func DecodeWorkingCopyFileKey(data []byte) (out WorkingCopyFileKey, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode WorkingCopyFileKey JSON: %w", err)
-	}
-	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
-		return out, fmt.Errorf("decode WorkingCopyFileKey JSON: %w", err)
-	}
-	var body jsonWorkingCopyFileKeyTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode WorkingCopyFileKey JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode WorkingCopyFileKey JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode WorkingCopyFileKey JSON after first value: %w", err)
-	}
-	if err := validatejsonWorkingCopyFileKeyTransport(body); err != nil {
-		return out, fmt.Errorf("validate WorkingCopyFileKey JSON: %w", err)
-	}
-	{
-		out = WorkingCopyFileKey(body)
-	}
-	return out, nil
-}
-
 // EncodeWorkingCopyFiles turns a service value into JSON using the field names in the Goa design.
 func EncodeWorkingCopyFiles(in *WorkingCopyFiles) ([]byte, error) {
 	if err := checkWorkingCopyFilesValue(in); err != nil {
@@ -120853,12 +122692,20 @@ func EncodeWorkingCopyFiles(in *WorkingCopyFiles) ([]byte, error) {
 	var body *jsonWorkingCopyFilesTransport
 	{
 		body = &jsonWorkingCopyFilesTransport{
+			Builder:    &in.Builder,
+			Branch:     &in.Branch,
+			ReadAt:     &in.ReadAt,
 			NextCursor: in.NextCursor,
 		}
 		revision := jsonWorkingCopyListingRevisionTransport(in.Revision)
 		body.Revision = &revision
+		base := jsonRepositoryCommitTransport(in.Base)
+		body.Base = &base
+		head := jsonRepositoryCommitTransport(in.Head)
+		body.Head = &head
 		total := workingCopyFilesIntTransport(in.Total)
 		body.Total = &total
+		body.Committed = encodeCommittedChangesToCommittedChangesTransport(in.Committed)
 		body.Files = make([]*jsonWorkingCopyFileTransport, len(in.Files))
 		for i, val := range in.Files {
 			if val == nil {
@@ -120904,12 +122751,20 @@ func ValidateWorkingCopyFilesValue(in *WorkingCopyFiles) error {
 	var body *jsonWorkingCopyFilesTransport
 	{
 		body = &jsonWorkingCopyFilesTransport{
+			Builder:    &in.Builder,
+			Branch:     &in.Branch,
+			ReadAt:     &in.ReadAt,
 			NextCursor: in.NextCursor,
 		}
 		revision := jsonWorkingCopyListingRevisionTransport(in.Revision)
 		body.Revision = &revision
+		base := jsonRepositoryCommitTransport(in.Base)
+		body.Base = &base
+		head := jsonRepositoryCommitTransport(in.Head)
+		body.Head = &head
 		total := workingCopyFilesIntTransport(in.Total)
 		body.Total = &total
+		body.Committed = encodeCommittedChangesToCommittedChangesTransport(in.Committed)
 		body.Files = make([]*jsonWorkingCopyFileTransport, len(in.Files))
 		for i, val := range in.Files {
 			if val == nil {
@@ -120960,9 +122815,15 @@ func DecodeWorkingCopyFiles(data []byte) (out *WorkingCopyFiles, err error) {
 	{
 		out = &WorkingCopyFiles{
 			Revision:   WorkingCopyListingRevision(*body.Revision),
+			Builder:    *body.Builder,
+			Branch:     *body.Branch,
+			Base:       RepositoryCommit(*body.Base),
+			Head:       RepositoryCommit(*body.Head),
+			ReadAt:     *body.ReadAt,
 			Total:      int(*body.Total),
 			NextCursor: body.NextCursor,
 		}
+		out.Committed = decodeCommittedChangesTransportToCommittedChanges(body.Committed)
 		out.Files = make([]*WorkingCopyFile, len(body.Files))
 		for i, val := range body.Files {
 			if val == nil {
@@ -121069,7 +122930,7 @@ func EncodeWorkingCopyPathMatch(in *WorkingCopyPathMatch) ([]byte, error) {
 		body = &jsonWorkingCopyPathMatchTransport{
 			Name: &in.Name,
 		}
-		key := jsonWorkingCopyFileKeyTransport(in.Key)
+		key := jsonGitPathKeyTransport(in.Key)
 		body.Key = &key
 	}
 	if err := validatejsonWorkingCopyPathMatchTransport(body); err != nil {
@@ -121102,7 +122963,7 @@ func ValidateWorkingCopyPathMatchValue(in *WorkingCopyPathMatch) error {
 		body = &jsonWorkingCopyPathMatchTransport{
 			Name: &in.Name,
 		}
-		key := jsonWorkingCopyFileKeyTransport(in.Key)
+		key := jsonGitPathKeyTransport(in.Key)
 		body.Key = &key
 	}
 	if err := validatejsonWorkingCopyPathMatchTransport(body); err != nil {
@@ -121138,7 +122999,7 @@ func DecodeWorkingCopyPathMatch(data []byte) (out *WorkingCopyPathMatch, err err
 	{
 		out = &WorkingCopyPathMatch{
 			Name: *body.Name,
-			Key:  WorkingCopyFileKey(*body.Key),
+			Key:  GitPathKey(*body.Key),
 		}
 	}
 	return out, nil
@@ -124205,6 +126066,12 @@ func decodeAutoVerifyFailureTransportToAutoVerifyFailure(v *jsonAutoVerifyFailur
 	return res
 }
 
+func decodeBaseNotContainedTransportToBaseNotContained(v *jsonBaseNotContainedTransport) *BaseNotContained {
+	res := &BaseNotContained{}
+
+	return res
+}
+
 func decodeBaselineCheckTransportToBaselineCheck(v *jsonBaselineCheckTransport) *BaselineCheck {
 	res := &BaselineCheck{
 		OpID:       *v.OpID,
@@ -125317,6 +127184,91 @@ func decodeClientPackageNamingTransportToClientPackageNaming(v *jsonClientPackag
 
 func decodeClosedBriefCorrectionTransportToClosedBriefCorrection(v *jsonClosedBriefCorrectionTransport) *ClosedBriefCorrection {
 	res := &ClosedBriefCorrection{}
+
+	return res
+}
+
+func decodeCommittedChangesTransportToCommittedChanges(v *jsonCommittedChangesTransport) *CommittedChanges {
+	res := &CommittedChanges{}
+	switch string(v.State.Kind()) {
+	case "compared":
+		actual, _ := v.State.AsCompared()
+		var obj *ComparedCommits
+		if actual != nil {
+			obj = decodeComparedCommitsTransportToComparedCommits(actual)
+		}
+		u := res.State
+		u.SetCompared((*ComparedCommits)(obj))
+		res.State = u
+	case "other_branch":
+		actual, _ := v.State.AsOtherBranch()
+		var obj *WorkingCopyBranch
+		if actual != nil {
+			obj = decodeWorkingCopyBranchTransportToWorkingCopyBranch(actual)
+		}
+		u := res.State
+		u.SetOtherBranch((*WorkingCopyBranch)(obj))
+		res.State = u
+	case "detached":
+		actual, _ := v.State.AsDetached()
+		var obj *DetachedWorkingCopy
+		if actual != nil {
+			obj = decodeDetachedWorkingCopyTransportToDetachedWorkingCopy(actual)
+		}
+		u := res.State
+		u.SetDetached((*DetachedWorkingCopy)(obj))
+		res.State = u
+	case "base_not_contained":
+		actual, _ := v.State.AsBaseNotContained()
+		var obj *BaseNotContained
+		if actual != nil {
+			obj = decodeBaseNotContainedTransportToBaseNotContained(actual)
+		}
+		u := res.State
+		u.SetBaseNotContained((*BaseNotContained)(obj))
+		res.State = u
+	case "base_missing":
+		actual, _ := v.State.AsBaseMissing()
+		var obj *MissingBaseCommit
+		if actual != nil {
+			obj = decodeMissingBaseCommitTransportToMissingBaseCommit(actual)
+		}
+		u := res.State
+		u.SetBaseMissing((*MissingBaseCommit)(obj))
+		res.State = u
+	}
+
+	return res
+}
+
+func decodeCommittedFileChangeTransportToCommittedFileChange(v *jsonCommittedFileChangeTransport) *CommittedFileChange {
+	res := &CommittedFileChange{}
+	switch string(v.Content.Kind()) {
+	case "compared":
+		actual, _ := v.Content.AsCompared()
+		var obj *FilePatch
+		if actual != nil {
+			obj = decodeFilePatchTransportToFilePatch(actual)
+		}
+		u := res.Content
+		u.SetCompared((*FilePatch)(obj))
+		res.Content = u
+	case "not_compared":
+		actual, _ := v.Content.AsNotCompared()
+		var obj *NotComparedCommits
+		if actual != nil {
+			obj = decodeNotComparedCommitsTransportToNotComparedCommits(actual)
+		}
+		u := res.Content
+		u.SetNotCompared((*NotComparedCommits)(obj))
+		res.Content = u
+	}
+
+	return res
+}
+
+func decodeComparedCommitsTransportToComparedCommits(v *jsonComparedCommitsTransport) *ComparedCommits {
+	res := &ComparedCommits{}
 
 	return res
 }
@@ -126834,6 +128786,12 @@ func decodeMigrationAvailableTransportToMigrationAvailable(v *jsonMigrationAvail
 	return res
 }
 
+func decodeMissingBaseCommitTransportToMissingBaseCommit(v *jsonMissingBaseCommitTransport) *MissingBaseCommit {
+	res := &MissingBaseCommit{}
+
+	return res
+}
+
 func decodeModelConnectionTransportToModelConnection(v *jsonModelConnectionTransport) *ModelConnection {
 	res := &ModelConnection{}
 	switch string(v.Connection.Kind()) {
@@ -126924,6 +128882,12 @@ func decodeNoSavedBriefTransportToNoSavedBrief(v *jsonNoSavedBriefTransport) *No
 	res := &NoSavedBrief{
 		ChangeID: *v.ChangeID,
 	}
+
+	return res
+}
+
+func decodeNotComparedCommitsTransportToNotComparedCommits(v *jsonNotComparedCommitsTransport) *NotComparedCommits {
+	res := &NotComparedCommits{}
 
 	return res
 }
@@ -128106,6 +130070,16 @@ func decodeSavedAgentChoiceTransportToSavedAgentChoice(v *jsonSavedAgentChoiceTr
 func decodeSavedBriefTransportToSavedBrief(v *jsonSavedBriefTransport) *SavedBrief {
 	res := &SavedBrief{
 		ChangeID: *v.ChangeID,
+	}
+
+	return res
+}
+
+func decodeServiceCommitFileTransportToServiceCommitFile(v *jsonServiceCommitFileTransport) *ServiceCommitFile {
+	res := &ServiceCommitFile{
+		Key:    GitPathKey(*v.Key),
+		Name:   *v.Name,
+		Status: *v.Status,
 	}
 
 	return res
@@ -130989,10 +132963,11 @@ func decodeWorkingCopyBranchTransportToWorkingCopyBranch(v *jsonWorkingCopyBranc
 
 func decodeWorkingCopyFileTransportToWorkingCopyFile(v *jsonWorkingCopyFileTransport) *WorkingCopyFile {
 	res := &WorkingCopyFile{
-		Key:            WorkingCopyFileKey(*v.Key),
-		Name:           *v.Name,
-		IndexStatus:    *v.IndexStatus,
-		WorktreeStatus: *v.WorktreeStatus,
+		Key:             GitPathKey(*v.Key),
+		Name:            *v.Name,
+		CommittedStatus: *v.CommittedStatus,
+		IndexStatus:     *v.IndexStatus,
+		WorktreeStatus:  *v.WorktreeStatus,
 	}
 
 	return res
@@ -131001,7 +132976,7 @@ func decodeWorkingCopyFileTransportToWorkingCopyFile(v *jsonWorkingCopyFileTrans
 func decodeWorkingCopyPathMatchTransportToWorkingCopyPathMatch(v *jsonWorkingCopyPathMatchTransport) *WorkingCopyPathMatch {
 	res := &WorkingCopyPathMatch{
 		Name: *v.Name,
-		Key:  WorkingCopyFileKey(*v.Key),
+		Key:  GitPathKey(*v.Key),
 	}
 
 	return res
@@ -131699,6 +133674,12 @@ func encodeAutoVerifyFailureToAutoVerifyFailureTransport(v *AutoVerifyFailure) *
 		Reason:   &v.Reason,
 		FailedAt: &v.FailedAt,
 	}
+
+	return res
+}
+
+func encodeBaseNotContainedToBaseNotContainedTransport(v *BaseNotContained) *jsonBaseNotContainedTransport {
+	res := &jsonBaseNotContainedTransport{}
 
 	return res
 }
@@ -133683,6 +135664,95 @@ func encodeClosedBriefCorrectionToClosedBriefCorrectionTransport(v *ClosedBriefC
 	return res
 }
 
+func encodeCommittedChangesToCommittedChangesTransport(v *CommittedChanges) *jsonCommittedChangesTransport {
+	res := &jsonCommittedChangesTransport{}
+	var stateValue jsonCommittedChangesStateTransport
+	switch string(v.State.Kind()) {
+	case "compared":
+		actual, _ := v.State.AsCompared()
+		var obj *jsonComparedCommitsTransport
+		if actual != nil {
+			obj = encodeComparedCommitsToComparedCommitsTransport(actual)
+		}
+		u := stateValue
+		u.SetCompared((*jsonComparedCommitsTransport)(obj))
+		stateValue = u
+	case "other_branch":
+		actual, _ := v.State.AsOtherBranch()
+		var obj *jsonWorkingCopyBranchTransport
+		if actual != nil {
+			obj = encodeWorkingCopyBranchToWorkingCopyBranchTransport2(actual)
+		}
+		u := stateValue
+		u.SetOtherBranch((*jsonWorkingCopyBranchTransport)(obj))
+		stateValue = u
+	case "detached":
+		actual, _ := v.State.AsDetached()
+		var obj *jsonDetachedWorkingCopyTransport
+		if actual != nil {
+			obj = encodeDetachedWorkingCopyToDetachedWorkingCopyTransport2(actual)
+		}
+		u := stateValue
+		u.SetDetached((*jsonDetachedWorkingCopyTransport)(obj))
+		stateValue = u
+	case "base_not_contained":
+		actual, _ := v.State.AsBaseNotContained()
+		var obj *jsonBaseNotContainedTransport
+		if actual != nil {
+			obj = encodeBaseNotContainedToBaseNotContainedTransport(actual)
+		}
+		u := stateValue
+		u.SetBaseNotContained((*jsonBaseNotContainedTransport)(obj))
+		stateValue = u
+	case "base_missing":
+		actual, _ := v.State.AsBaseMissing()
+		var obj *jsonMissingBaseCommitTransport
+		if actual != nil {
+			obj = encodeMissingBaseCommitToMissingBaseCommitTransport(actual)
+		}
+		u := stateValue
+		u.SetBaseMissing((*jsonMissingBaseCommitTransport)(obj))
+		stateValue = u
+	}
+	res.State = &stateValue
+
+	return res
+}
+
+func encodeCommittedFileChangeToCommittedFileChangeTransport(v *CommittedFileChange) *jsonCommittedFileChangeTransport {
+	res := &jsonCommittedFileChangeTransport{}
+	var contentValue jsonCommittedFileChangeContentTransport
+	switch string(v.Content.Kind()) {
+	case "compared":
+		actual, _ := v.Content.AsCompared()
+		var obj *jsonFilePatchTransport
+		if actual != nil {
+			obj = encodeFilePatchToFilePatchTransport(actual)
+		}
+		u := contentValue
+		u.SetCompared((*jsonFilePatchTransport)(obj))
+		contentValue = u
+	case "not_compared":
+		actual, _ := v.Content.AsNotCompared()
+		var obj *jsonNotComparedCommitsTransport
+		if actual != nil {
+			obj = encodeNotComparedCommitsToNotComparedCommitsTransport(actual)
+		}
+		u := contentValue
+		u.SetNotCompared((*jsonNotComparedCommitsTransport)(obj))
+		contentValue = u
+	}
+	res.Content = &contentValue
+
+	return res
+}
+
+func encodeComparedCommitsToComparedCommitsTransport(v *ComparedCommits) *jsonComparedCommitsTransport {
+	res := &jsonComparedCommitsTransport{}
+
+	return res
+}
+
 func encodeConfirmedAnswerToConfirmedAnswerTransport(v *ConfirmedAnswer) *jsonConfirmedAnswerTransport {
 	res := &jsonConfirmedAnswerTransport{
 		ID:       &v.ID,
@@ -134855,6 +136925,12 @@ func encodeDetachedWorkingCopyToDetachedWorkingCopyTransport(v *DetachedWorkingC
 	return res
 }
 
+func encodeDetachedWorkingCopyToDetachedWorkingCopyTransport2(v *DetachedWorkingCopy) *jsonDetachedWorkingCopyTransport {
+	res := &jsonDetachedWorkingCopyTransport{}
+
+	return res
+}
+
 func encodeDraftAmbiguityAnswersToDraftAmbiguityAnswersTransport(v *DraftAmbiguityAnswers) *jsonDraftAmbiguityAnswersTransport {
 	res := &jsonDraftAmbiguityAnswersTransport{
 		ChangeID:        &v.ChangeID,
@@ -135181,6 +137257,48 @@ func encodeFilePatchToFilePatchTransport2(v *FilePatch) *jsonFilePatchTransport 
 }
 
 func encodeFilePatchToFilePatchTransport3(v *FilePatch) *jsonFilePatchTransport {
+	res := &jsonFilePatchTransport{}
+	var contentValue jsonFilePatchContentTransport
+	switch string(v.Content.Kind()) {
+	case "patch":
+		actual, _ := v.Content.AsPatch()
+		obj := jsonFilePatchContentBranchPatchTransport(actual)
+
+		u := contentValue
+		u.SetPatch((jsonFilePatchContentBranchPatchTransport)(obj))
+		contentValue = u
+	case "unchanged":
+		actual, _ := v.Content.AsUnchanged()
+		var obj *jsonUnchangedFileTransport
+		if actual != nil {
+			obj = encodeUnchangedFileToUnchangedFileTransport(actual)
+		}
+		u := contentValue
+		u.SetUnchanged((*jsonUnchangedFileTransport)(obj))
+		contentValue = u
+	case "metadata_only":
+		actual, _ := v.Content.AsMetadataOnly()
+		var obj *jsonFileMetadataChangeTransport
+		if actual != nil {
+			obj = encodeFileMetadataChangeToFileMetadataChangeTransport(actual)
+		}
+		u := contentValue
+		u.SetMetadataOnly((*jsonFileMetadataChangeTransport)(obj))
+		contentValue = u
+	case "omitted":
+		actual, _ := v.Content.AsOmitted()
+		obj := jsonFileTextOmissionTransport(actual)
+
+		u := contentValue
+		u.SetOmitted((jsonFileTextOmissionTransport)(obj))
+		contentValue = u
+	}
+	res.Content = &contentValue
+
+	return res
+}
+
+func encodeFilePatchToFilePatchTransport4(v *FilePatch) *jsonFilePatchTransport {
 	res := &jsonFilePatchTransport{}
 	var contentValue jsonFilePatchContentTransport
 	switch string(v.Content.Kind()) {
@@ -135753,6 +137871,12 @@ func encodeMigrationAvailableToMigrationAvailableTransport(v *MigrationAvailable
 	return res
 }
 
+func encodeMissingBaseCommitToMissingBaseCommitTransport(v *MissingBaseCommit) *jsonMissingBaseCommitTransport {
+	res := &jsonMissingBaseCommitTransport{}
+
+	return res
+}
+
 func encodeModelConnectionToModelConnectionTransport(v *ModelConnection) *jsonModelConnectionTransport {
 	res := &jsonModelConnectionTransport{}
 	var connectionValue jsonModelEndpointTransport
@@ -135845,6 +137969,12 @@ func encodeNoSavedBriefToNoSavedBriefTransport(v *NoSavedBrief) *jsonNoSavedBrie
 	res := &jsonNoSavedBriefTransport{
 		ChangeID: &v.ChangeID,
 	}
+
+	return res
+}
+
+func encodeNotComparedCommitsToNotComparedCommitsTransport(v *NotComparedCommits) *jsonNotComparedCommitsTransport {
+	res := &jsonNotComparedCommitsTransport{}
 
 	return res
 }
@@ -137222,8 +139352,8 @@ func encodeRequiredTestToRequiredTestTransport(v *RequiredTest) *jsonRequiredTes
 
 func encodeResolvedWorkingCopyIndexToResolvedWorkingCopyIndexTransport(v *ResolvedWorkingCopyIndex) *jsonResolvedWorkingCopyIndexTransport {
 	res := &jsonResolvedWorkingCopyIndexTransport{}
-	res.Staged = encodeFilePatchToFilePatchTransport2(v.Staged)
-	res.Unstaged = encodeFilePatchToFilePatchTransport3(v.Unstaged)
+	res.Staged = encodeFilePatchToFilePatchTransport3(v.Staged)
+	res.Unstaged = encodeFilePatchToFilePatchTransport4(v.Unstaged)
 
 	return res
 }
@@ -137487,6 +139617,17 @@ func encodeSavedBriefToSavedBriefTransport(v *SavedBrief) *jsonSavedBriefTranspo
 	res := &jsonSavedBriefTransport{
 		ChangeID: &v.ChangeID,
 	}
+
+	return res
+}
+
+func encodeServiceCommitFileToServiceCommitFileTransport(v *ServiceCommitFile) *jsonServiceCommitFileTransport {
+	res := &jsonServiceCommitFileTransport{
+		Name:   &v.Name,
+		Status: &v.Status,
+	}
+	key := jsonGitPathKeyTransport(v.Key)
+	res.Key = &key
 
 	return res
 }
@@ -141806,13 +143947,22 @@ func encodeWorkingCopyBranchToWorkingCopyBranchTransport(v *WorkingCopyBranch) *
 	return res
 }
 
+func encodeWorkingCopyBranchToWorkingCopyBranchTransport2(v *WorkingCopyBranch) *jsonWorkingCopyBranchTransport {
+	res := &jsonWorkingCopyBranchTransport{
+		Name: &v.Name,
+	}
+
+	return res
+}
+
 func encodeWorkingCopyFileToWorkingCopyFileTransport(v *WorkingCopyFile) *jsonWorkingCopyFileTransport {
 	res := &jsonWorkingCopyFileTransport{
-		Name:           &v.Name,
-		IndexStatus:    &v.IndexStatus,
-		WorktreeStatus: &v.WorktreeStatus,
+		Name:            &v.Name,
+		CommittedStatus: &v.CommittedStatus,
+		IndexStatus:     &v.IndexStatus,
+		WorktreeStatus:  &v.WorktreeStatus,
 	}
-	key := jsonWorkingCopyFileKeyTransport(v.Key)
+	key := jsonGitPathKeyTransport(v.Key)
 	res.Key = &key
 
 	return res
@@ -141820,11 +143970,12 @@ func encodeWorkingCopyFileToWorkingCopyFileTransport(v *WorkingCopyFile) *jsonWo
 
 func encodeWorkingCopyFileToWorkingCopyFileTransport2(v *WorkingCopyFile) *jsonWorkingCopyFileTransport {
 	res := &jsonWorkingCopyFileTransport{
-		Name:           &v.Name,
-		IndexStatus:    &v.IndexStatus,
-		WorktreeStatus: &v.WorktreeStatus,
+		Name:            &v.Name,
+		CommittedStatus: &v.CommittedStatus,
+		IndexStatus:     &v.IndexStatus,
+		WorktreeStatus:  &v.WorktreeStatus,
 	}
-	key := jsonWorkingCopyFileKeyTransport(v.Key)
+	key := jsonGitPathKeyTransport(v.Key)
 	res.Key = &key
 
 	return res
@@ -141834,7 +143985,7 @@ func encodeWorkingCopyPathMatchToWorkingCopyPathMatchTransport(v *WorkingCopyPat
 	res := &jsonWorkingCopyPathMatchTransport{
 		Name: &v.Name,
 	}
-	key := jsonWorkingCopyFileKeyTransport(v.Key)
+	key := jsonGitPathKeyTransport(v.Key)
 	res.Key = &key
 
 	return res
@@ -147496,6 +149647,33 @@ func validateAutoVerifyFailureJSONValue(path string, value any, description stri
 				"failed_at",
 				"reason",
 			})
+		}
+	}
+	return nil
+}
+
+// validateBaseNotContainedJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBaseNotContainedJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
 		}
 	}
 	return nil
@@ -160769,6 +162947,367 @@ func validateClientPackageNamingJSONValue3(path string, value any, description s
 	return nil
 }
 
+// validateCommittedChangesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCommittedChangesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "state":
+			if err := validateCommittedChangesJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Compared, or the reason the commits are not compared.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"state",
+			})
+		}
+	}
+	return nil
+}
+
+// validateCommittedChangesJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCommittedChangesJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "compared":
+		return validateCommittedChangesJSONValue3(generatedJSONChildPath(path, "value", false), branch, "")
+	case "other_branch":
+		return validateBuildTargetProgressJSONValue53(generatedJSONChildPath(path, "value", false), branch, "The copy is checked out on a branch other than the assigned one.")
+	case "detached":
+		return validateBuildTargetProgressJSONValue54(generatedJSONChildPath(path, "value", false), branch, "The copy is checked out directly at HEAD, on no branch.")
+	case "base_not_contained":
+		return validateBaseNotContainedJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "base_missing":
+		return validateCommittedChangesJSONValue4(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateCommittedChangesJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCommittedChangesJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateCommittedChangesJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCommittedChangesJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateCommittedFileChangeJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCommittedFileChangeJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "content":
+			if err := validateCommittedFileChangeJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The comparison from the base to HEAD, or that the commits are not compared.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"content",
+			})
+		}
+	}
+	return nil
+}
+
+// validateCommittedFileChangeJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCommittedFileChangeJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "compared":
+		return validateCommittedFileChangeJSONValue3(generatedJSONChildPath(path, "value", false), branch, "Changes from the assignment's base to HEAD.")
+	case "not_compared":
+		return validateCommittedFileChangeJSONValue7(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateCommittedFileChangeJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCommittedFileChangeJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "content":
+			if err := validateCommittedFileChangeJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Text hunks, no changes, a metadata-only change, or the reason the comparison has no text.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"content",
+			})
+		}
+	}
+	return nil
+}
+
+// validateCommittedFileChangeJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCommittedFileChangeJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "patch":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "The complete unified diff hunks for this file only, with original diff signs and line endings.")
+	case "unchanged":
+		return validateCommittedFileChangeJSONValue5(generatedJSONChildPath(path, "value", false), branch, "")
+	case "metadata_only":
+		return validateCommittedFileChangeJSONValue6(generatedJSONChildPath(path, "value", false), branch, "")
+	case "omitted":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateCommittedFileChangeJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCommittedFileChangeJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateCommittedFileChangeJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCommittedFileChangeJSONValue6(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateCommittedFileChangeJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCommittedFileChangeJSONValue7(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
 // validateConfigureModelPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateConfigureModelPayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -164128,7 +166667,7 @@ func validateFileChangeDetailJSONValue(path string, value any, description strin
 				return err
 			}
 		case "patch":
-			if err := validateFileChangeDetailJSONValue4(
+			if err := validateCommittedFileChangeJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The changes from the earlier version to the later one.",
 			); err != nil {
@@ -164217,136 +166756,6 @@ func validateFileChangeDetailJSONValue3(path string, value any, description stri
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
-}
-
-// validateFileChangeDetailJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateFileChangeDetailJSONValue4(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "content":
-			if err := validateFileChangeDetailJSONValue5(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Text hunks, no changes, a metadata-only change, or the reason the comparison has no text.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"content",
-			})
-		}
-	}
-	return nil
-}
-
-// validateFileChangeDetailJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateFileChangeDetailJSONValue5(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	for key := range typed {
-		if key != "type" && key != "value" {
-			return unknownJSONFieldError(path, key, []string{"type", "value"})
-		}
-	}
-	discriminator, ok := typed["type"].(string)
-	if !ok {
-		return fmt.Errorf("%s: missing or invalid union discriminator", field)
-	}
-	branch, exists := typed["value"]
-	if !exists {
-		return fmt.Errorf("%s: missing union value", field)
-	}
-	switch discriminator {
-	case "patch":
-		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "The complete unified diff hunks for this file only, with original diff signs and line endings.")
-	case "unchanged":
-		return validateFileChangeDetailJSONValue6(generatedJSONChildPath(path, "value", false), branch, "")
-	case "metadata_only":
-		return validateFileChangeDetailJSONValue7(generatedJSONChildPath(path, "value", false), branch, "")
-	case "omitted":
-		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "")
-	default:
-		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
-	}
-}
-
-// validateFileChangeDetailJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateFileChangeDetailJSONValue6(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		default:
-			return unknownJSONFieldError(path, key, []string{})
-		}
-	}
-	return nil
-}
-
-// validateFileChangeDetailJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateFileChangeDetailJSONValue7(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		default:
-			return unknownJSONFieldError(path, key, []string{})
-		}
-	}
-	return nil
 }
 
 // validateGenerateCodePayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
@@ -169889,14 +172298,14 @@ func validateResolvedWorkingCopyIndexJSONValue(path string, value any, descripti
 	for _, key := range keys {
 		switch key {
 		case "staged":
-			if err := validateFileChangeDetailJSONValue4(
+			if err := validateCommittedFileChangeJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Changes from the current HEAD entry to the index entry.",
 			); err != nil {
 				return err
 			}
 		case "unstaged":
-			if err := validateFileChangeDetailJSONValue4(
+			if err := validateCommittedFileChangeJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Changes from the index entry to the working file.",
 			); err != nil {
@@ -171054,6 +173463,153 @@ func validateSendTeamMessagePayloadJSONValue7(path string, value any, descriptio
 				"check",
 				"run_id",
 			})
+		}
+	}
+	return nil
+}
+
+// validateServiceCommitFileJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateServiceCommitFileJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identity to send when the owner opens this file.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The path's label. Characters a reader can't tell apart are escaped one path part at a time, the same way the Builder's working-copy listing labels them.",
+			); err != nil {
+				return err
+			}
+		case "status":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How the commits change the path: added, modified, deleted, or changed in type.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"key",
+				"name",
+				"status",
+			})
+		}
+	}
+	return nil
+}
+
+// validateServiceCommitFilesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateServiceCommitFilesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "base":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The commit the service started from.",
+			); err != nil {
+				return err
+			}
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The service's checked commit. Opening a file sends it, so a later check never shows a different version silently.",
+			); err != nil {
+				return err
+			}
+		case "files":
+			if err := validateServiceCommitFilesJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The matching paths on this page, in byte order.",
+			); err != nil {
+				return err
+			}
+		case "next_cursor":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Continuation for the next page of the same listing and search.",
+			); err != nil {
+				return err
+			}
+		case "total":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How many changed paths match the search.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"base",
+				"commit",
+				"files",
+				"next_cursor",
+				"total",
+			})
+		}
+	}
+	return nil
+}
+
+// validateServiceCommitFilesJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateServiceCommitFilesJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateServiceCommitFileJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -181734,6 +184290,13 @@ func validateWorkingCopyFileJSONValue(path string, value any, description string
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "committed_status":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How the Builder's commits change the path from the assignment's base to HEAD: A added, M modified, D deleted or T type changed. A space when the commits leave it unchanged, and always a space when the listing does not compare the commits.",
+			); err != nil {
+				return err
+			}
 		case "index_status":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -181764,6 +184327,7 @@ func validateWorkingCopyFileJSONValue(path string, value any, description string
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"committed_status",
 				"index_status",
 				"key",
 				"name",
@@ -181794,6 +184358,13 @@ func validateWorkingCopyFileDetailJSONValue(path string, value any, description 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "committed":
+			if err := validateCommittedFileChangeJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Changes from the assignment's base to HEAD.",
+			); err != nil {
+				return err
+			}
 		case "current":
 			if err := validateFileChangeDetailJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -181804,14 +184375,14 @@ func validateWorkingCopyFileDetailJSONValue(path string, value any, description 
 		case "file":
 			if err := validateWorkingCopyFileJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The selected path and the current status used to read it.",
+				typed[key], "The selected path and the statuses used to read it.",
 			); err != nil {
 				return err
 			}
 		case "head":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The current checked-out commit used for the staged comparison.",
+				typed[key], "The checked-out commit used for the committed and staged comparisons.",
 			); err != nil {
 				return err
 			}
@@ -181824,6 +184395,7 @@ func validateWorkingCopyFileDetailJSONValue(path string, value any, description 
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"committed",
 				"current",
 				"file",
 				"head",
@@ -181890,6 +184462,34 @@ func validateWorkingCopyFilesJSONValue(path string, value any, description strin
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "base":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The commit on which Highbay based the assignment.",
+			); err != nil {
+				return err
+			}
+		case "branch":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The branch Highbay assigned to this service's Builder.",
+			); err != nil {
+				return err
+			}
+		case "builder":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Handle of the Builder whose copy Highbay read.",
+			); err != nil {
+				return err
+			}
+		case "committed":
+			if err := validateCommittedChangesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the files state the Builder's committed changes.",
+			); err != nil {
+				return err
+			}
 		case "files":
 			if err := validateWorkingCopyFilesJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -181897,10 +184497,17 @@ func validateWorkingCopyFilesJSONValue(path string, value any, description strin
 			); err != nil {
 				return err
 			}
+		case "head":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The commit checked out in the copy when Highbay read it.",
+			); err != nil {
+				return err
+			}
 		case "last_check_matches":
 			if err := validateWorkingCopyFilesJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact matches for paths named by the last check. This is an empty array on search results and continuation pages. Ambiguous display names have no match.",
+				typed[key], "Exact matches for paths named by the last check of an unresolved working-copy review. This is an empty array when the service has no unresolved review, and on search results and continuation pages. Ambiguous display names have no match.",
 			); err != nil {
 				return err
 			}
@@ -181908,6 +184515,13 @@ func validateWorkingCopyFilesJSONValue(path string, value any, description strin
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Continuation for the same listing and search when more paths match.",
+			); err != nil {
+				return err
+			}
+		case "read_at":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When Highbay read the copy. The listing does not change after this time.",
 			); err != nil {
 				return err
 			}
@@ -181927,9 +184541,15 @@ func validateWorkingCopyFilesJSONValue(path string, value any, description strin
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"base",
+				"branch",
+				"builder",
+				"committed",
 				"files",
+				"head",
 				"last_check_matches",
 				"next_cursor",
+				"read_at",
 				"revision",
 				"total",
 			})
@@ -186294,6 +188914,33 @@ func checkAutoVerifyFailureAutoVerifyFailureValue(in *AutoVerifyFailure, active 
 		if !utf8.ValidString(string(in.FailedAt)) {
 			return generatedJSONChildPath("", "failed_at", false), fmt.Errorf("invalid UTF-8")
 		}
+	}
+	return "", nil
+}
+
+// checkBaseNotContainedValue checks text and cycles before conversion.
+func checkBaseNotContainedValue(in *BaseNotContained) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkBaseNotContainedBaseNotContainedValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkBaseNotContainedBaseNotContainedValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBaseNotContainedBaseNotContainedValue(in *BaseNotContained, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
 	}
 	return "", nil
 }
@@ -192868,6 +195515,244 @@ func checkClosedBriefCorrectionValue(in *ClosedBriefCorrection) error {
 	return nil
 }
 
+// checkCommittedChangesValue checks text and cycles before conversion.
+func checkCommittedChangesValue(in *CommittedChanges) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkCommittedChangesCommittedChangesValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkCommittedChangesCommittedChangesValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkCommittedChangesCommittedChangesValue(in *CommittedChanges, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.State.AsCompared(); ok {
+			_ = branch1
+			if suffix, err := checkCommittedChangesComparedCommitsValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "state", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.State.AsOtherBranch(); ok {
+			_ = branch1
+			if suffix, err := checkBuildTargetProgressWorkingCopyBranchValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "state", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.State.AsDetached(); ok {
+			_ = branch1
+			if suffix, err := checkBuildTargetProgressDetachedWorkingCopyValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "state", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.State.AsBaseNotContained(); ok {
+			_ = branch1
+			if suffix, err := checkBaseNotContainedBaseNotContainedValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "state", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.State.AsBaseMissing(); ok {
+			_ = branch1
+			if suffix, err := checkCommittedChangesMissingBaseCommitValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "state", false), "value", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkCommittedChangesComparedCommitsValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkCommittedChangesComparedCommitsValue(in *ComparedCommits, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkCommittedChangesMissingBaseCommitValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkCommittedChangesMissingBaseCommitValue(in *MissingBaseCommit, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkCommittedFileChangeValue checks text and cycles before conversion.
+func checkCommittedFileChangeValue(in *CommittedFileChange) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkCommittedFileChangeCommittedFileChangeValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkCommittedFileChangeCommittedFileChangeValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkCommittedFileChangeCommittedFileChangeValue(in *CommittedFileChange, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.Content.AsCompared(); ok {
+			_ = branch1
+			if suffix, err := checkCommittedFileChangeFilePatchValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Content.AsNotCompared(); ok {
+			_ = branch1
+			if suffix, err := checkCommittedFileChangeNotComparedCommitsValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkCommittedFileChangeFilePatchValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkCommittedFileChangeFilePatchValue(in *FilePatch, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.Content.AsPatch(); ok {
+			_ = branch1
+			if suffix, err := checkCommittedFileChangeFilePatchContentPatchValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Content.AsUnchanged(); ok {
+			_ = branch1
+			if suffix, err := checkCommittedFileChangeUnchangedFileValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Content.AsMetadataOnly(); ok {
+			_ = branch1
+			if suffix, err := checkCommittedFileChangeFileMetadataChangeValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Content.AsOmitted(); ok {
+			_ = branch1
+			if suffix, err := checkCommittedFileChangeFileTextOmissionValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkCommittedFileChangeFilePatchContentPatchValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkCommittedFileChangeFilePatchContentPatchValue(in FilePatchContentBranchPatch, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkCommittedFileChangeUnchangedFileValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkCommittedFileChangeUnchangedFileValue(in *UnchangedFile, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkCommittedFileChangeFileMetadataChangeValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkCommittedFileChangeFileMetadataChangeValue(in *FileMetadataChange, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkCommittedFileChangeFileTextOmissionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkCommittedFileChangeFileTextOmissionValue(in FileTextOmission, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkCommittedFileChangeNotComparedCommitsValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkCommittedFileChangeNotComparedCommitsValue(in *NotComparedCommits, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkComparedCommitsValue checks text and cycles before conversion.
+func checkComparedCommitsValue(in *ComparedCommits) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkCommittedChangesComparedCommitsValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkConfigureModelPayloadValue checks text and cycles before conversion.
 func checkConfigureModelPayloadValue(in *ConfigureModelPayload) error {
 	if in == nil {
@@ -195249,7 +198134,7 @@ func checkFileChangeDetailFileChangeDetailValue(in *FileChangeDetail, active map
 		if suffix, err := checkFileChangeDetailFileTextValue(in.After, active); err != nil {
 			return generatedJSONChildPath("", "after", false) + suffix, err
 		}
-		if suffix, err := checkFileChangeDetailFilePatchValue(in.Patch, active); err != nil {
+		if suffix, err := checkCommittedFileChangeFilePatchValue(in.Patch, active); err != nil {
 			return generatedJSONChildPath("", "patch", false) + suffix, err
 		}
 	}
@@ -195281,7 +198166,7 @@ func checkFileChangeDetailFileTextValue(in *FileText, active map[any]bool) (stri
 		}
 		if branch1, ok := in.Content.AsOmitted(); ok {
 			_ = branch1
-			if suffix, err := checkFileChangeDetailFileTextOmissionValue(branch1, active); err != nil {
+			if suffix, err := checkCommittedFileChangeFileTextOmissionValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
 			}
 		}
@@ -195297,98 +198182,13 @@ func checkFileChangeDetailFileTextContentTextValue(in FileTextContentBranchText,
 	return "", nil
 }
 
-// checkFileChangeDetailFileTextOmissionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkFileChangeDetailFileTextOmissionValue(in FileTextOmission, active map[any]bool) (string, error) {
-	if !utf8.ValidString(string(in)) {
-		return "", fmt.Errorf("invalid UTF-8")
-	}
-	return "", nil
-}
-
-// checkFileChangeDetailFilePatchValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkFileChangeDetailFilePatchValue(in *FilePatch, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if branch1, ok := in.Content.AsPatch(); ok {
-			_ = branch1
-			if suffix, err := checkFileChangeDetailFilePatchContentPatchValue(branch1, active); err != nil {
-				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
-			}
-		}
-		if branch1, ok := in.Content.AsUnchanged(); ok {
-			_ = branch1
-			if suffix, err := checkFileChangeDetailUnchangedFileValue(branch1, active); err != nil {
-				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
-			}
-		}
-		if branch1, ok := in.Content.AsMetadataOnly(); ok {
-			_ = branch1
-			if suffix, err := checkFileChangeDetailFileMetadataChangeValue(branch1, active); err != nil {
-				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
-			}
-		}
-		if branch1, ok := in.Content.AsOmitted(); ok {
-			_ = branch1
-			if suffix, err := checkFileChangeDetailFileTextOmissionValue(branch1, active); err != nil {
-				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
-			}
-		}
-	}
-	return "", nil
-}
-
-// checkFileChangeDetailFilePatchContentPatchValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkFileChangeDetailFilePatchContentPatchValue(in FilePatchContentBranchPatch, active map[any]bool) (string, error) {
-	if !utf8.ValidString(string(in)) {
-		return "", fmt.Errorf("invalid UTF-8")
-	}
-	return "", nil
-}
-
-// checkFileChangeDetailUnchangedFileValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkFileChangeDetailUnchangedFileValue(in *UnchangedFile, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-	}
-	return "", nil
-}
-
-// checkFileChangeDetailFileMetadataChangeValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkFileChangeDetailFileMetadataChangeValue(in *FileMetadataChange, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-	}
-	return "", nil
-}
-
 // checkFileMetadataChangeValue checks text and cycles before conversion.
 func checkFileMetadataChangeValue(in *FileMetadataChange) error {
 	if in == nil {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if suffix, err := checkFileChangeDetailFileMetadataChangeValue(in, active); err != nil {
+	if suffix, err := checkCommittedFileChangeFileMetadataChangeValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -195400,7 +198200,7 @@ func checkFilePatchValue(in *FilePatch) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if suffix, err := checkFileChangeDetailFilePatchValue(in, active); err != nil {
+	if suffix, err := checkCommittedFileChangeFilePatchValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -195421,7 +198221,7 @@ func checkFileTextValue(in *FileText) error {
 // checkFileTextOmissionValue checks text and cycles before conversion.
 func checkFileTextOmissionValue(in FileTextOmission) error {
 	active := make(map[any]bool)
-	if suffix, err := checkFileChangeDetailFileTextOmissionValue(in, active); err != nil {
+	if suffix, err := checkCommittedFileChangeFileTextOmissionValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -195551,6 +198351,23 @@ func checkGetVerificationPayloadGetVerificationPayloadValue(in *GetVerificationP
 		if !utf8.ValidString(string(in.RunID)) {
 			return generatedJSONChildPath("", "run_id", false), fmt.Errorf("invalid UTF-8")
 		}
+	}
+	return "", nil
+}
+
+// checkGitPathKeyValue checks text and cycles before conversion.
+func checkGitPathKeyValue(in GitPathKey) error {
+	active := make(map[any]bool)
+	if suffix, err := checkGitPathKeyGitPathKeyValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkGitPathKeyGitPathKeyValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkGitPathKeyGitPathKeyValue(in GitPathKey, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
 	}
 	return "", nil
 }
@@ -197188,6 +200005,18 @@ func checkMigrationAvailableValue(in *MigrationAvailable) error {
 	return nil
 }
 
+// checkMissingBaseCommitValue checks text and cycles before conversion.
+func checkMissingBaseCommitValue(in *MissingBaseCommit) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkCommittedChangesMissingBaseCommitValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkModelConfigValue checks text and cycles before conversion.
 func checkModelConfigValue(in *ModelConfig) error {
 	if in == nil {
@@ -197433,6 +200262,18 @@ func checkNoSavedBriefNoSavedBriefValue(in *NoSavedBrief, active map[any]bool) (
 		}
 	}
 	return "", nil
+}
+
+// checkNotComparedCommitsValue checks text and cycles before conversion.
+func checkNotComparedCommitsValue(in *NotComparedCommits) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkCommittedFileChangeNotComparedCommitsValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
 }
 
 // checkOpenBuildRefusalValue checks text and cycles before conversion.
@@ -199357,10 +202198,10 @@ func checkResolvedWorkingCopyIndexResolvedWorkingCopyIndexValue(in *ResolvedWork
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
-		if suffix, err := checkFileChangeDetailFilePatchValue(in.Staged, active); err != nil {
+		if suffix, err := checkCommittedFileChangeFilePatchValue(in.Staged, active); err != nil {
 			return generatedJSONChildPath("", "staged", false) + suffix, err
 		}
-		if suffix, err := checkFileChangeDetailFilePatchValue(in.Unstaged, active); err != nil {
+		if suffix, err := checkCommittedFileChangeFilePatchValue(in.Unstaged, active); err != nil {
 			return generatedJSONChildPath("", "unstaged", false) + suffix, err
 		}
 	}
@@ -200167,6 +203008,87 @@ func checkSendTeamMessagePayloadVerificationFailureReplyValue(in *VerificationFa
 		}
 		if suffix, err := checkBuildTargetProgressVerificationRepairBuilderValue(in.Builder, active); err != nil {
 			return generatedJSONChildPath("", "builder", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkServiceCommitFileValue checks text and cycles before conversion.
+func checkServiceCommitFileValue(in *ServiceCommitFile) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkServiceCommitFileServiceCommitFileValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkServiceCommitFileServiceCommitFileValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkServiceCommitFileServiceCommitFileValue(in *ServiceCommitFile, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkGitPathKeyGitPathKeyValue(in.Key, active); err != nil {
+			return generatedJSONChildPath("", "key", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.Name)) {
+			return generatedJSONChildPath("", "name", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Status)) {
+			return generatedJSONChildPath("", "status", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkServiceCommitFilesValue checks text and cycles before conversion.
+func checkServiceCommitFilesValue(in *ServiceCommitFiles) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkServiceCommitFilesServiceCommitFilesValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkServiceCommitFilesServiceCommitFilesValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkServiceCommitFilesServiceCommitFilesValue(in *ServiceCommitFiles, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Base, active); err != nil {
+			return generatedJSONChildPath("", "base", false) + suffix, err
+		}
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
+			return generatedJSONChildPath("", "commit", false) + suffix, err
+		}
+		for index1, item1 := range in.Files {
+			_ = index1
+			_ = item1
+			if suffix, err := checkServiceCommitFileServiceCommitFileValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "files", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+		if in.NextCursor != nil {
+			if !utf8.ValidString(string(*in.NextCursor)) {
+				return generatedJSONChildPath("", "next_cursor", false), fmt.Errorf("invalid UTF-8")
+			}
 		}
 	}
 	return "", nil
@@ -205572,7 +208494,7 @@ func checkUnchangedFileValue(in *UnchangedFile) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if suffix, err := checkFileChangeDetailUnchangedFileValue(in, active); err != nil {
+	if suffix, err := checkCommittedFileChangeUnchangedFileValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -206390,11 +209312,14 @@ func checkWorkingCopyFileWorkingCopyFileValue(in *WorkingCopyFile, active map[an
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
-		if suffix, err := checkWorkingCopyFileWorkingCopyFileKeyValue(in.Key, active); err != nil {
+		if suffix, err := checkGitPathKeyGitPathKeyValue(in.Key, active); err != nil {
 			return generatedJSONChildPath("", "key", false) + suffix, err
 		}
 		if !utf8.ValidString(string(in.Name)) {
 			return generatedJSONChildPath("", "name", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.CommittedStatus)) {
+			return generatedJSONChildPath("", "committed_status", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.IndexStatus)) {
 			return generatedJSONChildPath("", "index_status", false), fmt.Errorf("invalid UTF-8")
@@ -206402,14 +209327,6 @@ func checkWorkingCopyFileWorkingCopyFileValue(in *WorkingCopyFile, active map[an
 		if !utf8.ValidString(string(in.WorktreeStatus)) {
 			return generatedJSONChildPath("", "worktree_status", false), fmt.Errorf("invalid UTF-8")
 		}
-	}
-	return "", nil
-}
-
-// checkWorkingCopyFileWorkingCopyFileKeyValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkWorkingCopyFileWorkingCopyFileKeyValue(in WorkingCopyFileKey, active map[any]bool) (string, error) {
-	if !utf8.ValidString(string(in)) {
-		return "", fmt.Errorf("invalid UTF-8")
 	}
 	return "", nil
 }
@@ -206446,6 +209363,9 @@ func checkWorkingCopyFileDetailWorkingCopyFileDetailValue(in *WorkingCopyFileDet
 		if suffix, err := checkFileChangeDetailFileTextValue(in.Current, active); err != nil {
 			return generatedJSONChildPath("", "current", false) + suffix, err
 		}
+		if suffix, err := checkCommittedFileChangeCommittedFileChangeValue(in.Committed, active); err != nil {
+			return generatedJSONChildPath("", "committed", false) + suffix, err
+		}
 		if branch1, ok := in.Index.AsResolved(); ok {
 			_ = branch1
 			if suffix, err := checkResolvedWorkingCopyIndexResolvedWorkingCopyIndexValue(branch1, active); err != nil {
@@ -206460,15 +209380,6 @@ func checkWorkingCopyFileDetailWorkingCopyFileDetailValue(in *WorkingCopyFileDet
 		}
 	}
 	return "", nil
-}
-
-// checkWorkingCopyFileKeyValue checks text and cycles before conversion.
-func checkWorkingCopyFileKeyValue(in WorkingCopyFileKey) error {
-	active := make(map[any]bool)
-	if suffix, err := checkWorkingCopyFileWorkingCopyFileKeyValue(in, active); err != nil {
-		return fmt.Errorf("%s%s: %w", "$", suffix, err)
-	}
-	return nil
 }
 
 // checkWorkingCopyFilesValue checks text and cycles before conversion.
@@ -206496,6 +209407,24 @@ func checkWorkingCopyFilesWorkingCopyFilesValue(in *WorkingCopyFiles, active map
 	if in != nil {
 		if suffix, err := checkWorkingCopyFilesWorkingCopyListingRevisionValue(in.Revision, active); err != nil {
 			return generatedJSONChildPath("", "revision", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.Builder)) {
+			return generatedJSONChildPath("", "builder", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Branch)) {
+			return generatedJSONChildPath("", "branch", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Base, active); err != nil {
+			return generatedJSONChildPath("", "base", false) + suffix, err
+		}
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Head, active); err != nil {
+			return generatedJSONChildPath("", "head", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.ReadAt)) {
+			return generatedJSONChildPath("", "read_at", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkCommittedChangesCommittedChangesValue(in.Committed, active); err != nil {
+			return generatedJSONChildPath("", "committed", false) + suffix, err
 		}
 		for index1, item1 := range in.Files {
 			_ = index1
@@ -206542,7 +209471,7 @@ func checkWorkingCopyFilesWorkingCopyPathMatchValue(in *WorkingCopyPathMatch, ac
 		if !utf8.ValidString(string(in.Name)) {
 			return generatedJSONChildPath("", "name", false), fmt.Errorf("invalid UTF-8")
 		}
-		if suffix, err := checkWorkingCopyFileWorkingCopyFileKeyValue(in.Key, active); err != nil {
+		if suffix, err := checkGitPathKeyGitPathKeyValue(in.Key, active); err != nil {
 			return generatedJSONChildPath("", "key", false) + suffix, err
 		}
 	}

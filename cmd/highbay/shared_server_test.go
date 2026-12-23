@@ -202,6 +202,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		"list_team_agent_options", "list_team_installed_agents", "dismiss_team_notice", "merge_change", "approve_and_merge",
 		"list_target_verifications", "verify_build_target", "check_build_working_copy", "approve_service_startup",
 		"list_build_working_copy_files", "get_build_working_copy_file",
+		"list_service_commit_files", "get_service_commit_file",
 		"add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "defer_proposal",
 		"set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "run_checks_again",
 		"get_team_conversation", "send_team_message", "dismiss_person_question", "restart_team_role",

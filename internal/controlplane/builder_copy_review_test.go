@@ -2,8 +2,10 @@
 package controlplane
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -108,11 +110,62 @@ func TestBuilderCopyReviewKeepsChangesAndRenewsNotice(t *testing.T) {
 	assert.Equal(t, dirty, productionBuildGit(t, dir, "status", "--porcelain=v1"))
 	assert.Equal(t, "keep-local-work", productionBuildGit(t, dir, "branch", "--show-current"))
 
+	// A completed observation refreshes the existing review when new work appears.
+	writeWorkspaceFiles(t, dir, map[string]string{"later.txt": "preserve this work too\n"})
+	updated, err := cp.CheckBuildWorkingCopy(user, recheck)
+	require.NoError(t, err)
+	require.Len(t, updated.WorkerBlockers, 1)
+	latest, ok := updated.WorkerBlockers[0].Blocker.AsWorkingCopyReview()
+	require.True(t, ok)
+	assert.Equal(t, block.ID, latest.ID)
+	assert.Equal(t, []string{"later.txt", "staged.txt", "untracked.txt"}, latest.Paths)
+	assert.Equal(t, 3, latest.PathCount)
+	beforeBusy := readBuildFile(t, cp, card.ChangeID)
+	beforeNotices, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+
 	// The person keeps their changes on the chosen branch. A recheck leaves
 	// that branch in place and the Builder later joins the assigned branch.
-	productionBuildGit(t, dir, "add", "staged.txt", "untracked.txt")
+	productionBuildGit(t, dir, "add", "staged.txt", "untracked.txt", "later.txt")
 	productionBuildGit(t, dir, "commit", "-m", "Preserve the person's changes")
 	preserved := productionBuildGit(t, dir, "rev-parse", "HEAD")
+	productionBuildGit(t, dir, "switch", branch)
+	base := productionBuildGit(t, dir, "rev-parse", "HEAD")
+	gitDir := productionBuildGit(t, dir, "rev-parse", "--path-format=absolute", "--git-dir")
+	lock := filepath.Join(gitDir, "index.lock")
+	require.NoError(t, os.WriteFile(lock, nil, 0o600))
+	t.Cleanup(func() {
+		if err := os.Remove(lock); err != nil && !os.IsNotExist(err) {
+			t.Error(err)
+		}
+	})
+	_, err = cp.CheckBuildWorkingCopy(user, &stale)
+	require.ErrorAs(t, err, &changed, "a stale target takes precedence over a busy copy")
+	_, err = cp.CheckBuildWorkingCopy(user, recheck)
+	assertRefused(t, err, "conflict")
+	assert.ErrorContains(t, err, "index lock")
+	assert.True(t, bytes.Equal(beforeBusy, readBuildFile(t, cp, card.ChangeID)), "a busy check preserves the saved record")
+	assert.Equal(t, base, productionBuildGit(t, dir, "rev-parse", "HEAD"))
+	_, err = os.Stat(lock)
+	require.NoError(t, err, "the recheck leaves the lock in place")
+	require.NoError(t, os.Remove(lock))
+
+	// A merge stopped before committing remains a Git operation even after
+	// its command exits. The owner can recover it and retry the same review.
+	productionBuildGit(t, dir, "merge", "--no-ff", "--no-commit", "keep-local-work")
+	_, err = cp.CheckBuildWorkingCopy(user, recheck)
+	assertRefused(t, err, "conflict")
+	assert.ErrorContains(t, err, "unfinished Git merge")
+	assert.True(t, bytes.Equal(beforeBusy, readBuildFile(t, cp, card.ChangeID)), "a busy check preserves the saved record")
+	assert.Equal(t, preserved, productionBuildGit(t, dir, "rev-parse", "MERGE_HEAD"))
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Equal(t, updated.WorkerBlockers, workspace.OpenBuild.TargetProgress.WorkerBlockers)
+	waiting, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, beforeNotices.Unread, waiting.Unread, "a busy recheck does not notify the Builder")
+	productionBuildGit(t, dir, "merge", "--abort")
+	productionBuildGit(t, dir, "switch", "keep-local-work")
 	progress, err := cp.CheckBuildWorkingCopy(user, recheck)
 	require.NoError(t, err)
 	assert.Empty(t, progress.WorkerBlockers)

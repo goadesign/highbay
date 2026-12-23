@@ -560,13 +560,23 @@ func CheckBuildWorkingCopyHighbayPath(targetID string, reviewID string) string {
 }
 
 // ListBuildWorkingCopyFilesHighbayPath returns the URL path to the highbay service list_build_working_copy_files HTTP endpoint.
-func ListBuildWorkingCopyFilesHighbayPath(targetID string, reviewID string) string {
-	return fmt.Sprintf("/build/target/%v/working-copy-reviews/%v/files", targetID, reviewID)
+func ListBuildWorkingCopyFilesHighbayPath(targetID string, serviceKey string) string {
+	return fmt.Sprintf("/build/target/%v/services/%v/working-copy/files", targetID, serviceKey)
 }
 
 // GetBuildWorkingCopyFileHighbayPath returns the URL path to the highbay service get_build_working_copy_file HTTP endpoint.
-func GetBuildWorkingCopyFileHighbayPath(targetID string, reviewID string) string {
-	return fmt.Sprintf("/build/target/%v/working-copy-reviews/%v/file", targetID, reviewID)
+func GetBuildWorkingCopyFileHighbayPath(targetID string, serviceKey string) string {
+	return fmt.Sprintf("/build/target/%v/services/%v/working-copy/file", targetID, serviceKey)
+}
+
+// ListServiceCommitFilesHighbayPath returns the URL path to the highbay service list_service_commit_files HTTP endpoint.
+func ListServiceCommitFilesHighbayPath(targetID string, serviceKey string) string {
+	return fmt.Sprintf("/build/target/%v/services/%v/commit/files", targetID, serviceKey)
+}
+
+// GetServiceCommitFileHighbayPath returns the URL path to the highbay service get_service_commit_file HTTP endpoint.
+func GetServiceCommitFileHighbayPath(targetID string, serviceKey string) string {
+	return fmt.Sprintf("/build/target/%v/services/%v/commit/file", targetID, serviceKey)
 }
 
 // SetAsideChangeHighbayPath returns the URL path to the highbay service set_aside_change HTTP endpoint.

@@ -6,6 +6,7 @@ import {
 import { appendCheckOutput } from "./domain/check-log";
 import type { CleanupStoryReportState } from "./domain/migration";
 import type { CheckedFileSourceRead, RepairDiffState, RepairFileState, ReviewedFile } from "./domain/test-repair";
+import type { ServiceFilesSource } from "./features/build/build-model";
 import type { Outcome } from "./transport";
 import type {
   BaselineTestFailure, CheckedFileSource, GetLegacyCleanupFileSourceRequest, GetRepositoryFindingFileRequest,
@@ -42,9 +43,9 @@ function actionState<Step>(): ActionState<Step> {
   return { pending: null, error: null };
 }
 
-// WorkingCopySelection identifies the review and target that own the open pane.
-export type WorkingCopySelection =
-  Pick<Operations["list_build_working_copy_files"]["request"], "target_id" | "review_id"> & { lastCheckPath?: string };
+// ServiceFilesSelection binds the open file pane to one service and source.
+export type ServiceFilesSelection =
+  Pick<Operations["list_build_working_copy_files"]["request"], "target_id" | "service_key"> & { source: ServiceFilesSource };
 
 // RepositoryFindingRead follows the selected path while the server checks
 // that the current finding still identifies that file and version.
@@ -62,7 +63,7 @@ export type Evidence =
   | { kind: "import_file"; opID: string; path: string }
   | { kind: "repair_file"; file: RepairFileState; source?: CheckedFileSourceRead }
   | { kind: "cleanup_source"; selected: GetLegacyCleanupFileSourceRequest; baseCommit: string; source: CheckedFileSourceRead }
-  | { kind: "working_copy"; review: WorkingCopySelection }
+  | { kind: "service_files"; selection: ServiceFilesSelection; opener?: HTMLElement }
   // check_guide is How to check for the unconfirmed check opID.
   | { kind: "check_guide"; opID: string };
 
@@ -401,9 +402,11 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     showEvidence({ kind: "import_file", opID, path });
   }
 
-  // openWorkingCopyFiles shows the current files for one unresolved review.
-  function openWorkingCopyFiles(review: WorkingCopySelection) {
-    if (host.canAct()) showEvidence({ kind: "working_copy", review });
+  // openServiceFiles reads the source the owner explicitly opened from Build.
+  function openServiceFiles(selection: ServiceFilesSelection, opener?: HTMLElement) {
+    if (!host.canAct()) return;
+    const active = document.activeElement;
+    showEvidence({ kind: "service_files", selection, opener: opener ?? (active instanceof HTMLElement ? active : undefined) });
   }
 
   // openRepositoryFindingFile shows the file only from the version the server
@@ -836,7 +839,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     reconcileWorkspace,
     recheckRepositoryFindings,
     openRepairFile,
-    openWorkingCopyFiles,
+    openServiceFiles,
     reopenCheckedReview,
     openRepairSource,
     showRepairComparison,

@@ -2072,30 +2072,34 @@ async function assertDesignNoticeInset(tab, selector) {
   await setViewport(tab, 1440, 900);
 }
 
-// runWorkingCopyReviewScenario opens the current list from an unresolved Build review.
+// runWorkingCopyReviewScenario opens a working service's files from an unresolved Build review.
 async function runWorkingCopyReviewScenario(dt, input) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
   await navigate(tab, input.origin + "/views?view=build#link=" + input.link);
-  const browse = `Array.from(document.querySelectorAll('[data-copy-review] button'))
-    .find(button => button.textContent.trim() === 'Review current files')`;
+  const browse = `Array.from(document.querySelectorAll('main button'))
+    .find(button => button.textContent.trim() === 'Review files')`;
   const wait = async (condition, message) => {
     if ((await until(tab, condition)).timed_out) throw new Error(message + ": " + await evaluate(tab, "document.body.innerText"));
   };
-  await wait(`(${browse})?.dataset.primaryAction === 'true' &&
-    !document.querySelector('[data-copy-review-check]')?.dataset.primaryAction`,
-    "Build did not make current file review the primary action");
+  await wait(`Boolean(${browse}) &&
+    document.querySelector('[data-copy-review-check]')?.dataset.primaryAction === 'true' &&
+    Array.from(document.querySelectorAll('main button')).filter(button => button.textContent.trim() === 'Review files').length === 1`,
+    "The warning duplicated the service’s file route or lost its recheck");
   await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
   const reviewLink = `Array.from(document.querySelectorAll('#highbay-needs-you-tray a'))
-    .find(link => link.textContent.includes('Unexpected changes'))`;
+    .find(link => link.textContent.includes('working copy'))`;
   await wait(`Boolean(${reviewLink})`, "Needs you did not offer the working copy review");
   await evaluate(tab, `(${reviewLink}).focus(), (${reviewLink}).click()`);
-  const focus = await until(tab, `document.activeElement === (${browse})`);
-  if (focus.timed_out) {
-    const actual = await evaluate(tab, "document.activeElement?.textContent.trim()");
-    throw new Error(`Needs you focused "${actual}" instead of Review current files`);
-  }
-  await captureBriefScreens(tab, input.capture_directory, "build-working-copy-review");
+  await wait(`document.activeElement === document.querySelector('[data-copy-review-heading]')`,
+    "Needs you did not focus the working-copy warning");
+  await captureBriefScreens(tab, input.capture_directory, "build-working-copy-review", async () => {
+    const fits = await evaluate(tab, `(() => {
+      const warning = document.querySelector('[data-copy-review]');
+      return warning.scrollWidth <= warning.clientWidth + 1;
+    })()`);
+    if (!fits) throw new Error("The saved checkout or working folder overflows the warning");
+  });
   await setViewport(tab, 1440, 900);
   await evaluate(tab, `(${browse}).focus(), (${browse}).click()`);
   const row = `Array.from(document.querySelectorAll('.dp li button')).find(button => button.textContent.trim() === 'rate.txt')`;
@@ -2114,14 +2118,32 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await evaluate(tab, `document.querySelector('.dp-head button[aria-label="Back to files"]').click()`);
   await wait(`document.activeElement === (${slashRow})`, "Back did not return to the typed backslash-t row");
   await evaluate(tab, `(${row}).focus(), (${row}).click()`);
-  await wait(`Array.from(document.querySelectorAll('.dp pre code')).map(code => code.textContent).join('|') ===
-    '7\\n|@@ -1 +1 @@\\n-7\\n+8\\n|@@ -1 +1 @@\\n-8\\n+7\\n'`, "The file pane did not preserve all three versions");
-  await captureBriefScreens(tab, input.capture_directory, "build-working-copy-file-comparison");
-  await setViewport(tab, 390, 844, true);
   const backToFiles = `document.querySelector('.dp-head button[aria-label="Back to files"]')`;
+  const tabs = `Array.from(document.querySelectorAll('.dp [role="tab"]'))`;
+  const currentText = `document.querySelector('.dp [role="tabpanel"]:not([hidden]) pre code')?.textContent`;
+  await wait(`${currentText} === '7\\n' && document.activeElement === (${backToFiles})`,
+    "Opening the file did not show Current and focus Back to files");
+  await wait(`${tabs}.map(tab => tab.textContent.trim()).join('|') === 'Current|Staged|Unstaged'`,
+    "A comparison with no changes offered an empty tab");
+  await captureBriefScreens(tab, input.capture_directory, "build-working-copy-current");
+  for (const [name, patch] of [
+    ["Staged", "@@ -1 +1 @@\n-7\n+8\n"],
+    ["Unstaged", "@@ -1 +1 @@\n-8\n+7\n"],
+  ]) {
+    await setViewport(tab, 1440, 900);
+    const version = `${tabs}.find(tab => tab.textContent.trim() === ${JSON.stringify(name)})`;
+    await evaluate(tab, `(${version}).focus(), (${version}).click()`);
+    await wait(`(${version})?.getAttribute("aria-selected") === "true" &&
+      ${currentText} === ${JSON.stringify(patch)} &&
+      document.querySelectorAll('.dp [role="tabpanel"]:not([hidden]) pre code').length === 1`,
+      "The file did not show only the " + name + " comparison");
+    await captureBriefScreens(tab, input.capture_directory, "build-working-copy-" + name.toLowerCase());
+  }
+  await evaluate(tab, `(${backToFiles}).focus()`);
+  await setViewport(tab, 390, 844, true);
   await wait(`document.activeElement === (${backToFiles}) &&
     Array.from(document.querySelectorAll('.dp-head button')).filter(button => button.offsetWidth > 0).length === 1`,
-    "The phone did not focus its single Back to files action");
+    "The phone did not preserve focus on its single Back to files action");
   await tab.dt.send("Input.dispatchKeyEvent", {
     type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r",
   }, tab.sessionId);
@@ -2140,11 +2162,19 @@ async function runWorkingCopyReviewScenario(dt, input) {
   const saved = lastCheck("rate.txt");
   const backToBuild = `document.querySelector('.dp-head button[aria-label="Back to Build"]')`;
   await evaluate(tab, `(${gone}).focus(), (${gone}).click()`);
+  const unrelated = `document.querySelector('.dp button[aria-label="Open other/notes.txt"]')`;
   await wait(`document.querySelector('.dp [role="status"]')?.textContent
-    .includes('No exact match for prior/notes.txt in the current changes.') &&
-    !document.querySelector('.build-copy-file-detail')`, "A last-check link opened an unrelated current file");
+    .includes('Highbay couldn’t match prior/notes.txt to a single current file.') &&
+    !document.querySelector('.build-copy-file-detail') && !(${unrelated})?.getClientRects().length`,
+    "A last-check link guessed an unrelated path or immediately showed the whole list");
   await captureBriefScreens(tab, input.capture_directory, "build-working-copy-missing-match");
   await setViewport(tab, 390, 844, true);
+  const browseCurrent = `Array.from(document.querySelectorAll('.dp button'))
+    .find(button => button.textContent.trim() === 'Browse current files')`;
+  await evaluate(tab, `(${browseCurrent}).focus(), (${browseCurrent}).click()`);
+  await wait(`(${unrelated}) && !(${unrelated}).closest('[hidden]') &&
+    document.activeElement === document.querySelector('.dp input[aria-label="Search files"]')`,
+    "Browsing did not reveal the full list and focus search");
   await evaluate(tab, `(${backToBuild}).click()`);
   await wait(`document.activeElement === (${gone})`, "Closing a missing match did not return to the last-check link");
   await evaluate(tab, `(${saved}).focus(), (${saved}).click()`);
@@ -2152,10 +2182,65 @@ async function runWorkingCopyReviewScenario(dt, input) {
     document.querySelector('.build-copy-file-detail pre code')?.textContent === '7\\n' &&
     document.activeElement === (${backToFiles})`, "The exact last-check link did not open the live version");
   await evaluate(tab, `(${backToFiles}).click()`);
-  await wait(`document.activeElement?.getAttribute('aria-label') === 'Search current files'`,
-    "Back to files did not focus the current list");
+  await wait(`document.activeElement?.getAttribute('aria-label') === 'Search files'`,
+    "Back to files did not focus the list");
   await evaluate(tab, `(${backToBuild}).click()`);
   await wait(`document.activeElement === (${saved})`, "Closing the pane did not return to the exact last-check link");
+
+  // The saved check replaces the service's live source while the file is open.
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, `(${browse}).focus(), (${browse}).click()`);
+  await wait(`Boolean(${row})`, "The service's review did not open its working files");
+  await evaluate(tab, `(${row}).click()`);
+  await wait(`${currentText} === '7\\n' && document.activeElement === (${backToFiles})`,
+    "The earlier working file was not open before the check finished");
+  const checkedReads = () => tab.requests.filter(({ url }) => new URL(url || input.origin).pathname.includes("/commit/"));
+  const beforeCheck = checkedReads().length;
+  const act = await fetch(input.origin + "/__test/act", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "finish-copy-check" }),
+  });
+  if (!act.ok) throw new Error("Could not complete the fixture's working-copy check");
+  const updated = await fetch(input.origin + "/__test/reply", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      key: "GET /change-updates", status: 200, body: { version: "copy-check-finished" },
+    }),
+  });
+  if (!updated.ok) throw new Error("Could not publish the fixture's checked observation");
+  const nextSource = `Array.from(document.querySelectorAll('.dp button')).find(button =>
+    button.textContent.trim() === 'Open checked files')`;
+  await wait(`Boolean(${nextSource}) && ${currentText} === '7\\n' &&
+    document.querySelector('.dp [role="tab"][aria-selected="true"]')?.textContent === 'Earlier working copy' &&
+    document.activeElement === (${backToFiles})`,
+    "Completing the check changed the working file or took its focus");
+  if (checkedReads().length !== beforeCheck) throw new Error("Finishing the service opened a checked file automatically");
+  await captureBriefScreens(tab, input.capture_directory, "build-earlier-working-file");
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, `(${nextSource}).focus(), (${nextSource}).click()`);
+  await wait(`Boolean(${row}) && document.querySelector(".dp-sub")?.textContent.includes('Checked files')`,
+    "Open checked files did not open the saved file listing");
+  await captureBriefScreens(tab, input.capture_directory, "build-checked-files");
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, `(${row}).click()`);
+  await wait(`${currentText} === '@@ -1 +1 @@\\n-7\\n+8\\n'`,
+    "The checked file did not show its saved comparison");
+  await captureBriefScreens(tab, input.capture_directory, "build-checked-file-diff");
+  for (const [name, text] of [["Before", "7\n"], ["After", "8\n"]]) {
+    await setViewport(tab, 1440, 900);
+    const version = `${tabs}.find(tab => tab.textContent.trim() === ${JSON.stringify(name)})`;
+    await evaluate(tab, `(${version}).focus()`);
+    await pressEnter(tab);
+    await wait(`(${version})?.getAttribute("aria-selected") === "true" &&
+      ${currentText} === ${JSON.stringify(text)}`, "The checked file did not show its saved " + name + " contents");
+    await captureBriefScreens(tab, input.capture_directory, "build-checked-file-" + name.toLowerCase());
+  }
+  const reads = checkedReads().slice(beforeCheck).map(request => new URL(request.url));
+  if (reads.length !== 2 || reads[1].searchParams.get("commit") !== input.checked_copy_commit) {
+    throw new Error("Build did not request the selected file from the exact checked commit");
+  }
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  await wait(`!document.querySelector('.dp') && document.activeElement === (${browse})`,
+    "Closing checked files did not restore the service's Review files focus");
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 

@@ -888,6 +888,9 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 			query.Set("offset", "1")
 		case "get_merge_review_file":
 			query.Set("file", "Z28ubW9k")
+		case "get_service_commit_file":
+			query.Set("commit", strings.Repeat("a", 40))
+			query.Set("file", "Z28ubW9k")
 		case "list_repository_finding_files":
 			query.Set("selection", strings.Repeat("a", 64))
 		case "get_repository_finding_file":

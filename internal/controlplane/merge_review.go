@@ -380,7 +380,7 @@ func mergeReviewFilePage(
 			label = workingCopyDisplayName(path.path)
 		}
 		result.Files = append(result.Files, &genhighbay.MergeReviewFile{
-			File: genhighbay.MergeReviewFileKey(workingCopyFileKey(path.path)),
+			File: genhighbay.MergeReviewFileKey(gitPathKey(path.path)),
 			Name: label, Change: mergeReviewFileChange(path.status),
 		})
 		return true

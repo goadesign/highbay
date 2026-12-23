@@ -9937,18 +9937,28 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .verification-reply p {
     margin: 0;
   }
+  .build-copy-review-title {
+    margin: 0;
+    font-size: 1rem;
+  }
   [data-copy-review] > .workspace-actions,
+  [data-copy-review] > .build-conflicts,
   .build-copy-evidence {
     margin-block-start: var(--s3);
   }
+  .build-copy-evidence {
+    overflow-wrap: anywhere;
+  }
   .build-conflicts {
-    margin: 0;
+    margin-block-end: 0;
+    margin-inline: 0;
     padding-inline-start: 18px;
     display: grid;
     gap: 4px;
     font-size: 13px;
+    overflow-wrap: anywhere;
   }
-  .build-copy-missing-match {
+  .build-copy-note {
     margin: 0 0 var(--s3);
     overflow-wrap: anywhere;
   }
@@ -9962,48 +9972,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .build-copy-search input {
     min-inline-size: 0;
   }
-  .build-copy-file-list {
-    list-style: none;
-    margin: 0 0 var(--s3);
-    padding: 0;
-  }
-  .build-copy-directory {
-    margin-block-start: var(--s3);
-    color: var(--muted);
-    overflow-wrap: anywhere;
-  }
-  .build-copy-file-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--s1) var(--s3);
-    padding-block: var(--s2);
-    border-block-end: 1px solid var(--border);
-  }
-  .build-copy-file-row button {
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    text-align: start;
-    overflow-wrap: anywhere;
-  }
-  .build-copy-file-row > span {
-    color: var(--muted);
-    font-size: 12px;
-  }
   .build-copy-file-detail {
     display: grid;
-    justify-items: start;
     gap: var(--s3);
   }
   .build-copy-file-detail > * {
     max-inline-size: 100%;
     overflow-wrap: anywhere;
-  }
-  .build-copy-file-detail > section {
-    inline-size: 100%;
-    display: grid;
-    gap: var(--s2);
   }
   .build-agreement-card {
     display: grid;
@@ -38317,11 +38292,14 @@ let title = serviceTitles?.get(serviceKey) ?? humanizeSlug(serviceKey);
 return "".concat(base, " \xB7 ").concat(title);
 }
 function copyReviewTitle(serviceKey, serviceTitles, singleServiceKey) {
-let name = serviceKey === void 0 || serviceKey === singleServiceKey ? "Builder" : "".concat(serviceTitles?.get(serviceKey) ?? humanizeSlug(serviceKey), " Builder");
-return "Unexpected changes in the ".concat(name, "\u2019s copy");
+let name = serviceKey === void 0 ? "Builder" : serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey);
+return "Review the ".concat(name, "\u2019s working copy");
 }
-function unexpectedCopyFiles(count3) {
-return "".concat(count3, " unexpected ").concat(count3 === 1 ? "file" : "files");
+function serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey) {
+return serviceKey === singleServiceKey ? "Builder" : "".concat(serviceTitles?.get(serviceKey) ?? humanizeSlug(serviceKey), " Builder");
+}
+function uncommittedCopyFiles(count3) {
+return "".concat(count3, " uncommitted ").concat(count3 === 1 ? "file" : "files");
 }
 function formatMessageSender(message) {
 return message.sender_role === "peer" ? "@".concat(message.sender) : SENDER_TITLES[message.sender_role];
@@ -38833,13 +38811,14 @@ if (target.setup.progress.state !== "ready" || current === null) return [];
 let attached = new Set(target.running_attached_workers.map((worker) => worker.service_key));
 return (current.slices ?? []).map((slice) => {
 let onPreviousTarget = slice.adopted_target_id !== void 0 && slice.adopted_target_id !== target.target.id, update = slice.update_state ?? (onPreviousTarget ? "waiting" : void 0), blocker = sliceBlocker(target, slice), detail = sliceStatus[slice.state];
-slice.conflict_paths.length > 0 ? detail = "Resolve conflicts" : blocker !== void 0 ? detail = workerBlockerSummary(blocker.blocker) : update !== void 0 ? detail = updateStatus[update] : (slice.state === "active" || slice.state === "needs_changes") && (target.paused ? detail = attached.has(slice.service_key) ? "Terminal open" : "Paused" : target.phase === "repairing" && (detail = "Repairing"));
-let checked = slice.state === "checked" && update === void 0 && slice.conflict_paths.length === 0 && blocker === void 0, attention = !checked && (slice.conflict_paths.length > 0 || blocker !== void 0 || slice.state === "needs_changes" && target.paused), active = !checked && !attention && !target.paused && (slice.state === "active" || slice.state === "needs_changes" || update === "updating" || update === "rechecking");
+slice.conflict_paths.length > 0 ? detail = "Resolve conflicts" : blocker !== void 0 ? detail = workerBlockerSummary(blocker.blocker) : update !== void 0 ? detail = updateStatus[update] : sliceIsWorking(slice.state) && (target.paused ? detail = attached.has(slice.service_key) ? "Terminal open" : "Paused" : target.phase === "repairing" && (detail = "Repairing"));
+let checked = slice.state === "checked" && update === void 0 && slice.conflict_paths.length === 0 && blocker === void 0, attention = !checked && (slice.conflict_paths.length > 0 || blocker !== void 0 || slice.state === "needs_changes" && target.paused), active = !checked && !attention && !target.paused && (sliceIsWorking(slice.state) || update === "updating" || update === "rechecking");
 return {
 id: slice.service_key,
 title: slice.service_key,
 detail,
 state: slice.state,
+sliceCommit: slice.state === "checked" ? slice.slice_commit : void 0,
 workerHandle: slice.worker_handle,
 conflicts: slice.conflict_paths,
 checked,
@@ -38849,6 +38828,14 @@ attention,
 blocker
 };
 });
+}
+function sliceIsWorking(state) {
+return state === "active" || state === "needs_changes";
+}
+function serviceFilesSource(service) {
+if (sliceIsWorking(service.state)) return { type: "working_copy" };
+if (service.state === "checked" && service.sliceCommit !== void 0)
+return { type: "checked", commit: service.sliceCommit };
 }
 function builderRoleForSlice(roles, slice, sliceCount) {
 let builders = roles.filter((role) => role.role === "builder");
@@ -47310,7 +47297,7 @@ return !0;
 return !1;
 }
 function MarkdownCodeBlock({ language, code }) {
-let [copyStatus2, setCopyStatus] = (0, import_react14.useState)(""), timerRef = (0, import_react14.useRef)(null);
+let [copyStatus, setCopyStatus] = (0, import_react14.useState)(""), timerRef = (0, import_react14.useRef)(null);
 (0, import_react14.useEffect)(() => () => {
 timerRef.current !== null && window.clearTimeout(timerRef.current);
 }, []);
@@ -47335,14 +47322,14 @@ return /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "messa
 {
 type: "button",
 className: "message-code-copy",
-"data-copied": copyStatus2 === "copied" ? "" : void 0,
-"data-failed": copyStatus2 === "failed" ? "" : void 0,
+"data-copied": copyStatus === "copied" ? "" : void 0,
+"data-failed": copyStatus === "failed" ? "" : void 0,
 "aria-label": language ? "Copy ".concat(language, " code") : "Copy code",
 onClick: () => void handleCopy(),
-children: copyStatus2 === "copied" ? "Copied" : copyStatus2 === "failed" ? "Failed" : "Copy"
+children: copyStatus === "copied" ? "Copied" : copyStatus === "failed" ? "Failed" : "Copy"
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: copyStatus2 === "copied" ? "Copied" : copyStatus2 === "failed" ? "Copy failed" : "" })
+/* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: copyStatus === "copied" ? "Copied" : copyStatus === "failed" ? "Copy failed" : "" })
 ] })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("pre", { tabIndex: 0, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("code", { children: code }) })
@@ -93332,13 +93319,13 @@ first === void 0 ? setAvailable(!1) : setReading({ options, key: first.value, wo
 }
 async function copyDraft() {
 if (reading === void 0 || reading.words === null) return;
-let copyStatus2 = "Draft copied.";
+let copyStatus = "Draft copied.";
 try {
 await navigator.clipboard.writeText(reading.words);
 } catch {
-copyStatus2 = "Clipboard unavailable. Select and copy the draft text.";
+copyStatus = "Clipboard unavailable. Select and copy the draft text.";
 }
-setReading((selected) => selected === reading ? { ...reading, copyStatus: copyStatus2 } : selected);
+setReading((selected) => selected === reading ? { ...reading, copyStatus } : selected);
 }
 return !available && reading === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(import_jsx_runtime40.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Button, { variant: "secondary", "aria-haspopup": "dialog", onClick: openDrafts, children: "Earlier correction drafts" }) }),
@@ -94457,16 +94444,17 @@ children: "Next files"
 ] })
 ] });
 }
-function FileReviewVersions({ detail, name }) {
-return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(dist_exports9.Root, { defaultValue: "diff", children: [
-/* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(dist_exports9.List, { "aria-label": "File versions", className: "file-review-version-tabs", children: [
-/* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.Trigger, { value: "diff", className: "ui-button", "data-variant": "secondary", children: "Diff" }),
-/* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.Trigger, { value: "before", className: "ui-button", "data-variant": "secondary", children: "Before" }),
-/* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.Trigger, { value: "after", className: "ui-button", "data-variant": "secondary", children: "After" })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.Content, { value: "diff", className: "file-review-version", children: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(FileComparison, { label: "Proposed change", patch: detail.patch }) }),
-/* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.Content, { value: "before", className: "file-review-version", children: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(FileVersion, { name: "Before: ".concat(name), version: detail.before, absent: "This file is added." }) }),
-/* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.Content, { value: "after", className: "file-review-version", children: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(FileVersion, { name: "After: ".concat(name), version: detail.after, absent: "This file is removed." }) })
+function FileReviewTabs({ tabs }) {
+return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(dist_exports9.Root, { defaultValue: tabs[0].id, children: [
+/* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.List, { "aria-label": "File versions", className: "file-review-version-tabs", children: tabs.map(({ id, label }) => /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.Trigger, { value: id, className: "ui-button", "data-variant": "secondary", children: label }, id)) }),
+tabs.map(({ id, content }) => /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.Content, { value: id, className: "file-review-version", children: content }, id))
+] });
+}
+function FileReviewVersions({ detail, name, diffLabel = "Proposed change" }) {
+return /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(FileReviewTabs, { tabs: [
+{ id: "diff", label: "Diff", content: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(FileComparison, { label: diffLabel, patch: detail.patch }) },
+{ id: "before", label: "Before", content: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(FileVersion, { name: "Before: ".concat(name), version: detail.before, absent: "This file is added." }) },
+{ id: "after", label: "After", content: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(FileVersion, { name: "After: ".concat(name), version: detail.after, absent: "This file is removed." }) }
 ] });
 }
 function parentPath(name = "") {
@@ -94685,7 +94673,7 @@ closeForAction(), onNavigate(next), item2 !== void 0 && onOpenWorkingCopyReview(
 /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(Badge, { variant: "warning", children: "Build" }),
 /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("strong", { children: copyReviewTitle(item2?.worker.service_key, serviceTitles, singleServiceKey) })
 ] }),
-count3 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("span", { children: unexpectedCopyFiles(count3) })
+count3 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("span", { children: uncommittedCopyFiles(count3) })
 ] }) }) }, itemKey);
 }
 if (request.type === "person_question") {
@@ -103457,13 +103445,25 @@ function encodeListBuildWorkingCopyFiles(request) {
 let query = new URLSearchParams();
 request.query !== void 0 && query.set("query", String(request.query)), request.cursor !== void 0 && query.set("cursor", String(request.cursor));
 let search = query.toString();
-return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/working-copy-reviews/" + encodeURIComponent(String(request.review_id)) + "/files" + (search === "" ? "" : "?" + search), body: void 0 };
+return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/services/" + encodeURIComponent(String(request.service_key)) + "/working-copy/files" + (search === "" ? "" : "?" + search), body: void 0 };
 }
 function encodeGetBuildWorkingCopyFile(request) {
 let query = new URLSearchParams();
 query.set("revision", String(request.revision)), query.set("file", String(request.file));
 let search = query.toString();
-return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/working-copy-reviews/" + encodeURIComponent(String(request.review_id)) + "/file" + (search === "" ? "" : "?" + search), body: void 0 };
+return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/services/" + encodeURIComponent(String(request.service_key)) + "/working-copy/file" + (search === "" ? "" : "?" + search), body: void 0 };
+}
+function encodeListServiceCommitFiles(request) {
+let query = new URLSearchParams();
+request.query !== void 0 && query.set("query", String(request.query)), request.cursor !== void 0 && query.set("cursor", String(request.cursor));
+let search = query.toString();
+return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/services/" + encodeURIComponent(String(request.service_key)) + "/commit/files" + (search === "" ? "" : "?" + search), body: void 0 };
+}
+function encodeGetServiceCommitFile(request) {
+let query = new URLSearchParams();
+query.set("commit", String(request.commit)), query.set("file", String(request.file));
+let search = query.toString();
+return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/services/" + encodeURIComponent(String(request.service_key)) + "/commit/file" + (search === "" ? "" : "?" + search), body: void 0 };
 }
 function encodeSetAsideChange(request) {
 return { path: "/build/set-aside", body: JSON.stringify(request) };
@@ -103817,6 +103817,12 @@ return isServerError(value) || status === 409 && matchesSchema(value, { $ref: "#
 function decodeGetBuildWorkingCopyFileFailure(status, value) {
 return isServerError(value) || status === 409 && matchesSchema(value, { $ref: "#/$defs/BuildTargetChanged" });
 }
+function decodeListServiceCommitFilesFailure(status, value) {
+return isServerError(value) || status === 409 && matchesSchema(value, { $ref: "#/$defs/BuildTargetChanged" });
+}
+function decodeGetServiceCommitFileFailure(status, value) {
+return isServerError(value) || status === 409 && matchesSchema(value, { $ref: "#/$defs/BuildTargetChanged" });
+}
 function decodeSetAsideChangeFailure(status, value) {
 return isServerError(value) || status === 409 && matchesSchema(value, { $ref: "#/$defs/BuildTargetChanged" });
 }
@@ -104024,6 +104030,8 @@ start_build_workers: { method: "POST", success: 200, encode: encodeStartBuildWor
 check_build_working_copy: { method: "POST", success: 200, encode: encodeCheckBuildWorkingCopy, decode: isBuildTargetProgress, decodeFailure: decodeCheckBuildWorkingCopyFailure },
 list_build_working_copy_files: { method: "GET", success: 200, encode: encodeListBuildWorkingCopyFiles, decode: isWorkingCopyFiles, decodeFailure: decodeListBuildWorkingCopyFilesFailure },
 get_build_working_copy_file: { method: "GET", success: 200, encode: encodeGetBuildWorkingCopyFile, decode: isWorkingCopyFileDetail, decodeFailure: decodeGetBuildWorkingCopyFileFailure },
+list_service_commit_files: { method: "GET", success: 200, encode: encodeListServiceCommitFiles, decode: isServiceCommitFiles, decodeFailure: decodeListServiceCommitFilesFailure },
+get_service_commit_file: { method: "GET", success: 200, encode: encodeGetServiceCommitFile, decode: isFileChangeDetail, decodeFailure: decodeGetServiceCommitFileFailure },
 set_aside_change: { method: "POST", success: 200, encode: encodeSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeSetAsideChangeFailure },
 restore_set_aside_change: { method: "POST", success: 200, encode: encodeRestoreSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeRestoreSetAsideChangeFailure },
 rebuild_from_scratch: { method: "POST", success: 200, encode: encodeRebuildFromScratch, decode: isBuildTargetProgress, decodeFailure: decodeRebuildFromScratchFailure },
@@ -104539,6 +104547,10 @@ reason: {
 type: "string"
 }
 },
+additionalProperties: !1
+},
+BaseNotContained: {
+type: "object",
 additionalProperties: !1
 },
 BaselineCheck: {
@@ -106510,6 +106522,171 @@ ClosedBriefCorrection: {
 type: "object",
 additionalProperties: !1
 },
+CommittedChanges: {
+type: "object",
+required: [
+"state"
+],
+properties: {
+state: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"compared"
+]
+},
+value: {
+$ref: "#/$defs/ComparedCommits"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"other_branch"
+]
+},
+value: {
+$ref: "#/$defs/WorkingCopyBranch"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"detached"
+]
+},
+value: {
+$ref: "#/$defs/DetachedWorkingCopy"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"base_not_contained"
+]
+},
+value: {
+$ref: "#/$defs/BaseNotContained"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"base_missing"
+]
+},
+value: {
+$ref: "#/$defs/MissingBaseCommit"
+}
+},
+additionalProperties: !1
+}
+]
+}
+},
+additionalProperties: !1
+},
+CommittedFileChange: {
+type: "object",
+required: [
+"content"
+],
+properties: {
+content: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"compared"
+]
+},
+value: {
+$ref: "#/$defs/FilePatch"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"not_compared"
+]
+},
+value: {
+$ref: "#/$defs/NotComparedCommits"
+}
+},
+additionalProperties: !1
+}
+]
+}
+},
+additionalProperties: !1
+},
+ComparedCommits: {
+type: "object",
+additionalProperties: !1
+},
 ConfigureModelPayload: {
 type: "object",
 properties: {
@@ -107991,6 +108168,10 @@ minimum: 0
 },
 additionalProperties: !1
 },
+DetachedWorkingCopy: {
+type: "object",
+additionalProperties: !1
+},
 DraftAmbiguityAnswers: {
 type: "object",
 required: [
@@ -109452,6 +109633,10 @@ MigrationAvailable: {
 type: "object",
 additionalProperties: !1
 },
+MissingBaseCommit: {
+type: "object",
+additionalProperties: !1
+},
 ModelConfig: {
 type: "object",
 properties: {
@@ -109575,6 +109760,10 @@ type: "object",
 additionalProperties: !1
 },
 NoRepositoryFindingFiles: {
+type: "object",
+additionalProperties: !1
+},
+NotComparedCommits: {
 type: "object",
 additionalProperties: !1
 },
@@ -111555,6 +111744,63 @@ type: "boolean"
 },
 timeout: {
 type: "boolean"
+}
+},
+additionalProperties: !1
+},
+ServiceCommitFile: {
+type: "object",
+required: [
+"key",
+"name",
+"status"
+],
+properties: {
+key: {
+type: "string"
+},
+name: {
+type: "string"
+},
+status: {
+type: "string",
+enum: [
+"A",
+"M",
+"D",
+"T"
+]
+}
+},
+additionalProperties: !1
+},
+ServiceCommitFiles: {
+type: "object",
+required: [
+"base",
+"commit",
+"total",
+"files"
+],
+properties: {
+base: {
+type: "string"
+},
+commit: {
+type: "string"
+},
+files: {
+type: "array",
+items: {
+$ref: "#/$defs/ServiceCommitFile"
+}
+},
+next_cursor: {
+type: "string"
+},
+total: {
+type: "integer",
+minimum: 0
 }
 },
 additionalProperties: !1
@@ -117508,15 +117754,38 @@ $ref: "#/$defs/BuildAgreement"
 },
 additionalProperties: !1
 },
+WorkingCopyBranch: {
+type: "object",
+required: [
+"name"
+],
+properties: {
+name: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
 WorkingCopyFile: {
 type: "object",
 required: [
 "key",
 "name",
+"committed_status",
 "index_status",
 "worktree_status"
 ],
 properties: {
+committed_status: {
+type: "string",
+enum: [
+" ",
+"A",
+"M",
+"D",
+"T"
+]
+},
 index_status: {
 type: "string",
 enum: [
@@ -117556,9 +117825,13 @@ required: [
 "file",
 "head",
 "current",
+"committed",
 "index"
 ],
 properties: {
+committed: {
+$ref: "#/$defs/CommittedFileChange"
+},
 current: {
 $ref: "#/$defs/FileText"
 },
@@ -117618,16 +117891,37 @@ WorkingCopyFiles: {
 type: "object",
 required: [
 "revision",
+"builder",
+"branch",
+"base",
+"head",
+"read_at",
+"committed",
 "files",
 "total",
 "last_check_matches"
 ],
 properties: {
+base: {
+type: "string"
+},
+branch: {
+type: "string"
+},
+builder: {
+type: "string"
+},
+committed: {
+$ref: "#/$defs/CommittedChanges"
+},
 files: {
 type: "array",
 items: {
 $ref: "#/$defs/WorkingCopyFile"
 }
+},
+head: {
+type: "string"
 },
 last_check_matches: {
 type: "array",
@@ -117637,6 +117931,10 @@ $ref: "#/$defs/WorkingCopyPathMatch"
 },
 next_cursor: {
 type: "string"
+},
+read_at: {
+type: "string",
+format: "date-time"
 },
 revision: {
 type: "string"
@@ -118756,6 +119054,9 @@ return matchesSchema(value, { $ref: "#/$defs/SaveDiagramLayoutResult" });
 function isServerError(value) {
 return matchesSchema(value, { $ref: "#/$defs/ServerError" });
 }
+function isServiceCommitFiles(value) {
+return matchesSchema(value, { $ref: "#/$defs/ServiceCommitFiles" });
+}
 function isServiceImportFile(value) {
 return matchesSchema(value, { $ref: "#/$defs/ServiceImportFile" });
 }
@@ -119681,7 +119982,7 @@ reason === "link-failed" ? /* @__PURE__ */ (0, import_jsx_runtime56.jsx)("p", { 
 ] });
 }
 function SessionEndedNotice({ unsavedLines, fileNames, copyButtonRef }) {
-let selection = (0, import_react32.useRef)(null), [copyStatus2, setCopyStatus] = (0, import_react32.useState)(""), words = unsavedLines.join("\n\n");
+let selection = (0, import_react32.useRef)(null), [copyStatus, setCopyStatus] = (0, import_react32.useState)(""), words = unsavedLines.join("\n\n");
 async function copyWords() {
 try {
 await navigator.clipboard.writeText(words), setCopyStatus("Copied.");
@@ -119726,7 +120027,7 @@ words === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime56.jsxs)("div", { cl
 /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(Icon, { name: "copy" }),
 " Copy unsent text"
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime56.jsx)("span", { role: "status", children: copyStatus2 })
+/* @__PURE__ */ (0, import_jsx_runtime56.jsx)("span", { role: "status", children: copyStatus })
 ] })
 ] }) : null
 ] });
@@ -121964,8 +122265,10 @@ stopReadingOutput(), evidence.output = { ...newOutput(opID, title), failures, de
 function openImportFile(opID, path) {
 showEvidence({ kind: "import_file", opID, path });
 }
-function openWorkingCopyFiles(review) {
-host.canAct() && showEvidence({ kind: "working_copy", review });
+function openServiceFiles(selection, opener) {
+if (!host.canAct()) return;
+let active = document.activeElement;
+showEvidence({ kind: "service_files", selection, opener: opener ?? (active instanceof HTMLElement ? active : void 0) });
 }
 async function openRepositoryFindingFile(selected) {
 if (!host.canAct()) return;
@@ -122251,7 +122554,7 @@ openRepositoryFindingFile,
 reconcileWorkspace,
 recheckRepositoryFindings,
 openRepairFile,
-openWorkingCopyFiles,
+openServiceFiles,
 reopenCheckedReview,
 openRepairSource,
 showRepairComparison,
@@ -123714,7 +124017,7 @@ atTest && nextCursor !== void 0 && error62 === null ? /* @__PURE__ */ (0, import
 ] });
 }
 function LoadedOutput({ pages, complete, loading, disabled, onReadFullOutput }) {
-let [findOpen, setFindOpen] = (0, import_react37.useState)(!1), [query, setQuery] = (0, import_react37.useState)(""), [searchFrom, setSearchFrom] = (0, import_react37.useState)({ page: 0, offset: 0 }), [match, setMatch] = (0, import_react37.useState)(), [copyStatus2, setCopyStatus] = (0, import_react37.useState)(""), searchInput = (0, import_react37.useRef)(null), focusSearch = (0, import_react37.useRef)(!1), output2 = (0, import_react37.useRef)(null);
+let [findOpen, setFindOpen] = (0, import_react37.useState)(!1), [query, setQuery] = (0, import_react37.useState)(""), [searchFrom, setSearchFrom] = (0, import_react37.useState)({ page: 0, offset: 0 }), [match, setMatch] = (0, import_react37.useState)(), [copyStatus, setCopyStatus] = (0, import_react37.useState)(""), searchInput = (0, import_react37.useRef)(null), focusSearch = (0, import_react37.useRef)(!1), output2 = (0, import_react37.useRef)(null);
 (0, import_react37.useEffect)(() => {
 if (query === "" || loading) return;
 let controller = new AbortController();
@@ -123797,7 +124100,7 @@ query !== "" && match === null ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(
 complete ? "saved" : "loaded",
 " output."
 ] }) : null,
-copyStatus2 === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { role: "status", className: "adoption-output-meta", children: copyStatus2 }),
+copyStatus === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { role: "status", className: "adoption-output-meta", children: copyStatus }),
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
 CheckLogText,
 {
@@ -125880,6 +126183,7 @@ verdict,
 testFeedback,
 onNavigate,
 onFocusAgent,
+onReviewFiles,
 onVerifyNow,
 onApproveStartup,
 onMessageTester,
@@ -125911,7 +126215,7 @@ animate: !offline && !paused && !setupStopped
 if (selectedRow.kind === "service") {
 let service = services.find((item) => "service:".concat(item.id) === selectedRow.key);
 if (service === void 0) return null;
-let role = service.builder, workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey), wait = service.checked ? void 0 : workerWait(service.blocker), blockerText = service.blocker !== void 0 && !(hasRecovery && isStartableBlocker(service.blocker)) ? describeWorkerBlocker(service.blocker, serviceTitles) : void 0, checkedStatusNote = phase === "review_ready" ? void 0 : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification.", serviceFailureAttempt = phase === "repairing" && activeFailureAttempt !== void 0 ? {
+let role = service.builder, workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey), wait = service.checked ? void 0 : workerWait(service.blocker), reviewFiles = onReviewFiles === void 0 || serviceFilesSource(service) === void 0 ? void 0 : () => onReviewFiles(service.id), blockerText = service.blocker !== void 0 && !(hasRecovery && isStartableBlocker(service.blocker)) ? describeWorkerBlocker(service.blocker, serviceTitles) : void 0, checkedStatusNote = phase === "review_ready" ? void 0 : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification.", serviceFailureAttempt = phase === "repairing" && activeFailureAttempt !== void 0 ? {
 ...activeFailureAttempt,
 failure_reasons: filterServiceFailureReasons(activeFailureAttempt.failure_reasons, service.id, flowServices)
 } : void 0;
@@ -125961,7 +126265,10 @@ service.conflicts.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68
 /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("ul", { className: "build-conflicts", "aria-label": "Conflicting files", children: service.conflicts.map((file2) => /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("code", { children: displayFilePath(file2) }) }, file2)) })
 ] })
 ] }),
-service.activity === void 0 ? wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) }) : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
+service.activity === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(import_jsx_runtime68.Fragment, { children: [
+reviewFiles === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(Button, { variant: "secondary", disabled: offline || busy, onClick: reviewFiles, children: "Review files" }) }),
+wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
 BuildWorkerControls,
 {
 role,
@@ -125971,6 +126278,7 @@ wait,
 offline,
 busy,
 serviceTitles,
+onReviewFiles: reviewFiles,
 children: service.report === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
 BuildWorkerReport,
 {
@@ -126200,14 +126508,15 @@ case "process_failed":
 return "".concat(name, " couldn\u2019t start. Ask the Tester to check the setup or retry startup.");
 }
 }
-function BuildWorkerControls({ role, activity, actions, wait, offline, busy, serviceTitles, children }) {
+function BuildWorkerControls({ role, activity, actions, wait, offline, busy, serviceTitles, onReviewFiles, children }) {
 let { state } = activity, restart = role === void 0 ? void 0 : agentActivityRestartLabel(
 role,
 state,
 formatSenderName(role.role, role.service_key, serviceTitles)
 ), needsTerminal = restart === void 0 && agentActivityTone(state) === "you", disabled = offline || busy;
 return /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(import_jsx_runtime68.Fragment, { children: [
-role === void 0 || actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("div", { className: "workspace-actions", children: [
+!(role !== void 0 && actions !== void 0) && onReviewFiles === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("div", { className: "workspace-actions", children: [
+role === void 0 || actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(import_jsx_runtime68.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(Button, { variant: "secondary", disabled, onClick: () => actions.message(role), children: "Message" }),
 restart !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
 Button,
@@ -126219,6 +126528,8 @@ onClick: () => actions.restart(role),
 children: restart
 }
 ) : null
+] }),
+onReviewFiles === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(Button, { variant: "secondary", disabled, onClick: onReviewFiles, children: "Review files" })
 ] }),
 children,
 state.type === "stopped" || !role?.has_terminal || actions === void 0 ? wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) }) : /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("div", { className: "workspace-actions", children: [
@@ -126466,6 +126777,8 @@ onVerifyNow,
 onApproveStartup,
 onMessageTester,
 copyReviews,
+filesPane,
+onReviewFiles,
 verdict,
 addWaiting,
 agreedDesign,
@@ -126573,8 +126886,15 @@ let heading2 = detailRef.current?.querySelector("[data-service-startup-review]")
 heading2 != null && (focusedDestination.current = focus2, heading2.scrollIntoView({ block: "start" }), heading2.focus({ preventScroll: !0 }));
 }), (0, import_react44.useLayoutEffect)(() => {
 let detail = detailRef.current;
-if (!busy && checkingCopy !== void 0 && (document.activeElement === document.body && (detail?.querySelector('[data-copy-review="'.concat(checkingCopy, '"] [data-copy-review-check]')) ?? detail?.querySelector("h2"))?.focus({ preventScroll: !0 }), setCheckingCopy(void 0)), requestedReview !== void 0 && loadingSlices || requestedReview === void 0 && recoveryKey === void 0 && !detailRequested.current) return;
-let destination = (requestedReview !== void 0 ? detail?.querySelector('[data-copy-review="'.concat(requestedReview.review.id, '"] [data-primary-action="true"]:not(:disabled)')) : recoveryKey === void 0 ? null : detail?.querySelector("[data-activity-recovery]:not(:disabled)")) ?? detail?.querySelector("h2");
+if (!busy && checkingCopy !== void 0) {
+if (document.activeElement === document.body) {
+let checked = detail?.querySelector('[data-copy-review="'.concat(checkingCopy, '"] [data-copy-review-check]')), destination2 = checked ?? detail?.querySelector("h2");
+checked === null && destination2?.scrollIntoView?.({ block: "nearest" }), destination2?.focus({ preventScroll: !0 });
+}
+setCheckingCopy(void 0);
+}
+if (requestedReview !== void 0 && loadingSlices || requestedReview === void 0 && recoveryKey === void 0 && !detailRequested.current) return;
+let destination = (requestedReview !== void 0 ? detail?.querySelector('[data-copy-review="'.concat(requestedReview.review.id, '"] [data-copy-review-heading]')) : recoveryKey === void 0 ? null : detail?.querySelector("[data-activity-recovery]:not(:disabled)")) ?? detail?.querySelector("h2");
 detailRequested.current = !1, (recoveryKey !== void 0 || requestedReview !== void 0 || detailStacked()) && destination?.scrollIntoView?.({ block: recoveryKey === void 0 && requestedReview === void 0 ? "start" : "center" }), destination?.focus({ preventScroll: !0 }), recoveryKey !== void 0 && stickyKey !== recoveryKey && setManualSelection({ targetID, key: recoveryKey }), (recoveryKey !== void 0 || requestedReview !== void 0) && onActivityFocused?.();
 });
 let onSelectRow = (key) => {
@@ -126750,6 +127070,7 @@ BuildDetailPane,
 {
 targetID,
 workerActions,
+onReviewFiles,
 selectedRow,
 phase,
 paused,
@@ -126788,15 +127109,37 @@ detailRequested.current = !0, onSelectRow(key);
 },
 selectedRow?.key
 ),
-copyReviews?.requests.map(({ review, title, role }) => /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(Alert, { variant: "warning", "data-copy-review": review.id, children: [
-/* @__PURE__ */ (0, import_jsx_runtime69.jsx)("strong", { children: title }),
-role?.has_terminal && workerActions !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("p", { children: "Save your work outside this copy before checking again." }) : null,
+copyReviews?.requests.map(({ review, title, role, serviceKey }) => /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(Alert, { variant: "warning", "data-copy-review": review.id, children: [
+/* @__PURE__ */ (0, import_jsx_runtime69.jsx)("h3", { className: "build-copy-review-title", "data-copy-review-heading": "", tabIndex: -1, children: title }),
+/* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("div", { className: "build-copy-evidence", children: [
+/* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("p", { children: [
+"The last completed check found ",
+uncommittedCopyFiles(review.path_count),
+" in ",
+/* @__PURE__ */ (0, import_jsx_runtime69.jsx)("code", { children: displayFilePath(review.folder) }),
+review.checkout.kind === "on_branch" ? /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(import_jsx_runtime69.Fragment, { children: [
+" on ",
+/* @__PURE__ */ (0, import_jsx_runtime69.jsx)("code", { children: review.checkout.name })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(import_jsx_runtime69.Fragment, { children: [
+" at commit ",
+/* @__PURE__ */ (0, import_jsx_runtime69.jsx)("code", { children: shortCommit(review.commit) })
+] }),
+"."
+] }),
+review.path_count === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(import_jsx_runtime69.Fragment, { children: [
+review.checkout.kind === "detached" || review.checkout.name !== review.expected_branch ? /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("p", { children: "The Builder couldn\u2019t switch to its assigned branch while these changes were uncommitted." }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("p", { children: [
+review.checkout.kind === "detached" ? "Create a branch in this copy before committing. You can also stash the changes, including new files." : "Commit the changes on this branch or stash them, including new files.",
+" ",
+"Then check again to let the Builder resume."
+] })
+] })
+] }),
 /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("div", { className: "workspace-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Button, { variant: "primary", disabled: busy || offline, onClick: () => copyReviews.openFiles(review.id), children: "Review current files" }),
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
 Button,
 {
-variant: "secondary",
+variant: "primary",
 disabled: busy || offline,
 "aria-busy": checkingCopy === review.id || void 0,
 "data-copy-review-check": "",
@@ -126806,22 +127149,25 @@ setCheckingCopy(review.id), copyReviews.recheck(review.id);
 children: checkingCopy === review.id ? "Checking the copy\u2026" : "Check the copy again"
 }
 ),
+onReviewFiles === void 0 || review.paths.length > 0 || selectedRow?.key === "service:".concat(serviceKey) ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
+Button,
+{
+variant: "secondary",
+disabled: busy || offline,
+onClick: (event) => onReviewFiles(serviceKey, void 0, event.currentTarget),
+children: "Browse current files"
+}
+),
 role === void 0 || workerActions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Button, { variant: "secondary", disabled: busy || offline, onClick: () => workerActions.message(role), children: "Message Builder" }),
 role === void 0 || !role.has_terminal || workerActions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Button, { variant: "secondary", disabled: busy || offline, onClick: (event) => workerActions.terminal(role, event.currentTarget), children: workerActions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal" })
 ] }),
-review.path_count > 0 ? /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("div", { className: "build-copy-evidence", children: [
-/* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("p", { children: [
-"The last check found ",
-unexpectedCopyFiles(review.path_count),
-"."
-] }),
-review.paths.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("ul", { className: "build-conflicts", "aria-label": "Files from the last check", children: [
-review.paths.map((path, index2) => /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
+review.paths.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("ul", { className: "build-conflicts", "aria-label": "Files from the last check", children: [
+review.paths.map((path, index2) => /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("li", { children: onReviewFiles === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("code", { children: displayFilePath(path) }) : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
 LinkButton,
 {
 variant: "text",
 disabled: busy || offline,
-onClick: () => copyReviews.openFiles(review.id, path),
+onClick: (event) => onReviewFiles(serviceKey, path, event.currentTarget),
 children: /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("code", { children: displayFilePath(path) })
 }
 ) }, index2)),
@@ -126830,8 +127176,7 @@ review.path_count > review.paths.length ? /* @__PURE__ */ (0, import_jsx_runtime
 review.path_count - review.paths.length,
 " more"
 ] }) : null
-] }) : null
-] }) : null
+] })
 ] }, review.id)),
 recovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(Alert, { variant: "warning", role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("p", { children: recovery.reason }),
@@ -126842,7 +127187,7 @@ recovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(Aler
 )
 ] })
 ] }),
-copyReviews?.filePane,
+filesPane,
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
 ModalDialog,
 {
@@ -129783,7 +130128,7 @@ focusOnArrival,
 onRead,
 onDiscard
 }) {
-let section2 = (0, import_react59.useRef)(null), heading = (0, import_react59.useId)(), [copyStatus2, setCopyStatus] = (0, import_react59.useState)("");
+let section2 = (0, import_react59.useRef)(null), heading = (0, import_react59.useId)(), [copyStatus, setCopyStatus] = (0, import_react59.useState)("");
 (0, import_react59.useEffect)(() => {
 active && focusOnArrival && document.activeElement === document.body && section2.current?.focus();
 }, [active, focusOnArrival]);
@@ -129816,7 +130161,7 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(Button, { variant: "secondary", onClick: () => void copy(), children: "Copy draft" }),
 /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(Button, { variant: "ghost", onClick: discard, children: "Discard draft" })
 ] }),
-copyStatus2 === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("p", { role: "status", children: copyStatus2 })
+copyStatus === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("p", { role: "status", children: copyStatus })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("div", { children: original === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("p", { children: "Original post is unavailable." }) : /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)(import_jsx_runtime86.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("h3", { children: "Original question" }),
@@ -131923,152 +132268,261 @@ question.current?.scrollIntoView({ block: "start", inline: "nearest" }), questio
 }
 
 var import_react64 = __toESM(require_react());
-var import_jsx_runtime92 = __toESM(require_jsx_runtime()), copyStatus = {
-" ": "",
-M: "Modified",
-T: "Type changed",
-A: "Added",
-D: "Deleted",
-U: "Unresolved",
-"?": "Untracked"
+var import_jsx_runtime92 = __toESM(require_jsx_runtime()), firstPage = { offset: 0 }, changeKind = { A: "Added", M: "Modified", D: "Deleted", T: "Type changed" }, notCompared = {
+detached: "The copy isn\u2019t on a branch",
+base_not_contained: "The copy\u2019s history doesn\u2019t include the commit this service started from",
+base_missing: "The commit this service started from is no longer in the repository"
 };
-function WorkingCopyFilesPane({ review, request, onClose }) {
-let [search, setSearch] = (0, import_react64.useState)(""), [query, setQuery] = (0, import_react64.useState)(""), [page, setPage] = (0, import_react64.useState)(), [selection, setSelection] = (0, import_react64.useState)(), [missingPath, setMissingPath] = (0, import_react64.useState)(), [file2, setFile] = (0, import_react64.useState)(), [busy, setBusy] = (0, import_react64.useState)(!0), [failure2, setFailure] = (0, import_react64.useState)(), requestRef = (0, import_react64.useRef)(null), opener = (0, import_react64.useRef)(null), searchInput = (0, import_react64.useRef)(null), body = (0, import_react64.useRef)(null), back = (0, import_react64.useRef)(null), listScrollTop = (0, import_react64.useRef)(0), failureName = failure2?.body?.name, listUnavailable = failureName === "not_found" || failureName === "target_changed", showingFile = selection !== void 0 && !listUnavailable, stale = failureName === "working_copy_file_missing" || failure2?.status === 403 || failure2?.status === 409, beginRead = (0, import_react64.useCallback)(() => {
+function ServiceFilesPane({
+selection,
+title,
+available,
+nextSource,
+returnFocusTo,
+onOpenSource,
+request,
+onClose
+}) {
+let [search, setSearch] = (0, import_react64.useState)(""), [page, setPage] = (0, import_react64.useState)(), [selected, setSelected] = (0, import_react64.useState)(), [missingPath, setMissingPath] = (0, import_react64.useState)(), [file2, setFile] = (0, import_react64.useState)(), [busy, setBusy] = (0, import_react64.useState)(!1), [failure2, setFailure] = (0, import_react64.useState)(), requestRef = (0, import_react64.useRef)(null), loadedSelection = (0, import_react64.useRef)(null), firstBuilder = (0, import_react64.useRef)(void 0), opener = (0, import_react64.useRef)(null), searchInput = (0, import_react64.useRef)(null), body = (0, import_react64.useRef)(null), back = (0, import_react64.useRef)(null), listScrollTop = (0, import_react64.useRef)(0), listUnavailable = failure2?.listUnavailable === !0, showingFile = selected !== void 0 && !listUnavailable, canRead = available && !busy, beginRead = (0, import_react64.useCallback)(() => {
 requestRef.current?.abort();
 let controller = new AbortController();
 return requestRef.current = controller, setBusy(!0), controller.signal;
-}, []), openFile = (0, import_react64.useCallback)(async (label, key, revision, trigger) => {
+}, []), openFile = (0, import_react64.useCallback)(async (name, key, listing2, trigger) => {
 opener.current = trigger, listScrollTop.current = body.current?.scrollTop ?? 0;
 let signal = beginRead();
-setFile(void 0), setSelection(label);
-let outcome = await request("get_build_working_copy_file", {
-target_id: review.target_id,
-review_id: review.review_id,
-revision,
-file: key
-}, signal);
+setFile(void 0), setSelected(name);
+let outcome = await readFile(request, selection, listing2, key, signal);
 signal.aborted || (setBusy(!1), outcome.ok ? (setFailure(void 0), setFile(outcome.result)) : setFailure(outcome));
-}, [beginRead, request, review.target_id, review.review_id]), loadPage = (0, import_react64.useCallback)(async (searchText, cursor, lastCheckPath) => {
+}, [beginRead, request, selection]), loadPage = (0, import_react64.useCallback)(async (query, position = firstPage, previous = [], lastCheckPath) => {
 let signal = beginRead();
-cursor === void 0 && (setPage(void 0), setMissingPath(void 0));
-let outcome = await request("list_build_working_copy_files", {
-target_id: review.target_id,
-review_id: review.review_id,
-query: searchText,
-cursor
-}, signal);
-if (!signal.aborted) {
+setMissingPath(void 0);
+let outcome = await readListing(request, selection, query, position.cursor, signal);
+if (signal.aborted) return;
 if (setBusy(!1), !outcome.ok) {
 setFailure(outcome);
 return;
 }
-if (setFailure(void 0), setPage((previous) => cursor === void 0 || previous === void 0 ? outcome.result : {
-...outcome.result,
-files: [...previous.files, ...outcome.result.files]
-}), lastCheckPath !== void 0) {
-let match = outcome.result.last_check_matches.find((item) => item.name === lastCheckPath);
-match === void 0 ? setMissingPath(lastCheckPath) : openFile(displayFilePath(match.name), match.key, outcome.result.revision, searchInput.current);
+let listing2 = outcome.result;
+if (listing2.type === "working_copy" && (firstBuilder.current ?? (firstBuilder.current = listing2.value.builder)), setFailure(void 0), setPage({ listing: listing2, position, previous, query }), lastCheckPath !== void 0 && listing2.type === "working_copy") {
+let match = listing2.value.last_check_matches.find((entry) => entry.name === lastCheckPath);
+match === void 0 ? setMissingPath(lastCheckPath) : openFile(displayFilePath(match.name), match.key, listing2, searchInput.current);
 }
-}
-}, [beginRead, openFile, request, review.target_id, review.review_id]);
-(0, import_react64.useEffect)(() => (opener.current = null, setSelection(void 0), setFile(void 0), setSearch(""), setQuery(""), loadPage("", void 0, review.lastCheckPath), () => requestRef.current?.abort()), [loadPage, review]), (0, import_react64.useLayoutEffect)(() => {
-if (selection !== void 0)
-back.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = 0);
-else if (opener.current !== null) {
-let rowAvailable = opener.current.isConnected && !opener.current.disabled;
-(rowAvailable ? opener.current : searchInput.current)?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = rowAvailable ? listScrollTop.current : 0), opener.current = null;
-}
-}, [selection]);
-function backToFiles(reopen) {
-if (setSelection(void 0), setFile(void 0), reopen) {
-loadPage(query);
+}, [beginRead, openFile, request, selection]);
+(0, import_react64.useEffect)(() => {
+if (!available || loadedSelection.current === selection) return;
+loadedSelection.current = selection, firstBuilder.current = void 0, opener.current = null, setPage(void 0), setSelected(void 0), setFile(void 0), setSearch(""), setFailure(void 0);
+let lastCheckPath = selection.source.type === "working_copy" ? selection.source.lastCheckPath : void 0;
+loadPage("", firstPage, [], lastCheckPath);
+}, [available, loadPage, selection]), (0, import_react64.useEffect)(() => () => requestRef.current?.abort(), []), (0, import_react64.useLayoutEffect)(() => {
+available || (requestRef.current?.abort(), setBusy(!1));
+}, [available]), (0, import_react64.useLayoutEffect)(() => {
+showingFile ? (back.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = 0)) : opener.current !== null && ((opener.current.isConnected && !opener.current.disabled ? opener.current : searchInput.current)?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = listScrollTop.current), opener.current = null);
+}, [showingFile, missingPath]);
+function backToFiles() {
+if (requestRef.current?.abort(), setSelected(void 0), setFile(void 0), setBusy(!1), failure2?.stale && available && selection.source.type === "working_copy") {
+loadPage(page?.query ?? "");
 return;
 }
-requestRef.current?.abort(), setBusy(!1), setFailure(void 0);
+failure2?.stale || setFailure(void 0);
 }
+let listing = page?.listing, live = listing?.type === "working_copy" ? listing.value : void 0, readAt = live === void 0 ? void 0 : new Date(live.read_at).toLocaleTimeString([], {
+hour: "numeric",
+minute: "2-digit",
+second: "2-digit"
+}), refresh = available && !showingFile && !listUnavailable && missingPath === void 0 ? () => void loadPage(page?.query ?? "") : void 0, nextLabel = nextSource?.type === "checked" ? "Open checked files" : "Open working files";
 return /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(
 DetailPane,
 {
 place: "side",
-title: "Working copy files",
+title,
 returnTo: showingFile ? "files" : "Build",
+sub: showingFile ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(import_jsx_runtime92.Fragment, { children: [
+readAt === void 0 || live === void 0 ? selection.source.type === "checked" ? "Checked files" : "Working files" : /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("time", { dateTime: live.read_at, children: [
+"Read at ",
+readAt
+] }),
+refresh === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(import_jsx_runtime92.Fragment, { children: [
+" \xB7 ",
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(LinkButton, { variant: "text", disabled: busy, onClick: refresh, children: "Refresh" })
+] })
+] }),
 bodyRef: body,
-back: showingFile ? { onClick: () => backToFiles(stale), ref: back } : void 0,
+back: showingFile ? { onClick: backToFiles, ref: back } : void 0,
+returnFocusTo,
 onClose,
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("div", { hidden: selection !== void 0 || listUnavailable, children: [
-missingPath === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("p", { className: "build-copy-missing-match", role: "status", children: [
-"No exact match for ",
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("code", { children: displayFilePath(missingPath) }),
-" in the current changes."
+available ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("div", { className: "build-copy-note", role: "status", children: [
+nextSource?.type === "checked" && selection.source.type === "working_copy" ? "Highbay checked this service. You\u2019re viewing the earlier working files." : "These files are from an earlier state of this service.",
+nextSource === void 0 || onOpenSource === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(import_jsx_runtime92.Fragment, { children: [
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(LinkButton, { variant: "text", onClick: () => onOpenSource(nextSource), children: nextLabel })
+] })
 ] }),
+missingPath === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("div", { className: "build-copy-note", children: [
+/* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("p", { role: "status", children: [
+"Highbay couldn\u2019t match ",
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("code", { children: displayFilePath(missingPath) }),
+" to a single current file."
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(LinkButton, { variant: "text", disabled: !canRead, onClick: (event) => {
+opener.current = event.currentTarget, setMissingPath(void 0);
+}, children: "Browse current files" })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("div", { hidden: selected !== void 0 || listUnavailable || missingPath !== void 0, children: [
+live === void 0 || live.builder === firstBuilder.current ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { className: "build-copy-note", role: "status", children: "Another Builder now works on this service. The list shows its copy." }),
+live === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(CommittedChangesNote, { committed: live.committed }),
 /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("form", { className: "build-copy-search", onSubmit: (event) => {
-event.preventDefault(), setQuery(search), loadPage(search);
+event.preventDefault(), canRead && loadPage(search);
 }, children: [
 /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(
 TextInput,
 {
 ref: searchInput,
-"aria-label": "Search current files",
+"aria-label": "Search files",
 placeholder: "Find a file",
 maxLength: 512,
+disabled: !available,
 value: search,
 onChange: (event) => setSearch(event.target.value)
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(Button, { type: "submit", variant: "secondary", children: "Search" })
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(Button, { type: "submit", variant: "secondary", disabled: !canRead, children: "Search" })
 ] }),
-page === void 0 ? null : page.files.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { children: "No current files match this search." }) : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("ul", { className: "build-copy-file-list", "aria-label": "Current affected files", children: Array.from(filePathGroups(page.files, (item) => item.name)).flatMap(([directory, siblings]) => {
-let grouped = directory !== "" && siblings.length > 1;
-return [
-grouped ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("li", { className: "build-copy-directory", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("code", { children: directory }) }, "directory:".concat(directory)) : null,
-...siblings.map((item) => /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("li", { className: "build-copy-file-row", children: [
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(
-LinkButton,
+page === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(
+FilesPage,
 {
-variant: "text",
-"aria-label": "Open ".concat(item.name),
-disabled: busy || stale,
-onClick: (event) => void openFile(item.name, item.key, page.revision, event.currentTarget),
-children: /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("code", { children: grouped ? item.name.slice(directory.length) : item.name })
+page,
+canRead: canRead && !failure2?.stale,
+loadPage,
+openFile,
+clearSearch: () => {
+setSearch(""), loadPage("");
 }
-),
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("span", { children: workingCopyStatus(item) })
-] }, item.key))
-];
-}) }),
-page?.next_cursor === void 0 || stale ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(Button, { variant: "secondary", disabled: busy, onClick: () => void loadPage(query, page.next_cursor), children: "Load more files" })
+}
+)
 ] }),
 showingFile ? /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("section", { className: "build-copy-file-detail", children: [
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("code", { children: selection }) }),
-file2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(WorkingCopyFileRead, { file: file2 })
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("code", { children: selected }) }),
+file2?.type === "working_copy" ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(WorkingCopyFileRead, { file: file2.value, earlier: !available }) : null,
+file2?.type === "checked" ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(FileReviewVersions, { detail: file2.value, name: selected, diffLabel: "Checked change" }) : null
 ] }) : null,
-busy ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { role: "status", children: selection === void 0 ? "Reading current files\u2026" : "Reading this file\u2026" }) : null,
-failure2 === void 0 || busy ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { role: "status", children: failure2.message }),
-failure2 !== void 0 && selection === void 0 && !listUnavailable ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(Button, { variant: "secondary", disabled: busy, onClick: () => void loadPage(query), children: "Reopen current list" }) : null
+busy ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { role: "status", children: showingFile ? "Reading this file\u2026" : "Reading files\u2026" }) : null,
+failure2 === void 0 || busy ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { role: "status", children: failure2.message })
 ]
 }
 );
 }
+function FilesPage({ page, canRead, loadPage, openFile, clearSearch }) {
+let { listing, position, previous, query } = page, { total, files, next_cursor: nextCursor } = listing.value, lastPosition = previous.at(-1);
+if (files.length === 0)
+return query === "" ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { children: "No changed files." }) : /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("p", { children: [
+"No files match this search.",
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(LinkButton, { variant: "text", disabled: !canRead, onClick: clearSearch, children: "Clear search" })
+] });
+let entries = listing.type === "working_copy" ? listing.value.files.map((file2) => ({ key: file2.key, name: file2.name, status: workingCopyStatus(file2) })) : listing.value.files.map((file2) => ({ key: file2.key, name: file2.name, status: changeKind[file2.status] })), end = position.offset + files.length;
+return /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(import_jsx_runtime92.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(
+FileReviewPager,
+{
+offset: position.offset,
+shown: files.length,
+total,
+matching: query !== "",
+navigation: previous.length === 0 && nextCursor === void 0 ? void 0 : {
+busy: !canRead,
+onPrevious: lastPosition === void 0 ? void 0 : () => void loadPage(query, lastPosition, previous.slice(0, -1)),
+onNext: nextCursor === void 0 ? void 0 : () => void loadPage(query, { offset: end, cursor: nextCursor }, [...previous, position])
+}
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(
+FileReviewRows,
+{
+label: "Changed files",
+files: entries,
+disabled: !canRead,
+onOpen: (key, trigger) => {
+let chosen = entries.find((entry) => entry.key === key);
+chosen !== void 0 && openFile(chosen.name, key, listing, trigger);
+}
+}
+)
+] });
+}
+async function readListing(request, { target_id, service_key, source }, query, cursor, signal) {
+if (source.type === "working_copy") {
+let outcome2 = await request("list_build_working_copy_files", { target_id, service_key, query, cursor }, signal);
+return outcome2.ok ? { ok: !0, result: { type: "working_copy", value: outcome2.result } } : readFailure(outcome2);
+}
+let outcome = await request("list_service_commit_files", { target_id, service_key, query, cursor }, signal);
+return outcome.ok ? outcome.result.commit !== source.commit ? { ok: !1, stale: !0, message: "Highbay checked a newer version of this service. Reopen its files from Build." } : { ok: !0, result: { type: "checked", value: outcome.result } } : readFailure(outcome);
+}
+async function readFile(request, { target_id, service_key }, listing, file2, signal) {
+if (listing.type === "working_copy") {
+let outcome2 = await request("get_build_working_copy_file", {
+target_id,
+service_key,
+revision: listing.value.revision,
+file: file2
+}, signal);
+return outcome2.ok ? { ok: !0, result: { type: "working_copy", value: outcome2.result } } : readFailure(outcome2);
+}
+let outcome = await request("get_service_commit_file", { target_id, service_key, commit: listing.value.commit, file: file2 }, signal);
+return outcome.ok ? { ok: !0, result: { type: "checked", value: outcome.result } } : readFailure(outcome);
+}
+function readFailure(failure2) {
+let name = failure2.body?.name;
+return {
+ok: !1,
+message: failure2.message,
+listUnavailable: name === "not_found" || name === "target_changed",
+stale: failure2.status === 403 || name === "conflict" || name === "target_changed" || name === "working_copy_file_missing" || name === "service_commit_file_missing" || name === "service_not_checked" || name === "service_not_in_progress"
+};
+}
+function CommittedChangesNote({ committed }) {
+let { state } = committed;
+return state.type === "compared" ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("p", { className: "build-copy-note", children: [
+state.type === "other_branch" ? /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(import_jsx_runtime92.Fragment, { children: [
+"The copy is on branch ",
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("code", { children: state.value.name }),
+", not this service\u2019s branch"
+] }) : notCompared[state.type],
+", so the list shows only changes that aren\u2019t committed."
+] });
+}
 function workingCopyStatus(file2) {
-return file2.index_status === "?" ? "Untracked" : file2.index_status === "M" && file2.worktree_status === "M" ? "Staged and unstaged changes" : [
-file2.index_status === " " ? "" : "".concat(copyStatus[file2.index_status], " in staging"),
-file2.worktree_status === " " ? "" : "".concat(copyStatus[file2.worktree_status], " in the working copy")
+let uncommitted = [file2.index_status, file2.worktree_status], kind = ["D", "A", "T", "M"].find((letter) => uncommitted.includes(letter));
+return [
+file2.committed_status === " " ? "" : "Committed: ".concat(changeKind[file2.committed_status]),
+uncommitted.includes("U") ? "Merge conflict" : uncommitted.includes("?") ? "Uncommitted: Added" : kind === void 0 ? "" : "Uncommitted: ".concat(changeKind[kind])
 ].filter((status) => status !== "").join(" \xB7 ");
 }
-function WorkingCopyFileRead({ file: file2 }) {
+function WorkingCopyFileRead({ file: file2, earlier }) {
+let tabs = [{
+id: "current",
+label: earlier ? "Earlier working copy" : "Current",
+content: /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(FileVersion, { name: file2.file.name, version: file2.current, absent: "The file isn\u2019t in the copy." })
+}];
+if (file2.committed.content.type === "compared" && file2.committed.content.value.content.type !== "unchanged" && tabs.push({
+id: "committed",
+label: "Committed",
+content: /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(FileComparison, { label: "Committed since this service started", patch: file2.committed.content.value })
+}), file2.index.type === "resolved") {
+let { staged, unstaged } = file2.index.value;
+staged.content.type !== "unchanged" && tabs.push({
+id: "staged",
+label: "Staged",
+content: /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(FileComparison, { label: "Staged, not committed", patch: staged })
+}), unstaged.content.type !== "unchanged" && tabs.push({
+id: "unstaged",
+label: "Unstaged",
+content: /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(FileComparison, { label: "Not staged", patch: unstaged })
+});
+}
 return /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(import_jsx_runtime92.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("section", { children: [
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("h4", { children: "Current file in this working copy" }),
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(FileVersion, { name: file2.file.name, version: file2.current, absent: "The working file is absent." })
-] }),
-file2.index.type === "resolved" ? /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(import_jsx_runtime92.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(FileComparison, { label: "Staged changes", patch: file2.index.value.staged }),
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(FileComparison, { label: "Unstaged changes", patch: file2.index.value.unstaged })
-] }) : /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("section", { children: [
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("h4", { children: "Staged and unstaged changes" }),
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { children: "The index has unresolved entries for this file, so there are no staged or unstaged changes to compare." })
-] })
+file2.index.type === "unresolved" ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { children: "The file has an unresolved merge conflict. Resolve it to compare staged and unstaged changes." }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(FileReviewTabs, { tabs })
 ] });
 }
 
@@ -132128,21 +132582,13 @@ notice: buildError ?? subjectError ?? void 0
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(WorkspaceLink, { address: { kind: "project" }, onNavigate, children: "Open project" })
 ] });
 }
-let { target: activeTarget, paused, phase, setup, worker_blockers, verification } = targetProgress, startableBlockers = worker_blockers.filter(isStartableBlocker), copyReviews = worker_blockers.flatMap(({ blocker, worker }) => blocker.kind === "working_copy_review" ? [{
+let { target: activeTarget, paused, phase, setup, worker_blockers, verification } = targetProgress, startableBlockers = worker_blockers.filter(isStartableBlocker), copyReviews = worker_blockers.flatMap(({ blocker, worker }) => blocker.kind === "working_copy_review" && worker.service_key !== void 0 ? [{
 review: blocker,
 title: copyReviewTitle(worker.service_key, serviceTitles, singleServiceKey),
 handle: worker.handle,
 serviceKey: worker.service_key,
 role: team.roles.find(({ handle }) => handle === worker.handle)
-}] : []), evidence = adoption.state.evidence, review = evidence?.kind === "working_copy" ? evidence.review : void 0, copyFilePane = review !== void 0 && review.target_id === activeTarget.id && copyReviews.some((item) => item.review.id === review.review_id) ? /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(
-WorkingCopyFilesPane,
-{
-review,
-request,
-onClose: adoption.closeEvidence
-},
-JSON.stringify([review.review_id, review.lastCheckPath])
-) : null, unavailableNames = new Intl.ListFormat("en").format(
+}] : []), unavailableNames = new Intl.ListFormat("en").format(
 startableBlockers.map(({ worker }) => buildWorkerName(worker, serviceTitles))
 ), autoVerifyFailure = activeAutoVerifyFailure(targetProgress), startWorkers = () => onUpdateBuild({ operation: "start_build_workers", payload: { target_id: activeTarget.id } }), verifyNow = () => onUpdateBuild({ operation: "verify_build_target", payload: { target_id: activeTarget.id } }), verificationUnreadable = phase === "verification_unreadable", recovery = verificationUnreadable ? {
 reason: work.currentDetails?.approval === "evidence_unreadable" ? "Approved, but the verification run behind this approval can't be read. Verify again, then approve the new run." : "Highbay couldn\u2019t read the latest verification result.",
@@ -132198,7 +132644,20 @@ testerActivity,
 testerReport,
 testerBlocker,
 services: stageServices
-} = work, loadingSlices = setup.progress.state === "ready" && currentDetails === null && buildError === void 0 && subjectError === null && (openBuild.total_slices ?? 0) > 0, designAddress = (design) => ({
+} = work, evidence = adoption.state.evidence, filesEvidence = evidence?.kind === "service_files" && evidence.selection.target_id === activeTarget.id ? evidence : void 0, filesSelection = filesEvidence?.selection, filesService = filesSelection === void 0 ? void 0 : stageServices.find(({ id }) => id === filesSelection.service_key), currentSource = filesService === void 0 ? void 0 : serviceFilesSource(filesService), selectedSource = filesSelection?.source, sourceAvailable = selectedSource?.type === "working_copy" ? currentSource?.type === "working_copy" : selectedSource?.type === "checked" && currentSource?.type === "checked" && currentSource.commit === selectedSource.commit, filesPane = filesSelection === void 0 || filesService === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(
+ServiceFilesPane,
+{
+selection: filesSelection,
+available: sourceAvailable,
+title: "".concat(serviceBuilderTitle(filesSelection.service_key, serviceTitles, singleServiceKey), "\u2019s files"),
+nextSource: sourceAvailable ? void 0 : currentSource,
+returnFocusTo: filesEvidence?.opener,
+onOpenSource: (source) => adoption.openServiceFiles({ ...filesSelection, source }, filesEvidence?.opener),
+request,
+onClose: adoption.closeEvidence
+},
+JSON.stringify(filesSelection)
+), loadingSlices = setup.progress.state === "ready" && currentDetails === null && buildError === void 0 && subjectError === null && (openBuild.total_slices ?? 0) > 0, designAddress = (design) => ({
 kind: "change",
 id: openBuild.change_id,
 proposal: { revision: openBuild.request_revision, saved: !0, design }
@@ -132287,14 +132746,17 @@ operation: "approve_service_startup",
 payload: { target_id: activeTarget.id, version: version2 }
 }),
 onMessageTester: () => agents.openQuickMessage({ to: "test_writer" }),
+filesPane,
+onReviewFiles: (serviceKey, lastCheckPath, opener) => {
+let service = stageServices.find(({ id }) => id === serviceKey), source = service === void 0 ? void 0 : serviceFilesSource(service);
+source === void 0 || lastCheckPath !== void 0 && source.type !== "working_copy" || adoption.openServiceFiles({
+target_id: activeTarget.id,
+service_key: serviceKey,
+source: source.type === "working_copy" ? { ...source, lastCheckPath } : source
+}, opener);
+},
 copyReviews: {
 requests: copyReviews,
-filePane: copyFilePane,
-openFiles: (reviewID, lastCheckPath) => adoption.openWorkingCopyFiles({
-target_id: activeTarget.id,
-review_id: reviewID,
-lastCheckPath
-}),
 recheck: (reviewID) => onUpdateBuild({
 operation: "check_build_working_copy",
 payload: { target_id: activeTarget.id, review_id: reviewID }

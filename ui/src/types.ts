@@ -108,6 +108,8 @@ export interface AutoVerifyFailure {
   reason: string;
 }
 
+export type BaseNotContained = Record<string, never>;
+
 export interface BaselineCheck {
   commit: string;
   failure_reason?: "time_limit" | "stopped" | "cleanup_failed" | "cleanup_confirmed" | "dependency_preparation" | "service_imports_unreadable";
@@ -407,6 +409,16 @@ export interface ClientPackageNaming {
 
 export type ClosedBriefCorrection = Record<string, never>;
 
+export interface CommittedChanges {
+  state: ({ "type": "compared"; "value": ComparedCommits } | { "type": "other_branch"; "value": WorkingCopyBranch } | { "type": "detached"; "value": DetachedWorkingCopy } | { "type": "base_not_contained"; "value": BaseNotContained } | { "type": "base_missing"; "value": MissingBaseCommit });
+}
+
+export interface CommittedFileChange {
+  content: ({ "type": "compared"; "value": FilePatch } | { "type": "not_compared"; "value": NotComparedCommits });
+}
+
+export type ComparedCommits = Record<string, never>;
+
 export interface ConfigureModelPayload {
   gateway_addr?: string;
   model_name?: string;
@@ -546,6 +558,8 @@ export interface DesignUpdates {
   items: DesignUpdate[];
   pending_count: number;
 }
+
+export type DetachedWorkingCopy = Record<string, never>;
 
 export interface DraftAmbiguityAnswers {
   answers: Record<string, string>;
@@ -819,6 +833,8 @@ export interface MergedChange {
 
 export type MigrationAvailable = Record<string, never>;
 
+export type MissingBaseCommit = Record<string, never>;
+
 export interface ModelConfig {
   gateway_addr?: string;
   model_name?: string;
@@ -840,6 +856,8 @@ export type NewService = Record<string, never>;
 export type NoRecipient = Record<string, never>;
 
 export type NoRepositoryFindingFiles = Record<string, never>;
+
+export type NotComparedCommits = Record<string, never>;
 
 export interface OpenDesignDocumentRequestBody {
   path: string;
@@ -1224,6 +1242,20 @@ export interface ServerError {
   name: string;
   temporary: boolean;
   timeout: boolean;
+}
+
+export interface ServiceCommitFile {
+  key: string;
+  name: string;
+  status: "A" | "M" | "D" | "T";
+}
+
+export interface ServiceCommitFiles {
+  base: string;
+  commit: string;
+  files: ServiceCommitFile[];
+  next_cursor?: string;
+  total: number;
 }
 
 export interface ServiceFilesWithoutOwner {
@@ -2292,7 +2324,12 @@ export interface WaitingAgreementDetails {
   order_blocker?: BuildAgreement;
 }
 
+export interface WorkingCopyBranch {
+  name: string;
+}
+
 export interface WorkingCopyFile {
+  committed_status: " " | "A" | "M" | "D" | "T";
   index_status: " " | "M" | "T" | "A" | "D" | "U" | "?";
   key: string;
   name: string;
@@ -2300,6 +2337,7 @@ export interface WorkingCopyFile {
 }
 
 export interface WorkingCopyFileDetail {
+  committed: CommittedFileChange;
   current: FileText;
   file: WorkingCopyFile;
   head: string;
@@ -2307,9 +2345,15 @@ export interface WorkingCopyFileDetail {
 }
 
 export interface WorkingCopyFiles {
+  base: string;
+  branch: string;
+  builder: string;
+  committed: CommittedChanges;
   files: WorkingCopyFile[];
+  head: string;
   last_check_matches: WorkingCopyPathMatch[];
   next_cursor?: string;
+  read_at: string;
   revision: string;
   total: number;
 }
@@ -2638,14 +2682,28 @@ export interface ListBuildWorkingCopyFilesRequest {
   "query"?: string;
   "cursor"?: string;
   "target_id": string;
-  "review_id": string;
+  "service_key": string;
 }
 
 export interface GetBuildWorkingCopyFileRequest {
   "revision": string;
   "file": string;
   "target_id": string;
-  "review_id": string;
+  "service_key": string;
+}
+
+export interface ListServiceCommitFilesRequest {
+  "query"?: string;
+  "cursor"?: string;
+  "target_id": string;
+  "service_key": string;
+}
+
+export interface GetServiceCommitFileRequest {
+  "commit": string;
+  "file": string;
+  "target_id": string;
+  "service_key": string;
 }
 
 export type SetAsideChangeRequest = SetAsideChangeRequestBody;
@@ -2867,6 +2925,8 @@ export interface Operations {
   check_build_working_copy: { request: CheckBuildWorkingCopyRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
   list_build_working_copy_files: { request: ListBuildWorkingCopyFilesRequest; result: WorkingCopyFiles; failure: ServerError | BuildTargetChanged };
   get_build_working_copy_file: { request: GetBuildWorkingCopyFileRequest; result: WorkingCopyFileDetail; failure: ServerError | BuildTargetChanged };
+  list_service_commit_files: { request: ListServiceCommitFilesRequest; result: ServiceCommitFiles; failure: ServerError | BuildTargetChanged };
+  get_service_commit_file: { request: GetServiceCommitFileRequest; result: FileChangeDetail; failure: ServerError | BuildTargetChanged };
   set_aside_change: { request: SetAsideChangeRequest; result: WorkspaceOverview; failure: ServerError | BuildTargetChanged };
   restore_set_aside_change: { request: RestoreSetAsideChangeRequest; result: WorkspaceOverview; failure: ServerError };
   rebuild_from_scratch: { request: RebuildFromScratchRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
@@ -3239,7 +3299,7 @@ function encodeListBuildWorkingCopyFiles(request: ListBuildWorkingCopyFilesReque
     query.set("cursor", String(request.cursor));
   }
   const search = query.toString();
-  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/working-copy-reviews/" + encodeURIComponent(String(request.review_id)) + "/files" + (search === "" ? "" : "?" + search), body: undefined };
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/services/" + encodeURIComponent(String(request.service_key)) + "/working-copy/files" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeGetBuildWorkingCopyFile(request: GetBuildWorkingCopyFileRequest): EncodedRequest {
@@ -3247,7 +3307,27 @@ function encodeGetBuildWorkingCopyFile(request: GetBuildWorkingCopyFileRequest):
   query.set("revision", String(request.revision));
   query.set("file", String(request.file));
   const search = query.toString();
-  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/working-copy-reviews/" + encodeURIComponent(String(request.review_id)) + "/file" + (search === "" ? "" : "?" + search), body: undefined };
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/services/" + encodeURIComponent(String(request.service_key)) + "/working-copy/file" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeListServiceCommitFiles(request: ListServiceCommitFilesRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  if (request.query !== undefined) {
+    query.set("query", String(request.query));
+  }
+  if (request.cursor !== undefined) {
+    query.set("cursor", String(request.cursor));
+  }
+  const search = query.toString();
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/services/" + encodeURIComponent(String(request.service_key)) + "/commit/files" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeGetServiceCommitFile(request: GetServiceCommitFileRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("commit", String(request.commit));
+  query.set("file", String(request.file));
+  const search = query.toString();
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/services/" + encodeURIComponent(String(request.service_key)) + "/commit/file" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeSetAsideChange(request: SetAsideChangeRequest): EncodedRequest {
@@ -3754,6 +3834,16 @@ function decodeGetBuildWorkingCopyFileFailure(status: number, value: unknown): v
     (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
 }
 
+function decodeListServiceCommitFilesFailure(status: number, value: unknown): value is Operations["list_service_commit_files"]["failure"] {
+  return isServerError(value) ||
+    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
+}
+
+function decodeGetServiceCommitFileFailure(status: number, value: unknown): value is Operations["get_service_commit_file"]["failure"] {
+  return isServerError(value) ||
+    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
+}
+
 function decodeSetAsideChangeFailure(status: number, value: unknown): value is Operations["set_aside_change"]["failure"] {
   return isServerError(value) ||
     (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
@@ -4018,6 +4108,8 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   check_build_working_copy: { method: "POST", success: 200, encode: encodeCheckBuildWorkingCopy, decode: isBuildTargetProgress, decodeFailure: decodeCheckBuildWorkingCopyFailure },
   list_build_working_copy_files: { method: "GET", success: 200, encode: encodeListBuildWorkingCopyFiles, decode: isWorkingCopyFiles, decodeFailure: decodeListBuildWorkingCopyFilesFailure },
   get_build_working_copy_file: { method: "GET", success: 200, encode: encodeGetBuildWorkingCopyFile, decode: isWorkingCopyFileDetail, decodeFailure: decodeGetBuildWorkingCopyFileFailure },
+  list_service_commit_files: { method: "GET", success: 200, encode: encodeListServiceCommitFiles, decode: isServiceCommitFiles, decodeFailure: decodeListServiceCommitFilesFailure },
+  get_service_commit_file: { method: "GET", success: 200, encode: encodeGetServiceCommitFile, decode: isFileChangeDetail, decodeFailure: decodeGetServiceCommitFileFailure },
   set_aside_change: { method: "POST", success: 200, encode: encodeSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeSetAsideChangeFailure },
   restore_set_aside_change: { method: "POST", success: 200, encode: encodeRestoreSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeRestoreSetAsideChangeFailure },
   rebuild_from_scratch: { method: "POST", success: 200, encode: encodeRebuildFromScratch, decode: isBuildTargetProgress, decodeFailure: decodeRebuildFromScratchFailure },
@@ -4552,6 +4644,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       }
     },
+    "additionalProperties": false
+  },
+  "BaseNotContained": {
+    "type": "object",
     "additionalProperties": false
   },
   "BaselineCheck": {
@@ -6523,6 +6619,171 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "additionalProperties": false
   },
+  "CommittedChanges": {
+    "type": "object",
+    "required": [
+      "state"
+    ],
+    "properties": {
+      "state": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "compared"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ComparedCommits"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "other_branch"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/WorkingCopyBranch"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "detached"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DetachedWorkingCopy"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "base_not_contained"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/BaseNotContained"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "base_missing"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/MissingBaseCommit"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "CommittedFileChange": {
+    "type": "object",
+    "required": [
+      "content"
+    ],
+    "properties": {
+      "content": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "compared"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/FilePatch"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "not_compared"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/NotComparedCommits"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "ComparedCommits": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "ConfigureModelPayload": {
     "type": "object",
     "properties": {
@@ -8004,6 +8265,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "DetachedWorkingCopy": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "DraftAmbiguityAnswers": {
     "type": "object",
     "required": [
@@ -9465,6 +9730,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "additionalProperties": false
   },
+  "MissingBaseCommit": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "ModelConfig": {
     "type": "object",
     "properties": {
@@ -9588,6 +9857,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "additionalProperties": false
   },
   "NoRepositoryFindingFiles": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "NotComparedCommits": {
     "type": "object",
     "additionalProperties": false
   },
@@ -11568,6 +11841,63 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "timeout": {
         "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceCommitFile": {
+    "type": "object",
+    "required": [
+      "key",
+      "name",
+      "status"
+    ],
+    "properties": {
+      "key": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "A",
+          "M",
+          "D",
+          "T"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceCommitFiles": {
+    "type": "object",
+    "required": [
+      "base",
+      "commit",
+      "total",
+      "files"
+    ],
+    "properties": {
+      "base": {
+        "type": "string"
+      },
+      "commit": {
+        "type": "string"
+      },
+      "files": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ServiceCommitFile"
+        }
+      },
+      "next_cursor": {
+        "type": "string"
+      },
+      "total": {
+        "type": "integer",
+        "minimum": 0
       }
     },
     "additionalProperties": false
@@ -17521,15 +17851,38 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "WorkingCopyBranch": {
+    "type": "object",
+    "required": [
+      "name"
+    ],
+    "properties": {
+      "name": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "WorkingCopyFile": {
     "type": "object",
     "required": [
       "key",
       "name",
+      "committed_status",
       "index_status",
       "worktree_status"
     ],
     "properties": {
+      "committed_status": {
+        "type": "string",
+        "enum": [
+          " ",
+          "A",
+          "M",
+          "D",
+          "T"
+        ]
+      },
       "index_status": {
         "type": "string",
         "enum": [
@@ -17569,9 +17922,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "file",
       "head",
       "current",
+      "committed",
       "index"
     ],
     "properties": {
+      "committed": {
+        "$ref": "#/$defs/CommittedFileChange"
+      },
       "current": {
         "$ref": "#/$defs/FileText"
       },
@@ -17631,16 +17988,37 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "revision",
+      "builder",
+      "branch",
+      "base",
+      "head",
+      "read_at",
+      "committed",
       "files",
       "total",
       "last_check_matches"
     ],
     "properties": {
+      "base": {
+        "type": "string"
+      },
+      "branch": {
+        "type": "string"
+      },
+      "builder": {
+        "type": "string"
+      },
+      "committed": {
+        "$ref": "#/$defs/CommittedChanges"
+      },
       "files": {
         "type": "array",
         "items": {
           "$ref": "#/$defs/WorkingCopyFile"
         }
+      },
+      "head": {
+        "type": "string"
       },
       "last_check_matches": {
         "type": "array",
@@ -17650,6 +18028,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "next_cursor": {
         "type": "string"
+      },
+      "read_at": {
+        "type": "string",
+        "format": "date-time"
       },
       "revision": {
         "type": "string"
@@ -18892,6 +19274,11 @@ export function isSaveDiagramLayoutResult(value: unknown): value is SaveDiagramL
 // isServerError validates a parsed answer against the generated ServerError schema.
 export function isServerError(value: unknown): value is ServerError {
   return matchesSchema(value, { $ref: "#/$defs/ServerError" });
+}
+
+// isServiceCommitFiles validates a parsed answer against the generated ServiceCommitFiles schema.
+export function isServiceCommitFiles(value: unknown): value is ServiceCommitFiles {
+  return matchesSchema(value, { $ref: "#/$defs/ServiceCommitFiles" });
 }
 
 // isServiceImportFile validates a parsed answer against the generated ServiceImportFile schema.

@@ -4,9 +4,10 @@
 // verification reasons visible through repair, and shows an in-place completion hero.
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { shortCommit } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
 import type { BuildAddress, WorkspaceAddress } from "../../domain/journey";
-import { unexpectedCopyFiles } from "../../domain/roles";
+import { uncommittedCopyFiles } from "../../domain/roles";
 import { compareStartup } from "../../domain/service-startup";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorkerBlocker,
@@ -122,11 +123,14 @@ interface BuildViewProps {
   onApproveStartup?: (version: string) => void;
   onMessageTester?: () => void;
   copyReviews?: {
-    requests: readonly { review: WorkingCopyReview; title: string; handle: string; serviceKey?: string; role?: TeamRoleState }[];
-    filePane: React.ReactNode;
-    openFiles: (reviewID: WorkingCopyReview["id"], lastCheckPath?: string) => void;
+    requests: readonly { review: WorkingCopyReview; title: string; handle: string; serviceKey: string; role?: TeamRoleState }[];
     recheck: (reviewID: WorkingCopyReview["id"]) => void;
   };
+  // filesPane is the open pane of a service Builder's files, beside Build.
+  filesPane?: React.ReactNode;
+  // onReviewFiles opens a service's live or checked files, at
+  // one path from a check when the person chose it.
+  onReviewFiles?: (serviceKey: string, lastCheckPath?: string, opener?: HTMLElement) => void;
   verdict?: WorkspaceAddress;
   addWaiting?: BuildWaitingAction;
   agreedDesign?: React.ReactNode;
@@ -359,8 +363,8 @@ export function BuildView({
   included, waiting, proposals, discarded, onNavigate,
   offline = false, workerActions, activityFocusHandle, onActivityFocused,
   serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
-  onVerifyNow, onApproveStartup, onMessageTester, copyReviews, verdict, addWaiting, agreedDesign, testFeedback,
-  notice, onRetryRead, recovery, controls, busy,
+  onVerifyNow, onApproveStartup, onMessageTester, copyReviews, filesPane, onReviewFiles, verdict, addWaiting, agreedDesign,
+  testFeedback, notice, onRetryRead, recovery, controls, busy,
 }: BuildViewProps) {
   const [checkingCopy, setCheckingCopy] = useState<WorkingCopyReview["id"]>();
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
@@ -533,14 +537,16 @@ export function BuildView({
     if (!busy && checkingCopy !== undefined) {
       if (document.activeElement === document.body) {
         const checked = detail?.querySelector<HTMLElement>(`[data-copy-review="${checkingCopy}"] [data-copy-review-check]`);
-        (checked ?? detail?.querySelector<HTMLElement>("h2"))?.focus({ preventScroll: true });
+        const destination = checked ?? detail?.querySelector<HTMLElement>("h2");
+        if (checked === null) destination?.scrollIntoView?.({ block: "nearest" });
+        destination?.focus({ preventScroll: true });
       }
       setCheckingCopy(undefined);
     }
     if (requestedReview !== undefined && loadingSlices) return;
     if (requestedReview === undefined && recoveryKey === undefined && !detailRequested.current) return;
     const action = requestedReview !== undefined
-      ? detail?.querySelector<HTMLElement>(`[data-copy-review="${requestedReview.review.id}"] [data-primary-action="true"]:not(:disabled)`)
+      ? detail?.querySelector<HTMLElement>(`[data-copy-review="${requestedReview.review.id}"] [data-copy-review-heading]`)
       : recoveryKey === undefined ? null : detail?.querySelector<HTMLElement>("[data-activity-recovery]:not(:disabled)");
     const destination = action ?? detail?.querySelector<HTMLElement>("h2");
     detailRequested.current = false;
@@ -739,6 +745,7 @@ export function BuildView({
             key={selectedRow?.key}
             targetID={targetID}
             workerActions={workerActions}
+            onReviewFiles={onReviewFiles}
             selectedRow={selectedRow}
             phase={phase}
             paused={paused}
@@ -776,23 +783,41 @@ export function BuildView({
               onSelectRow(key);
             }}
           />
-          {copyReviews?.requests.map(({ review, title, role }) => (
+          {copyReviews?.requests.map(({ review, title, role, serviceKey }) => (
             <Alert key={review.id} variant="warning" data-copy-review={review.id}>
-              <strong>{title}</strong>
-              {role?.has_terminal && workerActions !== undefined ? (
-                <p>Save your work outside this copy before checking again.</p>
-              ) : null}
+              <h3 className="build-copy-review-title" data-copy-review-heading="" tabIndex={-1}>{title}</h3>
+              <div className="build-copy-evidence">
+                <p>
+                  The last completed check found {uncommittedCopyFiles(review.path_count)} in <code>{displayFilePath(review.folder)}</code>
+                  {review.checkout.kind === "on_branch" ? <> on <code>{review.checkout.name}</code></>
+                    : <> at commit <code>{shortCommit(review.commit)}</code></>}.
+                </p>
+                {review.path_count === 0 ? null : <>
+                  {review.checkout.kind === "detached" || review.checkout.name !== review.expected_branch
+                    ? <p>The Builder couldn’t switch to its assigned branch while these changes were uncommitted.</p>
+                    : null}
+                  <p>
+                    {review.checkout.kind === "detached"
+                      ? "Create a branch in this copy before committing. You can also stash the changes, including new files."
+                      : "Commit the changes on this branch or stash them, including new files."}
+                    {" "}Then check again to let the Builder resume.
+                  </p>
+                </>}
+              </div>
               <div className="workspace-actions">
-                <Button variant="primary" disabled={busy || offline} onClick={() => copyReviews.openFiles(review.id)}>
-                  Review current files
-                </Button>
-                <Button variant="secondary" disabled={busy || offline} aria-busy={checkingCopy === review.id || undefined}
+                <Button variant="primary" disabled={busy || offline} aria-busy={checkingCopy === review.id || undefined}
                   data-copy-review-check="" onClick={() => {
                     setCheckingCopy(review.id);
                     copyReviews.recheck(review.id);
                   }}>
                   {checkingCopy === review.id ? "Checking the copy…" : "Check the copy again"}
                 </Button>
+                {onReviewFiles === undefined || review.paths.length > 0 || selectedRow?.key === `service:${serviceKey}` ? null : (
+                  <Button variant="secondary" disabled={busy || offline}
+                    onClick={(event) => onReviewFiles(serviceKey, undefined, event.currentTarget)}>
+                    Browse current files
+                  </Button>
+                )}
                 {role === undefined || workerActions === undefined ? null : (
                   <Button variant="secondary" disabled={busy || offline} onClick={() => workerActions.message(role)}>Message Builder</Button>
                 )}
@@ -802,22 +827,19 @@ export function BuildView({
                   </Button>
                 )}
               </div>
-              {review.path_count > 0 ? (
-                <div className="build-copy-evidence">
-                  <p>The last check found {unexpectedCopyFiles(review.path_count)}.</p>
-                  {review.paths.length > 0 ? <ul className="build-conflicts" aria-label="Files from the last check">
-                    {review.paths.map((path, index) => (
-                      <li key={index}>
-                        <LinkButton variant="text" disabled={busy || offline}
-                          onClick={() => copyReviews.openFiles(review.id, path)}>
-                          <code>{displayFilePath(path)}</code>
-                        </LinkButton>
-                      </li>
-                    ))}
-                    {review.path_count > review.paths.length ? <li>and {review.path_count - review.paths.length} more</li> : null}
-                  </ul> : null}
-                </div>
-              ) : null}
+              {review.paths.length === 0 ? null : <ul className="build-conflicts" aria-label="Files from the last check">
+                {review.paths.map((path, index) => (
+                  <li key={index}>
+                    {onReviewFiles === undefined ? <code>{displayFilePath(path)}</code> : (
+                      <LinkButton variant="text" disabled={busy || offline}
+                        onClick={(event) => onReviewFiles(serviceKey, path, event.currentTarget)}>
+                        <code>{displayFilePath(path)}</code>
+                      </LinkButton>
+                    )}
+                  </li>
+                ))}
+                {review.path_count > review.paths.length ? <li>and {review.path_count - review.paths.length} more</li> : null}
+              </ul>}
             </Alert>
           ))}
           {recovery === undefined ? null : (
@@ -829,7 +851,7 @@ export function BuildView({
         </section>
       </div>
     </WorkspaceStage>
-    {copyReviews?.filePane}
+    {filesPane}
     <ModalDialog id="rebuild-from-scratch" open={buildToRebuild !== undefined} title="Rebuild from scratch?"
       onClose={() => setBuildToRebuild(undefined)}
       footer={<div className="build-confirm-actions">

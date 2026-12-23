@@ -3386,29 +3386,72 @@ type CheckBuildWorkingCopyResponseBody struct {
 type ListBuildWorkingCopyFilesResponseBody struct {
 	// Listing identity to send when the owner opens a selected file.
 	Revision *string `form:"revision,omitempty" json:"revision,omitempty" xml:"revision,omitempty"`
+	// Handle of the Builder whose copy Highbay read.
+	Builder *string `form:"builder,omitempty" json:"builder,omitempty" xml:"builder,omitempty"`
+	// The branch Highbay assigned to this service's Builder.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// The commit on which Highbay based the assignment.
+	Base *string `form:"base,omitempty" json:"base,omitempty" xml:"base,omitempty"`
+	// The commit checked out in the copy when Highbay read it.
+	Head *string `form:"head,omitempty" json:"head,omitempty" xml:"head,omitempty"`
+	// When Highbay read the copy. The listing does not change after this time.
+	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
+	// Whether the files state the Builder's committed changes.
+	Committed *CommittedChangesResponseBody `form:"committed,omitempty" json:"committed,omitempty" xml:"committed,omitempty"`
 	// Matching paths in this page.
 	Files []*WorkingCopyFileResponseBody `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
 	// Number of paths in the current listing that match the search.
 	Total *int `form:"total,omitempty" json:"total,omitempty" xml:"total,omitempty"`
 	// Continuation for the same listing and search when more paths match.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
-	// Exact matches for paths named by the last check. This is an empty array on
-	// search results and continuation pages. Ambiguous display names have no match.
+	// Exact matches for paths named by the last check of an unresolved
+	// working-copy review. This is an empty array when the service has no
+	// unresolved review, and on search results and continuation pages. Ambiguous
+	// display names have no match.
 	LastCheckMatches []*WorkingCopyPathMatchResponseBody `form:"last_check_matches,omitempty" json:"last_check_matches,omitempty" xml:"last_check_matches,omitempty"`
 }
 
 // GetBuildWorkingCopyFileResponseBody is the type of the "highbay" service
 // "get_build_working_copy_file" endpoint HTTP response body.
 type GetBuildWorkingCopyFileResponseBody struct {
-	// The selected path and the current status used to read it.
+	// The selected path and the statuses used to read it.
 	File *WorkingCopyFileResponseBody `form:"file,omitempty" json:"file,omitempty" xml:"file,omitempty"`
-	// The current checked-out commit used for the staged comparison.
+	// The checked-out commit used for the committed and staged comparisons.
 	Head *string `form:"head,omitempty" json:"head,omitempty" xml:"head,omitempty"`
 	// The current working file.
 	Current *FileTextResponseBody `form:"current,omitempty" json:"current,omitempty" xml:"current,omitempty"`
+	// Changes from the assignment's base to HEAD.
+	Committed *CommittedFileChangeResponseBody `form:"committed,omitempty" json:"committed,omitempty" xml:"committed,omitempty"`
 	// The path's index state: one entry with its staged and unstaged comparisons,
 	// or unresolved merge stages with neither.
 	Index *WorkingCopyIndexResponseBody `form:"index,omitempty" json:"index,omitempty" xml:"index,omitempty"`
+}
+
+// ListServiceCommitFilesResponseBody is the type of the "highbay" service
+// "list_service_commit_files" endpoint HTTP response body.
+type ListServiceCommitFilesResponseBody struct {
+	// The commit the service started from.
+	Base *string `form:"base,omitempty" json:"base,omitempty" xml:"base,omitempty"`
+	// The service's checked commit. Opening a file sends it, so a later check
+	// never shows a different version silently.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// How many changed paths match the search.
+	Total *int `form:"total,omitempty" json:"total,omitempty" xml:"total,omitempty"`
+	// The matching paths on this page, in byte order.
+	Files []*ServiceCommitFileResponseBody `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
+	// Continuation for the next page of the same listing and search.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+}
+
+// GetServiceCommitFileResponseBody is the type of the "highbay" service
+// "get_service_commit_file" endpoint HTTP response body.
+type GetServiceCommitFileResponseBody struct {
+	// The file in the earlier version.
+	Before *FileTextResponseBody `form:"before,omitempty" json:"before,omitempty" xml:"before,omitempty"`
+	// The file in the later version.
+	After *FileTextResponseBody `form:"after,omitempty" json:"after,omitempty" xml:"after,omitempty"`
+	// The changes from the earlier version to the later one.
+	Patch *FilePatchResponseBody `form:"patch,omitempty" json:"patch,omitempty" xml:"patch,omitempty"`
 }
 
 // SetAsideChangeResponseBody is the type of the "highbay" service
@@ -12618,6 +12661,44 @@ type ListBuildWorkingCopyFilesNotFoundResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// ListBuildWorkingCopyFilesServiceNotInProgressResponseBody is the type of the
+// "highbay" service "list_build_working_copy_files" endpoint HTTP response
+// body for the "service_not_in_progress" error.
+type ListBuildWorkingCopyFilesServiceNotInProgressResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListBuildWorkingCopyFilesWorkingCopyBusyResponseBody is the type of the
+// "highbay" service "list_build_working_copy_files" endpoint HTTP response
+// body for the "working_copy_busy" error.
+type ListBuildWorkingCopyFilesWorkingCopyBusyResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // ListBuildWorkingCopyFilesConflictResponseBody is the type of the "highbay"
 // service "list_build_working_copy_files" endpoint HTTP response body for the
 // "conflict" error.
@@ -12745,6 +12826,44 @@ type GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// GetBuildWorkingCopyFileServiceNotInProgressResponseBody is the type of the
+// "highbay" service "get_build_working_copy_file" endpoint HTTP response body
+// for the "service_not_in_progress" error.
+type GetBuildWorkingCopyFileServiceNotInProgressResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetBuildWorkingCopyFileWorkingCopyBusyResponseBody is the type of the
+// "highbay" service "get_build_working_copy_file" endpoint HTTP response body
+// for the "working_copy_busy" error.
+type GetBuildWorkingCopyFileWorkingCopyBusyResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // GetBuildWorkingCopyFileConflictResponseBody is the type of the "highbay"
 // service "get_build_working_copy_file" endpoint HTTP response body for the
 // "conflict" error.
@@ -12819,6 +12938,317 @@ type GetBuildWorkingCopyFileUnavailableResponseBody struct {
 // service "get_build_working_copy_file" endpoint HTTP response body for the
 // "forbidden" error.
 type GetBuildWorkingCopyFileForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListServiceCommitFilesNotFoundResponseBody is the type of the "highbay"
+// service "list_service_commit_files" endpoint HTTP response body for the
+// "not_found" error.
+type ListServiceCommitFilesNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListServiceCommitFilesServiceNotCheckedResponseBody is the type of the
+// "highbay" service "list_service_commit_files" endpoint HTTP response body
+// for the "service_not_checked" error.
+type ListServiceCommitFilesServiceNotCheckedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListServiceCommitFilesCommitUnavailableResponseBody is the type of the
+// "highbay" service "list_service_commit_files" endpoint HTTP response body
+// for the "commit_unavailable" error.
+type ListServiceCommitFilesCommitUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListServiceCommitFilesConflictResponseBody is the type of the "highbay"
+// service "list_service_commit_files" endpoint HTTP response body for the
+// "conflict" error.
+type ListServiceCommitFilesConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListServiceCommitFilesTargetChangedResponseBody is the type of the "highbay"
+// service "list_service_commit_files" endpoint HTTP response body for the
+// "target_changed" error.
+type ListServiceCommitFilesTargetChangedResponseBody struct {
+	// Error name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// What the owner can review before trying the action again.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Newest target already accepted into the open build, including a target whose
+	// setup is still underway.
+	Target *BuildTargetResponseBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+}
+
+// ListServiceCommitFilesUnprocessableResponseBody is the type of the "highbay"
+// service "list_service_commit_files" endpoint HTTP response body for the
+// "unprocessable" error.
+type ListServiceCommitFilesUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListServiceCommitFilesUnavailableResponseBody is the type of the "highbay"
+// service "list_service_commit_files" endpoint HTTP response body for the
+// "unavailable" error.
+type ListServiceCommitFilesUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListServiceCommitFilesForbiddenResponseBody is the type of the "highbay"
+// service "list_service_commit_files" endpoint HTTP response body for the
+// "forbidden" error.
+type ListServiceCommitFilesForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetServiceCommitFileNotFoundResponseBody is the type of the "highbay"
+// service "get_service_commit_file" endpoint HTTP response body for the
+// "not_found" error.
+type GetServiceCommitFileNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetServiceCommitFileServiceCommitFileMissingResponseBody is the type of the
+// "highbay" service "get_service_commit_file" endpoint HTTP response body for
+// the "service_commit_file_missing" error.
+type GetServiceCommitFileServiceCommitFileMissingResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetServiceCommitFileServiceNotCheckedResponseBody is the type of the
+// "highbay" service "get_service_commit_file" endpoint HTTP response body for
+// the "service_not_checked" error.
+type GetServiceCommitFileServiceNotCheckedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetServiceCommitFileCommitUnavailableResponseBody is the type of the
+// "highbay" service "get_service_commit_file" endpoint HTTP response body for
+// the "commit_unavailable" error.
+type GetServiceCommitFileCommitUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetServiceCommitFileConflictResponseBody is the type of the "highbay"
+// service "get_service_commit_file" endpoint HTTP response body for the
+// "conflict" error.
+type GetServiceCommitFileConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetServiceCommitFileTargetChangedResponseBody is the type of the "highbay"
+// service "get_service_commit_file" endpoint HTTP response body for the
+// "target_changed" error.
+type GetServiceCommitFileTargetChangedResponseBody struct {
+	// Error name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// What the owner can review before trying the action again.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Newest target already accepted into the open build, including a target whose
+	// setup is still underway.
+	Target *BuildTargetResponseBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+}
+
+// GetServiceCommitFileUnprocessableResponseBody is the type of the "highbay"
+// service "get_service_commit_file" endpoint HTTP response body for the
+// "unprocessable" error.
+type GetServiceCommitFileUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetServiceCommitFileUnavailableResponseBody is the type of the "highbay"
+// service "get_service_commit_file" endpoint HTTP response body for the
+// "unavailable" error.
+type GetServiceCommitFileUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetServiceCommitFileForbiddenResponseBody is the type of the "highbay"
+// service "get_service_commit_file" endpoint HTTP response body for the
+// "forbidden" error.
+type GetServiceCommitFileForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -19119,6 +19549,25 @@ type TestWriterNoWorkResponseBody struct {
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
+// CommittedChangesResponseBody is used to define fields on response body types.
+type CommittedChangesResponseBody struct {
+	// Compared, or the reason the commits are not compared.
+	State *CommittedChangesStateResponseBody `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+}
+
+// ComparedCommitsResponseBody is used to define fields on response body types.
+type ComparedCommitsResponseBody struct {
+}
+
+// BaseNotContainedResponseBody is used to define fields on response body types.
+type BaseNotContainedResponseBody struct {
+}
+
+// MissingBaseCommitResponseBody is used to define fields on response body
+// types.
+type MissingBaseCommitResponseBody struct {
+}
+
 // WorkingCopyFileResponseBody is used to define fields on response body types.
 type WorkingCopyFileResponseBody struct {
 	// Identity to send when the owner opens this file.
@@ -19128,6 +19577,11 @@ type WorkingCopyFileResponseBody struct {
 	// whitespace characters, spaces at its edges or in runs, and bytes that are
 	// not UTF-8, so two paths never share a label.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// How the Builder's commits change the path from the assignment's base to
+	// HEAD: A added, M modified, D deleted or T type changed. A space when the
+	// commits leave it unchanged, and always a space when the listing does not
+	// compare the commits.
+	CommittedStatus *string `form:"committed_status,omitempty" json:"committed_status,omitempty" xml:"committed_status,omitempty"`
 	// Git's first status column, describing the index or a merge conflict.
 	IndexStatus *string `form:"index_status,omitempty" json:"index_status,omitempty" xml:"index_status,omitempty"`
 	// Git's second status column, describing the file in the working copy or a
@@ -19144,6 +19598,18 @@ type WorkingCopyPathMatchResponseBody struct {
 	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
 }
 
+// CommittedFileChangeResponseBody is used to define fields on response body
+// types.
+type CommittedFileChangeResponseBody struct {
+	// The comparison from the base to HEAD, or that the commits are not compared.
+	Content *CommittedFileChangeContentResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
+}
+
+// NotComparedCommitsResponseBody is used to define fields on response body
+// types.
+type NotComparedCommitsResponseBody struct {
+}
+
 // ResolvedWorkingCopyIndexResponseBody is used to define fields on response
 // body types.
 type ResolvedWorkingCopyIndexResponseBody struct {
@@ -19156,6 +19622,19 @@ type ResolvedWorkingCopyIndexResponseBody struct {
 // UnresolvedWorkingCopyIndexResponseBody is used to define fields on response
 // body types.
 type UnresolvedWorkingCopyIndexResponseBody struct {
+}
+
+// ServiceCommitFileResponseBody is used to define fields on response body
+// types.
+type ServiceCommitFileResponseBody struct {
+	// Identity to send when the owner opens this file.
+	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
+	// The path's label. Characters a reader can't tell apart are escaped one path
+	// part at a time, the same way the Builder's working-copy listing labels them.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// How the commits change the path: added, modified, deleted, or changed in
+	// type.
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 }
 
 // VerifiedBuildTargetResponseBody is used to define fields on response body
@@ -25708,6 +26187,445 @@ func (u *CheckedSourceContentResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(CheckedSourceContentResponseBodyKindSource),
 			string(CheckedSourceContentResponseBodyKindOmitted),
+		})
+	}
+	return nil
+}
+
+// CommittedChangesStateResponseBody holds exactly one of its branch values.
+type CommittedChangesStateResponseBody struct {
+	kind             CommittedChangesStateResponseBodyKind
+	compared         *ComparedCommitsResponseBody
+	otherBranch      *WorkingCopyBranchResponseBody
+	detached         *DetachedWorkingCopyResponseBody
+	baseNotContained *BaseNotContainedResponseBody
+	baseMissing      *MissingBaseCommitResponseBody
+}
+
+// CommittedChangesStateResponseBodyKind records which CommittedChangesStateResponseBody branch is selected.
+type CommittedChangesStateResponseBodyKind string
+
+const (
+	// CommittedChangesStateResponseBodyKindCompared identifies the compared branch.
+	CommittedChangesStateResponseBodyKindCompared CommittedChangesStateResponseBodyKind = "compared"
+	// CommittedChangesStateResponseBodyKindOtherBranch identifies the other_branch branch.
+	CommittedChangesStateResponseBodyKindOtherBranch CommittedChangesStateResponseBodyKind = "other_branch"
+	// CommittedChangesStateResponseBodyKindDetached identifies the detached branch.
+	CommittedChangesStateResponseBodyKindDetached CommittedChangesStateResponseBodyKind = "detached"
+	// CommittedChangesStateResponseBodyKindBaseNotContained identifies the base_not_contained branch.
+	CommittedChangesStateResponseBodyKindBaseNotContained CommittedChangesStateResponseBodyKind = "base_not_contained"
+	// CommittedChangesStateResponseBodyKindBaseMissing identifies the base_missing branch.
+	CommittedChangesStateResponseBodyKindBaseMissing CommittedChangesStateResponseBodyKind = "base_missing"
+)
+
+// Kind returns the selected branch.
+func (u CommittedChangesStateResponseBody) Kind() CommittedChangesStateResponseBodyKind {
+	return u.kind
+}
+
+// NewCommittedChangesStateResponseBodyCompared constructs CommittedChangesStateResponseBody with the compared branch set.
+func NewCommittedChangesStateResponseBodyCompared(v *ComparedCommitsResponseBody) CommittedChangesStateResponseBody {
+	return CommittedChangesStateResponseBody{
+		kind:     CommittedChangesStateResponseBodyKindCompared,
+		compared: v,
+	}
+}
+
+// AsCompared returns the value when the compared branch is selected.
+func (u CommittedChangesStateResponseBody) AsCompared() (_ *ComparedCommitsResponseBody, ok bool) {
+	if u.kind != CommittedChangesStateResponseBodyKindCompared {
+		return
+	}
+	return u.compared, true
+}
+
+// SetCompared selects the compared branch and stores v.
+func (u *CommittedChangesStateResponseBody) SetCompared(v *ComparedCommitsResponseBody) {
+	*u = CommittedChangesStateResponseBody{
+		kind:     CommittedChangesStateResponseBodyKindCompared,
+		compared: v,
+	}
+}
+
+// NewCommittedChangesStateResponseBodyOtherBranch constructs CommittedChangesStateResponseBody with the other_branch branch set.
+func NewCommittedChangesStateResponseBodyOtherBranch(v *WorkingCopyBranchResponseBody) CommittedChangesStateResponseBody {
+	return CommittedChangesStateResponseBody{
+		kind:        CommittedChangesStateResponseBodyKindOtherBranch,
+		otherBranch: v,
+	}
+}
+
+// AsOtherBranch returns the value when the other_branch branch is selected.
+func (u CommittedChangesStateResponseBody) AsOtherBranch() (_ *WorkingCopyBranchResponseBody, ok bool) {
+	if u.kind != CommittedChangesStateResponseBodyKindOtherBranch {
+		return
+	}
+	return u.otherBranch, true
+}
+
+// SetOtherBranch selects the other_branch branch and stores v.
+func (u *CommittedChangesStateResponseBody) SetOtherBranch(v *WorkingCopyBranchResponseBody) {
+	*u = CommittedChangesStateResponseBody{
+		kind:        CommittedChangesStateResponseBodyKindOtherBranch,
+		otherBranch: v,
+	}
+}
+
+// NewCommittedChangesStateResponseBodyDetached constructs CommittedChangesStateResponseBody with the detached branch set.
+func NewCommittedChangesStateResponseBodyDetached(v *DetachedWorkingCopyResponseBody) CommittedChangesStateResponseBody {
+	return CommittedChangesStateResponseBody{
+		kind:     CommittedChangesStateResponseBodyKindDetached,
+		detached: v,
+	}
+}
+
+// AsDetached returns the value when the detached branch is selected.
+func (u CommittedChangesStateResponseBody) AsDetached() (_ *DetachedWorkingCopyResponseBody, ok bool) {
+	if u.kind != CommittedChangesStateResponseBodyKindDetached {
+		return
+	}
+	return u.detached, true
+}
+
+// SetDetached selects the detached branch and stores v.
+func (u *CommittedChangesStateResponseBody) SetDetached(v *DetachedWorkingCopyResponseBody) {
+	*u = CommittedChangesStateResponseBody{
+		kind:     CommittedChangesStateResponseBodyKindDetached,
+		detached: v,
+	}
+}
+
+// NewCommittedChangesStateResponseBodyBaseNotContained constructs CommittedChangesStateResponseBody with the base_not_contained branch set.
+func NewCommittedChangesStateResponseBodyBaseNotContained(v *BaseNotContainedResponseBody) CommittedChangesStateResponseBody {
+	return CommittedChangesStateResponseBody{
+		kind:             CommittedChangesStateResponseBodyKindBaseNotContained,
+		baseNotContained: v,
+	}
+}
+
+// AsBaseNotContained returns the value when the base_not_contained branch is selected.
+func (u CommittedChangesStateResponseBody) AsBaseNotContained() (_ *BaseNotContainedResponseBody, ok bool) {
+	if u.kind != CommittedChangesStateResponseBodyKindBaseNotContained {
+		return
+	}
+	return u.baseNotContained, true
+}
+
+// SetBaseNotContained selects the base_not_contained branch and stores v.
+func (u *CommittedChangesStateResponseBody) SetBaseNotContained(v *BaseNotContainedResponseBody) {
+	*u = CommittedChangesStateResponseBody{
+		kind:             CommittedChangesStateResponseBodyKindBaseNotContained,
+		baseNotContained: v,
+	}
+}
+
+// NewCommittedChangesStateResponseBodyBaseMissing constructs CommittedChangesStateResponseBody with the base_missing branch set.
+func NewCommittedChangesStateResponseBodyBaseMissing(v *MissingBaseCommitResponseBody) CommittedChangesStateResponseBody {
+	return CommittedChangesStateResponseBody{
+		kind:        CommittedChangesStateResponseBodyKindBaseMissing,
+		baseMissing: v,
+	}
+}
+
+// AsBaseMissing returns the value when the base_missing branch is selected.
+func (u CommittedChangesStateResponseBody) AsBaseMissing() (_ *MissingBaseCommitResponseBody, ok bool) {
+	if u.kind != CommittedChangesStateResponseBodyKindBaseMissing {
+		return
+	}
+	return u.baseMissing, true
+}
+
+// SetBaseMissing selects the base_missing branch and stores v.
+func (u *CommittedChangesStateResponseBody) SetBaseMissing(v *MissingBaseCommitResponseBody) {
+	*u = CommittedChangesStateResponseBody{
+		kind:        CommittedChangesStateResponseBodyKindBaseMissing,
+		baseMissing: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u CommittedChangesStateResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u CommittedChangesStateResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(CommittedChangesStateResponseBodyKindCompared),
+			string(CommittedChangesStateResponseBodyKindOtherBranch),
+			string(CommittedChangesStateResponseBodyKindDetached),
+			string(CommittedChangesStateResponseBodyKindBaseNotContained),
+			string(CommittedChangesStateResponseBodyKindBaseMissing),
+		})
+	case CommittedChangesStateResponseBodyKindCompared:
+		if u.compared == nil {
+			return nil, goa.MissingFieldError("value", "CommittedChangesStateResponseBody")
+		}
+		return u.compared, nil
+	case CommittedChangesStateResponseBodyKindOtherBranch:
+		if u.otherBranch == nil {
+			return nil, goa.MissingFieldError("value", "CommittedChangesStateResponseBody")
+		}
+		return u.otherBranch, nil
+	case CommittedChangesStateResponseBodyKindDetached:
+		if u.detached == nil {
+			return nil, goa.MissingFieldError("value", "CommittedChangesStateResponseBody")
+		}
+		return u.detached, nil
+	case CommittedChangesStateResponseBodyKindBaseNotContained:
+		if u.baseNotContained == nil {
+			return nil, goa.MissingFieldError("value", "CommittedChangesStateResponseBody")
+		}
+		return u.baseNotContained, nil
+	case CommittedChangesStateResponseBodyKindBaseMissing:
+		if u.baseMissing == nil {
+			return nil, goa.MissingFieldError("value", "CommittedChangesStateResponseBody")
+		}
+		return u.baseMissing, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(CommittedChangesStateResponseBodyKindCompared),
+			string(CommittedChangesStateResponseBodyKindOtherBranch),
+			string(CommittedChangesStateResponseBodyKindDetached),
+			string(CommittedChangesStateResponseBodyKindBaseNotContained),
+			string(CommittedChangesStateResponseBodyKindBaseMissing),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u CommittedChangesStateResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *CommittedChangesStateResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "CommittedChangesStateResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(CommittedChangesStateResponseBodyKindCompared):
+		var v *ComparedCommitsResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCompared(v)
+	case string(CommittedChangesStateResponseBodyKindOtherBranch):
+		var v *WorkingCopyBranchResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOtherBranch(v)
+	case string(CommittedChangesStateResponseBodyKindDetached):
+		var v *DetachedWorkingCopyResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDetached(v)
+	case string(CommittedChangesStateResponseBodyKindBaseNotContained):
+		var v *BaseNotContainedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBaseNotContained(v)
+	case string(CommittedChangesStateResponseBodyKindBaseMissing):
+		var v *MissingBaseCommitResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBaseMissing(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "CommittedChangesStateResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(CommittedChangesStateResponseBodyKindCompared),
+			string(CommittedChangesStateResponseBodyKindOtherBranch),
+			string(CommittedChangesStateResponseBodyKindDetached),
+			string(CommittedChangesStateResponseBodyKindBaseNotContained),
+			string(CommittedChangesStateResponseBodyKindBaseMissing),
+		})
+	}
+	return nil
+}
+
+// CommittedFileChangeContentResponseBody holds exactly one of its branch values.
+type CommittedFileChangeContentResponseBody struct {
+	kind        CommittedFileChangeContentResponseBodyKind
+	compared    *FilePatchResponseBody
+	notCompared *NotComparedCommitsResponseBody
+}
+
+// CommittedFileChangeContentResponseBodyKind records which CommittedFileChangeContentResponseBody branch is selected.
+type CommittedFileChangeContentResponseBodyKind string
+
+const (
+	// CommittedFileChangeContentResponseBodyKindCompared identifies the compared branch.
+	CommittedFileChangeContentResponseBodyKindCompared CommittedFileChangeContentResponseBodyKind = "compared"
+	// CommittedFileChangeContentResponseBodyKindNotCompared identifies the not_compared branch.
+	CommittedFileChangeContentResponseBodyKindNotCompared CommittedFileChangeContentResponseBodyKind = "not_compared"
+)
+
+// Kind returns the selected branch.
+func (u CommittedFileChangeContentResponseBody) Kind() CommittedFileChangeContentResponseBodyKind {
+	return u.kind
+}
+
+// NewCommittedFileChangeContentResponseBodyCompared constructs CommittedFileChangeContentResponseBody with the compared branch set.
+func NewCommittedFileChangeContentResponseBodyCompared(v *FilePatchResponseBody) CommittedFileChangeContentResponseBody {
+	return CommittedFileChangeContentResponseBody{
+		kind:     CommittedFileChangeContentResponseBodyKindCompared,
+		compared: v,
+	}
+}
+
+// AsCompared returns the value when the compared branch is selected.
+func (u CommittedFileChangeContentResponseBody) AsCompared() (_ *FilePatchResponseBody, ok bool) {
+	if u.kind != CommittedFileChangeContentResponseBodyKindCompared {
+		return
+	}
+	return u.compared, true
+}
+
+// SetCompared selects the compared branch and stores v.
+func (u *CommittedFileChangeContentResponseBody) SetCompared(v *FilePatchResponseBody) {
+	*u = CommittedFileChangeContentResponseBody{
+		kind:     CommittedFileChangeContentResponseBodyKindCompared,
+		compared: v,
+	}
+}
+
+// NewCommittedFileChangeContentResponseBodyNotCompared constructs CommittedFileChangeContentResponseBody with the not_compared branch set.
+func NewCommittedFileChangeContentResponseBodyNotCompared(v *NotComparedCommitsResponseBody) CommittedFileChangeContentResponseBody {
+	return CommittedFileChangeContentResponseBody{
+		kind:        CommittedFileChangeContentResponseBodyKindNotCompared,
+		notCompared: v,
+	}
+}
+
+// AsNotCompared returns the value when the not_compared branch is selected.
+func (u CommittedFileChangeContentResponseBody) AsNotCompared() (_ *NotComparedCommitsResponseBody, ok bool) {
+	if u.kind != CommittedFileChangeContentResponseBodyKindNotCompared {
+		return
+	}
+	return u.notCompared, true
+}
+
+// SetNotCompared selects the not_compared branch and stores v.
+func (u *CommittedFileChangeContentResponseBody) SetNotCompared(v *NotComparedCommitsResponseBody) {
+	*u = CommittedFileChangeContentResponseBody{
+		kind:        CommittedFileChangeContentResponseBodyKindNotCompared,
+		notCompared: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u CommittedFileChangeContentResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u CommittedFileChangeContentResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(CommittedFileChangeContentResponseBodyKindCompared),
+			string(CommittedFileChangeContentResponseBodyKindNotCompared),
+		})
+	case CommittedFileChangeContentResponseBodyKindCompared:
+		if u.compared == nil {
+			return nil, goa.MissingFieldError("value", "CommittedFileChangeContentResponseBody")
+		}
+		return u.compared, nil
+	case CommittedFileChangeContentResponseBodyKindNotCompared:
+		if u.notCompared == nil {
+			return nil, goa.MissingFieldError("value", "CommittedFileChangeContentResponseBody")
+		}
+		return u.notCompared, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(CommittedFileChangeContentResponseBodyKindCompared),
+			string(CommittedFileChangeContentResponseBodyKindNotCompared),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u CommittedFileChangeContentResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *CommittedFileChangeContentResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "CommittedFileChangeContentResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(CommittedFileChangeContentResponseBodyKindCompared):
+		var v *FilePatchResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCompared(v)
+	case string(CommittedFileChangeContentResponseBodyKindNotCompared):
+		var v *NotComparedCommitsResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotCompared(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "CommittedFileChangeContentResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(CommittedFileChangeContentResponseBodyKindCompared),
+			string(CommittedFileChangeContentResponseBodyKindNotCompared),
 		})
 	}
 	return nil
@@ -51574,9 +52492,15 @@ func NewCheckBuildWorkingCopyForbidden(body *CheckBuildWorkingCopyForbiddenRespo
 func NewListBuildWorkingCopyFilesWorkingCopyFilesOK(body *ListBuildWorkingCopyFilesResponseBody) *highbay.WorkingCopyFiles {
 	v := &highbay.WorkingCopyFiles{
 		Revision:   highbay.WorkingCopyListingRevision(*body.Revision),
+		Builder:    *body.Builder,
+		Branch:     *body.Branch,
+		Base:       highbay.RepositoryCommit(*body.Base),
+		Head:       highbay.RepositoryCommit(*body.Head),
+		ReadAt:     *body.ReadAt,
 		Total:      *body.Total,
 		NextCursor: body.NextCursor,
 	}
+	v.Committed = unmarshalCommittedChangesResponseBodyToHighbayCommittedChanges(body.Committed)
 	v.Files = make([]*highbay.WorkingCopyFile, len(body.Files))
 	for i, val := range body.Files {
 		if val == nil {
@@ -51600,6 +52524,36 @@ func NewListBuildWorkingCopyFilesWorkingCopyFilesOK(body *ListBuildWorkingCopyFi
 // NewListBuildWorkingCopyFilesNotFound builds a highbay service
 // list_build_working_copy_files endpoint not_found error.
 func NewListBuildWorkingCopyFilesNotFound(body *ListBuildWorkingCopyFilesNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListBuildWorkingCopyFilesServiceNotInProgress builds a highbay service
+// list_build_working_copy_files endpoint service_not_in_progress error.
+func NewListBuildWorkingCopyFilesServiceNotInProgress(body *ListBuildWorkingCopyFilesServiceNotInProgressResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListBuildWorkingCopyFilesWorkingCopyBusy builds a highbay service
+// list_build_working_copy_files endpoint working_copy_busy error.
+func NewListBuildWorkingCopyFilesWorkingCopyBusy(body *ListBuildWorkingCopyFilesWorkingCopyBusyResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -51694,6 +52648,7 @@ func NewGetBuildWorkingCopyFileWorkingCopyFileDetailOK(body *GetBuildWorkingCopy
 	}
 	v.File = unmarshalWorkingCopyFileResponseBodyToHighbayWorkingCopyFile(body.File)
 	v.Current = unmarshalFileTextResponseBodyToHighbayFileText(body.Current)
+	v.Committed = unmarshalCommittedFileChangeResponseBodyToHighbayCommittedFileChange(body.Committed)
 	switch string(body.Index.Kind()) {
 	case "resolved":
 		actual, _ := body.Index.AsResolved()
@@ -51736,6 +52691,36 @@ func NewGetBuildWorkingCopyFileNotFound(body *GetBuildWorkingCopyFileNotFoundRes
 // NewGetBuildWorkingCopyFileWorkingCopyFileMissing builds a highbay service
 // get_build_working_copy_file endpoint working_copy_file_missing error.
 func NewGetBuildWorkingCopyFileWorkingCopyFileMissing(body *GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetBuildWorkingCopyFileServiceNotInProgress builds a highbay service
+// get_build_working_copy_file endpoint service_not_in_progress error.
+func NewGetBuildWorkingCopyFileServiceNotInProgress(body *GetBuildWorkingCopyFileServiceNotInProgressResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetBuildWorkingCopyFileWorkingCopyBusy builds a highbay service
+// get_build_working_copy_file endpoint working_copy_busy error.
+func NewGetBuildWorkingCopyFileWorkingCopyBusy(body *GetBuildWorkingCopyFileWorkingCopyBusyResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -51810,6 +52795,291 @@ func NewGetBuildWorkingCopyFileUnavailable(body *GetBuildWorkingCopyFileUnavaila
 // NewGetBuildWorkingCopyFileForbidden builds a highbay service
 // get_build_working_copy_file endpoint forbidden error.
 func NewGetBuildWorkingCopyFileForbidden(body *GetBuildWorkingCopyFileForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListServiceCommitFilesServiceCommitFilesOK builds a "highbay" service
+// "list_service_commit_files" endpoint result from a HTTP "OK" response.
+func NewListServiceCommitFilesServiceCommitFilesOK(body *ListServiceCommitFilesResponseBody) *highbay.ServiceCommitFiles {
+	v := &highbay.ServiceCommitFiles{
+		Base:       highbay.RepositoryCommit(*body.Base),
+		Commit:     highbay.RepositoryCommit(*body.Commit),
+		Total:      *body.Total,
+		NextCursor: body.NextCursor,
+	}
+	v.Files = make([]*highbay.ServiceCommitFile, len(body.Files))
+	for i, val := range body.Files {
+		if val == nil {
+			v.Files[i] = nil
+			continue
+		}
+		v.Files[i] = unmarshalServiceCommitFileResponseBodyToHighbayServiceCommitFile(val)
+	}
+
+	return v
+}
+
+// NewListServiceCommitFilesNotFound builds a highbay service
+// list_service_commit_files endpoint not_found error.
+func NewListServiceCommitFilesNotFound(body *ListServiceCommitFilesNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListServiceCommitFilesServiceNotChecked builds a highbay service
+// list_service_commit_files endpoint service_not_checked error.
+func NewListServiceCommitFilesServiceNotChecked(body *ListServiceCommitFilesServiceNotCheckedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListServiceCommitFilesCommitUnavailable builds a highbay service
+// list_service_commit_files endpoint commit_unavailable error.
+func NewListServiceCommitFilesCommitUnavailable(body *ListServiceCommitFilesCommitUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListServiceCommitFilesConflict builds a highbay service
+// list_service_commit_files endpoint conflict error.
+func NewListServiceCommitFilesConflict(body *ListServiceCommitFilesConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListServiceCommitFilesTargetChanged builds a highbay service
+// list_service_commit_files endpoint target_changed error.
+func NewListServiceCommitFilesTargetChanged(body *ListServiceCommitFilesTargetChangedResponseBody) *highbay.BuildTargetChanged {
+	v := &highbay.BuildTargetChanged{
+		Name:    *body.Name,
+		Message: *body.Message,
+	}
+	if body.Target != nil {
+		v.Target = unmarshalBuildTargetResponseBodyToHighbayBuildTarget(body.Target)
+	}
+
+	return v
+}
+
+// NewListServiceCommitFilesUnprocessable builds a highbay service
+// list_service_commit_files endpoint unprocessable error.
+func NewListServiceCommitFilesUnprocessable(body *ListServiceCommitFilesUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListServiceCommitFilesUnavailable builds a highbay service
+// list_service_commit_files endpoint unavailable error.
+func NewListServiceCommitFilesUnavailable(body *ListServiceCommitFilesUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListServiceCommitFilesForbidden builds a highbay service
+// list_service_commit_files endpoint forbidden error.
+func NewListServiceCommitFilesForbidden(body *ListServiceCommitFilesForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetServiceCommitFileFileChangeDetailOK builds a "highbay" service
+// "get_service_commit_file" endpoint result from a HTTP "OK" response.
+func NewGetServiceCommitFileFileChangeDetailOK(body *GetServiceCommitFileResponseBody) *highbay.FileChangeDetail {
+	v := &highbay.FileChangeDetail{}
+	v.Before = unmarshalFileTextResponseBodyToHighbayFileText(body.Before)
+	v.After = unmarshalFileTextResponseBodyToHighbayFileText(body.After)
+	v.Patch = unmarshalFilePatchResponseBodyToHighbayFilePatch(body.Patch)
+
+	return v
+}
+
+// NewGetServiceCommitFileNotFound builds a highbay service
+// get_service_commit_file endpoint not_found error.
+func NewGetServiceCommitFileNotFound(body *GetServiceCommitFileNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetServiceCommitFileServiceCommitFileMissing builds a highbay service
+// get_service_commit_file endpoint service_commit_file_missing error.
+func NewGetServiceCommitFileServiceCommitFileMissing(body *GetServiceCommitFileServiceCommitFileMissingResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetServiceCommitFileServiceNotChecked builds a highbay service
+// get_service_commit_file endpoint service_not_checked error.
+func NewGetServiceCommitFileServiceNotChecked(body *GetServiceCommitFileServiceNotCheckedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetServiceCommitFileCommitUnavailable builds a highbay service
+// get_service_commit_file endpoint commit_unavailable error.
+func NewGetServiceCommitFileCommitUnavailable(body *GetServiceCommitFileCommitUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetServiceCommitFileConflict builds a highbay service
+// get_service_commit_file endpoint conflict error.
+func NewGetServiceCommitFileConflict(body *GetServiceCommitFileConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetServiceCommitFileTargetChanged builds a highbay service
+// get_service_commit_file endpoint target_changed error.
+func NewGetServiceCommitFileTargetChanged(body *GetServiceCommitFileTargetChangedResponseBody) *highbay.BuildTargetChanged {
+	v := &highbay.BuildTargetChanged{
+		Name:    *body.Name,
+		Message: *body.Message,
+	}
+	if body.Target != nil {
+		v.Target = unmarshalBuildTargetResponseBodyToHighbayBuildTarget(body.Target)
+	}
+
+	return v
+}
+
+// NewGetServiceCommitFileUnprocessable builds a highbay service
+// get_service_commit_file endpoint unprocessable error.
+func NewGetServiceCommitFileUnprocessable(body *GetServiceCommitFileUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetServiceCommitFileUnavailable builds a highbay service
+// get_service_commit_file endpoint unavailable error.
+func NewGetServiceCommitFileUnavailable(body *GetServiceCommitFileUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetServiceCommitFileForbidden builds a highbay service
+// get_service_commit_file endpoint forbidden error.
+func NewGetServiceCommitFileForbidden(body *GetServiceCommitFileForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -61430,6 +62700,24 @@ func ValidateListBuildWorkingCopyFilesResponseBody(body *ListBuildWorkingCopyFil
 	if body.Revision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
 	}
+	if body.Builder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("builder", "body"))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.Base == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base", "body"))
+	}
+	if body.Head == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head", "body"))
+	}
+	if body.ReadAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_at", "body"))
+	}
+	if body.Committed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("committed", "body"))
+	}
 	if body.Files == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
 	}
@@ -61441,6 +62729,30 @@ func ValidateListBuildWorkingCopyFilesResponseBody(body *ListBuildWorkingCopyFil
 	}
 	if body.Revision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.revision", *body.Revision, "^[0-9a-f]{64}$"))
+	}
+	if body.Builder != nil {
+		if utf8.RuneCountInString(*body.Builder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.builder", *body.Builder, utf8.RuneCountInString(*body.Builder), 1, true))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.Base != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base", *body.Base, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Head != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head", *body.Head, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	if body.Committed != nil {
+		if err2 := validateCommittedChangesResponseBody(body.Committed, "body.committed"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	for _, e := range body.Files {
 		if e != nil {
@@ -61484,6 +62796,9 @@ func ValidateGetBuildWorkingCopyFileResponseBody(body *GetBuildWorkingCopyFileRe
 	if body.Current == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("current", "body"))
 	}
+	if body.Committed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("committed", "body"))
+	}
 	if body.Index == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("index", "body"))
 	}
@@ -61497,6 +62812,11 @@ func ValidateGetBuildWorkingCopyFileResponseBody(body *GetBuildWorkingCopyFileRe
 	}
 	if body.Current != nil {
 		if err2 := validateFileTextResponseBody(body.Current, "body.current"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Committed != nil {
+		if err2 := validateCommittedFileChangeResponseBody(body.Committed, "body.committed"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -61516,6 +62836,72 @@ func ValidateGetBuildWorkingCopyFileResponseBody(body *GetBuildWorkingCopyFileRe
 			}
 		}
 
+	}
+	return
+}
+
+// ValidateListServiceCommitFilesResponseBody runs the validations defined on
+// ListServiceCommitFilesResponseBody
+func ValidateListServiceCommitFilesResponseBody(body *ListServiceCommitFilesResponseBody) (err error) {
+	if body.Base == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if body.Base != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base", *body.Base, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Total != nil {
+		if *body.Total < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *body.Total, 0, true))
+		}
+	}
+	for _, e := range body.Files {
+		if e != nil {
+			if err2 := validateServiceCommitFileResponseBody(e, "body.files[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateGetServiceCommitFileResponseBody runs the validations defined on
+// GetServiceCommitFileResponseBody
+func ValidateGetServiceCommitFileResponseBody(body *GetServiceCommitFileResponseBody) (err error) {
+	if body.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if body.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if body.Patch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("patch", "body"))
+	}
+	if body.Before != nil {
+		if err2 := validateFileTextResponseBody(body.Before, "body.before"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.After != nil {
+		if err2 := validateFileTextResponseBody(body.After, "body.after"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Patch != nil {
+		if err2 := validateFilePatchResponseBody(body.Patch, "body.patch"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -75015,6 +76401,55 @@ func ValidateListBuildWorkingCopyFilesNotFoundResponseBody(body *ListBuildWorkin
 	return
 }
 
+// ValidateListBuildWorkingCopyFilesServiceNotInProgressResponseBody runs the
+// validations defined on
+// ListBuildWorkingCopyFilesServiceNotInProgressResponseBody
+func ValidateListBuildWorkingCopyFilesServiceNotInProgressResponseBody(body *ListBuildWorkingCopyFilesServiceNotInProgressResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListBuildWorkingCopyFilesWorkingCopyBusyResponseBody runs the
+// validations defined on ListBuildWorkingCopyFilesWorkingCopyBusyResponseBody
+func ValidateListBuildWorkingCopyFilesWorkingCopyBusyResponseBody(body *ListBuildWorkingCopyFilesWorkingCopyBusyResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateListBuildWorkingCopyFilesConflictResponseBody runs the validations
 // defined on ListBuildWorkingCopyFilesConflictResponseBody
 func ValidateListBuildWorkingCopyFilesConflictResponseBody(body *ListBuildWorkingCopyFilesConflictResponseBody) (err error) {
@@ -75177,6 +76612,55 @@ func ValidateGetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody(body *Get
 	return
 }
 
+// ValidateGetBuildWorkingCopyFileServiceNotInProgressResponseBody runs the
+// validations defined on
+// GetBuildWorkingCopyFileServiceNotInProgressResponseBody
+func ValidateGetBuildWorkingCopyFileServiceNotInProgressResponseBody(body *GetBuildWorkingCopyFileServiceNotInProgressResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetBuildWorkingCopyFileWorkingCopyBusyResponseBody runs the
+// validations defined on GetBuildWorkingCopyFileWorkingCopyBusyResponseBody
+func ValidateGetBuildWorkingCopyFileWorkingCopyBusyResponseBody(body *GetBuildWorkingCopyFileWorkingCopyBusyResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateGetBuildWorkingCopyFileConflictResponseBody runs the validations
 // defined on GetBuildWorkingCopyFileConflictResponseBody
 func ValidateGetBuildWorkingCopyFileConflictResponseBody(body *GetBuildWorkingCopyFileConflictResponseBody) (err error) {
@@ -75269,6 +76753,401 @@ func ValidateGetBuildWorkingCopyFileUnavailableResponseBody(body *GetBuildWorkin
 // ValidateGetBuildWorkingCopyFileForbiddenResponseBody runs the validations
 // defined on GetBuildWorkingCopyFileForbiddenResponseBody
 func ValidateGetBuildWorkingCopyFileForbiddenResponseBody(body *GetBuildWorkingCopyFileForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListServiceCommitFilesNotFoundResponseBody runs the validations
+// defined on ListServiceCommitFilesNotFoundResponseBody
+func ValidateListServiceCommitFilesNotFoundResponseBody(body *ListServiceCommitFilesNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListServiceCommitFilesServiceNotCheckedResponseBody runs the
+// validations defined on ListServiceCommitFilesServiceNotCheckedResponseBody
+func ValidateListServiceCommitFilesServiceNotCheckedResponseBody(body *ListServiceCommitFilesServiceNotCheckedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListServiceCommitFilesCommitUnavailableResponseBody runs the
+// validations defined on ListServiceCommitFilesCommitUnavailableResponseBody
+func ValidateListServiceCommitFilesCommitUnavailableResponseBody(body *ListServiceCommitFilesCommitUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListServiceCommitFilesConflictResponseBody runs the validations
+// defined on ListServiceCommitFilesConflictResponseBody
+func ValidateListServiceCommitFilesConflictResponseBody(body *ListServiceCommitFilesConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListServiceCommitFilesTargetChangedResponseBody runs the validations
+// defined on ListServiceCommitFilesTargetChangedResponseBody
+func ValidateListServiceCommitFilesTargetChangedResponseBody(body *ListServiceCommitFilesTargetChangedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Target != nil {
+		if err2 := validateBuildTargetResponseBody(body.Target, "body.target"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateListServiceCommitFilesUnprocessableResponseBody runs the validations
+// defined on ListServiceCommitFilesUnprocessableResponseBody
+func ValidateListServiceCommitFilesUnprocessableResponseBody(body *ListServiceCommitFilesUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListServiceCommitFilesUnavailableResponseBody runs the validations
+// defined on ListServiceCommitFilesUnavailableResponseBody
+func ValidateListServiceCommitFilesUnavailableResponseBody(body *ListServiceCommitFilesUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListServiceCommitFilesForbiddenResponseBody runs the validations
+// defined on ListServiceCommitFilesForbiddenResponseBody
+func ValidateListServiceCommitFilesForbiddenResponseBody(body *ListServiceCommitFilesForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetServiceCommitFileNotFoundResponseBody runs the validations
+// defined on GetServiceCommitFileNotFoundResponseBody
+func ValidateGetServiceCommitFileNotFoundResponseBody(body *GetServiceCommitFileNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetServiceCommitFileServiceCommitFileMissingResponseBody runs the
+// validations defined on
+// GetServiceCommitFileServiceCommitFileMissingResponseBody
+func ValidateGetServiceCommitFileServiceCommitFileMissingResponseBody(body *GetServiceCommitFileServiceCommitFileMissingResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetServiceCommitFileServiceNotCheckedResponseBody runs the
+// validations defined on GetServiceCommitFileServiceNotCheckedResponseBody
+func ValidateGetServiceCommitFileServiceNotCheckedResponseBody(body *GetServiceCommitFileServiceNotCheckedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetServiceCommitFileCommitUnavailableResponseBody runs the
+// validations defined on GetServiceCommitFileCommitUnavailableResponseBody
+func ValidateGetServiceCommitFileCommitUnavailableResponseBody(body *GetServiceCommitFileCommitUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetServiceCommitFileConflictResponseBody runs the validations
+// defined on GetServiceCommitFileConflictResponseBody
+func ValidateGetServiceCommitFileConflictResponseBody(body *GetServiceCommitFileConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetServiceCommitFileTargetChangedResponseBody runs the validations
+// defined on GetServiceCommitFileTargetChangedResponseBody
+func ValidateGetServiceCommitFileTargetChangedResponseBody(body *GetServiceCommitFileTargetChangedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Target != nil {
+		if err2 := validateBuildTargetResponseBody(body.Target, "body.target"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateGetServiceCommitFileUnprocessableResponseBody runs the validations
+// defined on GetServiceCommitFileUnprocessableResponseBody
+func ValidateGetServiceCommitFileUnprocessableResponseBody(body *GetServiceCommitFileUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetServiceCommitFileUnavailableResponseBody runs the validations
+// defined on GetServiceCommitFileUnavailableResponseBody
+func ValidateGetServiceCommitFileUnavailableResponseBody(body *GetServiceCommitFileUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetServiceCommitFileForbiddenResponseBody runs the validations
+// defined on GetServiceCommitFileForbiddenResponseBody
+func ValidateGetServiceCommitFileForbiddenResponseBody(body *GetServiceCommitFileForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -95241,6 +97120,58 @@ func validateTestWriterNoWorkResponseBody(body *TestWriterNoWorkResponseBody, pa
 	return
 }
 
+// ValidateCommittedChangesResponseBody runs the validations defined on
+// CommittedChanges
+func ValidateCommittedChangesResponseBody(body *CommittedChangesResponseBody) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.State != nil {
+
+		if err2 := body.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.State.Kind()) {
+			case "other_branch":
+				actual, _ := body.State.AsOtherBranch()
+				if actual != nil {
+					if err2 := validateWorkingCopyBranchResponseBody(actual, "body.state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateCommittedChangesResponseBody checks CommittedChanges and reports
+// errors using the path supplied by its caller
+func validateCommittedChangesResponseBody(body *CommittedChangesResponseBody, path string) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.State != nil {
+
+		if err2 := body.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.State.Kind()) {
+			case "other_branch":
+				actual, _ := body.State.AsOtherBranch()
+				if actual != nil {
+					if err2 := validateWorkingCopyBranchResponseBody(actual, path+".state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
 // ValidateWorkingCopyFileResponseBody runs the validations defined on
 // WorkingCopyFile
 func ValidateWorkingCopyFileResponseBody(body *WorkingCopyFileResponseBody) (err error) {
@@ -95249,6 +97180,9 @@ func ValidateWorkingCopyFileResponseBody(body *WorkingCopyFileResponseBody) (err
 	}
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.CommittedStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("committed_status", "body"))
 	}
 	if body.IndexStatus == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("index_status", "body"))
@@ -95265,6 +97199,11 @@ func ValidateWorkingCopyFileResponseBody(body *WorkingCopyFileResponseBody) (err
 	if body.Name != nil {
 		if utf8.RuneCountInString(*body.Name) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.CommittedStatus != nil {
+		if !(*body.CommittedStatus == " " || *body.CommittedStatus == "A" || *body.CommittedStatus == "M" || *body.CommittedStatus == "D" || *body.CommittedStatus == "T") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.committed_status", *body.CommittedStatus, []any{" ", "A", "M", "D", "T"}))
 		}
 	}
 	if body.IndexStatus != nil {
@@ -95289,6 +97228,9 @@ func validateWorkingCopyFileResponseBody(body *WorkingCopyFileResponseBody, path
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
 	}
+	if body.CommittedStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("committed_status", path))
+	}
 	if body.IndexStatus == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("index_status", path))
 	}
@@ -95304,6 +97246,11 @@ func validateWorkingCopyFileResponseBody(body *WorkingCopyFileResponseBody, path
 	if body.Name != nil {
 		if utf8.RuneCountInString(*body.Name) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.CommittedStatus != nil {
+		if !(*body.CommittedStatus == " " || *body.CommittedStatus == "A" || *body.CommittedStatus == "M" || *body.CommittedStatus == "D" || *body.CommittedStatus == "T") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".committed_status", *body.CommittedStatus, []any{" ", "A", "M", "D", "T"}))
 		}
 	}
 	if body.IndexStatus != nil {
@@ -95365,6 +97312,58 @@ func validateWorkingCopyPathMatchResponseBody(body *WorkingCopyPathMatchResponse
 	return
 }
 
+// ValidateCommittedFileChangeResponseBody runs the validations defined on
+// CommittedFileChange
+func ValidateCommittedFileChangeResponseBody(body *CommittedFileChangeResponseBody) (err error) {
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if body.Content != nil {
+
+		if err2 := body.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Content.Kind()) {
+			case "compared":
+				actual, _ := body.Content.AsCompared()
+				if actual != nil {
+					if err2 := validateFilePatchResponseBody(actual, "body.content.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateCommittedFileChangeResponseBody checks CommittedFileChange and
+// reports errors using the path supplied by its caller
+func validateCommittedFileChangeResponseBody(body *CommittedFileChangeResponseBody, path string) (err error) {
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", path))
+	}
+	if body.Content != nil {
+
+		if err2 := body.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Content.Kind()) {
+			case "compared":
+				actual, _ := body.Content.AsCompared()
+				if actual != nil {
+					if err2 := validateFilePatchResponseBody(actual, path+".content.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
 // ValidateResolvedWorkingCopyIndexResponseBody runs the validations defined on
 // ResolvedWorkingCopyIndex
 func ValidateResolvedWorkingCopyIndexResponseBody(body *ResolvedWorkingCopyIndexResponseBody) (err error) {
@@ -95404,6 +97403,58 @@ func validateResolvedWorkingCopyIndexResponseBody(body *ResolvedWorkingCopyIndex
 	if body.Unstaged != nil {
 		if err2 := validateFilePatchResponseBody(body.Unstaged, path+".unstaged"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateServiceCommitFileResponseBody runs the validations defined on
+// ServiceCommitFile
+func ValidateServiceCommitFileResponseBody(body *ServiceCommitFileResponseBody) (err error) {
+	if body.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Key != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.key", *body.Key, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(*body.Key) > 8192 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 8192, false))
+		}
+	}
+	if body.Status != nil {
+		if !(*body.Status == "A" || *body.Status == "M" || *body.Status == "D" || *body.Status == "T") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"A", "M", "D", "T"}))
+		}
+	}
+	return
+}
+
+// validateServiceCommitFileResponseBody checks ServiceCommitFile and reports
+// errors using the path supplied by its caller
+func validateServiceCommitFileResponseBody(body *ServiceCommitFileResponseBody, path string) (err error) {
+	if body.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", path))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.Key != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".key", *body.Key, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(*body.Key) > 8192 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".key", *body.Key, utf8.RuneCountInString(*body.Key), 8192, false))
+		}
+	}
+	if body.Status != nil {
+		if !(*body.Status == "A" || *body.Status == "M" || *body.Status == "D" || *body.Status == "T") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"A", "M", "D", "T"}))
 		}
 	}
 	return

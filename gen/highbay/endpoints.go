@@ -127,6 +127,8 @@ type Endpoints struct {
 	CheckBuildWorkingCopy         goa.Endpoint
 	ListBuildWorkingCopyFiles     goa.Endpoint
 	GetBuildWorkingCopyFile       goa.Endpoint
+	ListServiceCommitFiles        goa.Endpoint
+	GetServiceCommitFile          goa.Endpoint
 	SetAsideChange                goa.Endpoint
 	RestoreSetAsideChange         goa.Endpoint
 	RebuildFromScratch            goa.Endpoint
@@ -289,6 +291,8 @@ func NewEndpoints(s Service) *Endpoints {
 		CheckBuildWorkingCopy:         NewCheckBuildWorkingCopyEndpoint(s),
 		ListBuildWorkingCopyFiles:     NewListBuildWorkingCopyFilesEndpoint(s),
 		GetBuildWorkingCopyFile:       NewGetBuildWorkingCopyFileEndpoint(s),
+		ListServiceCommitFiles:        NewListServiceCommitFilesEndpoint(s),
+		GetServiceCommitFile:          NewGetServiceCommitFileEndpoint(s),
 		SetAsideChange:                NewSetAsideChangeEndpoint(s),
 		RestoreSetAsideChange:         NewRestoreSetAsideChangeEndpoint(s),
 		RebuildFromScratch:            NewRebuildFromScratchEndpoint(s),
@@ -441,6 +445,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.CheckBuildWorkingCopy = m(e.CheckBuildWorkingCopy)
 	e.ListBuildWorkingCopyFiles = m(e.ListBuildWorkingCopyFiles)
 	e.GetBuildWorkingCopyFile = m(e.GetBuildWorkingCopyFile)
+	e.ListServiceCommitFiles = m(e.ListServiceCommitFiles)
+	e.GetServiceCommitFile = m(e.GetServiceCommitFile)
 	e.SetAsideChange = m(e.SetAsideChange)
 	e.RestoreSetAsideChange = m(e.RestoreSetAsideChange)
 	e.RebuildFromScratch = m(e.RebuildFromScratch)
@@ -1461,6 +1467,24 @@ func NewGetBuildWorkingCopyFileEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*GetBuildWorkingCopyFilePayload)
 		return s.GetBuildWorkingCopyFile(ctx, p)
+	}
+}
+
+// NewListServiceCommitFilesEndpoint returns an endpoint function that calls
+// the method "list_service_commit_files" of service "highbay".
+func NewListServiceCommitFilesEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListServiceCommitFilesPayload)
+		return s.ListServiceCommitFiles(ctx, p)
+	}
+}
+
+// NewGetServiceCommitFileEndpoint returns an endpoint function that calls the
+// method "get_service_commit_file" of service "highbay".
+func NewGetServiceCommitFileEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetServiceCommitFilePayload)
+		return s.GetServiceCommitFile(ctx, p)
 	}
 }
 

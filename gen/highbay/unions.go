@@ -4427,6 +4427,445 @@ func (u *CheckedSourceContent) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// CommittedChangesState holds exactly one of its branch values.
+type CommittedChangesState struct {
+	kind             CommittedChangesStateKind
+	compared         *ComparedCommits
+	otherBranch      *WorkingCopyBranch
+	detached         *DetachedWorkingCopy
+	baseNotContained *BaseNotContained
+	baseMissing      *MissingBaseCommit
+}
+
+// CommittedChangesStateKind records which CommittedChangesState branch is selected.
+type CommittedChangesStateKind string
+
+const (
+	// CommittedChangesStateKindCompared identifies the compared branch.
+	CommittedChangesStateKindCompared CommittedChangesStateKind = "compared"
+	// CommittedChangesStateKindOtherBranch identifies the other_branch branch.
+	CommittedChangesStateKindOtherBranch CommittedChangesStateKind = "other_branch"
+	// CommittedChangesStateKindDetached identifies the detached branch.
+	CommittedChangesStateKindDetached CommittedChangesStateKind = "detached"
+	// CommittedChangesStateKindBaseNotContained identifies the base_not_contained branch.
+	CommittedChangesStateKindBaseNotContained CommittedChangesStateKind = "base_not_contained"
+	// CommittedChangesStateKindBaseMissing identifies the base_missing branch.
+	CommittedChangesStateKindBaseMissing CommittedChangesStateKind = "base_missing"
+)
+
+// Kind returns the selected branch.
+func (u CommittedChangesState) Kind() CommittedChangesStateKind {
+	return u.kind
+}
+
+// NewCommittedChangesStateCompared constructs CommittedChangesState with the compared branch set.
+func NewCommittedChangesStateCompared(v *ComparedCommits) CommittedChangesState {
+	return CommittedChangesState{
+		kind:     CommittedChangesStateKindCompared,
+		compared: v,
+	}
+}
+
+// AsCompared returns the value when the compared branch is selected.
+func (u CommittedChangesState) AsCompared() (_ *ComparedCommits, ok bool) {
+	if u.kind != CommittedChangesStateKindCompared {
+		return
+	}
+	return u.compared, true
+}
+
+// SetCompared selects the compared branch and stores v.
+func (u *CommittedChangesState) SetCompared(v *ComparedCommits) {
+	*u = CommittedChangesState{
+		kind:     CommittedChangesStateKindCompared,
+		compared: v,
+	}
+}
+
+// NewCommittedChangesStateOtherBranch constructs CommittedChangesState with the other_branch branch set.
+func NewCommittedChangesStateOtherBranch(v *WorkingCopyBranch) CommittedChangesState {
+	return CommittedChangesState{
+		kind:        CommittedChangesStateKindOtherBranch,
+		otherBranch: v,
+	}
+}
+
+// AsOtherBranch returns the value when the other_branch branch is selected.
+func (u CommittedChangesState) AsOtherBranch() (_ *WorkingCopyBranch, ok bool) {
+	if u.kind != CommittedChangesStateKindOtherBranch {
+		return
+	}
+	return u.otherBranch, true
+}
+
+// SetOtherBranch selects the other_branch branch and stores v.
+func (u *CommittedChangesState) SetOtherBranch(v *WorkingCopyBranch) {
+	*u = CommittedChangesState{
+		kind:        CommittedChangesStateKindOtherBranch,
+		otherBranch: v,
+	}
+}
+
+// NewCommittedChangesStateDetached constructs CommittedChangesState with the detached branch set.
+func NewCommittedChangesStateDetached(v *DetachedWorkingCopy) CommittedChangesState {
+	return CommittedChangesState{
+		kind:     CommittedChangesStateKindDetached,
+		detached: v,
+	}
+}
+
+// AsDetached returns the value when the detached branch is selected.
+func (u CommittedChangesState) AsDetached() (_ *DetachedWorkingCopy, ok bool) {
+	if u.kind != CommittedChangesStateKindDetached {
+		return
+	}
+	return u.detached, true
+}
+
+// SetDetached selects the detached branch and stores v.
+func (u *CommittedChangesState) SetDetached(v *DetachedWorkingCopy) {
+	*u = CommittedChangesState{
+		kind:     CommittedChangesStateKindDetached,
+		detached: v,
+	}
+}
+
+// NewCommittedChangesStateBaseNotContained constructs CommittedChangesState with the base_not_contained branch set.
+func NewCommittedChangesStateBaseNotContained(v *BaseNotContained) CommittedChangesState {
+	return CommittedChangesState{
+		kind:             CommittedChangesStateKindBaseNotContained,
+		baseNotContained: v,
+	}
+}
+
+// AsBaseNotContained returns the value when the base_not_contained branch is selected.
+func (u CommittedChangesState) AsBaseNotContained() (_ *BaseNotContained, ok bool) {
+	if u.kind != CommittedChangesStateKindBaseNotContained {
+		return
+	}
+	return u.baseNotContained, true
+}
+
+// SetBaseNotContained selects the base_not_contained branch and stores v.
+func (u *CommittedChangesState) SetBaseNotContained(v *BaseNotContained) {
+	*u = CommittedChangesState{
+		kind:             CommittedChangesStateKindBaseNotContained,
+		baseNotContained: v,
+	}
+}
+
+// NewCommittedChangesStateBaseMissing constructs CommittedChangesState with the base_missing branch set.
+func NewCommittedChangesStateBaseMissing(v *MissingBaseCommit) CommittedChangesState {
+	return CommittedChangesState{
+		kind:        CommittedChangesStateKindBaseMissing,
+		baseMissing: v,
+	}
+}
+
+// AsBaseMissing returns the value when the base_missing branch is selected.
+func (u CommittedChangesState) AsBaseMissing() (_ *MissingBaseCommit, ok bool) {
+	if u.kind != CommittedChangesStateKindBaseMissing {
+		return
+	}
+	return u.baseMissing, true
+}
+
+// SetBaseMissing selects the base_missing branch and stores v.
+func (u *CommittedChangesState) SetBaseMissing(v *MissingBaseCommit) {
+	*u = CommittedChangesState{
+		kind:        CommittedChangesStateKindBaseMissing,
+		baseMissing: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u CommittedChangesState) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u CommittedChangesState) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(CommittedChangesStateKindCompared),
+			string(CommittedChangesStateKindOtherBranch),
+			string(CommittedChangesStateKindDetached),
+			string(CommittedChangesStateKindBaseNotContained),
+			string(CommittedChangesStateKindBaseMissing),
+		})
+	case CommittedChangesStateKindCompared:
+		if u.compared == nil {
+			return nil, goa.MissingFieldError("value", "CommittedChangesState")
+		}
+		return u.compared, nil
+	case CommittedChangesStateKindOtherBranch:
+		if u.otherBranch == nil {
+			return nil, goa.MissingFieldError("value", "CommittedChangesState")
+		}
+		return u.otherBranch, nil
+	case CommittedChangesStateKindDetached:
+		if u.detached == nil {
+			return nil, goa.MissingFieldError("value", "CommittedChangesState")
+		}
+		return u.detached, nil
+	case CommittedChangesStateKindBaseNotContained:
+		if u.baseNotContained == nil {
+			return nil, goa.MissingFieldError("value", "CommittedChangesState")
+		}
+		return u.baseNotContained, nil
+	case CommittedChangesStateKindBaseMissing:
+		if u.baseMissing == nil {
+			return nil, goa.MissingFieldError("value", "CommittedChangesState")
+		}
+		return u.baseMissing, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(CommittedChangesStateKindCompared),
+			string(CommittedChangesStateKindOtherBranch),
+			string(CommittedChangesStateKindDetached),
+			string(CommittedChangesStateKindBaseNotContained),
+			string(CommittedChangesStateKindBaseMissing),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u CommittedChangesState) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *CommittedChangesState) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "CommittedChangesState")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(CommittedChangesStateKindCompared):
+		var v *ComparedCommits
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCompared(v)
+	case string(CommittedChangesStateKindOtherBranch):
+		var v *WorkingCopyBranch
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOtherBranch(v)
+	case string(CommittedChangesStateKindDetached):
+		var v *DetachedWorkingCopy
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDetached(v)
+	case string(CommittedChangesStateKindBaseNotContained):
+		var v *BaseNotContained
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBaseNotContained(v)
+	case string(CommittedChangesStateKindBaseMissing):
+		var v *MissingBaseCommit
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBaseMissing(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "CommittedChangesState")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(CommittedChangesStateKindCompared),
+			string(CommittedChangesStateKindOtherBranch),
+			string(CommittedChangesStateKindDetached),
+			string(CommittedChangesStateKindBaseNotContained),
+			string(CommittedChangesStateKindBaseMissing),
+		})
+	}
+	return nil
+}
+
+// CommittedFileChangeContent holds exactly one of its branch values.
+type CommittedFileChangeContent struct {
+	kind        CommittedFileChangeContentKind
+	compared    *FilePatch
+	notCompared *NotComparedCommits
+}
+
+// CommittedFileChangeContentKind records which CommittedFileChangeContent branch is selected.
+type CommittedFileChangeContentKind string
+
+const (
+	// CommittedFileChangeContentKindCompared identifies the compared branch.
+	CommittedFileChangeContentKindCompared CommittedFileChangeContentKind = "compared"
+	// CommittedFileChangeContentKindNotCompared identifies the not_compared branch.
+	CommittedFileChangeContentKindNotCompared CommittedFileChangeContentKind = "not_compared"
+)
+
+// Kind returns the selected branch.
+func (u CommittedFileChangeContent) Kind() CommittedFileChangeContentKind {
+	return u.kind
+}
+
+// NewCommittedFileChangeContentCompared constructs CommittedFileChangeContent with the compared branch set.
+func NewCommittedFileChangeContentCompared(v *FilePatch) CommittedFileChangeContent {
+	return CommittedFileChangeContent{
+		kind:     CommittedFileChangeContentKindCompared,
+		compared: v,
+	}
+}
+
+// AsCompared returns the value when the compared branch is selected.
+func (u CommittedFileChangeContent) AsCompared() (_ *FilePatch, ok bool) {
+	if u.kind != CommittedFileChangeContentKindCompared {
+		return
+	}
+	return u.compared, true
+}
+
+// SetCompared selects the compared branch and stores v.
+func (u *CommittedFileChangeContent) SetCompared(v *FilePatch) {
+	*u = CommittedFileChangeContent{
+		kind:     CommittedFileChangeContentKindCompared,
+		compared: v,
+	}
+}
+
+// NewCommittedFileChangeContentNotCompared constructs CommittedFileChangeContent with the not_compared branch set.
+func NewCommittedFileChangeContentNotCompared(v *NotComparedCommits) CommittedFileChangeContent {
+	return CommittedFileChangeContent{
+		kind:        CommittedFileChangeContentKindNotCompared,
+		notCompared: v,
+	}
+}
+
+// AsNotCompared returns the value when the not_compared branch is selected.
+func (u CommittedFileChangeContent) AsNotCompared() (_ *NotComparedCommits, ok bool) {
+	if u.kind != CommittedFileChangeContentKindNotCompared {
+		return
+	}
+	return u.notCompared, true
+}
+
+// SetNotCompared selects the not_compared branch and stores v.
+func (u *CommittedFileChangeContent) SetNotCompared(v *NotComparedCommits) {
+	*u = CommittedFileChangeContent{
+		kind:        CommittedFileChangeContentKindNotCompared,
+		notCompared: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u CommittedFileChangeContent) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u CommittedFileChangeContent) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(CommittedFileChangeContentKindCompared),
+			string(CommittedFileChangeContentKindNotCompared),
+		})
+	case CommittedFileChangeContentKindCompared:
+		if u.compared == nil {
+			return nil, goa.MissingFieldError("value", "CommittedFileChangeContent")
+		}
+		return u.compared, nil
+	case CommittedFileChangeContentKindNotCompared:
+		if u.notCompared == nil {
+			return nil, goa.MissingFieldError("value", "CommittedFileChangeContent")
+		}
+		return u.notCompared, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(CommittedFileChangeContentKindCompared),
+			string(CommittedFileChangeContentKindNotCompared),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u CommittedFileChangeContent) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *CommittedFileChangeContent) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "CommittedFileChangeContent")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(CommittedFileChangeContentKindCompared):
+		var v *FilePatch
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCompared(v)
+	case string(CommittedFileChangeContentKindNotCompared):
+		var v *NotComparedCommits
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotCompared(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "CommittedFileChangeContent")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(CommittedFileChangeContentKindCompared),
+			string(CommittedFileChangeContentKindNotCompared),
+		})
+	}
+	return nil
+}
+
 // DecisionAnswerDestination holds exactly one of its branch values.
 type DecisionAnswerDestination struct {
 	kind     DecisionAnswerDestinationKind

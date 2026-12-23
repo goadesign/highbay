@@ -51,6 +51,13 @@ var FilePatch = Type("FilePatch", func() {
 	Required("content")
 })
 
+// GitPathKey preserves Git's exact path even if it is not displayable as text.
+var GitPathKey = Type("GitPathKey", String, func() {
+	Description("Identity of one path in a file listing: Git's exact path bytes, base64url-encoded without padding. The browser uses it to select the file without copying or normalizing the display name.")
+	Pattern("^[A-Za-z0-9_-]+$")
+	MaxLength(8192)
+})
+
 // FileChangeDetail holds both versions of one changed file and their comparison.
 var FileChangeDetail = Type("FileChangeDetail", func() {
 	Description("One file changed between two fixed versions: its text before and after the change, and the comparison between them.")
