@@ -298,8 +298,8 @@ func (c *ControlPlane) retireTesterConfirmation(ctx context.Context, state proje
 	}
 	if savePublished(err) {
 		return testerConfirmationFault(ctx, err,
-			"Highbay accepted your confirmation. The Tester can submit a fresh report. "+
-				"A disk error means you may need to confirm again after this computer restarts.")
+			"You confirmed the earlier test commands stopped. The Tester's working copy is available again. "+
+				"A disk error means Highbay may ask you to confirm again after this computer restarts.")
 	}
 	return testerConfirmationError(ctx, err)
 }

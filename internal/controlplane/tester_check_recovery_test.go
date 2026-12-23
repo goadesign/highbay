@@ -255,7 +255,7 @@ func TestTesterCheckRecoveryAfterDrop(t *testing.T) {
 	var fault *goa.ServiceError
 	require.ErrorAs(t, err, &fault)
 	require.True(t, fault.Fault)
-	require.Contains(t, fault.Message, "The Tester can submit a fresh report")
+	require.Contains(t, fault.Message, "The Tester's working copy is available again")
 	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Nil(t, workspace.OpenBuild)

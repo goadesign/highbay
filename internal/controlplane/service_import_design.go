@@ -165,9 +165,8 @@ func (c *ControlPlane) confirmServiceImportStop(
 	err = c.clearServiceImportGeneration(lock, opID)
 	if err != nil && c.activeAdoptionBaseline == "" {
 		return unflushedAdoptionFault(ctx, err,
-			"Highbay accepted your confirmation and removed the temporary files. "+
-				"Open the saved request and select Retry boundary check. "+
-				"A disk error means you may need to confirm again after this computer restarts.")
+			"You confirmed the service boundary check's commands stopped. Highbay removed its temporary files. "+
+				"A disk error means Highbay may ask you to confirm again after this computer restarts.")
 	}
 	return err
 }

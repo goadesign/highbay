@@ -1567,8 +1567,8 @@ report number from `tester_check_recovery` in `get_workspace`. Use **How to
 check** to identify the commands on the machine running Highbay. Confirm once
 they have ended. Highbay records the confirmation before releasing the Tester
 copy. A storage failure returns `fault` (`500`). If Project or Build still
-shows the check, confirm it again. If the warning says Highbay released the
-Tester copy, the Tester can send a fresh report. A computer restart before
+shows the check, confirm it again. If the warning says the Tester's working
+copy is available again, the Tester can send a fresh report. A computer restart before
 the final save reaches disk can bring back the confirmation step. If someone
 else operates the computer running Highbay, share the build, report, start
 time, and operation ID from **How to check** and ask them to verify the
