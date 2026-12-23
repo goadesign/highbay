@@ -132,6 +132,8 @@ type Client struct {
 	ReviewVerificationEndpoint            goa.Endpoint
 	GetRepositoryDocumentEndpoint         goa.Endpoint
 	GetRevisionRepositoryDocumentEndpoint goa.Endpoint
+	ListProposalCommandFilesEndpoint      goa.Endpoint
+	GetProposalCommandFileEndpoint        goa.Endpoint
 	GetStudioSnapshotEndpoint             goa.Endpoint
 	GetStudioSourceIndexEndpoint          goa.Endpoint
 	AnswerDecisionsEndpoint               goa.Endpoint
@@ -157,7 +159,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, rerunBaselineCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, rerunBaselineCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                    goldenPath,
 		ModelDiagramWritingEndpoint:           modelDiagramWriting,
@@ -276,6 +278,8 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		ReviewVerificationEndpoint:            reviewVerification,
 		GetRepositoryDocumentEndpoint:         getRepositoryDocument,
 		GetRevisionRepositoryDocumentEndpoint: getRevisionRepositoryDocument,
+		ListProposalCommandFilesEndpoint:      listProposalCommandFiles,
+		GetProposalCommandFileEndpoint:        getProposalCommandFile,
 		GetStudioSnapshotEndpoint:             getStudioSnapshot,
 		GetStudioSourceIndexEndpoint:          getStudioSourceIndex,
 		AnswerDecisionsEndpoint:               answerDecisions,
@@ -2235,6 +2239,42 @@ func (c *Client) GetRevisionRepositoryDocument(ctx context.Context, p *GetRevisi
 		return
 	}
 	return ires.(*GetRevisionRepositoryDocumentResult), nil
+}
+
+// ListProposalCommandFiles calls the "list_proposal_command_files" endpoint of
+// the "highbay" service.
+// ListProposalCommandFiles may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The service has no existing command in the proposal or its repository is unavailable.
+//   - "conflict" (type *goa.ServiceError): The current proposal, its saved program selection, or its repository module changed.
+//   - "unprocessable" (type *goa.ServiceError): The cursor is invalid or belongs to another service or proposal revision.
+//   - "unavailable" (type *goa.ServiceError): The committed directory could not be listed.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ListProposalCommandFiles(ctx context.Context, p *ListProposalCommandFilesPayload) (res *ProposalCommandFiles, err error) {
+	var ires any
+	ires, err = c.ListProposalCommandFilesEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ProposalCommandFiles), nil
+}
+
+// GetProposalCommandFile calls the "get_proposal_command_file" endpoint of the
+// "highbay" service.
+// GetProposalCommandFile may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The service has no existing command in the proposal, or the path is outside its committed command files.
+//   - "conflict" (type *goa.ServiceError): The current proposal, its saved program selection, or its repository module changed.
+//   - "unprocessable" (type *goa.ServiceError): The path is not a valid module-relative file path.
+//   - "unavailable" (type *goa.ServiceError): The committed file could not be read.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) GetProposalCommandFile(ctx context.Context, p *GetProposalCommandFilePayload) (res *CheckedFileSource, err error) {
+	var ires any
+	ires, err = c.GetProposalCommandFileEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*CheckedFileSource), nil
 }
 
 // GetStudioSnapshot calls the "get_studio_snapshot" endpoint of the "highbay"

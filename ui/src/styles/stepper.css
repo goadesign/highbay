@@ -284,6 +284,16 @@
   text-align: start;
 }
 
+/* Page changes retain keyboard focus, including when a button becomes unavailable. */
+[data-command-file-pages] .ui-button[aria-disabled="true"] {
+  color: var(--muted);
+  border-color: var(--border);
+  background: var(--surface);
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+
 @media (max-width: 600px) {
   .answer-receipt-heading,
   .answer-receipt > ul > li,

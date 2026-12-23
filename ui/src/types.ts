@@ -876,6 +876,12 @@ export interface PromotionApproval {
   test_source: ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" });
 }
 
+export interface ProposalCommandFiles {
+  commit: string;
+  next_cursor?: string;
+  paths: string[];
+}
+
 export interface ProposalDeferral {
   question_keys: string[];
 }
@@ -1244,6 +1250,7 @@ export interface ServiceLaunch {
 }
 
 export interface ServicePlacement {
+  adopted_command_file_count?: number;
   code: "existing" | "new";
   command_dir?: string;
   implementation_dir: string;
@@ -1539,7 +1546,8 @@ export interface StudioDecisionOption {
 
 export interface StudioDesignDiagnostic {
   client_package?: ClientPackageNaming;
-  code: "compile_error" | "refresh_error" | "unresolved_key" | "missing_c4_edge" | "incomplete_c4_notation" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc" | "client_package_name" | "service_location";
+  code: "compile_error" | "refresh_error" | "unresolved_key" | "missing_c4_edge" | "incomplete_c4_notation" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc" | "client_package_name" | "service_location" | "missing_program_entrypoint";
+  command_dir?: string;
   file?: string;
   flow_key?: string;
   line?: number;
@@ -2648,6 +2656,20 @@ export interface GetRevisionRepositoryDocumentRequest {
   "change_id": string;
 }
 
+export interface ListProposalCommandFilesRequest {
+  "service_key": string;
+  "cursor"?: string;
+  "change_id": string;
+  "request_revision": string;
+}
+
+export interface GetProposalCommandFileRequest {
+  "service_key": string;
+  "path": string;
+  "change_id": string;
+  "request_revision": string;
+}
+
 export type ExportAgreedDesignViewRequest = ExportAgreedDesignViewRequestBody;
 
 export type SaveDiagramLayoutRequest = SaveDiagramLayoutPayload;
@@ -2789,6 +2811,8 @@ export interface Operations {
   get_studio_source_index: { request: GetStudioSourceIndexRequest; result: StudioSourceIndex; failure: ServerError };
   get_repository_document: { request: GetRepositoryDocumentRequest; result: GetRepositoryDocumentResponseBody; failure: ServerError };
   get_revision_repository_document: { request: GetRevisionRepositoryDocumentRequest; result: GetRepositoryDocumentResponseBody; failure: ServerError };
+  list_proposal_command_files: { request: ListProposalCommandFilesRequest; result: ProposalCommandFiles; failure: ServerError };
+  get_proposal_command_file: { request: GetProposalCommandFileRequest; result: CheckedFileSource; failure: ServerError };
   export_agreed_design_view: { request: ExportAgreedDesignViewRequest; result: ExportAgreedDesignViewResponseBody; failure: ServerError };
   save_diagram_layout: { request: SaveDiagramLayoutRequest; result: SaveDiagramLayoutResult; failure: ServerError };
   write_baseline_layout: { request: WriteBaselineLayoutRequest; result: WriteBaselineLayoutResult; failure: ServerError };
@@ -3235,6 +3259,24 @@ function encodeGetRevisionRepositoryDocument(request: GetRevisionRepositoryDocum
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/studio/repository-document" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
+function encodeListProposalCommandFiles(request: ListProposalCommandFilesRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("service_key", String(request.service_key));
+  if (request.cursor !== undefined) {
+    query.set("cursor", String(request.cursor));
+  }
+  const search = query.toString();
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/revisions/" + encodeURIComponent(String(request.request_revision)) + "/command-files" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeGetProposalCommandFile(request: GetProposalCommandFileRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("service_key", String(request.service_key));
+  query.set("path", String(request.path));
+  const search = query.toString();
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/revisions/" + encodeURIComponent(String(request.request_revision)) + "/command-file" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
 function encodeExportAgreedDesignView(request: ExportAgreedDesignViewRequest): EncodedRequest {
   return { path: "/studio/diagram/export", body: JSON.stringify(request) };
 }
@@ -3668,6 +3710,14 @@ function decodeGetRevisionRepositoryDocumentFailure(_status: number, value: unkn
   return isServerError(value);
 }
 
+function decodeListProposalCommandFilesFailure(_status: number, value: unknown): value is Operations["list_proposal_command_files"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetProposalCommandFileFailure(_status: number, value: unknown): value is Operations["get_proposal_command_file"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeExportAgreedDesignViewFailure(_status: number, value: unknown): value is Operations["export_agreed_design_view"]["failure"] {
   return isServerError(value);
 }
@@ -3849,6 +3899,8 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_studio_source_index: { method: "POST", success: 200, encode: encodeGetStudioSourceIndex, decode: isStudioSourceIndex, decodeFailure: decodeGetStudioSourceIndexFailure },
   get_repository_document: { method: "GET", success: 200, encode: encodeGetRepositoryDocument, decode: isGetRepositoryDocumentResponseBody, decodeFailure: decodeGetRepositoryDocumentFailure },
   get_revision_repository_document: { method: "GET", success: 200, encode: encodeGetRevisionRepositoryDocument, decode: isGetRepositoryDocumentResponseBody, decodeFailure: decodeGetRevisionRepositoryDocumentFailure },
+  list_proposal_command_files: { method: "GET", success: 200, encode: encodeListProposalCommandFiles, decode: isProposalCommandFiles, decodeFailure: decodeListProposalCommandFilesFailure },
+  get_proposal_command_file: { method: "GET", success: 200, encode: encodeGetProposalCommandFile, decode: isCheckedFileSource, decodeFailure: decodeGetProposalCommandFileFailure },
   export_agreed_design_view: { method: "POST", success: 200, encode: encodeExportAgreedDesignView, decode: isExportAgreedDesignViewResponseBody, decodeFailure: decodeExportAgreedDesignViewFailure },
   save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
   write_baseline_layout: { method: "POST", success: 200, encode: encodeWriteBaselineLayout, decode: isWriteBaselineLayoutResult, decodeFailure: decodeWriteBaselineLayoutFailure },
@@ -9466,6 +9518,28 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ProposalCommandFiles": {
+    "type": "object",
+    "required": [
+      "commit",
+      "paths"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "next_cursor": {
+        "type": "string"
+      },
+      "paths": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
   "ProposalDeferral": {
     "type": "object",
     "required": [
@@ -11462,6 +11536,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "code"
     ],
     "properties": {
+      "adopted_command_file_count": {
+        "type": "integer",
+        "minimum": 1
+      },
       "code": {
         "type": "string",
         "enum": [
@@ -12966,8 +13044,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "missing_doc_anchor",
           "missing_service_doc",
           "client_package_name",
-          "service_location"
+          "service_location",
+          "missing_program_entrypoint"
         ]
+      },
+      "command_dir": {
+        "type": "string"
       },
       "file": {
         "type": "string"
@@ -18397,6 +18479,11 @@ export function isModelConfig(value: unknown): value is ModelConfig {
 // isModelConnection validates a parsed answer against the generated ModelConnection schema.
 export function isModelConnection(value: unknown): value is ModelConnection {
   return matchesSchema(value, { $ref: "#/$defs/ModelConnection" });
+}
+
+// isProposalCommandFiles validates a parsed answer against the generated ProposalCommandFiles schema.
+export function isProposalCommandFiles(value: unknown): value is ProposalCommandFiles {
+  return matchesSchema(value, { $ref: "#/$defs/ProposalCommandFiles" });
 }
 
 // isRepairDiffPage validates a parsed answer against the generated RepairDiffPage schema.

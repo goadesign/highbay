@@ -189,6 +189,8 @@ var operationRoles = map[string][]CallerKind{
 	"save_diagram_layout":       {CallerUser}, "write_baseline_layout": {CallerUser},
 
 	"get_revision_repository_document": {CallerUser},
+	"list_proposal_command_files":      {CallerUser},
+	"get_proposal_command_file":        {CallerUser},
 }
 
 // OperationAllowed reports the same policy used by both transports and tool listing.
@@ -372,6 +374,8 @@ func applyOperationPolicy(
 	e.GetStudioSourceIndex = wrap("get_studio_source_index", e.GetStudioSourceIndex)
 	e.GetRepositoryDocument = wrap("get_repository_document", e.GetRepositoryDocument)
 	e.GetRevisionRepositoryDocument = wrap("get_revision_repository_document", e.GetRevisionRepositoryDocument)
+	e.ListProposalCommandFiles = wrap("list_proposal_command_files", e.ListProposalCommandFiles)
+	e.GetProposalCommandFile = wrap("get_proposal_command_file", e.GetProposalCommandFile)
 	e.SubmitDesignUpdate = wrap("submit_design_update", e.SubmitDesignUpdate)
 	e.SubmitDesignChangeRequest = wrap("submit_design_change_request", e.SubmitDesignChangeRequest)
 	e.OpenDesignDocument = wrap("open_design_document", e.OpenDesignDocument)

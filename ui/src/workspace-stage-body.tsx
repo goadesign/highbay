@@ -769,7 +769,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] }, earlierRequestUpdateWords(waiting.changed));
         if (address.proposal?.walk !== undefined || address.proposal?.design !== undefined) onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision } });
       },
-      onNavigate,
+      request, onNavigate,
       holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
       onAgree: (early) => onAgreeProposal({ ...confirmation, waive_skeptic: early }, addTo, readyPredecessors, pendingPredecessors),
       onHold: target === undefined ? undefined : () => onAgreeProposal(confirmation, undefined, readyPredecessors, pendingPredecessors),

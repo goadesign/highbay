@@ -374,7 +374,7 @@ func adoptedPackageSource(studio studioGeneration) string {
 				fmt.Fprintf(&source, "%q,", imported)
 			}
 			source.WriteString("}")
-			if len(pkg.SourceFiles) > 0 {
+			if pkg.Name != "main" && len(pkg.SourceFiles) > 0 {
 				source.WriteString(", SourceFiles: []string{")
 				for _, name := range pkg.SourceFiles {
 					fmt.Fprintf(&source, "%q,", name)

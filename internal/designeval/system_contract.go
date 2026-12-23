@@ -97,6 +97,10 @@ type (
 		// NewServiceCode names the placements reserved for source not yet
 		// present in the project commit this evaluation read.
 		NewServiceCode []string `json:"new_service_code,omitempty"`
+		// AdoptedPrograms counts committed files in each existing command's
+		// writable scope. Its service keys distinguish these commands from new
+		// commands when a Build checks a moved project base.
+		AdoptedPrograms map[string]AdoptedProgram `json:"-"`
 
 		// PulseStreams lists declared story/pulse Streams and topic payload types.
 		PulseStreams []*genhighbay.StudioPulseStream `json:"pulse_streams,omitempty"`

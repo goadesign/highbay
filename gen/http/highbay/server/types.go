@@ -2529,6 +2529,9 @@ type GetBriefResponseBody struct {
 	// has a next step. The Skeptic's read does not return it.
 	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
 	// The repository commit and any service the owner selected for this request.
+	// For a selected plain Go program, name its package_dir as commandPackage in
+	// the service's Model container and name a free implementationPackage for the
+	// new service.
 	RepositoryScope *RepositoryScopeResponseBody `form:"repository_scope,omitempty" json:"repository_scope,omitempty" xml:"repository_scope,omitempty"`
 	// Committed Markdown references for the Architect, using the authorized
 	// repository scope when present.
@@ -2751,7 +2754,7 @@ type GetLegacyCleanupDiffResponseBody struct {
 type GetLegacyCleanupFileSourceResponseBody struct {
 	// Commit containing the selected version of the file.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// Module-relative path the owner selected in the review.
+	// Module-relative path the owner selected.
 	Path string `form:"path" json:"path" xml:"path"`
 	// Complete source text or a reason Highbay cannot show it.
 	Content CheckedFileTextResponseBody `form:"content" json:"content" xml:"content"`
@@ -2934,7 +2937,7 @@ type GetTestRepairFileResponseBody struct {
 type GetTestRepairFileSourceResponseBody struct {
 	// Commit containing the selected version of the file.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// Module-relative path the owner selected in the review.
+	// Module-relative path the owner selected.
 	Path string `form:"path" json:"path" xml:"path"`
 	// Complete source text or a reason Highbay cannot show it.
 	Content CheckedFileTextResponseBody `form:"content" json:"content" xml:"content"`
@@ -3750,6 +3753,30 @@ type GetRepositoryDocumentResponseBody struct {
 type GetRevisionRepositoryDocumentResponseBody struct {
 	// Committed UTF-8 Markdown for the selected file.
 	Markdown string `form:"markdown" json:"markdown" xml:"markdown"`
+}
+
+// ListProposalCommandFilesResponseBody is the type of the "highbay" service
+// "list_proposal_command_files" endpoint HTTP response body.
+type ListProposalCommandFilesResponseBody struct {
+	// The project commit the proposal inspected.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Module-relative paths within the selected command's writable scope, in path
+	// order.
+	Paths []string `form:"paths" json:"paths" xml:"paths"`
+	// Selects the next page for this service at this proposal revision. Omitted at
+	// the end of the list.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+}
+
+// GetProposalCommandFileResponseBody is the type of the "highbay" service
+// "get_proposal_command_file" endpoint HTTP response body.
+type GetProposalCommandFileResponseBody struct {
+	// Commit containing the selected version of the file.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Module-relative path the owner selected.
+	Path string `form:"path" json:"path" xml:"path"`
+	// Complete source text or a reason Highbay cannot show it.
+	Content CheckedFileTextResponseBody `form:"content" json:"content" xml:"content"`
 }
 
 // GetStudioSnapshotResponseBody is the type of the "highbay" service
@@ -12954,6 +12981,196 @@ type GetRevisionRepositoryDocumentForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// ListProposalCommandFilesNotFoundResponseBody is the type of the "highbay"
+// service "list_proposal_command_files" endpoint HTTP response body for the
+// "not_found" error.
+type ListProposalCommandFilesNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListProposalCommandFilesConflictResponseBody is the type of the "highbay"
+// service "list_proposal_command_files" endpoint HTTP response body for the
+// "conflict" error.
+type ListProposalCommandFilesConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListProposalCommandFilesUnprocessableResponseBody is the type of the
+// "highbay" service "list_proposal_command_files" endpoint HTTP response body
+// for the "unprocessable" error.
+type ListProposalCommandFilesUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListProposalCommandFilesUnavailableResponseBody is the type of the "highbay"
+// service "list_proposal_command_files" endpoint HTTP response body for the
+// "unavailable" error.
+type ListProposalCommandFilesUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListProposalCommandFilesForbiddenResponseBody is the type of the "highbay"
+// service "list_proposal_command_files" endpoint HTTP response body for the
+// "forbidden" error.
+type ListProposalCommandFilesForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetProposalCommandFileNotFoundResponseBody is the type of the "highbay"
+// service "get_proposal_command_file" endpoint HTTP response body for the
+// "not_found" error.
+type GetProposalCommandFileNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetProposalCommandFileConflictResponseBody is the type of the "highbay"
+// service "get_proposal_command_file" endpoint HTTP response body for the
+// "conflict" error.
+type GetProposalCommandFileConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetProposalCommandFileUnprocessableResponseBody is the type of the "highbay"
+// service "get_proposal_command_file" endpoint HTTP response body for the
+// "unprocessable" error.
+type GetProposalCommandFileUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetProposalCommandFileUnavailableResponseBody is the type of the "highbay"
+// service "get_proposal_command_file" endpoint HTTP response body for the
+// "unavailable" error.
+type GetProposalCommandFileUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetProposalCommandFileForbiddenResponseBody is the type of the "highbay"
+// service "get_proposal_command_file" endpoint HTTP response body for the
+// "forbidden" error.
+type GetProposalCommandFileForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // GetStudioSnapshotNotFoundResponseBody is the type of the "highbay" service
 // "get_studio_snapshot" endpoint HTTP response body for the "not_found" error.
 type GetStudioSnapshotNotFoundResponseBody struct {
@@ -15478,6 +15695,8 @@ type StudioDesignDiagnosticResponseBody struct {
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
 	ClientPackage *ClientPackageNamingResponseBody `form:"client_package,omitempty" json:"client_package,omitempty" xml:"client_package,omitempty"`
+	// Module-relative command directory when code is missing_program_entrypoint.
+	CommandDir *string `form:"command_dir,omitempty" json:"command_dir,omitempty" xml:"command_dir,omitempty"`
 	// Plain-English explanation and fix guidance. A refresh_error names the failed
 	// action and any known remedy without including compiler or Git output.
 	Message string `form:"message" json:"message" xml:"message"`
@@ -15508,6 +15727,10 @@ type ServicePlacementResponseBody struct {
 	// Whether the evaluated design uses existing code or reserves the location for
 	// new code.
 	Code string `form:"code" json:"code" xml:"code"`
+	// Committed files in the writable scope of the existing command the proposal
+	// would use with a new implementation. Omitted for ordinary new or already
+	// linked commands.
+	AdoptedCommandFileCount *int `form:"adopted_command_file_count,omitempty" json:"adopted_command_file_count,omitempty" xml:"adopted_command_file_count,omitempty"`
 }
 
 // DraftDecisionResponseBody is used to define fields on response body types.
@@ -43855,6 +44078,53 @@ func NewGetRevisionRepositoryDocumentResponseBody(res *highbay.GetRevisionReposi
 	return body
 }
 
+// NewListProposalCommandFilesResponseBody builds the HTTP response body from
+// the result of the "list_proposal_command_files" endpoint of the "highbay"
+// service.
+func NewListProposalCommandFilesResponseBody(res *highbay.ProposalCommandFiles) *ListProposalCommandFilesResponseBody {
+	body := &ListProposalCommandFilesResponseBody{
+		Commit:     string(res.Commit),
+		NextCursor: res.NextCursor,
+	}
+	if res.Paths != nil {
+		body.Paths = make([]string, len(res.Paths))
+		for i, val := range res.Paths {
+			body.Paths[i] = val
+		}
+	} else {
+		body.Paths = []string{}
+	}
+	return body
+}
+
+// NewGetProposalCommandFileResponseBody builds the HTTP response body from the
+// result of the "get_proposal_command_file" endpoint of the "highbay" service.
+func NewGetProposalCommandFileResponseBody(res *highbay.CheckedFileSource) *GetProposalCommandFileResponseBody {
+	body := &GetProposalCommandFileResponseBody{
+		Commit: string(res.Commit),
+		Path:   res.Path,
+	}
+	if res.Content.Kind() != "" {
+		switch string(res.Content.Kind()) {
+		case "text":
+			actual, _ := res.Content.AsText()
+			obj := string(actual)
+
+			u := body.Content
+			u.SetText((string)(obj))
+			body.Content = u
+		case "omitted":
+			actual, _ := res.Content.AsOmitted()
+			obj := string(actual)
+
+			u := body.Content
+			u.SetOmitted((string)(obj))
+			body.Content = u
+		}
+	}
+	return body
+}
+
 // NewGetStudioSnapshotResponseBody builds the HTTP response body from the
 // result of the "get_studio_snapshot" endpoint of the "highbay" service.
 func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSnapshotResponseBody {
@@ -52542,6 +52812,156 @@ func NewGetRevisionRepositoryDocumentForbiddenResponseBody(res *goa.ServiceError
 	return body
 }
 
+// NewListProposalCommandFilesNotFoundResponseBody builds the HTTP response
+// body from the result of the "list_proposal_command_files" endpoint of the
+// "highbay" service.
+func NewListProposalCommandFilesNotFoundResponseBody(res *goa.ServiceError) *ListProposalCommandFilesNotFoundResponseBody {
+	body := &ListProposalCommandFilesNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListProposalCommandFilesConflictResponseBody builds the HTTP response
+// body from the result of the "list_proposal_command_files" endpoint of the
+// "highbay" service.
+func NewListProposalCommandFilesConflictResponseBody(res *goa.ServiceError) *ListProposalCommandFilesConflictResponseBody {
+	body := &ListProposalCommandFilesConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListProposalCommandFilesUnprocessableResponseBody builds the HTTP
+// response body from the result of the "list_proposal_command_files" endpoint
+// of the "highbay" service.
+func NewListProposalCommandFilesUnprocessableResponseBody(res *goa.ServiceError) *ListProposalCommandFilesUnprocessableResponseBody {
+	body := &ListProposalCommandFilesUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListProposalCommandFilesUnavailableResponseBody builds the HTTP response
+// body from the result of the "list_proposal_command_files" endpoint of the
+// "highbay" service.
+func NewListProposalCommandFilesUnavailableResponseBody(res *goa.ServiceError) *ListProposalCommandFilesUnavailableResponseBody {
+	body := &ListProposalCommandFilesUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListProposalCommandFilesForbiddenResponseBody builds the HTTP response
+// body from the result of the "list_proposal_command_files" endpoint of the
+// "highbay" service.
+func NewListProposalCommandFilesForbiddenResponseBody(res *goa.ServiceError) *ListProposalCommandFilesForbiddenResponseBody {
+	body := &ListProposalCommandFilesForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetProposalCommandFileNotFoundResponseBody builds the HTTP response body
+// from the result of the "get_proposal_command_file" endpoint of the "highbay"
+// service.
+func NewGetProposalCommandFileNotFoundResponseBody(res *goa.ServiceError) *GetProposalCommandFileNotFoundResponseBody {
+	body := &GetProposalCommandFileNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetProposalCommandFileConflictResponseBody builds the HTTP response body
+// from the result of the "get_proposal_command_file" endpoint of the "highbay"
+// service.
+func NewGetProposalCommandFileConflictResponseBody(res *goa.ServiceError) *GetProposalCommandFileConflictResponseBody {
+	body := &GetProposalCommandFileConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetProposalCommandFileUnprocessableResponseBody builds the HTTP response
+// body from the result of the "get_proposal_command_file" endpoint of the
+// "highbay" service.
+func NewGetProposalCommandFileUnprocessableResponseBody(res *goa.ServiceError) *GetProposalCommandFileUnprocessableResponseBody {
+	body := &GetProposalCommandFileUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetProposalCommandFileUnavailableResponseBody builds the HTTP response
+// body from the result of the "get_proposal_command_file" endpoint of the
+// "highbay" service.
+func NewGetProposalCommandFileUnavailableResponseBody(res *goa.ServiceError) *GetProposalCommandFileUnavailableResponseBody {
+	body := &GetProposalCommandFileUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetProposalCommandFileForbiddenResponseBody builds the HTTP response body
+// from the result of the "get_proposal_command_file" endpoint of the "highbay"
+// service.
+func NewGetProposalCommandFileForbiddenResponseBody(res *goa.ServiceError) *GetProposalCommandFileForbiddenResponseBody {
+	body := &GetProposalCommandFileForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewGetStudioSnapshotNotFoundResponseBody builds the HTTP response body from
 // the result of the "get_studio_snapshot" endpoint of the "highbay" service.
 func NewGetStudioSnapshotNotFoundResponseBody(res *goa.ServiceError) *GetStudioSnapshotNotFoundResponseBody {
@@ -54992,6 +55412,30 @@ func NewGetRevisionRepositoryDocumentPayload(changeID string, requestRevision st
 	v.ChangeID = changeID
 	v.RequestRevision = requestRevision
 	v.ExpectedCommit = highbay.RepositoryCommit(expectedCommit)
+	v.Path = path
+
+	return v
+}
+
+// NewListProposalCommandFilesPayload builds a highbay service
+// list_proposal_command_files endpoint payload.
+func NewListProposalCommandFilesPayload(changeID string, requestRevision string, serviceKey string, cursor *string) *highbay.ListProposalCommandFilesPayload {
+	v := &highbay.ListProposalCommandFilesPayload{}
+	v.ChangeID = changeID
+	v.RequestRevision = requestRevision
+	v.ServiceKey = serviceKey
+	v.Cursor = cursor
+
+	return v
+}
+
+// NewGetProposalCommandFilePayload builds a highbay service
+// get_proposal_command_file endpoint payload.
+func NewGetProposalCommandFilePayload(changeID string, requestRevision string, serviceKey string, path string) *highbay.GetProposalCommandFilePayload {
+	v := &highbay.GetProposalCommandFilePayload{}
+	v.ChangeID = changeID
+	v.RequestRevision = requestRevision
+	v.ServiceKey = serviceKey
 	v.Path = path
 
 	return v

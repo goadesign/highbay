@@ -457,6 +457,17 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		c.mu.RUnlock()
 		return nil, err
 	}
+	showProgramFiles := true
+	if isLatest && subjectKind == "proposal" && workflow != nil && workflow.Services != nil &&
+		len(workflow.Services.AdoptedPrograms) != 0 {
+		if _, err := c.revisionProgramGrants(record.owner, targetRev, workflow.Services); err != nil {
+			if !expectedRequestRefusal(err) {
+				c.mu.RUnlock()
+				return nil, err
+			}
+			showProgramFiles = false
+		}
+	}
 	targetRev.evaluation.workflow = workflow
 	assessment, err := c.assessWorkflowDecisions(record, targetRev, workflow)
 	if err != nil {
@@ -553,6 +564,11 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		&assessment,
 		fallbackDocs,
 	)
+	if !showProgramFiles {
+		res.NewServiceCode = slices.DeleteFunc(res.NewServiceCode, func(placement *genhighbay.ServicePlacement) bool {
+			return placement.AdoptedCommandFileCount != nil
+		})
+	}
 	// Every card view (proposal, confirmed, or historical) shows the same
 	// person-visible list, scoped by this revision's stored baseline:
 	// documentation for affected services only and unfinished-Flow draft

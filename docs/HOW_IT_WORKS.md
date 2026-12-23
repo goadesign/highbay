@@ -160,6 +160,10 @@ observed repository class, module path, commit, and any readiness findings:
   automatically, Discover lets you choose per request whether to adopt an
   existing `main` package or add a new Goa service (pure libraries default
   directly to adding a new service).
+  If you select an existing program, the proposal shows which service will
+  use it and where the Builder will add the implementation. Open the existing
+  command's file list to read its files at the commit the Architect inspected.
+  Your agreement lets the Builder update that program and add the implementation.
   When a new service follows your repository's layout, the proposal shows
   where its source and command will go before you agree.
 - **Failing baseline, isolated repair, or newer commit:** If baseline tests fail,

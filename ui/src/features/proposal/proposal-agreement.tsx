@@ -8,6 +8,8 @@ import {
 } from "./earlier-request-blockers";
 import type { WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import type { ServicePlacement, StudioAgreementReadiness, StudioFlow } from "../../types";
+import type { WorkspaceRequest } from "../../workspace-route";
+import { ProgramAdoptionReview } from "./program-adoption-review";
 
 // ProposalAgreementProps ties both agreement choices to the proposal on screen.
 export interface ProposalAgreementProps {
@@ -37,6 +39,7 @@ export interface ProposalAgreementProps {
     walk?: WalkPosition;
   };
   newServiceCode: readonly (ServicePlacement & { title: string })[];
+  request: WorkspaceRequest;
   // waiting holds, in design order, the earlier requests Agree waits for.
   waiting: Omit<EarlierRequestStates, "included">;
   // onRequestUpdate drafts the change request this design needs for Agree.
@@ -60,7 +63,7 @@ export function agreementUnfinishedFlows({ state, blocker, coverage }: ProposalA
 export function ProposalAgreement(props: ProposalAgreementProps & { prominent: boolean }) {
   const {
     state, prominent, disabled, pending, admission, blocker, launchUnavailable, launchChoices, updating, includes, coverage, newServiceCode, waiting,
-    holdFirst, onNavigate, onAgree, onHold, onRequestUpdate, walkAction, moreActions, reassurance,
+    holdFirst, onNavigate, onAgree, onHold, onRequestUpdate, walkAction, moreActions, reassurance, request,
   } = props;
   const { flows, changeID, revision, saved, walk } = coverage;
   const ready = state === "ready" && blocker === undefined;
@@ -71,6 +74,10 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     setControls({ revision, reviewing, early: false, expanded: false });
   }
   const earlyOpen = reviewing && controls.early;
+  // filesPane names the one adopted program whose files pane is open, for
+  // the revision on screen: opening another program's files replaces it,
+  // so Close never reveals an earlier program's pane.
+  const [filesPane, setFilesPane] = useState<{ changeID: string; revision: string; serviceKey: string }>();
   const blockerID = useId();
   const coverageID = useId();
   const flowListID = useId();
@@ -159,7 +166,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
       : updating ? "Agree and update build" : "Agree and build"}
   </Button> : reviewing ? <Button variant="secondary" disabled={disabled} aria-describedby={describesAgree}
     onClick={() => setControls({ ...controls, early: true, expanded: false })}>
-    Agree before the review finishes
+    Agree while the Skeptic reviews
   </Button> : null;
   const agreementAction = preferHold ? hold : agree;
   const alternateAgreement = preferHold ? agree : hold;
@@ -176,6 +183,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     {walkAction}
   </div>;
   if (agree === null && walkAction === undefined && moreActions === undefined && newServiceCode.length === 0) return null;
+  const newServices = newServiceCode.filter((placement) => placement.adopted_command_file_count === undefined);
 
   return <div className="proposal-agreement">
     {earlyOpen ? null : coverageNote}
@@ -184,6 +192,15 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
       <p className="proposal-agreement-note">{reassurance}</p>
     )}
     {ready || reviewing ? earlier : null}
+    {state === undefined ? null : newServiceCode.map((placement) => placement.adopted_command_file_count === undefined || placement.command_dir === undefined
+      ? null : <ProgramAdoptionReview key={`${changeID}:${revision}:${placement.service_key}`}
+        changeID={changeID} revision={revision} serviceKey={placement.service_key} serviceTitle={placement.title}
+        command={placement.command_dir} implementation={placement.implementation_dir}
+        fileCount={placement.adopted_command_file_count}
+        active={filesPane?.changeID === changeID && filesPane.revision === revision && filesPane.serviceKey === placement.service_key}
+        onOpen={() => setFilesPane({ changeID, revision, serviceKey: placement.service_key })}
+        onClose={() => setFilesPane((current) => current?.changeID === changeID && current.revision === revision &&
+          current.serviceKey === placement.service_key ? undefined : current)} request={request} />)}
     {agreementAction === null && walkAction === undefined ? null : <div className="workspace-actions">
       {walkFirst ? walkAction : agreementAction}
       {walkFirst ? agreementAction : walkAction}
@@ -201,9 +218,9 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
       {moreActions}
     </div>}
     {ready ? launchChoices : null}
-    {newServiceCode.length === 0 ? null : (
+    {newServices.length === 0 ? null : (
       <Ledger label="New service code">
-        {newServiceCode.map((placement) => (
+        {newServices.map((placement) => (
           <LedgerRow key={placement.service_key}>
             <p>{placement.title}: new code in <code className="change-file-text">{placement.implementation_dir}</code></p>
             {placement.command_dir === undefined ? null : (
@@ -213,14 +230,14 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
         ))}
       </Ledger>
     )}
-    <ModalDialog id="workspace-agree-early" open={earlyOpen} title="Agree before the review finishes?"
+    <ModalDialog id="workspace-agree-early" open={earlyOpen}
+      title={updating ? "Update the build before the Skeptic finishes?" : "Start the build before the Skeptic finishes?"}
       onClose={closeEarlyAgreement} footer={<>
         <Button variant="secondary" disabled={disabled || launchUnavailable} aria-describedby={describesCoverage}
-          onClick={() => { closeEarlyAgreement(); onAgree(true); }}>Agree now</Button>
-        <Button variant="primary" onClick={closeEarlyAgreement}>Wait for the review</Button>
+          onClick={() => { closeEarlyAgreement(); onAgree(true); }}>{updating ? "Update build" : "Start build"}</Button>
+        <Button variant="primary" onClick={closeEarlyAgreement}>Wait for the Skeptic</Button>
       </>}>
-      <p>{updating ? "The build will use this update without waiting for the review." : "The build will start without waiting for the review."}</p>
-      <p>Findings appear in Validate before you approve. You can pause the build at any time.</p>
+      <p>Review any findings in Validate before you merge. You can pause the build while it runs.</p>
       {earlyOpen ? coverageNote : null}
       {launchChoices}
     </ModalDialog>

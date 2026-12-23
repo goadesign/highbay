@@ -19,6 +19,17 @@ type ServiceInputs struct {
 	Contracts      []serviceSliceInput                    `json:"contracts"`
 	NewServiceCode []string                               `json:"new_service_code,omitempty"`
 	Locations      map[string]importguard.ServiceLocation `json:"locations,omitempty"`
+	// AdoptedPrograms records the file count for each adopted command.
+	AdoptedPrograms map[string]AdoptedProgram `json:"adopted_programs,omitempty"`
+}
+
+// AdoptedProgram records which module supplied an existing command and how
+// many committed files are in its writable scope. The path list is read on demand.
+type AdoptedProgram struct {
+	// ModulePrefix identifies the module relative to the repository root.
+	ModulePrefix string `json:"module_prefix,omitempty"`
+	// FileCount is the number of regular command files at the inspected commit.
+	FileCount int `json:"file_count"`
 }
 
 // serviceSliceInput identifies the C4, generated code, call and Flow evidence
@@ -39,9 +50,10 @@ func ServiceInputsOf(eval *SystemEvaluation) *ServiceInputs {
 		return nil
 	}
 	inputs := &ServiceInputs{
-		Contracts:      make([]serviceSliceInput, 0, len(eval.ServiceContracts)),
-		NewServiceCode: eval.NewServiceCode,
-		Locations:      eval.ServiceLocations,
+		Contracts:       make([]serviceSliceInput, 0, len(eval.ServiceContracts)),
+		NewServiceCode:  eval.NewServiceCode,
+		Locations:       eval.ServiceLocations,
+		AdoptedPrograms: eval.AdoptedPrograms,
 	}
 	for _, contract := range eval.ServiceContracts {
 		input := serviceSliceInput{

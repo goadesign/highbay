@@ -64,6 +64,7 @@ var ServicePlacement = Type("ServicePlacement", func() {
 	Attribute("implementation_dir", String, "Directory of the implementation relative to the project module.", func() { MinLength(1) })
 	Attribute("command_dir", String, "Directory of the command relative to the project module. Omitted for an implementation with no command.", func() { MinLength(1) })
 	Attribute("code", String, "Whether the evaluated design uses existing code or reserves the location for new code.", func() { Enum("existing", "new") })
+	Attribute("adopted_command_file_count", Int, "Committed files in the writable scope of the existing command the proposal would use with a new implementation. Omitted for ordinary new or already linked commands.", func() { Minimum(1) })
 	Required("service_key", "implementation_dir", "code")
 })
 

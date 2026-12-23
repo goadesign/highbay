@@ -306,6 +306,7 @@ var StudioDesignDiagnostic = Type("StudioDesignDiagnostic", func() {
 			"missing_service_doc",
 			"client_package_name",
 			"service_location",
+			"missing_program_entrypoint",
 		)
 	})
 	Attribute("file", String, "Repository-relative file path when known.")
@@ -313,6 +314,7 @@ var StudioDesignDiagnostic = Type("StudioDesignDiagnostic", func() {
 	Attribute("flow_key", String, "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.", func() { MinLength(1) })
 	Attribute("target_key", String, "Referenced element, relationship, service, decision, or @symbol key.")
 	Attribute("client_package", ClientPackageNaming, "Structured naming failure; present exactly when code is client_package_name.")
+	Attribute("command_dir", String, "Module-relative command directory when code is missing_program_entrypoint.", func() { MinLength(1) })
 	Attribute("message", String, "Plain-English explanation and fix guidance. A refresh_error names the failed action and any known remedy without including compiler or Git output.", func() { MinLength(1) })
 	Required("code", "message")
 })
@@ -774,6 +776,7 @@ var WriteBaselineLayoutResult = Type("WriteBaselineLayoutResult", func() {
 func studioMethods() {
 	repositoryDocumentMethod()
 	revisionRepositoryDocumentMethod()
+	proposalCommandFileMethods()
 
 	Method("get_studio_snapshot", func() {
 		Description("Return the evaluated design for repository HEAD or an exact saved revision of a change, including previously applied Design updates.")
