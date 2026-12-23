@@ -1418,9 +1418,11 @@ applied the text. Refusals take these shapes:
 | A field the route does not declare, at any depth, or a structurally invalid value | `400`, such as `decode_payload` naming the field (`json: unknown field "id"`), `missing_field` or `invalid_pattern` | A tool error starting with `invalid arguments:` that names the field |
 | A named domain refusal, listed with each operation | The status the route declares, such as `404` `not_found`, `409` `conflict` or `422` `unprocessable` | A tool error result with the same message |
 | An unexpected failure | `500`, with `fault: true` | A JSON-RPC error when the server marks the failure as a fault; otherwise a tool error result |
+| Highbay could not confirm that Go commands it ran for the call stopped, unless the operation's entry names another answer | `500`, with `fault: true` and the message `Highbay could not confirm that the request's Go commands stopped, so it kept their files. The person running Highbay must make sure none of them is still running before the request runs again.` | A JSON-RPC error with the same message |
 
 The first two rows describe the application routes. The management routes
-use the same statuses with their own messages.
+use the same statuses with their own messages. For Go commands that may still
+run, the server trace records the cause, including any folder Highbay kept.
 
 An HTTP error body is Goa's error result:
 
@@ -1690,7 +1692,11 @@ branch, and starts a worker with a credential scoped to that attempt. Returns
 optional `candidate`, and server-computed `approval` (`available` or
 `unavailable` with `reason`). Repeating `start_test_repair` for the same
 `commit` resumes an interrupted, ended-worker, or setup-failed repair without
-losing checked evidence. Returns `conflict` (`409`),
+losing checked evidence. When Highbay cannot confirm that the Go commands of
+a dependency update's design check stopped, it saves the candidate check as
+`setup_failed` with that reason, even when the check's time limit or a server
+stop ended it, and the person running Highbay checks that the commands ended
+before retrying. Returns `conflict` (`409`),
 `unprocessable` (`422`), `not_implemented` (`501`), or `unavailable` (`503`).
 
 The isolated checkout accepts the same [repository attribute rules](#repository-attribute-rules)

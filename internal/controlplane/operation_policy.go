@@ -221,6 +221,20 @@ func authorizeOperation(
 		ctx, span := recorder.Start(ctx, "highbay.request."+name)
 		defer span.End()
 		defer func() {
+			// Go commands that may still run outrank whatever else an
+			// operation returned without naming it. The caller gets the one
+			// operator fault, and the raw cause, which can name a kept folder,
+			// stays on this span. A named refusal keeps its own message: its
+			// site chose it, as a merge that could not confirm its restoration
+			// does. Git commands that may still run keep the answer their
+			// callers give today; this check covers Go commands only.
+			_, named := err.(*goa.ServiceError)
+			if !named && !errors.Is(err, errMergeGitProcessActive) {
+				if fault, stuck := unconfirmedStopFault(span, err, "request"); stuck {
+					result, err = nil, fault
+					return
+				}
+			}
 			if err != nil && !expectedRequestRefusal(err) {
 				span.RecordError(err)
 				span.SetStatus(codes.Error, "operation failed")
