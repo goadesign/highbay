@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -27,16 +28,13 @@ import (
 // instead of waiting. The limit also covers the check's own work before its
 // first Go command, such as exporting the commit and reading the Go settings:
 // about a second, and up to two and a half on a loaded machine. The limit
-// leaves room for that, so each case reaches the step it holds.
+// leaves room for that, so each case reaches the step it holds. The cases run
+// in parallel, each with its own repository and server. Each server names its
+// Go command in its helper's environment, where testGoToolchain reads it, so
+// no case changes the environment of the test process.
 func TestBaselineLocalWorkBudget(t *testing.T) {
+	t.Parallel()
 	const limit, holdBound = 5 * time.Second, 20 * time.Second
-	repo := realTempDir(t)
-	writeTree(t, repo, map[string]string{
-		"go.mod":  "module example.com/shop\n\ngo 1.27\n",
-		"main.go": "package main\n\nfunc main() {}\n",
-	})
-	require.NoError(t, initCommittedFixtureGit(repo))
-	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	timeLimit := new(genhighbay.BaselineFailureReason("time_limit"))
 	for _, tc := range []struct {
 		name   string
@@ -61,6 +59,14 @@ func TestBaselineLocalWorkBudget(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			repo := realTempDir(t)
+			writeTree(t, repo, map[string]string{
+				"go.mod":  "module example.com/shop\n\ngo 1.27\n",
+				"main.go": "package main\n\nfunc main() {}\n",
+			})
+			require.NoError(t, initCommittedFixtureGit(repo))
+			commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 			dir := t.TempDir()
 			events := filepath.Join(dir, "events")
 			goCommand := filepath.Join(dir, "go")
@@ -70,16 +76,21 @@ if [ "$1" = test ]; then echo "start $1 GOPROXY=$GOPROXY" >> %[1]s; else echo "s
 if [ "$1" = %[2]s ]; then sleep %[3]s; echo "done $1" >> %[1]s; fi
 `, quoted, tc.hold, strconv.FormatFloat(tc.delay.Seconds(), 'f', -1, 64))
 			require.NoError(t, os.WriteFile(goCommand, []byte(script), 0o700))
-			t.Setenv(testGoExecutableEnv, goCommand)
+			helper := testCheckHelper(t)
 			team := testTeamBinding()
 			cp := newControlPlane(t, Options{
 				CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-				CheckHelper: testCheckHelper(t), CheckTimeout: limit,
+				CheckHelper: func() *exec.Cmd {
+					cmd := helper()
+					cmd.Env = append(cmd.Env, testGoExecutableEnv+"="+goCommand)
+					return cmd
+				},
+				CheckTimeout: limit,
 			})
 			owner := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 			accepted, err := cp.RunBaselineCheck(owner, &genhighbay.RunBaselineCheckPayload{Commit: commit})
 			require.NoError(t, err)
-			cp.work.wait(checkWork)
+			settleChecks(t, cp)
 			view, err := cp.GetWorkspace(owner)
 			require.NoError(t, err)
 			require.NotNil(t, view.Adoption)
