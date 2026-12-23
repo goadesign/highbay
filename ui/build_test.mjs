@@ -8548,7 +8548,7 @@ test("adopted programs share one files pane that pages, opens a file, and return
   const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, runtime);
   try {
-    const { ProgramAdoptionReview } = bundleChannelModule("src/features/proposal/program-adoption-review.tsx", new Map(), runtime);
+    const { ProposalAgreement } = bundleChannelModule("src/features/proposal/proposal-agreement.tsx", new Map(), runtime);
     // Ping's 74 committed files make two pages of the server's 50; pong has 3.
     const files = {
       ping: Array.from({ length: 74 }, (_, index) => `cmd/ping/file_${String(index + 1).padStart(2, "0")}.go`),
@@ -8561,8 +8561,7 @@ test("adopted programs share one files pane that pages, opens a file, and return
       reads.push(`${op} ${payload.service_key} ${payload.cursor ?? payload.path ?? "first"}`);
       if (op === "get_proposal_command_file") {
         if (heldFile === null) {
-          heldFile = signal;
-          return new Promise(() => {});
+          return new Promise((resolve) => { heldFile = { signal, resolve }; });
         }
         return { ok: true, result: { commit: "c".repeat(40), path: payload.path, content: { type: "text", value: "package main\n" } } };
       }
@@ -8577,22 +8576,24 @@ test("adopted programs share one files pane that pages, opens a file, and return
         commit: "c".repeat(40), paths: all.slice(start, end), ...(end < all.length ? { next_cursor: String(end) } : {}),
       } };
     };
-    // Host owns the one open program, as the proposal does.
-    function Host() {
-      const [active, setActive] = React.useState();
-      return React.createElement(React.Fragment, null, ["ping", "pong"].map((key) => React.createElement(ProgramAdoptionReview, {
-        key, changeID: "chg-ping", revision: "rev-2", serviceKey: key, serviceTitle: key, command: `cmd/${key}`,
-        implementation: `services/${key}`, fileCount: files[key].length, active: active === key,
-        onOpen: () => setActive(key), onClose: () => setActive(undefined), request,
-      })));
-    }
+    const noop = () => {};
+    const agreement = {
+      state: "ready", prominent: false, disabled: false, launchUnavailable: false, launchChoices: null, updating: false,
+      includes: [], holdFirst: false, onNavigate: noop, onAgree: noop, request,
+      coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-ping", revision: "rev-2" },
+      waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
+      newServiceCode: ["ping", "pong"].map((key) => ({
+        service_key: key, title: key, implementation_dir: `services/${key}`, command_dir: `cmd/${key}`, code: "new",
+        adopted_command_file_count: files[key].length,
+      })),
+    };
     const root = createRoot(document.getElementById("root"));
     const flush = () => React.act(async () => {});
     const button = (name) => [...document.querySelectorAll("button")].find((item) => item.textContent === name);
     const heading = () => document.querySelector(".dp h2")?.textContent;
     const range = () => document.querySelector("[data-command-file-pages] [role=status]")?.textContent;
     const rows = () => [...document.querySelectorAll('[aria-label="Existing command files"] button')];
-    await React.act(() => root.render(React.createElement(Host)));
+    await React.act(() => root.render(React.createElement(ProposalAgreement, agreement)));
     try {
       assert.equal(reads.length, 0, "the proposal reads no file names before Browse");
       const browse = button("Browse 74 existing files");
@@ -8653,11 +8654,20 @@ test("adopted programs share one files pane that pages, opens a file, and return
       await flush();
       await React.act(() => button("Browse 3 existing files").click());
       await flush();
-      assert.equal(heldFile?.aborted, true, "switching programs stops the earlier program's file read");
+      assert.equal(heldFile?.signal.aborted, true, "switching programs stops the earlier program's file read");
       assert.equal(document.querySelectorAll(".dp").length, 1, "one pane for the proposal");
       assert.equal(heading(), "Existing files in cmd/pong");
       assert.equal(range(), "3 files");
-      assert.ok(document.activeElement === document.querySelector(".dp h2"), "the replaced pane starts at its heading");
+      const pongHeading = document.querySelector(".dp h2");
+      assert.ok(document.activeElement === pongHeading, "the replaced pane starts at its heading");
+      // Ping's answer arrives after pong opened: it neither shows nor moves focus.
+      await React.act(() => heldFile.resolve({ ok: true, result: {
+        commit: "c".repeat(40), path: "cmd/ping/file_51.go", content: { type: "text", value: "late ping source\n" },
+      } }));
+      await flush();
+      assert.equal(heading(), "Existing files in cmd/pong");
+      assert.equal(document.querySelector(".dp")?.textContent.includes("late ping source"), false);
+      assert.ok(document.activeElement === pongHeading, "a late answer for ping leaves focus in pong's pane");
       heldFile = undefined;
       await React.act(() => browse.click());
       await flush();

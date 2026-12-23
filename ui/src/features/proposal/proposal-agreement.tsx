@@ -74,6 +74,10 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     setControls({ revision, reviewing, early: false, expanded: false });
   }
   const earlyOpen = reviewing && controls.early;
+  // filesPane names the one adopted program whose files pane is open, for
+  // the revision on screen: opening another program's files replaces it,
+  // so Close never reveals an earlier program's pane.
+  const [filesPane, setFilesPane] = useState<{ revision: string; serviceKey: string }>();
   const blockerID = useId();
   const coverageID = useId();
   const flowListID = useId();
@@ -190,8 +194,12 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     {ready || reviewing ? earlier : null}
     {state === undefined ? null : newServiceCode.map((placement) => placement.adopted_command_file_count === undefined || placement.command_dir === undefined
       ? null : <ProgramAdoptionReview key={`${changeID}:${revision}:${placement.service_key}`}
-        changeID={changeID} revision={revision} serviceTitle={placement.title} command={placement.command_dir}
-        implementation={placement.implementation_dir} fileCount={placement.adopted_command_file_count} request={request} />)}
+        changeID={changeID} revision={revision} serviceKey={placement.service_key} serviceTitle={placement.title}
+        command={placement.command_dir} implementation={placement.implementation_dir}
+        fileCount={placement.adopted_command_file_count}
+        active={filesPane?.revision === revision && filesPane.serviceKey === placement.service_key}
+        onOpen={() => setFilesPane({ revision, serviceKey: placement.service_key })}
+        onClose={() => setFilesPane(undefined)} request={request} />)}
     {agreementAction === null && walkAction === undefined ? null : <div className="workspace-actions">
       {walkFirst ? walkAction : agreementAction}
       {walkFirst ? agreementAction : walkAction}
