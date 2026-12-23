@@ -509,11 +509,7 @@ func (c *ControlPlane) checkRevisedProposalBrief(
 	if err != nil {
 		return err
 	}
-	if !found {
-		// Older cards can predate saved briefs. Their stored owner can still
-		// carry earlier requests, but cannot authorize a new program.
-		brief = briefRecord{ChangeID: changeID, Owner: owner}
-	} else if brief.Owner != owner {
+	if !found || brief.Owner != owner {
 		return genhighbay.MakeNotFound(errors.New("this change's saved brief is unavailable"))
 	}
 	if err := c.checkProposedPrograms(brief, basis, snapshot); err != nil {

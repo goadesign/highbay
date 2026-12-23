@@ -533,11 +533,14 @@ export function createAgentsController(host: AgentsControllerHost) {
   // box, into the panel it opened on tab: focus that was on the control, or
   // that the click left on the page, moves to the selected tab once it
   // renders. An editor that still holds focus keeps it, as does focus the
-  // person moves before then.
+  // person moves before then. Opening a terminal on Activity replaces the
+  // view this callback was meant to focus.
   function focusPanel(trigger: HTMLElement, previousFocus: Element | null, tab: AgentsTab) {
     if (previousFocus !== trigger && previousFocus !== document.body) return;
+    const terminalHandle = state.visibleTerminalHandle;
     window.requestAnimationFrame(() => {
-      if (!state.open || state.tab !== tab || !stillOwnsFocus(previousFocus)) return;
+      if (!state.open || state.tab !== tab || state.visibleTerminalHandle !== terminalHandle ||
+          !stillOwnsFocus(previousFocus)) return;
       const selected = document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]');
       selected?.focus({ preventScroll: true });
       if (reading.holding && selected !== null && document.activeElement === selected) landingFocus = selected;
