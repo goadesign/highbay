@@ -20,7 +20,6 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/gitread"
-	"github.com/goadesign/highbay/internal/procgroup"
 )
 
 // committedDesignCanonicalError preserves a failed canonicalization's actual
@@ -252,7 +251,7 @@ func (c *ControlPlane) withDraftSnapshot(
 // operator fault rather than their kept folder. Anything else means the
 // project's files cannot become a draft.
 func draftCreationError(err error) error {
-	if expectedRequestRefusal(err) || errors.As(err, new(*procgroup.StopError)) {
+	if expectedRequestRefusal(err) || goCommandsMayRun(err) {
 		return err
 	}
 	return genhighbay.MakeUnprocessable(err)

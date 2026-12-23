@@ -484,8 +484,11 @@ func readExportedSpans(t *testing.T, path string) []exportedSpan {
 // native Go runner, recording spans to checkHelperSpansEnv, joining the helper
 // gates of checkHelperPublishGateEnv and checkHelperGoSettingsGateEnv, and
 // failing to read the Go settings for checkHelperGoUnavailableEnv, when they
-// are set.
+// are set. With checkHelperStandInEnv set, it is standInCheckHelper's stand-in.
 func runTestCheckHelper() int {
+	if result := os.Getenv(checkHelperStandInEnv); result != "" {
+		return runStandInCheckHelper(result)
+	}
 	if dir := os.Getenv(checkHelperExitReportEnv); dir != "" {
 		if err := holdCheckHelperExitReport(dir); err != nil {
 			fmt.Fprintln(os.Stderr, "hold check helper exit report:", err)

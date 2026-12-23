@@ -11,7 +11,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
-	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"go.opentelemetry.io/otel/attribute"
@@ -321,7 +320,7 @@ func preparationFailure(ctx context.Context, err error) (reason, step string) {
 
 // buildStartError preserves named library steps and maps only pre-save refusals.
 func buildStartError(ctx context.Context, workspace string, err error) error {
-	if stopped := (*procgroup.StopError)(nil); errors.As(err, &stopped) {
+	if goCommandsMayRun(err) {
 		return err
 	}
 	if ctx.Err() != nil {

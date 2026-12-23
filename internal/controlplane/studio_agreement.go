@@ -15,7 +15,6 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/gitread"
-	"github.com/goadesign/highbay/internal/procgroup"
 )
 
 // studioBaselineState classifies the design a proposal is compared against
@@ -928,7 +927,7 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 // Go commands that may still run end the call, a cancellation included, so
 // it never saves a change that reads the committed design as needing repair.
 func baselineEvaluationFailure(ctx context.Context, err error) error {
-	if errors.As(err, new(*procgroup.StopError)) {
+	if goCommandsMayRun(err) {
 		return err
 	}
 	return ctx.Err()

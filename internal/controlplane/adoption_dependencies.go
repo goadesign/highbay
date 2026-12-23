@@ -16,7 +16,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
-	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/repoclass"
 )
 
@@ -554,7 +553,7 @@ func (op *checkOperation) checkModuleFloors(ctx context.Context, commit string) 
 	ev := designeval.NewEvaluatorInDir(op.workPath("eval"))
 	block, err := committedModuleFloors(ctx, ev, ".", prefix, commit)
 	closeErr := ev.Close()
-	if stuck := (*procgroup.StopError)(nil); errors.As(err, &stuck) {
+	if goCommandsMayRun(err) {
 		op.keepScratch = true
 		return nil, op.finish(err)
 	}

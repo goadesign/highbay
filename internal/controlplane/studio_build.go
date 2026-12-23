@@ -30,7 +30,6 @@ import (
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/importguard"
-	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -683,7 +682,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 func usablePreviousBuildDesign(
 	result *designeval.SystemEvaluation, evalErr, contextErr error,
 ) (*designeval.SystemEvaluation, error) {
-	if stuck := (*procgroup.StopError)(nil); errors.As(evalErr, &stuck) || contextErr != nil {
+	if goCommandsMayRun(evalErr) || contextErr != nil {
 		return nil, fmt.Errorf("evaluate the previous design at the build base: %w", errors.Join(evalErr, contextErr))
 	}
 	if evalErr != nil || result.Outcome == designeval.OutcomeFailed {

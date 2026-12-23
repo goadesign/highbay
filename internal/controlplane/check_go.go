@@ -43,12 +43,28 @@ const (
 	checkGoStopTimeout = 5 * time.Second
 )
 
+// errCheckCommandsMayRun is the project server's answer when a check
+// helper exits and leaves its operation's active marker: the helper kept
+// the check's files after a stop it could not confirm, or died while its Go
+// commands ran. Whatever the helper reported is traced, never returned.
+var errCheckCommandsMayRun = errors.New(
+	"the check's Go commands may still be running, so Highbay kept its files")
+
+// goCommandsMayRun reports whether err says Go commands Highbay started may
+// still be running: a process group whose stop could not be confirmed, in
+// this process, or a check helper that left its operation's active marker.
+// It is the one test for that fact; the messages below and every caller that
+// keeps such an error from being saved as an ordinary failure use it.
+func goCommandsMayRun(err error) bool {
+	return errors.As(err, new(*procgroup.StopError)) || errors.Is(err, errCheckCommandsMayRun)
+}
+
 // stopUnconfirmed explains to the person a step, such as "service check",
-// whose Go commands Highbay could not confirm stopped: err holds a
-// *procgroup.StopError. Their files are kept and nothing retries on its own.
-// ok is false for any other err.
+// whose Go commands Highbay could not confirm stopped, as goCommandsMayRun
+// reads err. Their files are kept and nothing retries on its own. ok is
+// false for any other err.
 func stopUnconfirmed(err error, step string) (message string, ok bool) {
-	if stuck := (*procgroup.StopError)(nil); !errors.As(err, &stuck) {
+	if !goCommandsMayRun(err) {
 		return "", false
 	}
 	return "Highbay could not confirm that the " + step + "'s Go commands stopped, so it kept their files. " +
@@ -56,17 +72,17 @@ func stopUnconfirmed(err error, step string) (message string, ok bool) {
 }
 
 // unconfirmedStopFault is the one refusal an API caller gets when err, from
-// the Go commands Highbay ran for step (such as "mock generation"), holds a
-// *procgroup.StopError. Highbay could not confirm those commands stopped and
-// kept their files. It still admits a later run of step, which would work
-// beside them, so the message asks the person running Highbay to make sure
-// they ended and does not suggest calling again. Callers check it first,
-// before a cancellation or a caller-fixable failure, and return the fault
-// unchanged. Its message names no folder or process
-// group; err, which does, goes only to span. ok is false, and span is left
-// alone, for any other err.
+// the Go commands Highbay ran for step (such as "mock generation"), says
+// they may still run, as goCommandsMayRun reads it. Highbay could not
+// confirm those commands stopped and kept their files. It still admits a
+// later run of step, which would work beside them, so the message asks the
+// person running Highbay to make sure they ended and does not suggest
+// calling again. Callers check it first, before a cancellation or a
+// caller-fixable failure, and return the fault unchanged. Its message names
+// no folder or process group; err, which does, goes only to span. ok is
+// false, and span is left alone, for any other err.
 func unconfirmedStopFault(span trace.Span, err error, step string) (fault error, ok bool) {
-	if stuck := (*procgroup.StopError)(nil); !errors.As(err, &stuck) {
+	if !goCommandsMayRun(err) {
 		return nil, false
 	}
 	message := "Highbay could not confirm that the " + step + "'s Go commands stopped, so it kept their files. " +

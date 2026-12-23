@@ -785,9 +785,12 @@ func (op *checkOperation) openBuilderLive(project *os.Root, ready builderReadyCo
 // startCheckHelper starts the helper for spec, handing it lock and copies
 // of op's held directories, sends the spec, closes the helper's stdin when
 // ctx ends, and waits for it to exit. The helper bounds every phase of its
-// own cleanup, so the wait ends once it has finished. Project and dependency
-// callers get a saved-output reference. Baseline and repair callers keep the
-// diagnostic separately from their output controls.
+// own cleanup, so the wait ends once it has finished. When the operation's
+// active marker remains after the helper exits, the check's Go commands may
+// still run: it returns errCheckCommandsMayRun and no result, whatever the
+// helper sent. Project and dependency callers get a saved-output reference.
+// Baseline and repair callers keep the diagnostic separately from their
+// output controls.
 func (c *ControlPlane) startCheckHelper(
 	ctx context.Context, spec checkHelperSpec, lock *os.File, op *checkOperation,
 ) (_ checkHelperResult, retErr error) {
@@ -848,6 +851,26 @@ func (c *ControlPlane) startCheckHelper(
 	op.keepScratch = inUse
 	closeErr = errors.Join(closeErr, releaseCheckLock(lock))
 	result, err := decodeCheckHelperResult(stdout.Bytes(), spec.Tool)
+	if inUse {
+		// The kept marker outranks whatever the helper reported, including a
+		// verdict, an interrupted result or no result at all. The caller gets
+		// only that fact. The trace names what the helper sent and keeps its
+		// errors, which can name the kept folder, but never a verdict or the
+		// check's output; stderr is kept only when no result says more. The
+		// check's output stays with its files.
+		report, details := "result", errors.Join(waitErr, writeErr, closeErr, closeStdin(), recoveryErr)
+		switch {
+		case err != nil:
+			report = "none"
+			details = fmt.Errorf("%w: %s", errors.Join(err, details), stderr.buf.String())
+		case result.Error != nil:
+			report = "error"
+			details = errors.Join(result.Error.err(), details)
+		}
+		trace.SpanFromContext(ctx).RecordError(errors.Join(fmt.Errorf("check %s kept its files", spec.OpID), details),
+			trace.WithAttributes(attribute.String("highbay.check.helper_report", report)))
+		return checkHelperResult{}, errCheckCommandsMayRun
+	}
 	if err != nil {
 		return checkHelperResult{}, fmt.Errorf("the check helper of operation %s ended without a result: %w: %s",
 			spec.OpID, errors.Join(err, waitErr, writeErr, closeErr, closeStdin(), recoveryErr), stderr.buf.String())
@@ -858,7 +881,7 @@ func (c *ControlPlane) startCheckHelper(
 	if result.Error != nil {
 		return checkHelperResult{}, result.Error.err()
 	}
-	if recoveryErr != nil && !inUse {
+	if recoveryErr != nil {
 		return checkHelperResult{}, fmt.Errorf("recover check %s after the helper exited: %w", spec.OpID, recoveryErr)
 	}
 	return result, nil
