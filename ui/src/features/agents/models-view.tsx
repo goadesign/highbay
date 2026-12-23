@@ -6,10 +6,12 @@ import {
   agentIsRunning,
   choicesEqual,
   describeChoice,
-  displayedAgentChoice,
   installedClient,
+  keepsPromptsAnyway,
   matchesStart,
-  type AgentChoices,
+  shownAgentModel,
+  skipsPermissionPrompts,
+  type AgentModels,
   type AgentRestartFailure,
   type ModelAction,
   type ModelActionFailure,
@@ -19,13 +21,13 @@ import {
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "../../domain/roles";
 import { AgentChoiceFields, Button, CheckInstalledAgentsButton, LaunchOptionsNotice } from "../../ui";
-import type { ListTeamAgentOptionsResponseBody, RoleAgentChoice, TeamRoleState, TeamSnapshot } from "../../types";
+import type { ListTeamAgentOptionsResponseBody, RoleAgentModel, TeamRoleState, TeamSnapshot } from "../../types";
 
 interface ModelsViewProps {
   team: TeamSnapshot;
   roleAttention: RoleAttentionMap;
   options: ListTeamAgentOptionsResponseBody | null;
-  draft: AgentChoices;
+  draft: AgentModels;
   discoveryError: string | null;
   actionFailure: ModelActionFailure | null;
   pendingAction: ModelAction | null;
@@ -36,11 +38,11 @@ interface ModelsViewProps {
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onRefresh: () => void;
-  onChoice: (role: ConfigurableAgentRole, choice: RoleAgentChoice) => void;
-  onSave: (role: ConfigurableAgentRole, choice: RoleAgentChoice) => void;
-  onPermissions: (role: ConfigurableAgentRole, choice: RoleAgentChoice, unattended: boolean) => void;
-  onStart: (role: ConfigurableAgentRole, service?: string, choice?: RoleAgentChoice) => void;
-  onRestart: (role: TeamRoleState, choice?: RoleAgentChoice) => void;
+  onChoice: (role: ConfigurableAgentRole, choice: RoleAgentModel) => void;
+  onSave: (role: ConfigurableAgentRole, choice: RoleAgentModel) => void;
+  onPermissions: (role: ConfigurableAgentRole, choice: RoleAgentModel, unattended: boolean) => void;
+  onStart: (role: ConfigurableAgentRole, service?: string, choice?: RoleAgentModel) => void;
+  onRestart: (role: TeamRoleState, choice?: RoleAgentModel) => void;
   onLimit: (limit: number) => void;
 }
 
@@ -123,8 +125,8 @@ export function ModelsView({
     { title: "Build and independent verification", roles: options?.build_roles ?? ["builder", "test_writer"] },
   ];
 
-  function resolveChoice(role: ConfigurableAgentRole): RoleAgentChoice | undefined {
-    return draft[role] ?? displayedAgentChoice(team.saved_choices[role], options?.suggested_choices[role]);
+  function resolveChoice(role: ConfigurableAgentRole): RoleAgentModel | undefined {
+    return draft[role] ?? shownAgentModel(team.saved_choices[role], options?.suggested_choices[role]);
   }
 
   return (
@@ -160,7 +162,13 @@ export function ModelsView({
                 <h2 className="models-pair-title">{group.title}</h2>
                 {group.roles.map((role) => {
                   const selected = resolveChoice(role);
-                  const available = installedClient(agents, selected) !== undefined;
+                  const agent = installedClient(agents, selected);
+                  const available = agent !== undefined;
+                  // The toggle shows the saved setting for this executable;
+                  // the next start keeps prompts when the client can't skip them.
+                  const unattended = selected !== undefined &&
+                    skipsPermissionPrompts(team.saved_choices[role], options?.suggested_choices[role], selected);
+                  const nextSkipsPrompts = unattended && !keepsPromptsAnyway(agent);
                   const instances = team.roles.filter((item) => item.role === role);
                   const startableInstances = instances.filter((item) => {
                     // Needs you owns recovery for an existing Architect terminal.
@@ -174,7 +182,7 @@ export function ModelsView({
                     item.availability === "running" &&
                     item.launched !== undefined &&
                     (!choicesEqual(item.launched, selected) ||
-                      (selected !== undefined && item.launched.skip_permissions !== selected.yolo)));
+                      (selected !== undefined && item.launched.skip_permissions !== nextSkipsPrompts)));
 
                   const hasPending = startTargets.length > 0 || mismatchedRunning.length > 0;
 
@@ -190,8 +198,10 @@ export function ModelsView({
                         ? actionFailure.message : undefined}
                       permissionError={actionFailure?.target.kind === "permissions" && actionFailure.target.role === role
                         ? actionFailure.message : undefined}
-                      onPermissions={selected === undefined || draft[role] !== undefined ? undefined :
-                        (unattended) => onPermissions(role, selected, unattended)}
+                      permission={selected === undefined || draft[role] !== undefined ? undefined : {
+                        unattended,
+                        onChange: (next) => onPermissions(role, selected, next),
+                      }}
                       parallelBuilders={role === "builder" ? {
                         value: team.max_parallel_builders,
                         error: actionFailure?.target.kind === "builder-limit" ? actionFailure.message : undefined,

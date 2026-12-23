@@ -73,7 +73,7 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 			State:           role.State,
 			Attention:       role.Attention,
 			Assignment:      role.Assignment,
-			Choice:          (*genproject.RoleAgentChoice)(role.Choice),
+			Choice:          projectSavedChoice(role.Choice),
 			AttachedClient:  role.AttachedClient,
 			Launched:        (*genproject.ManagedAgentLaunch)(role.Launched),
 			ActiveChangeID:  role.ActiveChangeID,
@@ -87,6 +87,27 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 		status.Attention = projectStatusPersonQuestionAttention(wt.PersonQuestions)
 	}
 	return status, nil
+}
+
+// projectSavedChoice copies a role's saved choice from the team snapshot into
+// the management status, which declares the same SavedAgentChoice shape.
+func projectSavedChoice(choice *genhighbay.SavedAgentChoice) *genproject.SavedAgentChoice {
+	if choice == nil {
+		return nil
+	}
+	status := &genproject.SavedAgentChoice{
+		Client: choice.Client, Program: choice.Program, Model: choice.Model, Thinking: choice.Thinking,
+	}
+	switch choice.Permission.Kind() {
+	case genhighbay.RolePermissionKindProjectDefault:
+		status.Permission = genproject.NewRolePermissionProjectDefault(&genproject.ProjectDefaultPermission{})
+	case genhighbay.RolePermissionKindChecksOn:
+		status.Permission = genproject.NewRolePermissionChecksOn(&genproject.PermissionPrompts{})
+	case genhighbay.RolePermissionKindUnattended:
+		executable, _ := choice.Permission.AsUnattended()
+		status.Permission = genproject.NewRolePermissionUnattended((*genproject.AgentExecutable)(executable))
+	}
+	return status
 }
 
 // projectStatusCard reads the selected card, its build placement, and owed-work

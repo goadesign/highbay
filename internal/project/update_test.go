@@ -376,7 +376,7 @@ func TestApplyUpdate(t *testing.T) {
 		assert.Len(t, fakes.core.kills, kills, "no agent is ended")
 		assert.Len(t, fakes.core.removes, removes)
 		assert.Len(t, fakes.core.runs, runs, "and none is started")
-		assert.Equal(t, &rolePermissions{}, server.state.Record.SavedChoices["builder"].Permissions,
+		assert.Equal(t, checksOn(), server.state.Record.SavedChoices["builder"].Permission,
 			"the permission edit is not saved")
 	})
 

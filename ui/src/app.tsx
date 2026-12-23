@@ -16,7 +16,7 @@ import { hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
 import { selectStageActivity } from "./workspace-stage-activity";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import { baselineRepairUnderway } from "./domain/test-repair";
-import type { AgentChoices } from "./domain/launch-choices";
+import type { AgentModels } from "./domain/launch-choices";
 import type { SubjectReadError } from "./domain/subject-read";
 import {
   changeRevisionKey, workspaceURL,
@@ -128,7 +128,7 @@ function openWorkspace(
   let reconnecting = false;
   let refreshRequest: { address: WorkspaceAddress; controller: AbortController; result: Promise<boolean> } | null = null;
   let followRequest: AbortController | null = null;
-  let buildLaunchDraft: { revision: string; choices: AgentChoices } | null = null;
+  let buildLaunchDraft: { revision: string; choices: AgentModels } | null = null;
 
   const request = sessionCtrl.request;
   const currentDesign = createCurrentDesignReader(request, () => render(true));

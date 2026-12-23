@@ -1156,11 +1156,13 @@ paths:
                                           availability: unknown
                                           channel_read_seq: 8812636947172678316
                                           choice:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
-                                            yolo: true
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                           first_turn_without_tools: false
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
@@ -1226,11 +1228,13 @@ paths:
                                           availability: unknown
                                           channel_read_seq: 8812636947172678316
                                           choice:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
-                                            yolo: true
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                           first_turn_without_tools: false
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
@@ -1291,21 +1295,27 @@ paths:
                                         guide:
                                             client: claude
                                             model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
                                             program: a9
                                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                                            yolo: true
                                         skeptic:
                                             client: claude
                                             model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
                                             program: a9
                                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                                            yolo: true
                                         test_writer:
                                             client: claude
                                             model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
                                             program: a9
                                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                                            yolo: true
                                     team: Omnis et sit autem et sunt laborum.
                                 test_repair:
                                     approval:
@@ -2143,11 +2153,13 @@ paths:
                                           availability: unknown
                                           channel_read_seq: 8812636947172678316
                                           choice:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
-                                            yolo: true
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                           first_turn_without_tools: false
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
@@ -2213,11 +2225,13 @@ paths:
                                           availability: unknown
                                           channel_read_seq: 8812636947172678316
                                           choice:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
-                                            yolo: true
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                           first_turn_without_tools: false
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
@@ -2278,21 +2292,27 @@ paths:
                                         guide:
                                             client: claude
                                             model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
                                             program: a9
                                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                                            yolo: true
                                         skeptic:
                                             client: claude
                                             model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
                                             program: a9
                                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                                            yolo: true
                                         test_writer:
                                             client: claude
                                             model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
                                             program: a9
                                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                                            yolo: true
                                     team: Omnis et sit autem et sunt laborum.
                                 test_repair:
                                     approval:
@@ -9534,11 +9554,13 @@ paths:
                                           availability: unknown
                                           channel_read_seq: 8812636947172678316
                                           choice:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
-                                            yolo: true
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                           first_turn_without_tools: false
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
@@ -9604,11 +9626,13 @@ paths:
                                           availability: unknown
                                           channel_read_seq: 8812636947172678316
                                           choice:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
-                                            yolo: true
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                           first_turn_without_tools: false
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
@@ -9669,21 +9693,27 @@ paths:
                                         guide:
                                             client: claude
                                             model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
                                             program: a9
                                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                                            yolo: true
                                         skeptic:
                                             client: claude
                                             model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
                                             program: a9
                                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                                            yolo: true
                                         test_writer:
                                             client: claude
                                             model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
                                             program: a9
                                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                                            yolo: true
                                     team: Omnis et sit autem et sunt laborum.
                                 test_repair:
                                     approval:
@@ -22145,11 +22175,13 @@ paths:
                                       attention: question
                                       channel_read_seq: 1586972001593170715
                                       choice:
-                                        client: antigravity
-                                        model: Et voluptates occaecati consequatur eos.
-                                        program: f
-                                        thinking: Sapiente vero ut impedit.
-                                        yolo: true
+                                        client: claude
+                                        model: Nobis ut et nisi.
+                                        permission:
+                                            type: project_default
+                                            value: {}
+                                        program: a9
+                                        thinking: Beatae harum dolorem voluptatem quae omnis.
                                       handle: Eligendi eos dolorum sunt voluptatem.
                                       has_terminal: false
                                       launched:
@@ -22217,11 +22249,13 @@ paths:
                                       attention: question
                                       channel_read_seq: 1586972001593170715
                                       choice:
-                                        client: antigravity
-                                        model: Et voluptates occaecati consequatur eos.
-                                        program: f
-                                        thinking: Sapiente vero ut impedit.
-                                        yolo: true
+                                        client: claude
+                                        model: Nobis ut et nisi.
+                                        permission:
+                                            type: project_default
+                                            value: {}
+                                        program: a9
+                                        thinking: Beatae harum dolorem voluptatem quae omnis.
                                       handle: Eligendi eos dolorum sunt voluptatem.
                                       has_terminal: false
                                       launched:
@@ -22289,11 +22323,13 @@ paths:
                                       attention: question
                                       channel_read_seq: 1586972001593170715
                                       choice:
-                                        client: antigravity
-                                        model: Et voluptates occaecati consequatur eos.
-                                        program: f
-                                        thinking: Sapiente vero ut impedit.
-                                        yolo: true
+                                        client: claude
+                                        model: Nobis ut et nisi.
+                                        permission:
+                                            type: project_default
+                                            value: {}
+                                        program: a9
+                                        thinking: Beatae harum dolorem voluptatem quae omnis.
                                       handle: Eligendi eos dolorum sunt voluptatem.
                                       has_terminal: false
                                       launched:
@@ -22361,11 +22397,13 @@ paths:
                                       attention: question
                                       channel_read_seq: 1586972001593170715
                                       choice:
-                                        client: antigravity
-                                        model: Et voluptates occaecati consequatur eos.
-                                        program: f
-                                        thinking: Sapiente vero ut impedit.
-                                        yolo: true
+                                        client: claude
+                                        model: Nobis ut et nisi.
+                                        permission:
+                                            type: project_default
+                                            value: {}
+                                        program: a9
+                                        thinking: Beatae harum dolorem voluptatem quae omnis.
                                       handle: Eligendi eos dolorum sunt voluptatem.
                                       has_terminal: false
                                       launched:
@@ -26795,11 +26833,13 @@ paths:
                                       availability: unknown
                                       channel_read_seq: 8812636947172678316
                                       choice:
-                                        client: antigravity
-                                        model: Et voluptates occaecati consequatur eos.
-                                        program: f
-                                        thinking: Sapiente vero ut impedit.
-                                        yolo: true
+                                        client: claude
+                                        model: Nobis ut et nisi.
+                                        permission:
+                                            type: project_default
+                                            value: {}
+                                        program: a9
+                                        thinking: Beatae harum dolorem voluptatem quae omnis.
                                       first_turn_without_tools: false
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
@@ -26865,11 +26905,13 @@ paths:
                                       availability: unknown
                                       channel_read_seq: 8812636947172678316
                                       choice:
-                                        client: antigravity
-                                        model: Et voluptates occaecati consequatur eos.
-                                        program: f
-                                        thinking: Sapiente vero ut impedit.
-                                        yolo: true
+                                        client: claude
+                                        model: Nobis ut et nisi.
+                                        permission:
+                                            type: project_default
+                                            value: {}
+                                        program: a9
+                                        thinking: Beatae harum dolorem voluptatem quae omnis.
                                       first_turn_without_tools: false
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
@@ -26935,11 +26977,13 @@ paths:
                                       availability: unknown
                                       channel_read_seq: 8812636947172678316
                                       choice:
-                                        client: antigravity
-                                        model: Et voluptates occaecati consequatur eos.
-                                        program: f
-                                        thinking: Sapiente vero ut impedit.
-                                        yolo: true
+                                        client: claude
+                                        model: Nobis ut et nisi.
+                                        permission:
+                                            type: project_default
+                                            value: {}
+                                        program: a9
+                                        thinking: Beatae harum dolorem voluptatem quae omnis.
                                       first_turn_without_tools: false
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
@@ -27005,11 +27049,13 @@ paths:
                                       availability: unknown
                                       channel_read_seq: 8812636947172678316
                                       choice:
-                                        client: antigravity
-                                        model: Et voluptates occaecati consequatur eos.
-                                        program: f
-                                        thinking: Sapiente vero ut impedit.
-                                        yolo: true
+                                        client: claude
+                                        model: Nobis ut et nisi.
+                                        permission:
+                                            type: project_default
+                                            value: {}
+                                        program: a9
+                                        thinking: Beatae harum dolorem voluptatem quae omnis.
                                       first_turn_without_tools: false
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
@@ -27070,15 +27116,19 @@ paths:
                                     skeptic:
                                         client: claude
                                         model: Nobis ut et nisi.
+                                        permission:
+                                            type: project_default
+                                            value: {}
                                         program: a9
                                         thinking: Beatae harum dolorem voluptatem quae omnis.
-                                        yolo: true
                                     test_writer:
                                         client: claude
                                         model: Nobis ut et nisi.
+                                        permission:
+                                            type: project_default
+                                            value: {}
                                         program: a9
                                         thinking: Beatae harum dolorem voluptatem quae omnis.
-                                        yolo: true
                                 team: Sed libero qui vel et aut in.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -33824,11 +33874,13 @@ paths:
                                           availability: unknown
                                           channel_read_seq: 8812636947172678316
                                           choice:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
-                                            yolo: true
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                           first_turn_without_tools: false
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
@@ -33894,11 +33946,13 @@ paths:
                                           availability: unknown
                                           channel_read_seq: 8812636947172678316
                                           choice:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
-                                            yolo: true
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                           first_turn_without_tools: false
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
@@ -33959,21 +34013,27 @@ paths:
                                         guide:
                                             client: claude
                                             model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
                                             program: a9
                                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                                            yolo: true
                                         skeptic:
                                             client: claude
                                             model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
                                             program: a9
                                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                                            yolo: true
                                         test_writer:
                                             client: claude
                                             model: Nobis ut et nisi.
+                                            permission:
+                                                type: project_default
+                                                value: {}
                                             program: a9
                                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                                            yolo: true
                                     team: Omnis et sit autem et sunt laborum.
                                 test_repair:
                                     approval:
@@ -35232,6 +35292,31 @@ components:
             required:
                 - target_id
                 - assignment
+        AgentExecutable:
+            type: object
+            properties:
+                client:
+                    type: string
+                    description: Coding-agent client family.
+                    example: antigravity
+                    enum:
+                        - claude
+                        - codex
+                        - antigravity
+                        - cursor
+                        - opencode
+                program:
+                    type: string
+                    description: Exact installed executable.
+                    example: c
+                    minLength: 1
+            description: One coding-agent executable, named by its client family and exact program path. As a permission, only this executable starts unattended; another executable the role switches to starts with permission prompts.
+            example:
+                client: antigravity
+                program: c
+            required:
+                - client
+                - program
         AgentPolicy:
             type: object
             properties:
@@ -50626,6 +50711,10 @@ components:
                             number: 28548322967717569
             required:
                 - subject
+        PermissionPrompts:
+            type: object
+            description: 'The person kept permission prompts on: Highbay starts this role''s agents with the client''s own permission settings, whatever executable the role uses.'
+            example: {}
         PersonQuestionAnswer:
             type: object
             properties:
@@ -50869,6 +50958,10 @@ components:
             type: object
             description: Project-wide work that has no change, build target, or verification run.
             example: {}
+        ProjectDefaultPermission:
+            type: object
+            description: The person has not set this role's permission. Highbay starts its agents unattended when the executable supports it, except after a session of this role that kept permission prompts or that the person attached.
+            example: {}
         ProjectIdentity:
             type: object
             properties:
@@ -50944,11 +51037,13 @@ components:
                           attention: question
                           channel_read_seq: 1586972001593170715
                           choice:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
-                            yolo: true
+                            client: claude
+                            model: Nobis ut et nisi.
+                            permission:
+                                type: project_default
+                                value: {}
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                           handle: Eligendi eos dolorum sunt voluptatem.
                           has_terminal: false
                           launched:
@@ -51016,11 +51111,13 @@ components:
                           attention: question
                           channel_read_seq: 1586972001593170715
                           choice:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
-                            yolo: true
+                            client: claude
+                            model: Nobis ut et nisi.
+                            permission:
+                                type: project_default
+                                value: {}
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                           handle: Eligendi eos dolorum sunt voluptatem.
                           has_terminal: false
                           launched:
@@ -51088,11 +51185,13 @@ components:
                           attention: question
                           channel_read_seq: 1586972001593170715
                           choice:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
-                            yolo: true
+                            client: claude
+                            model: Nobis ut et nisi.
+                            permission:
+                                type: project_default
+                                value: {}
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                           handle: Eligendi eos dolorum sunt voluptatem.
                           has_terminal: false
                           launched:
@@ -51160,11 +51259,13 @@ components:
                           attention: question
                           channel_read_seq: 1586972001593170715
                           choice:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
-                            yolo: true
+                            client: claude
+                            model: Nobis ut et nisi.
+                            permission:
+                                type: project_default
+                                value: {}
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                           handle: Eligendi eos dolorum sunt voluptatem.
                           has_terminal: false
                           launched:
@@ -51255,11 +51356,13 @@ components:
                       attention: question
                       channel_read_seq: 1586972001593170715
                       choice:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
-                        yolo: true
+                        client: claude
+                        model: Nobis ut et nisi.
+                        permission:
+                            type: project_default
+                            value: {}
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                       handle: Eligendi eos dolorum sunt voluptatem.
                       has_terminal: false
                       launched:
@@ -51327,11 +51430,13 @@ components:
                       attention: question
                       channel_read_seq: 1586972001593170715
                       choice:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
-                        yolo: true
+                        client: claude
+                        model: Nobis ut et nisi.
+                        permission:
+                            type: project_default
+                            value: {}
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                       handle: Eligendi eos dolorum sunt voluptatem.
                       has_terminal: false
                       launched:
@@ -51399,11 +51504,13 @@ components:
                       attention: question
                       channel_read_seq: 1586972001593170715
                       choice:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
-                        yolo: true
+                        client: claude
+                        model: Nobis ut et nisi.
+                        permission:
+                            type: project_default
+                            value: {}
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                       handle: Eligendi eos dolorum sunt voluptatem.
                       has_terminal: false
                       launched:
@@ -51471,11 +51578,13 @@ components:
                       attention: question
                       channel_read_seq: 1586972001593170715
                       choice:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
-                        yolo: true
+                        client: claude
+                        model: Nobis ut et nisi.
+                        permission:
+                            type: project_default
+                            value: {}
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                       handle: Eligendi eos dolorum sunt voluptatem.
                       has_terminal: false
                       launched:
@@ -55631,7 +55740,7 @@ components:
                     example: Sapiente vero ut impedit.
                 yolo:
                     type: boolean
-                    description: Whether to enable this client's advertised unattended permission mode.
+                    description: Whether this client's advertised unattended permission mode is on. In a suggested choice it is what the next managed start applies; a launch request saves it as the role's permission, unattended for this executable or checks_on.
                     example: true
             description: Selected coding-agent CLI executable, optional model and effort, and resolved unattended permission mode for one project role.
             example:
@@ -55732,7 +55841,7 @@ components:
                     format: int64
                     minimum: 0
                 choice:
-                    $ref: '#/components/schemas/RoleAgentChoice'
+                    $ref: '#/components/schemas/SavedAgentChoice'
                 handle:
                     type: string
                     description: Registered Chorus handle.
@@ -55818,11 +55927,13 @@ components:
                 attention: question
                 channel_read_seq: 1586972001593170715
                 choice:
-                    client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
+                    client: claude
+                    model: Nobis ut et nisi.
+                    permission:
+                        type: project_default
+                        value: {}
+                    program: a9
+                    thinking: Beatae harum dolorem voluptatem quae omnis.
                 handle: Eligendi eos dolorum sunt voluptatem.
                 has_terminal: false
                 launched:
@@ -55964,6 +56075,46 @@ components:
                     type: string
                     description: Optional client-supported model.
                     example: Nobis ut et nisi.
+                permission:
+                    type: object
+                    description: The role's permission preference. A model edit keeps it; a permission edit in Models replaces it.
+                    example:
+                        type: project_default
+                        value: {}
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - project_default
+                            value:
+                                $ref: '#/components/schemas/ProjectDefaultPermission'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - checks_on
+                            value:
+                                $ref: '#/components/schemas/PermissionPrompts'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - unattended
+                            value:
+                                $ref: '#/components/schemas/AgentExecutable'
+                          required:
+                            - type
+                            - value
                 program:
                     type: string
                     description: Installed executable selected from list_team_agent_options.
@@ -55973,18 +56124,17 @@ components:
                     type: string
                     description: Optional client-supported reasoning effort.
                     example: Beatae harum dolorem voluptatem quae omnis.
-                yolo:
-                    type: boolean
-                    description: Explicit permission choice for this executable. When absent, Highbay resolves the project's managed launch default.
-                    example: true
-            description: Saved executable, optional model and effort, and any explicit permission choice for the saved executable.
+            description: Saved executable, optional model and effort, and the permission preference Highbay applies when it starts this role's agents. project.json stores the same shape.
             example:
                 client: claude
                 model: Nobis ut et nisi.
+                permission:
+                    type: project_default
+                    value: {}
                 program: a9
                 thinking: Beatae harum dolorem voluptatem quae omnis.
-                yolo: true
             required:
+                - permission
                 - client
                 - program
         SavedBrief:
@@ -57725,7 +57875,7 @@ components:
                     $ref: '#/components/schemas/RoleAgentModel'
                 unattended:
                     type: boolean
-                    description: Explicit permission edit in Models. Omit when changing the executable, model, or effort only.
+                    description: 'Explicit permission edit in Models: true saves unattended for the choice''s executable, false saves checks_on, and the saved model stays. Omit when changing the executable, model, or effort only: the role keeps its saved permission, or project_default when it had none.'
                     example: true
             description: Request body for set_team_agent_choice.
             example:
@@ -73181,7 +73331,7 @@ components:
                     format: int64
                     minimum: 0
                 choice:
-                    $ref: '#/components/schemas/RoleAgentChoice'
+                    $ref: '#/components/schemas/SavedAgentChoice'
                 first_turn_without_tools:
                     type: boolean
                     description: Whether a running managed role finished its first assigned turn before making an admitted Highbay tool call. A later tool call clears this observation.
@@ -73268,11 +73418,13 @@ components:
                 availability: unknown
                 channel_read_seq: 8812636947172678316
                 choice:
-                    client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
+                    client: claude
+                    model: Nobis ut et nisi.
+                    permission:
+                        type: project_default
+                        value: {}
+                    program: a9
+                    thinking: Beatae harum dolorem voluptatem quae omnis.
                 first_turn_without_tools: false
                 handle: Libero at velit sunt quae.
                 has_terminal: false
@@ -73476,11 +73628,13 @@ components:
                           availability: unknown
                           channel_read_seq: 8812636947172678316
                           choice:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
-                            yolo: true
+                            client: claude
+                            model: Nobis ut et nisi.
+                            permission:
+                                type: project_default
+                                value: {}
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                           first_turn_without_tools: false
                           handle: Libero at velit sunt quae.
                           has_terminal: false
@@ -73546,11 +73700,13 @@ components:
                           availability: unknown
                           channel_read_seq: 8812636947172678316
                           choice:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
-                            yolo: true
+                            client: claude
+                            model: Nobis ut et nisi.
+                            permission:
+                                type: project_default
+                                value: {}
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                           first_turn_without_tools: false
                           handle: Libero at velit sunt quae.
                           has_terminal: false
@@ -73616,11 +73772,13 @@ components:
                           availability: unknown
                           channel_read_seq: 8812636947172678316
                           choice:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
-                            yolo: true
+                            client: claude
+                            model: Nobis ut et nisi.
+                            permission:
+                                type: project_default
+                                value: {}
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                           first_turn_without_tools: false
                           handle: Libero at velit sunt quae.
                           has_terminal: false
@@ -73686,11 +73844,13 @@ components:
                           availability: unknown
                           channel_read_seq: 8812636947172678316
                           choice:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
-                            yolo: true
+                            client: claude
+                            model: Nobis ut et nisi.
+                            permission:
+                                type: project_default
+                                value: {}
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                           first_turn_without_tools: false
                           handle: Libero at velit sunt quae.
                           has_terminal: false
@@ -73754,15 +73914,19 @@ components:
                         skeptic:
                             client: claude
                             model: Nobis ut et nisi.
+                            permission:
+                                type: project_default
+                                value: {}
                             program: a9
                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                            yolo: true
                         test_writer:
                             client: claude
                             model: Nobis ut et nisi.
+                            permission:
+                                type: project_default
+                                value: {}
                             program: a9
                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                            yolo: true
                     additionalProperties:
                         $ref: '#/components/schemas/SavedAgentChoice'
                 team:
@@ -73867,11 +74031,13 @@ components:
                       availability: unknown
                       channel_read_seq: 8812636947172678316
                       choice:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
-                        yolo: true
+                        client: claude
+                        model: Nobis ut et nisi.
+                        permission:
+                            type: project_default
+                            value: {}
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                       first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
@@ -73937,11 +74103,13 @@ components:
                       availability: unknown
                       channel_read_seq: 8812636947172678316
                       choice:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
-                        yolo: true
+                        client: claude
+                        model: Nobis ut et nisi.
+                        permission:
+                            type: project_default
+                            value: {}
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                       first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
@@ -74007,11 +74175,13 @@ components:
                       availability: unknown
                       channel_read_seq: 8812636947172678316
                       choice:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
-                        yolo: true
+                        client: claude
+                        model: Nobis ut et nisi.
+                        permission:
+                            type: project_default
+                            value: {}
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                       first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
@@ -74077,11 +74247,13 @@ components:
                       availability: unknown
                       channel_read_seq: 8812636947172678316
                       choice:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
-                        yolo: true
+                        client: claude
+                        model: Nobis ut et nisi.
+                        permission:
+                            type: project_default
+                            value: {}
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                       first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
@@ -74142,15 +74314,19 @@ components:
                     skeptic:
                         client: claude
                         model: Nobis ut et nisi.
+                        permission:
+                            type: project_default
+                            value: {}
                         program: a9
                         thinking: Beatae harum dolorem voluptatem quae omnis.
-                        yolo: true
                     test_writer:
                         client: claude
                         model: Nobis ut et nisi.
+                        permission:
+                            type: project_default
+                            value: {}
                         program: a9
                         thinking: Beatae harum dolorem voluptatem quae omnis.
-                        yolo: true
                 team: Sed libero qui vel et aut in.
             required:
                 - team
@@ -83040,11 +83216,13 @@ components:
                           availability: unknown
                           channel_read_seq: 8812636947172678316
                           choice:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
-                            yolo: true
+                            client: claude
+                            model: Nobis ut et nisi.
+                            permission:
+                                type: project_default
+                                value: {}
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                           first_turn_without_tools: false
                           handle: Libero at velit sunt quae.
                           has_terminal: false
@@ -83110,11 +83288,13 @@ components:
                           availability: unknown
                           channel_read_seq: 8812636947172678316
                           choice:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
-                            yolo: true
+                            client: claude
+                            model: Nobis ut et nisi.
+                            permission:
+                                type: project_default
+                                value: {}
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                           first_turn_without_tools: false
                           handle: Libero at velit sunt quae.
                           has_terminal: false
@@ -83175,21 +83355,27 @@ components:
                         guide:
                             client: claude
                             model: Nobis ut et nisi.
+                            permission:
+                                type: project_default
+                                value: {}
                             program: a9
                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                            yolo: true
                         skeptic:
                             client: claude
                             model: Nobis ut et nisi.
+                            permission:
+                                type: project_default
+                                value: {}
                             program: a9
                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                            yolo: true
                         test_writer:
                             client: claude
                             model: Nobis ut et nisi.
+                            permission:
+                                type: project_default
+                                value: {}
                             program: a9
                             thinking: Beatae harum dolorem voluptatem quae omnis.
-                            yolo: true
                     team: Omnis et sit autem et sunt laborum.
                 test_repair:
                     approval:
