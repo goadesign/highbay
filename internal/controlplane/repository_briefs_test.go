@@ -767,7 +767,8 @@ var _ = Service("shop", func() {})
 
 			// Leave the operation live until the person commits a change.
 			pending := adoptionDependencies{
-				Target: original, Policy: cp.moduleFloorPolicy, OpID: newOperationID(), State: "checking",
+				Target: original, Policy: cp.moduleFloorPolicy, OpID: newOperationID(),
+				StartedAt: dependencyCheckStart, State: "checking",
 			}
 			adoption, err := cp.cards.loadAdoption()
 			require.NoError(t, err)

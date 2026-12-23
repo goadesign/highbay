@@ -443,6 +443,111 @@ func TestSavedAdoptionReadErrorsNameTheirCause(t *testing.T) {
 	assert.ErrorContains(t, err, "cannot read "+path+"; restore that user's access to it")
 }
 
+// TestLoadAdoptionValidatesSavedChecks rejects incomplete operation records
+// before their IDs or outcomes can direct recovery or the workspace view.
+func TestLoadAdoptionValidatesSavedChecks(t *testing.T) {
+	t.Parallel()
+	store := &cardStore{dir: t.TempDir()}
+	commit := genhighbay.RepositoryCommit("1111111111111111111111111111111111111111")
+	check := adoptionDependencies{
+		Target: adoptionTarget{
+			Directory: store.dir, Device: 1, Inode: 1, Class: repoclass.ClassGoaGoldenPath,
+			Commit: commit, Module: "example.com/orders",
+		},
+		Policy: "test-policy", OpID: newOperationID(), StartedAt: dependencyCheckStart, State: "checking",
+	}
+	baseline := genhighbay.BaselineCheck{
+		OpID: newOperationID(), State: "passed", Commit: commit, ModulePath: check.Target.Module,
+	}
+	for _, tc := range []struct {
+		name   string
+		change func(*savedAdoption)
+		want   string
+	}{
+		{"missing dependency operation", func(s *savedAdoption) { s.Dependencies.OpID = "" }, "dependency check has an invalid operation ID"},
+		{"invalid dependency operation", func(s *savedAdoption) { s.Dependencies.OpID = "incomplete" }, "dependency check has an invalid operation ID"},
+		{"invalid dependency state", func(s *savedAdoption) { s.Dependencies.State = "unknown" }, "invalid dependency check state"},
+		{"missing workspace identity", func(s *savedAdoption) { s.Dependencies.Target.Inode = 0 }, "dependency check has an invalid workspace identity"},
+		{"missing target commit", func(s *savedAdoption) { s.Dependencies.Target.Commit = "" }, "dependency check has an invalid target commit"},
+		{"missing module", func(s *savedAdoption) { s.Dependencies.Target.Module = "" }, "dependency check has no module path"},
+		{"missing policy", func(s *savedAdoption) { s.Dependencies.Policy = "" }, "dependency check has no policy"},
+		{"missing running start time", func(s *savedAdoption) { s.Dependencies.StartedAt = time.Time{} }, "dependency check has no start time"},
+		{"missing unconfirmed start time", func(s *savedAdoption) {
+			s.Dependencies.State, s.Dependencies.StartedAt = "cleanup_failed", time.Time{}
+		}, "dependency check has no start time"},
+		{"missing update details", func(s *savedAdoption) { s.Dependencies.State = "update" }, "invalid saved dependency update"},
+		{"invalid current baseline operation", func(s *savedAdoption) { s.Baseline.OpID = "incomplete" }, "saved baseline has an invalid operation ID"},
+		{"invalid previous baseline state", func(s *savedAdoption) { s.PreviousBaseline.State = "unknown" }, "invalid saved baseline"},
+		{"settled result without a start time", func(s *savedAdoption) {
+			s.Dependencies.State, s.Dependencies.StartedAt = "passed", time.Time{}
+		}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			current, previous, dependency := baseline, baseline, check
+			previous.OpID, previous.State = newOperationID(), "tests_failed"
+			saved := savedAdoption{
+				Baseline: &current, BaselineTarget: check.Target, PreviousBaseline: &previous,
+				Dependencies: &dependency,
+			}
+			tc.change(&saved)
+			require.NoError(t, store.saveAdoption(saved))
+			loaded, err := store.loadAdoption()
+			if tc.want != "" {
+				require.ErrorContains(t, err, tc.want)
+				assert.ErrorContains(t, err, filepath.Join(store.dir, adoptionFile))
+				assert.Equal(t, savedAdoption{}, loaded)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, saved, loaded)
+		})
+	}
+}
+
+// TestServerHoldsInvalidDependencyCheckUntilRestored verifies that a
+// decodable but incomplete check goes through the existing unread-state
+// hold, then waits for confirmation of the original check after repair.
+func TestServerHoldsInvalidDependencyCheckUntilRestored(t *testing.T) {
+	s := newSavedDependencyCheck(t, func() *exec.Cmd {
+		t.Error("a check started before the owner confirmed the saved one ended")
+		return exec.Command("false")
+	})
+	markOperationActive(t, s.dir)
+	valid := s.load(t)
+	incomplete := *valid.Dependencies
+	incomplete.OpID = ""
+	saved := valid
+	saved.Dependencies = &incomplete
+	require.NoError(t, s.cp.cards.saveAdoption(saved))
+	s.restart(t)
+
+	assert.Equal(t, savedCheckUnread, s.slot())
+	_, err := s.cp.GetWorkspace(s.user)
+	require.ErrorContains(t, err, "dependency check has an invalid operation ID")
+	assert.ErrorContains(t, err, filepath.Join(s.cp.cards.dir, adoptionFile))
+	assert.FileExists(t, filepath.Join(s.dir, activeCheckFile))
+
+	err = s.cp.ConfirmCheckStopped(s.user, &genhighbay.ConfirmCheckStoppedPayload{OpID: s.pending.OpID})
+	require.ErrorContains(t, err, "dependency check has an invalid operation ID")
+	s.cp.mu.Lock()
+	err = s.cp.cards.saveAdoption(valid)
+	s.cp.mu.Unlock()
+	require.NoError(t, err)
+	s.cp.work.wait(checkWork)
+
+	restored := s.pending
+	restored.State = "cleanup_failed"
+	assert.Equal(t, restored, *s.load(t).Dependencies)
+	assert.Equal(t, s.pending.OpID, s.slot())
+	assert.FileExists(t, filepath.Join(s.dir, activeCheckFile))
+	workspace, err := s.cp.GetWorkspace(s.user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Adoption)
+	require.NotNil(t, workspace.Adoption.UnconfirmedCheck)
+	assert.Equal(t, s.pending.OpID, workspace.Adoption.UnconfirmedCheck.OpID)
+	assert.Equal(t, dependencyCheckStart.Format(time.RFC3339), workspace.Adoption.UnconfirmedCheck.StartedAt)
+}
+
 // TestConfirmedCheckStaysUnconfirmedUntilSaved covers a server that stops
 // after the confirmation removed the check's marker but before it saved the
 // check: the next run still asks for the confirmation, and confirming again

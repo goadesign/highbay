@@ -317,7 +317,13 @@ func TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck(t *testing.T) {
 	otherFolder := bound
 	otherFolder.Directory, otherFolder.Inode = "/work/copy", bound.Inode+1
 	dependencies, baseline := newOperationID(), newOperationID()
-	passedDependencies := &adoptionDependencies{Target: design, OpID: dependencies, State: "passed"}
+	passedDependencies := &adoptionDependencies{
+		Target: design, Policy: cp.moduleFloorPolicy, OpID: dependencies, State: "passed",
+	}
+	checkingDependencies := *passedDependencies
+	checkingDependencies.State, checkingDependencies.StartedAt = "checking", dependencyCheckStart
+	unconfirmedDependencies := checkingDependencies
+	unconfirmedDependencies.State = "cleanup_failed"
 	running := &genhighbay.BaselineCheck{OpID: baseline, Commit: commit, ModulePath: design.Module, State: "running"}
 	for i, tc := range []struct {
 		name     string
@@ -328,9 +334,9 @@ func TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck(t *testing.T) {
 		claims   bool
 	}{
 		{name: "the design's dependency check", target: &design, slot: dependencies, claims: true,
-			saved: savedAdoption{Dependencies: &adoptionDependencies{Target: design, OpID: dependencies, State: "checking"}}},
+			saved: savedAdoption{Dependencies: &checkingDependencies}},
 		{name: "a dependency check waiting for the owner's confirmation", target: &design, slot: dependencies,
-			saved: savedAdoption{Dependencies: &adoptionDependencies{Target: design, OpID: dependencies, State: "cleanup_failed"}}},
+			saved: savedAdoption{Dependencies: &unconfirmedDependencies}},
 		{name: "the baseline that check handed the slot to", target: &design, slot: baseline, claims: true,
 			saved: savedAdoption{Dependencies: passedDependencies, Baseline: running, BaselineTarget: design}},
 		{name: "another module's baseline on the same commit", target: &design, slot: baseline,

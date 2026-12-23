@@ -684,7 +684,7 @@ func adoptionPackages(insp repoclass.Inspection) []string {
 	return packages
 }
 
-// loadAdoption reads one current state while the caller holds the card lock.
+// loadAdoption reads and validates one current state under the card lock.
 func (s *cardStore) loadAdoption() (savedAdoption, error) {
 	path := filepath.Join(s.dir, adoptionFile)
 	raw, err := readCardRegularFileNoFollow(path)
@@ -702,12 +702,68 @@ func (s *cardStore) loadAdoption() (savedAdoption, error) {
 	if err := decodeObject(raw, &saved); err != nil {
 		return savedAdoption{}, fmt.Errorf("decode workspace adoption: %s does not hold a valid saved repository setup: %w", path, err)
 	}
-	for _, baseline := range []*genhighbay.BaselineCheck{saved.Baseline, saved.PreviousBaseline} {
-		if baseline != nil && !validBaselineFailureReason(baseline.State, baseline.FailureReason) {
-			return savedAdoption{}, fmt.Errorf("saved baseline operation %s has an invalid failure reason", baseline.OpID)
-		}
+	if err := saved.validate(); err != nil {
+		return savedAdoption{}, fmt.Errorf("validate workspace adoption %s: %w", path, err)
 	}
 	return saved, nil
+}
+
+// validate checks saved operations before recovery uses them to select a
+// folder or release the check slot.
+func (saved savedAdoption) validate() error {
+	if saved.Dependencies != nil {
+		if err := validateSavedDependencyCheck(saved.Dependencies); err != nil {
+			return err
+		}
+	}
+	for _, baseline := range []*genhighbay.BaselineCheck{saved.Baseline, saved.PreviousBaseline} {
+		if baseline == nil {
+			continue
+		}
+		if !opIDPattern.MatchString(baseline.OpID) {
+			return errors.New("saved baseline has an invalid operation ID")
+		}
+		if !validBaselineFailureReason(baseline.State, baseline.FailureReason) {
+			return fmt.Errorf("saved baseline operation %s has an invalid failure reason", baseline.OpID)
+		}
+		if err := genhighbay.ValidateBaselineCheckValue(baseline); err != nil {
+			return fmt.Errorf("invalid saved baseline: %w", err)
+		}
+	}
+	return nil
+}
+
+// validateSavedDependencyCheck checks the saved inputs, the folder identity
+// and the metadata each outcome needs. A repair can save a passed check
+// without a start time. Only a check that may still hold the slot needs one.
+func validateSavedDependencyCheck(check *adoptionDependencies) error {
+	target := check.Target
+	switch {
+	case !opIDPattern.MatchString(check.OpID):
+		return errors.New("saved dependency check has an invalid operation ID")
+	case !filepath.IsAbs(target.Directory) || target.Device == 0 || target.Inode == 0 || !target.Class.IsGo():
+		return errors.New("saved dependency check has an invalid workspace identity")
+	case !commitIDPattern.MatchString(string(target.Commit)):
+		return errors.New("saved dependency check has an invalid target commit")
+	case strings.TrimSpace(target.Module) == "":
+		return errors.New("saved dependency check has no module path")
+	case strings.TrimSpace(check.Policy) == "":
+		return errors.New("saved dependency check has no policy")
+	}
+	switch check.State {
+	case "checking", "cleanup_failed":
+		if check.StartedAt.IsZero() {
+			return errors.New("saved dependency check has no start time")
+		}
+	case "update":
+		if err := genhighbay.ValidateDependencyFloorBlockValue(check.Block); err != nil {
+			return fmt.Errorf("invalid saved dependency update: %w", err)
+		}
+	case "passed", "missing_manifest", "failed":
+	default:
+		return fmt.Errorf("invalid dependency check state %q", check.State)
+	}
+	return nil
 }
 
 // saveAdoption atomically replaces the private state under the card write lock.
