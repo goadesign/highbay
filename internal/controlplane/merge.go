@@ -85,7 +85,8 @@ func (c *ControlPlane) ApproveAndMerge(
 
 // approveSelectedAndMerge uses the same approval owner as ApproveMerge.
 // Once the approval is saved, Git integration completes independently of
-// the browser connection. An already completed review only reads the receipt.
+// the browser connection. Retrying a completed review reads the receipt and
+// can finish worker cleanup.
 func (c *ControlPlane) approveSelectedAndMerge(
 	ctx context.Context, team Team, principal Principal, merge *mergeSelection,
 ) (*genhighbay.MergedBranch, error) {
@@ -119,8 +120,9 @@ func (c *ControlPlane) mergeAndFinish(
 	return result, nil
 }
 
-// finishMergeWorkers releases the workers and starts waiting work only for a
-// build that this request just closed, after it releases the merge turns.
+// finishMergeWorkers releases workers for the exact completed build, after the
+// merge turns are released. An explicit action retry can retry incomplete
+// teardown. Waiting agreements advance only from the latest merged build.
 func (c *ControlPlane) finishMergeWorkers(ctx context.Context, team Team, build BuildIdentity) {
 	if build.ChangeID == "" {
 		return
@@ -232,7 +234,7 @@ func (c *ControlPlane) mergeApproved(
 			build.Merge.ReviewID == p.ReviewID {
 			result := mergedBranchResult(*build.Merge, run)
 			c.mu.Unlock()
-			return result, BuildIdentity{}, nil
+			return result, BuildIdentity{ChangeID: build.ChangeID, StartedAt: build.StartedAt}, nil
 		}
 	}
 	if attempt := pendingMergeForReview(savedBuilds.Current, string(p.TargetID)); attempt != nil &&

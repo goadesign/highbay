@@ -354,6 +354,14 @@ func TestViewsPageRecoversOriginalMergeLanding(t *testing.T) {
 	productionBuildGit(t, f.repo, "commit", "-m", "Keep working after the landing")
 	later := productionBuildGit(t, f.repo, "rev-parse", ref)
 	productionBuildGit(t, f.repo, "switch", "-c", "another-checkout", base)
+	cleanup := make(chan struct{}, 1)
+	f.team.onStop = func(context.Context) error {
+		select {
+		case cleanup <- struct{}{}:
+		default:
+		}
+		return nil
+	}
 	ps := startPageServer(t, f.cp)
 	runPageScript(t, ps, map[string]any{
 		"change": f.payload.ChangeID, "run": p.RunID, "branch": f.branch,
@@ -394,13 +402,18 @@ try {
 	assert.Equal(t, approval, f.savedApprovalDigest(t))
 	assert.Equal(t, later, productionBuildGit(t, f.repo, "rev-parse", ref))
 	assert.Equal(t, "another-checkout", productionBuildGit(t, f.repo, "branch", "--show-current"))
+	select {
+	case <-cleanup:
+	case <-time.After(time.Second):
+		t.Fatal("recovery did not request worker cleanup")
+	}
+	assert.Equal(t, []BuildIdentity{f.identity()}, f.team.stopped, "fresh preparations close the build once")
 	result, err := f.cp.ApproveAndMerge(f.ctx, &genhighbay.ApproveAndMergePayload{
 		ChangeID: f.payload.ChangeID, RunID: p.RunID, ReviewID: review.ID,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, new(designPath), result.DesignDocPath)
 	assert.Equal(t, landing.HeadCommit, result.HeadCommit)
-	assert.Equal(t, []BuildIdentity{f.identity()}, f.team.stopped)
 	currentCalls, err := os.ReadFile(filepath.Join(f.repo, "recovery-hooks.txt"))
 	require.NoError(t, err)
 	assert.Equal(t, hookCalls, currentCalls, "recovery and retry cannot run Git hooks")
