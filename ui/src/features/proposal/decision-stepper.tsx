@@ -12,7 +12,7 @@ import type {
 } from "../../types";
 import {
   Badge, Button, DesignDiagram, FlowTimeline, Icon, ModalDialog, QuestionCard, WorkspaceLink,
-  useNarrowViewport, type QuestionDraft,
+  type QuestionDraft,
 } from "../../ui";
 
 export interface ProposalQuestionItem {
@@ -161,6 +161,8 @@ interface DecisionStepperProps {
   activeKey: string;
   draft: StoredProposalAnswer;
   draftSource?: { changeId: string; revision: string };
+  // answerField identifies the editor whose focus ProposalView preserves on resize.
+  answerField: React.Ref<HTMLTextAreaElement>;
   disabled: boolean;
   previewOption: RevisionOption | undefined;
   reviewLater?: React.ReactNode;
@@ -175,7 +177,7 @@ interface DecisionStepperProps {
 
 // DecisionStepper sends one answer to the question the person is reading.
 export function DecisionStepper({
-  snapshot, questions, questionIdentity, activeKey, draft, draftSource, disabled, previewOption, onPreview, reviewLater,
+  snapshot, questions, questionIdentity, activeKey, draft, draftSource, answerField, disabled, previewOption, onPreview, reviewLater,
   onDraft, onAnswer, onNavigate, onSkip, onBack, onLeaveRemoval,
 }: DecisionStepperProps) {
   const index = questions.findIndex((item) => item.key === activeKey);
@@ -347,7 +349,7 @@ export function DecisionStepper({
   ) : null;
   return (
     <section className="decision-stepper" aria-label="Design questions" data-activity-question={questionIdentity}>
-      <QuestionCard key={active.key} question={active.text}
+      <QuestionCard key={active.key} question={active.text} answerField={answerField}
         explanation={decision?.architect_view ?? active.ambiguity?.explanation}
         options={options}
         progress={localQuestions.length > 1 ? { position: localQuestions.indexOf(active) + 1, count: localQuestions.length } : undefined}
@@ -371,20 +373,20 @@ export function DecisionStepper({
 // and as a top-layer sheet on phone/narrow viewports so the preview is always
 // immediately visible and restores focus to the triggering option on close).
 export function DecisionImpactRail({
-  snapshot, decision, option, questionFlow, previewOpen, onClosePreview,
+  snapshot, decision, option, questionFlow, narrow, previewOpen, onClosePreview,
   designAddress, onNavigate, fallback,
 }: {
   snapshot: StudioSnapshot;
   decision: RevisionDecision | undefined;
   option: RevisionOption | undefined;
   questionFlow: StudioFlow | undefined;
+  narrow: boolean;
   previewOpen: boolean;
   onClosePreview: () => void;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   fallback: React.ReactNode;
 }) {
-  const narrow = useNarrowViewport();
   const preview = useMemo(
     () => decision === undefined ? undefined : buildDecisionDiagramPreview(snapshot, decision, option),
     [snapshot, decision, option],

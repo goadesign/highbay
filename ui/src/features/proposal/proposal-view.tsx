@@ -1,9 +1,10 @@
 // The Design studio keeps every proposal tab, inline decision stepper, live
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
-import React, { useId, useRef, useState } from "react";
+import React, { useCallback, useId, useRef, useState } from "react";
 import {
   Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
-  PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceStage, renderMessageMarkdown,
+  PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceStage,
+  renderMessageMarkdown, useNarrowViewport,
   type QuestionDraft,
   type DocumentEdits,
 } from "../../ui";
@@ -234,6 +235,17 @@ export function ProposalView({
   }>();
   const [preview, setPreview] = useState<{ decision: string; option: string }>();
   const previewTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const answerField = useRef<HTMLTextAreaElement>(null);
+  // Keep the desktop preview beside the answer. At the layout change, stop
+  // previewing if the person has returned to the answer field so the narrow
+  // view never opens a modal over their editor.
+  const keepEditingOnNarrow = useCallback((narrow: boolean) => {
+    const editor = answerField.current;
+    if (narrow && editor !== null && editor.ownerDocument.activeElement === editor) {
+      setPreview(undefined);
+    }
+  }, []);
+  const narrow = useNarrowViewport(keepEditingOnNarrow);
 
   const submittedRequest = (
     <LinkButton variant="text" aria-pressed={detail === "request"} onClick={() => toggleDetail("request")}>
@@ -482,7 +494,7 @@ export function ProposalView({
       snapshot={snapshot} questions={editorQuestions} activeKey={activeQuestionKey} draft={activeDraft}
       draftSource={carriedDraft === undefined ? undefined : { changeId: changeID, revision: carriedDraft.revision }}
       disabled={disabled} previewOption={previewOption} onPreview={openPreview}
-      reviewLater={reviewLater}
+      answerField={answerField} reviewLater={reviewLater}
       onDraft={(nextDraft) => {
         const earlier = carriedDraft ?? exactDraft.earlier;
         if (decisionKey === activeQuestionKey && editingAnswer === undefined && activeQuestion !== undefined) {
@@ -688,7 +700,7 @@ export function ProposalView({
               decision={activeQuestion?.decision}
               option={previewOption}
               questionFlow={focusedFlow}
-              previewOpen={previewOpen}
+              narrow={narrow} previewOpen={previewOpen}
               onClosePreview={closePreview}
               designAddress={designAddress}
               onNavigate={onNavigate}
@@ -867,7 +879,7 @@ export function ProposalView({
               decision={activeQuestion?.decision}
               option={previewOption}
               questionFlow={questionFlow}
-              previewOpen={previewOpen}
+              narrow={narrow} previewOpen={previewOpen}
               onClosePreview={closePreview}
               designAddress={designAddress}
               onNavigate={onNavigate}
