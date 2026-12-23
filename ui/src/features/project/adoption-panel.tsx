@@ -20,7 +20,7 @@ import { BaselineTestFailures, CodeIdentifier } from "./baseline-test-failures";
 import { BaselineTestSourceView } from "./baseline-test-source";
 import { CheckOutputLog } from "./check-output-log";
 import {
-  DependencyCheckSection, RepositoryCheckButtons, useRestartFocus, type RepositoryCheckControls,
+  DependencyCheckSection, RepositoryCheckButtons, type RepositoryCheckControls,
 } from "./repository-check-actions";
 import { ServiceImportFiles } from "./service-import-files";
 
@@ -138,7 +138,6 @@ export function AdoptionPanel({
 }: AdoptionPanelProps) {
   const serviceNoticeID = useId();
   const baselineNoticeID = useId();
-  const restartFocus = useRestartFocus();
   const { repository, baseline, next_action: next } = adoption;
   if (repository.dependency_floor_block !== undefined) {
     const commit = repository.commit;
@@ -335,7 +334,6 @@ export function AdoptionPanel({
       {checkControls === undefined ? null : (
         <DependencyCheckSection
           adoption={adoption} inFeatureBrief={inFeatureBrief} controls={checkControls} disabled={disabled}
-          focus={restartFocus}
         />
       )}
 
@@ -392,7 +390,7 @@ export function AdoptionPanel({
             {checkControls === undefined ? null : (
               <RepositoryCheckButtons
                 stop={stopBaseline} restart={restartBaseline} controls={checkControls} disabled={disabled}
-                focus={restartFocus} describedBy={baselineDetail === undefined ? undefined : baselineNoticeID}
+                describedBy={baselineDetail === undefined ? undefined : baselineNoticeID}
               />
             )}
             {recovery ? null : openOutput}

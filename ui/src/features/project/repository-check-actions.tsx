@@ -1,6 +1,6 @@
 // Stop and Restart for a first-use repository check, which Discover shows
 // beside the check they affect: the design dependency check or the tests.
-import React, { useId, useRef } from "react";
+import React, { useId } from "react";
 import { Button } from "../../ui";
 import type { WorkspaceAdoption } from "../../types";
 import {
@@ -11,19 +11,16 @@ import {
 // pending is the request still in flight and error its refusal for a check the
 // page still shows. A handler is absent where another panel presents the
 // check, as Discover's migration panel does for its dependency check.
+// takeRestartFocus reports, once, that this page stopped the check with this
+// operation ID, so its Restart takes the focus Stop dropped. Discover can
+// place the stopped check's panel elsewhere than the running one, so the page,
+// not the panel, remembers the stop.
 export interface RepositoryCheckControls {
   pending: "stop" | "restart" | null;
   error: string | null;
   onStop?: (check: RepositoryCheck) => void;
   onRestart?: (check: RepositoryCheck) => void;
-}
-
-// RestartFocus gives the stopped check's Restart the focus that Stop dropped
-// when it left the page with its button. One panel owns it across the
-// renders between the stop and the stopped check.
-export interface RestartFocus {
-  stopping: (opID: string) => void;
-  restartRef: (opID: string) => (button: HTMLButtonElement | null) => void;
+  takeRestartFocus: (opID: string) => boolean;
 }
 
 // checkActionLabels name the check each button affects.
@@ -32,31 +29,17 @@ const checkActionLabels = {
   baseline: { stop: "Stop tests", restart: "Restart tests" },
 } as const;
 
-// useRestartFocus remembers the check the owner stopped from this panel until
-// its Restart appears, and focuses that Restart only when focus was lost.
-export function useRestartFocus(): RestartFocus {
-  const stopped = useRef<string | undefined>(undefined);
-  return {
-    stopping: (opID) => { stopped.current = opID; },
-    restartRef: (opID) => (button) => {
-      if (button === null || stopped.current !== opID) return;
-      stopped.current = undefined;
-      if (document.activeElement === document.body) button.focus({ preventScroll: true });
-    },
-  };
-}
-
 // RepositoryCheckButtons renders Stop for the running check and Restart for
-// the stopped one, named for the check they affect.
-export function RepositoryCheckButtons({ stop, restart, controls, disabled, focus, describedBy }: {
+// the stopped one, named for the check they affect. The Restart of a check
+// this page stopped takes the focus once, if Stop left the focus nowhere.
+export function RepositoryCheckButtons({ stop, restart, controls, disabled, describedBy }: {
   stop?: RepositoryCheck;
   restart?: RepositoryCheck;
   controls: RepositoryCheckControls;
   disabled: boolean;
-  focus: RestartFocus;
   describedBy?: string;
 }) {
-  const { pending, onStop, onRestart } = controls;
+  const { pending, onStop, onRestart, takeRestartFocus } = controls;
   return (
     <>
       {stop === undefined || onStop === undefined ? null : (
@@ -64,17 +47,18 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, focu
           variant="secondary"
           disabled={disabled || pending !== null}
           aria-describedby={describedBy}
-          onClick={() => {
-            focus.stopping(stop.opID);
-            onStop(stop);
-          }}
+          onClick={() => onStop(stop)}
         >
           {pending === "stop" ? "Stopping…" : checkActionLabels[stop.check].stop}
         </Button>
       )}
       {restart === undefined || onRestart === undefined ? null : (
         <Button
-          ref={focus.restartRef(restart.opID)}
+          ref={(button) => {
+            if (button !== null && takeRestartFocus(restart.opID) && document.activeElement === document.body) {
+              button.focus({ preventScroll: true });
+            }
+          }}
           variant="primary"
           disabled={disabled || pending !== null}
           aria-describedby={describedBy}
@@ -91,12 +75,11 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, focu
 // requests on this commit wait for: Stop while it runs, its stopping state,
 // and Restart once stopped. A saved request shows the running check's notice
 // above the panel, so the section leaves it out there.
-export function DependencyCheckSection({ adoption, inFeatureBrief, controls, disabled, focus }: {
+export function DependencyCheckSection({ adoption, inFeatureBrief, controls, disabled }: {
   adoption: WorkspaceAdoption;
   inFeatureBrief: boolean;
   controls: RepositoryCheckControls;
   disabled: boolean;
-  focus: RestartFocus;
 }) {
   const noticeID = useId();
   const stoppable = controls.onStop === undefined ? undefined : stoppableCheck(adoption);
@@ -115,7 +98,7 @@ export function DependencyCheckSection({ adoption, inFeatureBrief, controls, dis
       {stop === undefined && restart === undefined ? null : (
         <div className="adoption-actions">
           <RepositoryCheckButtons
-            stop={stop} restart={restart} controls={controls} disabled={disabled} focus={focus}
+            stop={stop} restart={restart} controls={controls} disabled={disabled}
             describedBy={notice === undefined ? undefined : noticeID}
           />
         </div>

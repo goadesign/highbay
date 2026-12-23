@@ -541,7 +541,9 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         ? `${subject} found failing tests.`
         : baseline.state === "running" || baseline.state === "stopping"
           ? `${subject} is still finishing.`
-          : `${subject} did not finish.`;
+          : baseline.failure_reason === "stopped"
+            ? `${subject} was stopped.`
+            : `${subject} did not finish.`;
     return {
       badgeVariant: "warning",
       badgeLabel: "Outdated",

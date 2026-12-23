@@ -165,6 +165,9 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   let outputRead: AbortController | undefined;
   let reportSeq = 0;
   let sourceRead: AbortController | undefined;
+  // restartFocus names the check the owner stopped from this page, whose
+  // Restart takes the focus once when it appears; see takeRestartFocus.
+  let restartFocus: string | undefined;
   const state = {
     baseline: actionState<"start">(),
     check: actionState<"stop" | "restart">(),
@@ -185,6 +188,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     state.baseline = actionState();
     confirmation = undefined;
     state.check = actionState();
+    restartFocus = undefined;
     state.repair = actionState();
     state.confirmedRepairKey = null;
     state.cleanup = actionState();
@@ -318,6 +322,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     if (action.pending !== null || !host.canAct()) return;
     action.pending = step;
     action.error = null;
+    if (step === "stop") restartFocus = check.opID;
     host.render();
     const payload = { op_id: check.opID };
     const result = step === "stop"
@@ -330,10 +335,21 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     const adoption = host.getAdoption();
     const offered = step === "stop" ? stoppableCheck(adoption) : restartableCheck(adoption);
     const subject = check.check === "dependencies" ? "dependency check" : "tests";
+    if (step === "stop" && !result.ok && restartFocus === check.opID) restartFocus = undefined;
     if (result.ok) host.announceStatus(step === "stop" ? `Stopping the ${subject}.` : `Restarted the ${subject}.`);
     else if (offered?.opID === check.opID) action.error = result.message;
     else host.announceStatus(changedCheckStatus);
     host.render();
+  }
+
+  // takeRestartFocus reports, once, whether the Restart of the check with
+  // opID is the one this page's accepted Stop left without focus. Discover can
+  // place the stopped check's panel elsewhere than the running one, so the
+  // controller, not the panel, remembers the stop.
+  function takeRestartFocus(opID: string): boolean {
+    if (restartFocus !== opID) return false;
+    restartFocus = undefined;
+    return true;
   }
 
   // How to check opens in the side place it shares with check output and
@@ -919,6 +935,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     confirmCheckStopped,
     stopCheck: (check: RepositoryCheck) => changeCheck("stop", check),
     restartCheck: (check: RepositoryCheck) => changeCheck("restart", check),
+    takeRestartFocus,
     openCheckGuide,
     isCheckGuideOpen,
     openOutput,

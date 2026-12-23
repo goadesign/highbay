@@ -252,7 +252,10 @@ export function BriefView({
     </p>
   ) : null;
   const startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline";
-  const showSavedStatus = check !== undefined || heldImportReview || confirmHeld ||
+  // The owner's stop holds the request until its restart, which the check's
+  // panel names, so the request says only that it is saved.
+  const stopHeld = !hasDesign && (adoption?.next_action === "restart_check" || adoption?.baseline?.state === "stopping");
+  const showSavedStatus = check !== undefined || heldImportReview || confirmHeld || stopHeld ||
     (canStartSaved && (startingBaseline || notice !== undefined));
   const commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === undefined &&
     (showSavedStatus || (canStartSaved && !hasArchitectProgress));

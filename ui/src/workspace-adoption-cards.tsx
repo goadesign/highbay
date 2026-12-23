@@ -272,6 +272,7 @@ export function WorkspaceAdoptionCards({
             error: migrationPresentsCheck ? null : adoption.state.check.error,
             onStop: migrationPresentsCheck ? undefined : (check) => void adoption.stopCheck(check),
             onRestart: (check) => void adoption.restartCheck(check),
+            takeRestartFocus: adoption.takeRestartFocus,
           }}
           canStartRepair={canStartTestRepair(workspaceAdoption, testRepair)}
           startingRepair={adoption.state.repair.pending === "start"}

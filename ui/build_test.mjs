@@ -390,6 +390,24 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   await submit();
   assert.equal(calls.at(-1).operation, "start_repository_brief");
   assert.deepEqual(announced, ["Request saved. It will wait for confirmation."]);
+
+  // On a commit whose check the owner stopped, Save keeps the request for
+  // that check's restart, which the hint beside Save names as the only note.
+  for (const [name, fields] of [
+    ["the dependency check", { dependency_check: { op_id: "8".repeat(32), commit: adoption.repository.commit, state: "stopped" } }],
+    ["the tests", { baseline: {
+      op_id: "8".repeat(32), commit: adoption.repository.commit, module_path: "example.com/orders",
+      state: "interrupted", failure_reason: "stopped",
+    } }],
+  ]) {
+    host.getAdoption = () => ({ repository: adoption.repository, next_action: "restart_check", ...fields });
+    composer().onWords(`Add an order search after restarting ${name}.`);
+    assert.equal(composer().submitLabel, "Save request", name);
+    assert.equal(composer().submitHint, `Your request will wait until you restart ${name}.`, name);
+    assert.equal(composer().startNotice, undefined, `${name}: no second note`);
+    await submit();
+    assert.equal(announced.at(-1), `Request saved. It will wait until you restart ${name}.`, name);
+  }
   host.request = refusing;
 
   host.getAdoption = () => undefined;
@@ -1438,6 +1456,12 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   assert.match(baselineSummary(timedOut).detail, /reached its time limit/);
   assert.doesNotMatch(baselineSummary(timedOut).detail, /read_check_output/);
   assert.equal(baselineSummary({ ...timedOut, repository: staleBaseline.repository }).badgeLabel, "Outdated");
+  // The owner's stop on an earlier commit is named as a stop, not as a check
+  // that did not finish.
+  assert.match(baselineSummary({
+    ...timedOut, repository: staleBaseline.repository,
+    baseline: { ...timedOut.baseline, failure_reason: "stopped", message: "" },
+  }).detail, /^The check on earlier commit 1111111 was stopped\. /);
 
   // The manual check button explains the idle baseline. Stale evidence and
   // blockers still need their own explanations.
@@ -4346,9 +4370,17 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     const html = renderToStaticMarkup(WorkspaceBriefStage({ ...checkedCommit, brief: heldBrief, workspaceAdoption: adoption }));
     assert.match(html, new RegExp(`<h1>${heading}</h1>`), heading);
     assert.doesNotMatch(html, />Start designing<|>Send to Architect</, heading);
+    assert.match(html, /Your request is saved\./, heading);
+    assert.doesNotMatch(html, /Waiting for the repository checks/, `${heading}: nothing runs until the restart`);
     assert.equal(adoptionLeadsProjectHome(adoption, undefined, false), true, heading);
     assert.equal(canStartRepositoryBrief(adoption), true, `${heading}: a new request is saved and waits`);
   }
+  // Tests the owner is stopping already hold the request for their restart.
+  const stoppingRequest = renderToStaticMarkup(WorkspaceBriefStage({
+    ...checkedCommit, brief: heldBrief, workspaceAdoption: stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" })),
+  }));
+  assert.match(stoppingRequest, /<h1>Stopping baseline tests<\/h1>[\s\S]*Your request is saved\./);
+  assert.doesNotMatch(stoppingRequest, /Waiting for the repository checks/);
 
   const projectDesignDetail = "Highbay did not find a project design in design/.";
   const serviceDesignDetail = "Highbay did not find a service design in services/<service>/design/.";
@@ -5485,6 +5517,10 @@ test("Stop and Restart act only on the check the page still offers them for", as
     assert.equal(controller.state.check.error, error, name);
     assert.deepEqual(statuses, announced === undefined ? [] : [announced], name);
     assert.equal(controller.state.baseline.error, null, `${name}: the baseline start shows no stop or restart error`);
+    // Only this page's accepted Stop hands the stopped check's Restart the
+    // focus, and only once.
+    assert.equal(controller.takeRestartFocus(opID), step === "stop" && reply.ok === true, `${name}: Restart takes the focus`);
+    assert.equal(controller.takeRestartFocus(opID), false, `${name}: Restart takes the focus once`);
   }
 });
 
