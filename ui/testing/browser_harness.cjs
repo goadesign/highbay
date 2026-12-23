@@ -483,7 +483,8 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     views,
     `({
       href: location.href,
-      local_storage: localStorage.length,
+      // Key names only: values can hold the session credential.
+      local_storage_keys: Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).sort(),
       session_storage: sessionStorage.length,
       cookie: document.cookie,
       load_violations: window.__highbayViolations.slice()
@@ -522,7 +523,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     requests_settled: requestsSettled,
     requests: views.requests.slice(0, reqBeforeFetch),
     storage: {
-      local_storage: pageFacts.local_storage,
+      local_storage_keys: pageFacts.local_storage_keys,
       session_storage: pageFacts.session_storage,
       cookie: pageFacts.cookie,
       indexed_db: indexedDbs,
@@ -857,7 +858,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       if ((await until(geometryTab, "document.querySelector('.dp') === null")).timed_out) {
         throw new Error(name + ": Escape did not close the checks pane");
       }
-      await evaluate(geometryTab, "document.getElementById('highbay-agents-toggle').click(), document.body.scrollTop = 0, true");
+      await evaluate(geometryTab, "document.getElementById('highbay-dock-close')?.click(), document.body.scrollTop = 0, true");
       await evaluate(geometryTab, "document.getElementById('detail-geometry-spacer')?.remove(), true");
     await evaluate(geometryTab, "window.scrollTo(0, 0), true");
     await closeTab(dt, views, geometryTab);
@@ -2373,8 +2374,10 @@ async function runFirstBriefScenario(dt, input, facts) {
   await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
   await setViewport(tab, 1440, 520);
   // Opening Activity can also come from the workspace while an editor holds focus.
+  // The panel moves focus one frame after it opens, so the check waits two.
   await evaluate(tab, `document.querySelector('textarea[name=brief]').focus(),
-    document.getElementById('highbay-agents-toggle').click(), true`);
+    document.getElementById('highbay-agents-toggle').click(),
+    new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))`);
   const visibleEditor = await until(tab, `(() => {
     const field = document.querySelector('textarea[name=brief]');
     const stage = field?.closest('main');
@@ -2533,6 +2536,38 @@ async function runFirstBriefScenario(dt, input, facts) {
     })()`);
     if (!composeFits) throw new Error("The channel composer overflowed at 320px");
     await captureBriefScreens(tab, input.capture_directory, "project-channel");
+    // While the person writes in a short phone window at twice the text
+    // size, the composer takes nearly all of the panel. Jump to latest keeps
+    // its own row in the conversation's space, above the composer, rather
+    // than painting over what follows it. Pressing the controls it covers
+    // still works, so only its position shows the fault.
+    await setViewport(tab, 320, 568, true);
+    await evaluate(tab, `(() => {
+      const scaled = Array.from(document.querySelectorAll("#highbay-agents *"),
+        (el) => [el, el.style.fontSize, parseFloat(getComputedStyle(el).fontSize)]);
+      window.__highbayRestoreText = () => scaled.forEach(([el, inline]) => { el.style.fontSize = inline; });
+      scaled.forEach(([el, , size]) => { el.style.fontSize = size * 2 + "px"; });
+      document.querySelector(".workspace-transcript").scrollTop = 0;
+      return true;
+    })()`);
+    if ((await until(tab, `document.querySelector(".channel-jump button") !== null`)).timed_out) {
+      throw new Error("Reading the top of the Skeptic's message at twice the text size did not offer Jump to latest");
+    }
+    await evaluate(tab, `document.querySelector(".workspace-channel-compose textarea").focus({ preventScroll: true }), true`);
+    // The row slides in when it appears; measure where it settles.
+    const jumpWhileWriting = await evaluate(tab, `Promise.all(document.querySelector(".channel-jump").getAnimations()
+      .map((animation) => animation.finished)).then(() => new Promise((resolve) => requestAnimationFrame(() => {
+      const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+      const jump = box(".channel-jump"), stage = box(".workspace-transcript-stage"), composer = box(".workspace-channel-compose");
+      resolve({ jump: [jump.top, jump.bottom], stage: [stage.top, stage.bottom], composer: [composer.top, composer.bottom],
+        inStage: jump.bottom <= stage.bottom + 0.5, clear: jump.bottom <= composer.top + 0.5 });
+    })))`);
+    if (!jumpWhileWriting.inStage || !jumpWhileWriting.clear) {
+      throw new Error("Jump to latest left its own row above the composer while writing at 320x568 and twice the text size: " +
+        JSON.stringify(jumpWhileWriting));
+    }
+    await evaluate(tab, `document.querySelector(".workspace-channel-compose textarea").blur(), window.__highbayRestoreText(), true`);
+    await evaluate(tab, `(() => { const pane = document.querySelector(".workspace-transcript"); pane.scrollTop = pane.scrollHeight; return true; })()`);
     await setViewport(tab, 390, 844, true);
     const dockHeight = `document.getElementById("highbay-agents")?.offsetHeight`;
     const channelHeight = await evaluate(tab, dockHeight);
@@ -2566,9 +2601,9 @@ async function runFirstBriefScenario(dt, input, facts) {
       throw new Error("Switching tabs lost the draft, chosen height, or stage reading position");
     }
     await checkAttachmentButtonAtRest(tab, ".workspace-channel-compose-actions");
-    await evaluate(tab, `(${channelBtnExpr}).click(), true`);
+    await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
     if ((await until(tab, `!document.querySelector('#highbay-agents') && document.activeElement === (${channelBtnExpr})`)).timed_out) {
-      throw new Error("The Agents button did not collapse the panel and retain focus on its second click");
+      throw new Error("Closing Agents did not collapse the panel and return focus to the Agents box");
     }
     await openChannelFromAgents();
     if ((await until(tab, keptDraft)).timed_out) throw new Error("Reopening Project channel lost the draft or chosen height");
@@ -3400,8 +3435,10 @@ async function checkFirstManagedTurnRecovery(tab, input) {
     if (label.contentWidth > label.width || label.width === 0 || !label.titleFits) {
       throw new Error(`The collapsed recovery label was truncated at ${width}px and ${textScale * 100}% text: ${JSON.stringify(label)}`);
     }
-    if (label.text !== "Architect · Needs you") {
-      throw new Error(`The collapsed recovery label should name Needs you: ${label.text}`);
+    // Needs you in the bar already says the person is needed; the box names
+    // the agent once, beside its Restart action.
+    if (label.text !== "Architect") {
+      throw new Error(`The collapsed recovery label should name only the agent: ${label.text}`);
     }
     if (label.accessibleAction !== "Restart Architect" || (textScale === 1 && !label.fullActionVisible)) {
       throw new Error(`The shelf lost the named Restart action at ${width}px: ${JSON.stringify(label)}`);
@@ -4311,6 +4348,10 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     throw new Error("Back focused a deep result without keeping it visible after narrower wrapping");
   }
   await setViewport(tab, 1440, 900);
+  // The focused row sits near the bottom of the list, below where the pane
+  // will end once only the window's height shrinks, so Back must bring it
+  // into view. The pane keeps the same distance from the window's bottom.
+  const shorterHeight = 630;
   const desktopList = await evaluate(tab, `(() => {
     const body = document.querySelector('[data-baseline-output] .dp-body');
     const row = ${deepFailure};
@@ -4320,16 +4361,17 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     const width = body.clientWidth;
     const height = body.clientHeight;
     row.focus({ preventScroll: true });
-    return { width, height, bottom: bounds.bottom, visible: row === document.activeElement && bounds.bottom <= visible.bottom };
+    return { width, height, visible: row === document.activeElement && bounds.bottom <= visible.bottom,
+      hiddenWhenShorter: bounds.top > ${shorterHeight} - (innerHeight - visible.bottom) };
   })()`);
-  if (!desktopList.visible || desktopList.bottom < 740) {
+  if (!desktopList.visible || !desktopList.hiddenWhenShorter) {
     throw new Error("The height-only fixture did not focus a visible result near the bottom of the desktop list");
   }
   await pressEnter(tab);
   if ((await until(tab, `document.querySelector('[data-baseline-output] h2')?.textContent.startsWith('TestReport')`)).timed_out) {
     throw new Error("The height-only fixture did not open a result near the bottom of the desktop list");
   }
-  await setViewport(tab, 1440, 630);
+  await setViewport(tab, 1440, shorterHeight);
   if ((await until(tab, `(() => {
     const body = document.querySelector('[data-baseline-output] .dp-body');
     return body.clientWidth === ${desktopList.width} && body.clientHeight < ${desktopList.height};
@@ -5418,7 +5460,7 @@ async function runTestRepairScenario(dt, input, facts) {
   }
   const targetBranch = await evaluate(tab, "document.querySelector('.repair-card .adoption-meta span:first-child code').textContent");
   const repairFinished = await until(tab,
-    `!document.querySelector('#highbay-activity-toggle')?.textContent.includes('Starting')`);
+    `!document.querySelector('#highbay-agents-toggle')?.textContent.includes('Starting')`);
   if (repairFinished.timed_out) throw new Error("The repair terminal still shows Starting after submitting its checked result.");
   await checkRepairFileFinder(tab);
 
@@ -5782,7 +5824,7 @@ async function checkRepairActivity(tab, captureDirectory) {
             if (!response.ok) return { status: response.status };
             const { team, activity, test_repair } = await response.json();
             return { roles: team.roles, activity, repairState: test_repair?.state,
-              dockOpen: Boolean(${openDock}), shelfVisible: Boolean(document.querySelector('#highbay-activity-toggle')) };
+              dockOpen: Boolean(${openDock}), shelfVisible: Boolean(document.querySelector('#highbay-agents-toggle')) };
           })`);
       throw new Error(message + ": " + JSON.stringify(observed) + "\n" + await evaluate(tab, "document.body.innerText"));
     }
@@ -5812,7 +5854,7 @@ async function checkRepairActivity(tab, captureDirectory) {
     await setViewport(tab, 1440, 900, false);
   }
   await evaluate(tab, "document.querySelector('#highbay-dock-close').click()");
-  const collapsed = `Boolean(document.querySelector('#highbay-activity-toggle')) &&
+  const collapsed = `Boolean(document.querySelector('#highbay-agents-toggle')) &&
     !document.querySelector('#highbay-agents[data-state=open]')`;
   await reload(tab);
   await expect(collapsed, "Discover did not honor the saved collapse after reload");
@@ -5823,7 +5865,7 @@ async function checkRepairActivity(tab, captureDirectory) {
   await reload(tab);
   await expect(collapsed, "Phone Discover did not start with its compact Agents shelf");
   await capture("phone-shelf");
-  await evaluate(tab, "document.querySelector('#highbay-activity-toggle').click()");
+  await evaluate(tab, "document.querySelector('#highbay-agents-toggle').click()");
   await expect(repairDock, "Opening the phone shelf did not show the repair terminal action");
   await capture("phone-open");
   await evaluate(tab, "document.querySelector('#highbay-dock-close').click()");
@@ -6257,7 +6299,9 @@ const BRIEF_VIEWPORTS = [
 ];
 
 // checkAttachmentButtonAtRest checks the visible label and outline in the
-// composer, before any pointer or keyboard interaction with the button.
+// composer, before any pointer or keyboard interaction with the button. In
+// the Agents panel, the whole composer and its actions show inside the panel
+// and the window.
 async function checkAttachmentButtonAtRest(tab, composer) {
   for (const [width, height, viewport] of BRIEF_VIEWPORTS) {
     await setViewport(tab, width, height, width <= 390);
@@ -6283,7 +6327,7 @@ async function checkAttachmentButtonAtRest(tab, composer) {
         const bounds = dock.getBoundingClientRect();
         const send = area.querySelector('button[type="submit"]');
         if (!send) return "Send is missing";
-        const actions = [button, send].map((action) => action.getBoundingClientRect());
+        const actions = [button, send, area.closest("form")].map((action) => action.getBoundingClientRect());
         const fits = actions.every((rect) =>
           rect.left >= bounds.left && rect.right <= bounds.right && rect.top >= bounds.top &&
             rect.bottom <= Math.min(bounds.bottom, window.innerHeight)

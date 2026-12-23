@@ -22,12 +22,6 @@
   margin-inline: auto;
 }
 
-.channel-composer-audience {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
 .channel-offline,
 .model-install {
   border-radius: var(--r-sm);
@@ -47,16 +41,33 @@
   font-size: 13px;
 }
 
+/* The stage never gets shorter than Jump to latest's row, so in a short
+   window at large text, while the person writes, the row keeps its own
+   space above the composer and the panel scrolls, rather than the row
+   covering the composer's first lines. The messages add nothing to that
+   minimum: they scroll in whatever height is left. */
 .workspace-transcript-stage {
-  position: relative;
   flex: 1;
-  min-block-size: 0;
   display: flex;
   flex-direction: column;
 }
 
+/* While the person reads, the conversation keeps at least four and a half
+   of its lines, room for a three-line message beside Jump to latest, so
+   large text cannot squeeze it to a line; the panel then scrolls to its
+   composer. While the person writes, the composer comes first, as when a
+   phone's keyboard takes the lower half of the window. The Agents panel
+   holds the reading room while it measures the height Project channel
+   needs (dock.tsx), so that height does not change with focus. */
+.workspace-channel:not(:has(.workspace-channel-compose:focus-within)) > .workspace-transcript-stage,
+[data-fitting] .workspace-transcript-stage {
+  min-block-size: min(100%, 4.5lh);
+}
+
 .workspace-transcript {
-  flex: 1;
+  /* A zero length basis, unlike 0%, keeps the messages out of the stage's
+     minimum height. */
+  flex: 1 1 0px;
   min-block-size: 0;
   overflow: auto;
   overflow-anchor: none;
@@ -190,29 +201,22 @@
   }
 }
 
+/* Jump to latest is a row under the messages, not a layer over them: its
+   arrival shortens their view from below and moves none of them. */
 .channel-jump {
-  position: absolute;
-  inset-block-end: var(--s3);
-  inset-inline-start: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
-  pointer-events: none;
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding-block-start: var(--s1);
   transition: translate var(--dur-short) var(--ease-decel), opacity var(--dur-short) var(--ease-standard);
 }
 
-.channel-jump[data-state="closing"] {
-  opacity: 0;
-  translate: 0 var(--motion-y-sm);
-}
-
 @starting-style {
-  .channel-jump[data-state="open"] {
+  .channel-jump {
     opacity: 0;
     translate: 0 var(--motion-y-sm);
   }
 }
-
-.channel-jump[data-state="closing"] .ui-button { pointer-events: none; }
 
 /* The composer keeps the editable message above its delivery controls. */
 .workspace-channel-compose {

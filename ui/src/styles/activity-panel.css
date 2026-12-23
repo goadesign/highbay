@@ -1,4 +1,7 @@
-/* The collapsed activity row floats; its open details are an Agents tab. */
+/* The Agents box floats at the bottom right while the panel is closed; its
+   open details are an Agents tab. With nothing unfinished to show it is a
+   quiet "Agents" toggle no wider than its words, its dot still pulsing while
+   agents work. */
 .workspace-activity-panel {
   position: fixed;
   z-index: 28;
@@ -16,45 +19,52 @@
   transition: transform var(--dur-medium) var(--ease-decel), opacity var(--dur-medium) var(--ease-standard);
 }
 
-#highbay-workspace-view:has(> .workspace-activity-panel) {
-  --workspace-activity-h: 50px;
+.workspace-activity-panel[data-quiet] { inline-size: max-content; }
+
+/* While the box shows, the Agents panel is closed and the page scrolls in
+   body, so body holds the box's rest height: whatever scrolls into view there
+   (a focused control, an opened editor) stops clear of the box, and the
+   workspace inherits the height until the box measures its own. */
+body:has(#highbay-workspace-view > .workspace-activity-panel) {
+  --workspace-activity-h: 58px;
+  scroll-padding-block-end: calc(var(--workspace-activity-h) + var(--s6));
 }
 
 #highbay-workspace-view > main {
-  /* Keep the last stage content and scroll targets clear of the panel. */
+  /* Keep the last stage content clear of the box. */
   margin-block-end: var(--workspace-activity-h);
-  scroll-padding-block-end: calc(var(--workspace-activity-h) + var(--s6));
 }
 
 #highbay-workspace-view [data-proposal-arrival] {
   scroll-margin-block-end: calc(var(--workspace-activity-h) + var(--s2));
 }
 
+/* The open control sits inside the box's edge so its focus ring shows. */
 .activity-panel-header {
   display: flex;
   align-items: center;
-  padding-inline-end: 10px;
+  gap: 6px;
+  min-block-size: 56px;
+  padding: 5px 8px 5px 6px;
   background: var(--surface);
 }
 
-.activity-panel-header > :is(.ui-button[aria-expanded], .activity-panel-summary) {
+.activity-panel-header > .ui-button[aria-expanded] {
   display: flex;
   flex: 1 1 auto;
   min-inline-size: 0;
   align-items: center;
   justify-content: flex-start;
   gap: 10px;
-  min-block-size: 48px;
-  padding: 8px 10px 8px 14px;
+  min-block-size: 46px;
+  padding: 0 8px 0 10px;
   border: 0;
-  border-radius: 0;
+  border-radius: 10px;
   background: transparent;
   color: var(--text);
   text-align: start;
   font: 500 14px/1.35 var(--font);
 }
-
-.activity-panel-summary { margin: 0; }
 
 .activity-panel-header > .ui-button:not([aria-expanded]),
 .activity-panel-actions > .ui-button {
@@ -84,6 +94,22 @@
 }
 
 .activity-panel-dot[data-needs-you] { background: var(--warning); }
+
+/* "Agents" names the box over its most urgent item, or alone. */
+.activity-panel-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.activity-panel-name { font-weight: 600; }
+
+.activity-panel-text > .activity-panel-name {
+  color: var(--muted);
+  font: 650 12px/1 var(--font);
+}
 
 .activity-panel-line {
   flex: 1 1 auto;
@@ -144,22 +170,65 @@
   overflow-wrap: anywhere;
 }
 
-.activity-panel-separator,
-.activity-panel-count {
-  color: var(--muted);
+.activity-panel-separator { color: var(--muted); }
+
+/* "New messages" opens Project channel on the first post the person hasn't
+   read. It ends the box. */
+.activity-panel-header > .ui-button[data-news] {
+  min-block-size: 34px;
+  padding-inline: 11px;
+  border-radius: 9px;
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
 }
 
-.activity-panel-count {
-  flex: none;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
+.activity-panel-header > .ui-button[data-news] .icon {
+  display: none;
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 0;
+  color: currentColor;
+  transform: none;
+}
+
+.activity-panel-header[data-compact-action]:has(> .ui-button[data-news]) {
+  grid-template-columns: minmax(0, max-content) minmax(min-content, 1fr) max-content;
 }
 
 .workspace-activity-panel[data-tone="you"] .activity-panel-header { background: var(--warning-soft); }
+.workspace-activity-panel[data-tone="idle"] .activity-panel-dot { background: var(--faint); }
 .workspace-activity-panel[data-tone="you"] .activity-panel-dot { background: var(--warning); }
 .workspace-activity-panel[data-tone="stopped"] .activity-panel-dot { background: var(--faint); }
 .workspace-activity-panel[data-tone="done"] .activity-panel-dot { background: var(--success); }
 .workspace-activity-panel[data-tone="queued"] .activity-panel-dot { background: var(--muted); }
+
+/* The dot is the Agents beacon: attention while an agent waits on the
+   person, a pulse while a managed agent does live work. The beacon wins
+   over the item's tone, which colors the dot otherwise. */
+.workspace-activity-panel .activity-panel-dot[data-beacon] { position: relative; }
+
+.workspace-activity-panel .activity-panel-dot[data-beacon="attention"] {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.workspace-activity-panel .activity-panel-dot[data-beacon="working"] {
+  background: var(--pip-live);
+  box-shadow: 0 0 0 3px var(--success-soft);
+  animation: highbay-beacon-core 2.1s ease-in-out infinite;
+}
+
+.workspace-activity-panel .activity-panel-dot[data-beacon="working"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--pip-live);
+  pointer-events: none;
+  animation: highbay-beacon-ring 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
 
 .answer-handoff-dot {
   position: fixed;
@@ -258,9 +327,18 @@
   }
 }
 
+/* Each count is one of the header status's parts, and the first is set
+   apart from the tabs by a quiet rule, so the counts never read as the last
+   tab's and the rule leaves with them. */
 .activity-panel-working {
+  display: contents;
   color: var(--muted);
   font-weight: 500;
+}
+
+.activity-panel-working > :first-child {
+  padding-inline-start: var(--s2);
+  border-inline-start: 1px solid var(--border);
 }
 
 /* Where the header row is short, the counts show their most urgent parts
@@ -579,11 +657,13 @@
 }
 
 @media (max-width: 600px) {
-  #highbay-workspace-view:has(> .workspace-activity-panel) {
-    --workspace-activity-h: 54px;
+  body:has(#highbay-workspace-view > .workspace-activity-panel) {
+    --workspace-activity-h: 64px;
+    scroll-padding-block-end: var(--workspace-activity-h);
   }
 
-  .workspace-activity-panel {
+  .workspace-activity-panel,
+  .workspace-activity-panel[data-quiet] {
     position: sticky;
     inset-inline: 0;
     inset-block-end: 0;
@@ -593,15 +673,31 @@
     border-radius: var(--r-lg) var(--r-lg) 0 0;
   }
 
-  .activity-panel-header > :is(.ui-button[aria-expanded], .activity-panel-summary) {
-    min-block-size: 52px;
-    padding-inline-start: var(--s4);
+  .activity-panel-header {
+    min-block-size: 63px;
+    padding-inline-end: 10px;
   }
 
-  #highbay-workspace-view > main {
-    margin-block-end: 0;
-    scroll-padding-block-end: var(--workspace-activity-h);
+  /* The box stays one row, so an arrival never changes its height. When an
+     agent's action shares the bar, New messages shows its icon and the
+     agent's name keeps the room; its words stay its accessible name. */
+  .activity-panel-header[data-row-action] > .ui-button[data-news] {
+    min-inline-size: 44px;
+    padding-inline: 0;
   }
+
+  .activity-panel-header[data-row-action] > .ui-button[data-news] .icon { display: block; }
+
+  .activity-panel-header[data-row-action] .activity-panel-news-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #highbay-workspace-view > main { margin-block-end: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -609,4 +705,7 @@
   .activity-panel-header .icon {
     transition: none;
   }
+
+  .workspace-activity-panel .activity-panel-dot[data-beacon="working"] { animation: none; }
+  .workspace-activity-panel .activity-panel-dot[data-beacon="working"]::after { animation: none; display: none; }
 }

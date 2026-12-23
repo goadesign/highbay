@@ -210,11 +210,11 @@ type (
 		RequestsSettled    bool              `json:"requests_settled"`
 		Requests           []observedRequest `json:"requests"`
 		Storage            struct {
-			LocalStorage   int    `json:"local_storage"`
-			SessionStorage int    `json:"session_storage"`
-			Cookie         string `json:"cookie"`
-			IndexedDB      int    `json:"indexed_db"`
-			BrowserCookies int    `json:"browser_cookies"`
+			LocalStorageKeys []string `json:"local_storage_keys"`
+			SessionStorage   int      `json:"session_storage"`
+			Cookie           string   `json:"cookie"`
+			IndexedDB        int      `json:"indexed_db"`
+			BrowserCookies   int      `json:"browser_cookies"`
 		} `json:"storage"`
 		LoadViolations         []violation       `json:"load_violations"`
 		InjectedScriptRan      bool              `json:"injected_script_ran"`
@@ -1166,6 +1166,9 @@ func checkViewsSessionInBrowser(t *testing.T) {
 
 	vp := startViewsProject(t, controlplane.Options{})
 	origin := vp.state.Origin()
+	// The browser keeps this project's Project channel read positions under
+	// its draft scope. Read it before the journey restarts the server.
+	readMarks := "highbay." + vp.server.Load().sessionResult("").DraftScope + ".read-marks"
 	guide := vp.agent(t, "guide")
 	target := proposeChange(t, origin, guide, "refunds")
 	confirmBody, err := genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
@@ -1267,7 +1270,10 @@ func checkViewsSessionInBrowser(t *testing.T) {
 
 	t.Run("origin-scoped localStorage session with zero cookies", func(t *testing.T) {
 		storage := facts.Views.Storage
-		assert.Equal(t, 1, storage.LocalStorage)
+		// The session is the page's only credential. Beside it the page keeps
+		// only this project's Project channel read positions.
+		assert.Contains(t, storage.LocalStorageKeys, "highbay.session")
+		assert.Subset(t, []string{"highbay.session", readMarks}, storage.LocalStorageKeys)
 		assert.Zero(t, storage.SessionStorage)
 		assert.Empty(t, storage.Cookie)
 		assert.Zero(t, storage.IndexedDB)

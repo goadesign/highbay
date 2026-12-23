@@ -82,7 +82,7 @@ const afterWrite = workspaceReads()[firstRead];
 await control(origin, "release", wait);
 const afterChange = await until(() => afterWrite.aborted && workspaceReads()[firstRead + 1],
   "background refresh did not supersede the read after agreeing");
-page.$(".workspace-crew").click();
+page.$("#highbay-agents-toggle").click();
 await until(() => afterChange.aborted && workspaceReads()[firstRead + 2],
   "opening Agents did not supersede the held background read");
 await control(origin, "release", overview);
@@ -255,7 +255,7 @@ const page = await openPage(origin, { link: input.link, search: "?change=" + inp
 await control(origin, "act", { key: "record-outcomes" });
 await until(() => page.text("main h1") === "What the proposal will cover", "recorded outcomes did not render");
 
-const agentsToggle = await until(() => page.$(".workspace-crew"), "Agents dock toggle did not render");
+const agentsToggle = await until(() => page.$("#highbay-agents-toggle"), "the Agents box did not render");
 agentsToggle.click();
 await until(() => page.$("#highbay-workspace-view > .ui-dock"), "Agents dock did not open");
 

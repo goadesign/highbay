@@ -314,7 +314,37 @@ var TeamMessage = Type("TeamMessage", func() {
 		Attribute("none", NoRecipient)
 	})
 	Attribute("sent_at_ms", Int64, "Unix timestamp in milliseconds when Chorus recorded the message.")
+	Attribute("incoming_generation", String, "Chorus stream generation, included on retained posts by someone other than the person while Highbay's Chorus observation is connected. Service and system notices are excluded. The target, generation, and sequence identify what the person can mark seen after displaying this message. Absence cannot advance that position.", func() {
+		MinLength(1)
+		MaxLength(128)
+	})
 	Required("id", "target", "seq", "sender", "sender_role", "text", "mentions", "recipient", "sent_at_ms")
+})
+
+// ConversationActivity identifies the latest readable incoming post in each
+// target displayed in Project channel.
+var ConversationActivity = Type("ConversationActivity", func() {
+	Description("The project's channel and the messages sent directly to the person, as observed together in Chorus. A page compares each position with what the person has seen in that target and stream generation.")
+	Attribute("channel", ConversationPosition, "Project channel and its latest retained, readable incoming position.")
+	Attribute("inbox", ConversationPosition, "The Chorus target holding messages sent directly to the person, and its latest retained, readable incoming position.")
+	Required("channel", "inbox")
+})
+
+// ConversationPosition names a Chorus target and the latest incoming message
+// the person can read there, if any.
+var ConversationPosition = Type("ConversationPosition", func() {
+	Description("The newest readable incoming message in a Chorus target. Zero means the current view has no such message.")
+	Attribute("target", String, "Exact Chorus #channel or @handle address.", func() {
+		Pattern("^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
+	})
+	Attribute("generation", String, "Chorus stream generation, required whenever latest_incoming_seq is positive. Absent when the current view does not identify the stream, which gives no evidence of a replacement.", func() {
+		MinLength(1)
+		MaxLength(128)
+	})
+	Attribute("latest_incoming_seq", Int, "Sequence of the latest retained, readable post by someone other than the person, excluding service and system notices. Zero when the observed target has no such post.", func() {
+		Minimum(0)
+	})
+	Required("target", "latest_incoming_seq")
 })
 
 // SeveralRecipients means a message addresses more than one participant.
@@ -578,7 +608,7 @@ func teamMethods() {
 		Error("answer_not_recorded", UnrecordedPersonAnswer, "Chorus accepted the reply to a person question, but Highbay could not save it as the answer.")
 		Error("not_found", ErrorResult, "A revise_answers context names a change_id with no Change Card.")
 		Error("conflict", ErrorResult, "The person question was already answered or was closed during this send, or a verification check no longer has the repair assignment the person saw. A revise_answers context may also name a request_revision that is not the change's latest revision, or another revision may have become latest during the post, in which case the message was sent and no answer was recorded.")
-		Error("unprocessable", ErrorResult, "The message lacks text or an attachment, a design note lacks the person's words, the selected guide client cannot launch, a worker recipient or mention does not identify one worker, the composed message exceeds its limit (4,000 characters, or Chorus's 16,000 characters for a design note or verification reply), an authoring or design note context targets someone other than the Architect, a verification reply supplies a second recipient or subject, or a revise_answers context answers no question or a question the revision does not ask.")
+		Error("unprocessable", ErrorResult, "The message lacks text or an attachment, a design note lacks the person's words, the selected guide client cannot launch, a worker recipient or mention does not identify one worker, the composed message exceeds its limit (4,000 characters, or Chorus's 16,000 characters for a design note, answers to saved questions or a verification reply), an authoring or design note context targets someone other than the Architect, a verification reply supplies a second recipient or subject, or a revise_answers context answers no question or a question the revision does not ask.")
 		HTTP(func() {
 			POST("/team/messages")
 			Response(StatusCreated)

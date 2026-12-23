@@ -777,7 +777,7 @@ func assertStableWorkspaceTransition(t *testing.T, scenario string, step uxStepR
 		assert.LessOrEqual(t, absInt(delta.DeltaY+step.StageScrollDelta+step.DocumentScrollDelta+step.BodyScrollDelta), 4, "%s/%s anchor %s jumped vertically %dpx (top %d->%d, stage scroll %d->%d, document scroll %d->%d, body scroll %d->%d, dock=%v journey=%v overflow=%s main=%q->%q walk=%v->%v scrolldiag=%s->%s)", scenario, step.StepName, delta.Anchor, delta.DeltaY, delta.BeforeTop, delta.AfterTop, step.Metrics.StageScrollTop-step.StageScrollDelta, step.Metrics.StageScrollTop, step.Metrics.DocumentScrollTop-step.DocumentScrollDelta, step.Metrics.DocumentScrollTop, step.Metrics.BodyScrollTop-step.BodyScrollDelta, step.Metrics.BodyScrollTop, step.Metrics.DockPresent, step.Metrics.JourneyPresent, step.Metrics.MainOverflowY, step.MainClassBefore, step.Metrics.MainClass, step.WalkReadyBefore, step.Metrics.WalkReady, step.ScrollDiagBefore, step.Metrics.ScrollDiag)
 		horizontalBudget := 4
 		switch delta.Anchor {
-		case "project_name", "needs_you", "agents_toggle", "stage_stepper":
+		case "project_name", "needs_you", "stage_stepper":
 			horizontalBudget = 0
 		}
 		if toggles > 0 && horizontalBudget == 4 {

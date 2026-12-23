@@ -16,7 +16,10 @@ import { QuickMessagePopover, type DeliveryStartAction } from "./features/agents
 import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
-import { ArrivalToast, Button, CopyRecoveryDialog, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, Select, TerminalPane, Textarea, finishLiveLayout, useAgentsWaiting } from "./ui";
+import {
+  ArrivalToast, Button, CopyRecoveryDialog, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, ProjectChannelAudience,
+  Select, TerminalPane, Textarea, finishLiveLayout, useAgentsWaiting,
+} from "./ui";
 import { baselineEvidenceForOperation } from "./domain/adoption";
 import { channelReplyParent, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
 import { displayFilePath } from "./domain/file-paths";
@@ -124,6 +127,12 @@ export interface WorkspaceOverlaysProps {
   displayedChangeID: string | null;
   backgroundWork: readonly ObservedActivity[];
   stageAgents: readonly TeamRoleState[];
+  // showAgents says whether the closed panel shows the Agents box.
+  // agentsAttention says an agent waits on the person, and agentsWorking
+  // that a Highbay-managed agent does live work; the box's dot shows them.
+  showAgents: boolean;
+  agentsAttention: boolean;
+  agentsWorking: boolean;
   stage?: "Discover" | "Design" | "Build" | "Validate";
   disconnected?: boolean;
   answerHandoff?: AnswerHandoff;
@@ -221,7 +230,7 @@ export function announceProposalUpdate(previous: SelectedChangeContent | null, n
 
 // WorkspaceOverlays composes global dialogs and the docked Agents room below the stage.
 export function WorkspaceOverlays({
-  address, displayedChangeID, backgroundWork, stageAgents, stage, disconnected = false, answerHandoff, proposalArrival,
+  address, displayedChangeID, backgroundWork, stageAgents, showAgents, agentsAttention, agentsWorking, stage, disconnected = false, answerHandoff, proposalArrival,
   disabled, buildBusy, buildToPause,
   onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
   card, selected, mergedDesign, session, workspace, working, changes, buildStatus,
@@ -462,11 +471,14 @@ export function WorkspaceOverlays({
       >
         {designNote?.context.kind !== "inspection" ? null : (
           <>
-            <p>{designNote.context.position.kind === "document" ?
-              "Your question and the selected passage will appear in Project channel." :
-              "Your question and this contract reference will appear in Project channel."}</p>
-            <blockquote className="document-question-quote message-markdown-quote" tabIndex={0}
-              aria-label={designNote.context.position.kind === "document" ? "Selected passage" : "Selected contract"}>{designNote.subject}</blockquote>
+            {/* The quoted passage or contract is part of the message the person sends. */}
+            <figure className="document-question-included">
+              <figcaption id="workspace-design-note-included" className="overview-status">
+                {designNote.context.position.kind === "document" ? "Selected passage" : "Selected contract"}, included with your message
+              </figcaption>
+              <blockquote className="document-question-quote message-markdown-quote" tabIndex={0}
+                aria-labelledby="workspace-design-note-included">{designNote.subject}</blockquote>
+            </figure>
             <span id="proposal-update-dialog-status" className="highbay-visually-hidden" role="status" />
             {newerProposal === undefined ? null : (
               <ProposalVersionNotice onReview={() => {
@@ -476,6 +488,7 @@ export function WorkspaceOverlays({
             )}
             <form
               id="workspace-design-note-form"
+              className="document-question-form"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (canSendInspectionQuestion) void companion.sendDesignNote();
@@ -483,6 +496,7 @@ export function WorkspaceOverlays({
             >
               <Textarea
                 aria-label="Question"
+                aria-describedby="workspace-design-note-audience workspace-design-note-included"
                 placeholder="Write your question"
                 value={designNote.words}
                 rows={4}
@@ -497,6 +511,7 @@ export function WorkspaceOverlays({
                   }
                 }}
               />
+              <ProjectChannelAudience id="workspace-design-note-audience" notify="Architect and anyone you @mention" />
             </form>
             {designNote.error === null ? null : <p role="alert" className="workspace-error">{designNote.error}</p>}
           </>
@@ -613,6 +628,9 @@ export function WorkspaceOverlays({
         displayedChangeID={displayedChangeID}
         observed={backgroundWork}
         stageAgents={stageAgents}
+        showAgents={showAgents}
+        agentsAttention={agentsAttention}
+        agentsWorking={agentsWorking}
         working={working}
         answerHandoff={answerHandoff}
         workspace={workspace}
@@ -647,6 +665,8 @@ export function WorkspaceOverlays({
             offline={disconnected}
             readingPosition={agentsState.channelReading}
             onRememberReading={agents.rememberChannelReading}
+            unreadCount={agents.unreadIn(agentsState.conversation?.messages ?? [])}
+            onRead={agents.markRead}
             busy={agentsState.sendingMessage}
             disabled={disabled || agentsState.channelReadError !== null}
             message={agentsState.channelError}

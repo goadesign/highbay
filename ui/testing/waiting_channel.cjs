@@ -107,7 +107,8 @@ const view = `
       {detailsOpen ? <DetailPane place="side" title="Details" returnTo="project" returnFocusTo={detailOpener}
         onClose={() => { detailsOpen = false; render(); }}><p>Project details</p></DetailPane> : null}
       <WorkspaceOverlays address={address} displayedChangeID={null} backgroundWork={[]}
-        stageAgents={[]} disabled={false} buildBusy={false} onClosePauseBuild={idle} onCloseVerdictSetAside={idle}
+        stageAgents={[]} showAgents agentsAttention={false} agentsWorking={false} disabled={false} buildBusy={false}
+        onClosePauseBuild={idle} onCloseVerdictSetAside={idle}
         selected={null} mergedDesign={null} session={{ draft_scope: "waiting-channel" }}
         workspace={{ ...workspace, waiting }} working={new Set()} changes={[]}
         serviceTitles={new Map()} settledWorkerHandles={new Set()} adoption={adoption} agents={agents}
@@ -280,7 +281,12 @@ module.exports = async function testWaitingChannel() {
     await act(prepareReviewHistory);
     const reference = find('[data-detail-pane][data-place="side"] h2');
     assert.equal(reference.textContent, "How Highbay designs your system");
-    await act(agents.toggle);
+    const agentsToggle = find("#highbay-agents-toggle");
+    await act(() => { agentsToggle.focus(); agentsToggle.click(); });
+    await act(() => new Promise((resolve) => win.requestAnimationFrame(resolve)));
+    const waitingTab = find('#highbay-agents [role="tab"][aria-selected="true"]');
+    assert.equal(waitingTab.textContent, "Project channel", "the Agents box brings back the waiting panel on its own tab");
+    assert.ok(win.document.activeElement === waitingTab, "keyboard focus follows the Agents box into the panel");
     await act(() => reopenedComposer.focus());
     await act(() => traverseHistory(-1));
     const reviewHeading = find('[data-detail-pane][data-place="overlay"] h2');
@@ -291,7 +297,7 @@ module.exports = async function testWaitingChannel() {
     assert.equal(reopenedDock.hidden, true, "Reference still holds the slot when the review leaves");
     assert.ok(win.document.activeElement === reference, "leaving the review returns focus to visible Reference");
 
-    await act(agents.toggle);
+    await act(() => find("#highbay-agents-toggle").click());
     await act(() => reopenedComposer.focus());
     await act(() => traverseHistory(-1));
     await act(() => details.focus());

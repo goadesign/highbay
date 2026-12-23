@@ -5,12 +5,12 @@ const path = require("node:path");
 const { buildSync } = require("esbuild");
 const { JSDOM } = require("jsdom");
 
-// Use the real opener, dock and Needs you tray with one saved decision.
+// Use the real Agents box, dock and Needs you tray with one saved decision.
 const view = `
   import React, { act } from "react";
   import { createRoot } from "react-dom/client";
   import { createAgentsController } from "./src/workspace-agents-controller";
-  import { ActivityDetails, ActivitySummary } from "./src/ui/activity-panel";
+  import { ActivityDetails, AgentsBox } from "./src/ui/activity-panel";
   import { NeedsYouTray } from "./src/ui/attention";
   import { ModalDialog } from "./src/ui/dialog";
   import { Dock } from "./src/ui/dock";
@@ -48,7 +48,6 @@ const view = `
     const { state } = agents;
     root.render(<>
       <button id="quick-opener" onClick={() => agents.openQuickMessage()}>Quick message</button>
-      <button id="highbay-agents-toggle" onClick={agents.toggle}>Agents</button>
       <NeedsYouTray open={state.needsYouOpen} onOpenChange={agents.setNeedsYouOpen}
         waiting={waiting} changes={[]} unreadable={[]} roles={[]} messages={[]}
         statusUnknown={false} disconnected={false} showChannelLink={false}
@@ -67,14 +66,15 @@ const view = `
         ) ?? document.getElementById("highbay-agents-toggle")}>
         <p>Model settings</p>
       </ModalDialog>
-      {state.open ? null : <ActivitySummary details onOpen={agents.openActivity}
-        row={{ title: "Architect", detail: "Proposal ready", tone: "you" }} />}
+      {state.open ? null : <AgentsBox beacon="idle" onOpen={agents.openPanel} onNewMessages={agents.openNewMessages}
+        row={{ title: "Architect", detail: "Proposal ready", tone: "you", announcement: "" }} />}
       <Dock open={state.open} expanded={false} hidden={false}
         terminal={state.terminal !== null} label="Agents" value={state.tab}
         onChange={agents.selectTab} onClose={() => agents.close()}
         headerExtra={modelsButtonVisible ? <button id="models-opener"
           onClick={(event) => agents.openModels(event.currentTarget)}>Models</button> : undefined}
-        tabs={[{ id: "activity", label: "Activity", content: state.terminal !== null
+        tabs={[{ id: "channel", label: "Project channel", content: <p>Project channel</p> },
+          { id: "activity", label: "Activity", content: state.terminal !== null
           ? <section className="workspace-terminal">
             <TerminalPane role="guide" roleState={state.terminal} working={false}
               changes={[]} autoFocus={false} restartSeq={0} disabled={false}
@@ -116,8 +116,12 @@ async function testAgentsFocus(t) {
   const tab = '#highbay-agents [role="tab"][aria-selected="true"]';
   const terminal = ".activity-panel-actions button";
   const cases = [
-    { name: "open Activity", action: "#highbay-activity-toggle", destination: tab },
+    { name: "open Activity", action: agents, destination: tab },
+    // The fixture's transcript never confirms a landing, as when it fails.
+    { name: "open New messages", action: "#highbay-news-toggle", destination: tab },
     { name: "collapse Agents", setup: [agents], action: "#highbay-dock-close", destination: agents },
+    { name: "collapse after New messages", setup: ["#highbay-news-toggle"], action: "#highbay-dock-close",
+      destination: "#highbay-news-toggle" },
     { name: "close Quick Message", setup: ["#quick-opener"],
       action: 'button[aria-label="Close quick message"]', destination: "#quick-opener" },
     { name: "return to all Activity", setup: [agents, ".activity-panel-role-title strong button"],

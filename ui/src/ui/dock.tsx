@@ -13,6 +13,10 @@ import { workspaceScrollReset } from "./stage";
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const dockHeightKey = "highbay.agents.dock-height";
 const openingHeight = "--dock-opening-height";
+// channelHeight is the height Project channel needs below the stage for its
+// reading room and composer (team.css). It raises the panel's normal height
+// (dock.css) for every tab until the panel closes.
+const channelHeight = "--dock-channel-height";
 
 // workspaceStage identifies the reading surface above an open Agents panel.
 const workspaceStage = "#highbay-workspace-view > main";
@@ -60,6 +64,26 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
     awaitingFit.add(dock);
     dockHeight = dock.offsetHeight;
   }
+  // Below the stage, the panel's normal height (dock.css) shows Project
+  // channel's composer under the conversation's reading room: the channel's
+  // rows need this much beyond the channel's own box, which keeps the panel's
+  // padding. Measuring before the opening height is recorded lets the other
+  // tabs of the same opening keep that height. data-fitting holds the reading
+  // room while the height is measured, even if the person is writing
+  // (team.css), so focus never changes the height. A height the person chose
+  // still wins, and a phone keeps its sheet's opening height.
+  if (place === "sheet") dock.style.removeProperty(channelHeight);
+  else if (normalPanel && dock.dataset.tab === "channel" && dock.style.getPropertyValue("--dock-preferred-height") === "") {
+    const channel = dock.querySelector<HTMLElement>(".ui-dock-content:not([hidden]) .workspace-channel");
+    if (channel !== null) {
+      dock.style.removeProperty(channelHeight);
+      dock.setAttribute("data-fitting", "");
+      const needed = dock.offsetHeight + channel.scrollHeight - channel.clientHeight;
+      dock.removeAttribute("data-fitting");
+      dock.style.setProperty(channelHeight, `${needed}px`);
+      dockHeight = dock.offsetHeight;
+    }
+  }
   // Fit Activity to its cards when it opens. Other tabs may display a
   // taller minimum, so keep the chosen height before applying that floor.
   const fitsActivity = dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal");
@@ -83,7 +107,16 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
   host.style.setProperty("--workspace-dock-h", `${dockHeight}px`);
   if (!normalPanel) return;
   const minimum = Math.min(dockHeight, Number.parseFloat(style.getPropertyValue("--dock-resize-minimum")));
-  const maximum = Number.parseFloat(style.maxBlockSize);
+  // The stage above gives the panel its content height but keeps its
+  // padding, so a short window displays less than the stylesheet's maximum.
+  // The control reports only a height the panel can show.
+  let maximum = Number.parseFloat(style.maxBlockSize);
+  const stage = host.querySelector<HTMLElement>(":scope > main");
+  if (stage !== null) {
+    const stageStyle = window.getComputedStyle(stage);
+    const stageContent = stage.clientHeight - Number.parseFloat(stageStyle.paddingTop) - Number.parseFloat(stageStyle.paddingBottom);
+    maximum = Math.min(maximum, Math.floor(dockHeight + Math.max(0, stageContent)));
+  }
   if (Number.isFinite(minimum) && Number.isFinite(maximum)) {
     reportSize({ height: dockHeight, minimum, maximum: Math.max(minimum, Math.round(maximum)) });
   }
@@ -245,6 +278,7 @@ function DockPanel<T extends string>({
   useIsomorphicLayoutEffect(() => {
     if (state === "closing" && pane.current !== null) {
       pane.current.style.removeProperty(openingHeight);
+      pane.current.style.removeProperty(channelHeight);
       fittedIn.delete(pane.current);
       awaitingFit.delete(pane.current);
     }

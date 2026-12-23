@@ -12,7 +12,7 @@ import { matchesStart, type ModelAction, type ModelActionFailure } from "../../d
 import { canStartRoleSession, describeRoleError, formatSenderName } from "../../domain/roles";
 import type { TeamMessage, TeamRoleState } from "../../types";
 import {
-  Button, Icon, LinkButton, Popover, RoleAvatar, Select, Textarea, renderMessageMarkdown, type SelectOption,
+  Button, Icon, LinkButton, Popover, ProjectChannelAudience, RoleAvatar, Select, Textarea, renderMessageMarkdown, type SelectOption,
 } from "../../ui";
 
 // DeliveryStartAction starts the addressed role and keeps feedback with the sent message.
@@ -256,13 +256,6 @@ export function ChannelReplyDraft({ disabled, onCancel, ...parent }: ReplyMessag
       <Button variant="ghost" onClick={onCancel} disabled={disabled}>Cancel reply</Button>
     </div>
   );
-}
-
-// ProjectChannelAudience names who can read text and files sent from the editors.
-export function ProjectChannelAudience({ id, notify }: { id: string; notify?: string }) {
-  return <p id={id} className="channel-composer-audience">
-    {notify === undefined ? "" : `Notify ${notify}. `}Everyone in Project channel can read your message.
-  </p>;
 }
 
 // channelNotificationOptions gives the two editors the same notification choices.

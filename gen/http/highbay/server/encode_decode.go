@@ -17426,15 +17426,16 @@ func marshalHighbayProgressMilestoneToProgressMilestoneResponseBody(v *highbay.P
 // *TeamMessageResponseBody from a value of type *highbay.TeamMessage.
 func marshalHighbayTeamMessageToTeamMessageResponseBody(v *highbay.TeamMessage) *TeamMessageResponseBody {
 	res := &TeamMessageResponseBody{
-		ID:         v.ID,
-		Target:     v.Target,
-		Seq:        v.Seq,
-		Sender:     v.Sender,
-		SenderRole: v.SenderRole,
-		Model:      v.Model,
-		Text:       v.Text,
-		ReplyTo:    v.ReplyTo,
-		SentAtMs:   v.SentAtMs,
+		ID:                 v.ID,
+		Target:             v.Target,
+		Seq:                v.Seq,
+		Sender:             v.Sender,
+		SenderRole:         v.SenderRole,
+		Model:              v.Model,
+		Text:               v.Text,
+		ReplyTo:            v.ReplyTo,
+		SentAtMs:           v.SentAtMs,
+		IncomingGeneration: v.IncomingGeneration,
 	}
 	if v.Mentions != nil {
 		res.Mentions = make([]*TeamMessageMentionResponseBody, len(v.Mentions))
@@ -18186,6 +18187,34 @@ func marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(v *highbay.TeamSnapsho
 		}
 	} else {
 		res.DismissedNotices = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayConversationActivityToConversationActivityResponseBody builds
+// a value of type *ConversationActivityResponseBody from a value of type
+// *highbay.ConversationActivity.
+func marshalHighbayConversationActivityToConversationActivityResponseBody(v *highbay.ConversationActivity) *ConversationActivityResponseBody {
+	res := &ConversationActivityResponseBody{}
+	if v.Channel != nil {
+		res.Channel = marshalHighbayConversationPositionToConversationPositionResponseBody(v.Channel)
+	}
+	if v.Inbox != nil {
+		res.Inbox = marshalHighbayConversationPositionToConversationPositionResponseBody(v.Inbox)
+	}
+
+	return res
+}
+
+// marshalHighbayConversationPositionToConversationPositionResponseBody builds
+// a value of type *ConversationPositionResponseBody from a value of type
+// *highbay.ConversationPosition.
+func marshalHighbayConversationPositionToConversationPositionResponseBody(v *highbay.ConversationPosition) *ConversationPositionResponseBody {
+	res := &ConversationPositionResponseBody{
+		Target:            v.Target,
+		Generation:        v.Generation,
+		LatestIncomingSeq: v.LatestIncomingSeq,
 	}
 
 	return res

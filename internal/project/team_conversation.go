@@ -46,14 +46,16 @@ const (
 	// chorusTextLimit is Highbay's existing formatted-message limit for ordinary conversation.
 	chorusTextLimit = 4000
 	// chorusPostLimit matches the downstream limit for a message with a quoted
-	// design passage or verification check. The person's words have their own limit.
+	// design passage, verification check or answered questions. The person's
+	// words have their own limit.
 	chorusPostLimit = 16000
 )
 
 // ReadConversation returns the project's Chorus channel and the direct
 // messages sent to the user, oldest first, as last read from Chorus. It calls
 // nothing: before the first read, and for a project nobody has joined, the
-// conversation is empty.
+// conversation is empty. When Chorus is connected, it identifies the
+// incoming messages the person can mark seen.
 func (s *Server) ReadConversation(ctx context.Context) (*genhighbay.TeamConversation, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -61,21 +63,29 @@ func (s *Server) ReadConversation(ctx context.Context) (*genhighbay.TeamConversa
 	record, roles := s.currentTeam()
 	effectiveRoles := s.rolesWithLiveSlices(ctx, roles)
 	channel := "#" + record.Team
+	view, chorusStatus := s.team.observed.chorusView()
 	conversation := &genhighbay.TeamConversation{
-		Team: record.Team, Channel: channel, ChorusStatus: s.team.observed.chorusStatus(), Messages: []*genhighbay.TeamMessage{},
+		Team: record.Team, Channel: channel, ChorusStatus: chorusStatus, Messages: []*genhighbay.TeamMessage{},
 	}
-	view := s.team.observed.chorusView()
 	if view == nil {
 		return conversation, nil
 	}
 	user := userHandle(record)
+	canMarkSeen := chorusStatus == "connected"
+	appendMessages := func(target string, messages []*genchorus.Message) {
+		for _, message := range messages {
+			item := teamMessage(target, message, record, effectiveRoles)
+			if canMarkSeen {
+				item.IncomingGeneration = incomingGeneration(message, user)
+			}
+			conversation.Messages = append(conversation.Messages, item)
+		}
+	}
 	for _, c := range view.Channels {
 		if c.Name != channel {
 			continue
 		}
-		for _, message := range c.Messages {
-			conversation.Messages = append(conversation.Messages, teamMessage(channel, message, record, effectiveRoles))
-		}
+		appendMessages(channel, c.Messages)
 		if c.Pin != nil {
 			pin := &genchorus.Message{Seq: c.Pin.Seq, Sender: c.Pin.Sender, Text: c.Pin.Text, Human: c.Pin.Human, Model: c.Pin.Model}
 			for _, message := range c.Messages {
@@ -90,9 +100,7 @@ func (s *Server) ReadConversation(ctx context.Context) (*genhighbay.TeamConversa
 		if inbox.Recipient != user {
 			continue
 		}
-		for _, message := range inbox.Messages {
-			conversation.Messages = append(conversation.Messages, teamMessage("@"+user, message, record, effectiveRoles))
-		}
+		appendMessages("@"+user, inbox.Messages)
 	}
 	sort.SliceStable(conversation.Messages, func(i, j int) bool {
 		return conversation.Messages[i].SentAtMs < conversation.Messages[j].SentAtMs
@@ -413,7 +421,7 @@ func messageText(
 		text.WriteString("@" + target + " ")
 		mentions = append(mentions, target)
 	}
-	ctxText := messageContext(p.Context, answers)
+	ctxText := messageContext(p.Context, p.Text, answers)
 	if p.Text == "" && ctxText != "" {
 		text.WriteString(strings.TrimPrefix(ctxText, "\n\n"))
 	} else {
@@ -432,6 +440,18 @@ func messageText(
 		tooLong = "Your message and its design reference are too long for Project channel. " +
 			"Shorten your message, or copy it before selecting a shorter passage."
 	}
+	if _, isAnswers := p.Context.AsReviseAnswers(); isAnswers {
+		// The questions and options the post quotes are the Architect's saved
+		// words, which the person cannot shorten, so the post may use all of
+		// Chorus's capacity; the person's text keeps its own field limit.
+		limit = chorusPostLimit
+		tooLong = "This question is too long to quote with your answer in one Project channel message, " +
+			"which holds 16,000 characters. Ask the Architect to shorten it, then send your answer again."
+		if len(answers) > 1 {
+			tooLong = "These questions are too long to quote with your answers in one Project channel message, " +
+				"which holds 16,000 characters. Send the answers one at a time, or ask the Architect to shorten the questions."
+		}
+	}
 	if utf8.RuneCountInString(message) > limit {
 		return "", nil, genhighbay.MakeUnprocessable(errors.New(tooLong))
 	}
@@ -440,8 +460,13 @@ func messageText(
 
 // messageContext says, in Markdown the recipient can act on, what on the page
 // the user's message is about. It is empty when the message carries no
-// context. answers are the recorded answers of a revise_answers context.
-func messageContext(context genhighbay.TeamMessageSubject, answers []controlplane.RequestedAnswer) string {
+// context. message is the person's text, and answers are the recorded answers
+// of a revise_answers context.
+func messageContext(
+	context genhighbay.TeamMessageSubject,
+	message string,
+	answers []controlplane.RequestedAnswer,
+) string {
 	if reference, ok := context.AsDesignNote(); ok {
 		return formatDesignNoteReference(reference)
 	}
@@ -451,7 +476,7 @@ func messageContext(context genhighbay.TeamMessageSubject, answers []controlplan
 			"`, latest request revision `" + refine.RequestRevision + "`): Update the draft for this request and submit a revised Change Card with revise_change.")
 	}
 	if requested, ok := context.AsReviseAnswers(); ok {
-		text.WriteString(answersContext(requested, answers))
+		text.WriteString(answersContext(requested, answers, strings.TrimSpace(message)))
 	}
 	if element, ok := context.AsArchitectureElement(); ok {
 		text.WriteString("\n\n**About this architecture element:** " + element.ElementName + " (`" + element.ElementID + "`)")
@@ -528,15 +553,31 @@ func literalMessageQuote(text string) string {
 // revise_change is refused until it does. Answers the revision already
 // implements follow, so the guide keeps accepting them, which revise_change
 // also requires; when there are no others, the user has taken back an earlier
-// request and no revision is needed.
-func answersContext(requested *genhighbay.DraftAmbiguityAnswers, answers []controlplane.RequestedAnswer) string {
+// request and no revision is needed. The Architect wrote each question and
+// option, so they are literal quotes and a mention in them notifies nobody.
+// An answer in the person's own words is quoted the same way under its
+// question, so a mention in it notifies nobody either. An answer equal to
+// message, the person's message text without surrounding spaces, is not
+// repeated: its question says that the message above answers it. The post
+// carries each distinct answer once, beside the question it answers.
+func answersContext(
+	requested *genhighbay.DraftAmbiguityAnswers,
+	answers []controlplane.RequestedAnswer,
+	message string,
+) string {
 	var waiting, kept strings.Builder
 	for _, answer := range answers {
-		line := "\n- " + answer.Question + " → " + answer.Answer
+		quote, label := literalMessageQuote(answer.Question+"\n→ "+answer.Answer), ""
+		switch {
+		case !answer.Option && answer.Answer == message:
+			quote, label = literalMessageQuote(answer.Question), ", answered by my message above"
+		case !answer.Option:
+			label = ", answered in my own words"
+		}
 		if answer.Implemented {
-			kept.WriteString(line)
+			kept.WriteString("\n\n" + quote)
 		} else {
-			waiting.WriteString(line + " (question `" + answer.QuestionID + "`)")
+			waiting.WriteString("\n\nQuestion `" + answer.QuestionID + "`" + label + ":\n\n" + quote)
 		}
 	}
 	where := " (change `" + requested.ChangeID + "`, request revision `" + requested.RequestRevision + "`)"
@@ -547,7 +588,8 @@ func answersContext(requested *genhighbay.DraftAmbiguityAnswers, answers []contr
 		return text.String()
 	}
 	text.WriteString("\n\n**Revise the draft to implement my answers**" + where + ":" + waiting.String() +
-		"\nEdit these saved questions by ID in question_edits, include my exact answer in the options, set its draft_option to it," +
+		"\n\nget_change reports each exact answer in pending_answers." +
+		" Edit these saved questions by ID in question_edits, include my exact answer in the options, set its draft_option to it," +
 		" change the design, Story, examples and preserved behaviors to match, and submit the revision with revise_change," +
 		" which is refused until it implements every answer above.")
 	if kept.Len() > 0 {
@@ -845,11 +887,15 @@ func (s *Server) startDesignRole(
 	return carriesRequestedTask, nil, nil
 }
 
-// chorusView returns the swarm as last read; nil before the first read.
-func (o *teamObservation) chorusView() *genchorus.SwarmView {
+// chorusView reads the last swarm view and its connection status together.
+// The view is nil before the first successful read and is retained on failure.
+func (o *teamObservation) chorusView() (*genchorus.SwarmView, string) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
-	return o.view
+	if o.chorusConnected {
+		return o.view, "connected"
+	}
+	return o.view, "unavailable"
 }
 
 // replyAgent returns the agent a reply to the given channel post is for
