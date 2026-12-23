@@ -12,8 +12,7 @@ import type { AgentChoices, AgentRestartFailure, ModelAction, ModelActionFailure
 import type { WorkspaceAddress } from "./domain/journey";
 import { hasProposalQuestions } from "./domain/proposal-feedback";
 import { createChannelDraft } from "./features/agents/channel-draft";
-import { createReadMarks } from "./features/agents/read-marks";
-import { firstMarks, firstUnread, hasUnread, readThrough, unreadCount } from "./domain/unread";
+import { createChannelReading } from "./features/agents/channel-reading";
 import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
 import { createModelActions } from "./features/agents/model-actions";
 import {
@@ -60,10 +59,12 @@ export interface AgentsControllerHost {
 
 export function createAgentsController(host: AgentsControllerHost) {
   const channel = createChannelDraft(host.draftScope);
-  const readMarks = createReadMarks(host.draftScope);
-  // activity is the latest refresh's word on both conversations, or
-  // undefined while Chorus has supplied none: then nothing is claimed unread.
-  let activity: ConversationActivity | undefined;
+  const reading = createChannelReading(host.draftScope, () => host.render());
+  // landingFocus is where keyboard focus was when "New messages" asked to
+  // land, or the panel's tab once focus moved there. The landing applies
+  // only while focus stays there: a person who moved to the composer has
+  // moved on.
+  let landingFocus: Element | null = null;
   const channelReading: ChannelReadingPosition = {
     firstVisibleID: null, following: true, scrollTop: 0, hasOffscreenLatest: false,
   };
@@ -122,13 +123,13 @@ export function createAgentsController(host: AgentsControllerHost) {
     focusComposerSeq: 0,
     focusMessageID: null as string | null,
     focusMessageSeq: 0,
-    // landOnUnread holds Project channel's reading while "New messages" waits
-    // for the transcript that holds the first unread post.
-    landOnUnread: false,
-    // newMessages shows "New messages": someone else posted in Project
-    // channel after the person last read it.
+    // newMessages shows "New messages" on the Agents box. inboxHasPost keeps
+    // the box, which opens those posts, on an otherwise empty project.
     get newMessages(): boolean {
-      return activity !== undefined && hasUnread(readMarks.marks, activity);
+      return reading.newMessages;
+    },
+    get inboxHasPost(): boolean {
+      return reading.inboxHasPost;
     },
     quickMessageOpen: false,
     quickMessageOpener: null as HTMLElement | null,
@@ -212,8 +213,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function resetSession() {
-    activity = undefined;
-    state.landOnUnread = false;
+    reading.reset();
     state.conversation = null;
     state.acceptedMessages = [];
     state.channelReading = { firstVisibleID: null, following: true, scrollTop: 0, hasOffscreenLatest: false };
@@ -436,42 +436,35 @@ export function createAgentsController(host: AgentsControllerHost) {
   // openNewMessages opens Project channel on the first post the person hasn't
   // read. It lands once the refresh that opening the channel starts confirms
   // the transcript is current: a transcript loaded earlier can predate a
-  // replaced stream. Until then Project channel marks nothing read.
+  // replaced stream. Until then Project channel marks nothing read, and
+  // keyboard focus waits on the panel's tab, since the button leaves with
+  // the Agents box.
   function openNewMessages(trigger: HTMLElement) {
-    state.landOnUnread = true;
+    landingFocus = document.activeElement;
+    reading.hold();
     reveal("channel", trigger);
+    focusPanel(trigger, landingFocus, "channel");
   }
 
   // landOnFirstUnread focuses the first unread post in the current
-  // transcript, through the same request an explicit message link uses.
-  // Without an unread post in it, as when another tab read them, Project
-  // channel opens where the reader left it.
+  // transcript, through the same request an explicit message link uses. It
+  // lands only while Project channel still shows and the person has not
+  // moved focus since opening it. Without an unread post in it, as when
+  // another tab read them, Project channel stays where the reader left it.
   function landOnFirstUnread() {
-    if (!state.landOnUnread) return;
-    state.landOnUnread = false;
-    const first = state.conversation === null ? undefined : firstUnread(readMarks.marks, state.conversation.messages);
+    if (!reading.holding) return;
+    const stayed = state.open && state.tab === "channel" && stillOwnsFocus(landingFocus);
+    const first = reading.release(stayed ? state.conversation?.messages : undefined);
     if (first === undefined) return;
     state.focusMessageID = first.id;
     state.focusMessageSeq++;
-  }
-
-  // unreadIn counts the posts in messages the person hasn't read.
-  function unreadIn(messages: readonly TeamMessage[]): number {
-    return unreadCount(readMarks.marks, messages);
   }
 
   // storageChanged re-renders the page when another tab saved this project's
   // read marks, so posts the person read there stop counting here. The
   // closed Agents row subscribes for as long as it is on the page.
   function storageChanged(key: string | null) {
-    if (readMarks.changedBy(key)) host.render();
-  }
-
-  // markRead records that the person has read every post Project channel
-  // displayed. Only a visible page reads.
-  function markRead(shown: readonly TeamMessage[]) {
-    if (state.landOnUnread || typeof document === "undefined" || document.visibilityState !== "visible") return;
-    if (readMarks.advance(readThrough(shown))) host.render();
+    if (reading.changedBy(key)) host.render();
   }
 
   function replyToPersonQuestion(team: TeamSnapshot, question: PersonQuestionRequest) {
@@ -521,22 +514,30 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("channel");
   }
 
-  // openActivity opens the Activity tab. Opened from the Agents box, whose
-  // button leaves with the box, it moves focus that was on that button, or
-  // that the click left on the page, to the selected tab. An editor that
-  // still holds focus keeps it.
+  // openActivity opens the Activity tab, with focus moving into the panel
+  // when the Agents box opened it.
   function openActivity(trigger?: HTMLElement) {
-    const previousFocus = trigger?.ownerDocument.activeElement ?? null;
+    const previousFocus = document.activeElement;
     state.terminal = null;
     state.terminalExpanded = false;
     reveal("activity", trigger);
     if (trigger === undefined) return;
     saveStoredValue(activityPreferenceKey, "open");
-    if (previousFocus !== trigger && previousFocus !== trigger.ownerDocument.body) return;
+    focusPanel(trigger, previousFocus, "activity");
+  }
+
+  // focusPanel follows a control of the Agents box, which leaves with the
+  // box, into the panel it opened on tab: focus that was on the control, or
+  // that the click left on the page, moves to the selected tab once it
+  // renders. An editor that still holds focus keeps it, as does focus the
+  // person moves before then.
+  function focusPanel(trigger: HTMLElement, previousFocus: Element | null, tab: AgentsTab) {
+    if (previousFocus !== trigger && previousFocus !== document.body) return;
     window.requestAnimationFrame(() => {
-      if (state.open && state.tab === "activity" && stillOwnsFocus(previousFocus)) {
-        document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
-      }
+      if (!state.open || state.tab !== tab || !stillOwnsFocus(previousFocus)) return;
+      const selected = document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]');
+      selected?.focus({ preventScroll: true });
+      if (reading.holding && selected !== null && document.activeElement === selected) landingFocus = selected;
     });
   }
 
@@ -619,8 +620,8 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   // Collapse can also follow a phone navigation while the destination owns focus.
   function collapse() {
+    reading.release();
     state.open = false;
-    state.landOnUnread = false;
     state.opener = null;
     state.focusTerminalHandle = null;
     terminalOpener = undefined;
@@ -642,12 +643,14 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   // openPanel answers the Agents box: it brings back a panel waiting behind a
-  // detail pane, or opens Activity. The box shows only while the panel is
-  // out of view, so it never closes the panel.
+  // detail pane, on the tab it shows, or opens Activity. The box shows only
+  // while the panel is out of view, so it never closes the panel.
   function openPanel(trigger: HTMLElement) {
     if (state.open) {
+      const previousFocus = document.activeElement;
       claimAgentsSlot();
       host.render();
+      focusPanel(trigger, previousFocus, state.tab);
     } else openActivity(trigger);
   }
 
@@ -669,8 +672,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     // Restore replies from the authenticated workspace even when the panel is closed.
     activityDrafts.restorePersonReplies(team);
     // A refresh without Chorus's view claims nothing and records nothing.
-    activity = observed;
-    if (observed !== undefined) readMarks.advance(firstMarks(readMarks.marks, observed));
+    reading.observe(observed);
     const version = team.conversation_version;
     const needsMessage = waiting.some(({ request }) => {
       if (request.type !== "person_question" || request.value.message === undefined) {
@@ -702,8 +704,9 @@ export function createAgentsController(host: AgentsControllerHost) {
         : null;
     } else {
       state.channelReadError = chat.message;
-      // A failed read lands nowhere: the loaded transcript may be stale.
-      state.landOnUnread = false;
+      // A failed read lands nowhere, since the loaded transcript may be
+      // stale; the posts it showed were still seen.
+      reading.release();
     }
     return true;
   }
@@ -916,8 +919,8 @@ export function createAgentsController(host: AgentsControllerHost) {
     focusAgentInChannel,
     focusChannelMessage,
     openNewMessages,
-    markRead,
-    unreadIn,
+    markRead: reading.read,
+    unreadIn: reading.unreadIn,
     storageChanged,
     replyToPersonQuestion,
     openActivity,

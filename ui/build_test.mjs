@@ -5335,6 +5335,49 @@ test("Project channel read marks count only unread incoming posts and land New m
     await reloaded.refreshConversationIfNeeded(team("v2"), [], signal, after);
     assert.equal(reloaded.state.newMessages, false, "the read position survives a reload");
   });
+
+  // While the transcript loads, the person may move on: to another control
+  // or another tab. The landing then moves nothing, and the posts Project
+  // channel showed meanwhile are read.
+  await t.test("New messages lands only while the reader stays where it left them", async (t) => {
+    const control = () => ({ isConnected: true, closest: () => null });
+    const editor = control();
+    const messages = [post(1, "architect"), post(2, "builder"), post(3, "architect")];
+    const team = { team: "team", channel: "#team", chorus_status: "connected", roles: [], recent_messages: [],
+      conversation_version: "v1" };
+    const signal = new AbortController().signal;
+    const cases = [
+      { name: "a reader who stays lands on the first unread post", landsOn: "#team:2" },
+      { name: "a reader who focuses another control keeps it", moveOn: (page) => { page.activeElement = control(); } },
+      { name: "a reader who opens Activity stays there", moveOn: (page, ctrl) => ctrl.selectTab("activity") },
+    ];
+    for (const scenario of cases) await t.test(scenario.name, async () => {
+      const page = { activeElement: editor, visibilityState: "visible" };
+      const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", new Map(), {
+        document: page,
+      });
+      const refreshes = [];
+      let current = activity({ generation, latest_incoming_seq: 1 });
+      const ctrl = createAgentsController({
+        draftScope: "project-a",
+        request: async () => ({ ok: true, result: { team: "team", channel: "#team", chorus_status: "connected", messages } }),
+        refresh: () => refreshes.push(ctrl.refreshConversationIfNeeded(team, [], signal, current)),
+        render: () => {}, canAct: () => true, isSessionActive: () => true,
+      });
+      await ctrl.refreshConversationIfNeeded(team, [], signal, current);
+      assert.equal(ctrl.state.inboxHasPost, false, "an empty inbox has no post to open");
+      current = activity({ generation, latest_incoming_seq: 3 }, { target: "@you", generation: "i1", latest_incoming_seq: 1 });
+      await ctrl.refreshConversationIfNeeded(team, [], signal, current);
+      assert.equal(ctrl.state.inboxHasPost, true, "a post in the inbox can be opened");
+      ctrl.openNewMessages({});
+      ctrl.markRead(messages);
+      scenario.moveOn?.(page, ctrl);
+      await Promise.all(refreshes);
+      assert.equal(ctrl.state.focusMessageID ?? null, scenario.landsOn ?? null);
+      assert.equal(ctrl.unreadIn(messages), scenario.landsOn === undefined ? 0 : 2,
+        "posts shown while the landing waited are read only when it lands nowhere");
+    });
+  });
 });
 
 test("server-attributed message senders avoid Teammate, preserve reassigned Builder history, and guard unreplyable inbox DMs", () => {
@@ -6955,6 +6998,19 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   }));
   assert.doesNotMatch(empty, /workspace-activity-panel|New messages/,
     "a project with no change, design, agent or message shows no Agents box");
+  // The channel preview leaves out the person's inbox, which a Chorus peer
+  // can post to on its own.
+  const inboxUnread = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    ...idleProject, showAgents: false,
+    agents: { state: { ...idleActivity, inboxHasPost: true, newMessages: true }, openNewMessages: () => {} },
+  }));
+  assert.match(inboxUnread, /id="highbay-agents-toggle"[\s\S]*<span class="activity-panel-news-label">New messages<\/span>/,
+    "an otherwise empty project shows New messages for a post in the person's inbox");
+  const inboxRead = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    ...idleProject, showAgents: false, agents: { state: { ...idleActivity, inboxHasPost: true } },
+  }));
+  assert.match(inboxRead, /id="highbay-agents-toggle"/, "the Agents box stays to open that post once it is read");
+  assert.doesNotMatch(inboxRead, /New messages/);
   const quiet = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     ...idleProject, showAgents: true, agents: { state: idleActivity },
   }));
@@ -14879,6 +14935,19 @@ test("Project channel and live workspace rows preserve reading and focus", async
       onSend: () => { sends++; },
       ...overrides,
     });
+
+    // An outage serves the posts on screen without their generations, and a
+    // reconnect returns the same posts with them. A reader following those
+    // posts reads them there, without scrolling.
+    const reads = [];
+    const onRead = (shown) => reads.push(JSON.stringify(shown.map((item) => item.incoming_generation ?? null)));
+    currentMessages = longMessages.slice(0, 2);
+    React.act(() => renderChannel(makeProps({ onRead })));
+    assert.equal(reads.at(-1), JSON.stringify([null, null]), "the outage's posts are shown without generations");
+    currentMessages = currentMessages.map((item) => ({ ...item, incoming_generation: "g1" }));
+    React.act(() => renderChannel(makeProps({ onRead })));
+    assert.equal(reads.at(-1), JSON.stringify(["g1", "g1"]), "the reconnected transcript's posts are read");
+    currentMessages = longMessages.slice(0, 2);
 
     // Short feed (fits completely in 360px): focusing msg #1 does NOT show Jump to latest.
     React.act(() => renderChannel(makeProps()));

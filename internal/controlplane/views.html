@@ -121589,48 +121589,6 @@ function sameRoute(left, right) {
 return left.replyTo === right.replyTo && encodeRecipient(left.recipient) === encodeRecipient(right.recipient);
 }
 
-function createReadMarks(scope) {
-let key = draftKey(scope, "read-marks"), marks = parse4(storedValue(key));
-function current() {
-return marks = forward(marks, parse4(storedValue(key))) ?? marks, marks;
-}
-function advance(next) {
-let merged = forward(current(), next);
-return merged === null ? !1 : (marks = merged, saveStoredValue(key, JSON.stringify(Object.fromEntries(merged))), !0);
-}
-return {
-get marks() {
-return current();
-},
-advance,
-// changedBy reports whether another tab's storage change, named by its
-// key, may have moved these marks. A null key means storage was cleared.
-changedBy: (changed) => changed === key || changed === null
-};
-}
-function forward(base, next) {
-let merged = null;
-for (let [name, seq] of next) {
-let current = base.get(name);
-current !== void 0 && current >= seq || (merged ?? (merged = new Map(base)), merged.set(name, seq));
-}
-return merged;
-}
-function parse4(saved) {
-let marks = /* @__PURE__ */ new Map();
-if (saved === null) return marks;
-let value;
-try {
-value = JSON.parse(saved);
-} catch {
-return marks;
-}
-if (typeof value != "object" || value === null || Array.isArray(value)) return marks;
-for (let [name, seq] of Object.entries(value))
-typeof seq == "number" && Number.isSafeInteger(seq) && seq >= 0 && marks.set(name, seq);
-return marks;
-}
-
 function firstMarks(marks, activity) {
 let first = /* @__PURE__ */ new Map();
 for (let position of [activity.channel, activity.inbox])
@@ -121674,6 +121632,99 @@ return !1;
 }
 function markName(target, generation) {
 return generation === void 0 ? target : "".concat(target, "\n").concat(generation);
+}
+
+function createReadMarks(scope) {
+let key = draftKey(scope, "read-marks"), marks = parse4(storedValue(key));
+function current() {
+return marks = forward(marks, parse4(storedValue(key))) ?? marks, marks;
+}
+function advance(next) {
+let merged = forward(current(), next);
+return merged === null ? !1 : (marks = merged, saveStoredValue(key, JSON.stringify(Object.fromEntries(merged))), !0);
+}
+return {
+get marks() {
+return current();
+},
+advance,
+// changedBy reports whether another tab's storage change, named by its
+// key, may have moved these marks. A null key means storage was cleared.
+changedBy: (changed) => changed === key || changed === null
+};
+}
+function forward(base, next) {
+let merged = null;
+for (let [name, seq] of next) {
+let current = base.get(name);
+current !== void 0 && current >= seq || (merged ?? (merged = new Map(base)), merged.set(name, seq));
+}
+return merged;
+}
+function parse4(saved) {
+let marks = /* @__PURE__ */ new Map();
+if (saved === null) return marks;
+let value;
+try {
+value = JSON.parse(saved);
+} catch {
+return marks;
+}
+if (typeof value != "object" || value === null || Array.isArray(value)) return marks;
+for (let [name, seq] of Object.entries(value))
+typeof seq == "number" && Number.isSafeInteger(seq) && seq >= 0 && marks.set(name, seq);
+return marks;
+}
+
+function createChannelReading(scope, render) {
+let readMarks = createReadMarks(scope), activity, held = null;
+function read(shown2) {
+typeof document > "u" || document.visibilityState !== "visible" || (held !== null ? held = shown2 : readMarks.advance(readThrough(shown2)) && render());
+}
+return {
+// newMessages says someone else posted in Project channel after the
+// person last read it.
+get newMessages() {
+return activity !== void 0 && hasUnread(readMarks.marks, activity);
+},
+// inboxHasPost says someone else posted to the person's inbox, read or
+// not. The workspace's channel preview leaves the inbox out.
+get inboxHasPost() {
+return activity !== void 0 && activity.inbox.latest_incoming_seq > 0;
+},
+// holding says a landing holds reading.
+get holding() {
+return held !== null;
+},
+// observe takes a refresh's view of both conversations. A refresh without
+// Chorus's view claims nothing and records nothing.
+observe(observed) {
+activity = observed, observed !== void 0 && readMarks.advance(firstMarks(readMarks.marks, observed));
+},
+read,
+// hold keeps what Project channel displays unread until release.
+hold() {
+held = [];
+},
+// release ends the hold and returns the first post in messages the
+// person hasn't read, for the landing. Without one, or without messages
+// because the landing no longer applies, it reads what Project channel
+// displayed meanwhile: the person saw those posts.
+release(messages) {
+if (held === null) return;
+let seen = held;
+held = null;
+let first = messages === void 0 ? void 0 : firstUnread(readMarks.marks, messages);
+return first === void 0 && read(seen), first;
+},
+// reset forgets Chorus's view and any hold when the session ends.
+reset() {
+activity = void 0, held = null;
+},
+// unreadIn counts the posts in messages the person hasn't read.
+unreadIn: (messages) => unreadCount(readMarks.marks, messages),
+changedBy: readMarks.changedBy
+};
 }
 
 var personReplyPrefix = "person-question:";
@@ -121849,7 +121900,7 @@ setParallelBuilderLimit
 }
 
 function createAgentsController(host) {
-let channel = createChannelDraft(host.draftScope), readMarks = createReadMarks(host.draftScope), activity, channelReading = {
+let channel = createChannelDraft(host.draftScope), reading = createChannelReading(host.draftScope, () => host.render()), landingFocus = null, channelReading = {
 firstVisibleID: null,
 following: !0,
 scrollTop: 0,
@@ -121908,13 +121959,13 @@ agentComposerKey: null,
 focusComposerSeq: 0,
 focusMessageID: null,
 focusMessageSeq: 0,
-// landOnUnread holds Project channel's reading while "New messages" waits
-// for the transcript that holds the first unread post.
-landOnUnread: !1,
-// newMessages shows "New messages": someone else posted in Project
-// channel after the person last read it.
+// newMessages shows "New messages" on the Agents box. inboxHasPost keeps
+// the box, which opens those posts, on an otherwise empty project.
 get newMessages() {
-return activity !== void 0 && hasUnread(readMarks.marks, activity);
+return reading.newMessages;
+},
+get inboxHasPost() {
+return reading.inboxHasPost;
 },
 quickMessageOpen: !1,
 quickMessageOpener: null,
@@ -121960,7 +122011,7 @@ function channelVisible(waiting) {
 return state.open && state.tab === "channel" && !waiting;
 }
 function resetSession() {
-activity = void 0, state.landOnUnread = !1, state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpen = !1, state.activityFocusHandle = null, state.selectedAgentActivity = void 0, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.questionDismissals.clear(), state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), hasInitializedWaiting = !1, knownMessageKeys.clear(), state.restartFailure = null, state.modelActionFailure = null;
+reading.reset(), state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpen = !1, state.activityFocusHandle = null, state.selectedAgentActivity = void 0, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.questionDismissals.clear(), state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), hasInitializedWaiting = !1, knownMessageKeys.clear(), state.restartFailure = null, state.modelActionFailure = null;
 }
 function rememberChannelReading(position) {
 state.channelReading = position;
@@ -122066,22 +122117,15 @@ function focusChannelMessage(messageID, opener) {
 state.focusMessageID = messageID, state.focusMessageSeq++, state.quickMessageOpen = !1, state.quickMessageOpener = null, cancelQuickMessageRestore(), state.open && opener !== void 0 && (state.opener = opener), reveal("channel", opener);
 }
 function openNewMessages(trigger) {
-state.landOnUnread = !0, reveal("channel", trigger);
+landingFocus = document.activeElement, reading.hold(), reveal("channel", trigger), focusPanel(trigger, landingFocus, "channel");
 }
 function landOnFirstUnread() {
-if (!state.landOnUnread) return;
-state.landOnUnread = !1;
-let first = state.conversation === null ? void 0 : firstUnread(readMarks.marks, state.conversation.messages);
+if (!reading.holding) return;
+let stayed = state.open && state.tab === "channel" && stillOwnsFocus(landingFocus), first = reading.release(stayed ? state.conversation?.messages : void 0);
 first !== void 0 && (state.focusMessageID = first.id, state.focusMessageSeq++);
 }
-function unreadIn(messages) {
-return unreadCount(readMarks.marks, messages);
-}
 function storageChanged(key) {
-readMarks.changedBy(key) && host.render();
-}
-function markRead(shown2) {
-state.landOnUnread || typeof document > "u" || document.visibilityState !== "visible" || readMarks.advance(readThrough(shown2)) && host.render();
+reading.changedBy(key) && host.render();
 }
 function replyToPersonQuestion(team, question) {
 state.needsYouOpen = !1, state.arrivalToastKey = null, openAgentActivity({ role: question, subject: questionActivitySubject(question) }), openPersonReply(team, question);
@@ -122100,10 +122144,15 @@ function openChannel() {
 reveal("channel");
 }
 function openActivity(trigger) {
-let previousFocus = trigger?.ownerDocument.activeElement ?? null;
-state.terminal = null, state.terminalExpanded = !1, reveal("activity", trigger), trigger !== void 0 && (saveStoredValue(activityPreferenceKey, "open"), !(previousFocus !== trigger && previousFocus !== trigger.ownerDocument.body) && window.requestAnimationFrame(() => {
-state.open && state.tab === "activity" && stillOwnsFocus(previousFocus) && document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]')?.focus({ preventScroll: !0 });
-}));
+let previousFocus = document.activeElement;
+state.terminal = null, state.terminalExpanded = !1, reveal("activity", trigger), trigger !== void 0 && (saveStoredValue(activityPreferenceKey, "open"), focusPanel(trigger, previousFocus, "activity"));
+}
+function focusPanel(trigger, previousFocus, tab) {
+previousFocus !== trigger && previousFocus !== document.body || window.requestAnimationFrame(() => {
+if (!state.open || state.tab !== tab || !stillOwnsFocus(previousFocus)) return;
+let selected = document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]');
+selected?.focus({ preventScroll: !0 }), reading.holding && selected !== null && document.activeElement === selected && (landingFocus = selected);
+});
 }
 function offerActivity() {
 state.terminal = null, state.terminalExpanded = !1, show("activity");
@@ -122144,7 +122193,7 @@ function dismissChannelReplyChoice() {
 channel.clearChoice(), host.render();
 }
 function collapse() {
-state.open = !1, state.landOnUnread = !1, state.opener = null, state.focusTerminalHandle = null, terminalOpener = void 0, saveStoredValue(activityPreferenceKey, "closed"), host.render();
+reading.release(), state.open = !1, state.opener = null, state.focusTerminalHandle = null, terminalOpener = void 0, saveStoredValue(activityPreferenceKey, "closed"), host.render();
 }
 function close(opener = state.opener) {
 let previousFocus = document.activeElement;
@@ -122154,7 +122203,10 @@ if (state.open || !stillOwnsFocus(previousFocus)) return;
 });
 }
 function openPanel(trigger) {
-state.open ? (claimAgentsSlot(), host.render()) : openActivity(trigger);
+if (state.open) {
+let previousFocus = document.activeElement;
+claimAgentsSlot(), host.render(), focusPanel(trigger, previousFocus, state.tab);
+} else openActivity(trigger);
 }
 function selectTab(tab) {
 reveal(tab);
@@ -122163,7 +122215,7 @@ function askArchitect(suggestedWords) {
 channel.prepareMessage({ to: "guide" }, suggestedWords) && !state.sendingMessage && state.focusComposerSeq++, openChannel();
 }
 async function refreshConversationIfNeeded(team, waiting, signal, observed, current) {
-activityDrafts.restorePersonReplies(team), activity = observed, observed !== void 0 && readMarks.advance(firstMarks(readMarks.marks, observed));
+activityDrafts.restorePersonReplies(team), reading.observe(observed);
 let version2 = team.conversation_version, needsMessage = waiting.some(({ request }) => {
 if (request.type !== "person_question" || request.value.message === void 0)
 return !1;
@@ -122182,7 +122234,7 @@ state.acceptedMessages = state.acceptedMessages.filter(
 (item) => (item.target === chat.result.channel || item.target.startsWith("@")) && !loadedIDs.has(item.id)
 ), state.channelReadError = state.conversation.chorus_status === "unavailable" ? "Project channel is offline. Run highbay up in your terminal. Your unsent message is kept." : null;
 } else
-state.channelReadError = chat.message, state.landOnUnread = !1;
+state.channelReadError = chat.message, reading.release();
 return !0;
 }
 function setChannelWords(words, recipient) {
@@ -122306,8 +122358,8 @@ offerActivity,
 focusAgentInChannel,
 focusChannelMessage,
 openNewMessages,
-markRead,
-unreadIn,
+markRead: reading.read,
+unreadIn: reading.unreadIn,
 storageChanged,
 replyToPersonQuestion,
 openActivity,
@@ -127687,7 +127739,7 @@ following,
 hasOffscreenLatest: following ? !1 : nextOffscreen,
 followSeq: followSeqRef.current
 };
-}, [active, deliveryPhase, firstVisibleID, following, hasOffscreenLatest, latest, messageCount, start]), (0, import_react53.useEffect)(() => {
+}, [active, conversation, deliveryPhase, firstVisibleID, following, hasOffscreenLatest, latest, messageCount, start]), (0, import_react53.useEffect)(() => {
 if (!active) return;
 let onVisible = () => {
 document.visibilityState === "visible" && remembered.current.following && onRead(shownRef.current);
@@ -129047,7 +129099,7 @@ let newMessages = agents.state.newMessages, announcement = [row?.announcement, n
 return /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(import_jsx_runtime84.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: announcement }),
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("span", { className: "answer-handoff-dot", ref: handoffDot, "aria-hidden": "true" }),
-!props.showAgents || expanded && !waitingForSlot || keyboard ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+!props.showAgents && !agents.state.inboxHasPost || expanded && !waitingForSlot || keyboard ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
 AgentsBox,
 {
 row,

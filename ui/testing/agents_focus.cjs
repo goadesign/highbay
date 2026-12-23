@@ -66,14 +66,15 @@ const view = `
         ) ?? document.getElementById("highbay-agents-toggle")}>
         <p>Model settings</p>
       </ModalDialog>
-      {state.open ? null : <AgentsBox beacon="idle" onOpen={agents.openPanel} onNewMessages={agents.openActivity}
+      {state.open ? null : <AgentsBox beacon="idle" onOpen={agents.openPanel} onNewMessages={agents.openNewMessages}
         row={{ title: "Architect", detail: "Proposal ready", tone: "you", announcement: "" }} />}
       <Dock open={state.open} expanded={false} hidden={false}
         terminal={state.terminal !== null} label="Agents" value={state.tab}
         onChange={agents.selectTab} onClose={() => agents.close()}
         headerExtra={modelsButtonVisible ? <button id="models-opener"
           onClick={(event) => agents.openModels(event.currentTarget)}>Models</button> : undefined}
-        tabs={[{ id: "activity", label: "Activity", content: state.terminal !== null
+        tabs={[{ id: "channel", label: "Project channel", content: <p>Project channel</p> },
+          { id: "activity", label: "Activity", content: state.terminal !== null
           ? <section className="workspace-terminal">
             <TerminalPane role="guide" roleState={state.terminal} working={false}
               changes={[]} autoFocus={false} restartSeq={0} disabled={false}
@@ -116,6 +117,8 @@ async function testAgentsFocus(t) {
   const terminal = ".activity-panel-actions button";
   const cases = [
     { name: "open Activity", action: agents, destination: tab },
+    // The fixture's transcript never confirms a landing, as when it fails.
+    { name: "open New messages", action: "#highbay-news-toggle", destination: tab },
     { name: "collapse Agents", setup: [agents], action: "#highbay-dock-close", destination: agents },
     { name: "collapse after New messages", setup: ["#highbay-news-toggle"], action: "#highbay-dock-close",
       destination: "#highbay-news-toggle" },

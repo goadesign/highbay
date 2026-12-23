@@ -281,9 +281,12 @@ module.exports = async function testWaitingChannel() {
     await act(prepareReviewHistory);
     const reference = find('[data-detail-pane][data-place="side"] h2');
     assert.equal(reference.textContent, "How Highbay designs your system");
-    await act(() => find("#highbay-agents-toggle").click());
-    assert.equal(find('#highbay-agents [role="tab"][aria-selected="true"]').textContent, "Project channel",
-      "the Agents box brings back the waiting panel on its own tab");
+    const agentsToggle = find("#highbay-agents-toggle");
+    await act(() => { agentsToggle.focus(); agentsToggle.click(); });
+    await act(() => new Promise((resolve) => win.requestAnimationFrame(resolve)));
+    const waitingTab = find('#highbay-agents [role="tab"][aria-selected="true"]');
+    assert.equal(waitingTab.textContent, "Project channel", "the Agents box brings back the waiting panel on its own tab");
+    assert.ok(win.document.activeElement === waitingTab, "keyboard focus follows the Agents box into the panel");
     await act(() => reopenedComposer.focus());
     await act(() => traverseHistory(-1));
     const reviewHeading = find('[data-detail-pane][data-place="overlay"] h2');

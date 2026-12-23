@@ -261,6 +261,9 @@ export function ProjectChannel({
   const deliveryPhase = deliveryTracker?.phase;
   const messageCount = allMessages.length;
 
+  // Each new transcript runs this again, even with the same posts: a
+  // reconnect can restore the generations an outage withheld, and a reader
+  // following those posts reads them where they are.
   useLayoutEffect(() => {
     const pane = scroller.current;
     if (!active || pane === null) return;
@@ -293,7 +296,7 @@ export function ProjectChannel({
       hasOffscreenLatest: following ? false : nextOffscreen,
       followSeq: followSeqRef.current,
     };
-  }, [active, deliveryPhase, firstVisibleID, following, hasOffscreenLatest, latest, messageCount, start]);
+  }, [active, conversation, deliveryPhase, firstVisibleID, following, hasOffscreenLatest, latest, messageCount, start]);
 
   // A reader who returns to the page while following the latest posts reads
   // the ones that arrived while it was hidden.

@@ -54,7 +54,8 @@ interface WorkspaceActivityProps {
   singleServiceKey?: string;
   agents: AgentsController;
   // showAgents says whether the project has a change, a design, an agent or a
-  // message, so the closed panel shows the Agents box.
+  // channel post, so the closed panel shows the Agents box. A post in the
+  // person's inbox shows the box too.
   showAgents: boolean;
   // agentsAttention says an agent waits on the person; agentsWorking that a
   // Highbay-managed agent does live work. The box's dot shows the first,
@@ -426,7 +427,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   return <>
     <span className="highbay-visually-hidden" role="status">{announcement}</span>
     <span className="answer-handoff-dot" ref={handoffDot} aria-hidden="true" />
-    {!props.showAgents || (expanded && !waitingForSlot) || keyboard ? null : (
+    {(!props.showAgents && !agents.state.inboxHasPost) || (expanded && !waitingForSlot) || keyboard ? null : (
       <AgentsBox row={row} onOpen={agents.openPanel}
         beacon={props.agentsAttention ? "attention" : !props.disconnected && props.agentsWorking ? "working" : "idle"}
         onNewMessages={newMessages ? agents.openNewMessages : undefined} />
