@@ -5087,8 +5087,11 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   testerAdoption.openCheckGuide(testerCheck.op_id);
   assert.match(testerHome(), /generated suite command running with <code>--describe<\/code>/);
   assert.match(testerHome(), new RegExp(`operation <code>${testerCheck.op_id}</code>`));
-  assert.match(testerHome(), /If someone else runs that computer, ask them to check/);
-  assert.match(testerHome(), /UTC<\/time>/);
+  assert.match(testerHome(), /If someone else runs Highbay<\/strong>, ask them to check the computer/);
+  assert.match(testerHome(), /If you can check the computer yourself<\/strong>/);
+  const testerTimes = Array.from(testerHome().matchAll(/<time[^>]*>([^<]+ UTC)<\/time>/g), ([, label]) => label);
+  assert.equal(testerTimes.length, 2);
+  assert.equal(testerTimes[0], testerTimes[1]);
   await testerAdoption.confirmCheckStopped(testerCheck.op_id);
   assert.equal(confirmations.length, 1);
   assert.equal(confirmations[0][0], "confirm_check_stopped");

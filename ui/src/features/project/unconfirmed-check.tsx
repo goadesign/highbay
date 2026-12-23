@@ -41,12 +41,12 @@ export function UnconfirmedCheckNotice({
 }: UnconfirmedCheckNoticeProps): React.ReactElement {
   const headingID = `unconfirmed-check-${check.op_id}`;
   const effectID = `unconfirmed-check-effect-${check.op_id}`;
-  const started = checkStartedLabel(check.started_at);
   const tester = "report_number" in check ? check : undefined;
   const repository = "check" in check ? check : undefined;
-  const operatorStart = tester === undefined ? undefined : new Date(tester.started_at).toLocaleString([], {
+  const started = tester === undefined ? checkStartedLabel(check.started_at) : `${new Date(tester.started_at).toLocaleString([], {
     dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
-  });
+  })} UTC`;
+  const guideStart = tester === undefined ? started : "the check started";
   const sectionRef = useRef<HTMLElement | null>(null);
   // Confirming, here or in another tab, removes this notice and its guide.
   // When focus was in either, or had already fallen to the page body, it
@@ -103,21 +103,23 @@ export function UnconfirmedCheckNotice({
       {guideOpen ? (
         <DetailPane place="side" title="How to check that the earlier commands stopped" returnTo="the paused check"
           onClose={onCloseGuide}>
+          {tester === undefined ? null : <>
+            <p>The check started <time dateTime={tester.started_at}>{started}</time>.</p>
+            <p className="adoption-check-handoff">
+              <strong>If someone else runs Highbay</strong>, ask them to check the computer.
+              Share the start time, Build {tester.build_number}, report {tester.report_number}, and operation <code>{tester.op_id}</code>.
+              If traces are exported, the operator can find the check under <code>highbay.check.op_id</code>.
+              Leave the check paused until they confirm the commands ended.
+            </p>
+            <p><strong>If you can check the computer yourself</strong></p>
+          </>}
           <ol className="adoption-check-guide">
-            <li>If the computer running Highbay restarted after {started}, the commands have ended, and you can confirm.</li>
-            {tester === undefined ? null : (
-              <li>
-                If someone else runs that computer, ask them to check the commands below. Share Build {tester.build_number},
-                report {tester.report_number}, started <time dateTime={tester.started_at}>{operatorStart} UTC</time>,
-                and operation <code>{tester.op_id}</code>. Leave the check paused until they confirm the commands ended.
-              </li>
-            )}
+            <li>If the computer running Highbay restarted after {guideStart}, the commands have ended, and you can confirm.</li>
             <li>Otherwise, open the list of running programs on that computer, for example Activity Monitor on a Mac.</li>
             {tester !== undefined ? (
               <li>
                 Look for <code>go</code>, the generated suite command running with <code>--describe</code>,
-                Git, download helpers, and any programs they started. If the server exports traces,
-                the operator can look up the operation ID under <code>highbay.check.op_id</code>.
+                Git, download helpers, and any programs they started.
               </li>
             ) : repository?.check === "baseline" ? (
               <li>
@@ -133,7 +135,7 @@ export function UnconfirmedCheckNotice({
             )}
             <li>
               Names alone can’t identify a check. Where start times are shown, a program that started
-              before {started} isn’t from this check.
+              before {guideStart} isn’t from this check.
             </li>
             <li>If one is still running, wait for it to end, then look again. If you can’t tell, leave the check paused.</li>
           </ol>

@@ -12073,6 +12073,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     align-items: center;
     gap: var(--s2);
   }
+  .adoption-check-handoff {
+    margin-block: var(--s3);
+  }
   .adoption-check-guide {
     display: grid;
     gap: var(--s3);
@@ -132054,11 +132057,11 @@ onOpenGuide,
 onCloseGuide,
 onConfirm
 }) {
-let headingID2 = "unconfirmed-check-".concat(check2.op_id), effectID = "unconfirmed-check-effect-".concat(check2.op_id), started = checkStartedLabel(check2.started_at), tester = "report_number" in check2 ? check2 : void 0, repository = "check" in check2 ? check2 : void 0, operatorStart = tester === void 0 ? void 0 : new Date(tester.started_at).toLocaleString([], {
+let headingID2 = "unconfirmed-check-".concat(check2.op_id), effectID = "unconfirmed-check-effect-".concat(check2.op_id), tester = "report_number" in check2 ? check2 : void 0, repository = "check" in check2 ? check2 : void 0, started = tester === void 0 ? checkStartedLabel(check2.started_at) : "".concat(new Date(tester.started_at).toLocaleString([], {
 dateStyle: "medium",
 timeStyle: "short",
 timeZone: "UTC"
-}), sectionRef = (0, import_react65.useRef)(null);
+}), " UTC"), guideStart = tester === void 0 ? started : "the check started", sectionRef = (0, import_react65.useRef)(null);
 return (0, import_react65.useLayoutEffect)(() => () => {
 let section2 = sectionRef.current, active = document.activeElement;
 if (section2 === null || active !== document.body && !section2.contains(active)) return;
@@ -132119,32 +132122,39 @@ children: confirming ? "Confirming\u2026" : "Confirm commands stopped"
 }
 )
 ] }),
-guideOpen ? /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(
+guideOpen ? /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)(
 DetailPane,
 {
 place: "side",
 title: "How to check that the earlier commands stopped",
 returnTo: "the paused check",
 onClose: onCloseGuide,
-children: /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("ol", { className: "adoption-check-guide", children: [
-/* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("li", { children: [
-"If the computer running Highbay restarted after ",
-started,
-", the commands have ended, and you can confirm."
+children: [
+tester === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)(import_jsx_runtime93.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("p", { children: [
+"The check started ",
+/* @__PURE__ */ (0, import_jsx_runtime93.jsx)("time", { dateTime: tester.started_at, children: started }),
+"."
 ] }),
-tester === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("li", { children: [
-"If someone else runs that computer, ask them to check the commands below. Share Build ",
+/* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("p", { className: "adoption-check-handoff", children: [
+/* @__PURE__ */ (0, import_jsx_runtime93.jsx)("strong", { children: "If someone else runs Highbay" }),
+", ask them to check the computer. Share the start time, Build ",
 tester.build_number,
 ", report ",
 tester.report_number,
-", started ",
-/* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("time", { dateTime: tester.started_at, children: [
-operatorStart,
-" UTC"
-] }),
 ", and operation ",
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("code", { children: tester.op_id }),
+". If traces are exported, the operator can find the check under ",
+/* @__PURE__ */ (0, import_jsx_runtime93.jsx)("code", { children: "highbay.check.op_id" }),
 ". Leave the check paused until they confirm the commands ended."
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime93.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("strong", { children: "If you can check the computer yourself" }) })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("ol", { className: "adoption-check-guide", children: [
+/* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("li", { children: [
+"If the computer running Highbay restarted after ",
+guideStart,
+", the commands have ended, and you can confirm."
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("li", { children: "Otherwise, open the list of running programs on that computer, for example Activity Monitor on a Mac." }),
 tester !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("li", { children: [
@@ -132152,9 +132162,7 @@ tester !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("li", { child
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("code", { children: "go" }),
 ", the generated suite command running with ",
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("code", { children: "--describe" }),
-", Git, download helpers, and any programs they started. If the server exports traces, the operator can look up the operation ID under ",
-/* @__PURE__ */ (0, import_jsx_runtime93.jsx)("code", { children: "highbay.check.op_id" }),
-"."
+", Git, download helpers, and any programs they started."
 ] }) : repository?.check === "baseline" ? /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("li", { children: [
 "Look for programs this check could have started: ",
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("code", { children: "go" }),
@@ -132178,11 +132186,12 @@ tester !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("li", { child
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("li", { children: [
 "Names alone can\u2019t identify a check. Where start times are shown, a program that started before ",
-started,
+guideStart,
 " isn\u2019t from this check."
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("li", { children: "If one is still running, wait for it to end, then look again. If you can\u2019t tell, leave the check paused." })
 ] })
+]
 }
 ) : null
 ]
