@@ -18,6 +18,25 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 )
 
+// serviceCheckFailure is what the workspace says about a service check that
+// ended in failure, under the check's ctx, after its step explained it with
+// message. Go commands that may still be running outrank the time limit that
+// usually ended them, since they change what the person checks before a retry.
+func serviceCheckFailure(ctx context.Context, failure error, message string) string {
+	if stuck, unconfirmed := stopUnconfirmed(failure, "service check"); unconfirmed {
+		return stuck
+	}
+	switch {
+	case errors.Is(context.Cause(ctx), errCheckTimeLimit):
+		return "The service check timed out. Retry the check on this commit."
+	case ctx.Err() != nil:
+		return "The service check stopped before it finished. Retry the check on this commit."
+	case message == "":
+		return "Highbay could not finish checking the service inventory. Retry the check on this commit."
+	}
+	return message
+}
+
 // needsDesignCheck keeps evaluation separate from the static baseline scan.
 func (saved savedAdoption) needsDesignCheck() bool {
 	return saved.Baseline != nil && saved.Baseline.State == "passed" &&
@@ -135,15 +154,7 @@ func (c *ControlPlane) finishDesignImports(
 		message = "Highbay checked the service boundaries but could not save the findings. Retry the service check."
 	}
 	if failure != nil {
-		switch {
-		case errors.Is(context.Cause(ctx), errCheckTimeLimit):
-			message = "The service check timed out. Retry the check on this commit."
-		case ctx.Err() != nil:
-			message = "The service check stopped before it finished. Retry the check on this commit."
-		case message == "":
-			message = "Highbay could not finish checking the service inventory. Retry the check on this commit."
-		}
-		current.ImportCheckFailure = &genhighbay.ServiceImportCheckFailure{Message: message}
+		current.ImportCheckFailure = &genhighbay.ServiceImportCheckFailure{Message: serviceCheckFailure(ctx, failure, message)}
 		return errors.Join(failure, c.cards.saveAdoption(current))
 	}
 	_, err = c.saveCheckedAdoption(current)
@@ -196,7 +207,7 @@ func (c *ControlPlane) generateDesignImports(
 	if err != nil {
 		return serviceImportScan{}, prepare, err
 	}
-	defer func() { retErr = errors.Join(retErr, os.RemoveAll(snapshot)) }()
+	defer func() { retErr = releaseExport(snapshot, retErr) }()
 	if err := exportBaselineModule(ctx, insp.GitRoot, insp.ModulePrefix, string(target.Commit), snapshot); err != nil {
 		return serviceImportScan{}, prepare, err
 	}
@@ -213,7 +224,11 @@ func (c *ControlPlane) generateDesignImports(
 		Files: files, Source: designeval.SourceFromRoot(root),
 	})
 	if err != nil {
-		return serviceImportScan{}, designeval.GenerationDiagnosticSummary(err) + "\nCommit any fixes, then retry.", err
+		remedy := "\nRetry the check on this commit."
+		if designeval.FailedOnModule(err) {
+			remedy = "\nCommit any fixes, then retry."
+		}
+		return serviceImportScan{}, designeval.GenerationDiagnosticSummary(err) + remedy, err
 	}
 	raw, ok := generated[importguard.InventoryPath]
 	if !ok {

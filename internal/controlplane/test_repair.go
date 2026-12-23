@@ -190,6 +190,9 @@ func (c *ControlPlane) admitTestRepair(
 			return testRepairRecord{}, err
 		}
 		if saved.Baseline == nil || saved.Baseline.State != "tests_failed" || !c.sameAdoptionTarget(saved.BaselineTarget, target) {
+			if message, stuck := stopUnconfirmed(floorErr, "dependency check"); stuck {
+				return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New(message))
+			}
 			if floorErr != nil {
 				return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("Highbay could not resolve the committed design dependencies"))
 			}

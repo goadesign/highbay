@@ -287,6 +287,9 @@ func (c *ControlPlane) applyTestRepair(
 		probe, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
 		block, err := c.committedModuleFloors(probe, repair.Repo, repair.Prefix, string(commit))
 		cancel()
+		if message, stuck := stopUnconfirmed(err, "dependency check"); stuck {
+			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New(message))
+		}
 		if err != nil {
 			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("Highbay could not confirm the fix's dependency versions. Try applying the update again."))
 		}

@@ -4,6 +4,8 @@ package controlplane
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,6 +19,7 @@ import (
 	genmcpadapter "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -299,6 +302,20 @@ func TestStoryRefreshDoesNotSuggestRegenerationForUnreadableCommit(t *testing.T)
 	assert.NotContains(t, diagnostic.Message, "regenerate")
 	assert.NotContains(t, diagnostic.Message, commit)
 	assert.NotContains(t, diagnostic.Message, repo)
+}
+
+// TestStoryRefreshNamesGoCommandsThatMayStillRun checks that a refresh whose
+// Go commands were not confirmed stopped says so, even when its time limit
+// ended it, instead of offering an ordinary check of the design.
+func TestStoryRefreshNamesGoCommandsThatMayStillRun(t *testing.T) {
+	t.Parallel()
+	stuck := fmt.Errorf("list packages: %w", &procgroup.StopError{PGID: 4242, Err: errors.New("the group did not empty")})
+
+	diagnostic, _ := storyRefreshDiagnostic(stuck, "resolving service locations", time.Minute, true)
+
+	assert.Equal(t, "Story refresh timed out after 1m0s while resolving service locations. "+
+		"Highbay could not confirm that the refresh's Go commands stopped, so it kept their files. "+
+		"Make sure none of them is still running, then retry the refresh.", diagnostic.Message)
 }
 
 // TestStoryRefreshRecordsFailureAfterReplacement proves a superseded worker

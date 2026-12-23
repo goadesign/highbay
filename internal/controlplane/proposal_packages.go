@@ -19,7 +19,6 @@ import (
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/importguard"
-	"github.com/goadesign/highbay/internal/procgroup"
 )
 
 // proposalSourceError retains a committed source failure for the Go caller
@@ -219,14 +218,7 @@ func (c *ControlPlane) readCommittedServicePackages(
 	if err != nil {
 		return designeval.ProjectServiceLayout{}, err
 	}
-	defer func() {
-		// A listing whose processes remain may still use the folder: keep it.
-		if stuck := (*procgroup.StopError)(nil); errors.As(retErr, &stuck) {
-			retErr = fmt.Errorf("%w; the folder %s is kept because the listing's processes may still use it", retErr, module)
-			return
-		}
-		retErr = errors.Join(retErr, os.RemoveAll(module))
-	}()
+	defer func() { retErr = releaseExport(module, retErr) }()
 	if len(files) > 0 {
 		if err := exportBaselineFiles(ctx, repo, files, module); err != nil {
 			return designeval.ProjectServiceLayout{}, err

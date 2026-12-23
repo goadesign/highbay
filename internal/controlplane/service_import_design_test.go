@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -195,4 +197,36 @@ func init() {
 	require.Len(t, approved, 1)
 	assert.Equal(t, source, approved[0].File)
 	assert.Equal(t, importguard.RuleUnknownService, approved[0].Rule)
+}
+
+// TestServiceCheckFailureNamesGoCommandsThatMayStillRun checks that a service
+// check whose Go commands were not confirmed stopped says so, even when its
+// time limit ended it, instead of offering an ordinary retry.
+func TestServiceCheckFailureNamesGoCommandsThatMayStillRun(t *testing.T) {
+	expired, cancel := context.WithDeadlineCause(t.Context(), time.Now().Add(-time.Second), errCheckTimeLimit)
+	t.Cleanup(cancel)
+	stuck := fmt.Errorf("reading the module's Go packages: %w", &procgroup.StopError{PGID: 4242, Err: errors.New("the group did not empty")})
+	generated := "Code generation failed while compiling the design.\nCommit any fixes, then retry."
+	cases := []struct {
+		name    string
+		ctx     context.Context
+		failure error
+		want    string
+	}{
+		{
+			name: "commands that may still run after the time limit", ctx: expired, failure: stuck,
+			want: "Highbay could not confirm that the service check's Go commands stopped, so it kept their files. " +
+				"Make sure none of them is still running, then retry the service check.",
+		},
+		{
+			name: "the time limit", ctx: expired, failure: context.DeadlineExceeded,
+			want: "The service check timed out. Retry the check on this commit.",
+		},
+		{name: "the step's own explanation", ctx: t.Context(), failure: errors.New("design compile failed"), want: generated},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, serviceCheckFailure(tc.ctx, tc.failure, generated))
+		})
+	}
 }

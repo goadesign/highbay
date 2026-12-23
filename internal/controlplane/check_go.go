@@ -41,6 +41,18 @@ const (
 	checkGoStopTimeout = 5 * time.Second
 )
 
+// stopUnconfirmed explains to the person a step, such as "service check",
+// whose Go commands Highbay could not confirm stopped: err holds a
+// *procgroup.StopError. Their files are kept and nothing retries on its own.
+// ok is false for any other err.
+func stopUnconfirmed(err error, step string) (message string, ok bool) {
+	if stuck := (*procgroup.StopError)(nil); !errors.As(err, &stuck) {
+		return "", false
+	}
+	return "Highbay could not confirm that the " + step + "'s Go commands stopped, so it kept their files. " +
+		"Make sure none of them is still running, then retry the " + step + ".", true
+}
+
 // runGo executes a command from its selected module in the operation's source.
 func (op *checkOperation) runGo(
 	ctx context.Context, mod, step string, args ...string,

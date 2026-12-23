@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/goadesign/highbay/internal/gitread"
+	"github.com/goadesign/highbay/internal/procgroup"
 )
 
 // baselineFile identifies a path, Git mode, and blob in the selected commit.
@@ -95,6 +96,17 @@ func exportBaselineFiles(ctx context.Context, repo string, files []baselineFile,
 		return fmt.Errorf("read committed baseline files: %w: %s", err, stderr.buf.String())
 	}
 	return nil
+}
+
+// releaseExport removes dest, an export that Go commands ran in, after the
+// step that ran them returned err. A *procgroup.StopError in err means one of
+// those commands' process groups may still use dest: dest is kept, and the
+// returned error names it and still holds the StopError for errors.As.
+func releaseExport(dest string, err error) error {
+	if stuck := (*procgroup.StopError)(nil); errors.As(err, &stuck) {
+		return fmt.Errorf("%w; the folder %s is kept because Go commands that used it may still be running", err, dest)
+	}
+	return errors.Join(err, os.RemoveAll(dest))
 }
 
 // listBaselineFiles reads bounded tree metadata and selects paths below prefix.
