@@ -119,8 +119,8 @@ var RepositoryScope = Type("RepositoryScope", func() {
 // BaselineFailureReason identifies an incomplete check's recorded cause so a
 // project owner can recover without interpreting the command's diagnostic.
 var BaselineFailureReason = Type("BaselineFailureReason", String, func() {
-	Description("The operation reached its own time limit, the owner stopped it, Highbay could not confirm that its Go commands ended, it could not prepare dependencies, or it could not read required service import evidence.")
-	Enum("time_limit", "stopped", "cleanup_failed", "dependency_preparation", "service_imports_unreadable")
+	Description("The operation reached its own time limit, the owner stopped it, Highbay could not confirm that its Go commands ended, the owner confirmed with confirm_check_stopped that those commands ended, it could not prepare dependencies, or it could not read required service import evidence.")
+	Enum("time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable")
 })
 
 // BaselineCheck reports what Highbay tested before beginning feature design.
@@ -132,7 +132,7 @@ var BaselineCheck = Type("BaselineCheck", func() {
 	Attribute("state", String, "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.", func() {
 		Enum("running", "stopping", "passed", "tests_failed", "setup_failed", "interrupted")
 	})
-	Attribute("failure_reason", BaselineFailureReason, "A confirmed cause of an incomplete check. time_limit, stopped and cleanup_failed require interrupted; a stopped check starts again only with retry_repository_check. The other causes require setup_failed. Absent for outcomes without a confirmed cause.")
+	Attribute("failure_reason", BaselineFailureReason, "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.")
 	Attribute("message", String, "Original diagnostic or result from the operation, available beside its saved output.")
 	Required("op_id", "commit", "module_path", "state")
 })

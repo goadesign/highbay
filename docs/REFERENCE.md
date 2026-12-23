@@ -1546,12 +1546,16 @@ established project's other work stay available.
 
 Once you have checked that those commands ended, send the check's `op_id`.
 Highbay removes the check's temporary files and saves it as a check that did
-not finish. On its commit, `adoption.next_action` becomes
+not finish. On its checkout, `adoption.next_action` becomes
 `retry_design_dependencies` for a dependency check, which you retry from the
-saved request, or `run_baseline` for the baseline tests. A check you had
+saved request, or `run_baseline` for the baseline tests, saved as
+`interrupted` with `failure_reason` `cleanup_confirmed`. Only you start that
+check again, with the retry Discover offers: a request saved on that checkout
+waits for it, also after a restart. A check you had
 [stopped](#stop_repository_check) stays stopped: its step is `restart_check`.
-Requests saved on the current checkout then take their next step. The
-response is empty (`204 No Content`).
+A request saved on another current checkout then takes its next step. The
+project keeps one saved result of each check, so the wait lasts until a check
+on another checkout replaces it. The response is empty (`204 No Content`).
 
 Anyone but the project owner gets `forbidden` (`403`). The call returns
 `conflict` (`409`) and removes nothing when no check with this `op_id` waits

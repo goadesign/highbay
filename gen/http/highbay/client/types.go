@@ -2155,10 +2155,12 @@ type RunBaselineCheckResponseBody struct {
 	// be stopped, with stop_repository_check. stopping: the owner stopped it and
 	// Highbay is ending its commands.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// A confirmed cause of an incomplete check. time_limit, stopped and
-	// cleanup_failed require interrupted; a stopped check starts again only with
-	// retry_repository_check. The other causes require setup_failed. Absent for
-	// outcomes without a confirmed cause.
+	// A confirmed cause of an incomplete check. time_limit, stopped,
+	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
+	// starts again only with retry_repository_check, and a cleanup_confirmed check
+	// only with run_baseline_check, while a saved request on its checkout waits.
+	// The other causes require setup_failed. Absent for outcomes without a
+	// confirmed cause.
 	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
 	// output.
@@ -2178,10 +2180,12 @@ type RerunBaselineCheckResponseBody struct {
 	// be stopped, with stop_repository_check. stopping: the owner stopped it and
 	// Highbay is ending its commands.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// A confirmed cause of an incomplete check. time_limit, stopped and
-	// cleanup_failed require interrupted; a stopped check starts again only with
-	// retry_repository_check. The other causes require setup_failed. Absent for
-	// outcomes without a confirmed cause.
+	// A confirmed cause of an incomplete check. time_limit, stopped,
+	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
+	// starts again only with retry_repository_check, and a cleanup_confirmed check
+	// only with run_baseline_check, while a saved request on its checkout waits.
+	// The other causes require setup_failed. Absent for outcomes without a
+	// confirmed cause.
 	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
 	// output.
@@ -17865,10 +17869,12 @@ type BaselineCheckResponseBody struct {
 	// be stopped, with stop_repository_check. stopping: the owner stopped it and
 	// Highbay is ending its commands.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// A confirmed cause of an incomplete check. time_limit, stopped and
-	// cleanup_failed require interrupted; a stopped check starts again only with
-	// retry_repository_check. The other causes require setup_failed. Absent for
-	// outcomes without a confirmed cause.
+	// A confirmed cause of an incomplete check. time_limit, stopped,
+	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
+	// starts again only with retry_repository_check, and a cleanup_confirmed check
+	// only with run_baseline_check, while a saved request on its checkout waits.
+	// The other causes require setup_failed. Absent for outcomes without a
+	// confirmed cause.
 	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
 	// output.
@@ -58422,8 +58428,8 @@ func ValidateRunBaselineCheckResponseBody(body *RunBaselineCheckResponseBody) (e
 		}
 	}
 	if body.FailureReason != nil {
-		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "stopped" || *body.FailureReason == "cleanup_failed" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", *body.FailureReason, []any{"time_limit", "stopped", "cleanup_failed", "dependency_preparation", "service_imports_unreadable"}))
+		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "stopped" || *body.FailureReason == "cleanup_failed" || *body.FailureReason == "cleanup_confirmed" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", *body.FailureReason, []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
 		}
 	}
 	return
@@ -58453,8 +58459,8 @@ func ValidateRerunBaselineCheckResponseBody(body *RerunBaselineCheckResponseBody
 		}
 	}
 	if body.FailureReason != nil {
-		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "stopped" || *body.FailureReason == "cleanup_failed" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", *body.FailureReason, []any{"time_limit", "stopped", "cleanup_failed", "dependency_preparation", "service_imports_unreadable"}))
+		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "stopped" || *body.FailureReason == "cleanup_failed" || *body.FailureReason == "cleanup_confirmed" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", *body.FailureReason, []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
 		}
 	}
 	return
@@ -90094,8 +90100,8 @@ func ValidateBaselineCheckResponseBody(body *BaselineCheckResponseBody) (err err
 		}
 	}
 	if body.FailureReason != nil {
-		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "stopped" || *body.FailureReason == "cleanup_failed" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", *body.FailureReason, []any{"time_limit", "stopped", "cleanup_failed", "dependency_preparation", "service_imports_unreadable"}))
+		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "stopped" || *body.FailureReason == "cleanup_failed" || *body.FailureReason == "cleanup_confirmed" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", *body.FailureReason, []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
 		}
 	}
 	return
@@ -90125,8 +90131,8 @@ func validateBaselineCheckResponseBody(body *BaselineCheckResponseBody, path str
 		}
 	}
 	if body.FailureReason != nil {
-		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "stopped" || *body.FailureReason == "cleanup_failed" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".failure_reason", *body.FailureReason, []any{"time_limit", "stopped", "cleanup_failed", "dependency_preparation", "service_imports_unreadable"}))
+		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "stopped" || *body.FailureReason == "cleanup_failed" || *body.FailureReason == "cleanup_confirmed" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".failure_reason", *body.FailureReason, []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
 		}
 	}
 	return

@@ -92,7 +92,11 @@ func (c *ControlPlane) RerunBaselineCheck(
 // The owner's Test this commit and a request saved for this exact checkout,
 // module and commit are its callers; each passes the inspection it already
 // made. Only a direct owner action can retry an explicit rerun that stopped
-// before a test verdict. On a checkout the owner stopped a check of, a saved
+// before a test verdict, or a baseline whose Go commands the owner confirmed
+// ended (cleanup_confirmed): a saved request's admission returns that
+// baseline and starts nothing. Both last while that baseline is the saved
+// one; a baseline of another checkout replaces it. On a checkout the owner
+// stopped a check of, a saved
 // request's admission returns the stopped baseline and the owner's Test this
 // commit is refused: only the owner's retry, with that stop's operation ID as
 // resume, starts it again, and the save that records the new check removes
@@ -121,7 +125,9 @@ func (c *ControlPlane) admitBaselineCheck(
 		return state.Baseline, nil
 	}
 	if c.sameAdoptionTarget(saved.BaselineTarget, target) && state.Baseline != nil {
-		if saved.Rerun && !ownerAction {
+		confirmed := saved.Baseline != nil && saved.Baseline.FailureReason != nil &&
+			*saved.Baseline.FailureReason == "cleanup_confirmed"
+		if !ownerAction && (saved.Rerun || confirmed) {
 			return state.Baseline, nil
 		}
 		if saved.needsImportScan() {
@@ -302,7 +308,7 @@ func validBaselineFailureReason(state string, reason *genhighbay.BaselineFailure
 		return true
 	}
 	switch *reason {
-	case "time_limit", "stopped", "cleanup_failed":
+	case "time_limit", "stopped", "cleanup_failed", "cleanup_confirmed":
 		return state == "interrupted"
 	case "dependency_preparation", "service_imports_unreadable":
 		return state == "setup_failed"

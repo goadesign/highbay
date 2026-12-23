@@ -7535,7 +7535,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("failure_reason")},
 		JSONType:    "string",
-		Description: "A confirmed cause of an incomplete check. time_limit, stopped and cleanup_failed require interrupted; a stopped check starts again only with retry_repository_check. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
+		Description: "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
@@ -7570,7 +7570,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("failure_reason")},
 		JSONType:    "string",
-		Description: "A confirmed cause of an incomplete check. time_limit, stopped and cleanup_failed require interrupted; a stopped check starts again only with retry_repository_check. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
+		Description: "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("message")},
@@ -9087,7 +9087,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("failure_reason")},
 		JSONType:    "string",
-		Description: "A confirmed cause of an incomplete check. time_limit, stopped and cleanup_failed require interrupted; a stopped check starts again only with retry_repository_check. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
+		Description: "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
@@ -9122,7 +9122,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("failure_reason")},
 		JSONType:    "string",
-		Description: "A confirmed cause of an incomplete check. time_limit, stopped and cleanup_failed require interrupted; a stopped check starts again only with retry_repository_check. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
+		Description: "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("message")},
@@ -18127,7 +18127,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("failure_reason")},
 		JSONType:    "string",
-		Description: "A confirmed cause of an incomplete check. time_limit, stopped and cleanup_failed require interrupted; a stopped check starts again only with retry_repository_check. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
+		Description: "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
@@ -18162,7 +18162,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("failure_reason")},
 		JSONType:    "string",
-		Description: "A confirmed cause of an incomplete check. time_limit, stopped and cleanup_failed require interrupted; a stopped check starts again only with retry_repository_check. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
+		Description: "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("message")},
@@ -36712,7 +36712,7 @@ var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("failure_reason")},
 		JSONType:    "string",
-		Description: "A confirmed cause of an incomplete check. time_limit, stopped and cleanup_failed require interrupted; a stopped check starts again only with retry_repository_check. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
+		Description: "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
@@ -84537,7 +84537,7 @@ func validateBeginChangeResultBaselineCheckTransportJSONValue(path string, value
 		case "failure_reason":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "A confirmed cause of an incomplete check. time_limit, stopped and cleanup_failed require interrupted; a stopped check starts again only with retry_repository_check. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
+				typed[key], "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
 			); err != nil {
 				return err
 			}

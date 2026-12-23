@@ -2376,10 +2376,12 @@ type (
 		// be stopped, with stop_repository_check. stopping: the owner stopped it and
 		// Highbay is ending its commands.
 		State *string `json:"state"`
-		// A confirmed cause of an incomplete check. time_limit, stopped and
-		// cleanup_failed require interrupted; a stopped check starts again only with
-		// retry_repository_check. The other causes require setup_failed. Absent for
-		// outcomes without a confirmed cause.
+		// A confirmed cause of an incomplete check. time_limit, stopped,
+		// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
+		// starts again only with retry_repository_check, and a cleanup_confirmed check
+		// only with run_baseline_check, while a saved request on its checkout waits.
+		// The other causes require setup_failed. Absent for outcomes without a
+		// confirmed cause.
 		FailureReason *BaselineFailureReasonTransport `json:"failure_reason,omitempty"`
 		// Original diagnostic or result from the operation, available beside its saved
 		// output.

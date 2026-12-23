@@ -4210,10 +4210,12 @@ type BeginChangeResultBaselineCheckTransport struct {
 	// be stopped, with stop_repository_check. stopping: the owner stopped it and
 	// Highbay is ending its commands.
 	State *string `json:"state"`
-	// A confirmed cause of an incomplete check. time_limit, stopped and
-	// cleanup_failed require interrupted; a stopped check starts again only with
-	// retry_repository_check. The other causes require setup_failed. Absent for
-	// outcomes without a confirmed cause.
+	// A confirmed cause of an incomplete check. time_limit, stopped,
+	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
+	// starts again only with retry_repository_check, and a cleanup_confirmed check
+	// only with run_baseline_check, while a saved request on its checkout waits.
+	// The other causes require setup_failed. Absent for outcomes without a
+	// confirmed cause.
 	FailureReason *BeginChangeResultBaselineFailureReasonTransport `json:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
 	// output.
@@ -4246,8 +4248,8 @@ func ValidateBeginChangeResultBaselineCheckTransport(value *BeginChangeResultBas
 		}
 	}
 	if value.FailureReason != nil {
-		if !(string(*value.FailureReason) == "time_limit" || string(*value.FailureReason) == "stopped" || string(*value.FailureReason) == "cleanup_failed" || string(*value.FailureReason) == "dependency_preparation" || string(*value.FailureReason) == "service_imports_unreadable") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*value.FailureReason), []any{"time_limit", "stopped", "cleanup_failed", "dependency_preparation", "service_imports_unreadable"}))
+		if !(string(*value.FailureReason) == "time_limit" || string(*value.FailureReason) == "stopped" || string(*value.FailureReason) == "cleanup_failed" || string(*value.FailureReason) == "cleanup_confirmed" || string(*value.FailureReason) == "dependency_preparation" || string(*value.FailureReason) == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*value.FailureReason), []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
 		}
 	}
 	return err
@@ -4258,8 +4260,8 @@ type BeginChangeResultBaselineFailureReasonTransport string
 
 // ValidateBeginChangeResultBaselineFailureReasonTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultBaselineFailureReasonTransport(value BeginChangeResultBaselineFailureReasonTransport) (err error) {
-	if !(string(value) == "time_limit" || string(value) == "stopped" || string(value) == "cleanup_failed" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "stopped", "cleanup_failed", "dependency_preparation", "service_imports_unreadable"}))
+	if !(string(value) == "time_limit" || string(value) == "stopped" || string(value) == "cleanup_failed" || string(value) == "cleanup_confirmed" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
 	}
 	return err
 }
@@ -5575,10 +5577,12 @@ type BeginMigrationChangeResultBaselineCheckTransport struct {
 	// be stopped, with stop_repository_check. stopping: the owner stopped it and
 	// Highbay is ending its commands.
 	State *string `json:"state"`
-	// A confirmed cause of an incomplete check. time_limit, stopped and
-	// cleanup_failed require interrupted; a stopped check starts again only with
-	// retry_repository_check. The other causes require setup_failed. Absent for
-	// outcomes without a confirmed cause.
+	// A confirmed cause of an incomplete check. time_limit, stopped,
+	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
+	// starts again only with retry_repository_check, and a cleanup_confirmed check
+	// only with run_baseline_check, while a saved request on its checkout waits.
+	// The other causes require setup_failed. Absent for outcomes without a
+	// confirmed cause.
 	FailureReason *BeginMigrationChangeResultBaselineFailureReasonTransport `json:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
 	// output.
@@ -5611,8 +5615,8 @@ func ValidateBeginMigrationChangeResultBaselineCheckTransport(value *BeginMigrat
 		}
 	}
 	if value.FailureReason != nil {
-		if !(string(*value.FailureReason) == "time_limit" || string(*value.FailureReason) == "stopped" || string(*value.FailureReason) == "cleanup_failed" || string(*value.FailureReason) == "dependency_preparation" || string(*value.FailureReason) == "service_imports_unreadable") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*value.FailureReason), []any{"time_limit", "stopped", "cleanup_failed", "dependency_preparation", "service_imports_unreadable"}))
+		if !(string(*value.FailureReason) == "time_limit" || string(*value.FailureReason) == "stopped" || string(*value.FailureReason) == "cleanup_failed" || string(*value.FailureReason) == "cleanup_confirmed" || string(*value.FailureReason) == "dependency_preparation" || string(*value.FailureReason) == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*value.FailureReason), []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
 		}
 	}
 	return err
@@ -5623,8 +5627,8 @@ type BeginMigrationChangeResultBaselineFailureReasonTransport string
 
 // ValidateBeginMigrationChangeResultBaselineFailureReasonTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultBaselineFailureReasonTransport(value BeginMigrationChangeResultBaselineFailureReasonTransport) (err error) {
-	if !(string(value) == "time_limit" || string(value) == "stopped" || string(value) == "cleanup_failed" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "stopped", "cleanup_failed", "dependency_preparation", "service_imports_unreadable"}))
+	if !(string(value) == "time_limit" || string(value) == "stopped" || string(value) == "cleanup_failed" || string(value) == "cleanup_confirmed" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
 	}
 	return err
 }
@@ -13548,10 +13552,12 @@ type GetBriefResultBaselineCheckTransport struct {
 	// be stopped, with stop_repository_check. stopping: the owner stopped it and
 	// Highbay is ending its commands.
 	State *string `json:"state"`
-	// A confirmed cause of an incomplete check. time_limit, stopped and
-	// cleanup_failed require interrupted; a stopped check starts again only with
-	// retry_repository_check. The other causes require setup_failed. Absent for
-	// outcomes without a confirmed cause.
+	// A confirmed cause of an incomplete check. time_limit, stopped,
+	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
+	// starts again only with retry_repository_check, and a cleanup_confirmed check
+	// only with run_baseline_check, while a saved request on its checkout waits.
+	// The other causes require setup_failed. Absent for outcomes without a
+	// confirmed cause.
 	FailureReason *GetBriefResultBaselineFailureReasonTransport `json:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
 	// output.
@@ -13584,8 +13590,8 @@ func ValidateGetBriefResultBaselineCheckTransport(value *GetBriefResultBaselineC
 		}
 	}
 	if value.FailureReason != nil {
-		if !(string(*value.FailureReason) == "time_limit" || string(*value.FailureReason) == "stopped" || string(*value.FailureReason) == "cleanup_failed" || string(*value.FailureReason) == "dependency_preparation" || string(*value.FailureReason) == "service_imports_unreadable") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*value.FailureReason), []any{"time_limit", "stopped", "cleanup_failed", "dependency_preparation", "service_imports_unreadable"}))
+		if !(string(*value.FailureReason) == "time_limit" || string(*value.FailureReason) == "stopped" || string(*value.FailureReason) == "cleanup_failed" || string(*value.FailureReason) == "cleanup_confirmed" || string(*value.FailureReason) == "dependency_preparation" || string(*value.FailureReason) == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*value.FailureReason), []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
 		}
 	}
 	return err
@@ -13596,8 +13602,8 @@ type GetBriefResultBaselineFailureReasonTransport string
 
 // ValidateGetBriefResultBaselineFailureReasonTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultBaselineFailureReasonTransport(value GetBriefResultBaselineFailureReasonTransport) (err error) {
-	if !(string(value) == "time_limit" || string(value) == "stopped" || string(value) == "cleanup_failed" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "stopped", "cleanup_failed", "dependency_preparation", "service_imports_unreadable"}))
+	if !(string(value) == "time_limit" || string(value) == "stopped" || string(value) == "cleanup_failed" || string(value) == "cleanup_confirmed" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
 	}
 	return err
 }
@@ -23895,10 +23901,12 @@ type GetTestRepairAssignmentResultBaselineCheckTransport struct {
 	// be stopped, with stop_repository_check. stopping: the owner stopped it and
 	// Highbay is ending its commands.
 	State *string `json:"state"`
-	// A confirmed cause of an incomplete check. time_limit, stopped and
-	// cleanup_failed require interrupted; a stopped check starts again only with
-	// retry_repository_check. The other causes require setup_failed. Absent for
-	// outcomes without a confirmed cause.
+	// A confirmed cause of an incomplete check. time_limit, stopped,
+	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
+	// starts again only with retry_repository_check, and a cleanup_confirmed check
+	// only with run_baseline_check, while a saved request on its checkout waits.
+	// The other causes require setup_failed. Absent for outcomes without a
+	// confirmed cause.
 	FailureReason *GetTestRepairAssignmentResultBaselineFailureReasonTransport `json:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
 	// output.
@@ -23931,8 +23939,8 @@ func ValidateGetTestRepairAssignmentResultBaselineCheckTransport(value *GetTestR
 		}
 	}
 	if value.FailureReason != nil {
-		if !(string(*value.FailureReason) == "time_limit" || string(*value.FailureReason) == "stopped" || string(*value.FailureReason) == "cleanup_failed" || string(*value.FailureReason) == "dependency_preparation" || string(*value.FailureReason) == "service_imports_unreadable") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*value.FailureReason), []any{"time_limit", "stopped", "cleanup_failed", "dependency_preparation", "service_imports_unreadable"}))
+		if !(string(*value.FailureReason) == "time_limit" || string(*value.FailureReason) == "stopped" || string(*value.FailureReason) == "cleanup_failed" || string(*value.FailureReason) == "cleanup_confirmed" || string(*value.FailureReason) == "dependency_preparation" || string(*value.FailureReason) == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*value.FailureReason), []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
 		}
 	}
 	return err
@@ -23943,8 +23951,8 @@ type GetTestRepairAssignmentResultBaselineFailureReasonTransport string
 
 // ValidateGetTestRepairAssignmentResultBaselineFailureReasonTransport checks decoded JSON before it becomes a service value.
 func ValidateGetTestRepairAssignmentResultBaselineFailureReasonTransport(value GetTestRepairAssignmentResultBaselineFailureReasonTransport) (err error) {
-	if !(string(value) == "time_limit" || string(value) == "stopped" || string(value) == "cleanup_failed" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "stopped", "cleanup_failed", "dependency_preparation", "service_imports_unreadable"}))
+	if !(string(value) == "time_limit" || string(value) == "stopped" || string(value) == "cleanup_failed" || string(value) == "cleanup_confirmed" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
 	}
 	return err
 }

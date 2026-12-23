@@ -391,16 +391,29 @@ func TestStopDecidesAgainstTheOutcomeInTheSameHold(t *testing.T) {
 // the server left running whose folder keeps its active marker: the restarted
 // server saves it as cleanup_failed, it holds the slot for every commit, and
 // the owner's confirmation frees it. A baseline the owner had stopped then
-// shows its restart; one the owner had not offers the tests again.
+// shows its restart. One the owner had not is saved as cleanup_confirmed: a
+// request saved on its commit waits, also after a restart, and only the
+// owner's run starts the tests again. A request on another current commit
+// takes its own step at once.
 func TestUnconfirmedBaselineWaitsForTheOwner(t *testing.T) {
-	for _, ownerStopped := range []bool{false, true} {
-		name := "a lost baseline"
-		if ownerStopped {
-			name = "a stopped baseline"
-		}
-		t.Run(name, func(t *testing.T) {
+	for _, tc := range []struct {
+		name                      string
+		ownerStopped, otherCommit bool
+	}{
+		{name: "a lost baseline"},
+		{name: "a stopped baseline", ownerStopped: true},
+		{name: "a request on another commit", otherCommit: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Only the owner's run, or the other commit's own step, may start
+			// a check once the baseline is confirmed.
+			var mayStart atomic.Bool
+			var starts atomic.Int32
 			s := newSavedDependencyCheck(t, func() *exec.Cmd {
-				t.Error("a check started while the baseline's Go commands may still run")
+				starts.Add(1)
+				if !mayStart.Load() {
+					t.Error("a check started while the baseline's Go commands may still run or before the owner ran it")
+				}
 				return exec.Command("false")
 			})
 			started := time.Date(2026, 12, 22, 9, 30, 0, 0, time.UTC)
@@ -413,7 +426,7 @@ func TestUnconfirmedBaselineWaitsForTheOwner(t *testing.T) {
 			saved.Baseline = &genhighbay.BaselineCheck{
 				OpID: op, Commit: s.target.Commit, ModulePath: s.target.Module, State: "running",
 			}
-			if ownerStopped {
+			if tc.ownerStopped {
 				saved.Stopped = []stoppedCheck{{Target: s.target, Check: stoppedBaseline, OpID: op}}
 			}
 			require.NoError(t, s.cp.cards.saveAdoption(saved))
@@ -430,22 +443,62 @@ func TestUnconfirmedBaselineWaitsForTheOwner(t *testing.T) {
 			assert.Equal(t, op, shown.UnconfirmedCheck.OpID)
 			assert.Equal(t, started.Format(time.RFC3339), shown.UnconfirmedCheck.StartedAt)
 			assert.Nil(t, shown.DependencyCheck)
+			var request *genhighbay.SubmittedBrief
+			switch {
+			case tc.otherCommit:
+				request = s.saveRequest(t, s.advance(t), "6c1f0b7e-2d4a-4e9b-8a35-0f9d2c7e1b64")
+				mayStart.Store(true)
+			case !tc.ownerStopped:
+				request = s.saveRequest(t, s.target.Commit, "6c1f0b7e-2d4a-4e9b-8a35-0f9d2c7e1b64")
+			}
 
 			require.NoError(t, s.cp.ConfirmCheckStopped(s.user, &genhighbay.ConfirmCheckStoppedPayload{OpID: op}))
-			s.cp.work.wait(checkWork)
+			settleChecks(t, s.cp)
+			confirmed := &genhighbay.BaselineCheck{
+				OpID: op, Commit: s.target.Commit, ModulePath: s.target.Module, State: "interrupted",
+				FailureReason: new(genhighbay.BaselineFailureReason("cleanup_confirmed")),
+				Message:       new("The baseline check did not finish. Run the tests again to check the same commit."),
+			}
+			if tc.otherCommit {
+				saved := s.load(t)
+				assert.EqualValues(t, 1, starts.Load(), "the other commit's request starts its own check")
+				require.NotNil(t, saved.Dependencies)
+				assert.Equal(t, request.Delivery.Commit, saved.Dependencies.Target.Commit)
+				assert.Equal(t, confirmed, saved.Baseline, "the confirmed baseline keeps its record")
+				return
+			}
 			assert.Empty(t, s.slot())
 			shown, err = s.cp.readWorkspaceAdoption(s.user)
 			require.NoError(t, err)
 			assert.Nil(t, shown.UnconfirmedCheck)
-			if ownerStopped {
+			if tc.ownerStopped {
 				assert.EqualValues(t, "restart_check", shown.NextAction)
 				assert.Equal(t, new(genhighbay.BaselineFailureReason("stopped")), shown.Baseline.FailureReason)
 				return
 			}
-			assert.EqualValues(t, "run_baseline", shown.NextAction)
-			assert.Nil(t, shown.Baseline.FailureReason)
-			assert.Equal(t, "The baseline check did not finish. Run the tests again to check the same commit.",
-				*shown.Baseline.Message)
+			for _, server := range []string{"this server", "a restarted server"} {
+				if server != "this server" {
+					s.restart(t)
+					settleChecks(t, s.cp)
+				}
+				shown, err := s.cp.readWorkspaceAdoption(s.user)
+				require.NoError(t, err)
+				assert.EqualValues(t, "run_baseline", shown.NextAction, server)
+				assert.Equal(t, confirmed, shown.Baseline, server)
+				assert.Equal(t, confirmed, s.load(t).Baseline, server)
+				stored, found, err := s.cp.cards.loadBrief(request.ChangeID)
+				require.NoError(t, err)
+				require.True(t, found)
+				assert.Equal(t, "queued", stored.Delivery.State, "%s: the request waits for the owner's run", server)
+			}
+			assert.Zero(t, starts.Load(), "no check started without the owner")
+
+			mayStart.Store(true)
+			accepted, err := s.cp.RunBaselineCheck(s.user, &genhighbay.RunBaselineCheckPayload{Commit: s.target.Commit})
+			require.NoError(t, err)
+			assert.NotEqual(t, op, accepted.OpID)
+			settleChecks(t, s.cp)
+			assert.EqualValues(t, 1, starts.Load(), "the owner's run starts the tests")
 		})
 	}
 }
@@ -544,7 +597,7 @@ func TestKilledBaselineHelperWaitsForTheOwner(t *testing.T) {
 	assert.EqualValues(t, "run_baseline", shown.NextAction)
 	saved, err = cp.cards.loadAdoption()
 	require.NoError(t, err)
-	assert.Nil(t, saved.Baseline.FailureReason)
+	assert.Equal(t, new(genhighbay.BaselineFailureReason("cleanup_confirmed")), saved.Baseline.FailureReason)
 	assert.Equal(t, "The baseline check did not finish. Run the tests again to check the same commit.",
 		*saved.Baseline.Message)
 }

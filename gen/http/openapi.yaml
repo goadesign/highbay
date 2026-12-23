@@ -11769,7 +11769,7 @@ definitions:
             adoption:
                 baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    failure_reason: cleanup_failed
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
@@ -11784,7 +11784,7 @@ definitions:
                 next_action: review_service_imports
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    failure_reason: cleanup_failed
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
@@ -12420,12 +12420,13 @@ definitions:
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             failure_reason:
                 type: string
-                description: A confirmed cause of an incomplete check. time_limit, stopped and cleanup_failed require interrupted; a stopped check starts again only with retry_repository_check. The other causes require setup_failed. Absent for outcomes without a confirmed cause.
-                example: cleanup_failed
+                description: A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.
+                example: dependency_preparation
                 enum:
                     - time_limit
                     - stopped
                     - cleanup_failed
+                    - cleanup_confirmed
                     - dependency_preparation
                     - service_imports_unreadable
             message:
@@ -12454,7 +12455,7 @@ definitions:
         description: An owner-requested check of the selected committed Go module. Highbay runs go test ./... with GOWORK=off inside that module.
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-            failure_reason: cleanup_failed
+            failure_reason: dependency_preparation
             message: Quaerat et occaecati quasi iusto.
             module_path: Qui et quo et.
             op_id: Est incidunt esse ut delectus ad reprehenderit.
@@ -12674,7 +12675,7 @@ definitions:
             adoption:
                 baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    failure_reason: cleanup_failed
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
@@ -12689,7 +12690,7 @@ definitions:
                 next_action: review_service_imports
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    failure_reason: cleanup_failed
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
@@ -80821,7 +80822,7 @@ definitions:
         example:
             baseline:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                failure_reason: cleanup_failed
+                failure_reason: dependency_preparation
                 message: Provident ullam consequatur quos non ullam.
                 module_path: A suscipit dolores minus.
                 op_id: Perferendis iste suscipit error et magni tenetur.
@@ -80836,7 +80837,7 @@ definitions:
             next_action: review_service_imports
             previous_baseline:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                failure_reason: cleanup_failed
+                failure_reason: dependency_preparation
                 message: Provident ullam consequatur quos non ullam.
                 module_path: A suscipit dolores minus.
                 op_id: Perferendis iste suscipit error et magni tenetur.
@@ -81871,7 +81872,7 @@ definitions:
             adoption:
                 baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    failure_reason: cleanup_failed
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
@@ -81886,7 +81887,7 @@ definitions:
                 next_action: review_service_imports
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    failure_reason: cleanup_failed
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.

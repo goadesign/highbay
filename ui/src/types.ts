@@ -110,7 +110,7 @@ export interface AutoVerifyFailure {
 
 export interface BaselineCheck {
   commit: string;
-  failure_reason?: "time_limit" | "stopped" | "cleanup_failed" | "dependency_preparation" | "service_imports_unreadable";
+  failure_reason?: "time_limit" | "stopped" | "cleanup_failed" | "cleanup_confirmed" | "dependency_preparation" | "service_imports_unreadable";
   message?: string;
   module_path: string;
   op_id: string;
@@ -4572,6 +4572,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "time_limit",
           "stopped",
           "cleanup_failed",
+          "cleanup_confirmed",
           "dependency_preparation",
           "service_imports_unreadable"
         ]

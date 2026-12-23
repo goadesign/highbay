@@ -4039,8 +4039,8 @@ func ValidateBaselineCheckTransport(body *BaselineCheckTransport) (err error) {
 		}
 	}
 	if body.FailureReason != nil {
-		if !(string(*body.FailureReason) == "time_limit" || string(*body.FailureReason) == "stopped" || string(*body.FailureReason) == "cleanup_failed" || string(*body.FailureReason) == "dependency_preparation" || string(*body.FailureReason) == "service_imports_unreadable") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*body.FailureReason), []any{"time_limit", "stopped", "cleanup_failed", "dependency_preparation", "service_imports_unreadable"}))
+		if !(string(*body.FailureReason) == "time_limit" || string(*body.FailureReason) == "stopped" || string(*body.FailureReason) == "cleanup_failed" || string(*body.FailureReason) == "cleanup_confirmed" || string(*body.FailureReason) == "dependency_preparation" || string(*body.FailureReason) == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*body.FailureReason), []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
 		}
 	}
 	return
@@ -4048,8 +4048,8 @@ func ValidateBaselineCheckTransport(body *BaselineCheckTransport) (err error) {
 
 // ValidateBaselineFailureReasonTransport runs the validations defined on BaselineFailureReasonTransport.
 func ValidateBaselineFailureReasonTransport(body BaselineFailureReasonTransport) (err error) {
-	if !(string(body) == "time_limit" || string(body) == "stopped" || string(body) == "cleanup_failed" || string(body) == "dependency_preparation" || string(body) == "service_imports_unreadable") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"time_limit", "stopped", "cleanup_failed", "dependency_preparation", "service_imports_unreadable"}))
+	if !(string(body) == "time_limit" || string(body) == "stopped" || string(body) == "cleanup_failed" || string(body) == "cleanup_confirmed" || string(body) == "dependency_preparation" || string(body) == "service_imports_unreadable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
 	}
 	return
 }

@@ -71,11 +71,14 @@ const savedCheckUnread = "saved dependency check unread"
 // that does not hold the slot yet because Highbay has not read it since a
 // restart, and one whose folder a check helper holds. It then removes that
 // check's active marker and scratch, saves the check as unfinished so its
-// commit offers the owner's retry, and frees the slot. A check the owner had
-// stopped stays stopped (see stoppedCheck). A crash between those two steps
-// leaves the check unconfirmed, and confirming again finishes. Requests saved
-// on the current checkout then take their next step. Nothing is stopped or
-// signaled.
+// commit offers the owner's retry, and frees the slot: a dependency check as
+// failed, which only the owner retries, and a baseline as interrupted with
+// cleanup_confirmed, which only the owner's run_baseline_check starts again
+// (admitBaselineCheck). A check the owner had stopped stays stopped (see
+// stoppedCheck). A crash between those two steps leaves the check
+// unconfirmed, and confirming again finishes. Requests saved on the current
+// checkout then take their next step, which on the check's own checkout
+// waits for the owner. Nothing is stopped or signaled.
 func (c *ControlPlane) ConfirmCheckStopped(ctx context.Context, p *genhighbay.ConfirmCheckStoppedPayload) error {
 	if err := c.requireAdoptionOwner(ctx); err != nil {
 		return err
@@ -121,7 +124,7 @@ func (c *ControlPlane) ConfirmCheckStopped(ctx context.Context, p *genhighbay.Co
 		saved.Dependencies = &confirmed
 	} else {
 		confirmed := *saved.Baseline
-		confirmed.FailureReason = nil
+		confirmed.FailureReason = new(genhighbay.BaselineFailureReason("cleanup_confirmed"))
 		confirmed.Message = new("The baseline check did not finish. Run the tests again to check the same commit.")
 		saved.Baseline = &confirmed
 	}
