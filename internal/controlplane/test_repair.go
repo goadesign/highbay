@@ -120,6 +120,12 @@ func (c *ControlPlane) CheckTestRepair(ctx context.Context) (*genhighbay.TestRep
 			return repair.progress(), diff.Close()
 		}
 	}
+	// A new check waits for every repository check, as a new repair does,
+	// including one whose Go commands may still run until the owner confirms.
+	if c.activeAdoptionBaseline != "" {
+		return nil, genhighbay.MakeConflict(errors.New(
+			"another repository check is running or waits for the project owner; check this repair again after it finishes"))
+	}
 	repair = repair.withCandidateCheck(commit, changes)
 	if err := c.cards.saveTestRepair(repair); err != nil {
 		return nil, err
@@ -162,66 +168,92 @@ func (c *ControlPlane) admitTestRepair(
 	if c.repositoryWork != nil {
 		return testRepairRecord{}, genhighbay.MakeConflict(errors.New("wait for the active isolated repository operation"))
 	}
-	// The dependency probe runs Go, so it waits for every first-use check,
-	// including one whose Go commands may still run. The exclusive workspace
-	// lock keeps a new check from taking the slot until the repair is saved.
+	// A repair may resolve the committed graph, so it waits for every
+	// repository check, including one whose Go commands may still run. The
+	// exclusive workspace lock keeps a new check from taking the slot until the
+	// repair is saved.
 	if c.activeAdoptionBaseline != "" {
 		return testRepairRecord{}, genhighbay.MakeConflict(errors.New("wait for the repository check shown in Discover before starting a repair"))
 	}
-	// Resolve the committed graph without holding the card lock. The workspace
-	// lock prevents another admission or approval while these inputs are read.
-	c.mu.Unlock()
-	insp, target, err := c.inspectAdoption(ctx)
-	var floor *genhighbay.DependencyFloorBlock
-	var floorErr error
-	if err == nil && insp.Class.IsGoa() && insp.ScanComplete && target.Commit == commit && commit != "" {
-		probe, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
-		floor, floorErr = committedModuleFloors(probe, c.evaluator, insp.GitRoot, insp.ModulePrefix, string(commit))
-		cancel()
+	established, err := c.workspaceHasDesign()
+	if err != nil {
+		return testRepairRecord{}, err
 	}
+	// Read the checkout and its reason without holding the card lock. The
+	// workspace lock prevents another admission or approval meanwhile.
+	c.mu.Unlock()
+	repair, err := c.testRepairReason(ctx, commit, established)
 	c.mu.Lock()
+	if err != nil {
+		return testRepairRecord{}, err
+	}
+	if err := c.requireCurrentAdoption(ctx, repair.Target); err != nil {
+		return testRepairRecord{}, err
+	}
+	ref, err := existingStarterBranch(ctx, repair.Repo)
+	if err != nil {
+		return testRepairRecord{}, genhighbay.MakeUnprocessable(err)
+	}
+	repair.ID, repair.TargetRef, repair.State = genhighbay.TestRepairID(newOperationID()), ref, "preparing"
+	if err := c.cards.saveTestRepair(repair); err != nil {
+		return testRepairRecord{}, err
+	}
+	c.startRepositoryWork(ctx, string(repair.ID), func(work context.Context) { c.prepareTestRepair(work, repair) })
+	return repair, nil
+}
+
+// testRepairReason returns the repair that starts on the checkout at commit,
+// with its repository, module, target and reason. A checkout Highbay has not
+// adopted gets the repair Discover offers, from its saved checks: the
+// dependency update the saved dependency check found, which Discover shows
+// before any failed baseline, or the tests the saved baseline failed. Only
+// where Discover offers neither, as when the Design stage shows the dependency
+// update its evaluation found, does Highbay resolve the committed graph
+// again; a probe whose Go commands may still run refuses the repair with that
+// message. The caller holds the exclusive workspace lock, not the card lock.
+func (c *ControlPlane) testRepairReason(
+	ctx context.Context, commit genhighbay.RepositoryCommit, established bool,
+) (testRepairRecord, error) {
+	insp, target, err := c.inspectAdoption(ctx)
 	if err != nil {
 		return testRepairRecord{}, err
 	}
 	if err := validateAdoptionCommit(insp, target, commit); err != nil {
 		return testRepairRecord{}, err
 	}
-	var baseline *genhighbay.BaselineCheck
-	if floor == nil {
-		if err := c.requirePendingAdoption(); err != nil {
-			return testRepairRecord{}, err
-		}
-		saved, err := c.cards.loadAdoption()
+	repair := testRepairRecord{Repo: insp.GitRoot, Prefix: insp.ModulePrefix, Target: target}
+	refusal := "this workspace already has a Highbay design"
+	if !established {
+		refusal = "run the current commit's baseline tests before starting a test repair"
+		reading, err := c.inspectedWorkspaceAdoption(insp, target)
 		if err != nil {
 			return testRepairRecord{}, err
 		}
-		if saved.Baseline == nil || saved.Baseline.State != "tests_failed" || !c.sameAdoptionTarget(saved.BaselineTarget, target) {
-			if message, stuck := stopUnconfirmed(floorErr, "dependency check"); stuck {
-				return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New(message))
-			}
-			if floorErr != nil {
-				return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("Highbay could not resolve the committed design dependencies"))
-			}
-			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("run the current commit's baseline tests before starting a test repair"))
+		switch reading.adoption.NextAction {
+		case "prepare_dependency_update":
+			repair.DependencyFloor = reading.adoption.Repository.DependencyFloorBlock
+			return repair, nil
+		case "fix_tests":
+			repair.Baseline = reading.adoption.Baseline
+			return repair, nil
 		}
-		baseline = saved.Baseline
 	}
-	if err := c.requireCurrentAdoption(ctx, target); err != nil {
-		return testRepairRecord{}, err
+	if !insp.Class.IsGoa() {
+		return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New(refusal))
 	}
-	ref, err := existingStarterBranch(ctx, insp.GitRoot)
+	probe, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
+	floor, err := committedModuleFloors(probe, c.evaluator, insp.GitRoot, insp.ModulePrefix, string(commit))
+	cancel()
+	if message, stuck := stopUnconfirmed(err, "dependency check"); stuck {
+		return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New(message))
+	}
 	if err != nil {
-		return testRepairRecord{}, genhighbay.MakeUnprocessable(err)
+		return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("Highbay could not resolve the committed design dependencies"))
 	}
-	repair := testRepairRecord{
-		ID: genhighbay.TestRepairID(newOperationID()), Repo: insp.GitRoot, Prefix: insp.ModulePrefix,
-		Target: target, TargetRef: ref, Baseline: baseline, DependencyFloor: floor,
-		State: "preparing",
+	if floor == nil {
+		return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New(refusal))
 	}
-	if err := c.cards.saveTestRepair(repair); err != nil {
-		return testRepairRecord{}, err
-	}
-	c.startRepositoryWork(ctx, string(repair.ID), func(work context.Context) { c.prepareTestRepair(work, repair) })
+	repair.DependencyFloor = floor
 	return repair, nil
 }
 
