@@ -453,9 +453,14 @@ func Supervise(dir string, command []string, buildCacheDir string) error {
 	// stopped receives why the supervisor stopped the run, at most once.
 	stopped := make(chan string, 1)
 	exited := make(chan struct{})
-	go stopOnRequest(pgid, req.Timeout, signals, exited, stopped)
+	stopDone := make(chan struct{})
+	go func() {
+		defer close(stopDone)
+		stopOnRequest(cmd.Process, req.Timeout, signals, exited, stopped)
+	}()
 	waitErr := cmd.Wait()
 	close(exited)
+	<-stopDone
 	// Whatever ended the executor, nothing it started may outlive the run.
 	if err := procgroup.Stop(pgid, groupStopTimeout); err != nil {
 		return fmt.Errorf("stop verification processes; result not written: %w", err)
@@ -496,12 +501,17 @@ func Supervise(dir string, command []string, buildCacheDir string) error {
 // goes to errLog, which stays with the evaluator.
 func Execute(
 	dir string,
-	run func(context.Context, verify.Plan, []string, map[string]string, verify.ProgressRecorder) (verify.Report, error),
+	run func(
+		context.Context, verify.Plan, []string, map[string]string,
+		verify.ProgressRecorder, verify.DownloadRunner,
+	) (verify.Report, error),
 	out, errLog io.Writer,
 ) error {
-	syscall.CloseOnExec(passedFD)
-	control := os.NewFile(passedFD, "control")
-	go watchSupervisor(control)
+	ctx, stop, err := executorContext()
+	if err != nil {
+		return err
+	}
+	defer stop()
 
 	providers, err := takeProviderFamilies()
 	if err != nil {
@@ -515,13 +525,9 @@ func Execute(
 	if err != nil {
 		return err
 	}
-	// The supervisor cancels or times out a run with SIGTERM, so the suite
-	// can stop its candidates and remove its pinned binaries.
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
-	defer stop()
 	report, err := run(ctx, req.Plan, append(os.Environ(), providers...), values, func(progress verify.Progress) error {
 		return writeJSON(dir, progressFile, progress)
-	})
+	}, runExecutorDownload)
 	result := Result{Kind: ResultReport, ReportDigest: report.Digest}
 	if err != nil {
 		var stage *verify.StageError
@@ -829,18 +835,6 @@ func takeProviderFamilies() ([]string, error) {
 	return family, nil
 }
 
-// watchSupervisor reads the control pipe until the supervisor's end closes,
-// which happens only when the supervisor exits, and then kills the executor's
-// whole process group, the executor included.
-func watchSupervisor(control *os.File) {
-	if _, err := io.Copy(io.Discard, control); err != nil {
-		fmt.Fprintf(os.Stderr, "read control pipe: %v\n", err)
-	}
-	if err := syscall.Kill(0, syscall.SIGKILL); err != nil {
-		fmt.Fprintf(os.Stderr, "kill verification process group: %v\n", err)
-	}
-}
-
 // reap waits for the supervisor so it does not linger as a zombie of the API
 // process. Its exit status is not needed: the run's outcome is result.json.
 func reap(cmd *exec.Cmd, exited chan<- struct{}) {
@@ -874,11 +868,13 @@ func writeDevelopmentValues(pipe *os.File, values map[string]string) {
 	}
 }
 
-// stopOnRequest waits for a cancel signal or the run's timeout, if it has
-// one, whichever comes first, unless the executor exits before either. It records why in
-// stopped, sends the executor SIGTERM, and kills the whole group if the
-// executor has not exited after stopGrace.
-func stopOnRequest(pgid int, timeout time.Duration, signals <-chan os.Signal, exited <-chan struct{}, stopped chan<- string) {
+// stopOnRequest waits for cancellation, timeout or executor exit. It signals
+// the still-running executor, records the reason in stopped, and kills the
+// whole group if the executor has not exited after stopGrace.
+func stopOnRequest(
+	process *os.Process, timeout time.Duration, signals <-chan os.Signal,
+	exited <-chan struct{}, stopped chan<- string,
+) {
 	// A zero timeout leaves expired nil, so only a signal or the executor's
 	// exit can end the wait.
 	var expired <-chan time.Time
@@ -887,29 +883,37 @@ func stopOnRequest(pgid int, timeout time.Duration, signals <-chan os.Signal, ex
 		defer deadline.Stop()
 		expired = deadline.C
 	}
+	var reason string
 	select {
 	case <-exited:
 		return
 	case <-signals:
-		stopped <- summaryCanceled
+		reason = summaryCanceled
 	case <-expired:
-		stopped <- summaryTimedOut
+		reason = summaryTimedOut
 	}
 	select {
 	case <-exited:
-		// The executor exited as the stop was decided; its PID may already
-		// belong to another process.
+		// A completed executor keeps its own result.
 		return
 	default:
 	}
-	if err := syscall.Kill(pgid, syscall.SIGTERM); err != nil && !errors.Is(err, syscall.ESRCH) {
-		fmt.Fprintf(os.Stderr, "stop verification: signal executor %d: %v\n", pgid, err)
+	if err := process.Signal(syscall.SIGTERM); errors.Is(err, os.ErrProcessDone) {
+		// Wait can already have reaped it before the caller closes exited.
+		return
+	} else if err != nil {
+		fmt.Fprintf(os.Stderr, "stop verification: signal executor %d: %v\n", process.Pid, err)
 	}
+	stopped <- reason
 	grace := time.NewTimer(stopGrace)
 	defer grace.Stop()
 	select {
 	case <-exited:
 	case <-grace.C:
-		stopGroup(pgid)
+		select {
+		case <-exited:
+		default:
+			stopGroup(process.Pid)
+		}
 	}
 }

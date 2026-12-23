@@ -215,7 +215,7 @@ func runLiveModelPipelineExecutor(args []string) error {
 		}
 		return &pipelineProvider{inner: inner, record: observations}, nil
 	}
-	prepare := func(context.Context, verify.Plan) (verify.Prepared, error) {
+	prepare := func(context.Context, verify.Plan, verify.DownloadRunner) (verify.Prepared, error) {
 		self, err := os.Executable()
 		if err != nil {
 			return verify.Prepared{}, err

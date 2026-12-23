@@ -69,3 +69,23 @@ func TestRedirectsReturnsACopy(t *testing.T) {
 	names[0] = "PATH"
 	assert.Equal(t, []string{"PATH=/usr/bin"}, WithoutRedirects([]string{"PATH=/usr/bin", "GIT_DIR=/x"}))
 }
+
+// TestWithPackedFetchesAppendsAfterTheEffectiveCount covers the full import
+// guard and verification environments, which can carry numbered Git settings.
+func TestWithPackedFetchesAppendsAfterTheEffectiveCount(t *testing.T) {
+	env := []string{
+		"GIT_CONFIG_COUNT=7",
+		"GIT_CONFIG_KEY_0=url.file:///fixture.insteadOf",
+		"GIT_CONFIG_VALUE_0=https://example.invalid/fixture",
+		"GIT_CONFIG_KEY_1=fetch.unpackLimit",
+		"GIT_CONFIG_VALUE_1=47",
+		"GIT_CONFIG_COUNT= +02",
+	}
+	assert.Equal(t, slices.Concat(env, []string{
+		"GIT_CONFIG_COUNT=3", "GIT_CONFIG_KEY_2=fetch.unpackLimit", "GIT_CONFIG_VALUE_2=1",
+	}), WithPackedFetches(env))
+	for _, count := range []string{"invalid", "-1", "1 ", "2147483647", "2147483648"} {
+		invalid := []string{"GIT_CONFIG_COUNT=" + count}
+		assert.Equal(t, invalid, WithPackedFetches(invalid), "count %q must remain for Git to read", count)
+	}
+}

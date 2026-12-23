@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/goadesign/highbay/internal/gitenv"
+	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/goadesign/highbay/verify/suite"
 	"goa.design/goa-ai/eval"
@@ -151,7 +152,14 @@ type (
 	runner struct {
 		// evidenceDir receives every command's stdout and stderr.
 		evidenceDir string
+		// download stops Go and its Git children together if the run is canceled.
+		download DownloadRunner
 	}
+
+	// DownloadRunner runs only go mod download. A supervised executor keeps
+	// the command in its own group. Direct callers give the download its own
+	// group so stopping it cannot signal the caller or other work.
+	DownloadRunner func(*exec.Cmd) error
 
 	// buildToolchain is what a candidate build runs with.
 	buildToolchain struct {
@@ -185,6 +193,10 @@ const (
 	// maxErrorExcerpt bounds how much of a failed command's output an error
 	// message quotes; the full output stays in the evidence directory.
 	maxErrorExcerpt = 4 << 10
+	// DownloadStopGrace gives Git time to release fetch locks after SIGTERM.
+	DownloadStopGrace = time.Second
+	// downloadDrainTimeout bounds waiting for a standalone download's group.
+	downloadDrainTimeout = 5 * time.Second
 	// suiteStopGrace is how long the suite gets to stop its candidates and
 	// report after SIGTERM before it is killed.
 	suiteStopGrace = 30 * time.Second
@@ -227,7 +239,8 @@ func IsCommitID(commit string) bool {
 // private evidence files. Errors name the files without quoting their output.
 // Compiler failures retain bounded build-output excerpts.
 //
-// Run starts its builds, the suite and the candidates the suite runs in the
+// Run gives dependency downloads their own process group. It starts the
+// offline builds, the suite and the candidates the suite runs in the
 // caller's process group and does not stop processes they leave behind: its
 // caller must run it inside an owning group that it stops afterwards, as
 // `highbay verify-run execute` does under its supervisor.
@@ -250,16 +263,17 @@ func IsCommitID(commit string) bool {
 func Run(
 	ctx context.Context, p Plan, environ []string, buildCacheDir string, record ProgressRecorder,
 ) (Report, error) {
-	return RunWithStartup(ctx, p, environ, nil, buildCacheDir, record)
+	return RunWithStartup(ctx, p, environ, nil, buildCacheDir, record, runDownload)
 }
 
 // RunWithStartup verifies the prepared candidate with the selected local
 // development values carried separately from the test program's environment.
+// The caller supplies the runner that stops its dependency downloads.
 func RunWithStartup(
 	ctx context.Context, p Plan, environ []string, values map[string]string,
-	buildCacheDir string, record ProgressRecorder,
+	buildCacheDir string, record ProgressRecorder, download DownloadRunner,
 ) (Report, error) {
-	prep, err := prepare(ctx, p, buildCacheDir, record)
+	prep, err := prepare(ctx, p, buildCacheDir, record, download)
 	if err != nil {
 		return Report{}, err
 	}
@@ -276,21 +290,28 @@ func CandidateBinariesDir(workDir string) string {
 // Prepare runs the trusted preparation Run starts with: it checks the plan,
 // clones the candidate at its exact commit and builds its binaries into
 // WorkDir/candidate-bin, then clones the suite at its exact commit and builds
-// it into WorkDir/suite-bin, with the same build and evidence
-// rules Run documents. Run calls it before describing and running the suite;
-// a live CP3 target calls it before starting the suite in --live mode, so
-// both build exactly the same way. The caller owns the process group, as for
-// Run. buildCacheDir is required and retains compiled packages independently
+// it into WorkDir/suite-bin, with the same build and evidence rules Run
+// documents. Run and PrepareLive use the same preparation. Prepare gives
+// dependency downloads their own group. The caller owns the group for other
+// commands, as for Run.
+// buildCacheDir is required and retains compiled packages independently
 // of WorkDir. It is a trusted compiler input: same-user code can change it
 // and affect a later binary or test program without changing the selected source.
 // Every error is a *StageError.
 func Prepare(ctx context.Context, p Plan, buildCacheDir string) (Prepared, error) {
-	return prepare(ctx, p, buildCacheDir, nil)
+	return prepare(ctx, p, buildCacheDir, nil, runDownload)
+}
+
+// PrepareLive builds a live target using its executor's download runner.
+func PrepareLive(
+	ctx context.Context, p Plan, buildCacheDir string, download DownloadRunner,
+) (Prepared, error) {
+	return prepare(ctx, p, buildCacheDir, nil, download)
 }
 
 // prepare builds the candidate and suite for both live targets and accepted runs.
 func prepare(
-	ctx context.Context, p Plan, buildCacheDir string, record ProgressRecorder,
+	ctx context.Context, p Plan, buildCacheDir string, record ProgressRecorder, download DownloadRunner,
 ) (Prepared, error) {
 	if buildCacheDir == "" {
 		return Prepared{}, stageError(StageCheckout, summaryPlan, errors.New("build cache directory is required"))
@@ -351,7 +372,7 @@ func prepare(
 			return Prepared{}, stageError(StageCheckout, summaryPlan, fmt.Errorf("create %s: %w", dir, err))
 		}
 	}
-	r := &runner{evidenceDir: evidenceDir}
+	r := &runner{evidenceDir: evidenceDir, download: download}
 	binding := Binding{
 		CandidateCommit: p.CandidateCommit,
 		RequestRevision: p.RequestRevision,
@@ -578,15 +599,15 @@ func ValidateArtifactName(name string) error {
 // plan's repository may be remote (highbay verify -candidate-repo <url>).
 func (r *runner) checkout(ctx context.Context, label, repo, commit, dir string) error {
 	env := gitenv.WithoutRedirects(os.Environ())
-	if err := r.run(ctx, "clone-"+label, "", env, "git", "-c", "core.hooksPath=/dev/null",
+	if err := r.run(ctx, "clone-"+label, "", env, (*exec.Cmd).Run, "git", "-c", "core.hooksPath=/dev/null",
 		"clone", "--quiet", "--no-checkout", "--template=", repo, dir); err != nil {
 		return fmt.Errorf("check out %s: %w", label, err)
 	}
-	if err := r.run(ctx, "checkout-"+label, dir, env, "git", "-c", "core.hooksPath=/dev/null",
+	if err := r.run(ctx, "checkout-"+label, dir, env, (*exec.Cmd).Run, "git", "-c", "core.hooksPath=/dev/null",
 		"-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", commit+"^{commit}"); err != nil {
 		return fmt.Errorf("check out %s: %w", label, err)
 	}
-	if err := r.run(ctx, "head-"+label, dir, env, "git", "rev-parse", "HEAD"); err != nil {
+	if err := r.run(ctx, "head-"+label, dir, env, (*exec.Cmd).Run, "git", "rev-parse", "HEAD"); err != nil {
 		return fmt.Errorf("check out %s: %w", label, err)
 	}
 	head, err := os.ReadFile(filepath.Join(r.evidenceDir, "head-"+label+".stdout"))
@@ -602,7 +623,7 @@ func (r *runner) checkout(ctx context.Context, label, repo, commit, dir string) 
 
 // describe reads the scenario declarations before launch.
 func (r *runner) describe(ctx context.Context, env []string, suiteBin string) (suite.Declaration, error) {
-	if err := r.run(ctx, "describe", "", env, suiteBin, "--describe"); err != nil {
+	if err := r.run(ctx, "describe", "", env, (*exec.Cmd).Run, suiteBin, "--describe"); err != nil {
 		return suite.Declaration{}, fmt.Errorf("describe suite: %w", err)
 	}
 	var d suite.Declaration
@@ -687,7 +708,10 @@ func (r *runner) runSuite(
 // label. Only the fixed operation, wrapped process cause and evidence filename
 // leave this owner: child output may contain operator credentials. env, when
 // non-nil, replaces the inherited environment.
-func (r *runner) run(ctx context.Context, label, dir string, env []string, name string, args ...string) error {
+func (r *runner) run(
+	ctx context.Context, label, dir string, env []string, run func(*exec.Cmd) error,
+	name string, args ...string,
+) error {
 	stdout, stderr, err := r.outputs(label)
 	if err != nil {
 		return err
@@ -698,7 +722,7 @@ func (r *runner) run(ctx context.Context, label, dir string, env []string, name 
 	cmd.Dir = dir
 	cmd.Env = env
 	cmd.Stdout, cmd.Stderr = stdout, stderr
-	if err := cmd.Run(); err != nil {
+	if err := run(cmd); err != nil {
 		return fmt.Errorf("%s: %w; diagnostic output is private in %s", label, err, stderr.Name())
 	}
 	return nil
@@ -725,10 +749,11 @@ func (r *runner) prepareBuild(
 	ctx context.Context, label, moduleDir, workDir string,
 ) (buildToolchain, error) {
 	env := append(gitenv.WithoutRedirects(os.Environ()), "GOWORK=off")
-	if err := r.run(ctx, "go-mod-download-"+label, moduleDir, env, "go", "mod", "download"); err != nil {
+	downloadEnv := gitenv.WithPackedFetches(env)
+	if err := r.run(ctx, "go-mod-download-"+label, moduleDir, downloadEnv, r.download, "go", "mod", "download"); err != nil {
 		return buildToolchain{}, fmt.Errorf("download %s modules: %w", label, err)
 	}
-	if err := r.run(ctx, "go-env-"+label, moduleDir, env, "go", "env", "GOROOT", "GOMODCACHE"); err != nil {
+	if err := r.run(ctx, "go-env-"+label, moduleDir, env, (*exec.Cmd).Run, "go", "env", "GOROOT", "GOMODCACHE"); err != nil {
 		return buildToolchain{}, fmt.Errorf("resolve %s toolchain: %w", label, err)
 	}
 	out, err := os.ReadFile(filepath.Join(r.evidenceDir, "go-env-"+label+".stdout"))
@@ -747,6 +772,14 @@ func (r *runner) prepareBuild(
 		return buildToolchain{}, fmt.Errorf("create build home: %w", err)
 	}
 	return toolchain, nil
+}
+
+// runDownload owns the command's group for a caller with no executor group.
+// When a download is canceled, it lets Git remove its locks before draining
+// any processes the command left behind.
+func runDownload(cmd *exec.Cmd) error {
+	runErr, stopErr := procgroup.Run(cmd, syscall.SIGTERM, DownloadStopGrace, downloadDrainTimeout)
+	return errors.Join(runErr, stopErr)
 }
 
 // excerptFile returns the end of the evidence file at path, described as
