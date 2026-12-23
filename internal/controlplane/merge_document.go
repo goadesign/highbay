@@ -1,9 +1,15 @@
-// This file renders the repository record of the exact verification and review that landed.
+// This file renders the layout and design record that the project owner
+// reviews and writes when merging an exact passed verification.
 package controlplane
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -61,6 +67,108 @@ func (c *ControlPlane) mergedDesignEvidence(
 		evidence.revisions = append(evidence.revisions, revision)
 	}
 	return evidence, nil
+}
+
+// buildMergedProjectFiles creates the generated layout and review commit after
+// the live integration. It keeps the project's commit signing policy.
+func buildMergedProjectFiles(
+	ctx context.Context, repo, parentCommit, prefix, integrationBase, hooks, branch string,
+	overrides map[string]json.RawMessage, evidence mergedDesignEvidence,
+) (commitOID, designPath string, err error) {
+	tree, designPath, err := buildMergedProjectTree(ctx, repo, repo, "", parentCommit,
+		prefix, integrationBase, overrides, evidence)
+	if err != nil {
+		return "", "", err
+	}
+	if tree == "" {
+		return parentCommit, designPath, nil
+	}
+	sign, err := runGitRead(ctx, repo, "config", "--type=bool", "--default=false", "--get", "commit.gpgsign")
+	if err != nil {
+		return "", "", err
+	}
+	args := []string{"commit-tree", tree, "-p", parentCommit, "-m", "Record build review and verification"}
+	if strings.TrimSpace(string(sign)) == "true" {
+		args = append(args, "-S")
+	}
+	commit, err := runMergeGit(ctx, repo, hooks, branch, args...)
+	if err != nil {
+		return "", "", err
+	}
+	return strings.TrimSpace(commit), designPath, nil
+}
+
+// buildMergedProjectTree renders the same files for preview and integration.
+// The preview's object store owns new objects, while identityRepo supplies the
+// project committer named in the document. An empty tree means no file changed.
+func buildMergedProjectTree(
+	ctx context.Context, repo, identityRepo, indexParent, parentCommit, prefix, integrationBase string,
+	overrides map[string]json.RawMessage, evidence mergedDesignEvidence,
+) (tree, designPath string, retErr error) {
+	files := map[string][]byte{}
+	if len(overrides) != 0 {
+		raw, found, err := readGitBlob(ctx, repo, parentCommit, prefix+diagramLayoutPath)
+		if err != nil {
+			return "", "", err
+		}
+		var existing map[string]json.RawMessage
+		if found {
+			existing, err = decodeStrictRawObject(raw)
+			if err != nil {
+				return "", "", fmt.Errorf("parse %s at %s: %w", diagramLayoutPath, parentCommit, err)
+			}
+		}
+		desired, err := marshalPrettyMergedLayout(existing, overrides)
+		if err != nil {
+			return "", "", err
+		}
+		if !bytes.Equal(raw, desired) {
+			files[prefix+diagramLayoutPath] = desired
+		}
+	}
+	designPath, design, err := mergedSystemDocument(ctx, repo, parentCommit, prefix)
+	if err != nil {
+		return "", "", err
+	}
+	if designPath != "" {
+		who, err := runGitRead(ctx, identityRepo, "var", "GIT_COMMITTER_IDENT")
+		if err != nil {
+			return "", "", err
+		}
+		name, _, _ := strings.Cut(string(who), " <")
+		updated, err := renderMergedDesign(design, evidence, name, integrationBase)
+		if err != nil {
+			return "", "", err
+		}
+		if !bytes.Equal(design, updated) {
+			files[designPath] = updated
+		}
+	}
+	if len(files) == 0 {
+		return "", designPath, nil
+	}
+
+	tmpDir, err := os.MkdirTemp(indexParent, "highbay-merged-index-*")
+	if err != nil {
+		return "", "", fmt.Errorf("create temporary Git index directory: %w", err)
+	}
+	defer func() {
+		retErr = errors.Join(retErr, os.RemoveAll(tmpDir))
+	}()
+	index := filepath.Join(tmpDir, "index")
+	if _, err := runGitPlumbingWithStdin(ctx, repo, index, nil, "read-tree", parentCommit); err != nil {
+		return "", "", err
+	}
+	if err := writeDesignIndex(ctx, repo, index, slices.Sorted(maps.Keys(files)), func(file string) (io.ReadCloser, error) {
+		return io.NopCloser(bytes.NewReader(files[file])), nil
+	}); err != nil {
+		return "", "", err
+	}
+	tree, err = runGitPlumbingWithStdin(ctx, repo, index, nil, "write-tree")
+	if err != nil {
+		return "", "", err
+	}
+	return tree, designPath, nil
 }
 
 // mergedSystemDocument locates the project's system overview in the

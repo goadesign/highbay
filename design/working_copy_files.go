@@ -48,20 +48,17 @@ var WorkingCopyFiles = Type("WorkingCopyFiles", func() {
 	Required("revision", "files", "total", "last_check_matches")
 })
 
-// WorkingCopyTextOmission names why a version or patch has no displayable text.
-var WorkingCopyTextOmission = Type("WorkingCopyTextOmission", String, func() {
-	Description("A file or patch whose text was omitted due to kind, size, content or unresolved index entries.")
-	Enum("non_regular", "non_text", "too_large", "conflict", "metadata_only")
+// ResolvedWorkingCopyIndex holds the comparisons through a single index entry.
+var ResolvedWorkingCopyIndex = Type("ResolvedWorkingCopyIndex", func() {
+	Description("The index has at most one entry for the path. An untracked path has no entry, so both comparisons are unchanged and its text is the current file.")
+	Attribute("staged", FilePatch, "Changes from the current HEAD entry to the index entry.")
+	Attribute("unstaged", FilePatch, "Changes from the index entry to the working file.")
+	Required("staged", "unstaged")
 })
 
-// AbsentWorkingCopyFile marks a deletion or missing file in the working tree.
-var AbsentWorkingCopyFile = Type("AbsentWorkingCopyFile", func() {
-	Description("The currently listed path has no file in the working tree. An authorized deletion can still have a comparison.")
-})
-
-// UnchangedWorkingCopyFile marks one comparison with no changes to display.
-var UnchangedWorkingCopyFile = Type("UnchangedWorkingCopyFile", func() {
-	Description("There are no changes to display for this pair of versions. An untracked file is read as current text and has no index comparison.")
+// UnresolvedWorkingCopyIndex marks a path whose merge stages are still in the index.
+var UnresolvedWorkingCopyIndex = Type("UnresolvedWorkingCopyIndex", func() {
+	Description("The index holds unresolved merge stages for the path, so there is no single index version to compare with HEAD or with the working file. The current working file can still have text.")
 })
 
 // WorkingCopyFileDetail holds the current text and separate staged and unstaged comparisons.
@@ -69,27 +66,13 @@ var WorkingCopyFileDetail = Type("WorkingCopyFileDetail", func() {
 	Description("One affected path read from the current Builder working copy and its exact Git entries. These versions describe a live read, not a historical snapshot.")
 	Attribute("file", WorkingCopyFile, "The selected path and the current status used to read it.")
 	Attribute("head", RepositoryCommit, "The current checked-out commit used for the staged comparison.")
-	OneOf("current", "Text of the current working file, or the reason no text is available.", func() {
-		TypeName("WorkingCopyFileText")
-		Attribute("text", String, "Exact text from the current regular file, preserving any final newline.")
-		Attribute("absent", AbsentWorkingCopyFile)
-		Attribute("omitted", WorkingCopyTextOmission)
+	Attribute("current", FileText, "The current working file.")
+	OneOf("index", "The path's index state: one entry with its staged and unstaged comparisons, or unresolved merge stages with neither.", func() {
+		TypeName("WorkingCopyIndex")
+		Attribute("resolved", ResolvedWorkingCopyIndex)
+		Attribute("unresolved", UnresolvedWorkingCopyIndex)
 	})
-	Attribute("staged", WorkingCopyPatch, "Changes from the current HEAD entry to the current stage-zero index entry.")
-	Attribute("unstaged", WorkingCopyPatch, "Changes from the current stage-zero index entry to the working file.")
-	Required("file", "head", "current", "staged", "unstaged")
-})
-
-// WorkingCopyPatch contains one comparison or explains its absence.
-var WorkingCopyPatch = Type("WorkingCopyPatch", func() {
-	Description("The unified hunks for one comparison of current working-copy versions, or its explicit outcome without hunks.")
-	OneOf("content", "Text hunks, no changes, or a reason the comparison has no displayable text.", func() {
-		TypeName("WorkingCopyPatchContent")
-		Attribute("patch", String, "The complete unified diff hunks for this file only, with original diff signs and line endings.")
-		Attribute("unchanged", UnchangedWorkingCopyFile)
-		Attribute("omitted", WorkingCopyTextOmission)
-	})
-	Required("content")
+	Required("file", "head", "current", "index")
 })
 
 // workingCopyStatusColumn describes one character of NUL-delimited Git porcelain status.

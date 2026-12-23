@@ -276,12 +276,15 @@ func (c *ControlPlane) projectChangeStage(
 	}
 
 	if len(passed) > 0 {
-		merged, err := c.projectBuildMerged(ctx, passed)
+		merged, err := c.projectBuildMerged(ctx, *build, passed)
 		if err != nil {
 			return "", "", err
 		}
 		if merged {
 			return "merged", "", nil
+		}
+		if build.MergeAttempt != nil && stage == "approve" {
+			attention = "Review the current branch before trying to merge again."
 		}
 	}
 	return stage, attention, nil
@@ -289,7 +292,7 @@ func (c *ControlPlane) projectChangeStage(
 
 // projectBuildMerged checks the current branch against eligible passes.
 // One read deadline bounds the branch and commit checks.
-func (c *ControlPlane) projectBuildMerged(ctx context.Context, passed []verifyrun.Run) (bool, error) {
+func (c *ControlPlane) projectBuildMerged(ctx context.Context, build buildFile, passed []verifyrun.Run) (bool, error) {
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 	repo, _, err := resolveStarterRepo(work, c.currentWorkspaceDir())
@@ -300,6 +303,6 @@ func (c *ControlPlane) projectBuildMerged(ctx context.Context, passed []verifyru
 	if err != nil {
 		return false, err
 	}
-	merged, err := buildRunTaken(work, repo, strings.TrimSpace(string(head)), passed)
+	merged, err := buildRunTaken(work, repo, strings.TrimSpace(string(head)), build, passed)
 	return merged != nil, err
 }

@@ -1197,6 +1197,7 @@ var _ = Service("highbay", func() {
 	storyRefreshMethods()
 	teamMethods()
 	agentWorkflowMethods()
+	mergeReviewMethods()
 	changeListMethods()
 	briefMethods()
 	migrationMethods()

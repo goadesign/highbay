@@ -29,6 +29,9 @@ type verificationPageFixture struct {
 	live     genhighbay.LiveTargetLifecycle
 	model    *genhighbay.ModelConnection
 	roles    []*genhighbay.TeamRoleState
+
+	// prepareUnavailable makes the first preparation fail before the destination is confirmed.
+	prepareUnavailable bool
 }
 
 // TestViewsPageKeepsApprovalOnTheExactRun selects an earlier report, then
@@ -36,6 +39,7 @@ type verificationPageFixture struct {
 func TestViewsPageKeepsApprovalOnTheExactRun(t *testing.T) {
 	t.Parallel()
 	fixture := newVerificationPageFixture(t)
+	fixture.prepareUnavailable = true
 	user := asCaller(pageOwner, CallerUser)
 	guide := asCaller(pageOwner, CallerGuide)
 	agreed, err := fixture.GetChange(user, &genhighbay.GetChangePayload{ChangeID: fixture.current.ChangeID})
@@ -71,15 +75,54 @@ func TestViewsPageKeepsApprovalOnTheExactRun(t *testing.T) {
 	ps := startPageServer(t, fixture)
 	runPageScript(t, ps, map[string]any{
 		"change": fixture.current.ChangeID, "run": fixture.current.RunID, "earlier": fixture.earlier.RunID,
-		"target": fixture.current.TargetID, "tip": fixture.tip, "newTip": strings.Repeat("e", 40),
+		"tip": fixture.tip, "newTip": strings.Repeat("e", 40),
+		"review":      mergeReviewID(fixture.current.RunID, fixture.tip),
+		"newReview":   mergeReviewID(fixture.current.RunID, strings.Repeat("e", 40)),
 		"agreedTitle": agreed.Summary, "keptTitle": revised.ProposedRevision.Summary,
 	}, `
 const dialog = (page) => page.$('main[data-view="verdict"]');
 const findButton = (page, text) => page.$$("button").find(button => button.textContent.trim() === text && !button.disabled);
 const link = (page, text) => page.$$("main a").find(item => item.textContent.trim() === text);
 const search = "?change=" + input.change + "&verdict=" + input.run;
+const prepare = "/verifications/" + input.run + "/merge-review";
 let page = await openPage(origin, {link: input.link, search});
+await until(() => page.text(".verification-destination").includes("Could not check the merge destination."),
+  "the decision area did not explain the missing destination");
+const recoverReview = findButton(page, "Retry comparison");
+expect(recoverReview && recoverReview.closest(".verification-destination") && !findButton(page, "Approve and merge"),
+  "the unprepared decision lost its inline review action or offered approval");
+expect(page.sent("POST", prepare).length === 1, "automatic preparation started more than once");
+const fetchPage = page.win.fetch;
+let finishPreparation;
+const heldPreparation = new Promise(resolve => { finishPreparation = resolve; });
+page.win.fetch = async (url, init) => {
+  const response = await fetchPage(url, init);
+  if (init?.method === "POST" && new URL(url, page.win.location.href).pathname === prepare) await heldPreparation;
+  return response;
+};
+recoverReview.focus();
+recoverReview.click();
+const closePending = await until(() => page.$('button[aria-label="Close Review changes"]'), "retry did not open the pane");
+await until(() => page.text(".dp-body [role=status]").includes("Preparing the merge comparison"), "retry did not show its pending state");
+const evidence = link(page, "Evidence & runs");
+evidence.focus();
+closePending.click();
+await until(() => !page.$('button[aria-label="Close Review changes"]'), "closing during preparation left the pane open");
+await new Promise(resolve => page.win.requestAnimationFrame(resolve));
+expect(page.doc.activeElement === evidence, "closing during preparation took focus from Evidence & runs");
+finishPreparation();
+const readyReview = await until(() => findButton(page, "Review changes"), "the closed comparison did not finish preparing");
+expect(page.doc.activeElement === evidence, "finishing preparation took focus from Evidence & runs");
+readyReview.focus();
+readyReview.click();
+await until(() => page.$('button[aria-label="Open refund.txt"]'), "Review changes did not retry preparation");
+expect(page.sent("POST", prepare).length === 2, "the explicit retry did not issue one preparation");
+page.$('button[aria-label="Close Review changes"]').click();
+await until(() => page.doc.activeElement === readyReview, "closing the recovered comparison lost the review button");
 const approve = await until(() => findButton(page, "Approve and merge"), "the exact current passed result was not actionable");
+expect(page.$(".verification-destination code").textContent === "main" &&
+  approve.closest('[aria-label="Decision"]').querySelector("button") === readyReview,
+  "the current destination and review must come before the merge action");
 expect(page.text("main h1") === "1 scenario passed", "the verdict did not show the current result");
 link(page, "Evidence & runs").click();
 const picker = await until(() => page.$('main[data-view="verdict"] .verification-evidence [role="combobox"]'), "the run picker did not open");
@@ -136,14 +179,108 @@ refuseDetails();
 await new Promise(resolve => setTimeout(resolve, 0));
 expect(!page.$(detailRecovery) && page.sent("POST", "/team/messages").length === 0,
   "a late refusal opened recovery on another screen or sent a message");
+const open = await until(() => findButton(page, "Review changes"), "the comparison had no route from Validate");
+const prepareCount = page.sent("POST", prepare).length;
+open.focus();
+open.click();
+const path = await until(() => page.$('button[aria-label="Open refund.txt"]'), "the comparison did not open its first page");
+expect(page.sent("POST", prepare).length === prepareCount, "opening a ready comparison prepared it again");
+const searchField = page.$('input[aria-label="Search changed paths"]');
+const setSearch = Object.getOwnPropertyDescriptor(page.win.HTMLInputElement.prototype, "value").set;
+setSearch.call(searchField, "not-a-changed-file");
+searchField.dispatchEvent(new page.win.Event("input", {bubbles: true}));
+findButton(page, "Search").click();
+const clear = await until(() => findButton(page, "Clear search"), "the empty search did not offer to clear its query");
+expect(page.text(".file-review-list").includes("No changed files match this search.") && !path.isConnected,
+  "the empty search kept showing paths from the earlier page");
+clear.focus();
+clear.click();
+const restoredPath = await until(() => page.$('button[aria-label="Open refund.txt"]'), "clearing the query did not restore the first page");
+expect(searchField.value === "" && page.doc.activeElement === searchField, "clearing the query lost focus on its search field");
+restoredPath.focus();
+restoredPath.click();
+await until(() => page.text(".merge-review-file").includes("Apply the refund limit."), "the file diff did not show proposed text");
+findButton(page, "Before").focus();
+await until(() => page.text('[role="tabpanel"]:not([hidden])').includes("This file is added."), "Before did not show absence");
+findButton(page, "After").focus();
+await until(() => page.text('[role="tabpanel"]:not([hidden])').includes("Apply the refund limit."), "After did not show the proposed file");
+page.$('button[aria-label="Back to files"]').click();
+await until(() => page.doc.activeElement === restoredPath, "returning to the file list did not restore the opened path");
+findButton(page, "Next files").click();
+await until(() => page.$('button[aria-label="Open tests.txt"]'), "the next page of the same comparison did not open");
+expect(!page.$('button[aria-label="Open refund.txt"]'), "moving forward appended the previous page");
+findButton(page, "Previous files").click();
+await until(() => page.$('button[aria-label="Open refund.txt"]'), "the previous page did not return");
+
+async function staleNextPage(moveFocus) {
+  let releaseList;
+  const files = "/merge-reviews/" + input.review + "/files";
+  const staleID = (input.review[0] === "0" ? "1" : "0") + input.review.slice(1);
+  page.win.fetch = async (url, init) => {
+    if (new URL(url, page.win.location.href).pathname.endsWith(files)) {
+      await new Promise(resolve => { releaseList = resolve; });
+      return fetchPage(String(url).replace(files, "/merge-reviews/" + staleID + "/files"), init);
+    }
+    return fetchPage(url, init);
+  };
+  const next = findButton(page, "Next files");
+  next.focus();
+  next.click();
+  await until(() => releaseList !== undefined, "the next page request did not start");
+  const outside = link(page, "Evidence & runs");
+  if (moveFocus) outside.focus();
+  releaseList();
+  const blocked = await until(() => page.$$(".dp-body [role=status]").find(status =>
+    status.textContent.includes("The merge comparison changed")), "the stale reply did not reach the pane");
+  expect(page.doc.activeElement === (moveFocus ? outside : blocked),
+    moveFocus ? "the stale reply took focus from Evidence & runs" : "the stale reply lost pane focus");
+
+  let releaseRefresh;
+  const heldRefresh = new Promise(resolve => { releaseRefresh = resolve; });
+  page.win.fetch = async (url, init) => {
+    const response = await fetchPage(url, init);
+    if (init?.method === "POST" && new URL(url, page.win.location.href).pathname === prepare) await heldRefresh;
+    return response;
+  };
+  const refresh = findButton(page, "Refresh comparison");
+  refresh.focus();
+  refresh.click();
+  const preparing = await until(() => page.$$(".dp-body [role=status]").find(status =>
+    status.textContent.includes("Preparing the merge comparison")), "Refresh did not show its pending state");
+  expect(page.doc.activeElement === preparing, "Refresh lost focus when its button disappeared");
+  if (moveFocus) outside.focus();
+  releaseRefresh();
+  await until(() => page.$('button[aria-label="Open refund.txt"]'), "Refresh did not restore the first page");
+  expect(page.doc.activeElement === (moveFocus ? outside : page.$(".dp-body h3")),
+    moveFocus ? "Refresh took focus from Evidence & runs" : "Refresh did not focus Changed files");
+  page.win.fetch = fetchPage;
+}
+
+await staleNextPage(false);
+await staleNextPage(true);
+const closeReview = page.$('button[aria-label="Close Review changes"]');
+closeReview.focus();
+closeReview.click();
+await until(() => page.doc.activeElement === open, "closing the comparison did not return to its opener");
+expect(page.sent("POST", "/changes/" + input.change + "/approve-and-merge").length === 0,
+  "reading the comparison posted an approval");
+open.click();
+const openFile = await until(() => page.$('button[aria-label="Open refund.txt"]'), "the comparison did not reopen");
+openFile.click();
+await until(() => page.text(".merge-review-file").includes("Apply the refund limit."), "the comparison file did not reopen");
 restored.click();
 const initial = await until(() => page.sent("POST", "/changes/" + input.change + "/approve-and-merge")[0],
   "the current passed run was not sent for approval");
-expect(initial.body.run_id === input.run && initial.body.target_id === input.target &&
-  initial.body.expected_head_commit === input.tip && initial.body.target_branch === "main",
-  "approval did not name the exact run, target and observed destination");
+expect(initial.body.run_id === input.run && initial.body.review_id === input.review,
+  "approval did not name the exact run and reviewed comparison");
 await until(() => dialog(page) && page.text("main").includes("Your approval is saved.") &&
   page.text("main").includes("The branch moved"), "the refused merge did not retain the approval or explain the refusal");
+await until(() => page.text("[data-detail-pane] .dp-sub").includes(input.newTip.slice(0, 8)) && page.$('button[aria-label="Open refund.txt"]'),
+  "the open comparison did not show the new destination");
+expect(!page.$(".merge-review-file"), "the new comparison carried over the old file selection");
+expect(findButton(page, "Review changes") === open, "changing the destination replaced the review button");
+page.$('button[aria-label="Close Review changes"]').click();
+await until(() => page.doc.activeElement === open, "closing after the destination changed lost keyboard focus");
 expect(!findButton(page, "Approve and merge"), "the saved approval offered to approve again");
 page.close();
 
@@ -152,9 +289,8 @@ const merge = await until(() => findButton(page, "Merge"), "reopening the approv
 expect(page.text("main").includes(input.newTip.slice(0, 8)), "the retry did not show the new destination commit");
 merge.click();
 const retry = await until(() => page.sent("POST", "/changes/" + input.change + "/merge")[0], "retry did not send Merge");
-expect(retry.body.run_id === input.run && retry.body.target_id === input.target &&
-  retry.body.expected_head_commit === input.newTip && retry.body.report_digest === initial.body.report_digest,
-  "retry did not keep the approval and use the newly observed tip");
+expect(retry.body.run_id === input.run && retry.body.review_id === input.newReview,
+  "retry did not use the new comparison with the saved approval");
 expect(page.sent("POST", "/changes/" + input.change + "/approve-and-merge").length === 0,
   "retry recorded approval again");
 await until(() => page.$('main[data-view="project"]') && page.text(".project-merge-notice").includes("Merged into main"),
@@ -547,11 +683,21 @@ func TestViewsPageMergesTheExplicitEarlierResult(t *testing.T) {
 	ps := startPageServer(t, fixture)
 	runPageScript(t, ps, map[string]any{
 		"change": failedRun.ChangeID, "run": failedRun.RunID, "earlier": fixture.earlier.RunID,
-		"earlierTarget": earlierTarget.ID, "tip": fixture.tip,
+		"review": mergeReviewID(fixture.earlier.RunID, fixture.tip),
 	}, `
 const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
 const find = (text, root = "") => page.$$(root + " button").find(button => button.textContent === text && !button.disabled);
 const previous = await until(() => find("Merge last verified result", "main"), "the eligible earlier verification was unavailable");
+const review = find("Review changes", "main");
+expect(review && review.closest(".verification-destination")?.textContent.includes("Merges the earlier verified result into main") &&
+  previous.closest('[aria-label="Decision"]').querySelector("button") === review,
+  "the earlier result's destination and review must come before the merge action");
+review.click();
+await until(() => page.text(".dp-sub").includes("last verified result"), "the comparison did not identify the earlier verified result");
+expect(page.sent("POST", "/verifications/" + input.earlier + "/merge-review").length > 0 &&
+  page.sent("POST", "/verifications/" + input.run + "/merge-review").length === 0,
+  "opening Review changes prepared the failed run instead of the earlier result");
+page.$('button[aria-label="Close Review changes"]').click();
 previous.click();
 const panel = "#verification-merge-earlier[open]";
 const confirm = await until(() => find("Merge verified result", panel), "the earlier result was not named for confirmation");
@@ -560,8 +706,8 @@ const post = "/changes/" + input.change + "/approve-and-merge";
 expect(page.sent("POST", post).length === 0, "opening the confirmation approved the result");
 confirm.click();
 const request = await until(() => page.sent("POST", post)[0], "the earlier verification was not sent");
-expect(request.body.run_id === input.earlier && request.body.target_id === input.earlierTarget &&
-  request.body.expected_head_commit === input.tip, "the failed target's identity replaced the earlier result");
+expect(request.body.run_id === input.earlier && request.body.review_id === input.review,
+  "the failed target's identity replaced the earlier result's comparison");
 await until(() => page.$('main[data-view="project"]') && page.text(".project-merge-notice").includes("Merged into main") &&
   page.$('section[aria-label="Merged"] a[href="/views?change=' + input.change + '&verdict=' + input.earlier + '"]'),
   "the earlier result did not return home to Project Home with its landed verdict link");
@@ -729,6 +875,63 @@ func (fixture *verificationPageFixture) VerifyBuildTarget(
 	})
 	fixture.target, fixture.current = &progress, &run
 	return pageRunSummary(&run), nil
+}
+
+// PrepareMergeReview supplies the same deterministic browser fixture for the
+// selected run and tip, with an optional first refusal.
+func (fixture *verificationPageFixture) PrepareMergeReview(
+	_ context.Context, payload *genhighbay.PrepareMergeReviewPayload,
+) (*genhighbay.MergeReview, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	if fixture.prepareUnavailable {
+		fixture.prepareUnavailable = false
+		return nil, genhighbay.MakeUnavailable(errors.New("Could not check the merge destination."))
+	}
+	return &genhighbay.MergeReview{
+		ID:          genhighbay.MergeReviewID(mergeReviewID(payload.RunID, fixture.tip)),
+		Destination: &genhighbay.BranchCommit{Branch: "main", HeadCommit: fixture.tip},
+	}, nil
+}
+
+// ListMergeReviewFiles supplies two separate pages of the prepared path list.
+func (fixture *verificationPageFixture) ListMergeReviewFiles(
+	_ context.Context, payload *genhighbay.ListMergeReviewFilesPayload,
+) (*genhighbay.MergeReviewFiles, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	if string(payload.ReviewID) != mergeReviewID(payload.RunID, fixture.tip) {
+		return nil, staleMergeReview()
+	}
+	if payload.Query != nil && *payload.Query == "not-a-changed-file" {
+		return &genhighbay.MergeReviewFiles{Files: []*genhighbay.MergeReviewFile{}, TotalCount: new(0)}, nil
+	}
+	if payload.Offset == 0 {
+		return &genhighbay.MergeReviewFiles{
+			Files:      []*genhighbay.MergeReviewFile{{File: "cmVmdW5kLnR4dA", Name: "refund.txt", Change: "added"}},
+			NextOffset: new(1),
+			TotalCount: new(2),
+		}, nil
+	}
+	return &genhighbay.MergeReviewFiles{Files: []*genhighbay.MergeReviewFile{
+		{File: "dGVzdHMudHh0", Name: "tests.txt", Change: "modified"},
+	}, PreviousOffset: new(0)}, nil
+}
+
+// GetMergeReviewFile supplies one added file with its exact text and patch.
+func (fixture *verificationPageFixture) GetMergeReviewFile(
+	_ context.Context, payload *genhighbay.GetMergeReviewFilePayload,
+) (*genhighbay.FileChangeDetail, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	if string(payload.ReviewID) != mergeReviewID(payload.RunID, fixture.tip) {
+		return nil, staleMergeReview()
+	}
+	before, after, patch := &genhighbay.FileText{}, &genhighbay.FileText{}, &genhighbay.FilePatch{}
+	before.Content.SetAbsent(&genhighbay.AbsentFile{})
+	after.Content.SetText("Apply the refund limit.\n")
+	patch.Content.SetPatch("@@ -0,0 +1 @@\n+Apply the refund limit.\n")
+	return &genhighbay.FileChangeDetail{Before: before, After: after, Patch: patch}, nil
 }
 
 // ApproveAndMerge records the approval and simulates a branch movement for the current result.

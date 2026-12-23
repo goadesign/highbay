@@ -218,24 +218,24 @@ func TestApproveAndMergeExistingSuite(t *testing.T) {
 	build.Slices[0].ProofDigest = computeSliceProofDigest(build.AttemptID, 0, "shop", candidate, tree, "fixture")
 	saveProjectTargetFixture(t, cp, projectBuilds{Current: &build})
 
-	request := func(suiteCommit string) *genhighbay.ApproveAndMergePayload {
+	request := func(suiteCommit string) *mergeSelection {
 		report := passingReport(t, card.RequestRevision, candidate, reportSpec{
 			SuiteID: "shop_acceptance", SuiteCommit: suiteCommit, Environment: "sim",
 			Artifacts: map[string]string{"shop": "d1"},
 		})
 		run := writeTargetVerificationFixture(t, cp, build, report)
-		return &genhighbay.ApproveAndMergePayload{
+		return &mergeSelection{
 			ChangeID: run.ChangeID, RequestRevision: run.Plan.RequestRevision,
 			CandidateCommit: candidate, ReportDigest: report.Digest, TargetBranch: "project",
 			TargetID: genhighbay.BuildTargetID(run.StoryContext.TargetID), RunID: run.RunID, ExpectedHeadCommit: build.Base,
 		}
 	}
-	_, err := cp.ApproveAndMerge(user, request(layout.tests))
+	_, err := testApproveMerge(t, cp, user, request(layout.tests))
 	assertRefusalSays(t, err, "unprocessable", "The saved verification ran a different suite")
 	require.Equal(t, build.Base, productionBuildGit(t, repo, "rev-parse", "refs/heads/project"))
 
 	selected := request(build.Base)
-	landing, err := cp.ApproveAndMerge(user, selected)
+	landing, err := testApproveMerge(t, cp, user, selected)
 	require.NoError(t, err)
 	assert.Equal(t, selected.RunID, landing.RunID)
 	assert.Equal(t, landing.HeadCommit, productionBuildGit(t, repo, "rev-parse", "refs/heads/project"))
@@ -331,7 +331,7 @@ func TestRunChecksAgain(t *testing.T) {
 	writeStudioRunOnDisk(t, runsDir, reportDir, verifyrun.Run{
 		Request: saved, State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: report},
 	})
-	landing, err := cp.ApproveAndMerge(user, &genhighbay.ApproveAndMergePayload{
+	landing, err := testApproveMerge(t, cp, user, &mergeSelection{
 		ChangeID: checks.ChangeID, RequestRevision: run.RequestRevision,
 		CandidateCommit: commit, ReportDigest: report.Digest, TargetBranch: "project",
 		TargetID: result.Target.ID, RunID: run.RunID, ExpectedHeadCommit: commit,

@@ -1127,7 +1127,7 @@ async function openProjectChannel(tab) {
 // measureAndCaptureViewports measures every configured viewport in themes[0]
 // (light) and, when captureDir is set, captures PNG screenshots across every
 // configured viewport and theme, then restores viewports[0] / themes[0].
-async function measureAndCaptureViewports(tab, captureDir, scenarioName, prefix, viewports, themes) {
+async function measureAndCaptureViewports(tab, captureDir, scenarioName, prefix, viewports, themes, checkLayout) {
   const viewportMetrics = {};
   const captures = [];
   const activeThemes = captureDir ? themes : [themes[0]];
@@ -1138,6 +1138,7 @@ async function measureAndCaptureViewports(tab, captureDir, scenarioName, prefix,
       // Keep any active ArrivalToast hovered after viewport resizes so the 7 s
       // auto-tuck timer never races multi-viewport capture passes.
       await hoverArrivalToast(tab);
+      await checkLayout?.(tab, `${scenarioName}/${prefix} (${vp.name}, ${theme})`);
       if (tIdx === 0) {
         await checkStageLinkRows(tab, `${scenarioName}/${prefix} (${vp.name})`);
         await checkCollapseEndsAgentsHeader(tab, `${scenarioName}/${prefix} (${vp.name})`);
@@ -3406,6 +3407,68 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
   const approvalReady = await until(tab, `Array.from(document.querySelectorAll("button"))
     .some(button => !button.disabled && button.textContent.trim() === "Approve and merge")`, 8000);
   if (approvalReady.timed_out) throw new Error("the new result did not offer Approve and merge");
+
+  const reviewChanges = `Array.from(document.querySelectorAll("button"))
+    .find(button => !button.disabled && button.textContent.trim() === "Review changes")`;
+  if (!(await evaluate(tab, `Boolean(${reviewChanges})`))) {
+    throw new Error("Validate did not offer Review changes beside the merge decision");
+  }
+  await evaluate(tab, `(${reviewChanges}).focus(), (${reviewChanges}).click()`);
+  const firstPath = 'document.querySelector(".file-review-row button")';
+  if ((await until(tab, `Boolean(${firstPath})`, 8000)).timed_out) {
+    throw new Error("Validate did not show the prepared integration's changed paths");
+  }
+  await measureAndCaptureViewports(tab, captureDir, scenarioName, "validate-merge-files", viewports, themes, checkMergeReviewLayout);
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  const initialPath = await evaluate(tab, `(${firstPath}).getAttribute("aria-label")`);
+  const pageAction = label => `Array.from(document.querySelectorAll('.file-review-pager button'))
+    .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
+  await evaluate(tab, `(${pageAction("Next files")})?.click()`);
+  if ((await until(tab, `${firstPath} !== null && (${firstPath}).getAttribute("aria-label") !== ${JSON.stringify(initialPath)}`, 8000)).timed_out) {
+    throw new Error("Validate did not replace the first page with a new file window");
+  }
+  await evaluate(tab, `(${pageAction("Previous files")})?.click()`);
+  if ((await until(tab, `${firstPath} !== null && (${firstPath}).getAttribute("aria-label") === ${JSON.stringify(initialPath)}`, 8000)).timed_out) {
+    throw new Error("Validate did not return to the same first page");
+  }
+  await evaluate(tab, `(${firstPath}).click()`);
+  const readyFile = 'document.querySelector(".merge-review-file section") !== null';
+  if ((await until(tab, readyFile, 8000)).timed_out) {
+    throw new Error("Validate did not show the exact selected path's proposed patch");
+  }
+  await measureAndCaptureViewports(tab, captureDir, scenarioName, "validate-merge-file", viewports, themes, checkMergeReviewLayout);
+  await setViewportAndTheme(tab, viewports.find((viewport) => viewport.name === "laptop"), themes[0]);
+  const stepperClear = await evaluate(tab, `(() => {
+    const steps = Array.from(document.querySelectorAll('.workspace-journey li'));
+    const pane = document.querySelector('[data-detail-pane]');
+    if (steps.length !== 4 || pane === null) return false;
+    const paneTop = pane.getBoundingClientRect().top;
+    return steps.every(step => {
+      const { left, right, top, bottom } = step.getBoundingClientRect();
+      return top >= 0 && bottom <= paneTop + 1 && left >= 0 && right <= innerWidth;
+    });
+  })()`);
+  if (!stepperClear) throw new Error("The comparison covers the request stepper at laptop width");
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  for (const version of ["Before", "After"]) {
+    const versionTab = `Array.from(document.querySelectorAll('.file-review-version-tabs [role="tab"]'))
+      .find(button => button.textContent.trim() === ${JSON.stringify(version)})`;
+    await evaluate(tab, `(${versionTab})?.focus()`);
+    if ((await until(tab, `(${versionTab})?.getAttribute("aria-selected") === "true"`, 8000)).timed_out) {
+      throw new Error(`Validate did not switch to the selected file's ${version} version`);
+    }
+    await measureAndCaptureViewports(tab, captureDir, scenarioName, `validate-merge-${version.toLowerCase()}`,
+      viewports, themes, checkMergeReviewLayout);
+    await setViewportAndTheme(tab, viewports[0], themes[0]);
+  }
+  await evaluate(tab, 'document.querySelector(\'button[aria-label="Back to files"]\')?.click()');
+  if ((await until(tab, `${firstPath} !== null && document.activeElement === ${firstPath}`)).timed_out) {
+    throw new Error("Returning to the merge file list lost the opened path");
+  }
+  await evaluate(tab, 'document.querySelector(\'button[aria-label="Close Review changes"]\')?.click()');
+  if ((await until(tab, `document.activeElement === ${reviewChanges}`)).timed_out) {
+    throw new Error("Closing the merge comparison lost the Review changes control");
+  }
 
   const merged = await evaluate(
     tab,
@@ -6842,6 +6905,48 @@ async function checkStageLinkRows(tab, stage) {
     return problems;
   })()`);
   if (detached.length > 0) throw new Error(`${stage} has links sitting on their own full-width row: ${detached.join(", ")}`);
+}
+
+// checkMergeReviewLayout keeps paths, status, and version controls inside the pane's scrollport.
+async function checkMergeReviewLayout(tab, stage) {
+  const problems = await evaluate(tab, `(() => {
+    const pane = document.querySelector('main[data-view="verdict"] [data-detail-pane]');
+    const body = pane?.querySelector('.dp-body');
+    if (!body) return ['missing comparison pane'];
+    const bounds = pane.getBoundingClientRect();
+    const bodyBounds = body.getBoundingClientRect();
+    const failures = [];
+    if (bounds.left < -1 || bounds.right > innerWidth + 1 || bounds.height <= 0) {
+      failures.push('comparison pane outside the viewport');
+    }
+    if (body.scrollWidth > body.clientWidth + 1) failures.push('comparison body scrolls horizontally');
+    for (const control of body.querySelectorAll('button, input')) {
+      const rect = control.getBoundingClientRect();
+      if (rect.width > 0 && (rect.left < bodyBounds.left - 1 || rect.right > bodyBounds.right + 1)) {
+        failures.push(control.getAttribute('aria-label') ?? control.textContent.trim());
+      }
+    }
+    for (const disabled of body.querySelectorAll('.file-review-pager button[aria-disabled="true"]')) {
+      if (disabled.getBoundingClientRect().width > 0 && getComputedStyle(disabled).cursor !== 'not-allowed') {
+        failures.push(disabled.textContent.trim() + ' appears available');
+      }
+    }
+    for (const row of body.querySelectorAll('.file-review-row')) {
+      const name = row.querySelector('.file-review-name').getBoundingClientRect();
+      if (name.width === 0) continue;
+      const parent = row.querySelector('button .file-review-parent')?.getBoundingClientRect();
+      const folder = row.querySelector('.file-review-folder')?.getBoundingClientRect();
+      const kind = row.querySelector('.file-review-kind')?.getBoundingClientRect();
+      if ((folder && (folder.bottom > name.top + 1 || folder.left < bodyBounds.left - 1 ||
+          folder.right > bodyBounds.right + 1)) ||
+          (parent && parent.top < name.bottom - 1) ||
+          (kind && Math.max(name.right, parent?.right ?? 0) > kind.left + 1)) {
+        failures.push(row.querySelector('button').getAttribute('aria-label'));
+      }
+    }
+    return failures;
+  })()`);
+  if (problems.length > 0) throw new Error(`${stage} does not fit the file review: ${problems.join(', ')}`);
 }
 
 // checkBuildWorkerTerminal follows the stage action to the assigned worker's terminal.

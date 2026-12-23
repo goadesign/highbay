@@ -810,7 +810,7 @@ func TestMCPTransportFailureAppearsInHistory(t *testing.T) {
 func TestUserGETRoutesOnlyRead(t *testing.T) {
 	t.Parallel()
 	workspace := t.TempDir()
-	cp := newBuildControlPlane(t, Options{WorkspaceDir: workspace})
+	cp := newBuildControlPlane(t, Options{WorkspaceDir: workspace, RunsDir: t.TempDir()})
 	card := buildableChange(t, cp, "chg")
 	buildRecord := saveAssignedBuildFixture(t, cp, card)
 	srv := httptest.NewServer(NewHTTPHandler(cp, fixtureCredentials(map[string]Principal{
@@ -852,7 +852,10 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 				return card.RequestRevision
 			case "{target_id}":
 				return buildRecord.newestAcceptedTarget().ID
-			case "{repair_id}", "{cleanup_id}", "{op_id}", "{review_id}":
+			case "{run_id}", "{repair_id}", "{cleanup_id}", "{op_id}", "{review_id}":
+				if name == "{review_id}" && strings.HasPrefix(route.Pattern, "/verifications/") {
+					return strings.Repeat("a", 64)
+				}
 				return "0123456789abcdef0123456789abcdef"
 			default:
 				return card.ChangeID
@@ -880,6 +883,10 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 			query.Set("path", "go.mod")
 		case "get_build_working_copy_file":
 			query.Set("revision", strings.Repeat("a", 64))
+			query.Set("file", "Z28ubW9k")
+		case "list_merge_review_files":
+			query.Set("offset", "1")
+		case "get_merge_review_file":
 			query.Set("file", "Z28ubW9k")
 		case "list_repository_finding_files":
 			query.Set("selection", strings.Repeat("a", 64))

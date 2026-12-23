@@ -65,6 +65,9 @@ type Client struct {
 	OpenViewsEndpoint                     goa.Endpoint
 	MergeChangeEndpoint                   goa.Endpoint
 	ApproveAndMergeEndpoint               goa.Endpoint
+	PrepareMergeReviewEndpoint            goa.Endpoint
+	ListMergeReviewFilesEndpoint          goa.Endpoint
+	GetMergeReviewFileEndpoint            goa.Endpoint
 	RunBaselineCheckEndpoint              goa.Endpoint
 	RerunBaselineCheckEndpoint            goa.Endpoint
 	GetBaselineTestFailuresEndpoint       goa.Endpoint
@@ -159,7 +162,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, rerunBaselineCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                    goldenPath,
 		ModelDiagramWritingEndpoint:           modelDiagramWriting,
@@ -211,6 +214,9 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		OpenViewsEndpoint:                     openViews,
 		MergeChangeEndpoint:                   mergeChange,
 		ApproveAndMergeEndpoint:               approveAndMerge,
+		PrepareMergeReviewEndpoint:            prepareMergeReview,
+		ListMergeReviewFilesEndpoint:          listMergeReviewFiles,
+		GetMergeReviewFileEndpoint:            getMergeReviewFile,
 		RunBaselineCheckEndpoint:              runBaselineCheck,
 		RerunBaselineCheckEndpoint:            rerunBaselineCheck,
 		GetBaselineTestFailuresEndpoint:       getBaselineTestFailures,
@@ -1079,6 +1085,8 @@ func (c *Client) OpenViews(ctx context.Context) (res *OpenViewsResult, err error
 //   - "dirty_worktree" (type *goa.ServiceError): Commit or remove tracked changes before merging; untracked files may remain.
 //   - "merge_conflict" (type *goa.ServiceError): Git could not merge the approved commits; the original tracked state was restored, or the error reports that restoration failed. When another Git operation switched or moved the branch during the merge, nothing is undone, so that operation's work is kept, and the error says what was merged.
 //   - "working_copy_busy" (type *goa.ServiceError): A project operation currently owns a working-copy turn; try again when it finishes.
+//   - "stale_merge_review" (type *goa.ServiceError): The selected comparison changed. Reopen Review changes before merging.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the pending merge comparison.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) MergeChange(ctx context.Context, p *MergeChangePayload) (res *MergedBranch, err error) {
@@ -1106,6 +1114,8 @@ func (c *Client) MergeChange(ctx context.Context, p *MergeChangePayload) (res *M
 //   - "dirty_worktree" (type *goa.ServiceError): The approval was saved, but tracked changes block the merge; commit or remove them and merge again.
 //   - "merge_conflict" (type *goa.ServiceError): The approval was saved, but Git could not merge the approved commits; the original tracked state was restored, or the error reports that restoration failed. When another Git operation switched or moved the branch during the merge, nothing is undone, so that operation's work is kept, and the error says what was merged.
 //   - "working_copy_busy" (type *goa.ServiceError): The approval was saved, but a project operation owns a working-copy turn; merge again when it finishes.
+//   - "stale_merge_review" (type *goa.ServiceError): The selected comparison changed. Reopen Review changes before merging.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the pending merge comparison.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) ApproveAndMerge(ctx context.Context, p *ApproveAndMergePayload) (res *MergedBranch, err error) {
@@ -1115,6 +1125,62 @@ func (c *Client) ApproveAndMerge(ctx context.Context, p *ApproveAndMergePayload)
 		return
 	}
 	return ires.(*MergedBranch), nil
+}
+
+// PrepareMergeReview calls the "prepare_merge_review" endpoint of the
+// "highbay" service.
+// PrepareMergeReview may return the following errors:
+//   - "not_approved" (type *goa.ServiceError): The selected run is no longer eligible for approval and merge.
+//   - "merge_already_recorded" (type *goa.ServiceError): This build already merged. Read the saved result.
+//   - "merge_conflict" (type *goa.ServiceError): Git could not prepare the exact integration. The message explains the blocker.
+//   - "detached_head" (type *goa.ServiceError): Check out the local branch that should receive the verified result.
+//   - "not_found" (type *goa.ServiceError): The saved verification or selected changed file could not be found.
+//   - "forbidden" (type *goa.ServiceError): Only the project owner may prepare and read this comparison.
+//   - "stale_merge_review" (type *goa.ServiceError): The comparison inputs changed. Reopen Review changes.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the project or its pending merge comparison.
+//   - error: internal error
+func (c *Client) PrepareMergeReview(ctx context.Context, p *PrepareMergeReviewPayload) (res *MergeReview, err error) {
+	var ires any
+	ires, err = c.PrepareMergeReviewEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*MergeReview), nil
+}
+
+// ListMergeReviewFiles calls the "list_merge_review_files" endpoint of the
+// "highbay" service.
+// ListMergeReviewFiles may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The saved verification or selected changed file could not be found.
+//   - "forbidden" (type *goa.ServiceError): Only the project owner may prepare and read this comparison.
+//   - "stale_merge_review" (type *goa.ServiceError): The comparison inputs changed. Reopen Review changes.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the project or its pending merge comparison.
+//   - error: internal error
+func (c *Client) ListMergeReviewFiles(ctx context.Context, p *ListMergeReviewFilesPayload) (res *MergeReviewFiles, err error) {
+	var ires any
+	ires, err = c.ListMergeReviewFilesEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*MergeReviewFiles), nil
+}
+
+// GetMergeReviewFile calls the "get_merge_review_file" endpoint of the
+// "highbay" service.
+// GetMergeReviewFile may return the following errors:
+//   - "unprocessable" (type *goa.ServiceError): The requested file identity is malformed.
+//   - "not_found" (type *goa.ServiceError): The saved verification or selected changed file could not be found.
+//   - "forbidden" (type *goa.ServiceError): Only the project owner may prepare and read this comparison.
+//   - "stale_merge_review" (type *goa.ServiceError): The comparison inputs changed. Reopen Review changes.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the project or its pending merge comparison.
+//   - error: internal error
+func (c *Client) GetMergeReviewFile(ctx context.Context, p *GetMergeReviewFilePayload) (res *FileChangeDetail, err error) {
+	var ires any
+	ires, err = c.GetMergeReviewFileEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*FileChangeDetail), nil
 }
 
 // RunBaselineCheck calls the "run_baseline_check" endpoint of the "highbay"

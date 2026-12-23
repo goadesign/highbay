@@ -480,3 +480,11 @@
   color: var(--faint);
   opacity: 0.72;
 }
+
+.merge-review-search > input {
+  flex: 1 1 10rem;
+}
+
+.merge-review-file > h3 code {
+  overflow-wrap: anywhere;
+}

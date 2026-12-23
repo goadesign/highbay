@@ -351,12 +351,13 @@ function openWorkspace(
     operation: "approve_and_merge" | "merge_change",
     payload: Operations["merge_change"]["request"],
     before: VerdictAddress,
-  ) {
-    if (verdictPending || !canAct()) return;
+  ): Promise<"stale" | "settled"> {
+    if (verdictPending || !canAct()) return "settled";
     verdictPending = true;
     verdictActionError = undefined;
     render();
     const merged = await request(operation, payload);
+    const stale = !merged.ok && merged.body?.name === "stale_merge_review";
     if (address === before && merged.ok) {
       const agreements = merged.result.merged_agreements;
       const summary = new Intl.ListFormat("en").format(agreements.map((item) => item.summary));
@@ -369,10 +370,11 @@ function openWorkspace(
       navigate({ kind: "project" });
     } else if (address === before && !merged.ok && merged.kind !== "session") {
       await refresh();
-      if (address === before) verdictActionError = merged.message;
+      if (address === before && !stale) verdictActionError = merged.message;
     }
     verdictPending = false;
     render();
+    return stale ? "stale" : "settled";
   }
 
   async function checkTargetAgain(targetID: string, before: VerdictAddress) {
@@ -858,7 +860,7 @@ function openWorkspace(
           verdictActionError={verdictActionError}
           verdictPending={verdictPending}
           onSelectVerdictSetAside={(selection) => { verdictSetAside = selection; render(); }}
-          onMergeVerdict={(op, payload, before) => void mergeVerdict(op, payload, before)}
+          onMergeVerdict={mergeVerdict}
           onCheckTargetAgain={(targetID, before) => void checkTargetAgain(targetID, before)}
           selected={selected} changeTitle={subject}
           subjectError={address.kind !== "project-design" ? subjectError : currentDesign.state.error === null ? null : { message: currentDesign.state.error }}

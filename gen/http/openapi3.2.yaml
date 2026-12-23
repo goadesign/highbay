@@ -5362,22 +5362,18 @@ paths:
                                 $ref: '#/components/schemas/WorkingCopyFileDetail'
                             example:
                                 current:
-                                    type: omitted
-                                    value: metadata_only
+                                    content:
+                                        type: omitted
+                                        value: non_text
                                 file:
                                     index_status: T
                                     key: wb7
                                     name: 4s
                                     worktree_status: U
                                 head: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                staged:
-                                    content:
-                                        type: omitted
-                                        value: metadata_only
-                                unstaged:
-                                    content:
-                                        type: omitted
-                                        value: metadata_only
+                                index:
+                                    type: unresolved
+                                    value: {}
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -7128,16 +7124,16 @@ paths:
             tags:
                 - highbay
             summary: approve_and_merge highbay
-            description: 'The user''s one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into target_branch exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge''s refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build''s workers stop, and Highbay prepares waiting agreements against the new project commit.'
+            description: 'The user''s one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into the destination of the selected comparison exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge''s refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build''s workers stop, and Highbay prepares waiting agreements against the new project commit.'
             operationId: highbay#approve_and_merge
             parameters:
                 - name: change_id
                   in: path
-                  description: Change identifier.
+                  description: Change that owns the selected run.
                   required: true
                   schema:
                     type: string
-                    description: Change identifier.
+                    description: Change that owns the selected run.
                     example: a
                     minLength: 1
                   example: a
@@ -7149,13 +7145,8 @@ paths:
                         schema:
                             $ref: '#/components/schemas/ApproveAndMergePayload'
                         example:
-                            candidate_commit: 22206d37334c1e6ff76b01092e8a3140c78ee78f919e37c3b45e8710f465ae41
-                            expected_head_commit: 69058bdc12312e14500d89a508eb496f921fe26b3f8750f5e336a53a4f116f07
-                            report_digest: lq5
-                            request_revision: da4
+                            review_id: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
                             run_id: l6
-                            target_branch: oge
-                            target_id: 592dfbd056af2253afdd30b581624d0a
             responses:
                 "200":
                     description: OK response.
@@ -7201,6 +7192,8 @@ paths:
                                 timeout: false
                 "409":
                     description: |-
+                        stale_merge_review: The selected comparison changed. Reopen Review changes before merging.
+
                         conflict: The Change Card is not confirmed, its request_revision does not match, or the accepted tests changed while approving; read the current revision with get_change.
 
                         no_build: Without stored verification settings: the change's revision in force was not built with a test writer, so no tests are accepted for it.
@@ -7289,6 +7282,14 @@ paths:
                                         name: not_approved
                                         temporary: false
                                         timeout: false
+                                stale_merge_review:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: stale_merge_review
+                                        temporary: false
+                                        timeout: false
                                 tests_not_accepted:
                                     value:
                                         fault: false
@@ -7329,6 +7330,19 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: not_implemented
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the pending merge comparison.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
                                 temporary: false
                                 timeout: false
     /changes/{change_id}/build:
@@ -11891,16 +11905,16 @@ paths:
             tags:
                 - highbay
             summary: merge_change highbay
-            description: Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch the page showed. The page calls it to retry after approve_and_merge saved the approval but the merge was refused. Rechecks approval, report and build identity, and that the project is still on target_branch, before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers and prepares waiting agreements against the new project commit. Repeating the exact already-taken approval is safe.
+            description: Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch the page showed. The page calls it to retry after approve_and_merge saved the approval but the merge was refused. Rechecks approval, report and build identity, and that the destination and complete tree still match the comparison, before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers and prepares waiting agreements against the new project commit. Repeating the exact already-taken approval is safe.
             operationId: highbay#merge_change
             parameters:
                 - name: change_id
                   in: path
-                  description: Approved change identifier.
+                  description: Change that owns the selected run.
                   required: true
                   schema:
                     type: string
-                    description: Approved change identifier.
+                    description: Change that owns the selected run.
                     example: 0pm
                     minLength: 1
                   example: 0pm
@@ -11912,13 +11926,8 @@ paths:
                         schema:
                             $ref: '#/components/schemas/MergeChangePayload'
                         example:
-                            candidate_commit: 0b1e620a3dce5b5b5034ac0550ec82009884fddb
-                            expected_head_commit: 1f50873c8a89fae30502c905b93a6708b61c11235c5683057d97de34d6da0f4e
-                            report_digest: q6f
-                            request_revision: mww
+                            review_id: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
                             run_id: o8
-                            target_branch: uy
-                            target_id: 592dfbd056af2253afdd30b581624d0a
             responses:
                 "200":
                     description: OK response.
@@ -11970,6 +11979,8 @@ paths:
                                 timeout: false
                 "409":
                     description: |-
+                        stale_merge_review: The selected comparison changed. Reopen Review changes before merging.
+
                         not_approved: The current live approval, verification report or open build does not match this request.
 
                         branch_changed: The checked-out branch or its tip changed before integration; the message names the expected and observed values. Review the destination again before merging.
@@ -12026,6 +12037,14 @@ paths:
                                         name: not_approved
                                         temporary: false
                                         timeout: false
+                                stale_merge_review:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: stale_merge_review
+                                        temporary: false
+                                        timeout: false
                                 working_copy_busy:
                                     value:
                                         fault: false
@@ -12034,6 +12053,19 @@ paths:
                                         name: working_copy_busy
                                         temporary: false
                                         timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the pending merge comparison.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
     /changes/{change_id}/revisions/{request_revision}/command-file:
         get:
             tags:
@@ -29227,6 +29259,379 @@ paths:
                                 name: not_implemented
                                 temporary: false
                                 timeout: false
+    /verifications/{run_id}/merge-review:
+        post:
+            tags:
+                - highbay
+            summary: prepare_merge_review highbay
+            description: Prepare the exact result of an eligible passing run for the project owner's checked-out branch. Equivalent results reuse the same comparison. If Highbay can confirm an earlier merge of this build, it records that result instead. Preparation runs no hooks and changes no approval, branch, index or working files.
+            operationId: highbay#prepare_merge_review
+            parameters:
+                - name: run_id
+                  in: path
+                  description: Exact verification run selected in Validate.
+                  required: true
+                  schema:
+                    type: string
+                    description: Exact verification run selected in Validate.
+                    example: z3
+                    minLength: 1
+                  example: z3
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MergeReview'
+                            example:
+                                destination:
+                                    branch: 9n
+                                    head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                                id: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
+                "403":
+                    description: 'forbidden: Only the project owner may prepare and read this comparison.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The saved verification or selected changed file could not be found.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: |-
+                        not_approved: The selected run is no longer eligible for approval and merge.
+
+                        merge_already_recorded: This build already merged. Read the saved result.
+
+                        merge_conflict: Git could not prepare the exact integration. The message explains the blocker.
+
+                        detached_head: Check out the local branch that should receive the verified result.
+
+                        stale_merge_review: The comparison inputs changed. Reopen Review changes.
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                detached_head:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: detached_head
+                                        temporary: false
+                                        timeout: false
+                                merge_already_recorded:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: merge_already_recorded
+                                        temporary: false
+                                        timeout: false
+                                merge_conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: merge_conflict
+                                        temporary: false
+                                        timeout: false
+                                not_approved:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: not_approved
+                                        temporary: false
+                                        timeout: false
+                                stale_merge_review:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: stale_merge_review
+                                        temporary: false
+                                        timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the project or its pending merge comparison.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /verifications/{run_id}/merge-reviews/{review_id}/file:
+        get:
+            tags:
+                - highbay
+            summary: get_merge_review_file highbay
+            description: Read the exact before and proposed after text and patch of one changed path in the selected comparison. The server never reads an unchanged path or a working-tree file.
+            operationId: highbay#get_merge_review_file
+            parameters:
+                - name: file
+                  in: query
+                  description: File identity from one page of this comparison.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: File identity from one page of this comparison.
+                    example: cl7
+                    pattern: ^[A-Za-z0-9_-]+$
+                    maxLength: 8192
+                  example: cl7
+                - name: run_id
+                  in: path
+                  description: Verification run selected in Validate.
+                  required: true
+                  schema:
+                    type: string
+                    description: Verification run selected in Validate.
+                    example: yg
+                    minLength: 1
+                  example: yg
+                - name: review_id
+                  in: path
+                  description: Identity of the comparison already opened.
+                  required: true
+                  schema:
+                    type: string
+                    description: Identity of the comparison already opened.
+                    example: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
+                    pattern: ^[0-9a-f]{64}$
+                  example: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FileChangeDetail'
+                            example:
+                                after:
+                                    content:
+                                        type: omitted
+                                        value: non_text
+                                before:
+                                    content:
+                                        type: omitted
+                                        value: non_text
+                                patch:
+                                    content:
+                                        type: metadata_only
+                                        value: {}
+                "403":
+                    description: 'forbidden: Only the project owner may prepare and read this comparison.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The saved verification or selected changed file could not be found.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'stale_merge_review: The comparison inputs changed. Reopen Review changes.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: stale_merge_review
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The requested file identity is malformed.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the project or its pending merge comparison.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /verifications/{run_id}/merge-reviews/{review_id}/files:
+        get:
+            tags:
+                - highbay
+            summary: list_merge_review_files highbay
+            description: List changed paths in the selected prepared integration, including generated review and layout files. The server refuses a comparison whose run, destination or other inputs changed.
+            operationId: highbay#list_merge_review_files
+            parameters:
+                - name: offset
+                  in: query
+                  description: Zero reads the first page and counts matches. Use a returned offset to navigate.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: integer
+                    description: Zero reads the first page and counts matches. Use a returned offset to navigate.
+                    example: 577945162636474820
+                    format: int64
+                    minimum: 0
+                  example: 577945162636474820
+                - name: query
+                  in: query
+                  description: Case-insensitive substring of a path or its printable label. Omit it to list every changed path.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Case-insensitive substring of a path or its printable label. Omit it to list every changed path.
+                    example: ldh
+                    maxLength: 512
+                  example: ldh
+                - name: run_id
+                  in: path
+                  description: Verification run selected in Validate.
+                  required: true
+                  schema:
+                    type: string
+                    description: Verification run selected in Validate.
+                    example: h8
+                    minLength: 1
+                  example: h8
+                - name: review_id
+                  in: path
+                  description: Identity of the comparison already opened.
+                  required: true
+                  schema:
+                    type: string
+                    description: Identity of the comparison already opened.
+                    example: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
+                    pattern: ^[0-9a-f]{64}$
+                  example: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MergeReviewFiles'
+                            example:
+                                files:
+                                    - change: added
+                                      file: cl7
+                                      name: cp
+                                    - change: added
+                                      file: cl7
+                                      name: cp
+                                    - change: added
+                                      file: cl7
+                                      name: cp
+                                next_offset: 660431720327600941
+                                previous_offset: 485876671759956327
+                                total_count: 1416338570747257726
+                "403":
+                    description: 'forbidden: Only the project owner may prepare and read this comparison.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The saved verification or selected changed file could not be found.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'stale_merge_review: The comparison inputs changed. Reopen Review changes.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: stale_merge_review
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the project or its pending merge comparison.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
     /verifications/{run_id}/review:
         get:
             tags:
@@ -34930,9 +35335,9 @@ paths:
                                 timeout: false
 components:
     schemas:
-        AbsentWorkingCopyFile:
+        AbsentFile:
             type: object
-            description: The currently listed path has no file in the working tree. An authorized deletion can still have a comparison.
+            description: The path has no file in this version, for example after a deletion. A comparison with another version can still show the change.
             example: {}
         AcceptanceExample:
             type: object
@@ -35740,55 +36145,20 @@ components:
         ApproveAndMergePayload:
             type: object
             properties:
-                candidate_commit:
-                    type: string
-                    description: Candidate commit of the passed result.
-                    example: 22206d37334c1e6ff76b01092e8a3140c78ee78f919e37c3b45e8710f465ae41
-                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-                expected_head_commit:
-                    type: string
-                    description: Full commit ID at the tip of target_branch when the owner chose to merge.
-                    example: 69058bdc12312e14500d89a508eb496f921fe26b3f8750f5e336a53a4f116f07
-                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-                report_digest:
-                    type: string
-                    description: Digest of the passed verification report.
-                    example: lq5
-                    minLength: 1
-                request_revision:
-                    type: string
-                    description: Confirmed revision the result was verified against.
-                    example: da4
-                    minLength: 1
+                review_id:
+                    $ref: '#/components/schemas/MergeReviewID'
                 run_id:
                     type: string
-                    description: Exact verification run named for approval and merge.
+                    description: Verified run opened in Validate.
                     example: l6
                     minLength: 1
-                target_branch:
-                    type: string
-                    description: Local branch the page showed as receiving the result, from the change list's target_branch. The merge checks the checked-out branch and its tip immediately before each Git write and is refused with branch_changed when the branch differs.
-                    example: oge
-                    minLength: 1
-                target_id:
-                    $ref: '#/components/schemas/BuildTargetID'
             description: Request body for approve_and_merge.
             example:
-                candidate_commit: 22206d37334c1e6ff76b01092e8a3140c78ee78f919e37c3b45e8710f465ae41
-                expected_head_commit: 69058bdc12312e14500d89a508eb496f921fe26b3f8750f5e336a53a4f116f07
-                report_digest: lq5
-                request_revision: da4
+                review_id: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
                 run_id: l6
-                target_branch: oge
-                target_id: 592dfbd056af2253afdd30b581624d0a
             required:
-                - request_revision
-                - candidate_commit
-                - report_digest
-                - target_id
                 - run_id
-                - target_branch
-                - expected_head_commit
+                - review_id
         ApproveLegacyCleanupRequestBody:
             type: object
             properties:
@@ -44662,7 +45032,7 @@ components:
                                 enum:
                                     - text
                             value:
-                                $ref: '#/components/schemas/RepositoryFindingFileContentText'
+                                $ref: '#/components/schemas/FileTextContentText'
                           required:
                             - type
                             - value
@@ -47675,6 +48045,160 @@ components:
                 svg: xp
             required:
                 - svg
+        FileChangeDetail:
+            type: object
+            properties:
+                after:
+                    $ref: '#/components/schemas/FileText'
+                before:
+                    $ref: '#/components/schemas/FileText'
+                patch:
+                    $ref: '#/components/schemas/FilePatch'
+            description: 'One file changed between two fixed versions: its text before and after the change, and the comparison between them.'
+            example:
+                after:
+                    content:
+                        type: omitted
+                        value: non_text
+                before:
+                    content:
+                        type: omitted
+                        value: non_text
+                patch:
+                    content:
+                        type: metadata_only
+                        value: {}
+            required:
+                - before
+                - after
+                - patch
+        FileMetadataChange:
+            type: object
+            description: The two versions have the same text and differ only in Git metadata, such as the executable bit, so there are no hunks to display.
+            example: {}
+        FilePatch:
+            type: object
+            properties:
+                content:
+                    type: object
+                    description: Text hunks, no changes, a metadata-only change, or the reason the comparison has no text.
+                    example:
+                        type: metadata_only
+                        value: {}
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - patch
+                            value:
+                                $ref: '#/components/schemas/FileTextContentText'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - unchanged
+                            value:
+                                $ref: '#/components/schemas/UnchangedFile'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - metadata_only
+                            value:
+                                $ref: '#/components/schemas/FileMetadataChange'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - omitted
+                            value:
+                                $ref: '#/components/schemas/FileTextOmission'
+                          required:
+                            - type
+                            - value
+            description: The unified hunks between two versions of one file, or the explicit outcome when there are no hunks to show.
+            example:
+                content:
+                    type: metadata_only
+                    value: {}
+            required:
+                - content
+        FileText:
+            type: object
+            properties:
+                content:
+                    type: object
+                    description: Exact text, absence, or the reason no text is shown.
+                    example:
+                        type: omitted
+                        value: non_text
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - text
+                            value:
+                                $ref: '#/components/schemas/FileTextContentText'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - absent
+                            value:
+                                $ref: '#/components/schemas/AbsentFile'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - omitted
+                            value:
+                                $ref: '#/components/schemas/FileTextOmission'
+                          required:
+                            - type
+                            - value
+            description: 'One version of a file: its exact text, no file at the path, or the reason the text is not shown.'
+            example:
+                content:
+                    type: omitted
+                    value: non_text
+            required:
+                - content
+        FileTextContentText:
+            type: string
+            description: Exact text of this version, preserving any final newline.
+            example: Sunt unde.
+        FileTextOmission:
+            type: string
+            description: 'Why Highbay shows no text: the entry is a link, submodule or other non-regular file, its bytes are not UTF-8 text, or it is larger than the inline limit.'
+            example: non_text
+            enum:
+                - non_regular
+                - non_text
+                - too_large
         GenerateCodePayload:
             type: object
             description: Refreshes the external-client mocks for the calling builder's assigned service slice.
@@ -49271,55 +49795,128 @@ components:
         MergeChangePayload:
             type: object
             properties:
-                candidate_commit:
-                    type: string
-                    description: Approved candidate commit.
-                    example: 0b1e620a3dce5b5b5034ac0550ec82009884fddb
-                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-                expected_head_commit:
-                    type: string
-                    description: Full commit ID at the tip of target_branch when the owner chose to merge.
-                    example: 1f50873c8a89fae30502c905b93a6708b61c11235c5683057d97de34d6da0f4e
-                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-                report_digest:
-                    type: string
-                    description: Approved report digest.
-                    example: q6f
-                    minLength: 1
-                request_revision:
-                    type: string
-                    description: Approved revision.
-                    example: mww
-                    minLength: 1
+                review_id:
+                    $ref: '#/components/schemas/MergeReviewID'
                 run_id:
                     type: string
-                    description: Exact verification run named for approval and merge.
+                    description: Verified run opened in Validate.
                     example: o8
                     minLength: 1
-                target_branch:
-                    type: string
-                    description: Local branch the page showed as receiving the result, from the change list's target_branch. The merge checks the checked-out branch and its tip immediately before each Git write and is refused with branch_changed when the branch differs. Git has no merge that names its target branch, so a checkout that runs concurrently with a write itself is outside this check.
-                    example: uy
-                    minLength: 1
-                target_id:
-                    $ref: '#/components/schemas/BuildTargetID'
             description: Request body for merge_change.
             example:
-                candidate_commit: 0b1e620a3dce5b5b5034ac0550ec82009884fddb
-                expected_head_commit: 1f50873c8a89fae30502c905b93a6708b61c11235c5683057d97de34d6da0f4e
-                report_digest: q6f
-                request_revision: mww
+                review_id: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
                 run_id: o8
-                target_branch: uy
-                target_id: 592dfbd056af2253afdd30b581624d0a
             required:
-                - request_revision
-                - candidate_commit
-                - report_digest
-                - target_id
                 - run_id
-                - target_branch
-                - expected_head_commit
+                - review_id
+        MergeReview:
+            type: object
+            properties:
+                destination:
+                    $ref: '#/components/schemas/BranchCommit'
+                id:
+                    $ref: '#/components/schemas/MergeReviewID'
+            description: The complete comparison prepared for one eligible verification. The owner can list its changed paths on demand from the same immutable trees.
+            example:
+                destination:
+                    branch: 9n
+                    head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                id: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
+            required:
+                - id
+                - destination
+        MergeReviewFile:
+            type: object
+            properties:
+                change:
+                    type: string
+                    description: How this path changes between the destination and proposed result.
+                    example: added
+                    enum:
+                        - added
+                        - modified
+                        - deleted
+                        - type_changed
+                file:
+                    $ref: '#/components/schemas/MergeReviewFileKey'
+                name:
+                    type: string
+                    description: Printable repository-relative path. Escapes preserve the difference between look-alike paths.
+                    example: cp
+                    minLength: 1
+            description: One changed path in the complete proposed merge tree. A rename appears as the removal of one path and addition of the other.
+            example:
+                change: added
+                file: cl7
+                name: cp
+            required:
+                - file
+                - name
+                - change
+        MergeReviewFileKey:
+            type: string
+            description: File identity returned by a merge comparison. Use it to open the path without copying or normalizing its display label.
+            example: cl7
+            pattern: ^[A-Za-z0-9_-]+$
+            maxLength: 8192
+        MergeReviewFiles:
+            type: object
+            properties:
+                files:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MergeReviewFile'
+                    description: Changed paths in this page.
+                    example:
+                        - change: added
+                          file: cl7
+                          name: cp
+                        - change: added
+                          file: cl7
+                          name: cp
+                        - change: added
+                          file: cl7
+                          name: cp
+                next_offset:
+                    type: integer
+                    description: Offset for the next page, omitted at the end of this search.
+                    example: 660431720327600941
+                    format: int64
+                    minimum: 1
+                previous_offset:
+                    type: integer
+                    description: Offset for the preceding page, omitted on the first page.
+                    example: 485876671759956327
+                    format: int64
+                    minimum: 0
+                total_count:
+                    type: integer
+                    description: Exact number of matching paths, present on the first page only so later reads can stop after their page.
+                    example: 1416338570747257726
+                    format: int64
+                    minimum: 0
+            description: A bounded page of matching changed paths in repository order. Navigation uses the same prepared comparison and path search.
+            example:
+                files:
+                    - change: added
+                      file: cl7
+                      name: cp
+                    - change: added
+                      file: cl7
+                      name: cp
+                    - change: added
+                      file: cl7
+                      name: cp
+                next_offset: 660431720327600941
+                previous_offset: 485876671759956327
+                total_count: 1416338570747257726
+            required:
+                - files
+        MergeReviewID:
+            type: string
+            description: Identity returned when the project owner prepares a merge comparison. The same eligible inputs and proposed Git tree have the same identity.
+            example: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
+            pattern: ^[0-9a-f]{64}$
         MergedBranch:
             type: object
             properties:
@@ -53546,7 +54143,7 @@ components:
                                 enum:
                                     - patch
                             value:
-                                $ref: '#/components/schemas/RepositoryFindingFileContentText'
+                                $ref: '#/components/schemas/FileTextContentText'
                           required:
                             - type
                             - value
@@ -54137,7 +54734,7 @@ components:
                                 enum:
                                     - text
                             value:
-                                $ref: '#/components/schemas/RepositoryFindingFileContentText'
+                                $ref: '#/components/schemas/FileTextContentText'
                           required:
                             - type
                             - value
@@ -54196,10 +54793,6 @@ components:
                 - path
                 - version
                 - content
-        RepositoryFindingFileContentText:
-            type: string
-            description: Complete UTF-8 text. An empty file returns empty text.
-            example: Et eius voluptates omnis delectus.
         RepositoryFindingFilePage:
             type: object
             properties:
@@ -54713,6 +55306,26 @@ components:
                 resolution: keep_architect_version
             required:
                 - resolution
+        ResolvedWorkingCopyIndex:
+            type: object
+            properties:
+                staged:
+                    $ref: '#/components/schemas/FilePatch'
+                unstaged:
+                    $ref: '#/components/schemas/FilePatch'
+            description: The index has at most one entry for the path. An untracked path has no entry, so both comparisons are unchanged and its text is the current file.
+            example:
+                staged:
+                    content:
+                        type: metadata_only
+                        value: {}
+                unstaged:
+                    content:
+                        type: metadata_only
+                        value: {}
+            required:
+                - staged
+                - unstaged
         RestartForCurrentCommit:
             type: object
             properties:
@@ -58859,7 +59472,7 @@ components:
                                 enum:
                                     - http
                             value:
-                                $ref: '#/components/schemas/RepositoryFindingFileContentText'
+                                $ref: '#/components/schemas/FileTextContentText'
                           required:
                             - kind
                             - value
@@ -58925,7 +59538,7 @@ components:
                                 enum:
                                     - literal
                             value:
-                                $ref: '#/components/schemas/RepositoryFindingFileContentText'
+                                $ref: '#/components/schemas/FileTextContentText'
                           required:
                             - kind
                             - value
@@ -58958,7 +59571,7 @@ components:
                                 enum:
                                     - project_file
                             value:
-                                $ref: '#/components/schemas/RepositoryFindingFileContentText'
+                                $ref: '#/components/schemas/FileTextContentText'
                           required:
                             - kind
                             - value
@@ -58969,7 +59582,7 @@ components:
                                 enum:
                                     - development_env
                             value:
-                                $ref: '#/components/schemas/RepositoryFindingFileContentText'
+                                $ref: '#/components/schemas/FileTextContentText'
                           required:
                             - kind
                             - value
@@ -77558,9 +78171,9 @@ components:
                 - flow_key
                 - tick_index
                 - steps
-        UnchangedWorkingCopyFile:
+        UnchangedFile:
             type: object
-            description: There are no changes to display for this pair of versions. An untracked file is read as current text and has no index comparison.
+            description: The two versions have the same text and Git metadata, so there are no changes to display.
             example: {}
         UndoDesignUpdateRequestBody:
             type: object
@@ -77657,6 +78270,10 @@ components:
                 - name
                 - message
                 - posted_message
+        UnresolvedWorkingCopyIndex:
+            type: object
+            description: The index holds unresolved merge stages for the path, so there is no single index version to compare with HEAD or with the working file. The current working file can still have text.
+            example: {}
         UnsubmittedBrief:
             type: object
             description: No brief has been accepted for this submission key.
@@ -80702,20 +81319,26 @@ components:
             type: object
             properties:
                 current:
+                    $ref: '#/components/schemas/FileText'
+                file:
+                    $ref: '#/components/schemas/WorkingCopyFile'
+                head:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                index:
                     type: object
-                    description: Text of the current working file, or the reason no text is available.
+                    description: 'The path''s index state: one entry with its staged and unstaged comparisons, or unresolved merge stages with neither.'
                     example:
-                        type: omitted
-                        value: metadata_only
+                        type: unresolved
+                        value: {}
                     anyOf:
                         - type: object
                           properties:
                             type:
                                 type: string
                                 enum:
-                                    - text
+                                    - resolved
                             value:
-                                $ref: '#/components/schemas/RepositoryFindingFileContentText'
+                                $ref: '#/components/schemas/ResolvedWorkingCopyIndex'
                           required:
                             - type
                             - value
@@ -80724,56 +81347,32 @@ components:
                             type:
                                 type: string
                                 enum:
-                                    - absent
+                                    - unresolved
                             value:
-                                $ref: '#/components/schemas/AbsentWorkingCopyFile'
+                                $ref: '#/components/schemas/UnresolvedWorkingCopyIndex'
                           required:
                             - type
                             - value
-                        - type: object
-                          properties:
-                            type:
-                                type: string
-                                enum:
-                                    - omitted
-                            value:
-                                $ref: '#/components/schemas/WorkingCopyTextOmission'
-                          required:
-                            - type
-                            - value
-                file:
-                    $ref: '#/components/schemas/WorkingCopyFile'
-                head:
-                    $ref: '#/components/schemas/RepositoryCommit'
-                staged:
-                    $ref: '#/components/schemas/WorkingCopyPatch'
-                unstaged:
-                    $ref: '#/components/schemas/WorkingCopyPatch'
             description: One affected path read from the current Builder working copy and its exact Git entries. These versions describe a live read, not a historical snapshot.
             example:
                 current:
-                    type: omitted
-                    value: metadata_only
+                    content:
+                        type: omitted
+                        value: non_text
                 file:
                     index_status: T
                     key: wb7
                     name: 4s
                     worktree_status: U
                 head: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                staged:
-                    content:
-                        type: omitted
-                        value: metadata_only
-                unstaged:
-                    content:
-                        type: omitted
-                        value: metadata_only
+                index:
+                    type: unresolved
+                    value: {}
             required:
                 - file
                 - head
                 - current
-                - staged
-                - unstaged
+                - index
         WorkingCopyFileKey:
             type: string
             description: File identity returned by a current working-copy listing. The browser uses it to select the file without copying or normalizing the display name.
@@ -80862,56 +81461,6 @@ components:
             description: Identity of a registered working copy and its current Git status. A changed listing requires the owner to reopen it before selecting another file.
             example: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
             pattern: ^[0-9a-f]{64}$
-        WorkingCopyPatch:
-            type: object
-            properties:
-                content:
-                    type: object
-                    description: Text hunks, no changes, or a reason the comparison has no displayable text.
-                    example:
-                        type: omitted
-                        value: metadata_only
-                    anyOf:
-                        - type: object
-                          properties:
-                            type:
-                                type: string
-                                enum:
-                                    - patch
-                            value:
-                                $ref: '#/components/schemas/RepositoryFindingFileContentText'
-                          required:
-                            - type
-                            - value
-                        - type: object
-                          properties:
-                            type:
-                                type: string
-                                enum:
-                                    - unchanged
-                            value:
-                                $ref: '#/components/schemas/UnchangedWorkingCopyFile'
-                          required:
-                            - type
-                            - value
-                        - type: object
-                          properties:
-                            type:
-                                type: string
-                                enum:
-                                    - omitted
-                            value:
-                                $ref: '#/components/schemas/WorkingCopyTextOmission'
-                          required:
-                            - type
-                            - value
-            description: The unified hunks for one comparison of current working-copy versions, or its explicit outcome without hunks.
-            example:
-                content:
-                    type: omitted
-                    value: metadata_only
-            required:
-                - content
         WorkingCopyPathMatch:
             type: object
             properties:
@@ -80934,16 +81483,6 @@ components:
             description: Identity of the same working copy review while Highbay rechecks it.
             example: 6fad45e3eaa8244c5dbc48e4091d2e07
             pattern: ^[0-9a-f]{32}$
-        WorkingCopyTextOmission:
-            type: string
-            description: A file or patch whose text was omitted due to kind, size, content or unresolved index entries.
-            example: metadata_only
-            enum:
-                - non_regular
-                - non_text
-                - too_large
-                - conflict
-                - metadata_only
         WorkspaceActivity:
             type: object
             properties:

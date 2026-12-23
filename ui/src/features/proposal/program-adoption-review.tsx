@@ -3,7 +3,7 @@
 // files pane: a page of the list, then one file in the same pane, then Back
 // to the same page and row, and Close back to the proposal.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button, DetailPane, Ledger, LedgerRow, LinkButton, SourceCode } from "../../ui";
+import { Button, DetailPane, FileReviewPager, FileReviewRows, LinkButton, SourceCode } from "../../ui";
 import { shortCommit } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
 import type { CheckedFileSource, ProposalCommandFiles } from "../../types";
@@ -98,8 +98,8 @@ export function ProgramAdoptionReview({
     const path = openedFile.current;
     if (path === undefined || body.current === null) return;
     openedFile.current = undefined;
-    const row = Array.from(body.current.querySelectorAll<HTMLButtonElement>("[data-command-file]"))
-      .find((button) => button.dataset.commandFile === path);
+    const row = Array.from(body.current.querySelectorAll<HTMLButtonElement>("[data-file-key]"))
+      .find((button) => button.dataset.fileKey === path);
     if (row !== undefined) {
       row.focus({ preventScroll: true });
       body.current.scrollTop = listScrollTop.current;
@@ -111,9 +111,8 @@ export function ProgramAdoptionReview({
     setPages(next);
   };
   const shown = list.page;
+  const previousPage = pages.earlier.at(-1);
   const nextCursor = shown?.next_cursor;
-  const canGoBack = !list.loading && pages.earlier.length > 0;
-  const canGoNext = !list.loading && list.error === undefined && nextCursor !== undefined && shown !== undefined;
   const fileName = (path: string) => displayFilePath(command === "." ? path : path.slice(command.length + 1));
   return <section aria-label="Existing program">
     <p><strong>Connect {serviceTitle} to {command === "."
@@ -145,25 +144,18 @@ export function ProgramAdoptionReview({
         setOpener(undefined);
         onClose();
       }}>
-      <div hidden={selected !== undefined} aria-busy={list.loading}>
-        {shown === undefined ? null : <div className="workspace-actions" data-command-file-pages>
-          <p role="status">{shown.paths.length === fileCount ? `${fileCount} ${fileCount === 1 ? "file" : "files"}`
-            : `Files ${list.start + 1}–${list.start + shown.paths.length} of ${fileCount}`}</p>
-          {shown.paths.length === fileCount && pages.earlier.length === 0 ? null : <>
-            <Button variant="secondary" aria-disabled={!canGoBack} tabIndex={canGoBack ? undefined : -1} onClick={() => {
-              const previous = pages.earlier.at(-1);
-              if (!canGoBack || previous === undefined) return;
-              startListRead({ current: previous, earlier: pages.earlier.slice(0, -1) });
-            }}>Previous files</Button>
-            <Button variant="secondary" aria-disabled={!canGoNext} tabIndex={canGoNext ? undefined : -1} onClick={() => {
-              if (!canGoNext || nextCursor === undefined) return;
-              startListRead({
-                current: { cursor: nextCursor, start: list.start + shown.paths.length },
-                earlier: [...pages.earlier, pages.current],
-              });
-            }}>Next files</Button>
-          </>}
-        </div>}
+      <div className="file-review-list" hidden={selected !== undefined} aria-busy={list.loading}>
+        {shown === undefined ? null : <FileReviewPager
+          offset={list.start} shown={shown.paths.length} total={fileCount}
+          navigation={shown.paths.length === fileCount ? undefined : {
+            busy: list.loading,
+            onPrevious: previousPage === undefined ? undefined : () =>
+              startListRead({ current: previousPage, earlier: pages.earlier.slice(0, -1) }),
+            onNext: nextCursor === undefined || list.error !== undefined ? undefined : () => startListRead({
+              current: { cursor: nextCursor, start: list.start + shown.paths.length },
+              earlier: [...pages.earlier, pages.current],
+            }),
+          }} />}
         {list.loading ? <p role="status">Loading files…</p> : null}
         {list.error === undefined ? null : <>
           <p role="alert">{list.error}</p>
@@ -172,16 +164,13 @@ export function ProgramAdoptionReview({
             setListAttempt(listAttempt + 1);
           }}>Try again</Button>
         </>}
-        {shown === undefined ? null : <Ledger label="Existing command files">
-          {shown.paths.map((path) => <LedgerRow key={path}>
-            <LinkButton variant="text" data-command-file={path} disabled={list.loading} onClick={() => {
-              openedFile.current = path;
-              listScrollTop.current = body.current?.scrollTop ?? 0;
-              setFile({ kind: "loading" });
-              setSelected(path);
-            }}><code className="change-file-text">{fileName(path)}</code></LinkButton>
-          </LedgerRow>)}
-        </Ledger>}
+        {shown === undefined ? null : <FileReviewRows label="Existing command files" disabled={list.loading}
+          files={shown.paths.map((path) => ({ key: path, name: fileName(path) }))} onOpen={(path) => {
+            openedFile.current = path;
+            listScrollTop.current = body.current?.scrollTop ?? 0;
+            setFile({ kind: "loading" });
+            setSelected(path);
+          }} />}
       </div>
       {selected === undefined ? null : file.kind === "loading" ? <p role="status">Loading committed source…</p>
         : file.kind === "failed" ? <>

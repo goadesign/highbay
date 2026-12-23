@@ -1,10 +1,8 @@
 // The working-copy review opens the current file list beside Build and can
 // show one file's current text and its two Git comparisons in the same pane.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type {
-  WorkingCopyFile, WorkingCopyFileDetail, WorkingCopyFiles, WorkingCopyPatch,
-} from "../../types";
-import { Button, DetailPane, LinkButton, SourceCode, TextInput, patchLines } from "../../ui";
+import type { WorkingCopyFile, WorkingCopyFileDetail, WorkingCopyFiles } from "../../types";
+import { Button, DetailPane, FileComparison, FileVersion, LinkButton, TextInput } from "../../ui";
 import { displayFilePath, filePathGroups } from "../../domain/file-paths";
 import type { Failure } from "../../transport";
 import type { WorkingCopySelection } from "../../workspace-adoption-controller";
@@ -19,15 +17,6 @@ interface WorkingCopyFilesPaneProps {
 // copyStatus names the two status columns without exposing Git's one-character syntax.
 const copyStatus: Record<WorkingCopyFile["index_status"], string> = {
   " ": "", M: "Modified", T: "Type changed", A: "Added", D: "Deleted", U: "Unresolved", "?": "Untracked",
-};
-
-// omissionMessage explains an unavailable current text or comparison.
-const omissionMessage: Record<Extract<WorkingCopyFileDetail["current"], { type: "omitted" }>["value"], string> = {
-  non_regular: "Highbay can show text from regular files only.",
-  non_text: "This change has no text that Highbay can show here.",
-  too_large: "This file is too large to show here.",
-  conflict: "The index has unresolved entries for this file.",
-  metadata_only: "The file’s metadata changed. Its text is unchanged.",
 };
 
 // WorkingCopyFilesPane reads the live list and keeps its search, pages and
@@ -221,32 +210,19 @@ function WorkingCopyFileRead({ file }: { file: WorkingCopyFileDetail }) {
     <>
       <section>
         <h4>Current file in this working copy</h4>
-        {file.current.type === "text" ? <CopySource name={file.file.name} text={file.current.value} />
-          : <p>{file.current.type === "absent" ? "The working file is absent." : omissionMessage[file.current.value]}</p>}
+        <FileVersion name={file.file.name} version={file.current} absent="The working file is absent." />
       </section>
-      <WorkingCopyComparison label="Staged changes" patch={file.staged} />
-      <WorkingCopyComparison label="Unstaged changes" patch={file.unstaged} />
+      {file.index.type === "resolved" ? (
+        <>
+          <FileComparison label="Staged changes" patch={file.index.value.staged} />
+          <FileComparison label="Unstaged changes" patch={file.index.value.unstaged} />
+        </>
+      ) : (
+        <section>
+          <h4>Staged and unstaged changes</h4>
+          <p>The index has unresolved entries for this file, so there are no staged or unstaged changes to compare.</p>
+        </section>
+      )}
     </>
   );
-}
-
-// WorkingCopyComparison shows meaningful file changes or its exact omission reason.
-function WorkingCopyComparison({ label, patch }: { label: string; patch: WorkingCopyPatch }) {
-  if (patch.content.type === "unchanged") return null;
-  return (
-    <section>
-      <h4>{label}</h4>
-      {patch.content.type === "patch" ? <SourceCode label={label} {...patchLines(patch.content.value)} />
-        : <p>{omissionMessage[patch.content.value]}</p>}
-    </section>
-  );
-}
-
-// CopySource keeps the current text and final newline when the owner copies it.
-function CopySource({ name, text }: { name: string; text: string }) {
-  const finalNewline = text.endsWith("\n");
-  const lines = text.split("\n");
-  if (finalNewline) lines.pop();
-  const source = lines.map((line, index) => ({ text: line, number: index + 1 }));
-  return <SourceCode label={name} lines={source} finalNewline={finalNewline} />;
 }
