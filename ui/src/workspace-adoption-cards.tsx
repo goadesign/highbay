@@ -11,7 +11,7 @@ import {
   adoptionReadinessBadge, currentBaselineRecovery, currentServiceImports, dependencyCheckFailure, designStartNotice, hasServiceCheck,
   isUnblockedNewWorkspace, needsAdoptionStrategy, needsServiceChoice, requestWaitsOnCheck,
   resolveServiceSelection, resolveStrategySelection, serviceCheckStep, shortCommit, stoppableCheck,
-  type AdoptionService, type AdoptionStrategy,
+  type AdoptionService, type AdoptionStrategy, type OpenRequestCheck,
 } from "./domain/adoption";
 import type { WorkspaceAddress } from "./domain/journey";
 import { migrationOffersImportReview } from "./domain/migration";
@@ -40,9 +40,8 @@ export interface AdoptionCardsOptions {
   baselineContinuesRequest?: boolean;
   hasUnsavedRequest?: boolean;
   inFeatureBrief?: boolean;
-  // waitsOnCheck: the open request is saved on the checkout's commit and waits
-  // only on its check, so the request names the commit and the check holds it.
-  waitsOnCheck?: boolean;
+  // openRequest says how the checkout's check bears on the open saved request.
+  openRequest?: OpenRequestCheck;
   migrationDetailsShown?: boolean;
   placement?: "above" | "below";
 }
@@ -291,7 +290,7 @@ export function WorkspaceAdoptionCards({
           outputOpen={workspaceAdoption.baseline !== undefined && adoption.isOutputOpen(workspaceAdoption.baseline.op_id)}
           placement={options?.placement}
           inFeatureBrief={options?.inFeatureBrief}
-          waitsOnCheck={options?.waitsOnCheck}
+          openRequest={options?.openRequest}
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
           onRerunBaseline={(opID) => void adoption.rerunBaseline(opID)}
           onStartRepair={(commit) => void adoption.startTestRepair(commit)}
@@ -412,6 +411,9 @@ export function WorkspaceBriefStage({
   // the check's card owns the state, and the request names the commit.
   const waitsOnCheck = designAddress === undefined && migrationForBrief === undefined && activeRepair === undefined &&
     requestWaitsOnCheck(workspaceAdoption, brief.delivery?.commit);
+  // The server advances only the requests saved on the checked-out commit,
+  // so a check of another commit leaves this request where it was saved.
+  const openRequest: OpenRequestCheck | undefined = waitsOnCheck ? "waits" : staleSavedBrief ? "other_commit" : undefined;
   const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption);
   const adoptionPanel = !showAdoptionPanel && activeRepair === undefined && migrationForBrief === undefined
     ? undefined
@@ -435,7 +437,7 @@ export function WorkspaceBriefStage({
           baselineContinuesRequest: migrationForBrief === undefined && brief.action === "none" &&
             brief.delivery?.state === "queued" && brief.delivery.commit === currentCommit,
           inFeatureBrief: true,
-          waitsOnCheck,
+          openRequest,
           migrationDetailsShown: canStartSaved && postMigrationReady && migrationForBrief.migration_commit !== undefined,
           placement: canStartSaved ? "below" : "above",
         }}

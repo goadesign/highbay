@@ -26,8 +26,9 @@ import (
 // through the real check helper and waits for its held dependency download.
 // The script stops the tests with the keyboard and reloads. It stops a second
 // commit's tests and checks out the first commit again, where it saves a
-// request. It opens that request with the second commit checked out, whose
-// stop holds only that commit's requests, and returns. Its Restart
+// request. It opens that request with the second commit checked out and
+// restarts that commit's tests there; they pass, and the request stays saved
+// for the first commit, unsent. It returns to the first commit. Its Restart
 // reaches the server after another tab restarted the tests, and a stop is
 // shown while the server ends the download. A last Stop reaches the server
 // after the restarted tests passed. The saved request reaches the Architect
@@ -181,6 +182,20 @@ func TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser(t *testing.T) {
 	ps.act("revisit", func() {
 		adoptionTestGit(t, repo, "checkout", "-q", "next")
 	})
+	// pass-next lets the second commit's restarted tests download at once.
+	ps.act("pass-next", func() { hold.Store(false) })
+	// wait-next-passed waits for the second commit's tests to pass, then
+	// holds the next downloads again.
+	ps.act("wait-next-passed", func() {
+		defer hold.Store(true)
+		assert.Eventually(t, func() bool {
+			cp.mu.RLock()
+			defer cp.mu.RUnlock()
+			saved, err := cp.cards.loadAdoption()
+			return err == nil && saved.Baseline != nil && saved.Baseline.Commit != first && saved.Baseline.State == "passed"
+		}, 15*time.Second, 20*time.Millisecond, "the second commit's restarted tests pass")
+		cp.work.wait(checkWork)
+	})
 	ps.act("return", func() {
 		adoptionTestGit(t, repo, "checkout", "-q", branch)
 		mu.Lock()
@@ -298,7 +313,5 @@ func TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, saved.Baseline)
 	assert.Equal(t, "passed", saved.Baseline.State, "the late Stop left the passed result in place")
-	if assert.Len(t, saved.Stopped, 1, "only the second commit stays stopped") {
-		assert.NotEqual(t, first, saved.Stopped[0].Target.Commit)
-	}
+	assert.Empty(t, saved.Stopped, "the second commit's restart and the late Stop leave no commit stopped")
 }

@@ -5,7 +5,7 @@ import { Button } from "../../ui";
 import type { WorkspaceAdoption } from "../../types";
 import {
   designStartNotice, heldDesign, restartableCheck, stopHoldsDesign, stoppableCheck, type CheckAction,
-  type RepositoryCheck,
+  type OpenRequestCheck, type RepositoryCheck,
 } from "../../domain/adoption";
 
 // RepositoryCheckControls carry the owner's stop or restart to the server.
@@ -87,11 +87,11 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, desc
 // DependencyCheckSection presents the design dependency check that saved
 // requests on this commit wait for: its purpose and Stop while it runs, then
 // what its stop holds, and Restart once stopped. It owns that state on the
-// saved request's page as on Project Home. waitsOnCheck says the open request
-// is saved on this commit and waits on this check.
-export function DependencyCheckSection({ adoption, waitsOnCheck, controls, disabled }: {
+// saved request's page as on Project Home. openRequest says how this check
+// bears on the saved request open on the page, if any.
+export function DependencyCheckSection({ adoption, openRequest, controls, disabled }: {
   adoption: WorkspaceAdoption;
-  waitsOnCheck: boolean;
+  openRequest: OpenRequestCheck | undefined;
   controls: RepositoryCheckControls;
   disabled: boolean;
 }) {
@@ -105,7 +105,7 @@ export function DependencyCheckSection({ adoption, waitsOnCheck, controls, disab
   const held = restart !== undefined || adoption.dependency_check?.state === "stopping";
   const shown = stop ?? restart;
   const error = shown === undefined ? null : controls.changeFor(shown.opID)?.error ?? null;
-  const notice = held ? heldDesign("dependencies", waitsOnCheck)
+  const notice = held ? heldDesign("dependencies", openRequest)
     : [designStartNotice(adoption), stop === undefined ? undefined : stopHoldsDesign("dependencies")].filter(Boolean).join(" ");
   return (
     <div className="adoption-baseline" aria-label="Design dependency check">

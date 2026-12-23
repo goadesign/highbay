@@ -1481,7 +1481,7 @@ const CHECK_STOP_LABELS = {
   wait: "Your request will wait until you restart the tests.",
   heading: "Your request is saved",
   holdsRequest: "Design for your request waits until you restart the tests.",
-  holdsCommit: "Design for requests saved on this commit waits until you restart the tests.",
+  otherCommit: "Restarting the tests won’t move your request to this commit.",
   stale: "This check changed. Discover shows its current state.",
 };
 
@@ -1491,7 +1491,9 @@ const CHECK_STOP_LABELS = {
 // commit's tests run at once and are stopped too; checking out the first
 // commit again shows its own stop. A request saved there waits, through a
 // reload. With the second commit checked out again, the request's page shows
-// that commit's stop, which holds only the requests saved there. Its Restart reaches the server after another tab restarted the
+// that commit's stop and says restarting it won't move the request there.
+// Restarted from that page, those tests pass, the page offers the request's
+// start, and the request stays saved for the first commit. Its Restart reaches the server after another tab restarted the
 // tests and only announces the change. The stopping state shows while the
 // server ends the download. A Restart pressed from the keyboard leaves the
 // focus on the tests' notice, from which Tab reaches Stop. A Stop that reaches
@@ -1649,18 +1651,38 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
 
   // With the second commit checked out, the request's page shows that
   // commit's stopped tests under its own commit. Restarting them cannot
-  // advance this request, so the card speaks for that commit's requests.
+  // advance or move this request.
   await act("revisit");
   const otherCommit = `Array.from(document.querySelectorAll('.adoption-meta span'))
     .some((item) => item.textContent.startsWith('Commit') && item.textContent.includes(${JSON.stringify(second)}))`;
   facts.check_stop.saved_elsewhere = await waitFor("The saved request did not show the second commit's stop",
     `${stopped} && ${otherCommit}`);
   const requestWait = `document.querySelector('main').innerText.includes(${JSON.stringify(CHECK_STOP_LABELS.holdsRequest)})`;
-  if (facts.check_stop.saved_elsewhere.copy !== CHECK_STOP_LABELS.holdsCommit || await evaluate(tab, requestWait)) {
-    throw new Error("The second commit's stop claimed the saved request: " + JSON.stringify(facts.check_stop.saved_elsewhere));
+  if (facts.check_stop.saved_elsewhere.copy !== CHECK_STOP_LABELS.otherCommit || await evaluate(tab, requestWait)) {
+    throw new Error("The second commit's stop misnamed what it means for the request: " +
+      JSON.stringify(facts.check_stop.saved_elsewhere));
   }
   await act("check-no-run");
   await capture("check-stop-saved-elsewhere");
+  // Restarting the second commit's tests from the request's page, which then
+  // pass, leaves the request saved and unsent, and offers its start there.
+  await act("pass-next");
+  await click(CHECK_STOP_LABELS.restart);
+  await act("wait-next-passed");
+  const startOffered = `Array.from(document.querySelectorAll('main button'))
+    .some((item) => item.textContent.trim().startsWith('Start ')) &&
+    !Array.from(document.querySelectorAll('main button')).some((item) => /^(Stop|Restart) tests$/.test(item.textContent.trim()))`;
+  if ((await until(tab, startOffered)).timed_out) {
+    throw new Error("The passed tests did not offer the request's start: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText ?? ''"));
+  }
+  facts.check_stop.start_elsewhere = await evaluate(tab, `({
+    heading: document.querySelector('main h1')?.textContent.trim() ?? '',
+    starts: Array.from(document.querySelectorAll('main button')).map((item) => item.textContent.trim())
+      .filter((label) => label.startsWith('Start ')),
+  })`);
+  await act("check-saved-request");
+  await capture("check-stop-start-elsewhere");
   await act("return");
   facts.check_stop.saved_returned = await waitFor("The saved request did not return to its own stop",
     `${stopped} && !${otherCommit} && section.querySelector('.adoption-baseline-copy')?.textContent.trim() ===

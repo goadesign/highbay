@@ -289,10 +289,10 @@ export function designStartNotice(
       return "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
     case "checking_design_dependencies":
       return adoption.dependency_check?.state === "stopping"
-        ? heldDesign("dependencies", false)
+        ? heldDesign("dependencies")
         : "Highbay checks that this commit’s Go dependencies support its design.";
     case "restart_check":
-      return heldDesign(restartableCheck(adoption)?.check === "dependencies" ? "dependencies" : "baseline", false);
+      return heldDesign(restartableCheck(adoption)?.check === "dependencies" ? "dependencies" : "baseline");
   }
 }
 
@@ -351,14 +351,27 @@ export function stopHoldsDesign(check: RepositoryCheck["check"]): string {
     : "If you stop the tests, design for every request saved on this commit waits until you restart them.";
 }
 
-// heldDesign says what a stopping or stopped check holds: design for the open
-// request when it waits on this check of its own commit, otherwise for every
-// request saved on the commit the card names. A check of another commit cannot
-// advance the open request. The badge already names the check's state.
-export function heldDesign(check: RepositoryCheck["check"], requestWaits: boolean): string {
-  return requestWaits
-    ? `Design for your request waits until you restart ${checkSubject(check)}.`
-    : `Design for requests saved on this commit waits until you restart ${checkSubject(check)}.`;
+// OpenRequestCheck says how the check on a card bears on the saved request
+// open on the page: the request waits on that check of its own commit
+// ("waits"), or it is saved on another commit, which the check cannot advance
+// ("other_commit").
+export type OpenRequestCheck = "waits" | "other_commit";
+
+// heldDesign says what a stopping or stopped check holds. On a saved
+// request's page it says what the check means for that request: design for
+// it waits, or a restart of another commit's check leaves it where it was
+// saved. Elsewhere design waits for every request saved on the commit the
+// card names. The badge already names the check's state.
+export function heldDesign(check: RepositoryCheck["check"], request?: OpenRequestCheck): string {
+  const subject = checkSubject(check);
+  switch (request) {
+    case "waits":
+      return `Design for your request waits until you restart ${subject}.`;
+    case "other_commit":
+      return `Restarting ${subject} won’t move your request to this commit.`;
+    case undefined:
+      return `Design for requests saved on this commit waits until you restart ${subject}.`;
+  }
 }
 
 // dependencyCheckFailure is the alert for a dependency check that failed on
@@ -480,7 +493,7 @@ export function baselineRecovery(baseline: BaselineCheck | undefined): CheckDeta
     // The owner's own stop needs no saved explanation.
     if (baseline.failure_reason === "stopped") return {
       title: "Tests stopped",
-      summary: { kind: "guidance", text: heldDesign("baseline", false) },
+      summary: { kind: "guidance", text: heldDesign("baseline") },
     };
     return baseline.failure_reason === "time_limit" ? {
       title: "Check timed out",
@@ -625,7 +638,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeVariant: "accent",
         badgeLabel: "Stopping",
         heading: "Baseline tests",
-        detail: heldDesign("baseline", false),
+        detail: heldDesign("baseline"),
         stale: false,
       };
     case "passed":
