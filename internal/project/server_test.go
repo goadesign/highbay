@@ -247,6 +247,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	nonTools := []string{
 		"get_design_overview", "get_architecture_overview",
 		"get_studio_source_index", "get_repository_document", "get_revision_repository_document",
+		"list_proposal_command_files", "get_proposal_command_file",
 	}
 
 	// Catalogs and direct MCP policy use the same table, including management denial.
@@ -736,6 +737,8 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"get_studio_snapshot", "GET", "/studio/snapshot", ""},
 		{"get_repository_document", "GET", "/studio/repository-document?commit=" + commit + "&path=README.md", ""},
 		{"get_revision_repository_document", "GET", "/changes/change/studio/repository-document?request_revision=" + revision + "&expected_commit=" + commit + "&path=README.md", ""},
+		{"list_proposal_command_files", http.MethodGet, "/changes/change/revisions/" + revision + "/command-files", ""},
+		{"get_proposal_command_file", http.MethodGet, "/changes/change/revisions/" + revision + "/command-file?path=cmd/shop/run.go", ""},
 		{"get_studio_source_index", "POST", "/studio/source-index", fmt.Sprintf(`{"target":{"type":"head_commit","value":%q}}`, commit)},
 		{"export_agreed_design_view", "POST", "/studio/diagram/export", fmt.Sprintf(`{"change_id":"change","request_revision":%q,"view_key":"containers","presentation":"spatial"}`, revision)},
 		{"answer_decisions", "POST", "/changes/change/decisions/answers", fmt.Sprintf(`{"request_revision":%q,"answers":[{"decision_key":"dec","answer":{"type":"selected_option","value":"opt"}}]}`, revision)},
