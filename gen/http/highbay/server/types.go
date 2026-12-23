@@ -2151,11 +2151,14 @@ type RunBaselineCheckResponseBody struct {
 	Commit string `form:"commit" json:"commit" xml:"commit"`
 	// Import path of the selected Go module at that commit.
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
-	// Progress or outcome of the selected module's check.
+	// Progress or outcome of the selected module's check. Only a running check can
+	// be stopped, with stop_repository_check. stopping: the owner stopped it and
+	// Highbay is ending its commands.
 	State string `form:"state" json:"state" xml:"state"`
-	// A confirmed cause of an incomplete check. time_limit requires interrupted.
-	// The other causes require setup_failed. Absent for older records and outcomes
-	// without a confirmed cause.
+	// A confirmed cause of an incomplete check. time_limit, stopped and
+	// cleanup_failed require interrupted; a stopped check starts again only with
+	// retry_repository_check. The other causes require setup_failed. Absent for
+	// outcomes without a confirmed cause.
 	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
 	// output.
@@ -2171,11 +2174,14 @@ type RerunBaselineCheckResponseBody struct {
 	Commit string `form:"commit" json:"commit" xml:"commit"`
 	// Import path of the selected Go module at that commit.
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
-	// Progress or outcome of the selected module's check.
+	// Progress or outcome of the selected module's check. Only a running check can
+	// be stopped, with stop_repository_check. stopping: the owner stopped it and
+	// Highbay is ending its commands.
 	State string `form:"state" json:"state" xml:"state"`
-	// A confirmed cause of an incomplete check. time_limit requires interrupted.
-	// The other causes require setup_failed. Absent for older records and outcomes
-	// without a confirmed cause.
+	// A confirmed cause of an incomplete check. time_limit, stopped and
+	// cleanup_failed require interrupted; a stopped check starts again only with
+	// retry_repository_check. The other causes require setup_failed. Absent for
+	// outcomes without a confirmed cause.
 	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
 	// output.
@@ -8681,6 +8687,157 @@ type ConfirmCheckStoppedUnavailableResponseBody struct {
 // service "confirm_check_stopped" endpoint HTTP response body for the
 // "forbidden" error.
 type ConfirmCheckStoppedForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StopRepositoryCheckConflictResponseBody is the type of the "highbay" service
+// "stop_repository_check" endpoint HTTP response body for the "conflict" error.
+type StopRepositoryCheckConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StopRepositoryCheckUnavailableResponseBody is the type of the "highbay"
+// service "stop_repository_check" endpoint HTTP response body for the
+// "unavailable" error.
+type StopRepositoryCheckUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StopRepositoryCheckForbiddenResponseBody is the type of the "highbay"
+// service "stop_repository_check" endpoint HTTP response body for the
+// "forbidden" error.
+type StopRepositoryCheckForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryRepositoryCheckConflictResponseBody is the type of the "highbay"
+// service "retry_repository_check" endpoint HTTP response body for the
+// "conflict" error.
+type RetryRepositoryCheckConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryRepositoryCheckUnprocessableResponseBody is the type of the "highbay"
+// service "retry_repository_check" endpoint HTTP response body for the
+// "unprocessable" error.
+type RetryRepositoryCheckUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryRepositoryCheckNotImplementedResponseBody is the type of the "highbay"
+// service "retry_repository_check" endpoint HTTP response body for the
+// "not_implemented" error.
+type RetryRepositoryCheckNotImplementedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryRepositoryCheckUnavailableResponseBody is the type of the "highbay"
+// service "retry_repository_check" endpoint HTTP response body for the
+// "unavailable" error.
+type RetryRepositoryCheckUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryRepositoryCheckForbiddenResponseBody is the type of the "highbay"
+// service "retry_repository_check" endpoint HTTP response body for the
+// "forbidden" error.
+type RetryRepositoryCheckForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -17590,9 +17747,10 @@ type WorkspaceAdoptionResponseBody struct {
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BaselineCheckResponseBody `form:"previous_baseline,omitempty" json:"previous_baseline,omitempty" xml:"previous_baseline,omitempty"`
-	// Why committing or resolving the design dependencies stopped before Go could
-	// select them. Present when the owner can retry the check.
-	DependencyCheckFailure *string `form:"dependency_check_failure,omitempty" json:"dependency_check_failure,omitempty" xml:"dependency_check_failure,omitempty"`
+	// The design dependency check of the inspected commit. Present exactly when
+	// the next action is checking_design_dependencies or
+	// retry_design_dependencies, or restart_check for a stopped dependency check.
+	DependencyCheck *DependencyCheckResponseBody `form:"dependency_check,omitempty" json:"dependency_check,omitempty" xml:"dependency_check,omitempty"`
 	// Why the service check stopped. Present when the next action is
 	// retry_service_imports.
 	ImportCheckFailure *ServiceImportCheckFailureResponseBody `form:"import_check_failure,omitempty" json:"import_check_failure,omitempty" xml:"import_check_failure,omitempty"`
@@ -17703,14 +17861,35 @@ type BaselineCheckResponseBody struct {
 	Commit string `form:"commit" json:"commit" xml:"commit"`
 	// Import path of the selected Go module at that commit.
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
-	// Progress or outcome of the selected module's check.
+	// Progress or outcome of the selected module's check. Only a running check can
+	// be stopped, with stop_repository_check. stopping: the owner stopped it and
+	// Highbay is ending its commands.
 	State string `form:"state" json:"state" xml:"state"`
-	// A confirmed cause of an incomplete check. time_limit requires interrupted.
-	// The other causes require setup_failed. Absent for older records and outcomes
-	// without a confirmed cause.
+	// A confirmed cause of an incomplete check. time_limit, stopped and
+	// cleanup_failed require interrupted; a stopped check starts again only with
+	// retry_repository_check. The other causes require setup_failed. Absent for
+	// outcomes without a confirmed cause.
 	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
 	// output.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// DependencyCheckResponseBody is used to define fields on response body types.
+type DependencyCheckResponseBody struct {
+	// Server-issued operation ID. Pass it to stop_repository_check while the check
+	// is running, or to retry_repository_check once it is stopped.
+	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
+	// Exact commit whose dependencies Go selects.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// running: Go is selecting the dependencies; only a running check can be
+	// stopped. stopping: the owner stopped it and Highbay is ending its commands.
+	// stopped: the owner stopped it, and it starts again only with
+	// retry_repository_check. failed: Go could not select the dependencies.
+	// passed: the dependencies are selected and the next check is starting.
+	State string `form:"state" json:"state" xml:"state"`
+	// Why Go could not select the dependencies and what the owner can do before
+	// retrying. Present exactly when the state is failed.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -17766,6 +17945,10 @@ type ServiceFilesWithoutOwnerResponseBody struct {
 type UnconfirmedCheckResponseBody struct {
 	// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
 	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
+	// Which check it was: dependencies, the design dependency check that downloads
+	// and selects modules, or baseline, the check that downloads modules and runs
+	// the module's tests.
+	Check string `form:"check" json:"check" xml:"check"`
 	// Exact commit the check read.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
 	// Import path of the Go module the check read.
@@ -50166,6 +50349,126 @@ func NewConfirmCheckStoppedForbiddenResponseBody(res *goa.ServiceError) *Confirm
 	return body
 }
 
+// NewStopRepositoryCheckConflictResponseBody builds the HTTP response body
+// from the result of the "stop_repository_check" endpoint of the "highbay"
+// service.
+func NewStopRepositoryCheckConflictResponseBody(res *goa.ServiceError) *StopRepositoryCheckConflictResponseBody {
+	body := &StopRepositoryCheckConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStopRepositoryCheckUnavailableResponseBody builds the HTTP response body
+// from the result of the "stop_repository_check" endpoint of the "highbay"
+// service.
+func NewStopRepositoryCheckUnavailableResponseBody(res *goa.ServiceError) *StopRepositoryCheckUnavailableResponseBody {
+	body := &StopRepositoryCheckUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStopRepositoryCheckForbiddenResponseBody builds the HTTP response body
+// from the result of the "stop_repository_check" endpoint of the "highbay"
+// service.
+func NewStopRepositoryCheckForbiddenResponseBody(res *goa.ServiceError) *StopRepositoryCheckForbiddenResponseBody {
+	body := &StopRepositoryCheckForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRetryRepositoryCheckConflictResponseBody builds the HTTP response body
+// from the result of the "retry_repository_check" endpoint of the "highbay"
+// service.
+func NewRetryRepositoryCheckConflictResponseBody(res *goa.ServiceError) *RetryRepositoryCheckConflictResponseBody {
+	body := &RetryRepositoryCheckConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRetryRepositoryCheckUnprocessableResponseBody builds the HTTP response
+// body from the result of the "retry_repository_check" endpoint of the
+// "highbay" service.
+func NewRetryRepositoryCheckUnprocessableResponseBody(res *goa.ServiceError) *RetryRepositoryCheckUnprocessableResponseBody {
+	body := &RetryRepositoryCheckUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRetryRepositoryCheckNotImplementedResponseBody builds the HTTP response
+// body from the result of the "retry_repository_check" endpoint of the
+// "highbay" service.
+func NewRetryRepositoryCheckNotImplementedResponseBody(res *goa.ServiceError) *RetryRepositoryCheckNotImplementedResponseBody {
+	body := &RetryRepositoryCheckNotImplementedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRetryRepositoryCheckUnavailableResponseBody builds the HTTP response body
+// from the result of the "retry_repository_check" endpoint of the "highbay"
+// service.
+func NewRetryRepositoryCheckUnavailableResponseBody(res *goa.ServiceError) *RetryRepositoryCheckUnavailableResponseBody {
+	body := &RetryRepositoryCheckUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRetryRepositoryCheckForbiddenResponseBody builds the HTTP response body
+// from the result of the "retry_repository_check" endpoint of the "highbay"
+// service.
+func NewRetryRepositoryCheckForbiddenResponseBody(res *goa.ServiceError) *RetryRepositoryCheckForbiddenResponseBody {
+	body := &RetryRepositoryCheckForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewGetBaselineTestFailuresForbiddenResponseBody builds the HTTP response
 // body from the result of the "get_baseline_test_failures" endpoint of the
 // "highbay" service.
@@ -55820,6 +56123,24 @@ func NewRerunBaselineCheckPayload(body *RerunBaselineCheckRequestBody) *highbay.
 // endpoint payload.
 func NewConfirmCheckStoppedPayload(opID string) *highbay.ConfirmCheckStoppedPayload {
 	v := &highbay.ConfirmCheckStoppedPayload{}
+	v.OpID = opID
+
+	return v
+}
+
+// NewStopRepositoryCheckPayload builds a highbay service stop_repository_check
+// endpoint payload.
+func NewStopRepositoryCheckPayload(opID string) *highbay.StopRepositoryCheckPayload {
+	v := &highbay.StopRepositoryCheckPayload{}
+	v.OpID = opID
+
+	return v
+}
+
+// NewRetryRepositoryCheckPayload builds a highbay service
+// retry_repository_check endpoint payload.
+func NewRetryRepositoryCheckPayload(opID string) *highbay.RetryRepositoryCheckPayload {
+	v := &highbay.RetryRepositoryCheckPayload{}
 	v.OpID = opID
 
 	return v

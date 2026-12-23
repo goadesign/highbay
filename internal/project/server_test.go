@@ -716,6 +716,8 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"run_baseline_check", http.MethodPost, "/workspace/adoption/baseline", fmt.Sprintf(`{"commit":%q}`, commit)},
 		{"rerun_baseline_check", http.MethodPost, "/workspace/adoption/baseline/rerun", `{"op_id":"0123456789abcdef0123456789abcdef"}`},
 		{"confirm_check_stopped", http.MethodPost, "/workspace/adoption/checks/0123456789abcdef0123456789abcdef/confirm-stopped", ""},
+		{"stop_repository_check", http.MethodPost, "/workspace/adoption/checks/0123456789abcdef0123456789abcdef/stop", ""},
+		{"retry_repository_check", http.MethodPost, "/workspace/adoption/checks/0123456789abcdef0123456789abcdef/retry", ""},
 		{"get_baseline_test_failures", http.MethodGet, "/workspace/adoption/baseline/" + strings.Repeat("a", 32) + "/failures", ""},
 		{"get_baseline_test_source", http.MethodGet, "/workspace/adoption/baseline/" + strings.Repeat("a", 32) + "/test-source?package=example.com%2Fshop&test=TestTotal", ""},
 		{"list_repository_finding_files", http.MethodGet, "/workspace/adoption/repository-findings/files?selection=" + strings.Repeat("a", 64), ""},

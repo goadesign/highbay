@@ -591,7 +591,7 @@ func dependencyCheckHost(cardsDir, workspace string) int {
 	if err == nil {
 		cp.workspaceMu.RLock()
 		cp.mu.Lock()
-		err = cp.claimAdoptionDependencyCheck(user, insp, target)
+		err = cp.claimAdoptionDependencyCheck(user, insp, target, "")
 		cp.mu.Unlock()
 		cp.workspaceMu.RUnlock()
 		cp.work.wait(checkWork)

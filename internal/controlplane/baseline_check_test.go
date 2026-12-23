@@ -313,6 +313,13 @@ func TestSettleBaselineOutcomeKeepsTheOwnerCause(t *testing.T) {
 			err:   genhighbay.MakeUnavailable(errors.New("Go is unavailable")),
 			state: "setup_failed", message: "Go is unavailable",
 		},
+		{
+			name: "Go commands that may still run outrank the deadline", cause: errCheckTimeLimit,
+			err: errCheckCommandsMayRun, state: "interrupted",
+			reason: new(genhighbay.BaselineFailureReason("cleanup_failed")),
+			message: "Highbay could not confirm that the baseline check's Go commands stopped, so it kept their files. " +
+				"Make sure none of them is still running, then retry the baseline check.",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithCancelCause(t.Context())

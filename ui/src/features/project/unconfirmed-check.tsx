@@ -66,7 +66,7 @@ export function UnconfirmedCheckNotice({
         <div className="adoption-title">
           {namedByStage ? null : <h2 id={headingID}>Check whether the earlier commands stopped</h2>}
           <div className="adoption-meta">
-            <span>Dependency check</span>
+            <span>{check.check === "baseline" ? "Baseline tests" : "Dependency check"}</span>
             <code>{check.module_path}</code>
             <span>Commit <code>{shortCommit(check.commit)}</code></span>
             <span>Started <time dateTime={check.started_at}>{started}</time></span>
@@ -92,12 +92,22 @@ export function UnconfirmedCheckNotice({
           onClose={onCloseGuide}>
           <div className="adoption-check-guide">
             <p>If the computer running Highbay restarted after {started}, the commands have ended.</p>
-            <p>
-              Otherwise, check the programs running on that computer, for example in Activity Monitor on a Mac, for
-              downloads this check started: <code>go</code>, <code>git</code>, <code>ssh</code> and their helpers,
-              such as <code>git-remote-https</code>. Names alone can’t identify a check. Where start times are
-              shown, a program that started before {started} isn’t from this check.
-            </p>
+            {check.check === "baseline" ? (
+              <p>
+                Otherwise, check the programs running on that computer, for example in Activity Monitor on a Mac, for
+                commands this check started: <code>go</code>, the test programs it built, whose names end
+                in <code>.test</code>, and downloads by <code>git</code>, <code>ssh</code> and their helpers. Names
+                alone can’t identify a check. Where start times are shown, a program that started
+                before {started} isn’t from this check.
+              </p>
+            ) : (
+              <p>
+                Otherwise, check the programs running on that computer, for example in Activity Monitor on a Mac, for
+                downloads this check started: <code>go</code>, <code>git</code>, <code>ssh</code> and their helpers,
+                such as <code>git-remote-https</code>. Names alone can’t identify a check. Where start times are
+                shown, a program that started before {started} isn’t from this check.
+              </p>
+            )}
             <p>
               If you’re unsure, leave the check paused. Confirming removes temporary files and lets queued work
               resume. It doesn’t stop programs.

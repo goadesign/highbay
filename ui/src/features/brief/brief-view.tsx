@@ -7,8 +7,8 @@ import {
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
 import {
-  adoptionReadinessBadge, currentBaselineRecovery, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace, needsServiceChoice,
-  repositorySetupHeading, shortCommit, type OpenCheckOutput,
+  adoptionReadinessBadge, currentBaselineRecovery, dependencyCheckFailure, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
+  needsServiceChoice, repositorySetupHeading, shortCommit, type OpenCheckOutput,
 } from "../../domain/adoption";
 import { migrationHeadingForBrief } from "../../domain/migration";
 import {
@@ -165,6 +165,7 @@ export function BriefView({
   const canStartSaved = brief.action === "start" && currentCommit !== undefined &&
     (onStartSaved !== undefined || importReview !== undefined);
   const check = hasServiceCheck(adoption, heldByMigration ? migration : undefined) ? adoption : undefined;
+  const dependencyFailure = dependencyCheckFailure(check);
   const noticeID = useId();
   const migrationIntent = check === undefined &&
     ((!postMigrationReady && heldByMigration) || startSavedLabel === "Start migration");
@@ -444,7 +445,7 @@ export function BriefView({
         {requestLeads && setupHeading === undefined ? <>{original}{requestStatus}</> : null}
         {commitMoveNotice}
         {check?.import_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.import_check_failure.message}</p>}
-        {check?.dependency_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.dependency_check_failure}</p>}
+        {dependencyFailure === undefined ? null : <p role="alert" className="workspace-error">{dependencyFailure}</p>}
         {check !== undefined && !canStartSaved ? <p className="stage-subtitle" role="status">{notice}</p> : null}
         {waitingOnAdoption && !canStartSaved ? adoptionPanel : null}
         {requestLeads && setupHeading !== undefined ? <>{original}{requestStatus}</> : null}

@@ -149,6 +149,7 @@ export function adoptionLeadsProjectHome(
   return adoption !== undefined && (
     adoptionBlocksStart(adoption) ||
     adoption.next_action === "confirm_check_stopped" ||
+    adoption.next_action === "restart_check" ||
     adoption.next_action === "retry_design_dependencies" ||
     adoption.next_action === "retry_service_imports"
   );
@@ -223,6 +224,7 @@ export function canStartRepositoryBrief(adoption: WorkspaceAdoption | undefined)
   if (adoption.next_action === "confirm_check_stopped") return adoption.unconfirmed_check?.accepts_requests === true;
   return adoption.next_action === "run_baseline" ||
     adoption.next_action === "wait_for_baseline" ||
+    adoption.next_action === "restart_check" ||
     adoption.next_action === "fix_tests" ||
     hasServiceCheck(adoption) ||
     adoption.next_action === "review_service_imports" ||
@@ -271,8 +273,54 @@ export function designStartNotice(
     case "retry_design_dependencies":
       return "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
     case "checking_design_dependencies":
-      return "Highbay is checking the dependencies of this commit before notifying the Architect.";
+      return adoption.dependency_check?.state === "stopping"
+        ? "Highbay is stopping the dependency check."
+        : "Highbay is checking the dependencies of this commit before notifying the Architect.";
+    case "restart_check":
+      return restartableCheck(adoption)?.check === "dependencies"
+        ? "Requests saved on this commit wait until you restart the dependency check."
+        : "Requests saved on this commit wait until you restart the tests.";
   }
+}
+
+// RepositoryCheck names one first-use check the owner can stop and restart:
+// the design dependency check or the baseline tests.
+export interface RepositoryCheck {
+  opID: string;
+  check: "dependencies" | "baseline";
+}
+
+// stoppableCheck returns the check the owner can stop now, while Highbay
+// still runs it. Every view that offers Stop asks this function, so the button
+// appears only beside the running check and never outlives the server's stop
+// window.
+export function stoppableCheck(adoption: WorkspaceAdoption | undefined): RepositoryCheck | undefined {
+  switch (adoption?.next_action) {
+    case "checking_design_dependencies": {
+      const check = adoption.dependency_check;
+      return check?.state === "running" ? { opID: check.op_id, check: "dependencies" } : undefined;
+    }
+    case "wait_for_baseline":
+      return adoption.baseline?.state === "running" ? { opID: adoption.baseline.op_id, check: "baseline" } : undefined;
+  }
+}
+
+// restartableCheck returns the check the owner stopped on the checked-out
+// commit, which only its restart starts again.
+export function restartableCheck(adoption: WorkspaceAdoption | undefined): RepositoryCheck | undefined {
+  if (adoption?.next_action !== "restart_check") return undefined;
+  if (adoption.dependency_check?.state === "stopped") return { opID: adoption.dependency_check.op_id, check: "dependencies" };
+  if (adoption.baseline?.failure_reason === "stopped") return { opID: adoption.baseline.op_id, check: "baseline" };
+}
+
+// stopHoldsRequests tells the owner, before Stop, what a stopped check holds.
+export const stopHoldsRequests = "Stopping holds any request saved on this commit until you restart the check.";
+
+// dependencyCheckFailure is the alert for a dependency check that failed on
+// this commit, which the owner retries.
+export function dependencyCheckFailure(adoption: WorkspaceAdoption | undefined): string | undefined {
+  const check = adoption?.dependency_check;
+  return adoption?.next_action === "retry_design_dependencies" && check?.state === "failed" ? check.message : undefined;
 }
 
 // shortCommit formats a 40- or 64-character Git commit digest for display.
@@ -321,13 +369,21 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
     case "fix_tests":
       return { variant: "destructive", label: "Baseline failed" };
     case "wait_for_baseline":
-      return { variant: "accent", label: "Checking baseline" };
+      return adoption.baseline?.state === "stopping"
+        ? { variant: "accent", label: "Stopping tests" }
+        : { variant: "accent", label: "Checking baseline" };
+    case "restart_check":
+      return restartableCheck(adoption)?.check === "dependencies"
+        ? { variant: "warning", label: "Dependency check stopped" }
+        : { variant: "warning", label: "Tests stopped" };
     case "run_baseline":
       return { variant: "warning", label: "Baseline needed" };
     case "check_design_dependencies":
       return { variant: "warning", label: "Check design dependencies" };
     case "checking_design_dependencies":
-      return { variant: "accent", label: "Checking design dependencies" };
+      return adoption.dependency_check?.state === "stopping"
+        ? { variant: "accent", label: "Stopping dependency check" }
+        : { variant: "accent", label: "Checking design dependencies" };
     case "retry_design_dependencies":
       return { variant: "warning", label: "Dependency check failed" };
     case "confirm_check_stopped":
@@ -352,7 +408,10 @@ export function repositorySetupHeading(adoption: WorkspaceAdoption | undefined):
   switch (adoption?.next_action) {
     case "confirm_check_stopped": return "Check whether the earlier commands stopped";
     case "fix_tests": return "Existing tests failed";
-    case "wait_for_baseline": return "Checking baseline tests before starting";
+    case "wait_for_baseline":
+      return adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests before starting";
+    case "restart_check":
+      return restartableCheck(adoption)?.check === "dependencies" ? "Dependency check stopped" : "Baseline tests stopped";
     case "prepare_dependency_update": return "Update design dependencies before starting";
     case "run_baseline": return currentBaselineRecovery(adoption)?.title ?? "Run baseline tests before starting";
     case "resolve_findings": return "Resolve repository blockers before starting";
@@ -373,6 +432,11 @@ export function baselineRecovery(baseline: BaselineCheck | undefined): CheckDeta
   if (baseline === undefined) return undefined;
   const diagnostic = baseline.message;
   if (baseline.state === "interrupted") {
+    // The owner's own stop needs no saved explanation.
+    if (baseline.failure_reason === "stopped") return {
+      title: "Tests stopped",
+      summary: { kind: "guidance", text: "Requests saved on this commit wait until you restart the tests." },
+    };
     return baseline.failure_reason === "time_limit" ? {
       title: "Check timed out",
       summary: { kind: "guidance", text: "The check reached its time limit before the tests reported a verdict." },
@@ -475,7 +539,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
       ? `${subject} passed.`
       : baseline.state === "tests_failed"
         ? `${subject} found failing tests.`
-        : baseline.state === "running"
+        : baseline.state === "running" || baseline.state === "stopping"
           ? `${subject} is still finishing.`
           : `${subject} did not finish.`;
     return {
@@ -507,6 +571,14 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeLabel: "Running",
         heading: "Baseline tests",
         detail: "Checking for existing test failures so you can spot new ones after a change.",
+        stale: false,
+      };
+    case "stopping":
+      return {
+        badgeVariant: "accent",
+        badgeLabel: "Stopping",
+        heading: "Baseline tests",
+        detail: "Highbay is stopping the tests.",
         stale: false,
       };
     case "passed":

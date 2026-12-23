@@ -142,7 +142,7 @@ function openWorkspace(
     acceptDiscard: (attempt) => { workspace = workspaceAfterDiscard(workspace, attempt); },
     closeReference: () => { companion.state.referenceOpen = false; },
     getCheckedReviews: () => ({ repair: workspace?.test_repair, cleanup: workspace?.migration?.cleanup }),
-    getUnconfirmedCheck: () => workspace?.adoption?.unconfirmed_check,
+    getAdoption: () => workspace?.adoption,
   });
   const agents = createAgentsController({
     draftScope,

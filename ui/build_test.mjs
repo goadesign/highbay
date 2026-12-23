@@ -2287,6 +2287,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     adoption: {
       state: {
         baseline: { pending: null, error: null },
+        check: { pending: null, error: null },
         repair: { pending: null, error: null },
         confirmedRepairKey: null,
         cleanup: { pending: null, error: null },
@@ -3464,7 +3465,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     });
     return module.exports;
   };
-  const { adoptionLeadsProjectHome, deliveryRowLabel, needsAdoptionStrategy } = bundleModule("src/domain/adoption.ts");
+  const {
+    adoptionLeadsProjectHome, canStartRepositoryBrief, deliveryRowLabel, needsAdoptionStrategy,
+  } = bundleModule("src/domain/adoption.ts");
   const {
     cleanupConfirmationKey, partitionRetiredFiles, requiresDeliberateCleanupConfirmation,
   } = bundleModule("src/domain/migration.ts");
@@ -4161,9 +4164,13 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       ...checkedCommit.workspaceAdoption,
       baseline: undefined,
       next_action: "retry_design_dependencies",
-      dependency_check_failure: "Could not resolve the design dependencies.",
+      dependency_check: {
+        op_id: "99999999999999999999999999999999", commit: migrationCommit, state: "failed",
+        message: "Could not resolve the design dependencies.",
+      },
     },
   }));
+  assert.match(dependencyRetry, /role="alert"[^>]*>Could not resolve the design dependencies\.</);
   assert.match(dependencyRetry, /checks the committed Go dependencies\. It runs any needed repository tests and Goa design checks locally\.[\s\S]*>Retry dependency check</);
   assert.doesNotMatch(dependencyRetry, />Test this commit</);
 
@@ -4175,7 +4182,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const lostCheck = {
     op_id: "77777777777777777777777777777777", commit: cleanupCommitB,
     module_path: "example.com/orders/services/a-very-long-module-path-that-has-to-wrap/inside-the-card",
-    started_at: "2026-12-21T14:02:00Z", accepts_requests: true,
+    started_at: "2026-12-21T14:02:00Z", accepts_requests: true, check: "dependencies",
   };
   const unconfirmed = {
     ...checkedCommit.workspaceAdoption, baseline: undefined,
@@ -4218,7 +4225,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     let shown = unconfirmed;
     let refreshes = 0;
     const adoption = createAdoptionController({
-      getUnconfirmedCheck: () => shown.unconfirmed_check,
+      getAdoption: () => shown,
       request: async (op, { op_id: opID }) => {
         assert.equal(op, "confirm_check_stopped");
         calls.push(opID);
@@ -4279,6 +4286,68 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   for (const migration of [undefined, queuedMigration]) {
     assert.equal(deliveryRowLabel({ ...heldBrief, state: "brief_saved" }, unconfirmed, undefined, migration),
       "Check whether the earlier commands stopped", migration === undefined ? "Work row" : "Work row held by a migration");
+  }
+  // A baseline Highbay lost track of is named as the tests, with their own guide.
+  const lostTests = renderToStaticMarkup(WorkspaceAdoptionCards({
+    ...homeHeldProps, migration: undefined,
+    workspaceAdoption: { ...unconfirmed, unconfirmed_check: { ...lostCheck, check: "baseline" } },
+  }));
+  assert.match(lostTests, /Baseline tests<\/span><code>/);
+  assert.doesNotMatch(lostTests, /Dependency check<\/span>/);
+
+  // Stop appears only beside the running check it stops, and Restart only
+  // beside the check the owner stopped on this commit. Each names its check.
+  const stopOp = "44444444444444444444444444444444";
+  const stopAdoption = (next, fields) => ({
+    ...checkedCommit.workspaceAdoption, baseline: undefined, next_action: next, ...fields,
+  });
+  const dependencyCheck = (state) => ({ dependency_check: { op_id: stopOp, commit: migrationCommit, state } });
+  const testsCheck = (fields) => ({
+    baseline: { op_id: stopOp, commit: migrationCommit, module_path: checkedCommit.workspaceAdoption.repository.module_path,
+      ...fields },
+  });
+  const stopHolds = "Stopping holds any request saved on this commit until you restart the check.";
+  for (const { name, adoption, shown, hidden } of [
+    { name: "a running dependency check", adoption: stopAdoption("checking_design_dependencies", dependencyCheck("running")),
+      shown: [/before notifying the Architect\. Stopping holds any request saved on this commit until you restart the check\./,
+        /<button[^>]*aria-describedby="[^"]+"[^>]*>Stop dependency check</],
+      hidden: /Restart|Stop tests/ },
+    { name: "a stopping dependency check", adoption: stopAdoption("checking_design_dependencies", dependencyCheck("stopping")),
+      shown: [/Stopping dependency check/, /Highbay is stopping the dependency check\./], hidden: /Stop dependency check<|Restart/ },
+    { name: "a stopped dependency check", adoption: stopAdoption("restart_check", dependencyCheck("stopped")),
+      shown: [/Dependency check stopped/, /Requests saved on this commit wait until you restart the dependency check\./,
+        />Restart dependency check</],
+      hidden: /Retry dependency check|Test this commit|Stop dependency check<|Restart tests/ },
+    { name: "running tests", adoption: stopAdoption("wait_for_baseline", testsCheck({ state: "running" })),
+      shown: [new RegExp(stopHolds.replaceAll(".", "\\.")), />Stop tests</], hidden: /Restart|Stop dependency check|View check/ },
+    { name: "stopping tests", adoption: stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" })),
+      shown: [/Highbay is stopping the tests\./], hidden: /Stop tests<|Restart|View check/ },
+    { name: "stopped tests", adoption: stopAdoption("restart_check",
+      testsCheck({ state: "interrupted", failure_reason: "stopped", message: "You stopped this baseline check." })),
+      shown: [/Tests stopped/, /Requests saved on this commit wait until you restart the tests\./, />Restart tests</],
+      hidden: /Retry check|Test this commit|View check details|Stop tests<|Restart dependency check|You stopped this baseline/ },
+  ]) {
+    const html = renderToStaticMarkup(WorkspaceAdoptionCards({ ...homeHeldProps, migration: undefined, workspaceAdoption: adoption }));
+    for (const pattern of shown) assert.match(html, pattern, name);
+    assert.doesNotMatch(html, hidden, name);
+  }
+  // While a migration holds the request, its panel presents the running
+  // dependency check and its Stop, once.
+  const migrationStop = renderToStaticMarkup(WorkspaceAdoptionCards({
+    ...homeHeldProps, workspaceAdoption: stopAdoption("checking_design_dependencies", dependencyCheck("running")),
+  }));
+  assert.equal(migrationStop.match(/>Stop dependency check</g)?.length, 1);
+  // A request saved on a stopped commit waits there without Start, and its
+  // heading names the stopped check.
+  for (const [adoption, heading] of [
+    [stopAdoption("restart_check", dependencyCheck("stopped")), "Dependency check stopped"],
+    [stopAdoption("restart_check", testsCheck({ state: "interrupted", failure_reason: "stopped" })), "Baseline tests stopped"],
+  ]) {
+    const html = renderToStaticMarkup(WorkspaceBriefStage({ ...checkedCommit, brief: heldBrief, workspaceAdoption: adoption }));
+    assert.match(html, new RegExp(`<h1>${heading}</h1>`), heading);
+    assert.doesNotMatch(html, />Start designing<|>Send to Architect</, heading);
+    assert.equal(adoptionLeadsProjectHome(adoption, undefined, false), true, heading);
+    assert.equal(canStartRepositoryBrief(adoption), true, `${heading}: a new request is saved and waits`);
   }
 
   const projectDesignDetail = "Highbay did not find a project design in design/.";
@@ -5302,7 +5371,7 @@ test("a check Highbay lost track of names its start time and confirms only the c
     const controller = createAdoptionController({
       closeReference: () => {},
       getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
-      getUnconfirmedCheck: () => shown === undefined ? undefined : { op_id: shown },
+      getAdoption: () => shown === undefined ? undefined : { unconfirmed_check: { op_id: shown } },
       request: async (op, payload) => { calls.push({ op, payload }); return reply; },
       refresh: async () => { shown = shownAfter; return true; },
       render: () => {},
@@ -5340,7 +5409,7 @@ test("a check Highbay lost track of names its start time and confirms only the c
     const controller = createAdoptionController({
       closeReference: () => {},
       getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
-      getUnconfirmedCheck: () => shown === undefined ? undefined : { op_id: shown },
+      getAdoption: () => shown === undefined ? undefined : { unconfirmed_check: { op_id: shown } },
       request: async () => ({ ok: true, result: undefined }),
       refresh: async () => { shown = undefined; controller.reconcileWorkspace({ next_action: "run_baseline" }, undefined, undefined); return true; },
       render: () => {},
@@ -5352,6 +5421,65 @@ test("a check Highbay lost track of names its start time and confirms only the c
     await next(controller);
     assert.equal(controller.isCheckGuideOpen(opID), name === "the same check", name);
     assert.deepEqual(statuses, announced === undefined ? [] : [announced], name);
+  }
+});
+
+test("Stop and Restart act only on the check the page still offers them for", async () => {
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/workspace-adoption-controller.ts")], bundle: true, format: "cjs", platform: "node",
+    write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, { module, exports: module.exports, Intl, Date });
+  const { createAdoptionController } = module.exports;
+  const opID = "66666666666666666666666666666666";
+  const newer = "55555555555555555555555555555555";
+  const running = (op) => ({ next_action: "checking_design_dependencies", dependency_check: { op_id: op, state: "running" } });
+  const stopped = (op) => ({ next_action: "restart_check", dependency_check: { op_id: op, state: "stopped" } });
+  const stoppedTests = (op) => ({ next_action: "restart_check", baseline: { op_id: op, failure_reason: "stopped" } });
+  const conflict = { ok: false, kind: "server", status: 409, message: "This check is no longer running." };
+  const changed = "This check changed. Discover shows its current state.";
+  // Each reply has one meaning: accepted, refused for the check still shown,
+  // or a check another tab or the check itself changed first.
+  for (const { name, step, check, op, reply, after, error, announced } of [
+    { name: "stop accepted", step: "stop", check: "dependencies", op: "stop_repository_check", reply: { ok: true },
+      after: { next_action: "checking_design_dependencies", dependency_check: { op_id: opID, state: "stopping" } },
+      error: null, announced: "Stopping the dependency check." },
+    { name: "stop refused while it still runs", step: "stop", check: "dependencies", op: "stop_repository_check",
+      reply: conflict, after: running(opID), error: conflict.message },
+    { name: "stop after the check ended", step: "stop", check: "dependencies", op: "stop_repository_check", reply: conflict,
+      after: { next_action: "send_request" }, error: null, announced: changed },
+    { name: "restart accepted", step: "restart", check: "baseline", op: "retry_repository_check", reply: { ok: true },
+      after: { next_action: "wait_for_baseline", baseline: { op_id: newer, state: "running" } }, error: null,
+      announced: "Restarted the tests." },
+    { name: "restart refused while still stopped", step: "restart", check: "dependencies", op: "retry_repository_check",
+      reply: conflict, after: stopped(opID), error: conflict.message },
+    { name: "restart from a stale tab", step: "restart", check: "baseline", op: "retry_repository_check", reply: conflict,
+      after: stoppedTests(newer), error: null, announced: changed },
+  ]) {
+    const calls = [];
+    const statuses = [];
+    let shown = step === "stop" ? running(opID) : check === "baseline" ? stoppedTests(opID) : stopped(opID);
+    const controller = createAdoptionController({
+      closeReference: () => {},
+      getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
+      getAdoption: () => shown,
+      request: async (operation, payload) => { calls.push({ operation, payload }); return reply; },
+      refresh: async () => { shown = after; return true; },
+      render: () => {},
+      canAct: () => true,
+      announceStatus: (text) => statuses.push(text),
+    });
+    const acting = step === "stop" ? controller.stopCheck({ opID, check }) : controller.restartCheck({ opID, check });
+    assert.equal(controller.state.check.pending, step, name);
+    controller.stopCheck({ opID, check });
+    controller.restartCheck({ opID, check });
+    await acting;
+    assert.equal(JSON.stringify(calls), JSON.stringify([{ operation: op, payload: { op_id: opID } }]), `${name}: one request per click`);
+    assert.equal(controller.state.check.pending, null, name);
+    assert.equal(controller.state.check.error, error, name);
+    assert.deepEqual(statuses, announced === undefined ? [] : [announced], name);
+    assert.equal(controller.state.baseline.error, null, `${name}: the baseline start shows no stop or restart error`);
   }
 });
 
@@ -10478,7 +10606,8 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     composer: null,
     adoption: {
       state: {
-        baseline: { pending: null, error: null }, repair: { pending: null, error: null }, confirmedRepairKey: null,
+        baseline: { pending: null, error: null }, check: { pending: null, error: null },
+        repair: { pending: null, error: null }, confirmedRepairKey: null,
         cleanup: { pending: null, error: null }, confirmedCleanupKey: null,
         evidence: null,
         diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, fileNames: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
@@ -12745,7 +12874,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   // WorkspaceAdoptionCards stays quiet when the worker's status is unavailable.
   const { WorkspaceAdoptionCards } = bundleModule("src/workspace-adoption-cards.tsx");
   const adoptionStub = {
-    state: { repair: { pending: null, error: null } },
+    state: { repair: { pending: null, error: null }, check: { pending: null, error: null } },
     runBaseline: async () => {},
     startTestRepair: async () => {},
     stopTestRepair: async () => {},

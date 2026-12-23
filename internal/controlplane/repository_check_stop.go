@@ -1,0 +1,155 @@
+// This file stops the first-use repository check the owner sees running in
+// Discover, and starts it again when the owner restarts it.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// Check names the first-use checks the owner can stop.
+const (
+	// stoppedDependencies is the design dependency check.
+	stoppedDependencies = "dependencies"
+	// stoppedBaseline is the baseline check.
+	stoppedBaseline = "baseline"
+)
+
+// stoppedCheck is the project owner's decision to stop one first-use check
+// on one checkout. It is saved before Highbay signals the check and outlives
+// the check's own record, which a check of another commit can replace. While
+// it is saved, neither a restart nor a saved request starts a check on that
+// checkout: only the owner's retry_repository_check with OpID does, and it
+// removes the entry in the same save that records the new check. Each
+// checkout has at most one entry. An entry never holds the check slot: the
+// stopped check's operation holds it until its commands end.
+type stoppedCheck struct {
+	// Target is the checkout the stopped check read, from its own record.
+	Target adoptionTarget `json:"target"`
+	// Check is stoppedDependencies or stoppedBaseline.
+	Check string `json:"check"`
+	// OpID names the stopped check's operation.
+	OpID string `json:"op_id"`
+}
+
+// errCheckStoppedByOwner is the cause a check's context carries once the
+// owner stopped it.
+var errCheckStoppedByOwner = errors.New("the project owner stopped the check")
+
+// baselineStoppedMessage is the saved message of a baseline the owner
+// stopped. It names the owner's action, not whether the tests' commands have
+// ended: a baseline that could not confirm that saves cleanup_failed instead.
+const baselineStoppedMessage = "You stopped this baseline check. Restart it to test the same commit."
+
+// StopRepositoryCheck stops the running first-use check named by p.OpID: the
+// design dependency check or the baseline check. Under the card lock it saves
+// the owner's decision for the checkout the check's own record names, then
+// signals the check. The check keeps the slot until its commands return, so
+// no other check overlaps them. A check that finished, is already stopping,
+// or was replaced by another one is refused as a conflict.
+func (c *ControlPlane) StopRepositoryCheck(ctx context.Context, p *genhighbay.StopRepositoryCheckPayload) error {
+	if err := c.requireAdoptionOwner(ctx); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.serverCtx.Err() != nil {
+		return genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
+	}
+	notRunning := genhighbay.MakeConflict(errors.New(
+		"This check is no longer running: it finished, is already stopping, or another check replaced it."))
+	if c.activeAdoptionBaseline != p.OpID || c.stopActiveCheck == nil {
+		return notRunning
+	}
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		return err
+	}
+	var entry stoppedCheck
+	switch {
+	case saved.Dependencies != nil && saved.Dependencies.OpID == p.OpID:
+		entry = stoppedCheck{Target: saved.Dependencies.Target, Check: stoppedDependencies, OpID: p.OpID}
+	case saved.Baseline != nil && saved.Baseline.OpID == p.OpID:
+		entry = stoppedCheck{Target: saved.BaselineTarget, Check: stoppedBaseline, OpID: p.OpID}
+	default:
+		return notRunning
+	}
+	saved.Stopped = append(c.withoutStoppedCheck(saved.Stopped, entry.Target), entry)
+	if err := c.cards.saveAdoption(saved); err != nil {
+		return err
+	}
+	c.stopActiveCheck(errCheckStoppedByOwner)
+	c.stopActiveCheck = nil
+	return nil
+}
+
+// RetryRepositoryCheck starts again the check the owner stopped on the
+// checked-out commit, named by the stopped check's operation ID. It holds the
+// workspace read lock across the inspection and the start, and the card
+// lock. It refuses an operation ID that is not the checkout's saved stopped
+// check, as from a stale page after a later stop, and any start while a
+// check holds the slot, including one that waits for the owner's
+// confirmation. The new check goes through the same start as the first one:
+// the dependency check's claim or the baseline's admission, which removes
+// the entry in the save that records the new check, and only then.
+func (c *ControlPlane) RetryRepositoryCheck(ctx context.Context, p *genhighbay.RetryRepositoryCheckPayload) error {
+	if err := c.requireAdoptionOwner(ctx); err != nil {
+		return err
+	}
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	insp, target, err := c.inspectBaselineCheck(ctx)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		return err
+	}
+	entry, stopped := c.stoppedCheckOf(saved, target)
+	if !stopped || entry.OpID != p.OpID {
+		return genhighbay.MakeConflict(errors.New(
+			"The checked-out commit has no stopped check with this operation ID. Reload Discover for the current step."))
+	}
+	if c.activeAdoptionBaseline != "" {
+		return genhighbay.MakeConflict(errors.New(
+			"Another repository check is still running; restart this one when it finishes."))
+	}
+	if entry.Check == stoppedBaseline {
+		_, err := c.admitBaselineCheck(ctx, insp, target, target.Commit, true, entry.OpID)
+		return err
+	}
+	if err := c.requirePendingAdoption(); err != nil {
+		return err
+	}
+	// The checkout's own step keeps blockers ahead of the restart, as they
+	// are ahead of a saved request's first check.
+	if c.adoptionForDesign(insp, target, saved, "").NextAction != "restart_check" {
+		return genhighbay.MakeUnprocessable(errors.New("resolve the repository setup shown in Discover before restarting this check"))
+	}
+	return c.claimAdoptionDependencyCheck(ctx, insp, target, entry.OpID)
+}
+
+// stoppedCheckOf returns the owner's saved stop for the checkout target.
+func (c *ControlPlane) stoppedCheckOf(saved savedAdoption, target adoptionTarget) (stoppedCheck, bool) {
+	i := slices.IndexFunc(saved.Stopped, func(entry stoppedCheck) bool {
+		return c.sameAdoptionTarget(entry.Target, target)
+	})
+	if i < 0 {
+		return stoppedCheck{}, false
+	}
+	return saved.Stopped[i], true
+}
+
+// withoutStoppedCheck returns a copy of entries without the one for target,
+// so a checkout keeps at most one entry.
+func (c *ControlPlane) withoutStoppedCheck(entries []stoppedCheck, target adoptionTarget) []stoppedCheck {
+	return slices.DeleteFunc(slices.Clone(entries), func(entry stoppedCheck) bool {
+		return c.sameAdoptionTarget(entry.Target, target)
+	})
+}

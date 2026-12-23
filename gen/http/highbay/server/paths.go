@@ -289,6 +289,16 @@ func ConfirmCheckStoppedHighbayPath(opID string) string {
 	return fmt.Sprintf("/workspace/adoption/checks/%v/confirm-stopped", opID)
 }
 
+// StopRepositoryCheckHighbayPath returns the URL path to the highbay service stop_repository_check HTTP endpoint.
+func StopRepositoryCheckHighbayPath(opID string) string {
+	return fmt.Sprintf("/workspace/adoption/checks/%v/stop", opID)
+}
+
+// RetryRepositoryCheckHighbayPath returns the URL path to the highbay service retry_repository_check HTTP endpoint.
+func RetryRepositoryCheckHighbayPath(opID string) string {
+	return fmt.Sprintf("/workspace/adoption/checks/%v/retry", opID)
+}
+
 // GetBaselineTestFailuresHighbayPath returns the URL path to the highbay service get_baseline_test_failures HTTP endpoint.
 func GetBaselineTestFailuresHighbayPath(opID string) string {
 	return fmt.Sprintf("/workspace/adoption/baseline/%v/failures", opID)

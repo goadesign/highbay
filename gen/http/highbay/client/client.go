@@ -240,6 +240,14 @@ type Client struct {
 	// confirm_check_stopped endpoint.
 	ConfirmCheckStoppedDoer goahttp.Doer
 
+	// StopRepositoryCheck Doer is the HTTP client used to make requests to the
+	// stop_repository_check endpoint.
+	StopRepositoryCheckDoer goahttp.Doer
+
+	// RetryRepositoryCheck Doer is the HTTP client used to make requests to the
+	// retry_repository_check endpoint.
+	RetryRepositoryCheckDoer goahttp.Doer
+
 	// GetBaselineTestFailures Doer is the HTTP client used to make requests to the
 	// get_baseline_test_failures endpoint.
 	GetBaselineTestFailuresDoer goahttp.Doer
@@ -674,6 +682,8 @@ func NewClient(
 		RunBaselineCheckDoer:              doer,
 		RerunBaselineCheckDoer:            doer,
 		ConfirmCheckStoppedDoer:           doer,
+		StopRepositoryCheckDoer:           doer,
+		RetryRepositoryCheckDoer:          doer,
 		GetBaselineTestFailuresDoer:       doer,
 		GetBaselineTestSourceDoer:         doer,
 		ListRepositoryFindingFilesDoer:    doer,
@@ -2016,6 +2026,44 @@ func (c *Client) ConfirmCheckStopped() goa.Endpoint {
 		resp, err := c.ConfirmCheckStoppedDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "confirm_check_stopped", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// StopRepositoryCheck returns an endpoint that makes HTTP requests to the
+// highbay service stop_repository_check server.
+func (c *Client) StopRepositoryCheck() goa.Endpoint {
+	var (
+		decodeResponse = DecodeStopRepositoryCheckResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStopRepositoryCheckRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StopRepositoryCheckDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "stop_repository_check", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RetryRepositoryCheck returns an endpoint that makes HTTP requests to the
+// highbay service retry_repository_check server.
+func (c *Client) RetryRepositoryCheck() goa.Endpoint {
+	var (
+		decodeResponse = DecodeRetryRepositoryCheckResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRetryRepositoryCheckRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RetryRepositoryCheckDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "retry_repository_check", err)
 		}
 		return decodeResponse(resp)
 	}

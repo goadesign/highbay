@@ -71,6 +71,8 @@ type Endpoints struct {
 	RunBaselineCheck              goa.Endpoint
 	RerunBaselineCheck            goa.Endpoint
 	ConfirmCheckStopped           goa.Endpoint
+	StopRepositoryCheck           goa.Endpoint
+	RetryRepositoryCheck          goa.Endpoint
 	GetBaselineTestFailures       goa.Endpoint
 	GetBaselineTestSource         goa.Endpoint
 	ListRepositoryFindingFiles    goa.Endpoint
@@ -231,6 +233,8 @@ func NewEndpoints(s Service) *Endpoints {
 		RunBaselineCheck:              NewRunBaselineCheckEndpoint(s),
 		RerunBaselineCheck:            NewRerunBaselineCheckEndpoint(s),
 		ConfirmCheckStopped:           NewConfirmCheckStoppedEndpoint(s),
+		StopRepositoryCheck:           NewStopRepositoryCheckEndpoint(s),
+		RetryRepositoryCheck:          NewRetryRepositoryCheckEndpoint(s),
 		GetBaselineTestFailures:       NewGetBaselineTestFailuresEndpoint(s),
 		GetBaselineTestSource:         NewGetBaselineTestSourceEndpoint(s),
 		ListRepositoryFindingFiles:    NewListRepositoryFindingFilesEndpoint(s),
@@ -381,6 +385,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.RunBaselineCheck = m(e.RunBaselineCheck)
 	e.RerunBaselineCheck = m(e.RerunBaselineCheck)
 	e.ConfirmCheckStopped = m(e.ConfirmCheckStopped)
+	e.StopRepositoryCheck = m(e.StopRepositoryCheck)
+	e.RetryRepositoryCheck = m(e.RetryRepositoryCheck)
 	e.GetBaselineTestFailures = m(e.GetBaselineTestFailures)
 	e.GetBaselineTestSource = m(e.GetBaselineTestSource)
 	e.ListRepositoryFindingFiles = m(e.ListRepositoryFindingFiles)
@@ -959,6 +965,24 @@ func NewConfirmCheckStoppedEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*ConfirmCheckStoppedPayload)
 		return nil, s.ConfirmCheckStopped(ctx, p)
+	}
+}
+
+// NewStopRepositoryCheckEndpoint returns an endpoint function that calls the
+// method "stop_repository_check" of service "highbay".
+func NewStopRepositoryCheckEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*StopRepositoryCheckPayload)
+		return nil, s.StopRepositoryCheck(ctx, p)
+	}
+}
+
+// NewRetryRepositoryCheckEndpoint returns an endpoint function that calls the
+// method "retry_repository_check" of service "highbay".
+func NewRetryRepositoryCheckEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RetryRepositoryCheckPayload)
+		return nil, s.RetryRepositoryCheck(ctx, p)
 	}
 }
 

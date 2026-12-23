@@ -93,14 +93,14 @@ func (c *ControlPlane) claimFirstUseStep(
 	c.handOn(held)
 	switch step {
 	case firstUseChecksDependencies:
-		return c.claimAdoptionDependencyCheck(ctx, insp, target)
+		return c.claimAdoptionDependencyCheck(ctx, insp, target, "")
 	case firstUseChecksImports:
 		return c.claimDesignImports(ctx, insp, target, baseline.OpID)
 	case firstUseAdmitsBaseline:
 		if err := c.requireBaselineRunner(); err != nil {
 			return err
 		}
-		_, err := c.admitBaselineCheck(ctx, insp, target, target.Commit, false)
+		_, err := c.admitBaselineCheck(ctx, insp, target, target.Commit, false, "")
 		return err
 	}
 	return nil

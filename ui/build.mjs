@@ -34,6 +34,8 @@ const PAGE_OPERATIONS = [
   "highbay#run_baseline_check",
   "highbay#rerun_baseline_check",
   "highbay#confirm_check_stopped",
+  "highbay#stop_repository_check",
+  "highbay#retry_repository_check",
   "highbay#get_baseline_test_failures",
   "highbay#get_baseline_test_source",
   "highbay#list_repository_finding_files",

@@ -134,8 +134,8 @@ func TestSavedDependencyCheckResumesOnlyWhenItsGoCommandsStopped(t *testing.T) {
 		assert.EqualValues(t, "confirm_check_stopped", overview.Adoption.NextAction)
 		// The later commit's own step, its dependency check, admits a request.
 		assert.Equal(t, &genhighbay.UnconfirmedCheck{
-			OpID: s.pending.OpID, Commit: s.target.Commit, ModulePath: s.target.Module, StartedAt: "2026-12-21T14:02:00Z",
-			AcceptsRequests: true,
+			OpID: s.pending.OpID, Check: stoppedDependencies, Commit: s.target.Commit, ModulePath: s.target.Module,
+			StartedAt: "2026-12-21T14:02:00Z", AcceptsRequests: true,
 		}, overview.Adoption.UnconfirmedCheck)
 		// Saving or retrying a request never clears it, on either commit.
 		s.cp.mu.Lock()
@@ -329,7 +329,9 @@ func TestConfirmCheckStoppedReleasesOnlyThatCheck(t *testing.T) {
 	// The check's own commit offers the owner's retry.
 	onCheckedCommit := s.cp.adoptionForDesign(s.insp, s.target, saved, "")
 	assert.EqualValues(t, "retry_design_dependencies", onCheckedCommit.NextAction)
-	assert.Equal(t, &unfinished.Message, onCheckedCommit.DependencyCheckFailure)
+	assert.Equal(t, &genhighbay.DependencyCheck{
+		OpID: unfinished.OpID, Commit: s.target.Commit, State: "failed", Message: &unfinished.Message,
+	}, onCheckedCommit.DependencyCheck)
 	// A page that still shows the confirmation is refused.
 	assertRefusalSays(t, confirm(s.user, s.pending.OpID), "conflict", "no check with this operation ID")
 }

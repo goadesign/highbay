@@ -91,6 +91,7 @@ export function createBriefController(host: BriefControllerHost) {
     host.announceStatus(
       adoption?.next_action === "fix_tests" ? "Request saved."
         : adoption?.next_action === "confirm_check_stopped" ? "Request saved. It will wait for confirmation."
+        : adoption?.next_action === "restart_check" ? "Request saved. It will wait until you restart the check."
         : brief.delivery?.strategy === "migrate_first"
         ? "Request saved — Highbay will migrate existing behavior to the Golden Path first."
         : brief.delivery?.state === "queued" && !hasServiceCheck(adoption)
@@ -277,9 +278,12 @@ export function createBriefController(host: BriefControllerHost) {
     const strategyRepository = firstRequestStrategyRepository(adoption);
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
     // While an earlier check waits for the owner's confirmation, a request
-    // is saved with this commit and waits, where the server accepts one.
-    const confirmPending = adoption?.next_action === "confirm_check_stopped";
-    const saveOnly = adoption?.next_action === "fix_tests" || confirmPending;
+    // is saved with this commit and waits, where the server accepts one. A
+    // request saved on a commit whose check the owner stopped waits for its
+    // restart.
+    const waitsFor = adoption?.next_action === "confirm_check_stopped" ? "Your request will wait for confirmation."
+      : adoption?.next_action === "restart_check" ? "Your request will wait until you restart the check." : undefined;
+    const saveOnly = adoption?.next_action === "fix_tests" || waitsFor !== undefined;
     const selectedStrategy = strategyRepository === undefined ? undefined : resolveStrategySelection(state.draft.strategy);
     const startNotice = state.draft.attempted
       ? undefined
@@ -289,10 +293,10 @@ export function createBriefController(host: BriefControllerHost) {
       : undefined;
     // A submission already on its way is checked, not sent again, so the
     // paused step adds no hint to it.
-    const submitHint = confirmPending
+    const submitHint = waitsFor !== undefined
       ? state.draft.attempted ? undefined
         : blocked ? "You can send this draft once the project checks allow it."
-        : unavailableChoice ?? "Your request will wait for confirmation."
+        : unavailableChoice ?? waitsFor
       : blocked
       ? undefined
       : unavailableChoice ?? (saveOnly

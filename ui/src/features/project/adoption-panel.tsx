@@ -8,9 +8,10 @@ import type {
   RepositoryFindingFileSummary, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
 } from "../../types";
 import {
-  adoptionReadinessBadge, baselineRecovery, baselineSummary, canRunFirstBaseline, designStartNotice,
+  adoptionReadinessBadge, baselineRecovery, baselineSummary, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
   findingBadge, hasServiceCheck, isGoRepositoryClass,
-  repositoryBlockers, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
+  repositoryBlockers, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck, shortCommit,
+  stopHoldsRequests, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
   type BoundaryChoice, type BoundaryReview, type OpenCheckOutput,
 } from "../../domain/adoption";
@@ -18,6 +19,9 @@ import type { Transport } from "../../transport";
 import { BaselineTestFailures, CodeIdentifier } from "./baseline-test-failures";
 import { BaselineTestSourceView } from "./baseline-test-source";
 import { CheckOutputLog } from "./check-output-log";
+import {
+  DependencyCheckSection, RepositoryCheckButtons, useRestartFocus, type RepositoryCheckControls,
+} from "./repository-check-actions";
 import { ServiceImportFiles } from "./service-import-files";
 
 // FindingFilesRenderer receives the bounded list of files the scan can supply.
@@ -36,6 +40,9 @@ interface AdoptionPanelProps {
   disabled: boolean;
   startingBaseline: boolean;
   baselineError: string | null;
+  // checkControls stop the running dependency check or tests and restart the
+  // one the owner stopped. Absent, the panel shows neither Stop nor Restart.
+  checkControls?: RepositoryCheckControls;
   canStartRepair?: boolean;
   startingRepair?: boolean;
   repairError?: string | null;
@@ -106,6 +113,7 @@ export function AdoptionPanel({
   disabled,
   startingBaseline,
   baselineError,
+  checkControls,
   canStartRepair = false,
   startingRepair = false,
   repairError = null,
@@ -130,6 +138,7 @@ export function AdoptionPanel({
 }: AdoptionPanelProps) {
   const serviceNoticeID = useId();
   const baselineNoticeID = useId();
+  const restartFocus = useRestartFocus();
   const { repository, baseline, next_action: next } = adoption;
   if (repository.dependency_floor_block !== undefined) {
     const commit = repository.commit;
@@ -167,13 +176,19 @@ export function AdoptionPanel({
   const diagnosticExcerpt = incompleteCheck && checkDetails.summary.kind === "diagnostic"
     ? checkDetails.summary.text : undefined;
   const canRunBaseline = showBaseline && currentCommit !== undefined && next === "run_baseline";
+  // Stop appears beside the check it stops, only while the server can stop it,
+  // and Restart beside the check the owner stopped on this commit.
+  const stoppable = checkControls?.onStop === undefined ? undefined : stoppableCheck(adoption);
+  const restartable = checkControls?.onRestart === undefined ? undefined : restartableCheck(adoption);
+  const stopBaseline = stoppable?.check === "baseline" ? stoppable : undefined;
+  const restartBaseline = restartable?.check === "baseline" ? restartable : undefined;
   const firstCommitTest = canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction;
   const continuesRequest = baselineContinuesRequest
     ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
     : undefined;
   const baselineDetail = firstCommitTest ? undefined : canRunBaseline
     ? [summary?.detail, incompleteCheck ? undefined : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ")
-    : summary?.detail;
+    : stopBaseline === undefined ? summary?.detail : [summary?.detail, stopHoldsRequests].filter(Boolean).join(" ");
   const baselineButtonLabel = startingBaseline
     ? "Starting check…"
     : incompleteCheck
@@ -193,8 +208,10 @@ export function AdoptionPanel({
   ) : null;
   const openCheckOutput = baseline?.state === "tests_failed" || checkDetails !== undefined
     ? onOpenBaselineOutput : onOpenOutput;
-  const canViewOutput = baseline !== undefined && baseline.state !== "running" && baseline.op_id !== "" &&
-    openCheckOutput !== undefined;
+  // Output is complete only once the check ends, and the owner's own stop
+  // needs no explanation.
+  const canViewOutput = baseline !== undefined && baseline.state !== "running" && baseline.state !== "stopping" &&
+    baseline.failure_reason !== "stopped" && baseline.op_id !== "" && openCheckOutput !== undefined;
   const baselineOnlyOutput = servicePending && baseline?.state === "passed";
   const outputButtonLabel = baseline?.state === "tests_failed"
     ? "View test results"
@@ -211,7 +228,8 @@ export function AdoptionPanel({
   const quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info");
   const retryDependencies = next === "retry_design_dependencies";
   const showHomeServiceFailure = serviceCheckAction !== undefined && (retryDependencies || next === "retry_service_imports");
-  const checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message;
+  const checkFailure = dependencyCheckFailure(adoption) ?? adoption.import_check_failure?.message;
+  const dependencyRestart = restartable?.check === "dependencies";
   const homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : undefined;
   const retryBrief = serviceCheckAction?.brief;
   const retryStarting = serviceCheckAction?.starting === true;
@@ -265,7 +283,8 @@ export function AdoptionPanel({
           </div>
         </div>
         {firstCommitTest ? <div className="adoption-actions">{baselineAction}</div> : null}
-        {(showBaseline && !showReview && !servicePending) || (requestSaved && headBadge.label === "Ready")
+        {(showBaseline && !showReview && !servicePending && !dependencyRestart) ||
+          (requestSaved && headBadge.label === "Ready")
           ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
       </header>}
       {compactRecovery ? null : repositoryFindings}
@@ -313,6 +332,13 @@ export function AdoptionPanel({
         </div>
       ) : null}
 
+      {checkControls === undefined ? null : (
+        <DependencyCheckSection
+          adoption={adoption} inFeatureBrief={inFeatureBrief} controls={checkControls} disabled={disabled}
+          focus={restartFocus}
+        />
+      )}
+
       {showBaseline && (!firstCommitTest || baselineError !== null) ? (
         <div className="adoption-baseline" data-recovery={compactRecovery || undefined}>
           {compactRecovery ? (
@@ -346,6 +372,10 @@ export function AdoptionPanel({
             </>
           )}
           {baselineError === null ? null : <p className="workspace-error" role="alert">{baselineError}</p>}
+          {checkControls === undefined || checkControls.error === null ||
+            (stopBaseline === undefined && restartBaseline === undefined) ? null : (
+            <p className="workspace-error" role="alert">{checkControls.error}</p>
+          )}
           {canStartRepair && repairError !== null ? <p className="workspace-error" role="alert">{repairError}</p> : null}
           <div className="adoption-actions">
             {recovery ? openOutput : null}
@@ -359,6 +389,12 @@ export function AdoptionPanel({
               </Button>
             ) : null}
             {firstCommitTest ? null : baselineAction}
+            {checkControls === undefined ? null : (
+              <RepositoryCheckButtons
+                stop={stopBaseline} restart={restartBaseline} controls={checkControls} disabled={disabled}
+                focus={restartFocus} describedBy={baselineDetail === undefined ? undefined : baselineNoticeID}
+              />
+            )}
             {recovery ? null : openOutput}
             {rerunnable === undefined ? null : (
               <Button

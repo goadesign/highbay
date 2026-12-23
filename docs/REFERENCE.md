@@ -1217,6 +1217,8 @@ all act for that owner.
 | [`run_baseline_check`](#run_baseline_check) | ✓ |  | | | | | HTTP |
 | [`rerun_baseline_check`](#rerun_baseline_check) | ✓ |  | | | | | HTTP |
 | [`confirm_check_stopped`](#confirm_check_stopped) | ✓ |  | | | | | HTTP |
+| [`stop_repository_check`](#stop_repository_check) | ✓ |  | | | | | HTTP |
+| [`retry_repository_check`](#retry_repository_check) | ✓ |  | | | | | HTTP |
 | [`get_baseline_test_failures`](#get_baseline_test_failures) | ✓ |  | | | | | HTTP |
 | [`get_baseline_test_source`](#get_baseline_test_source) | ✓ |  | | | | | HTTP |
 | [`list_repository_finding_files`](#list_repository_finding_files) | ✓ |  | | | | | HTTP |
@@ -1529,12 +1531,14 @@ rerun waits for an explicit owner action.
 #### `confirm_check_stopped`
 
 `POST /workspace/adoption/checks/{op_id}/confirm-stopped`, the project owner.
-A design dependency check runs Go in a check helper. When the project server
-restarts and finds that the helper started Go but cannot confirm that Go and
-the programs it started have exited, the check becomes unconfirmed. On every
+A design dependency check and the baseline tests run Go in a check helper.
+When the project server restarts and finds that the helper started Go but
+cannot confirm that Go and the programs it started have exited, or when a
+check's own stop cannot confirm it, the check becomes unconfirmed. On every
 checkout, `adoption.next_action` is then `confirm_check_stopped`, and
-`adoption.unconfirmed_check` names the check: `op_id`, `commit`,
-`module_path`, and `started_at`. Its `accepts_requests` says whether
+`adoption.unconfirmed_check` names the check: `op_id`, `check`
+(`dependencies` or `baseline`), `commit`, `module_path`, and `started_at`. Its
+`accepts_requests` says whether
 [`start_repository_brief`](#start_repository_brief) can save a new request on
 the current checkout to wait for the confirmation. Until the owner confirms,
 Highbay starts no other repository check in the project. Saving words and an
@@ -1543,9 +1547,11 @@ established project's other work stay available.
 Once you have checked that those commands ended, send the check's `op_id`.
 Highbay removes the check's temporary files and saves it as a check that did
 not finish. On its commit, `adoption.next_action` becomes
-`retry_design_dependencies`, and you retry it from the saved request. Requests
-saved on the current checkout then take their next step. The response is empty
-(`204 No Content`).
+`retry_design_dependencies` for a dependency check, which you retry from the
+saved request, or `run_baseline` for the baseline tests. A check you had
+[stopped](#stop_repository_check) stays stopped: its step is `restart_check`.
+Requests saved on the current checkout then take their next step. The
+response is empty (`204 No Content`).
 
 Anyone but the project owner gets `forbidden` (`403`). The call returns
 `conflict` (`409`) and removes nothing when no check with this `op_id` waits
@@ -1561,6 +1567,52 @@ read succeeds. It reads the file again every minute. Meanwhile,
 [`get_workspace`](#get_workspace) returns the error with the file's path. A
 permission error asks you to restore read access for the user running
 Highbay. A file that does not decode says so instead.
+
+#### `stop_repository_check`
+
+`POST /workspace/adoption/checks/{op_id}/stop`, the project owner. Pass the
+`op_id` of the running check that Discover shows: `adoption.dependency_check`
+while its `state` is `running`, or `adoption.baseline` while its `state` is
+`running`. Highbay saves the stop for that commit and module, then ends the
+check's Go commands, including any module download. Until they end, the check
+shows `stopping` and keeps the project's one check slot, so no other check
+starts. Then the check shows `stopped` (a dependency check) or `interrupted`
+with `failure_reason` `stopped` (a baseline), and `adoption.next_action` is
+`restart_check`. A stop that cannot confirm the commands ended makes the check
+[unconfirmed](#confirm_check_stopped).
+
+The stop holds that commit: requests saved on it, before or after the stop,
+stay queued and no check starts for them, after a server restart too. Another
+commit's checks run as usual, and checking out the stopped commit again shows
+the stop. Only [`retry_repository_check`](#retry_repository_check) starts the
+check again; [`run_baseline_check`](#run_baseline_check) on the stopped commit
+returns `conflict` (`409`). A stop accepted before the check saves its own
+outcome replaces that outcome; once the outcome is saved, the stop returns
+`conflict` (`409`) and the outcome stands. The response is empty
+(`204 No Content`).
+
+Anyone but the project owner gets `forbidden` (`403`). An `op_id` of a check
+that finished, is already stopping, or was replaced returns `conflict`
+(`409`). The call returns `unavailable` (`503`) during shutdown.
+
+#### `retry_repository_check`
+
+`POST /workspace/adoption/checks/{op_id}/retry`, the project owner. On
+`restart_check`, pass the stopped check's `op_id`: `adoption.dependency_check`
+with `state` `stopped`, or `adoption.baseline` with `failure_reason` `stopped`.
+Highbay starts the same check on the checked-out commit with a new operation
+ID, through the same start as the first check, and removes the stop. Requests
+saved on the commit then take their next step. The response is empty
+(`204 No Content`); read [`get_workspace`](#get_workspace) for progress.
+
+Anyone but the project owner gets `forbidden` (`403`). The call returns
+`conflict` (`409`) and changes nothing when the checked-out commit has no
+stopped check with this `op_id`, as from a stale page after a later stop or
+another checkout, or while another check holds the slot. It returns
+`unprocessable` (`422`) when a repository finding now comes first, for
+example uncommitted files the first draft reads; the stop stays until you
+restart after resolving it. The route returns `not_implemented` (`501`) if the
+runner is unavailable and `unavailable` (`503`) during shutdown.
 
 #### `get_baseline_test_failures`
 
@@ -1887,7 +1939,9 @@ check. While a check waits for the owner's
 [confirmation](#confirm_check_stopped), the request is saved only when
 `adoption.unconfirmed_check.accepts_requests` is true. It then waits, with no
 check started, until the owner confirms. Otherwise the call returns
-`unprocessable` (`422`) and saves nothing. If Go cannot resolve the
+`unprocessable` (`422`) and saves nothing. On `restart_check`, the request is
+saved and waits, with no check started, until the owner
+[restarts](#retry_repository_check) the stopped check. If Go cannot resolve the
 dependencies, the request remains queued and
 `adoption.next_action` is `retry_design_dependencies`. If the committed Goa
 system design has no `gen/highbay_imports.json`, starting design authorizes Highbay to run
@@ -2349,11 +2403,18 @@ project. It shows its ordinary reconnect state for a lost connection.
   step `next_action` (`write_request`, `resolve_findings`, `run_baseline`,
   `wait_for_baseline`, `fix_tests`, `prepare_dependency_update`,
   `check_design_dependencies`, `checking_design_dependencies`,
-  `retry_design_dependencies`, `confirm_check_stopped`,
+  `retry_design_dependencies`, `restart_check`, `confirm_check_stopped`,
   `prepare_service_imports`, `checking_service_imports`, `retry_service_imports`,
   `review_service_imports`, or `send_request`). On `confirm_check_stopped`,
-  `unconfirmed_check` names the dependency check that waits for the
-  [owner's confirmation](#confirm_check_stopped). After the baseline passes,
+  `unconfirmed_check` names the dependency check or baseline that waits for
+  the [owner's confirmation](#confirm_check_stopped). While the commit's
+  dependency check runs, stops, or after it stopped or failed,
+  `dependency_check` gives its `op_id`, `commit`, `state` (`running`,
+  `stopping`, `stopped`, `failed`, or `passed`) and, when it failed, the
+  `message` to act on. On `restart_check`, the owner
+  [stopped](#stop_repository_check) this commit's dependency check or
+  baseline, and only [`retry_repository_check`](#retry_repository_check)
+  starts it again. After the baseline passes,
   `prepare_service_imports` waits for the owner to start design, and
   `checking_service_imports` means the server is checking the committed design.
   On `retry_service_imports`, `import_check_failure.message` explains why the

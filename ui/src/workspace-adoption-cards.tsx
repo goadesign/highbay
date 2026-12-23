@@ -8,9 +8,9 @@ import { RepositoryMigrationPanel } from "./features/project/migration-panel";
 import { UnconfirmedCheckNotice } from "./features/project/unconfirmed-check";
 import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
-  adoptionReadinessBadge, currentBaselineRecovery, currentServiceImports, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
-  needsAdoptionStrategy, needsServiceChoice,
-  resolveServiceSelection, resolveStrategySelection, serviceCheckStep, shortCommit,
+  adoptionReadinessBadge, currentBaselineRecovery, currentServiceImports, dependencyCheckFailure, designStartNotice, hasServiceCheck,
+  isUnblockedNewWorkspace, needsAdoptionStrategy, needsServiceChoice,
+  resolveServiceSelection, resolveStrategySelection, serviceCheckStep, shortCommit, stoppableCheck,
   type AdoptionService, type AdoptionStrategy,
 } from "./domain/adoption";
 import type { WorkspaceAddress } from "./domain/journey";
@@ -162,6 +162,10 @@ export function WorkspaceAdoptionCards({
     }
     : undefined;
   const checkedCommit = shortCommit(migrationCheck?.baseline?.commit);
+  // While a migration holds the request, its panel presents the running
+  // dependency check in Discover, with its Stop.
+  const migrationPresentsCheck = showMigrationPanel && migrationCheck !== undefined && !options?.inFeatureBrief;
+  const migrationStop = migrationPresentsCheck ? stoppableCheck(migrationCheck) : undefined;
   const homeServiceAction = !options?.inFeatureBrief && migration === undefined &&
     (workspaceAdoption?.next_action === "retry_service_imports" || workspaceAdoption?.next_action === "retry_design_dependencies")
     ? {
@@ -214,11 +218,14 @@ export function WorkspaceAdoptionCards({
                 migrationCheckAction === "retry_design_dependencies"
                 ? "Your request stays saved while Highbay checks its design dependencies."
                 : `Tests passed on commit ${checkedCommit}. Your request stays saved while you check its service boundaries.`,
-              failure: migrationCheck.dependency_check_failure ?? migrationCheck.import_check_failure?.message,
+              failure: dependencyCheckFailure(migrationCheck) ?? migrationCheck.import_check_failure?.message,
               notice: designStartNotice(migrationCheck, { commit: checkedCommit }),
               starting: startingSavedBrief,
               retryError: startSavedBriefMessage,
               onRetry: onRetryServiceCheck,
+              onStop: migrationStop === undefined ? undefined : () => void adoption.stopCheck(migrationStop),
+              stopping: adoption.state.check.pending === "stop",
+              stopError: migrationStop === undefined ? null : adoption.state.check.error,
             }}
           inFeatureBrief={options?.inFeatureBrief}
           placement={options?.placement}
@@ -258,6 +265,14 @@ export function WorkspaceAdoptionCards({
           disabled={disabled}
           startingBaseline={adoption.state.baseline.pending === "start"}
           baselineError={adoption.state.baseline.error}
+          checkControls={{
+            pending: adoption.state.check.pending,
+            // While a migration holds the request, its panel presents the
+            // running dependency check, its Stop and that Stop's refusal.
+            error: migrationPresentsCheck ? null : adoption.state.check.error,
+            onStop: migrationPresentsCheck ? undefined : (check) => void adoption.stopCheck(check),
+            onRestart: (check) => void adoption.restartCheck(check),
+          }}
           canStartRepair={canStartTestRepair(workspaceAdoption, testRepair)}
           startingRepair={adoption.state.repair.pending === "start"}
           repairError={adoption.state.repair.error}

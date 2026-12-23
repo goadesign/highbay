@@ -1,13 +1,16 @@
 // Baseline check execution, captured check-output reading, isolated baseline
 // test repair, and migrate-first legacy cleanup orchestration for Discover.
-import { baselineEvidenceForOperation, type BaselineLogSelection, type BaselineOutputState, type CheckDetails } from "./domain/adoption";
+import {
+  baselineEvidenceForOperation, restartableCheck, stoppableCheck,
+  type BaselineLogSelection, type BaselineOutputState, type CheckDetails, type RepositoryCheck,
+} from "./domain/adoption";
 import { appendCheckOutput } from "./domain/check-log";
 import type { CleanupStoryReportState } from "./domain/migration";
 import type { CheckedFileSourceRead, RepairDiffState, RepairFileState, ReviewedFile } from "./domain/test-repair";
 import type { Outcome } from "./transport";
 import type {
   BaselineTestFailure, CheckedFileSource, GetLegacyCleanupFileSourceRequest, GetRepositoryFindingFileRequest,
-  GetTestRepairFileRequest, LegacyCleanup, Operations, RepositoryFindingFile, TestRepair, UnconfirmedCheck, WorkspaceAdoption,
+  GetTestRepairFileRequest, LegacyCleanup, Operations, RepositoryFindingFile, TestRepair, WorkspaceAdoption,
   WorkspaceOverview,
 } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
@@ -23,9 +26,8 @@ export interface AdoptionControllerHost {
   // with check output and review files; only one of them is open at a time.
   closeReference: () => void;
   getCheckedReviews: () => { repair: TestRepair | undefined; cleanup: LegacyCleanup | undefined };
-  // getUnconfirmedCheck reads the check the loaded workspace says awaits
-  // confirmation, if any.
-  getUnconfirmedCheck: () => UnconfirmedCheck | undefined;
+  // getAdoption reads the loaded workspace's repository setup, if any.
+  getAdoption: () => WorkspaceAdoption | undefined;
 }
 
 // workspaceAfterDiscard applies the saved response to the matching attempt.
@@ -75,8 +77,9 @@ export type Evidence =
   // check_guide is How to check for the unconfirmed check opID.
   | { kind: "check_guide"; opID: string };
 
-// changedCheckStatus announces that the unconfirmed check the page showed was
-// confirmed or replaced elsewhere first, so Discover now shows another step.
+// changedCheckStatus announces that the check the page showed was confirmed,
+// stopped, restarted or replaced elsewhere first, or ended on its own, so
+// Discover now shows another step.
 const changedCheckStatus = "This check changed. Discover shows its current state.";
 
 // checkedSourceRead keeps a stale selection distinct from a Git read failure.
@@ -164,6 +167,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   let sourceRead: AbortController | undefined;
   const state = {
     baseline: actionState<"start">(),
+    check: actionState<"stop" | "restart">(),
     repair: actionState<"start" | "approve" | "discard">(),
     confirmedRepairKey: null as string | null,
     cleanup: actionState<"start" | "skip" | "approve" | "discard">(),
@@ -180,6 +184,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     clearEvidence();
     state.baseline = actionState();
     confirmation = undefined;
+    state.check = actionState();
     state.repair = actionState();
     state.confirmedRepairKey = null;
     state.cleanup = actionState();
@@ -281,7 +286,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   // Confirm that the commands of the check Highbay lost track of ended. A
   // different check can be confirmed while this response is still on its way.
   async function confirmCheckStopped(opID: string) {
-    if (!host.canAct() || host.getUnconfirmedCheck()?.op_id !== opID ||
+    if (!host.canAct() || host.getAdoption()?.unconfirmed_check?.op_id !== opID ||
         confirmationFor(opID)?.pending === "confirm") return;
     // The guide's subject ends with this confirmation, so it closes first.
     if (isCheckGuideOpen(opID)) clearEvidence();
@@ -292,14 +297,42 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     if (confirmation !== action) return;
     // The workspace follow may already have read the change. Otherwise read
     // the saved state before interpreting the reply, even after a refusal.
-    if (host.getUnconfirmedCheck()?.op_id === opID) await host.refresh();
+    if (host.getAdoption()?.unconfirmed_check?.op_id === opID) await host.refresh();
     if (confirmation !== action) return;
-    const current = host.getUnconfirmedCheck()?.op_id;
+    const current = host.getAdoption()?.unconfirmed_check?.op_id;
     confirmation = undefined;
     if (current === opID && !result.ok) confirmation = { opID, pending: null, error: result.message };
     else if (result.ok && (current === undefined || current === opID)) {
       host.announceStatus("Highbay removed the check’s temporary files.");
     } else host.announceStatus(changedCheckStatus);
+    host.render();
+  }
+
+  // Stop the running check, or restart the stopped one, that the owner sees.
+  // A refusal shows beside the check only while the refreshed workspace still
+  // offers the same action on that check. Otherwise another tab, or the check
+  // itself, changed it first, and the page announces that Discover shows its
+  // current state.
+  async function changeCheck(step: "stop" | "restart", check: RepositoryCheck) {
+    const action = state.check;
+    if (action.pending !== null || !host.canAct()) return;
+    action.pending = step;
+    action.error = null;
+    host.render();
+    const payload = { op_id: check.opID };
+    const result = step === "stop"
+      ? await host.request("stop_repository_check", payload)
+      : await host.request("retry_repository_check", payload);
+    if (state.check !== action) return;
+    await host.refresh();
+    if (state.check !== action) return;
+    action.pending = null;
+    const adoption = host.getAdoption();
+    const offered = step === "stop" ? stoppableCheck(adoption) : restartableCheck(adoption);
+    const subject = check.check === "dependencies" ? "dependency check" : "tests";
+    if (result.ok) host.announceStatus(step === "stop" ? `Stopping the ${subject}.` : `Restarted the ${subject}.`);
+    else if (offered?.opID === check.opID) action.error = result.message;
+    else host.announceStatus(changedCheckStatus);
     host.render();
   }
 
@@ -884,6 +917,8 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     rerunBaseline,
     confirmationFor,
     confirmCheckStopped,
+    stopCheck: (check: RepositoryCheck) => changeCheck("stop", check),
+    restartCheck: (check: RepositoryCheck) => changeCheck("restart", check),
     openCheckGuide,
     isCheckGuideOpen,
     openOutput,

@@ -485,6 +485,13 @@ type (
 		// activeAdoptionBaseline identifies the check this server owns. A saved
 		// running check without this live operation was interrupted. Guarded by mu.
 		activeAdoptionBaseline string
+		// stopActiveCheck stops the check that holds activeAdoptionBaseline,
+		// with errCheckStoppedByOwner as its cause, while the owner can still
+		// stop it. It is set where the dependency check or the baseline claims
+		// the slot and cleared in the hold that saves the check's outcome, so
+		// it is nil while no check runs and while a finished check keeps the
+		// slot. Guarded by mu.
+		stopActiveCheck context.CancelCauseFunc
 		// moduleFloorPolicy identifies the evaluator's compatibility minimums and repair targets.
 		moduleFloorPolicy string
 		// repositoryWork is the active isolated repository operation, guarded by mu.

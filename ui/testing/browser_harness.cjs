@@ -1468,6 +1468,201 @@ async function runUnconfirmedCheckScenario(dt, input, facts) {
   await capture("unconfirmed-check-saved");
 }
 
+// CHECK_STOP_LABELS are the visible words the Stop journey reads and drives.
+const CHECK_STOP_LABELS = {
+  start: "Test this commit",
+  stop: "Stop tests",
+  stopping: "Stopping…",
+  restart: "Restart tests",
+  stopped: "Tests stopped",
+  request: "Let staff look up an order by its number.",
+  save: "Save request",
+  wait: "Your request will wait until you restart the check.",
+  heading: "Baseline tests stopped",
+  stale: "This check changed. Discover shows its current state.",
+};
+
+// runRepositoryCheckStopScenario stops baseline tests whose dependency
+// download outlives the local test budget. The person reaches Stop with Tab,
+// stops with Enter and lands on Restart. Reload keeps the stop. A second
+// commit's tests run at once and are stopped too; checking out the first
+// commit again shows its own stop. A request saved there waits, through a
+// reload, and Restart on it runs the tests again. The stopping state shows
+// while the server ends the download, and a Stop that reaches the server
+// after the tests passed is refused with an announcement, leaving the result
+// and the request's delivery in place.
+async function runRepositoryCheckStopScenario(dt, input, facts) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views#link=" + input.link);
+  const act = async (key) => {
+    const response = await fetch(input.origin + "/__test/act", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
+    });
+    if (!response.ok) throw new Error("The check-stop action " + key + " failed with " + response.status);
+  };
+  const button = (label) => `Array.from(document.querySelectorAll('main button'))
+    .find((item) => item.textContent.trim() === ${JSON.stringify(label)})`;
+  const status = `document.getElementById('highbay-workspace-status')`;
+  const section = `document.querySelector('.adoption-baseline')`;
+  const read = () => evaluate(tab, `(() => {
+    const section = ${section};
+    const actions = Array.from(section?.querySelectorAll('.adoption-actions button') ?? []);
+    return {
+      heading: document.querySelector('main h1')?.textContent.trim() ?? '',
+      commit: document.querySelector('.adoption-meta code + code, .adoption-meta span code')?.textContent.trim() ?? '',
+      checked: section?.querySelector('.adoption-baseline-head')?.textContent.trim() ?? '',
+      copy: section?.querySelector('.adoption-baseline-copy')?.textContent.trim() ?? '',
+      actions: actions.map((item) => item.textContent.trim() + (item.disabled ? ' (disabled)' : '')),
+      alert: section?.querySelector('[role=alert]')?.textContent.trim() ?? '',
+      status: ${status}?.textContent ?? '',
+      focused: document.activeElement === document.body ? 'body' : document.activeElement?.textContent.trim().slice(0, 80) ?? '',
+    };
+  })()`);
+  const waitFor = async (label, predicate) => {
+    const shown = await until(tab, `(() => {
+      const section = ${section};
+      const head = section?.querySelector('.adoption-baseline-head')?.textContent ?? '';
+      const actions = Array.from(section?.querySelectorAll('.adoption-actions button') ?? [])
+        .map((item) => item.textContent.trim());
+      return ${predicate};
+    })()`);
+    if (shown.timed_out) throw new Error(label + ": " + JSON.stringify(await read()));
+    return read();
+  };
+  // Every capture fits its viewport: no horizontal overflow at any size.
+  const fits = async () => {
+    const overflow = await evaluate(tab, "document.documentElement.scrollWidth - innerWidth");
+    if (overflow > 0) throw new Error("The page overflows by " + overflow + "px");
+  };
+  const capture = async (name) => {
+    await captureBriefScreens(tab, input.capture_directory, name, fits);
+    await setViewport(tab, 1440, 900);
+    await tab.dt.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-color-scheme", value: "light" }],
+    }, tab.sessionId);
+  };
+  const tabTo = async (label) => {
+    for (let presses = 0; presses < 80; presses++) {
+      if (await evaluate(tab, `document.activeElement === (${button(label)})`)) return presses;
+      await tab.dt.send("Input.dispatchKeyEvent", {
+        type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+      }, tab.sessionId);
+      await tab.dt.send("Input.dispatchKeyEvent", {
+        type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+      }, tab.sessionId);
+    }
+    throw new Error("Tab never reached " + label + ": " + JSON.stringify(await read()));
+  };
+  const click = (label) => evaluate(tab, `(${button(label)}).click(), true`);
+  const running = `actions.includes(${JSON.stringify(CHECK_STOP_LABELS.stop)}) && head.includes('Running')`;
+  const stopped = `head.includes(${JSON.stringify(CHECK_STOP_LABELS.stopped)}) &&
+    actions.includes(${JSON.stringify(CHECK_STOP_LABELS.restart)}) && !actions.includes(${JSON.stringify(CHECK_STOP_LABELS.stop)})`;
+  const startable = `actions.includes(${JSON.stringify(CHECK_STOP_LABELS.start)})`;
+  const shownCommit = () => evaluate(tab, `Array.from(document.querySelectorAll('.adoption-meta span'))
+    .find((item) => item.textContent.startsWith('Commit'))?.querySelector('code')?.textContent.trim() ?? ''`);
+
+  // The tests start, and their dependency download outlives the budget.
+  if ((await until(tab, `Boolean(${button(CHECK_STOP_LABELS.start)})`)).timed_out) {
+    throw new Error("Discover did not offer " + CHECK_STOP_LABELS.start + ": " +
+      await evaluate(tab, "document.querySelector('main')?.innerText ?? ''"));
+  }
+  const first = await shownCommit();
+  await click(CHECK_STOP_LABELS.start);
+  await waitFor("The tests did not show Running with Stop", running);
+  await sleep(input.outlive_ms);
+  facts.check_stop = { running: await waitFor("The held download no longer showed Running", running) };
+  await capture("check-stop-running");
+
+  // Tab reaches Stop, Enter stops the check, and focus lands on Restart.
+  facts.check_stop.tab_presses = await tabTo(CHECK_STOP_LABELS.stop);
+  await pressEnter(tab);
+  facts.check_stop.stopped = await waitFor("Stop did not end the check", stopped);
+  if ((await until(tab, `document.activeElement === (${button(CHECK_STOP_LABELS.restart)})`)).timed_out) {
+    throw new Error("Focus did not move to " + CHECK_STOP_LABELS.restart + ": " + JSON.stringify(await read()));
+  }
+  await capture("check-stop-stopped");
+
+  // A reload keeps the stopped check and starts nothing.
+  await reload(tab);
+  facts.check_stop.reloaded = await waitFor("The reloaded page lost the stopped check", stopped);
+
+  // Another commit's tests run at once, and the owner stops them too.
+  await act("advance");
+  await waitFor("The next commit did not offer its own tests", startable);
+  const second = await shownCommit();
+  if (second === first) throw new Error("Discover still shows commit " + first);
+  await click(CHECK_STOP_LABELS.start);
+  await waitFor("The next commit's tests did not run", running);
+  await click(CHECK_STOP_LABELS.stop);
+  facts.check_stop.second = await waitFor("The next commit's tests did not stop", stopped);
+
+  // Back on the first commit, its own stop is shown, and nothing ran.
+  await act("return");
+  if ((await until(tab, `Array.from(document.querySelectorAll('.adoption-meta span'))
+    .some((item) => item.textContent.startsWith('Commit') && item.textContent.includes(${JSON.stringify(first)}))`)).timed_out) {
+    throw new Error("Discover did not return to commit " + first + ": " + JSON.stringify(await read()));
+  }
+  facts.check_stop.returned = await waitFor("The first commit lost its stop", stopped);
+  await act("check-no-run");
+  await capture("check-stop-returned");
+
+  // A request saved on the stopped commit waits there, through a reload.
+  await evaluate(tab, `document.querySelector('form[data-brief-form] textarea').focus(), true`);
+  await tab.dt.send("Input.insertText", { text: CHECK_STOP_LABELS.request }, tab.sessionId);
+  const save = `Array.from(document.querySelectorAll('button'))
+    .find((item) => item.textContent.trim() === ${JSON.stringify(CHECK_STOP_LABELS.save)})`;
+  if ((await until(tab, `(${save})?.disabled === false &&
+    document.body.innerText.includes(${JSON.stringify(CHECK_STOP_LABELS.wait)})`)).timed_out) {
+    throw new Error("Save request was not offered: " + JSON.stringify(await read()));
+  }
+  await capture("check-stop-save");
+  await evaluate(tab, `(${save}).click(), true`);
+  const savedRequest = `document.querySelector('main h1')?.textContent.trim() === ${JSON.stringify(CHECK_STOP_LABELS.heading)}`;
+  if ((await until(tab, savedRequest)).timed_out) {
+    throw new Error("The saved request did not open: " + JSON.stringify(await read()));
+  }
+  await act("check-saved-request");
+  await reload(tab);
+  if ((await until(tab, savedRequest)).timed_out) {
+    throw new Error("The saved request did not reopen: " + JSON.stringify(await read()));
+  }
+  facts.check_stop.saved = await waitFor("The saved request lost the stopped check's Restart", stopped);
+  await act("check-saved-request");
+  await capture("check-stop-saved");
+
+  // Restart runs the tests again. While the server ends their download the
+  // page shows the stop under way, with no Stop or Restart.
+  await click(CHECK_STOP_LABELS.restart);
+  await waitFor("Restart did not run the tests again", running);
+  await act("stop-window");
+  facts.check_stop.stopping = await waitFor("The page did not show the stop under way",
+    `head.includes('Stopping') && actions.length === 0`);
+  await capture("check-stop-stopping");
+  await act("end-stop-window");
+  await waitFor("The stop under way did not end in a stopped check", stopped);
+
+  // A Stop that reaches the server after the tests passed changes nothing,
+  // and the page says the check changed.
+  await click(CHECK_STOP_LABELS.restart);
+  await waitFor("The second restart did not run the tests", running);
+  await evaluate(tab, `${status}.textContent = '', true`);
+  await act("hold-stop");
+  await click(CHECK_STOP_LABELS.stop);
+  await act("wait-stop-held");
+  await waitFor("The pending Stop did not show its progress",
+    `actions.some((label) => label === ${JSON.stringify(CHECK_STOP_LABELS.stopping)})`);
+  await act("pass-download");
+  await act("wait-passed");
+  await act("release-stop");
+  if ((await until(tab, `${status}?.textContent === ${JSON.stringify(CHECK_STOP_LABELS.stale)}`)).timed_out) {
+    throw new Error("The late Stop was not announced: " + JSON.stringify(await read()));
+  }
+  facts.check_stop.stale = await read();
+  await act("check-delivered");
+  await capture("check-stop-stale");
+}
+
 async function main() {
   const input = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
   const dt = await DevTools.connect(input.devtools);
@@ -1490,6 +1685,7 @@ async function main() {
     else if (input.dependency_update) await runDesignUpdateScenario(dt, input);
     else if (input.adoption_guide) await runRepositoryAdoptionScenario(dt, input, facts);
     else if (input.unconfirmed_check) await runUnconfirmedCheckScenario(dt, input, facts);
+    else if (input.repository_check_stop) await runRepositoryCheckStopScenario(dt, input, facts);
     else if (input.brief_guide) await runFirstBriefScenario(dt, input, facts);
     else if (input.obligations) await runObligationsScenario(dt, input, facts);
     else await runSessionAndSecurityScenario(dt, input, facts);

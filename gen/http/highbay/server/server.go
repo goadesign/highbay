@@ -75,6 +75,8 @@ type Server struct {
 	RunBaselineCheck              http.Handler
 	RerunBaselineCheck            http.Handler
 	ConfirmCheckStopped           http.Handler
+	StopRepositoryCheck           http.Handler
+	RetryRepositoryCheck          http.Handler
 	GetBaselineTestFailures       http.Handler
 	GetBaselineTestSource         http.Handler
 	ListRepositoryFindingFiles    http.Handler
@@ -251,6 +253,8 @@ func New(
 			{"RunBaselineCheck", "POST", "/workspace/adoption/baseline"},
 			{"RerunBaselineCheck", "POST", "/workspace/adoption/baseline/rerun"},
 			{"ConfirmCheckStopped", "POST", "/workspace/adoption/checks/{op_id}/confirm-stopped"},
+			{"StopRepositoryCheck", "POST", "/workspace/adoption/checks/{op_id}/stop"},
+			{"RetryRepositoryCheck", "POST", "/workspace/adoption/checks/{op_id}/retry"},
 			{"GetBaselineTestFailures", "GET", "/workspace/adoption/baseline/{op_id}/failures"},
 			{"GetBaselineTestSource", "GET", "/workspace/adoption/baseline/{op_id}/test-source"},
 			{"ListRepositoryFindingFiles", "GET", "/workspace/adoption/repository-findings/files"},
@@ -394,6 +398,8 @@ func New(
 		RunBaselineCheck:              NewRunBaselineCheckHandler(e.RunBaselineCheck, mux, decoder, encoder, errhandler, formatter),
 		RerunBaselineCheck:            NewRerunBaselineCheckHandler(e.RerunBaselineCheck, mux, decoder, encoder, errhandler, formatter),
 		ConfirmCheckStopped:           NewConfirmCheckStoppedHandler(e.ConfirmCheckStopped, mux, decoder, encoder, errhandler, formatter),
+		StopRepositoryCheck:           NewStopRepositoryCheckHandler(e.StopRepositoryCheck, mux, decoder, encoder, errhandler, formatter),
+		RetryRepositoryCheck:          NewRetryRepositoryCheckHandler(e.RetryRepositoryCheck, mux, decoder, encoder, errhandler, formatter),
 		GetBaselineTestFailures:       NewGetBaselineTestFailuresHandler(e.GetBaselineTestFailures, mux, decoder, encoder, errhandler, formatter),
 		GetBaselineTestSource:         NewGetBaselineTestSourceHandler(e.GetBaselineTestSource, mux, decoder, encoder, errhandler, formatter),
 		ListRepositoryFindingFiles:    NewListRepositoryFindingFilesHandler(e.ListRepositoryFindingFiles, mux, decoder, encoder, errhandler, formatter),
@@ -544,6 +550,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.RunBaselineCheck = m(s.RunBaselineCheck)
 	s.RerunBaselineCheck = m(s.RerunBaselineCheck)
 	s.ConfirmCheckStopped = m(s.ConfirmCheckStopped)
+	s.StopRepositoryCheck = m(s.StopRepositoryCheck)
+	s.RetryRepositoryCheck = m(s.RetryRepositoryCheck)
 	s.GetBaselineTestFailures = m(s.GetBaselineTestFailures)
 	s.GetBaselineTestSource = m(s.GetBaselineTestSource)
 	s.ListRepositoryFindingFiles = m(s.ListRepositoryFindingFiles)
@@ -693,6 +701,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountRunBaselineCheckHandler(mux, h.RunBaselineCheck)
 	MountRerunBaselineCheckHandler(mux, h.RerunBaselineCheck)
 	MountConfirmCheckStoppedHandler(mux, h.ConfirmCheckStopped)
+	MountStopRepositoryCheckHandler(mux, h.StopRepositoryCheck)
+	MountRetryRepositoryCheckHandler(mux, h.RetryRepositoryCheck)
 	MountGetBaselineTestFailuresHandler(mux, h.GetBaselineTestFailures)
 	MountGetBaselineTestSourceHandler(mux, h.GetBaselineTestSource)
 	MountListRepositoryFindingFilesHandler(mux, h.ListRepositoryFindingFiles)
@@ -3656,6 +3666,112 @@ func NewConfirmCheckStoppedHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "confirm_check_stopped")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountStopRepositoryCheckHandler configures the mux to serve the "highbay"
+// service "stop_repository_check" endpoint.
+func MountStopRepositoryCheckHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/checks/{op_id}/stop", f)
+}
+
+// NewStopRepositoryCheckHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "stop_repository_check" endpoint.
+func NewStopRepositoryCheckHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeStopRepositoryCheckRequest(mux, decoder)
+		encodeResponse = EncodeStopRepositoryCheckResponse(encoder)
+		encodeError    = EncodeStopRepositoryCheckError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "stop_repository_check")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRetryRepositoryCheckHandler configures the mux to serve the "highbay"
+// service "retry_repository_check" endpoint.
+func MountRetryRepositoryCheckHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/checks/{op_id}/retry", f)
+}
+
+// NewRetryRepositoryCheckHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "retry_repository_check" endpoint.
+func NewRetryRepositoryCheckHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRetryRepositoryCheckRequest(mux, decoder)
+		encodeResponse = EncodeRetryRepositoryCheckResponse(encoder)
+		encodeError    = EncodeRetryRepositoryCheckError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "retry_repository_check")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

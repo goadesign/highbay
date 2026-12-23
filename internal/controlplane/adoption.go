@@ -56,6 +56,9 @@ type (
 	savedAdoption struct {
 		Baseline       *genhighbay.BaselineCheck `json:"baseline,omitempty"`
 		BaselineTarget adoptionTarget            `json:"baseline_target"`
+		// BaselineStartedAt is when Baseline started. Discover shows it to the
+		// owner who confirms that a baseline's commands ended.
+		BaselineStartedAt time.Time `json:"baseline_started_at,omitzero"`
 		// PreviousBaseline identifies the earlier failure on the selected
 		// commit. Its original operation owns the logs and test source.
 		PreviousBaseline *genhighbay.BaselineCheck `json:"previous_baseline,omitempty"`
@@ -64,6 +67,9 @@ type (
 		Rerun bool `json:"rerun,omitempty"`
 		// Dependencies records the outcome of selecting the committed design dependencies.
 		Dependencies *adoptionDependencies `json:"dependencies,omitempty"`
+		// Stopped holds the owner's stops, at most one per checkout; see
+		// stoppedCheck. Every write of the saved adoption keeps them.
+		Stopped []stoppedCheck `json:"stopped,omitempty"`
 		// ImportScan distinguishes an older pass from an inspected module,
 		// including a module that has no generated inventory.
 		ImportScan importScanOutcome `json:"import_scan,omitempty"`
@@ -341,17 +347,18 @@ func (c *ControlPlane) current(reading adoptionReading) bool {
 // holds the slot, from that check's saved record: the dependency check, or the
 // baseline and the design-import check that reuses its operation. A finished
 // check can keep the slot for the step after it, which then claims the next
-// check or frees the slot. It reports false for a free slot, and for a check
-// that keeps the slot only until the owner confirms its commands ended.
+// check or frees the slot. It reports false for a free slot, for a check the
+// owner stopped, which keeps the slot only until its commands end, and for a
+// check that keeps the slot only until the owner confirms its commands ended.
 func checkSlotTarget(saved savedAdoption, op string) (adoptionTarget, bool) {
 	switch {
-	case op == "":
+	case op == "", slices.ContainsFunc(saved.Stopped, func(entry stoppedCheck) bool { return entry.OpID == op }):
 		return adoptionTarget{}, false
 	case saved.Dependencies != nil && saved.Dependencies.OpID == op && saved.Dependencies.State == "cleanup_failed":
 		return adoptionTarget{}, false
 	case saved.Dependencies != nil && saved.Dependencies.OpID == op:
 		return saved.Dependencies.Target, true
-	case saved.Baseline != nil && saved.Baseline.OpID == op:
+	case saved.Baseline != nil && saved.Baseline.OpID == op && !unconfirmedBaseline(saved):
 		return saved.BaselineTarget, true
 	}
 	return adoptionTarget{}, false
@@ -370,21 +377,32 @@ func (c *ControlPlane) adoptionForDesign(
 }
 
 // presentUnconfirmedCheck makes the owner's confirmation the next step on
-// every checkout while the saved dependency check waits for it. state is the
-// checkout's own readiness, which it keeps apart from next_action: the check
-// records whether that readiness admits a new request to wait for the
-// confirmation (see adoptionAllowsBriefStart), never one that would answer a
-// pending service import review.
+// every checkout while the saved dependency check or baseline waits for it,
+// in place of the checkout's own step. state is the checkout's own readiness,
+// which it keeps apart from next_action: the check records whether that
+// readiness admits a new request to wait for the confirmation (see
+// adoptionAllowsBriefStart), never one that would answer a pending service
+// import review.
 func (c *ControlPlane) presentUnconfirmedCheck(state *genhighbay.WorkspaceAdoption, saved savedAdoption) {
-	check := saved.Dependencies
-	if check == nil || check.State != "cleanup_failed" {
+	var check *genhighbay.UnconfirmedCheck
+	switch dependencies := saved.Dependencies; {
+	case dependencies != nil && dependencies.State == "cleanup_failed":
+		check = &genhighbay.UnconfirmedCheck{
+			OpID: dependencies.OpID, Check: stoppedDependencies,
+			Commit: dependencies.Target.Commit, ModulePath: dependencies.Target.Module,
+			StartedAt: dependencies.StartedAt.Format(time.RFC3339),
+		}
+	case unconfirmedBaseline(saved):
+		check = &genhighbay.UnconfirmedCheck{
+			OpID: saved.Baseline.OpID, Check: stoppedBaseline,
+			Commit: saved.Baseline.Commit, ModulePath: saved.Baseline.ModulePath,
+			StartedAt: saved.BaselineStartedAt.Format(time.RFC3339),
+		}
+	default:
 		return
 	}
-	state.UnconfirmedCheck = &genhighbay.UnconfirmedCheck{
-		OpID: check.OpID, Commit: check.Target.Commit, ModulePath: check.Target.Module,
-		StartedAt:       check.StartedAt.Format(time.RFC3339),
-		AcceptsRequests: c.adoptionAllowsBriefStart(state) && state.NextAction != "review_service_imports",
-	}
+	check.AcceptsRequests = c.adoptionAllowsBriefStart(state) && state.NextAction != "review_service_imports"
+	state.UnconfirmedCheck, state.DependencyCheck = check, nil
 	state.NextAction = "confirm_check_stopped"
 }
 
@@ -398,11 +416,28 @@ func (c *ControlPlane) designReadiness(
 	if !insp.Class.IsGoa() || state.NextAction == "resolve_findings" {
 		return state
 	}
+	if entry, stopped := c.stoppedCheckOf(saved, target); stopped && entry.Check == stoppedDependencies {
+		// The owner's stop outlives the check's own record, which a check of
+		// another commit can replace.
+		check := &genhighbay.DependencyCheck{OpID: entry.OpID, Commit: target.Commit, State: "stopped"}
+		state.NextAction = "restart_check"
+		if entry.OpID == active {
+			check.State, state.NextAction = "stopping", "checking_design_dependencies"
+		}
+		state.DependencyCheck = check
+		return state
+	}
 	result := c.adoptionDependencyResult(saved, target)
 	if result != nil && result.OpID == active {
 		// A passed check keeps the slot until its follow-up step starts the
 		// baseline or releases it, so Discover never offers that step meanwhile.
 		state.NextAction = "checking_design_dependencies"
+		switch result.State {
+		case "checking":
+			state.DependencyCheck = &genhighbay.DependencyCheck{OpID: result.OpID, Commit: target.Commit, State: "running"}
+		case "passed":
+			state.DependencyCheck = &genhighbay.DependencyCheck{OpID: result.OpID, Commit: target.Commit, State: "passed"}
+		}
 		return state
 	}
 	if result == nil || result.State != "passed" {
@@ -411,7 +446,9 @@ func (c *ControlPlane) designReadiness(
 			state.Repository.DependencyFloorBlock = result.Block
 			state.NextAction = "prepare_dependency_update"
 		case result != nil && result.retriedByPerson():
-			state.DependencyCheckFailure = &result.Message
+			state.DependencyCheck = &genhighbay.DependencyCheck{
+				OpID: result.OpID, Commit: target.Commit, State: "failed", Message: &result.Message,
+			}
 			state.NextAction = "retry_design_dependencies"
 		case result != nil && result.State == "missing_manifest":
 			state.Repository.Findings = append(state.Repository.Findings, &genhighbay.RepositoryFinding{
@@ -484,7 +521,7 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 		return "", false, err
 	}
 	sum := sha256.Sum256(raw)
-	checking = active != "" && saved.Baseline != nil && saved.Baseline.OpID == active
+	checking = active != "" && saved.Baseline != nil && saved.Baseline.OpID == active && !unconfirmedBaseline(saved)
 	return hex.EncodeToString(sum[:]), checking, nil
 }
 
@@ -518,7 +555,21 @@ func (c *ControlPlane) workspaceAdoption(
 		repo.ModulePath = &target.Module
 	}
 	baseline := saved.Baseline
-	if baseline != nil && baseline.State == "running" && baseline.OpID != active {
+	entry, stopped := c.stoppedCheckOf(saved, target)
+	stopped = stopped && entry.Check == stoppedBaseline
+	switch {
+	case stopped && entry.OpID == active && baseline != nil && baseline.OpID == active:
+		stopping := *baseline
+		stopping.State = "stopping"
+		baseline = &stopping
+	case stopped:
+		// The owner's stop outlives the baseline's own record, which a
+		// check of another commit can replace.
+		baseline = &genhighbay.BaselineCheck{
+			OpID: entry.OpID, Commit: target.Commit, ModulePath: target.Module, State: "interrupted",
+			FailureReason: new(genhighbay.BaselineFailureReason("stopped")), Message: new(baselineStoppedMessage),
+		}
+	case baseline != nil && baseline.State == "running" && baseline.OpID != active:
 		interrupted := *baseline
 		interrupted.State = "interrupted"
 		interrupted.Message = new("The server stopped during this baseline check. Start it again to test the same commit.")
@@ -540,7 +591,7 @@ func (c *ControlPlane) workspaceAdoption(
 		readiness = "run_baseline"
 	default:
 		switch baseline.State {
-		case "running":
+		case "running", "stopping":
 			readiness = "wait_for_baseline"
 		case "passed":
 			if len(uncommittedDraftFiles) == 0 {
@@ -557,6 +608,9 @@ func (c *ControlPlane) workspaceAdoption(
 		default:
 			readiness = "run_baseline"
 		}
+	}
+	if stopped && entry.OpID != active && readiness == "run_baseline" {
+		readiness = "restart_check"
 	}
 	for _, f := range insp.Findings {
 		if f.Code == repoclass.FindingUncommittedChanges && changesToCommit != "" {
