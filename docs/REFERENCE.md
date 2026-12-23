@@ -4037,7 +4037,9 @@ stopped, it keeps the current base and returns a
 The same holds when Highbay cannot confirm that the Go commands rechecking a
 replayed slice stopped. That slice keeps its earlier check, and Highbay saves
 the base transition as stopped with that reason, even while the server is
-stopping, so a restart does not recheck the slice again.
+stopping, so a restart does not recheck the slice again. If that save fails,
+the transition stays pending, and a restarted server rechecks the slice while
+the earlier commands may still run.
 While a saved base transition has stopped, the project owner must address the
 reason and finish setup before a Builder can continue updating dependencies.
 
@@ -4914,7 +4916,9 @@ Highbay leaves that work stopped. After addressing the reason, use
 If Highbay could not confirm that its Go commands stopped, it keeps their
 files. The person running Highbay checks that the commands have ended before
 choosing **Retry build setup**. This includes rechecking a checked slice
-carried onto the new target; the slice keeps its earlier check.
+carried onto the new target; the slice keeps its earlier check. The stop
+holds only once it is saved: if that save fails, a restarted Highbay continues
+the preparation and runs its Go commands again.
 
 ### `defer_proposal`
 
@@ -4995,9 +4999,12 @@ against the build's saved Story:
 When Highbay cannot confirm that a report's Go commands stopped, it keeps the
 files they may still use and saves `could_not_run` for that report, even
 during shutdown. The person running Highbay checks that the commands ended
-before the Tester reports again. If saving the verdict also fails, the
-server trace records both failures. An already queued check or a server
-restart can still read the report as `reported` and check it again.
+before the Tester reports again: Highbay does not hold that next report, and
+checks it as usual. If saving the verdict also fails, the server trace
+records both failures and the report stays `reported`, so a check already
+queued or a server restart checks it again. That check prepares and builds
+the test module, which can run `go mod download`, while the earlier commands
+may still run.
 
 Highbay never shows the output of the dependency download, which may hold
 proxy settings, so it decides whose failure a failed download is from what it
