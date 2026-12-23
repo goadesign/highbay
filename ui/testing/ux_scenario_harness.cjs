@@ -952,15 +952,17 @@ async function collectMetrics(tab, shiftSince = null) {
 // The global bar still fills the viewport when the request header gets narrower.
 async function requestHeaderCenter(tab) {
   const layout = await evaluate(tab, `(() => {
+    const workspace = document.getElementById("highbay-workspace-view")?.getBoundingClientRect();
     const bar = document.querySelector(".workspace-bar")?.getBoundingClientRect();
     const header = document.querySelector(".change-header")?.getBoundingClientRect();
     const stepper = document.querySelector(".change-header .workspace-journey")?.getBoundingClientRect();
-    if (!bar || !header || !stepper) return null;
+    if (!workspace || !bar || !header || !stepper) return null;
     const dock = document.querySelector('#highbay-agents[data-state="open"]:not([hidden])');
     const right = dock !== null && getComputedStyle(dock).getPropertyValue("--dock-place").trim() === "right";
     const reserve = right ? dock.offsetWidth : 0;
     return {
-      viewport: document.documentElement.clientWidth,
+      // The workspace spans the page's scrollport after it reserves the scrollbar gutter.
+      workspace: [workspace.left, workspace.right],
       bar: [bar.left, bar.right],
       header: [header.left, header.right],
       reserve,
@@ -968,7 +970,8 @@ async function requestHeaderCenter(tab) {
       stepperCenter: (stepper.left + stepper.right) / 2,
     };
   })()`);
-  if (layout === null || Math.abs(layout.bar[0]) > 1 || Math.abs(layout.bar[1] - layout.viewport) > 1 ||
+  if (layout === null || Math.abs(layout.bar[0] - layout.workspace[0]) > 1 ||
+    Math.abs(layout.bar[1] - layout.workspace[1]) > 1 ||
     Math.abs(layout.header[0] - layout.bar[0]) > 1 || Math.abs(layout.header[1] + layout.reserve - layout.bar[1]) > 1 ||
     Math.abs(layout.center - layout.stepperCenter) > 1) {
     throw new Error("The request stepper must stay centered beside Agents under the full-width global bar: " +
