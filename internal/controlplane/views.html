@@ -122319,8 +122319,10 @@ let previousFocus = document.activeElement;
 state.terminal = null, state.terminalExpanded = !1, reveal("activity", trigger), trigger !== void 0 && (saveStoredValue(activityPreferenceKey, "open"), focusPanel(trigger, previousFocus, "activity"));
 }
 function focusPanel(trigger, previousFocus, tab) {
-previousFocus !== trigger && previousFocus !== document.body || window.requestAnimationFrame(() => {
-if (!state.open || state.tab !== tab || !stillOwnsFocus(previousFocus)) return;
+if (previousFocus !== trigger && previousFocus !== document.body) return;
+let terminalHandle = state.visibleTerminalHandle;
+window.requestAnimationFrame(() => {
+if (!state.open || state.tab !== tab || state.visibleTerminalHandle !== terminalHandle || !stillOwnsFocus(previousFocus)) return;
 let selected = document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]');
 selected?.focus({ preventScroll: !0 }), reading.holding && selected !== null && document.activeElement === selected && (landingFocus = selected);
 });
