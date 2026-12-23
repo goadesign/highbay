@@ -31,6 +31,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genclient "github.com/goadesign/highbay/gen/http/highbay/client"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -187,19 +188,31 @@ func TestAReportIsJudgedWithoutAnotherCall(t *testing.T) {
 }
 
 // TestASecondReportDuringACheckIsJudgedAfterIt reports again while the first
-// report's check runs, once with checks that find problems and once with
-// checks that accept. Nothing is saved for the first report, and an
-// accepting first check records nothing on the tests branch; the second
-// report is checked after it, and the saved verdict is the second's.
+// report's check runs. The second report owns the saved verdict even when the
+// first check found a problem, passed, or could not confirm its commands ended.
 func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 	t.Parallel()
-	for _, accept := range []bool{false, true} {
-		t.Run(map[bool]string{false: "findings", true: "accepted"}[accept], func(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		accept     bool
+		firstError error
+	}{
+		{name: "findings"},
+		{name: "accepted", accept: true},
+		{name: "first check has an unconfirmed stop", firstError: &procgroup.StopError{
+			PGID: 4242, Err: errors.New("process group 4242 remains"),
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			checking, release := make(chan int, 2), make(chan struct{}, 2)
+			defer close(release)
 			tests := &standInCopy{check: func(_ context.Context, call int) (testwriter.Verdict, error) {
 				checking <- call
 				<-release
-				if accept {
+				if call == 1 && tc.firstError != nil {
+					return testwriter.Verdict{}, tc.firstError
+				}
+				if tc.accept {
 					return testwriter.Verdict{DeclaredScenarios: []string{"refund_over_limit"}}, nil
 				}
 				return needsChanges(fmt.Sprintf("finding of check %d", call)), nil
@@ -207,7 +220,10 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 				// Each record moves the tests branch to a commit of its own.
 				return strings.Repeat(fmt.Sprint(call), 40), nil
 			}}
-			cp, revision := newReportFixture(t, Options{}, tests)
+			exporter := tracetest.NewInMemoryExporter()
+			provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
+			t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
+			cp, revision := newReportFixture(t, Options{TracerProvider: provider}, tests)
 
 			basis := mustOpenBuildFile(t, cp)
 			basis.Stories = refundStory("Refund over the limit")
@@ -240,8 +256,14 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 			assert.Equal(t, 2, build.TestWriter.Report)
 			assert.Empty(t, tests.recorded(), "nothing was recorded for the first report")
 			assert.Empty(t, build.CoverageStatements, "pending statements are not accepted coverage")
+			if tc.firstError != nil {
+				span := waitForSpan(t, exporter, "highbay.controlplane.check_reported_tests")
+				assert.Equal(t, codes.Error, span.Status.Code)
+				assert.Contains(t, fmt.Sprint(span.Events), tc.firstError.Error())
+				assert.Contains(t, fmt.Sprint(span.Events), replacedEvent)
+			}
 			release <- struct{}{}
-			if accept {
+			if tc.accept {
 				build = waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 				assert.Equal(t, 2, build.TestWriter.Report)
 				assert.Equal(t, []string{"Add the tests Highbay accepted for change chg, report 2"}, tests.recorded(),
@@ -560,6 +582,76 @@ func TestAStoppedServerSavesNothingAndARestartedOneJudges(t *testing.T) {
 	assert.Equal(t, 1, build.TestWriter.Report)
 	failed, _ := build.TestWriter.Tests.AsNeedsChanges()
 	assert.Positive(t, failed.FindingCount)
+}
+
+// TestReportWithUnconfirmedStopStaysStoppedAfterRestart checks the saved
+// verdict when shutdown interrupts the same Go work a Tester uses to prepare.
+// Only a new report causes another check after the server reopens the build.
+func TestReportWithUnconfirmedStopStaysStoppedAfterRestart(t *testing.T) {
+	const kept = "/private/kept-test-check"
+	checking := make(chan int, 1)
+	raw := errors.Join(
+		&procgroup.StopError{PGID: 4242, Err: errors.New("process group 4242 remains")},
+		fmt.Errorf("close the check folder %s: %w", kept, context.Canceled),
+	)
+	tests := &standInCopy{check: func(ctx context.Context, call int) (testwriter.Verdict, error) {
+		checking <- call
+		<-ctx.Done()
+		return testwriter.Verdict{}, raw
+	}}
+	exporter := tracetest.NewInMemoryExporter()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
+	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
+	opts := Options{CardsDir: t.TempDir(), WorkspaceDir: t.TempDir(), TracerProvider: provider}
+	cp, revision := newReportFixture(t, opts, tests)
+	readBothAssignments(t, cp)
+	reportTests(t, cp, revision)
+	assert.Equal(t, 1, receive(t, checking))
+	require.NoError(t, cp.Close())
+	captured := string(readBuildFile(t, cp, "chg"))
+	require.Regexp(t, `"state":\s*"could_not_run"`, captured)
+	assert.NotContains(t, captured, kept)
+	assert.NotContains(t, captured, "4242")
+	assert.Empty(t, tests.recorded())
+	span := waitForSpan(t, exporter, "highbay.controlplane.check_reported_tests")
+	assert.Equal(t, codes.Error, span.Status.Code)
+	var causes []string
+	for _, event := range span.Events {
+		for _, attr := range event.Attributes {
+			if attr.Key == "exception.message" {
+				causes = append(causes, attr.Value.AsString())
+			}
+		}
+	}
+	assert.Equal(t, []string{raw.Error()}, causes)
+
+	opts.Team = &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}}
+	reopened := newControlPlane(t, opts)
+	build := mustStartedBuild(t, reopened, asCaller("alice@example.com", CallerUser), "chg")
+	failure, ok := build.TestWriter.Tests.AsCouldNotRun()
+	require.True(t, ok)
+	assert.Equal(t, 1, build.TestWriter.Report)
+	assert.Contains(t, failure.Reason, "could not confirm that the test check's Go commands stopped")
+	assert.Contains(t, failure.Reason, "Make sure none of them is still running")
+	assert.Equal(t, "Read the server trace for the failed operation and the files Highbay kept.", failure.Step)
+	assert.Empty(t, reopened.reports.reported(t.Context()))
+	writer := asCaller("alice@example.com", CallerTestWriter)
+	work, err := reopened.GetTestWriterAssignment(writer)
+	require.NoError(t, err)
+	stopped, ok := work.Work.AsCouldNotRun()
+	require.True(t, ok)
+	assert.Equal(t, failure.Reason, stopped.Reason)
+	assert.Empty(t, work.NextActions)
+
+	recheck := &standInCopy{check: func(context.Context, int) (testwriter.Verdict, error) {
+		return needsChanges("Review the fixture's assertions."), nil
+	}}
+	reopened.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return recheck, nil }
+	// The operator has confirmed the first commands ended before asking for
+	// this separate report. The earlier outcome has already been delivered.
+	reportTests(t, reopened, revision)
+	retried := waitForTests(t, reopened, genhighbay.WrittenTestProgressKindNeedsChanges)
+	assert.Equal(t, 2, retried.TestWriter.Report)
 }
 
 // TestAReportIsJudgedThroughTheProductionCopy starts a build of a real project

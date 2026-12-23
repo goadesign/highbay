@@ -130,6 +130,9 @@ const (
 		"then ask the test writer to report again."
 	stepFailure = "Make sure the project's git repository works (git status in the project folder) " +
 		"and the disk has free space, then ask the test writer to report again."
+	// stepUnconfirmedTestStop points the operator to the evidence for Tester
+	// preparation or checking when its Go commands may still use their files.
+	stepUnconfirmedTestStop = "Read the server trace for the failed operation and the files Highbay kept."
 
 	// stepDependencies is what the user does when the test module's
 	// dependencies could not be downloaded where Highbay runs for a cause
@@ -255,11 +258,10 @@ func (r *reportChecker) reported(ctx context.Context) []string {
 // copy from the build's Story and checks the copy, within limit. Phase 4,
 // under reportMu, confirms the build still answers to the identity, records
 // accepted tests and saves the verdict, marking it unread for the Tester.
-// When ctx ends first,
-// or a newer report or build replaced the one checked, nothing is recorded
-// or saved. When the last step fails, the failure is an error on the
-// judgment's span and the checker judges again after r.retry, at most
-// maxRetriesAfterFailure times in a row (retryLater).
+// Ordinary cancellation leaves the report for startup recovery. An
+// unconfirmed Go stop saves could_not_run even during shutdown, while a
+// newer report or build still takes precedence. Other failures to save or
+// record are logged and retried at most maxRetriesAfterFailure times.
 func (r *reportChecker) judge(ctx context.Context, changeID string) {
 	r.cp.work.begin(reportWork)
 	defer r.cp.work.finish(reportWork)
@@ -336,11 +338,19 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	if err == nil && v.Accepted() {
 		v.Findings = coverageScenarioFindings(saved.TestWriter.CoverageStatements, v.DeclaredScenarios)
 	}
-	if ctx.Err() != nil {
+	reason, unconfirmed := stopUnconfirmed(err, "test check")
+	if ctx.Err() != nil && !unconfirmed {
 		span.AddEvent("stopped before a verdict; the build stays reported")
 		return false
 	}
-	verdict := r.verdictOf(v, err, deadline)
+	var verdict testWriterAssignment
+	if unconfirmed {
+		verdict = testWriterAssignment{State: testsCouldNotRun, Reason: reason, Step: stepUnconfirmedTestStop}
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "confirm test check commands stopped")
+	} else {
+		verdict = r.verdictOf(v, err, deadline)
+	}
 	failure := err
 
 	// Phase 4: confirm, record and save.
@@ -397,7 +407,9 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	saved, current, err := r.saveVerdict(id, verdict)
 	if err != nil {
 		recordJudgeFailure(span, err, "save verdict")
-		r.retryLater(span, id)
+		if !unconfirmed {
+			r.retryLater(span, id)
+		}
 		return false
 	}
 	delete(r.failures, id)
@@ -406,7 +418,7 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 		return false
 	}
 	span.SetAttributes(attribute.String("highbay.tests_state", saved.TestWriter.State))
-	if saved.TestWriter.State == testsCouldNotRun {
+	if saved.TestWriter.State == testsCouldNotRun && !unconfirmed {
 		if failure == nil {
 			failure = errors.New(saved.TestWriter.Reason)
 		}

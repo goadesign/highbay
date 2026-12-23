@@ -4783,9 +4783,9 @@ says what failed (the preparation's time limit or a server stop, a download
 of the module's dependencies that fails outside the Tester's changes, the
 generator and its phase, or writing the generated folder into the copy; for
 any other cause, the reason points at the server's trace) and the user's
-step, which ends with building the change again. In a build that is the
-Tester's only, Highbay verifies the base commit `g0` itself once it accepts
-the tests.
+step. If Highbay could not confirm the Go commands stopped, the person
+running Highbay checks that they ended before retrying. When only the Tester
+is assigned, Highbay verifies the base commit `g0` once it accepts the tests.
 
 **Limits and recovery.** Initial setup and preparing required tests each have
 a five-minute limit and continue if the page closes. When a build has already
@@ -4918,6 +4918,13 @@ against the build's saved Story:
      verification once the candidate is assembled;
    - `could_not_run`: a cause the Tester cannot fix, with the user's
      step.
+
+When Highbay cannot confirm that a report's Go commands stopped, it keeps the
+files they may still use and saves `could_not_run` for that report, even
+during shutdown. The person running Highbay checks that the commands ended
+before the Tester reports again. If saving the verdict also fails, the
+server trace records both failures. An already queued check or a server
+restart can still read the report as `reported` and check it again.
 
 Highbay never shows the output of the dependency download, which may hold
 proxy settings, so it decides whose failure a failed download is from what it
