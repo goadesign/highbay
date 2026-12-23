@@ -75,7 +75,8 @@ export function UnconfirmedCheckNotice({
       </header>
       <p className="adoption-baseline-copy">Highbay couldn’t verify that all commands ended.</p>
       <p className="adoption-baseline-copy" id={effectID}>
-        Confirm only if the commands have ended. Highbay will remove this check’s temporary files and resume queued work.
+        Confirm only when the commands have ended. This removes temporary files and lets other checks run. It won’t stop
+        programs or restart checks you stopped.
       </p>
       {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
       <div className="adoption-actions">
@@ -90,29 +91,27 @@ export function UnconfirmedCheckNotice({
       {guideOpen ? (
         <DetailPane place="side" title="How to check that the earlier commands stopped" returnTo="the paused check"
           onClose={onCloseGuide}>
-          <div className="adoption-check-guide">
-            <p>If the computer running Highbay restarted after {started}, the commands have ended.</p>
+          <ol className="adoption-check-guide">
+            <li>If the computer running Highbay restarted after {started}, the commands have ended, and you can confirm.</li>
+            <li>Otherwise, open the list of running programs on that computer, for example Activity Monitor on a Mac.</li>
             {check.check === "baseline" ? (
-              <p>
-                Otherwise, check the programs running on that computer, for example in Activity Monitor on a Mac, for
-                commands this check started: <code>go</code>, the test programs it built, whose names end
-                in <code>.test</code>, and downloads by <code>git</code>, <code>ssh</code> and their helpers. Names
-                alone can’t identify a check. Where start times are shown, a program that started
-                before {started} isn’t from this check.
-              </p>
+              <li>
+                Look for programs this check could have started: <code>go</code>; the test programs it built, whose
+                names end in <code>.test</code>; anything those tests start, for example a database, a web server or a
+                browser; and downloads by <code>git</code>, <code>ssh</code> and their helpers.
+              </li>
             ) : (
-              <p>
-                Otherwise, check the programs running on that computer, for example in Activity Monitor on a Mac, for
-                downloads this check started: <code>go</code>, <code>git</code>, <code>ssh</code> and their helpers,
-                such as <code>git-remote-https</code>. Names alone can’t identify a check. Where start times are
-                shown, a program that started before {started} isn’t from this check.
-              </p>
+              <li>
+                Look for programs this check could have started: <code>go</code>, <code>git</code>, <code>ssh</code> and
+                their helpers, such as <code>git-remote-https</code>.
+              </li>
             )}
-            <p>
-              If you’re unsure, leave the check paused. Confirming removes temporary files and lets queued work
-              resume. It doesn’t stop programs.
-            </p>
-          </div>
+            <li>
+              Names alone can’t identify a check. Where start times are shown, a program that started
+              before {started} isn’t from this check.
+            </li>
+            <li>If one is still running, wait for it to end, then look again. If you can’t tell, leave the check paused.</li>
+          </ol>
         </DetailPane>
       ) : null}
     </section>

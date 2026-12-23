@@ -38,6 +38,10 @@ interface BriefViewProps {
   testRepair?: TestRepair;
   migration?: RepositoryMigration;
   adoptionPanel?: React.ReactNode;
+  // waitsOnCheck: the request waits only on a repository check of its own
+  // commit, whose card in adoptionPanel owns that state. The page then says
+  // only that the request is saved.
+  waitsOnCheck: boolean;
   onOpenStartingOutput: OpenCheckOutput;
   originalRepairEvidence?: React.ReactNode;
   importReview?: React.ReactNode;
@@ -75,6 +79,7 @@ export function BriefView({
   testRepair,
   migration,
   adoptionPanel,
+  waitsOnCheck,
   onOpenStartingOutput,
   originalRepairEvidence,
   importReview,
@@ -219,6 +224,7 @@ export function BriefView({
   // included, so its step names the request first.
   const confirmHeld = !hasDesign && adoption?.next_action === "confirm_check_stopped";
   const setupHeading = confirmHeld ? repositoryHeading
+    : waitsOnCheck ? "Your request is saved"
     : underway !== undefined ? "Highbay is fixing the failing tests"
     : check !== undefined ? adoptionReadinessBadge(check).label
     : heldByMigration && (activeRepair === undefined || migration.state !== "waiting_for_baseline")
@@ -264,7 +270,11 @@ export function BriefView({
   const waitsToOpen = guideWork?.state.type === "current" && guideWork.state.value.status === "waiting_to_open";
   const architectReport = guideWork === undefined || (showDeliveryStatus && waitsToOpen)
     ? undefined : <ArchitectWork work={guideWork} />;
-  const deliveryStatus = showSavedStatus || (incompleteCheck !== undefined && !staleDelivery && !canStartSaved)
+  // A request that waits on its commit's check says only how far it reached
+  // the Architect, since the check's card says what waits. A start while the
+  // check runs can deliver the request early.
+  const reachedArchitect = sent || brief.architect_read_at !== undefined || direction !== undefined;
+  const deliveryStatus = (showSavedStatus && !waitsOnCheck) || (incompleteCheck !== undefined && !staleDelivery && !canStartSaved)
     ? "Your request is saved."
     : brief.architect_read_at !== undefined ? "The Architect read this request."
       : direction !== undefined ? "The Architect reported the scope and outcomes."
@@ -285,7 +295,8 @@ export function BriefView({
       </div>
     </>
   ) : settledRepair !== undefined ? null
-    : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || (landedMigrationReady && canStartSaved) ||
+    : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || (waitsOnCheck && !reachedArchitect) ||
+      (landedMigrationReady && canStartSaved) ||
       (heldByMigration && !showSavedStatus) ? null : <p className="stage-subtitle">{deliveryStatus}</p>);
 
   const heading = setupHeading ?? (repairLeads ? repairResult
@@ -449,7 +460,7 @@ export function BriefView({
         {commitMoveNotice}
         {check?.import_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.import_check_failure.message}</p>}
         {dependencyFailure === undefined ? null : <p role="alert" className="workspace-error">{dependencyFailure}</p>}
-        {check !== undefined && !canStartSaved ? <p className="stage-subtitle" role="status">{notice}</p> : null}
+        {check !== undefined && !canStartSaved && !waitsOnCheck ? <p className="stage-subtitle" role="status">{notice}</p> : null}
         {waitingOnAdoption && !canStartSaved ? adoptionPanel : null}
         {requestLeads && setupHeading !== undefined ? <>{original}{requestStatus}</> : null}
         {blockedByTests && direction !== undefined ? (

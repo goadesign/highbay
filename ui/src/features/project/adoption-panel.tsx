@@ -10,8 +10,8 @@ import type {
 import {
   adoptionReadinessBadge, baselineRecovery, baselineSummary, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
   findingBadge, hasServiceCheck, isGoRepositoryClass,
-  repositoryBlockers, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck, shortCommit,
-  stopHoldsRequests, stoppableCheck,
+  heldDesign, repositoryBlockers, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck,
+  shortCommit, stopHoldsDesign, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
   type BoundaryChoice, type BoundaryReview, type OpenCheckOutput,
 } from "../../domain/adoption";
@@ -58,6 +58,9 @@ interface AdoptionPanelProps {
   placement?: "above" | "below";
   // inFeatureBrief places the panel under a saved request's own page heading.
   inFeatureBrief?: boolean;
+  // commitNamedByRequest leaves the checkout's commit to the open request,
+  // which shows the same one. A different commit stays on the panel.
+  commitNamedByRequest?: boolean;
   onRunBaseline: (commit: string) => void;
   onRerunBaseline: (opID: string) => void;
   onStartRepair?: (commit: string) => void;
@@ -128,6 +131,7 @@ export function AdoptionPanel({
   outputOpen = false,
   placement = "above",
   inFeatureBrief = false,
+  commitNamedByRequest = false,
   onRunBaseline,
   onRerunBaseline,
   onStartRepair,
@@ -185,9 +189,12 @@ export function AdoptionPanel({
   const continuesRequest = baselineContinuesRequest
     ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
     : undefined;
+  // Tests that are stopping or stopped on this commit hold its requests.
+  const baselineHeld = restartBaseline !== undefined || (!summary?.stale && baseline?.state === "stopping");
   const baselineDetail = firstCommitTest ? undefined : canRunBaseline
     ? [summary?.detail, incompleteCheck ? undefined : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ")
-    : stopBaseline === undefined ? summary?.detail : [summary?.detail, stopHoldsRequests].filter(Boolean).join(" ");
+    : baselineHeld ? heldDesign("baseline", inFeatureBrief)
+    : stopBaseline === undefined ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" ");
   const baselineButtonLabel = startingBaseline
     ? "Starting check…"
     : incompleteCheck
@@ -273,7 +280,7 @@ export function AdoptionPanel({
           <h2>{repositoryClassLabel(repository.class)}</h2>
           <div className="adoption-meta">
             {repository.module_path === undefined ? null : <code>{repository.module_path}</code>}
-            {commitShort === undefined ? null : (
+            {commitShort === undefined || commitNamedByRequest ? null : (
               <span id={firstCommitTest ? baselineNoticeID : undefined}>Commit <code>{commitShort}</code></span>
             )}
             {repository.dirty && !(committedGo && failedCheck) ? (

@@ -8,7 +8,7 @@ import { ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } fr
 import { AgentDiscoveryNotice, LaunchChoicesBox } from "./ui";
 import {
   adoptionBlocksStart, canStartRepositoryBrief, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
-  hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
+  checkSubject, hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
   restartableCheck, shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
 } from "./domain/adoption";
 import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
@@ -37,7 +37,7 @@ export interface BriefControllerHost {
 // commit, whose restart a request saved there waits for.
 function stoppedCheckName(adoption: WorkspaceAdoption | undefined): string | undefined {
   const check = restartableCheck(adoption)?.check;
-  return check === undefined ? undefined : check === "dependencies" ? "the dependency check" : "the tests";
+  return check === undefined ? undefined : checkSubject(check);
 }
 
 export function createBriefController(host: BriefControllerHost) {
@@ -103,7 +103,7 @@ export function createBriefController(host: BriefControllerHost) {
         : brief.delivery?.strategy === "migrate_first"
         ? "Request saved — Highbay will migrate existing behavior to the Golden Path first."
         : brief.delivery?.state === "queued" && !hasServiceCheck(adoption)
-          ? "Request saved. Highbay checks this commit before notifying the Architect."
+          ? "Request saved. Design waits for the checks on this commit."
           : "Request saved.",
     );
     if (adoption?.next_action !== "fix_tests") {

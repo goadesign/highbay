@@ -147,10 +147,12 @@
   gap: var(--s2);
 }
 
-/* The Detail pane text on checking that a check's commands ended. */
+/* The Detail pane steps for checking that a check's commands ended. */
 .adoption-check-guide {
   display: grid;
   gap: var(--s3);
+  margin: 0;
+  padding-inline-start: 22px;
   font-size: 14px;
   line-height: 1.5;
   overflow-wrap: anywhere;

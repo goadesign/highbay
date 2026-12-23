@@ -1479,7 +1479,7 @@ const CHECK_STOP_LABELS = {
   request: "Let staff look up an order by its number.",
   save: "Save request",
   wait: "Your request will wait until you restart the tests.",
-  heading: "Baseline tests stopped",
+  heading: "Your request is saved",
   stale: "This check changed. Discover shows its current state.",
 };
 
@@ -4603,7 +4603,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Test this commit')?.click(), true`);
   try {
     const running = await until(tab,
-      `document.querySelector('.adoption-baseline')?.textContent.includes('Checking for existing test failures so you can spot new ones after a change.')`);
+      `document.querySelector('.adoption-baseline')?.textContent.includes('These tests show which failures were already present before your change.')`);
     if (running.timed_out) {
       throw new Error("Standalone baseline check did not show running guidance");
     }
@@ -5602,7 +5602,7 @@ async function checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedC
     if (retained.timed_out) throw new Error("The other tab's open log lost its earlier check identity");
     await evaluate(tab, "window.__releaseBaselineRerun(), true");
     const rejected = await until(tab, `Boolean(document.querySelector('.adoption-baseline [role=alert]')) &&
-      document.querySelector('main h1')?.textContent === 'Checking baseline tests before starting' &&
+      document.querySelector('main h1')?.textContent === 'Your request is saved' &&
       !Array.from(document.querySelectorAll('main button')).some((button) => button.textContent.trim() === 'Start designing') &&
       !(${rerun}) && (${openedLog})`);
     if (rejected.timed_out || posts(tab).length !== 1 || posts(tab)[0].status !== 409) {

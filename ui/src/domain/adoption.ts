@@ -139,6 +139,21 @@ export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): bo
     (adoption?.next_action === "confirm_check_stopped" && adoption.unconfirmed_check?.accepts_requests !== true);
 }
 
+// requestWaitsOnCheck reports whether a request saved on commit waits only on
+// a repository check of that same commit: the tests or the dependency check,
+// running, stopping or stopped. The check's card then owns that state, so the
+// request's page says only that it is saved.
+export function requestWaitsOnCheck(adoption: WorkspaceAdoption | undefined, commit: string | undefined): boolean {
+  if (adoption === undefined || commit === undefined || adoption.repository.commit !== commit) return false;
+  switch (adoption.next_action) {
+    case "wait_for_baseline":
+    case "checking_design_dependencies":
+    case "restart_check":
+      return true;
+  }
+  return false;
+}
+
 // adoptionLeadsProjectHome puts repository blockers and active repair above the request form.
 export function adoptionLeadsProjectHome(
   adoption: WorkspaceAdoption | undefined,
@@ -274,12 +289,10 @@ export function designStartNotice(
       return "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
     case "checking_design_dependencies":
       return adoption.dependency_check?.state === "stopping"
-        ? "Highbay is stopping the dependency check."
-        : "Highbay is checking the dependencies of this commit before notifying the Architect.";
+        ? heldDesign("dependencies", false)
+        : "Highbay checks that this commit’s Go dependencies support its design.";
     case "restart_check":
-      return restartableCheck(adoption)?.check === "dependencies"
-        ? "Requests saved on this commit wait until you restart the dependency check."
-        : "Requests saved on this commit wait until you restart the tests.";
+      return heldDesign(restartableCheck(adoption)?.check === "dependencies" ? "dependencies" : "baseline", false);
   }
 }
 
@@ -313,8 +326,29 @@ export function restartableCheck(adoption: WorkspaceAdoption | undefined): Repos
   if (adoption.baseline?.failure_reason === "stopped") return { opID: adoption.baseline.op_id, check: "baseline" };
 }
 
-// stopHoldsRequests tells the owner, before Stop, what a stopped check holds.
-export const stopHoldsRequests = "Stopping holds any request saved on this commit until you restart the check.";
+// checkSubject names a first-use check in the owner's copy.
+export function checkSubject(check: RepositoryCheck["check"]): string {
+  return check === "dependencies" ? "the dependency check" : "the tests";
+}
+
+// stopHoldsDesign tells the owner, before Stop, that design waits for the
+// restart for every request saved on the commit, the open one included. Design
+// is what a stop holds for each of them: a request started while the check ran
+// may already have reached the Architect, and one saved earlier waits whole.
+export function stopHoldsDesign(check: RepositoryCheck["check"]): string {
+  return check === "dependencies"
+    ? "If you stop the dependency check, design for every request saved on this commit waits until you restart it."
+    : "If you stop the tests, design for every request saved on this commit waits until you restart them.";
+}
+
+// heldDesign says what a stopping or stopped check holds: design for the open
+// request inside it, otherwise for every request saved on the commit. The
+// badge already names the check's state.
+export function heldDesign(check: RepositoryCheck["check"], inFeatureBrief: boolean): string {
+  return inFeatureBrief
+    ? `Design for your request waits until you restart ${checkSubject(check)}.`
+    : `Design for requests saved on this commit waits until you restart ${checkSubject(check)}.`;
+}
 
 // dependencyCheckFailure is the alert for a dependency check that failed on
 // this commit, which the owner retries.
@@ -409,12 +443,12 @@ export function repositorySetupHeading(adoption: WorkspaceAdoption | undefined):
     case "confirm_check_stopped": return "Check whether the earlier commands stopped";
     case "fix_tests": return "Existing tests failed";
     case "wait_for_baseline":
-      return adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests before starting";
+      return adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
     case "restart_check":
       return restartableCheck(adoption)?.check === "dependencies" ? "Dependency check stopped" : "Baseline tests stopped";
-    case "prepare_dependency_update": return "Update design dependencies before starting";
-    case "run_baseline": return currentBaselineRecovery(adoption)?.title ?? "Run baseline tests before starting";
-    case "resolve_findings": return "Resolve repository blockers before starting";
+    case "prepare_dependency_update": return "Update design dependencies";
+    case "run_baseline": return currentBaselineRecovery(adoption)?.title ?? "Run baseline tests";
+    case "resolve_findings": return "Resolve repository blockers";
   }
 }
 
@@ -435,7 +469,7 @@ export function baselineRecovery(baseline: BaselineCheck | undefined): CheckDeta
     // The owner's own stop needs no saved explanation.
     if (baseline.failure_reason === "stopped") return {
       title: "Tests stopped",
-      summary: { kind: "guidance", text: "Requests saved on this commit wait until you restart the tests." },
+      summary: { kind: "guidance", text: heldDesign("baseline", false) },
     };
     return baseline.failure_reason === "time_limit" ? {
       title: "Check timed out",
@@ -572,7 +606,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeVariant: "accent",
         badgeLabel: "Running",
         heading: "Baseline tests",
-        detail: "Checking for existing test failures so you can spot new ones after a change.",
+        detail: "These tests show which failures were already present before your change.",
         stale: false,
       };
     case "stopping":
@@ -580,7 +614,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeVariant: "accent",
         badgeLabel: "Stopping",
         heading: "Baseline tests",
-        detail: "Highbay is stopping the tests.",
+        detail: heldDesign("baseline", false),
         stale: false,
       };
     case "passed":

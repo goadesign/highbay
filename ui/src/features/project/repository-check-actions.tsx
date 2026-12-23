@@ -4,7 +4,7 @@ import React, { useId } from "react";
 import { Button } from "../../ui";
 import type { WorkspaceAdoption } from "../../types";
 import {
-  designStartNotice, restartableCheck, stopHoldsRequests, stoppableCheck, type RepositoryCheck,
+  designStartNotice, heldDesign, restartableCheck, stopHoldsDesign, stoppableCheck, type RepositoryCheck,
 } from "../../domain/adoption";
 
 // RepositoryCheckControls carry the owner's stop or restart to the server.
@@ -72,9 +72,9 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, desc
 }
 
 // DependencyCheckSection presents the design dependency check that saved
-// requests on this commit wait for: Stop while it runs, its stopping state,
-// and Restart once stopped. A saved request shows the running check's notice
-// above the panel, so the section leaves it out there.
+// requests on this commit wait for: its purpose and Stop while it runs, then
+// what its stop holds, and Restart once stopped. It owns that state on the
+// saved request's page as on Project Home.
 export function DependencyCheckSection({ adoption, inFeatureBrief, controls, disabled }: {
   adoption: WorkspaceAdoption;
   inFeatureBrief: boolean;
@@ -88,18 +88,18 @@ export function DependencyCheckSection({ adoption, inFeatureBrief, controls, dis
   const restart = restartable?.check === "dependencies" ? restartable : undefined;
   const running = adoption.next_action === "checking_design_dependencies" && controls.onStop !== undefined;
   if (!running && restart === undefined) return null;
-  const notice = inFeatureBrief && restart === undefined
-    ? undefined
-    : [designStartNotice(adoption), stop === undefined ? undefined : stopHoldsRequests].filter(Boolean).join(" ");
+  const held = restart !== undefined || adoption.dependency_check?.state === "stopping";
+  const notice = held ? heldDesign("dependencies", inFeatureBrief)
+    : [designStartNotice(adoption), stop === undefined ? undefined : stopHoldsDesign("dependencies")].filter(Boolean).join(" ");
   return (
     <div className="adoption-baseline" aria-label="Design dependency check">
-      {notice === undefined ? null : <p className="adoption-baseline-copy" id={noticeID} role="status">{notice}</p>}
+      <p className="adoption-baseline-copy" id={noticeID} role="status">{notice}</p>
       {controls.error === null ? null : <p className="workspace-error" role="alert">{controls.error}</p>}
       {stop === undefined && restart === undefined ? null : (
         <div className="adoption-actions">
           <RepositoryCheckButtons
             stop={stop} restart={restart} controls={controls} disabled={disabled}
-            describedBy={notice === undefined ? undefined : noticeID}
+            describedBy={noticeID}
           />
         </div>
       )}

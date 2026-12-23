@@ -9,7 +9,7 @@ import { UnconfirmedCheckNotice } from "./features/project/unconfirmed-check";
 import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
   adoptionReadinessBadge, currentBaselineRecovery, currentServiceImports, dependencyCheckFailure, designStartNotice, hasServiceCheck,
-  isUnblockedNewWorkspace, needsAdoptionStrategy, needsServiceChoice,
+  isUnblockedNewWorkspace, needsAdoptionStrategy, needsServiceChoice, requestWaitsOnCheck,
   resolveServiceSelection, resolveStrategySelection, serviceCheckStep, shortCommit, stoppableCheck,
   type AdoptionService, type AdoptionStrategy,
 } from "./domain/adoption";
@@ -40,6 +40,9 @@ export interface AdoptionCardsOptions {
   baselineContinuesRequest?: boolean;
   hasUnsavedRequest?: boolean;
   inFeatureBrief?: boolean;
+  // commitNamedByRequest leaves the checkout's commit to the open request,
+  // which shows the same one.
+  commitNamedByRequest?: boolean;
   migrationDetailsShown?: boolean;
   placement?: "above" | "below";
 }
@@ -288,6 +291,7 @@ export function WorkspaceAdoptionCards({
           outputOpen={workspaceAdoption.baseline !== undefined && adoption.isOutputOpen(workspaceAdoption.baseline.op_id)}
           placement={options?.placement}
           inFeatureBrief={options?.inFeatureBrief}
+          commitNamedByRequest={options?.commitNamedByRequest}
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
           onRerunBaseline={(opID) => void adoption.rerunBaseline(opID)}
           onStartRepair={(commit) => void adoption.startTestRepair(commit)}
@@ -404,6 +408,10 @@ export function WorkspaceBriefStage({
     brief.delivery.commit !== currentCommit;
   const originalProof = testRepair?.candidate?.original_test_proof;
   const activeRepair = isActiveTestRepair(testRepair) ? testRepair : undefined;
+  // A request that waits only on a check of its own commit is simply saved:
+  // the check's card owns the state, and the request names the commit.
+  const waitsOnCheck = designAddress === undefined && migrationForBrief === undefined && activeRepair === undefined &&
+    requestWaitsOnCheck(workspaceAdoption, brief.delivery?.commit);
   const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption);
   const adoptionPanel = !showAdoptionPanel && activeRepair === undefined && migrationForBrief === undefined
     ? undefined
@@ -427,6 +435,7 @@ export function WorkspaceBriefStage({
           baselineContinuesRequest: migrationForBrief === undefined && brief.action === "none" &&
             brief.delivery?.state === "queued" && brief.delivery.commit === currentCommit,
           inFeatureBrief: true,
+          commitNamedByRequest: waitsOnCheck,
           migrationDetailsShown: canStartSaved && postMigrationReady && migrationForBrief.migration_commit !== undefined,
           placement: canStartSaved ? "below" : "above",
         }}
@@ -449,6 +458,7 @@ export function WorkspaceBriefStage({
       testRepair={testRepair}
       migration={migrationForBrief}
       adoptionPanel={adoptionPanel}
+      waitsOnCheck={waitsOnCheck}
       onOpenStartingOutput={adoption.openBaselineOutput}
       originalRepairEvidence={testRepair !== undefined && originalProof !== undefined && originalProofDiverged(originalProof) ? (
         <RepairCheckCard heading="Original tests against the fix" kind="original" check={originalProof} commit={testRepair.base_commit}
