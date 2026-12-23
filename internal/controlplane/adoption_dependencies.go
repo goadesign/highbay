@@ -75,10 +75,13 @@ const savedCheckUnread = "saved dependency check unread"
 // failed, which only the owner retries, and a baseline as interrupted with
 // cleanup_confirmed, which only the owner's run_baseline_check starts again
 // (admitBaselineCheck). A check the owner had stopped stays stopped (see
-// stoppedCheck). A crash between those two steps leaves the check
-// unconfirmed, and confirming again finishes. Requests saved on the current
-// checkout then take their next step, which on the check's own checkout
-// waits for the owner. Nothing is stopped or signaled.
+// stoppedCheck). A crash between those two steps, or a save that fails
+// before its rename, leaves the check unconfirmed, and confirming again
+// finishes. Once the save is published, requests saved on the current
+// checkout take their next step, which on the check's own checkout waits for
+// the owner; a published save whose flush failed does the same and answers
+// with a fault that says so (unflushedAdoptionFault). Nothing is stopped or
+// signaled.
 func (c *ControlPlane) ConfirmCheckStopped(ctx context.Context, p *genhighbay.ConfirmCheckStoppedPayload) error {
 	if err := c.requireAdoptionOwner(ctx); err != nil {
 		return err
@@ -128,11 +131,17 @@ func (c *ControlPlane) ConfirmCheckStopped(ctx context.Context, p *genhighbay.Co
 		confirmed.Message = new("The baseline check did not finish. Run the tests again to check the same commit.")
 		saved.Baseline = &confirmed
 	}
-	if err := c.cards.saveAdoption(saved); err != nil {
+	err = c.cards.saveAdoption(saved)
+	if !savePublished(err) {
 		return err
 	}
 	c.activeAdoptionBaseline = ""
 	c.work.start(checkWork, func() { c.advanceBriefsAfterCheckoutChange("") })
+	if err != nil {
+		return unflushedAdoptionFault(ctx, err, "Highbay saved your confirmation and removed the check's files, "+
+			"so the check's commit offers its retry. It could not flush that save to disk: if this computer "+
+			"restarts before Highbay saves again, Discover can ask you to confirm again.")
+	}
 	return nil
 }
 
@@ -185,7 +194,10 @@ func (c *ControlPlane) dependencyRetryTarget(
 // starts nothing on a checkout the owner stopped a check of, unless resume is
 // that stop's operation ID (RetryRepositoryCheck): then the save that records
 // the new check removes the stop. The new check's operation is the one the
-// owner can stop (StopRepositoryCheck).
+// owner can stop (StopRepositoryCheck). Like the baseline's start, it starts
+// the check only once its save is flushed: a published save whose flush
+// failed leaves a checking record no helper holds, which Discover offers to
+// check again, and answers with a fault that says so.
 func (c *ControlPlane) claimAdoptionDependencyCheck(
 	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, resume string,
 ) error {
@@ -220,6 +232,10 @@ func (c *ControlPlane) claimAdoptionDependencyCheck(
 		saved.BaselineTarget.VolumeID = target.VolumeID
 	}
 	if err := c.cards.saveAdoption(saved); err != nil {
+		if savePublished(err) {
+			return unflushedAdoptionFault(ctx, err, "Highbay could not flush the new dependency check to disk, "+
+				"so it did not start it. Check the design dependencies again from the saved request.")
+		}
 		return err
 	}
 	operation, stop := context.WithCancelCause(context.WithoutCancel(ctx))
@@ -278,20 +294,23 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 		return c.serverCtx.Err()
 	}
 	// The owner's stop ends the operation, never the save of its outcome.
-	if err := c.saveAdoptionDependencyResult(context.WithoutCancel(ctx), check); err != nil {
-		if check.State == "cleanup_failed" {
-			// The check keeps the slot; saving it is retried until the
-			// owner can be asked to confirm.
-			c.work.start(checkWork, func() { c.awaitSavedDependencyCheck(true) })
-		}
+	err = c.saveAdoptionDependencyResult(context.WithoutCancel(ctx), check)
+	if err != nil && check.State == "cleanup_failed" {
+		// The check keeps the slot; saving it is retried until the owner
+		// can be asked to confirm.
+		c.work.start(checkWork, func() { c.awaitSavedDependencyCheck(true) })
+	}
+	if !savePublished(err) {
 		return err
 	}
 	if check.State == "passed" {
 		// The passed check still holds the slot, so Discover keeps showing it
-		// until its follow-up starts the baseline or releases it.
+		// until its follow-up starts the baseline or releases it. A pass
+		// whose save was published but not flushed hands off too, and err
+		// reports the flush.
 		c.advanceRepositoryBriefs(c.serverCtx, check.Target.Commit, check.OpID)
 	}
-	return nil
+	return err
 }
 
 // saveAdoptionDependencyResult rechecks the check's saved identity before
@@ -304,7 +323,8 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 // when its save fails, until the owner confirms its commands ended. Any other
 // outcome releases it. A cleanup_failed outcome is saved even after the
 // checkout moved: it is what keeps a later run of the server from starting
-// any check on its own.
+// any check on its own. A pass whose save was published but not flushed
+// (unflushedSaveError, returned as is) keeps the slot like a saved one.
 func (c *ControlPlane) saveAdoptionDependencyResult(ctx context.Context, check adoptionDependencies) error {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
@@ -339,13 +359,11 @@ func (c *ControlPlane) saveAdoptionDependencyResult(ctx context.Context, check a
 		return errors.New("the design dependency check lost its saved operation")
 	}
 	saved.Dependencies = &check
-	if err := c.cards.saveAdoption(saved); err != nil {
-		return err
-	}
-	if check.State == "passed" {
+	err = c.cards.saveAdoption(saved)
+	if savePublished(err) && check.State == "passed" {
 		c.activeAdoptionBaseline = check.OpID
 	}
-	return nil
+	return err
 }
 
 // resumeDependencyCheck settles the dependency check an earlier run of the

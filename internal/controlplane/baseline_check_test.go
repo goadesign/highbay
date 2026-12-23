@@ -206,6 +206,21 @@ while :; do sleep 1; done
 	assert.Equal(t, "main_test.go", source.Files[0].Path)
 	assert.Equal(t, testSource, source.Files[0].Text)
 
+	// A retry whose admission is published but not flushed runs no tests,
+	// since a restart of the computer could bring back the record before it.
+	restore := failAdoptionFlushes(t, cp, everyAdoption)
+	_, err = cp.RunBaselineCheck(owner, request)
+	restore()
+	assertRefusalSays(t, err, "fault", "so it did not start the tests")
+	view, err = cp.GetWorkspace(owner)
+	require.NoError(t, err)
+	unflushed := view.Adoption.Baseline
+	assert.NotEqual(t, accepted.OpID, unflushed.OpID)
+	assert.Equal(t, "interrupted", unflushed.State)
+	assert.Equal(t, new("Highbay has no result for this check. Run the baseline tests again."), unflushed.Message)
+	assert.NoDirExists(t, filepath.Join(cp.checkWorkDir, unflushed.OpID), "no helper ran")
+	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), view.Adoption.NextAction)
+
 	retry, err := cp.RunBaselineCheck(owner, request)
 	require.NoError(t, err)
 	assert.Equal(t, "running", retry.State)

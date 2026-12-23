@@ -136,6 +136,22 @@ func TestStopDependencyCheckHoldsThatCommitUntilTheOwnerRestartsIt(t *testing.T)
 	assertRefusalSays(t, restart(a1), "conflict", "no stopped check with this operation ID")
 	stopped(t, a2)
 	assertRefusalSays(t, restart(b1), "conflict", "no stopped check with this operation ID")
+
+	// A restart whose new check is published but not flushed runs no Go,
+	// since a restart of the computer could bring back A's stop. The saved
+	// request checks A's dependencies again.
+	commands = held.started.Load()
+	restore := failAdoptionFlushes(t, s.cp, everyAdoption)
+	assertRefusalSays(t, restart(a2), "fault", "so it did not start it")
+	settleChecks(t, s.cp)
+	restore()
+	assert.Equal(t, commands, held.started.Load(), "the unflushed check runs no Go")
+	assert.EqualValues(t, "check_design_dependencies", view(t).NextAction)
+	_, err = s.cp.StartSavedRepositoryBrief(s.user, &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: first.ChangeID, Commit: a, Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
+	})
+	require.NoError(t, err)
+	assert.NotEqual(t, a2, running(t, a).OpID)
 }
 
 // TestStopBaselineHoldsThatCommitUntilTheOwnerRestartsIt stops the baseline of
@@ -170,8 +186,13 @@ func TestStopBaselineHoldsThatCommitUntilTheOwnerRestartsIt(t *testing.T) {
 	accepted, err := cp.RunBaselineCheck(owner, &genhighbay.RunBaselineCheckPayload{Commit: commit})
 	require.NoError(t, err)
 	held.await(t)
-	require.NoError(t, cp.StopRepositoryCheck(owner, &genhighbay.StopRepositoryCheckPayload{OpID: accepted.OpID}))
+	// The stop is published but not flushed: it still ends the check, and the
+	// owner hears that a restart of the computer could lose it.
+	restore := failAdoptionFlushes(t, cp, everyAdoption)
+	err = cp.StopRepositoryCheck(owner, &genhighbay.StopRepositoryCheckPayload{OpID: accepted.OpID})
+	assertRefusalSays(t, err, "fault", "Highbay saved your stop and is ending the check's commands")
 	settleChecks(t, cp)
+	restore()
 	want := &genhighbay.BaselineCheck{
 		OpID: accepted.OpID, Commit: commit, ModulePath: "example.com/shop", State: "interrupted",
 		FailureReason: new(genhighbay.BaselineFailureReason("stopped")), Message: new(baselineStoppedMessage),

@@ -579,7 +579,7 @@ func (c *ControlPlane) workspaceAdoption(
 	case baseline != nil && baseline.State == "running" && baseline.OpID != active:
 		interrupted := *baseline
 		interrupted.State = "interrupted"
-		interrupted.Message = new("The server stopped during this baseline check. Start it again to test the same commit.")
+		interrupted.Message = new("Highbay has no result for this check. Run the baseline tests again.")
 		baseline = &interrupted
 	}
 	readiness := "resolve_findings"
@@ -845,7 +845,11 @@ func validateSavedTarget(target adoptionTarget) error {
 	return nil
 }
 
-// saveAdoption atomically replaces the private state under the card write lock.
+// saveAdoption atomically replaces the private state under the card write
+// lock. Once the rename publishes the new state, a failed flush of the
+// directory returns *unflushedSaveError, so callers can finish what the
+// published state says (savePublished); any earlier failure leaves the
+// previous state.
 func (s *cardStore) saveAdoption(saved savedAdoption) error {
 	raw, err := json.Marshal(saved)
 	if err != nil {
@@ -866,5 +870,8 @@ func (s *cardStore) saveAdoption(saved savedAdoption) error {
 	if err := os.Rename(staging, filepath.Join(s.dir, adoptionFile)); err != nil {
 		return err
 	}
-	return syncDir(s.dir)
+	if err := s.syncAdoptionDir(s.dir); err != nil {
+		return &unflushedSaveError{err: err}
+	}
+	return nil
 }

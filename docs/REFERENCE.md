@@ -1503,7 +1503,9 @@ Calling `run_baseline_check` alone never wakes the Architect. Use
 recorded output. Returns `conflict` (`409`) if `HEAD` moved or another baseline
 check is already running, `unprocessable` (`422`) when repository blockers must
 be resolved first, `not_implemented` (`501`) when no check runner is configured,
-or `unavailable` (`503`) during shutdown.
+or `unavailable` (`503`) during shutdown. A check whose save Highbay cannot
+flush returns `fault` (`500`) and runs no tests; see
+[`confirm_check_stopped`](#confirm_check_stopped).
 If setup fails because Go cannot fetch a private module, see
 [Using a local Go module proxy](#local-go-proxy).
 If the project has a saved failure on the same module and commit but its
@@ -1572,6 +1574,20 @@ read succeeds. It reads the file again every minute. Meanwhile,
 permission error asks you to restore read access for the user running
 Highbay. A file that does not decode says so instead.
 
+If Highbay records your confirmation or stop but cannot flush that save to
+disk, the call still takes effect: a confirmation frees the slot and Discover
+offers the check's retry, and a stop ends the check's commands. It returns
+`fault` (`500`), saying that a restart of the computer before Highbay saves
+again can undo it. A new check whose save is not flushed runs no Go command:
+[`run_baseline_check`](#run_baseline_check) and
+[`retry_repository_check`](#retry_repository_check) return `fault` (`500`),
+and for a check a saved request starts, the server trace records the error.
+Discover then shows the baseline as `interrupted` with `run_baseline`, or the
+dependency check with `check_design_dependencies`, and you start it again. A
+finished check's result that is recorded but not flushed counts as recorded:
+requests waiting for it take their next step. A save that fails before
+Highbay records it changes nothing and returns its error.
+
 #### `stop_repository_check`
 
 `POST /workspace/adoption/checks/{op_id}/stop`, the project owner. Pass the
@@ -1597,7 +1613,9 @@ outcome replaces that outcome; once the outcome is saved, the stop returns
 
 Anyone but the project owner gets `forbidden` (`403`). An `op_id` of a check
 that finished, is already stopping, or was replaced returns `conflict`
-(`409`). The call returns `unavailable` (`503`) during shutdown.
+(`409`). The call returns `unavailable` (`503`) during shutdown, and `fault`
+(`500`) when Highbay records the stop but cannot flush it; see
+[`confirm_check_stopped`](#confirm_check_stopped).
 
 #### `retry_repository_check`
 
@@ -1616,7 +1634,9 @@ another checkout, or while another check holds the slot. It returns
 `unprocessable` (`422`) when a repository finding now comes first, for
 example uncommitted files the first draft reads; the stop stays until you
 restart after resolving it. The route returns `not_implemented` (`501`) if the
-runner is unavailable and `unavailable` (`503`) during shutdown.
+runner is unavailable and `unavailable` (`503`) during shutdown. A restart
+whose save Highbay cannot flush removes the stop, starts nothing and returns
+`fault` (`500`); see [`confirm_check_stopped`](#confirm_check_stopped).
 
 #### `get_baseline_test_failures`
 

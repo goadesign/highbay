@@ -176,7 +176,13 @@ func TestStartedRequestReachesArchitectWhileChecksRun(t *testing.T) {
 		started := p.start(t, "be624490-7f90-4ba2-834e-5f6071829304")
 		p.awaitWakes(t, "wake:"+started, 1)
 		assert.Zero(t, p.wakes("wake:"+recovered), "recovery delivers only after its test")
+		// The passing verdict is published but not flushed; it is what every
+		// later read returns, so the request moves on.
+		restore := failAdoptionFlushes(t, p.cp, func(saved savedAdoption) bool {
+			return saved.Baseline != nil && saved.Baseline.State == "passed"
+		})
 		p.pass()
+		restore()
 		assert.Equal(t, 1, p.wakes("wake:"+recovered))
 		assert.Equal(t, 1, p.wakes("wake:"+started))
 	})

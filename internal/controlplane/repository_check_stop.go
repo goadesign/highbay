@@ -8,6 +8,11 @@ import (
 	"fmt"
 	"slices"
 
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
+	goa "goa.design/goa/v3/pkg"
+
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
@@ -50,7 +55,10 @@ const baselineStoppedMessage = "You stopped this baseline check. Restart it to t
 // the owner's decision for the checkout the check's own record names, then
 // signals the check. The check keeps the slot until its commands return, so
 // no other check overlaps them. A check that finished, is already stopping,
-// or was replaced by another one is refused as a conflict.
+// or was replaced by another one is refused as a conflict. A save that fails
+// before its rename signals nothing; one whose rename published the stop
+// signals the check as usual and answers with a fault that says so
+// (unflushedAdoptionFault).
 func (c *ControlPlane) StopRepositoryCheck(ctx context.Context, p *genhighbay.StopRepositoryCheckPayload) error {
 	if err := c.requireAdoptionOwner(ctx); err != nil {
 		return err
@@ -79,11 +87,17 @@ func (c *ControlPlane) StopRepositoryCheck(ctx context.Context, p *genhighbay.St
 		return notRunning
 	}
 	saved.Stopped = append(c.withoutStoppedCheck(saved.Stopped, entry.Target), entry)
-	if err := c.cards.saveAdoption(saved); err != nil {
+	err = c.cards.saveAdoption(saved)
+	if !savePublished(err) {
 		return err
 	}
 	c.stopActiveCheck(errCheckStoppedByOwner)
 	c.stopActiveCheck = nil
+	if err != nil {
+		return unflushedAdoptionFault(ctx, err, "Highbay saved your stop and is ending the check's commands. "+
+			"It could not flush that save to disk: if this computer restarts before Highbay saves again, "+
+			"the stop can be lost and a saved request can start the check again.")
+	}
 	return nil
 }
 
@@ -134,6 +148,19 @@ func (c *ControlPlane) RetryRepositoryCheck(ctx context.Context, p *genhighbay.R
 		return genhighbay.MakeUnprocessable(errors.New("resolve the repository setup shown in Discover before restarting this check"))
 	}
 	return c.claimAdoptionDependencyCheck(ctx, insp, target, entry.OpID)
+}
+
+// unflushedAdoptionFault is the answer to an owner's call whose adoption save
+// published the new state but could not flush it (unflushedSaveError).
+// message says what took effect and what a crash of the machine before the
+// next save can undo. err, which names the cards folder, goes only to the
+// call's span and the error handler.
+func unflushedAdoptionFault(ctx context.Context, err error, message string) error {
+	span := trace.SpanFromContext(ctx)
+	span.RecordError(err)
+	span.SetStatus(codes.Error, message)
+	otel.Handle(fmt.Errorf("flush the saved repository setup: %w", err))
+	return goa.Fault("%s The server trace records the error.", message)
 }
 
 // validateStoppedChecks checks the saved stops before a gate compares their

@@ -632,6 +632,38 @@ var _ = Service("shop", func() {})
 		assert.Empty(t, resume(), "the owner's test settles the request's checks, owing no follow-up")
 	})
 
+	t.Run("a passed dependency check whose save is not flushed admits its baseline", func(t *testing.T) {
+		startFakeGoTests(t, passing, 0)
+		repo, commit := goaRepo(t)
+		cp := newControlPlane(t, Options{
+			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+			CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		})
+		// From the pass on, every save is published but not flushed, so the
+		// baseline it admits runs no tests.
+		restore := failAdoptionFlushes(t, cp, func(saved savedAdoption) bool {
+			return saved.Dependencies != nil && saved.Dependencies.State == "passed"
+		})
+		_, err := cp.StartRepositoryBrief(user, goaRequest(commit))
+		require.NoError(t, err)
+		cp.work.wait(checkWork)
+		restore()
+		recorded, err := cp.cards.loadAdoption()
+		require.NoError(t, err)
+		require.NotNil(t, recorded.Dependencies)
+		assert.Equal(t, "passed", recorded.Dependencies.State)
+		require.NotNil(t, recorded.Baseline, "the pass admitted its baseline")
+		adoption, err := cp.readWorkspaceAdoption(user)
+		require.NoError(t, err)
+		assert.EqualValues(t, "run_baseline", adoption.NextAction)
+		assert.Equal(t, "interrupted", adoption.Baseline.State)
+
+		_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
+		require.NoError(t, err)
+		cp.work.wait(checkWork)
+		assert.Equal(t, "passed", baseline(t, cp).State)
+	})
+
 	t.Run("a repeated submission is accepted while the checkout cannot be read", func(t *testing.T) {
 		repo, commit := newRepo(t)
 		cp := newControlPlane(t, Options{

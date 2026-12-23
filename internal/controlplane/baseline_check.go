@@ -193,7 +193,12 @@ func (c *ControlPlane) requireBaselineRunner() error {
 
 // startBaselineCheck saves the operation before handing it to the runner.
 // Both locks are held through the target recheck and the active-slot claim,
-// which also lets the owner stop the check until its outcome is decided.
+// which also lets the owner stop the check until its outcome is decided. It
+// starts the runner only once that save is flushed: recovery after a crash
+// reads the saved operation, and a crash of the machine can bring back the
+// record before an unflushed one. A save whose rename published the new
+// record but whose flush failed therefore starts nothing; Discover shows that
+// record, which no runner holds, as interrupted, and the fault says so.
 func (c *ControlPlane) startBaselineCheck(
 	ctx context.Context, insp repoclass.Inspection, next savedAdoption,
 ) (*genhighbay.BaselineCheck, error) {
@@ -214,6 +219,10 @@ func (c *ControlPlane) startBaselineCheck(
 	}
 	next.Baseline, next.BaselineStartedAt = &result, time.Now().UTC()
 	if err := c.cards.saveAdoption(next); err != nil {
+		if savePublished(err) {
+			return nil, unflushedAdoptionFault(ctx, err, "Highbay could not flush the new baseline check to disk, "+
+				"so it did not start the tests. Run the baseline tests again.")
+		}
 		return nil, err
 	}
 	operation, stop := context.WithCancelCause(context.WithoutCancel(ctx))
@@ -253,15 +262,20 @@ func (c *ControlPlane) finishBaselineCheck(
 	if err := c.saveBaselineFailureSource(accepted.OpID, repo, prefix, outcome.State); err != nil {
 		otel.Handle(fmt.Errorf("save baseline source for %s: %w", accepted.OpID, err))
 	}
-	if err := c.saveBaselineOutcome(accepted, outcome); err != nil {
+	err = c.saveBaselineOutcome(accepted, outcome)
+	if err != nil {
 		otel.Handle(err)
 		if reason := outcome.FailureReason; reason != nil && *reason == "cleanup_failed" {
 			// The check keeps the slot; saving it is retried until the
 			// owner can be asked to confirm.
 			c.work.start(checkWork, func() { c.awaitSavedDependencyCheck(true) })
 		}
+	}
+	if !savePublished(err) {
 		return
 	}
+	// A verdict whose save was published but not flushed is the one every
+	// later read returns, so the requests waiting for it move on too.
 	if outcome.State == "passed" || outcome.State == "tests_failed" {
 		c.notifyQueuedBriefs(deliveryCtx, accepted.Commit)
 	}
