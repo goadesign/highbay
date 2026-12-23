@@ -322,7 +322,7 @@ func TestConfirmCheckStoppedReleasesOnlyThatCheck(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(s.dir, activeCheckFile))
 	assert.NoFileExists(t, filepath.Join(s.dir, checkScratchFile))
 	unfinished := s.pending
-	unfinished.State, unfinished.Message = "failed", "The dependency check did not finish. Retry it on this commit."
+	unfinished.State, unfinished.Message = "failed", "The dependency check did not finish on this commit."
 	saved := s.load(t)
 	assert.Equal(t, unfinished, *saved.Dependencies)
 	assert.Empty(t, s.slot())

@@ -387,7 +387,7 @@ func TestStopDecidesAgainstTheOutcomeInTheSameHold(t *testing.T) {
 				decided := s.pending
 				decided.State = tc.outcome
 				if tc.outcome == "failed" {
-					decided.Message = "Highbay could not run the dependency check. Retry it on this commit."
+					decided.Message = "Highbay could not run the dependency check on this commit."
 				}
 				require.NoError(t, s.cp.saveAdoptionDependencyResult(s.user, decided))
 				got.state = s.load(t).Dependencies.State
@@ -478,7 +478,7 @@ func TestUnconfirmedBaselineWaitsForTheOwner(t *testing.T) {
 			confirmed := &genhighbay.BaselineCheck{
 				OpID: op, Commit: s.target.Commit, ModulePath: s.target.Module, State: "interrupted",
 				FailureReason: new(genhighbay.BaselineFailureReason("cleanup_confirmed")),
-				Message:       new("The baseline check did not finish. Run the tests again to check the same commit."),
+				Message:       new("The baseline tests did not finish on this commit."),
 			}
 			if tc.otherCommit {
 				saved := s.load(t)
@@ -619,7 +619,7 @@ func TestKilledBaselineHelperWaitsForTheOwner(t *testing.T) {
 	saved, err = cp.cards.loadAdoption()
 	require.NoError(t, err)
 	assert.Equal(t, new(genhighbay.BaselineFailureReason("cleanup_confirmed")), saved.Baseline.FailureReason)
-	assert.Equal(t, "The baseline check did not finish. Run the tests again to check the same commit.",
+	assert.Equal(t, "The baseline tests did not finish on this commit.",
 		*saved.Baseline.Message)
 }
 
