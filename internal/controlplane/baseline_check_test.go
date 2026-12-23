@@ -4,8 +4,10 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -15,10 +17,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestBaselineLocalWorkBudget holds the actual Go child in one phase at a
-// time and checks the baseline result the owner reads from the server.
+// TestBaselineLocalWorkBudget holds one Go step of a real baseline at a time
+// and checks the result the owner reads from the server: only the dependency
+// download may outlast the local limit. The Go command is a shell script, so
+// starting a command costs the budget almost nothing, as it does for Go. Each
+// command records that it started, the test command with its proxy setting,
+// and a held command records that it ran to the end. A held step that stops
+// honoring the limit ends on its own after holdBound, so the case fails
+// instead of waiting. The limit also covers the check's own work before its
+// first Go command, such as exporting the commit and reading the Go settings:
+// about a second, and up to two and a half on a loaded machine. The limit
+// leaves room for that, so each case reaches the step it holds.
 func TestBaselineLocalWorkBudget(t *testing.T) {
-	const limit = 2 * time.Second
+	const limit, holdBound = 5 * time.Second, 20 * time.Second
 	repo := realTempDir(t)
 	writeTree(t, repo, map[string]string{
 		"go.mod":  "module example.com/shop\n\ngo 1.27\n",
@@ -26,35 +37,40 @@ func TestBaselineLocalWorkBudget(t *testing.T) {
 	})
 	require.NoError(t, initCommittedFixtureGit(repo))
 	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	timeLimit := new(genhighbay.BaselineFailureReason("time_limit"))
 	for _, tc := range []struct {
-		name     string
-		step     string
-		download bool
-		commands []string
+		name   string
+		hold   string
+		delay  time.Duration
+		events []string
+		state  string
+		reason *genhighbay.BaselineFailureReason
 	}{
-		{"download can take longer than the local limit", "mod", true, []string{"telemetry", "mod", "test"}},
-		{"telemetry setup uses the local limit", "telemetry", false, []string{"telemetry"}},
-		{"offline tests use the local limit", "test", false, []string{"telemetry", "mod", "test"}},
+		{
+			name: "download can take longer than the local limit", hold: "mod", delay: limit + limit/4,
+			events: []string{"start telemetry", "start mod", "done mod", "start test GOPROXY=off"}, state: "passed",
+		},
+		{
+			name: "telemetry setup uses the local limit", hold: "telemetry", delay: holdBound,
+			events: []string{"start telemetry"}, state: "interrupted", reason: timeLimit,
+		},
+		{
+			name: "offline tests use the local limit", hold: "test", delay: holdBound,
+			events: []string{"start telemetry", "start mod", "start test GOPROXY=off"}, state: "interrupted",
+			reason: timeLimit,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			fake := newFakeCheckGo(t)
-			fake.setBeforeRun(func(ctx context.Context, command string) {
-				if command != tc.step {
-					return
-				}
-				if tc.download {
-					// Start the delay when the child reaches the download, so
-					// the download alone takes more than the configured limit.
-					timer := time.NewTimer(limit + limit/4)
-					defer timer.Stop()
-					select {
-					case <-timer.C:
-					case <-ctx.Done():
-					}
-					return
-				}
-				<-ctx.Done()
-			})
+			dir := t.TempDir()
+			events := filepath.Join(dir, "events")
+			goCommand := filepath.Join(dir, "go")
+			quoted := "'" + strings.ReplaceAll(events, "'", `'"'"'`) + "'"
+			script := fmt.Sprintf(`#!/bin/sh
+if [ "$1" = test ]; then echo "start $1 GOPROXY=$GOPROXY" >> %[1]s; else echo "start $1" >> %[1]s; fi
+if [ "$1" = %[2]s ]; then sleep %[3]s; echo "done $1" >> %[1]s; fi
+`, quoted, tc.hold, strconv.FormatFloat(tc.delay.Seconds(), 'f', -1, 64))
+			require.NoError(t, os.WriteFile(goCommand, []byte(script), 0o700))
+			t.Setenv(testGoExecutableEnv, goCommand)
 			team := testTeamBinding()
 			cp := newControlPlane(t, Options{
 				CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
@@ -71,21 +87,11 @@ func TestBaselineLocalWorkBudget(t *testing.T) {
 			result := view.Adoption.Baseline
 			assert.Equal(t, accepted.OpID, result.OpID)
 			assert.Equal(t, commit, result.Commit)
-			var observed []string
-			for _, command := range fake.recorded() {
-				observed = append(observed, command.Args[0])
-				if command.Args[0] == "test" {
-					assert.Contains(t, command.Env, "GOPROXY=off")
-				}
-			}
-			assert.Equal(t, tc.commands, observed)
-			if tc.download {
-				assert.Equal(t, "passed", result.State)
-				assert.Nil(t, result.FailureReason)
-				return
-			}
-			assert.Equal(t, "interrupted", result.State)
-			assert.Equal(t, new(genhighbay.BaselineFailureReason("time_limit")), result.FailureReason)
+			raw, err := os.ReadFile(events)
+			require.NoError(t, err)
+			assert.Equal(t, tc.events, strings.Split(strings.TrimSpace(string(raw)), "\n"))
+			assert.Equal(t, tc.state, result.State)
+			assert.Equal(t, tc.reason, result.FailureReason)
 		})
 	}
 }
