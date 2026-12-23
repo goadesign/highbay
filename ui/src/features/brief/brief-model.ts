@@ -1,19 +1,19 @@
 // The browser keeps the brief draft until Highbay confirms its saved change.
-import { isPlainObject, isRoleAgentChoice, type RoleAgentChoice, type SubmitBriefRequestBody } from "../../types";
+import { isPlainObject, isRoleAgentModel, type RoleAgentModel, type SubmitBriefRequestBody } from "../../types";
 import type { AdoptionService, AdoptionStrategy } from "../../domain/adoption";
 import { encodeAttachments } from "../../domain/attachments";
 
-// BriefDraft keeps the exact words, uploaded file names, and optional per-request
-// adoption strategy and service target for a pending save across browser reloads.
+// BriefDraft keeps the exact words, uploaded file names, the Architect and
+// Skeptic models picked for this request, and optional per-request adoption
+// strategy and service target for a pending save across browser reloads. A
+// picked model carries no permission: each role keeps its saved one.
 export interface BriefDraft {
   key: string;
   words: string;
   fileNames: string[];
   attempted: boolean;
-  architectChoice?: RoleAgentChoice;
-  skepticChoice?: RoleAgentChoice;
-  // Older drafts can carry an explicit choice to keep permission prompts.
-  skipPermissions?: false;
+  architectChoice?: RoleAgentModel;
+  skepticChoice?: RoleAgentModel;
   service?: AdoptionService;
   strategy?: AdoptionStrategy;
 }
@@ -45,9 +45,8 @@ export function restoreBriefDraft(draftKey: string): BriefDraft {
       typeof value.attempted === "boolean") {
       return {
         key: value.key, words: value.words, fileNames: value.fileNames, attempted: value.attempted,
-        architectChoice: isRoleAgentChoice(value.architectChoice) ? value.architectChoice : undefined,
-        skepticChoice: isRoleAgentChoice(value.skepticChoice) ? value.skepticChoice : undefined,
-        skipPermissions: value.skipPermissions === false ? false : undefined,
+        architectChoice: isRoleAgentModel(value.architectChoice) ? value.architectChoice : undefined,
+        skepticChoice: isRoleAgentModel(value.skepticChoice) ? value.skepticChoice : undefined,
         service: parseServiceSelection(value.service),
         strategy: parseStrategySelection(value.strategy),
       };

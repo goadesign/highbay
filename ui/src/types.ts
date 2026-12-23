@@ -27,6 +27,11 @@ export interface AgentBuildReportSubject {
   target_id: string;
 }
 
+export interface AgentExecutable {
+  client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
+  program: string;
+}
+
 export interface AgentPolicy {
   agent_id: string;
   cache_after_system: boolean;
@@ -819,6 +824,8 @@ export interface PendingBriefCorrection {
   subject: BriefCorrectionSubject;
 }
 
+export type PermissionPrompts = Record<string, never>;
+
 export interface PersonQuestionRequest {
   asked_at: string;
   context: string;
@@ -849,6 +856,8 @@ export interface ProgressStep {
 }
 
 export type ProjectActivitySubject = Record<string, never>;
+
+export type ProjectDefaultPermission = Record<string, never>;
 
 export type ProjectSubject = Record<string, never>;
 
@@ -1151,9 +1160,9 @@ export interface SaveDiagramLayoutResult {
 export interface SavedAgentChoice {
   client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
   model?: string;
+  permission: ({ "type": "project_default"; "value": ProjectDefaultPermission } | { "type": "checks_on"; "value": PermissionPrompts } | { "type": "unattended"; "value": AgentExecutable });
   program: string;
   thinking?: string;
-  yolo?: boolean;
 }
 
 export interface SendTeamMessagePayload {
@@ -1903,7 +1912,7 @@ export interface TeamRoleState {
   attention: "none" | "permission" | "question" | "auth" | "silent" | "unknown";
   availability: "running" | "connected" | "stopped" | "unknown";
   channel_read_seq?: number;
-  choice?: RoleAgentChoice;
+  choice?: SavedAgentChoice;
   first_turn_without_tools: boolean;
   handle: string;
   has_terminal: boolean;
@@ -4003,6 +4012,29 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "target_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "AgentExecutable": {
+    "type": "object",
+    "required": [
+      "client",
+      "program"
+    ],
+    "properties": {
+      "client": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "antigravity",
+          "cursor",
+          "opencode"
+        ]
+      },
+      "program": {
         "type": "string"
       }
     },
@@ -9153,6 +9185,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "PermissionPrompts": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "PersonQuestionRequest": {
     "type": "object",
     "required": [
@@ -9317,6 +9353,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "additionalProperties": false
   },
   "ProjectActivitySubject": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "ProjectDefaultPermission": {
     "type": "object",
     "additionalProperties": false
   },
@@ -10745,6 +10785,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "SavedAgentChoice": {
     "type": "object",
     "required": [
+      "permission",
       "client",
       "program"
     ],
@@ -10762,14 +10803,73 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "model": {
         "type": "string"
       },
+      "permission": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "project_default"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ProjectDefaultPermission"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "checks_on"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/PermissionPrompts"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unattended"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AgentExecutable"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
       "program": {
         "type": "string"
       },
       "thinking": {
         "type": "string"
-      },
-      "yolo": {
-        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -14641,7 +14741,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "minimum": 0
       },
       "choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/SavedAgentChoice"
       },
       "first_turn_without_tools": {
         "type": "boolean"
@@ -18324,9 +18424,9 @@ export function isRepositoryMigration(value: unknown): value is RepositoryMigrat
   return matchesSchema(value, { $ref: "#/$defs/RepositoryMigration" });
 }
 
-// isRoleAgentChoice validates a parsed answer against the generated RoleAgentChoice schema.
-export function isRoleAgentChoice(value: unknown): value is RoleAgentChoice {
-  return matchesSchema(value, { $ref: "#/$defs/RoleAgentChoice" });
+// isRoleAgentModel validates a parsed answer against the generated RoleAgentModel schema.
+export function isRoleAgentModel(value: unknown): value is RoleAgentModel {
+  return matchesSchema(value, { $ref: "#/$defs/RoleAgentModel" });
 }
 
 // isSaveDiagramLayoutResult validates a parsed answer against the generated SaveDiagramLayoutResult schema.

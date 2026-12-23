@@ -5,13 +5,13 @@ import { draftKey } from "./browser-storage";
 import { type BriefDraft, briefSubmission, clearBriefDraft, newBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
 import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
-import { AgentDiscoveryNotice, Button, LaunchChoicesBox } from "./ui";
+import { AgentDiscoveryNotice, LaunchChoicesBox } from "./ui";
 import {
   adoptionBlocksStart, canStartRepositoryBrief, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
   hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
   shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
 } from "./domain/adoption";
-import { agentIsRunning, displayedAgentChoice, installedClient, modelForSave, type AgentChoices, type AgentModels } from "./domain/launch-choices";
+import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
 import type { SubmittedBrief, TeamSnapshot, WorkspaceAdoption } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
@@ -114,14 +114,13 @@ export function createBriefController(host: BriefControllerHost) {
     const agents = options?.agents ?? [];
     const draft = { guide: state.draft.architectChoice, skeptic: state.draft.skepticChoice };
     const overrides: AgentModels = {};
-    const choices: AgentChoices = {};
+    const choices: AgentModels = {};
     for (const role of roles) {
       const saved = team?.saved_choices[role];
       const installedSaved = installedClient(agents, saved) === undefined ? undefined : saved;
-      const current = displayedAgentChoice(installedSaved, options?.suggested_choices[role]);
       const override = draft[role];
-      if (override !== undefined) overrides[role] = modelForSave(override);
-      choices[role] = override ?? current;
+      if (override !== undefined) overrides[role] = override;
+      choices[role] = override ?? shownAgentModel(installedSaved, options?.suggested_choices[role]);
     }
     const unavailableRole = roles.find((role) => (role === "guide" || choices[role] !== undefined) &&
       installedClient(agents, choices[role]) === undefined);
@@ -153,7 +152,6 @@ export function createBriefController(host: BriefControllerHost) {
     decision?: { strategy: BoundaryChoice; importCheckOpID: string },
   ) {
     if (action !== null || !host.canAct()) return;
-    if (!state.draft.attempted && state.draft.skipPermissions === false) return;
     const adoption = host.getAdoption();
     // Only authorize the commit and action shown with this button. Checking
     // a previous submission never starts design or answers a review.
@@ -273,7 +271,6 @@ export function createBriefController(host: BriefControllerHost) {
     const agentsState = host.agents.state;
     const adoption = host.getAdoption();
     const blocked = adoptionBlocksStart(adoption);
-    const reviewPermissions = !state.draft.attempted && state.draft.skipPermissions === false;
     const review = !state.draft.attempted && adoption?.next_action === "review_service_imports"
       ? currentServiceImports(adoption) : undefined;
     const strategyRepository = firstRequestStrategyRepository(adoption);
@@ -298,7 +295,7 @@ export function createBriefController(host: BriefControllerHost) {
         draft={state.draft}
         files={state.files}
         saving={saving}
-        disabled={disabled || (!state.draft.attempted && (launch.unavailableRole !== undefined || blocked || reviewPermissions))}
+        disabled={disabled || (!state.draft.attempted && (launch.unavailableRole !== undefined || blocked))}
         architect={architect}
         savingForRepair={savingForRepair}
         submitLabel={saveOnly ? "Save request" : selectedStrategy === "migrate_first" ? "Start migration" : "Start designing"}
@@ -329,36 +326,27 @@ export function createBriefController(host: BriefControllerHost) {
             onChange={(service) => editDraft({ ...state.draft, service })}
           />
         ) : undefined}
-        launchOptions={<>
-          {reviewPermissions ? (
-            <div className="model-install">
-              <p>This draft was saved with permission prompts on. Review the role settings in Models before starting.</p>
-              <Button variant="ghost" onClick={(event) => host.agents.openModels(event.currentTarget)}>Open Models</Button>
-              <Button variant="secondary" onClick={() => editDraft({ ...state.draft, skipPermissions: undefined })}>Use saved permissions</Button>
-            </div>
-          ) : null}
-          {launch.agents.length > 0 ? (
-            <LaunchChoicesBox
-              roles={launch.roles}
-              runningArchitect={agentIsRunning(launch.guide)}
-              choices={launch.choices}
-              agents={agentsState.options?.agents ?? null}
-              onChoice={(role, choice) => editDraft(role === "guide"
-                ? { ...state.draft, architectChoice: choice } : { ...state.draft, skepticChoice: choice })}
-              onOpen={host.agents.loadPickerOptions}
-              onRefresh={host.agents.refreshPickerOptions}
-              onModels={host.agents.openModels}
-              refreshing={agentsState.refreshingOptions}
-              refreshError={agentsState.optionsError}
-            />
-          ) : launch.unavailableRole !== undefined ? (
-            <AgentDiscoveryNotice
-              checking={agentsState.waitingForInstalledChoices}
-              error={agentsState.installedChoicesError}
-              onRefresh={() => void host.agents.refreshInstalledChoices()}
-            />
-          ) : null}
-        </>}
+        launchOptions={launch.agents.length > 0 ? (
+          <LaunchChoicesBox
+            roles={launch.roles}
+            runningArchitect={agentIsRunning(launch.guide)}
+            choices={launch.choices}
+            agents={agentsState.options?.agents ?? null}
+            onChoice={(role, choice) => editDraft(role === "guide"
+              ? { ...state.draft, architectChoice: choice } : { ...state.draft, skepticChoice: choice })}
+            onOpen={host.agents.loadPickerOptions}
+            onRefresh={host.agents.refreshPickerOptions}
+            onModels={host.agents.openModels}
+            refreshing={agentsState.refreshingOptions}
+            refreshError={agentsState.optionsError}
+          />
+        ) : launch.unavailableRole !== undefined ? (
+          <AgentDiscoveryNotice
+            checking={agentsState.waitingForInstalledChoices}
+            error={agentsState.installedChoicesError}
+            onRefresh={() => void host.agents.refreshInstalledChoices()}
+          />
+        ) : null}
         message={state.draftMessage}
         onWords={(words) => editDraft({ ...state.draft, words })}
         onFiles={(next, missingNames) => {

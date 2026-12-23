@@ -3,10 +3,10 @@
 // start a role or set the parallel Builder limit, one pending action at a
 // time. The Agents controller owns the state; these actions update its
 // model fields and render through its host.
-import { modelForSave, type AgentChoices, type AgentRestartFailure, type ModelAction, type ModelActionFailure } from "../../domain/launch-choices";
+import type { AgentModels, AgentRestartFailure, ModelAction, ModelActionFailure } from "../../domain/launch-choices";
 import type { ConfigurableAgentRole } from "../../domain/roles";
 import type {
-  ListTeamAgentOptionsResponseBody, ListTeamInstalledAgentsResponseBody, Operations, RoleAgentChoice,
+  ListTeamAgentOptionsResponseBody, ListTeamInstalledAgentsResponseBody, Operations, RoleAgentModel,
 } from "../../types";
 import type { WorkspaceRequest } from "../../workspace-route";
 
@@ -19,7 +19,7 @@ interface ModelActionState {
   options: ListTeamAgentOptionsResponseBody | null;
   refreshingOptions: boolean;
   optionsError: string | null;
-  modelDraft: AgentChoices;
+  modelDraft: AgentModels;
   pendingModelAction: ModelAction | null;
   modelActionFailure: ModelActionFailure | null;
   restartFailure: AgentRestartFailure | null;
@@ -93,14 +93,15 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
     return result.ok;
   }
 
-  function setModelDraftChoice(role: ConfigurableAgentRole, choice: RoleAgentChoice) {
+  function setModelDraftChoice(role: ConfigurableAgentRole, choice: RoleAgentModel) {
     state.modelDraft = { ...state.modelDraft, [role]: choice };
     if (state.restartFailure?.source === "models" && state.restartFailure.role === role) state.restartFailure = null;
     host.render();
   }
 
-  async function saveModelChoice(role: ConfigurableAgentRole, choice: RoleAgentChoice) {
-    const saved = await applyAgentChange("set_team_agent_choice", { role, choice: modelForSave(choice) }, { kind: "model", role });
+  // A model edit sends no permission: the server keeps the role's saved one.
+  async function saveModelChoice(role: ConfigurableAgentRole, choice: RoleAgentModel) {
+    const saved = await applyAgentChange("set_team_agent_choice", { role, choice }, { kind: "model", role });
     if (saved && state.options?.suggested_choices[role]?.program !== choice.program) {
       void refreshInstalledChoices();
       await refreshOptions();
@@ -112,13 +113,16 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
     return saved;
   }
 
-  function saveModelPermissions(role: ConfigurableAgentRole, choice: RoleAgentChoice, unattended: boolean) {
+  // A permission edit names the shown executable and keeps the saved model.
+  // It reads the team again, never the agents' options: the saved setting,
+  // not a suggestion, decides that executable's toggle.
+  function saveModelPermissions(role: ConfigurableAgentRole, choice: RoleAgentModel, unattended: boolean) {
     const { client, program } = choice;
     return applyAgentChange("set_team_agent_choice", { role, choice: { client, program }, unattended }, { kind: "permissions", role });
   }
 
   async function startModelRole(
-    role: ConfigurableAgentRole, serviceKey?: string, choice?: RoleAgentChoice, deliveryMessageKey?: string,
+    role: ConfigurableAgentRole, serviceKey?: string, choice?: RoleAgentModel, deliveryMessageKey?: string,
   ) {
     if (choice !== undefined && !await saveModelChoice(role, choice)) return;
     const started = await applyAgentChange("start_team_role", { role, service_key: serviceKey },

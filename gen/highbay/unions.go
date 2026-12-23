@@ -11200,6 +11200,205 @@ func (u *RepositoryFindingFiles) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// RolePermission holds exactly one of its branch values.
+type RolePermission struct {
+	kind           RolePermissionKind
+	projectDefault *ProjectDefaultPermission
+	checksOn       *PermissionPrompts
+	unattended     *AgentExecutable
+}
+
+// RolePermissionKind records which RolePermission branch is selected.
+type RolePermissionKind string
+
+const (
+	// RolePermissionKindProjectDefault identifies the project_default branch.
+	RolePermissionKindProjectDefault RolePermissionKind = "project_default"
+	// RolePermissionKindChecksOn identifies the checks_on branch.
+	RolePermissionKindChecksOn RolePermissionKind = "checks_on"
+	// RolePermissionKindUnattended identifies the unattended branch.
+	RolePermissionKindUnattended RolePermissionKind = "unattended"
+)
+
+// Kind returns the selected branch.
+func (u RolePermission) Kind() RolePermissionKind {
+	return u.kind
+}
+
+// NewRolePermissionProjectDefault constructs RolePermission with the project_default branch set.
+func NewRolePermissionProjectDefault(v *ProjectDefaultPermission) RolePermission {
+	return RolePermission{
+		kind:           RolePermissionKindProjectDefault,
+		projectDefault: v,
+	}
+}
+
+// AsProjectDefault returns the value when the project_default branch is selected.
+func (u RolePermission) AsProjectDefault() (_ *ProjectDefaultPermission, ok bool) {
+	if u.kind != RolePermissionKindProjectDefault {
+		return
+	}
+	return u.projectDefault, true
+}
+
+// SetProjectDefault selects the project_default branch and stores v.
+func (u *RolePermission) SetProjectDefault(v *ProjectDefaultPermission) {
+	*u = RolePermission{
+		kind:           RolePermissionKindProjectDefault,
+		projectDefault: v,
+	}
+}
+
+// NewRolePermissionChecksOn constructs RolePermission with the checks_on branch set.
+func NewRolePermissionChecksOn(v *PermissionPrompts) RolePermission {
+	return RolePermission{
+		kind:     RolePermissionKindChecksOn,
+		checksOn: v,
+	}
+}
+
+// AsChecksOn returns the value when the checks_on branch is selected.
+func (u RolePermission) AsChecksOn() (_ *PermissionPrompts, ok bool) {
+	if u.kind != RolePermissionKindChecksOn {
+		return
+	}
+	return u.checksOn, true
+}
+
+// SetChecksOn selects the checks_on branch and stores v.
+func (u *RolePermission) SetChecksOn(v *PermissionPrompts) {
+	*u = RolePermission{
+		kind:     RolePermissionKindChecksOn,
+		checksOn: v,
+	}
+}
+
+// NewRolePermissionUnattended constructs RolePermission with the unattended branch set.
+func NewRolePermissionUnattended(v *AgentExecutable) RolePermission {
+	return RolePermission{
+		kind:       RolePermissionKindUnattended,
+		unattended: v,
+	}
+}
+
+// AsUnattended returns the value when the unattended branch is selected.
+func (u RolePermission) AsUnattended() (_ *AgentExecutable, ok bool) {
+	if u.kind != RolePermissionKindUnattended {
+		return
+	}
+	return u.unattended, true
+}
+
+// SetUnattended selects the unattended branch and stores v.
+func (u *RolePermission) SetUnattended(v *AgentExecutable) {
+	*u = RolePermission{
+		kind:       RolePermissionKindUnattended,
+		unattended: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RolePermission) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RolePermission) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RolePermissionKindProjectDefault),
+			string(RolePermissionKindChecksOn),
+			string(RolePermissionKindUnattended),
+		})
+	case RolePermissionKindProjectDefault:
+		if u.projectDefault == nil {
+			return nil, goa.MissingFieldError("value", "RolePermission")
+		}
+		return u.projectDefault, nil
+	case RolePermissionKindChecksOn:
+		if u.checksOn == nil {
+			return nil, goa.MissingFieldError("value", "RolePermission")
+		}
+		return u.checksOn, nil
+	case RolePermissionKindUnattended:
+		if u.unattended == nil {
+			return nil, goa.MissingFieldError("value", "RolePermission")
+		}
+		return u.unattended, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RolePermissionKindProjectDefault),
+			string(RolePermissionKindChecksOn),
+			string(RolePermissionKindUnattended),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RolePermission) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RolePermission) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RolePermission")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RolePermissionKindProjectDefault):
+		var v *ProjectDefaultPermission
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProjectDefault(v)
+	case string(RolePermissionKindChecksOn):
+		var v *PermissionPrompts
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChecksOn(v)
+	case string(RolePermissionKindUnattended):
+		var v *AgentExecutable
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnattended(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RolePermission")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RolePermissionKindProjectDefault),
+			string(RolePermissionKindChecksOn),
+			string(RolePermissionKindUnattended),
+		})
+	}
+	return nil
+}
+
 // RunApprovalObservation holds exactly one of its branch values.
 type RunApprovalObservation struct {
 	kind       RunApprovalObservationKind

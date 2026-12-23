@@ -989,8 +989,16 @@ func checkFirstBriefInBrowser(t *testing.T) {
 	terminalCore.now = time.Now
 	terminalCore.mu.Unlock()
 	var firstTerminal atomic.Pointer[string]
+	// codexKeepsPrompts makes the checked Codex report no mode that skips
+	// permission prompts, as a client update can, while its saved opt-in stays.
+	var codexKeepsPrompts atomic.Bool
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/codex-keeps-prompts" {
+			codexKeepsPrompts.Store(r.URL.Query().Get("keeps") == "true")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if r.Method != http.MethodPost || r.URL.Path != "/__test/finish-first-agent-turn" {
 			upstream.ServeHTTP(w, r)
 			return
@@ -1026,7 +1034,9 @@ func checkFirstBriefInBrowser(t *testing.T) {
 		for _, option := range options {
 			work := *option
 			if work.Client == "codex" {
-				if probeRecovered.Load() {
+				if probeRecovered.Load() && codexKeepsPrompts.Load() {
+					work.YoloSupported, work.YoloEffect = false, nil
+				} else if probeRecovered.Load() {
 					work.YoloSupported = true
 					work.YoloEffect = new("Disables approval prompts and runs commands without Codex sandboxing.")
 				} else {

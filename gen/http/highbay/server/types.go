@@ -298,8 +298,10 @@ type SetTeamAgentChoiceRequestBody struct {
 	// New model preference, or the executable selected when the permission control
 	// was edited.
 	Choice *RoleAgentModelRequestBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
-	// Explicit permission edit in Models. Omit when changing the executable,
-	// model, or effort only.
+	// Explicit permission edit in Models: true saves unattended for the choice's
+	// executable, false saves checks_on, and the saved model stays. Omit when
+	// changing the executable, model, or effort only: the role keeps its saved
+	// permission, or project_default when it had none.
 	Unattended *bool `form:"unattended,omitempty" json:"unattended,omitempty" xml:"unattended,omitempty"`
 }
 
@@ -15612,8 +15614,8 @@ type TeamRoleStateResponseBody struct {
 	// unknown when assignments could not be read. The guide has no assignments
 	// (no_work).
 	Assignment string `form:"assignment" json:"assignment" xml:"assignment"`
-	// Configured coding-agent CLI selection for this role when saved.
-	Choice *RoleAgentChoiceResponseBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+	// The role's saved model and permission preference, when saved.
+	Choice *SavedAgentChoiceResponseBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
 	// Coding-agent client observed for a session the person attached, when known.
 	AttachedClient *string `form:"attached_client,omitempty" json:"attached_client,omitempty" xml:"attached_client,omitempty"`
 	// Options used to start this live managed terminal, when observed. Absent for
@@ -15643,10 +15645,11 @@ type TeamRoleStateResponseBody struct {
 	Milestones []*ProgressMilestoneResponseBody `form:"milestones,omitempty" json:"milestones,omitempty" xml:"milestones,omitempty"`
 }
 
-// RoleAgentChoiceResponseBody is used to define fields on response body types.
-type RoleAgentChoiceResponseBody struct {
-	// Whether to enable this client's advertised unattended permission mode.
-	Yolo bool `form:"yolo" json:"yolo" xml:"yolo"`
+// SavedAgentChoiceResponseBody is used to define fields on response body types.
+type SavedAgentChoiceResponseBody struct {
+	// The role's permission preference. A model edit keeps it; a permission edit
+	// in Models replaces it.
+	Permission RolePermissionResponseBody `form:"permission" json:"permission" xml:"permission"`
 	// Installed coding-agent client family.
 	Client string `form:"client" json:"client" xml:"client"`
 	// Installed executable selected from list_team_agent_options.
@@ -15655,6 +15658,24 @@ type RoleAgentChoiceResponseBody struct {
 	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
 	// Optional client-supported reasoning effort.
 	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
+}
+
+// ProjectDefaultPermissionResponseBody is used to define fields on response
+// body types.
+type ProjectDefaultPermissionResponseBody struct {
+}
+
+// PermissionPromptsResponseBody is used to define fields on response body
+// types.
+type PermissionPromptsResponseBody struct {
+}
+
+// AgentExecutableResponseBody is used to define fields on response body types.
+type AgentExecutableResponseBody struct {
+	// Coding-agent client family.
+	Client string `form:"client" json:"client" xml:"client"`
+	// Exact installed executable.
+	Program string `form:"program" json:"program" xml:"program"`
 }
 
 // ManagedAgentLaunchResponseBody is used to define fields on response body
@@ -15776,21 +15797,6 @@ type SeveralRecipientsResponseBody struct {
 type NoRecipientResponseBody struct {
 }
 
-// SavedAgentChoiceResponseBody is used to define fields on response body types.
-type SavedAgentChoiceResponseBody struct {
-	// Explicit permission choice for this executable. When absent, Highbay
-	// resolves the project's managed launch default.
-	Yolo *bool `form:"yolo,omitempty" json:"yolo,omitempty" xml:"yolo,omitempty"`
-	// Installed coding-agent client family.
-	Client string `form:"client" json:"client" xml:"client"`
-	// Installed executable selected from list_team_agent_options.
-	Program string `form:"program" json:"program" xml:"program"`
-	// Optional client-supported model.
-	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
-	// Optional client-supported reasoning effort.
-	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
-}
-
 // ProjectTeamRoleResponseBody is used to define fields on response body types.
 type ProjectTeamRoleResponseBody struct {
 	// Trusted role.
@@ -15841,6 +15847,23 @@ type InstalledAgentExecutableResponseBody struct {
 	Program string `form:"program" json:"program" xml:"program"`
 	// Human-readable client name.
 	Title string `form:"title" json:"title" xml:"title"`
+}
+
+// RoleAgentChoiceResponseBody is used to define fields on response body types.
+type RoleAgentChoiceResponseBody struct {
+	// Whether this client's advertised unattended permission mode is on. In a
+	// suggested choice it is what the next managed start applies; a launch request
+	// saves it as the role's permission, unattended for this executable or
+	// checks_on.
+	Yolo bool `form:"yolo" json:"yolo" xml:"yolo"`
+	// Installed coding-agent client family.
+	Client string `form:"client" json:"client" xml:"client"`
+	// Installed executable selected from list_team_agent_options.
+	Program string `form:"program" json:"program" xml:"program"`
+	// Optional client-supported model.
+	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
+	// Optional client-supported reasoning effort.
+	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
 }
 
 // InstalledAgentOptionResponseBody is used to define fields on response body
@@ -19467,7 +19490,10 @@ type DesignSnapshotRequestBody struct {
 
 // RoleAgentChoiceRequestBody is used to define fields on request body types.
 type RoleAgentChoiceRequestBody struct {
-	// Whether to enable this client's advertised unattended permission mode.
+	// Whether this client's advertised unattended permission mode is on. In a
+	// suggested choice it is what the next managed start applies; a launch request
+	// saves it as the role's permission, unattended for this executable or
+	// checks_on.
 	Yolo *bool `form:"yolo,omitempty" json:"yolo,omitempty" xml:"yolo,omitempty"`
 	// Installed coding-agent client family.
 	Client *string `form:"client,omitempty" json:"client,omitempty" xml:"client,omitempty"`
@@ -31796,6 +31822,205 @@ func (u *RepositoryFindingFilesResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(RepositoryFindingFilesResponseBodyKindNone),
 			string(RepositoryFindingFilesResponseBodyKindListed),
+		})
+	}
+	return nil
+}
+
+// RolePermissionResponseBody holds exactly one of its branch values.
+type RolePermissionResponseBody struct {
+	kind           RolePermissionResponseBodyKind
+	projectDefault *ProjectDefaultPermissionResponseBody
+	checksOn       *PermissionPromptsResponseBody
+	unattended     *AgentExecutableResponseBody
+}
+
+// RolePermissionResponseBodyKind records which RolePermissionResponseBody branch is selected.
+type RolePermissionResponseBodyKind string
+
+const (
+	// RolePermissionResponseBodyKindProjectDefault identifies the project_default branch.
+	RolePermissionResponseBodyKindProjectDefault RolePermissionResponseBodyKind = "project_default"
+	// RolePermissionResponseBodyKindChecksOn identifies the checks_on branch.
+	RolePermissionResponseBodyKindChecksOn RolePermissionResponseBodyKind = "checks_on"
+	// RolePermissionResponseBodyKindUnattended identifies the unattended branch.
+	RolePermissionResponseBodyKindUnattended RolePermissionResponseBodyKind = "unattended"
+)
+
+// Kind returns the selected branch.
+func (u RolePermissionResponseBody) Kind() RolePermissionResponseBodyKind {
+	return u.kind
+}
+
+// NewRolePermissionResponseBodyProjectDefault constructs RolePermissionResponseBody with the project_default branch set.
+func NewRolePermissionResponseBodyProjectDefault(v *ProjectDefaultPermissionResponseBody) RolePermissionResponseBody {
+	return RolePermissionResponseBody{
+		kind:           RolePermissionResponseBodyKindProjectDefault,
+		projectDefault: v,
+	}
+}
+
+// AsProjectDefault returns the value when the project_default branch is selected.
+func (u RolePermissionResponseBody) AsProjectDefault() (_ *ProjectDefaultPermissionResponseBody, ok bool) {
+	if u.kind != RolePermissionResponseBodyKindProjectDefault {
+		return
+	}
+	return u.projectDefault, true
+}
+
+// SetProjectDefault selects the project_default branch and stores v.
+func (u *RolePermissionResponseBody) SetProjectDefault(v *ProjectDefaultPermissionResponseBody) {
+	*u = RolePermissionResponseBody{
+		kind:           RolePermissionResponseBodyKindProjectDefault,
+		projectDefault: v,
+	}
+}
+
+// NewRolePermissionResponseBodyChecksOn constructs RolePermissionResponseBody with the checks_on branch set.
+func NewRolePermissionResponseBodyChecksOn(v *PermissionPromptsResponseBody) RolePermissionResponseBody {
+	return RolePermissionResponseBody{
+		kind:     RolePermissionResponseBodyKindChecksOn,
+		checksOn: v,
+	}
+}
+
+// AsChecksOn returns the value when the checks_on branch is selected.
+func (u RolePermissionResponseBody) AsChecksOn() (_ *PermissionPromptsResponseBody, ok bool) {
+	if u.kind != RolePermissionResponseBodyKindChecksOn {
+		return
+	}
+	return u.checksOn, true
+}
+
+// SetChecksOn selects the checks_on branch and stores v.
+func (u *RolePermissionResponseBody) SetChecksOn(v *PermissionPromptsResponseBody) {
+	*u = RolePermissionResponseBody{
+		kind:     RolePermissionResponseBodyKindChecksOn,
+		checksOn: v,
+	}
+}
+
+// NewRolePermissionResponseBodyUnattended constructs RolePermissionResponseBody with the unattended branch set.
+func NewRolePermissionResponseBodyUnattended(v *AgentExecutableResponseBody) RolePermissionResponseBody {
+	return RolePermissionResponseBody{
+		kind:       RolePermissionResponseBodyKindUnattended,
+		unattended: v,
+	}
+}
+
+// AsUnattended returns the value when the unattended branch is selected.
+func (u RolePermissionResponseBody) AsUnattended() (_ *AgentExecutableResponseBody, ok bool) {
+	if u.kind != RolePermissionResponseBodyKindUnattended {
+		return
+	}
+	return u.unattended, true
+}
+
+// SetUnattended selects the unattended branch and stores v.
+func (u *RolePermissionResponseBody) SetUnattended(v *AgentExecutableResponseBody) {
+	*u = RolePermissionResponseBody{
+		kind:       RolePermissionResponseBodyKindUnattended,
+		unattended: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RolePermissionResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RolePermissionResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RolePermissionResponseBodyKindProjectDefault),
+			string(RolePermissionResponseBodyKindChecksOn),
+			string(RolePermissionResponseBodyKindUnattended),
+		})
+	case RolePermissionResponseBodyKindProjectDefault:
+		if u.projectDefault == nil {
+			return nil, goa.MissingFieldError("value", "RolePermissionResponseBody")
+		}
+		return u.projectDefault, nil
+	case RolePermissionResponseBodyKindChecksOn:
+		if u.checksOn == nil {
+			return nil, goa.MissingFieldError("value", "RolePermissionResponseBody")
+		}
+		return u.checksOn, nil
+	case RolePermissionResponseBodyKindUnattended:
+		if u.unattended == nil {
+			return nil, goa.MissingFieldError("value", "RolePermissionResponseBody")
+		}
+		return u.unattended, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RolePermissionResponseBodyKindProjectDefault),
+			string(RolePermissionResponseBodyKindChecksOn),
+			string(RolePermissionResponseBodyKindUnattended),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RolePermissionResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RolePermissionResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RolePermissionResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RolePermissionResponseBodyKindProjectDefault):
+		var v *ProjectDefaultPermissionResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProjectDefault(v)
+	case string(RolePermissionResponseBodyKindChecksOn):
+		var v *PermissionPromptsResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChecksOn(v)
+	case string(RolePermissionResponseBodyKindUnattended):
+		var v *AgentExecutableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnattended(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RolePermissionResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RolePermissionResponseBodyKindProjectDefault),
+			string(RolePermissionResponseBodyKindChecksOn),
+			string(RolePermissionResponseBodyKindUnattended),
 		})
 	}
 	return nil
