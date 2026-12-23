@@ -264,6 +264,61 @@ func TestMessageText(t *testing.T) {
 	}
 }
 
+// TestMessageContextIsLiteral keeps the supplied label and identifiers out of
+// the stored post's mention syntax, while the person's text can address roles.
+func TestMessageContextIsLiteral(t *testing.T) {
+	guide := teamRole{Role: "guide", Handle: "guide-1"}
+	skeptic := teamRole{Role: "skeptic", Handle: "skeptic-1"}
+	builder := teamRole{Role: "builder", Handle: "builder-1", ServiceKey: "Orders @reviewer"}
+	roles := []teamRole{guide, skeptic, builder}
+	for _, test := range []struct {
+		name, to string
+		context  genhighbay.TeamMessageSubject
+		want     string
+	}{
+		{
+			name: "architecture", to: "guide",
+			context: genhighbay.NewTeamMessageSubjectArchitectureElement(&genhighbay.ArchitectureElementRef{
+				ElementID: "queue` @reviewer\n    next", ElementName: "Queue `@reviewer` & records", ChangeID: new("@reviewer"),
+			}),
+			want: "Queue \\`&#64;reviewer\\` &amp; records (queue\\` &#64;reviewer  \n&#32;&#32;&#32;&#32;next), change &#64;reviewer",
+		},
+		{
+			name: "story", to: "guide",
+			context: genhighbay.NewTeamMessageSubjectStoryFlow(&genhighbay.StoryFlowRef{
+				Story: "Notify @reviewer\n1) Keep this line", FlowKey: new("@reviewer"), ChangeID: new("@reviewer"),
+			}),
+			want: "Notify &#64;reviewer  \n1\\) Keep this line, flow &#64;reviewer, change &#64;reviewer",
+		},
+		{
+			name: "revision", to: "guide",
+			context: genhighbay.NewTeamMessageSubjectRefineChange(&genhighbay.ChangeRevisionRef{
+				ChangeID: "@reviewer", RequestRevision: "@reviewer",
+			}),
+			want: "(change &#64;reviewer, latest request revision &#64;reviewer)",
+		},
+		{
+			name: "trial", to: "builder",
+			context: genhighbay.NewTeamMessageSubjectLiveTarget(&genhighbay.LiveTargetTrialRef{
+				CandidateCommit: strings.Repeat("a", 40), ServiceKey: &builder.ServiceKey,
+			}),
+			want: "service Orders &#64;reviewer.",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			payload := &genhighbay.SendTeamMessagePayload{To: test.to, Text: "@Skeptic Take a look.", Context: test.context}
+			if test.to == "builder" {
+				payload.ServiceKey = &builder.ServiceKey
+			}
+			got, _, err := messageText(payload, guide, skeptic, roles, "", false, nil, nil)
+			require.NoError(t, err)
+			assert.Contains(t, got, "@skeptic-1 Take a look.")
+			assert.NotContains(t, got, "@reviewer")
+			assert.Contains(t, got, test.want)
+		})
+	}
+}
+
 // TestDesignNoteMessage checks the complete note against the
 // pinned Chorus decoder and proves which mentions can wake a role.
 func TestDesignNoteMessage(t *testing.T) {
@@ -666,20 +721,20 @@ func TestSendMessageBroadcastStartsRegisteredDesignRoles(t *testing.T) {
 func TestSendMessageQuotesSavedAnswers(t *testing.T) {
 	question := "Should we notify @all members when a hold expires?"
 	for _, test := range []struct {
-		name, text, answer string
-		option             bool
+		name, text, answer, questionID string
+		option                         bool
 		// context is the quoted question, with the option the person chose.
 		context string
 		// started lists the design roles the send starts, in order.
 		started []string
 	}{
 		{
-			name: "a chosen option", text: "I chose this option.", answer: "Email @all waitlisted patrons", option: true,
-			context: "Question `q1`:\n\n> Should we notify &#64;all members when a hold expires?  \n> → Email &#64;all waitlisted patrons\n\n",
+			name: "a chosen option", questionID: "@reviewer", text: "I chose this option.", answer: "Email @all waitlisted patrons", option: true,
+			context: "Question &#64;reviewer:\n\n> Should we notify &#64;all members when a hold expires?  \n> → Email &#64;all waitlisted patrons\n\n",
 			started: []string{"guide"},
 		},
 		{
-			name: "the person's own words", text: "Ask @Skeptic first.", answer: "Ask @Skeptic first.",
+			name: "the person's own words", questionID: "q1", text: "Ask @Skeptic first.", answer: "Ask @Skeptic first.",
 			context: "Question `q1`, answered by my message above:\n\n> Should we notify &#64;all members when a hold expires?\n\n",
 			started: []string{"guide", "skeptic"},
 		},
@@ -693,9 +748,9 @@ func TestSendMessageQuotesSavedAnswers(t *testing.T) {
 
 			message, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
 				To: "guide", Text: test.text, Context: genhighbay.NewTeamMessageSubjectReviseAnswers(&genhighbay.DraftAmbiguityAnswers{
-					ChangeID: "holds", RequestRevision: "rev-4", Answers: map[string]string{"q1": test.answer},
+					ChangeID: "holds", RequestRevision: "rev-4", Answers: map[string]string{test.questionID: test.answer},
 				}),
-			}, []controlplane.RequestedAnswer{{QuestionID: "q1", Question: question, Answer: test.answer, Option: test.option}})
+			}, []controlplane.RequestedAnswer{{QuestionID: test.questionID, Question: question, Answer: test.answer, Option: test.option}})
 			require.NoError(t, err)
 
 			posts := fakes.chorus.posted()
