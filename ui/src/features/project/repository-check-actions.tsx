@@ -33,6 +33,11 @@ const checkActionLabels = {
 // RepositoryCheckButtons renders Stop for the running check and Restart for
 // the stopped one, named for the check they affect. The Restart of a check
 // this page stopped takes the focus once, if Stop left the focus nowhere.
+// Restart is replaced once the check runs again, and the server names no new
+// check to hand the focus to, so the Restart the owner just pressed moves the
+// focus to the notice describedBy names: it stays beside the check whatever
+// the check does next, Tab reaches Stop from it, and a repeated Enter there
+// does nothing.
 export function RepositoryCheckButtons({ stop, restart, controls, disabled, describedBy }: {
   stop?: RepositoryCheck;
   restart?: RepositoryCheck;
@@ -65,7 +70,12 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, desc
           variant="primary"
           disabled={disabled || (restarting ?? null) !== null}
           aria-describedby={describedBy}
-          onClick={() => onRestart(restart)}
+          onClick={(event) => {
+            if (describedBy !== undefined && document.activeElement === event.currentTarget) {
+              document.getElementById(describedBy)?.focus({ preventScroll: true });
+            }
+            onRestart(restart);
+          }}
         >
           {restarting === "restart" ? "Restarting…" : checkActionLabels[restart.check].restart}
         </Button>
@@ -98,7 +108,7 @@ export function DependencyCheckSection({ adoption, inFeatureBrief, controls, dis
     : [designStartNotice(adoption), stop === undefined ? undefined : stopHoldsDesign("dependencies")].filter(Boolean).join(" ");
   return (
     <div className="adoption-baseline" aria-label="Design dependency check">
-      <p className="adoption-baseline-copy" id={noticeID} role="status">{notice}</p>
+      <p className="adoption-baseline-copy" id={noticeID} role="status" tabIndex={-1}>{notice}</p>
       {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
       {stop === undefined && restart === undefined ? null : (
         <div className="adoption-actions">

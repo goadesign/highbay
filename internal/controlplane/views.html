@@ -12062,6 +12062,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 13.5px;
     overflow-wrap: anywhere;
   }
+  .adoption-baseline-copy:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
   .adoption-actions {
     display: flex;
     flex-wrap: wrap;
@@ -123763,7 +123768,9 @@ button !== null && takeRestartFocus(restart.opID) && document.activeElement === 
 variant: "primary",
 disabled: disabled || (restarting ?? null) !== null,
 "aria-describedby": describedBy,
-onClick: () => onRestart(restart),
+onClick: (event) => {
+describedBy !== void 0 && document.activeElement === event.currentTarget && document.getElementById(describedBy)?.focus({ preventScroll: !0 }), onRestart(restart);
+},
 children: restarting === "restart" ? "Restarting\u2026" : checkActionLabels[restart.check].restart
 }
 )
@@ -123774,7 +123781,7 @@ let noticeID = (0, import_react38.useId)(), stoppable = controls.onStop === void
 if (!(adoption.next_action === "checking_design_dependencies" && controls.onStop !== void 0) && restart === void 0) return null;
 let held = restart !== void 0 || adoption.dependency_check?.state === "stopping", shown2 = stop ?? restart, error62 = shown2 === void 0 ? null : controls.changeFor(shown2.opID)?.error ?? null, notice = held ? heldDesign("dependencies", inFeatureBrief) : [designStartNotice(adoption), stop === void 0 ? void 0 : stopHoldsDesign("dependencies")].filter(Boolean).join(" ");
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("div", { className: "adoption-baseline", "aria-label": "Design dependency check", children: [
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", id: noticeID, role: "status", children: notice }),
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", id: noticeID, role: "status", tabIndex: -1, children: notice }),
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
 stop === void 0 && restart === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(
 RepositoryCheckButtons,
@@ -124081,7 +124088,7 @@ disabled
 }
 ),
 showBaseline && (!firstCommitTest || baselineError !== null) ? /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div", { className: "adoption-baseline", "data-recovery": compactRecovery || void 0, children: [
-compactRecovery ? /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("p", { id: baselineNoticeID, className: "adoption-baseline-copy", children: [
+compactRecovery ? /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("p", { id: baselineNoticeID, className: "adoption-baseline-copy", tabIndex: -1, children: [
 baseline === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(import_jsx_runtime64.Fragment, { children: [
 "Checked commit ",
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("code", { children: shortCommit(baseline.commit) }),
@@ -124097,7 +124104,7 @@ summary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div"
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("strong", { children: summary.heading }),
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Badge, { variant: summary.badgeVariant, children: summary.badgeLabel })
 ] }),
-baselineDetail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("p", { id: baselineNoticeID, className: "adoption-baseline-copy", children: [
+baselineDetail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("p", { id: baselineNoticeID, className: "adoption-baseline-copy", tabIndex: -1, children: [
 failedCheck && requestSaved ? "Your request is saved. " : null,
 diagnosticExcerpt2 === void 0 ? baselineDetail : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(import_jsx_runtime64.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("code", { className: "check-diagnostic-excerpt", children: diagnosticExcerpt2 }),

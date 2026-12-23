@@ -349,7 +349,7 @@ export function AdoptionPanel({
       {showBaseline && (!firstCommitTest || baselineError !== null) ? (
         <div className="adoption-baseline" data-recovery={compactRecovery || undefined}>
           {compactRecovery ? (
-            <p id={baselineNoticeID} className="adoption-baseline-copy">
+            <p id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
               {baseline === undefined ? null : <>Checked commit <code>{shortCommit(baseline.commit)}</code>.{" "}</>}
               {requestSaved ? "Your request is saved. " : null}
               Rerun the tests locally. Commit your fix to test it here. {continuesRequest ?? "Tests must pass before design can continue."}
@@ -366,7 +366,7 @@ export function AdoptionPanel({
                 </div>
               )}
               {baselineDetail === undefined ? null : (
-                <p id={baselineNoticeID} className="adoption-baseline-copy">
+                <p id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
                   {failedCheck && requestSaved ? "Your request is saved. " : null}
                   {diagnosticExcerpt === undefined ? baselineDetail : (
                     <>

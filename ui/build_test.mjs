@@ -5698,6 +5698,76 @@ test("Stop and Restart act only on the check the page still offers them for", as
   }
 });
 
+// Restart is replaced once its check runs again, and the server names no new
+// check, so a Restart pressed from the keyboard leaves the focus on the notice
+// beside the check. The notice keeps it whatever the check does next, and
+// Highbay never moves it onto Stop or Restart, nor away from another element.
+test("a Restart pressed from the keyboard leaves the focus on its check's notice", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const dom = new JSDOM("<!doctype html><button id='other'>Other work</button><div id='root'></div>", {
+    url: "http://localhost/", pretendToBeVisual: true,
+  });
+  const { window } = dom;
+  const { document } = window;
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const runtime = {
+    window, document, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+    MutationObserver: window.MutationObserver, getComputedStyle: window.getComputedStyle,
+    requestAnimationFrame: window.requestAnimationFrame, cancelAnimationFrame: window.cancelAnimationFrame,
+    AbortController, TextEncoder, IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  try {
+    const { DependencyCheckSection } = bundleChannelModule("src/features/project/repository-check-actions.tsx", new Map(), runtime);
+    const opID = "a".repeat(32);
+    const stopped = (op) => ({ next_action: "restart_check", dependency_check: { op_id: op, state: "stopped" } });
+    const running = (op) => ({ next_action: "checking_design_dependencies", dependency_check: { op_id: op, state: "running" } });
+    const restarts = [];
+    const controls = {
+      changeFor: () => undefined, onStop: () => {}, onRestart: (check) => restarts.push(check.opID),
+      takeRestartFocus: () => false,
+    };
+    const root = createRoot(document.getElementById("root"));
+    const show = (adoption) => React.act(async () => root.render(React.createElement(DependencyCheckSection, {
+      adoption, inFeatureBrief: true, controls, disabled: false,
+    })));
+    const restart = () => [...document.querySelectorAll("#root button")]
+      .find((item) => item.textContent === "Restart dependency check");
+    const notice = () => document.querySelector("#root .adoption-baseline-copy");
+    const focused = () => document.activeElement === notice() ? "notice"
+      : document.activeElement === document.body ? "body" : document.activeElement?.textContent ?? "";
+    try {
+      await show(stopped(opID));
+      document.getElementById("other").focus();
+      await React.act(async () => restart().click());
+      assert.equal(focused(), "Other work", "a Restart that does not hold the focus moves none");
+      restart().focus();
+      await React.act(async () => restart().click());
+      assert.equal(focused(), "notice", "the pressed Restart hands the focus to its check's notice");
+      assert.deepEqual(restarts, [opID, opID], "each click restarts the check it shows");
+      for (const [label, adoption] of [
+        ["the check runs with Stop", running("b".repeat(32))],
+        ["another tab stopped it again", stopped("c".repeat(32))],
+      ]) {
+        await show(adoption);
+        assert.equal(focused(), "notice", `${label}: the notice keeps the focus, never Stop or Restart`);
+      }
+      await show({ next_action: "send_request" });
+      assert.equal(notice(), null, "a check that ended before the page read it leaves no notice");
+      assert.equal(focused(), "body", "a check that ended hands the focus to no other control");
+    } finally {
+      await React.act(async () => root.unmount());
+    }
+  } finally {
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  }
+});
+
 test("silent dismissal calls dismiss_person_question without posting to Chorus and reloads missing request context", async () => {
   const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts");
   const target = "#team";

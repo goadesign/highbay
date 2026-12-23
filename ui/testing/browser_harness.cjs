@@ -1490,9 +1490,10 @@ const CHECK_STOP_LABELS = {
 // commit again shows its own stop. A request saved there waits, through a
 // reload. Its Restart reaches the server after another tab restarted the
 // tests and only announces the change. The stopping state shows while the
-// server ends the download, and a Stop that reaches the server after the
-// tests passed is refused with an announcement, leaving the result and the
-// request's single delivery in place.
+// server ends the download. A Restart pressed from the keyboard leaves the
+// focus on the tests' notice, from which Tab reaches Stop. A Stop that reaches
+// the server after the tests passed is refused with an announcement, leaving
+// the result and the request's single delivery in place.
 async function runRepositoryCheckStopScenario(dt, input, facts) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
@@ -1668,10 +1669,36 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   await act("end-stop-window");
   await waitFor("The stop under way did not end in a stopped check", stopped);
 
+  // A Restart pressed from the keyboard leaves the focus on the tests'
+  // notice, where a repeated Enter does nothing and Tab reaches Stop.
+  facts.check_stop.restart_tab_presses = await tabTo(CHECK_STOP_LABELS.restart);
+  await pressEnter(tab);
+  await waitFor("The second restart did not run the tests", running);
+  const onNotice = `(() => {
+    const notice = (${button(CHECK_STOP_LABELS.stop)})?.getAttribute('aria-describedby') ?? '';
+    return notice !== '' && document.activeElement?.id === notice;
+  })()`;
+  if ((await until(tab, onNotice)).timed_out) {
+    throw new Error("A keyboard Restart did not leave the focus on the tests' notice: " + JSON.stringify(await read()));
+  }
+  await pressEnter(tab);
+  await sleep(300);
+  facts.check_stop.keyboard_restart = await waitFor("A repeated Enter changed the restarted tests", running);
+  if (!(await evaluate(tab, onNotice))) {
+    throw new Error("A repeated Enter moved the focus: " + JSON.stringify(facts.check_stop.keyboard_restart));
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+  }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+  }, tab.sessionId);
+  if (!(await evaluate(tab, `document.activeElement === (${button(CHECK_STOP_LABELS.stop)})`))) {
+    throw new Error("Tab from the notice did not reach Stop: " + JSON.stringify(await read()));
+  }
+
   // A Stop that reaches the server after the tests passed changes nothing,
   // and the page says the check changed.
-  await click(CHECK_STOP_LABELS.restart);
-  await waitFor("The second restart did not run the tests", running);
   await evaluate(tab, `${status}.textContent = '', true`);
   await act("hold-stop");
   await click(CHECK_STOP_LABELS.stop);
