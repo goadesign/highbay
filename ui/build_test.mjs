@@ -5456,6 +5456,11 @@ test("Stop and Restart act only on the check the page still offers them for", as
       reply: conflict, after: stopped(opID), error: conflict.message },
     { name: "restart from a stale tab", step: "restart", check: "baseline", op: "retry_repository_check", reply: conflict,
       after: stoppedTests(newer), error: null, announced: changed },
+    // Another check now waits for the owner's confirmation, which Discover
+    // shows in place of this commit's still-stopped tests and their Restart.
+    { name: "restart behind another check's confirmation", step: "restart", check: "baseline",
+      op: "retry_repository_check", reply: conflict, error: null, announced: changed,
+      after: { ...stoppedTests(opID), next_action: "confirm_check_stopped", unconfirmed_check: { op_id: newer } } },
   ]) {
     const calls = [];
     const statuses = [];
