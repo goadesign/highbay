@@ -211,7 +211,7 @@ while :; do sleep 1; done
 	restore := failAdoptionFlushes(t, cp, everyAdoption)
 	_, err = cp.RunBaselineCheck(owner, request)
 	restore()
-	assertRefusalSays(t, err, "fault", "so it did not start the tests")
+	assertRefusalSays(t, err, "fault", "did not start the baseline tests")
 	view, err = cp.GetWorkspace(owner)
 	require.NoError(t, err)
 	unflushed := view.Adoption.Baseline

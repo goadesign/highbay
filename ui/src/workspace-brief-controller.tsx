@@ -232,6 +232,10 @@ export function createBriefController(host: BriefControllerHost) {
     importCheckOpID?: string,
   ) {
     if (state.startingSaved || !host.canAct()) return;
+    const repositoryStep = host.getAdoption()?.next_action;
+    if (repositoryStep === "retry_service_imports" || repositoryStep === "retry_design_dependencies") {
+      host.adoption.beginCheckAction();
+    }
     state.startingSaved = true;
     state.startSavedMessage = null;
     host.render();

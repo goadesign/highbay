@@ -227,8 +227,8 @@ func (c *ControlPlane) startBaselineCheck(
 	next.Baseline, next.BaselineStartedAt = &result, time.Now().UTC()
 	if err := c.cards.saveAdoption(next); err != nil {
 		if savePublished(err) {
-			return nil, unflushedAdoptionFault(ctx, err, "Highbay could not flush the new baseline check to disk, "+
-				"so it did not start the tests. Run the baseline tests again.")
+			return nil, unflushedAdoptionFault(ctx, err, "Highbay did not start the baseline tests because of a "+
+				"disk error. Retry the check to run them.")
 		}
 		return nil, err
 	}

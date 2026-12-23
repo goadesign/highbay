@@ -77,12 +77,20 @@ func (c *ControlPlane) StopRepositoryCheck(ctx context.Context, p *genhighbay.St
 	if err != nil {
 		return err
 	}
-	var entry stoppedCheck
+	// unflushed is the answer when the stop is published but not flushed.
+	var (
+		entry     stoppedCheck
+		unflushed string
+	)
 	switch {
 	case saved.Dependencies != nil && saved.Dependencies.OpID == p.OpID:
 		entry = stoppedCheck{Target: saved.Dependencies.Target, Check: stoppedDependencies, OpID: p.OpID}
+		unflushed = "Highbay is stopping the dependency check. A disk error means a saved request may start it " +
+			"again after this computer restarts."
 	case saved.Baseline != nil && saved.Baseline.OpID == p.OpID:
 		entry = stoppedCheck{Target: saved.BaselineTarget, Check: stoppedBaseline, OpID: p.OpID}
+		unflushed = "Highbay is stopping the baseline tests. A disk error means a saved request may start them " +
+			"again after this computer restarts."
 	default:
 		return notRunning
 	}
@@ -94,9 +102,7 @@ func (c *ControlPlane) StopRepositoryCheck(ctx context.Context, p *genhighbay.St
 	c.stopActiveCheck(errCheckStoppedByOwner)
 	c.stopActiveCheck = nil
 	if err != nil {
-		return unflushedAdoptionFault(ctx, err, "Highbay saved your stop and is ending the check's commands. "+
-			"It could not flush that save to disk: if this computer restarts before Highbay saves again, "+
-			"the stop can be lost and a saved request can start the check again.")
+		return unflushedAdoptionFault(ctx, err, unflushed)
 	}
 	return nil
 }
@@ -152,15 +158,16 @@ func (c *ControlPlane) RetryRepositoryCheck(ctx context.Context, p *genhighbay.R
 
 // unflushedAdoptionFault is the answer to an owner's call whose adoption save
 // published the new state but could not flush it (unflushedSaveError).
-// message says what took effect and what a crash of the machine before the
-// next save can undo. err, which names the cards folder, goes only to the
-// call's span and the error handler.
+// message says, in the owner's words, what took effect or did not start,
+// what a restart of the computer before the next save can undo, and what to
+// do next. err, which names the cards folder, goes only to the call's span
+// and the error handler.
 func unflushedAdoptionFault(ctx context.Context, err error, message string) error {
 	span := trace.SpanFromContext(ctx)
 	span.RecordError(err)
 	span.SetStatus(codes.Error, message)
 	otel.Handle(fmt.Errorf("flush the saved repository setup: %w", err))
-	return goa.Fault("%s The server trace records the error.", message)
+	return goa.Fault("%s", message)
 }
 
 // validateStoppedChecks checks the saved stops before a gate compares their

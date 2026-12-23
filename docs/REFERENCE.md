@@ -1590,21 +1590,25 @@ read succeeds. It reads the file again every minute. Meanwhile,
 permission error asks you to restore read access for the user running
 Highbay. A file that does not decode says so instead.
 
-If Highbay records your confirmation or stop of a dependency check or
-baseline but cannot flush that save to disk, the call still takes effect.
-A confirmation frees the slot and Discover offers the check's retry. A stop
-ends the check's commands. The call returns
-`fault` (`500`), saying that a restart of the computer before Highbay saves
-again can undo it. A new check whose save is not flushed runs no Go command:
-[`run_baseline_check`](#run_baseline_check) and
-[`retry_repository_check`](#retry_repository_check) return `fault` (`500`),
-and for a check a saved request starts, the server trace records the error.
-Discover then shows the baseline as `interrupted` with `run_baseline`, or the
-dependency check with `check_design_dependencies`, and you start it again.
-When Highbay records a dependency or baseline verdict, or publishes a ready
-service boundary result, requests waiting for that result take their next
-step even if flushing it fails. A save that fails before Highbay records it
-keeps the previous state.
+If Highbay records your confirmation or stop but cannot flush that save to
+disk, the action still takes effect. Confirming a repository check frees its
+slot and Discover offers the check's retry. Stopping a check ends its commands.
+The action returns `fault` (`500`) and explains what took effect and what a
+computer restart before the next save can undo. Discover and the Tester's
+Project and Build views keep that answer through live workspace refreshes
+until you take another check action or start a new page session.
+
+A new repository check whose save is not flushed runs no Go command.
+[`run_baseline_check`](#run_baseline_check),
+[`rerun_baseline_check`](#rerun_baseline_check) and
+[`retry_repository_check`](#retry_repository_check) return `fault` (`500`)
+naming the check that did not start. Discover offers `run_baseline` for the
+interrupted baseline or `check_design_dependencies` for the dependency check.
+The server trace records the disk error, including when a saved request
+started the check. When Highbay records a dependency or baseline verdict or
+publishes a ready service boundary result, requests waiting for that result
+take their next step even if flushing it fails. A save that fails before
+Highbay records it leaves the previous state in place.
 
 #### `stop_repository_check`
 

@@ -316,7 +316,7 @@ func TestConfirmCheckStoppedReleasesOnlyThatCheck(t *testing.T) {
 	// The confirmation is published but not flushed: it takes effect, and the
 	// owner hears that a restart of the computer could ask again.
 	restore := failAdoptionFlushes(t, s.cp, everyAdoption)
-	assertRefusalSays(t, confirm(s.user, s.pending.OpID), "fault", "Highbay saved your confirmation")
+	assertRefusalSays(t, confirm(s.user, s.pending.OpID), "fault", "You confirmed the earlier commands stopped")
 	s.cp.work.wait(checkWork)
 	restore()
 	assert.NoFileExists(t, filepath.Join(s.dir, activeCheckFile))

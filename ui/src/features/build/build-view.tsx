@@ -132,6 +132,7 @@ interface BuildViewProps {
   agreedDesign?: React.ReactNode;
   testFeedback?: React.ReactNode;
   notice?: string;
+  checkNotice?: React.ReactNode;
   testerRecovery?: React.ReactNode;
   onRetryRead?: () => void;
   recovery?: BuildRecovery;
@@ -366,7 +367,7 @@ export function BuildView({
   offline = false, workerActions, activityFocusHandle, onActivityFocused,
   serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
   onVerifyNow, onApproveStartup, onMessageTester, copyReviews, verdict, addWaiting, agreedDesign, testFeedback,
-  notice, testerRecovery, onRetryRead, recovery, controls, busy,
+  notice, checkNotice, testerRecovery, onRetryRead, recovery, controls, busy,
 }: BuildViewProps) {
   const [checkingCopy, setCheckingCopy] = useState<WorkingCopyReview["id"]>();
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
@@ -609,6 +610,7 @@ export function BuildView({
           )}
         </div>
       </header>
+      {checkNotice === undefined ? null : <div className="build-alerts">{checkNotice}</div>}
       {rows.some((row) => row.kind === "tests") ? null : testerRecovery}
       {notice === undefined ? null : (
         <div className="build-alerts">
