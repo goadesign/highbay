@@ -8528,7 +8528,7 @@ test("a flow title starts the reader at that flow's heading and All flows return
   }
 });
 
-test("an adopted program's files open a page at a time in one pane and Back returns to the opened row", async () => {
+test("adopted programs share one files pane that pages, opens a file, and returns to the opened row", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
   const { createRoot } = require("react-dom/client");
@@ -8549,35 +8549,50 @@ test("an adopted program's files open a page at a time in one pane and Back retu
   Object.assign(globalThis, runtime);
   try {
     const { ProgramAdoptionReview } = bundleChannelModule("src/features/proposal/program-adoption-review.tsx", new Map(), runtime);
-    // 74 committed files make two pages of the server's 50.
-    const files = Array.from({ length: 74 }, (_, index) => `cmd/ping/file_${String(index + 1).padStart(2, "0")}.go`);
+    // Ping's 74 committed files make two pages of the server's 50; pong has 3.
+    const files = {
+      ping: Array.from({ length: 74 }, (_, index) => `cmd/ping/file_${String(index + 1).padStart(2, "0")}.go`),
+      pong: ["cmd/pong/main.go", "cmd/pong/pong.go", "cmd/pong/wire.go"],
+    };
     const reads = [];
     let failNextList = false;
-    const request = async (op, payload) => {
+    let heldFile;
+    const request = async (op, payload, signal) => {
       reads.push(`${op} ${payload.service_key} ${payload.cursor ?? payload.path ?? "first"}`);
       if (op === "get_proposal_command_file") {
+        if (heldFile === null) {
+          heldFile = signal;
+          return new Promise(() => {});
+        }
         return { ok: true, result: { commit: "c".repeat(40), path: payload.path, content: { type: "text", value: "package main\n" } } };
       }
       if (failNextList) {
         failNextList = false;
         return { ok: false, kind: "server", status: 503, message: "The committed command directory could not be listed." };
       }
+      const all = files[payload.service_key];
       const start = payload.cursor === undefined ? 0 : Number(payload.cursor);
-      const end = Math.min(start + 50, files.length);
+      const end = Math.min(start + 50, all.length);
       return { ok: true, result: {
-        commit: "c".repeat(40), paths: files.slice(start, end), ...(end < files.length ? { next_cursor: String(end) } : {}),
+        commit: "c".repeat(40), paths: all.slice(start, end), ...(end < all.length ? { next_cursor: String(end) } : {}),
       } };
     };
+    // Host owns the one open program, as the proposal does.
+    function Host() {
+      const [active, setActive] = React.useState();
+      return React.createElement(React.Fragment, null, ["ping", "pong"].map((key) => React.createElement(ProgramAdoptionReview, {
+        key, changeID: "chg-ping", revision: "rev-2", serviceKey: key, serviceTitle: key, command: `cmd/${key}`,
+        implementation: `services/${key}`, fileCount: files[key].length, active: active === key,
+        onOpen: () => setActive(key), onClose: () => setActive(undefined), request,
+      })));
+    }
     const root = createRoot(document.getElementById("root"));
     const flush = () => React.act(async () => {});
     const button = (name) => [...document.querySelectorAll("button")].find((item) => item.textContent === name);
     const heading = () => document.querySelector(".dp h2")?.textContent;
     const range = () => document.querySelector("[data-command-file-pages] [role=status]")?.textContent;
     const rows = () => [...document.querySelectorAll('[aria-label="Existing command files"] button')];
-    await React.act(() => root.render(React.createElement(ProgramAdoptionReview, {
-      changeID: "chg-ping", revision: "rev-2", serviceKey: "ping", serviceTitle: "Ping", command: "cmd/ping",
-      implementation: "services/ping", fileCount: files.length, request,
-    })));
+    await React.act(() => root.render(React.createElement(Host)));
     try {
       assert.equal(reads.length, 0, "the proposal reads no file names before Browse");
       const browse = button("Browse 74 existing files");
@@ -8632,9 +8647,27 @@ test("an adopted program's files open a page at a time in one pane and Back retu
       assert.equal(range(), "Files 51–74 of 74");
       assert.equal(document.querySelector(".dp [role=alert]"), null);
 
+      // Opening the other program replaces the pane and stops ping's read.
+      heldFile = null;
+      await React.act(() => rows()[0].click());
+      await flush();
+      await React.act(() => button("Browse 3 existing files").click());
+      await flush();
+      assert.equal(heldFile?.aborted, true, "switching programs stops the earlier program's file read");
+      assert.equal(document.querySelectorAll(".dp").length, 1, "one pane for the proposal");
+      assert.equal(heading(), "Existing files in cmd/pong");
+      assert.equal(range(), "3 files");
+      assert.ok(document.activeElement === document.querySelector(".dp h2"), "the replaced pane starts at its heading");
+      heldFile = undefined;
+      await React.act(() => browse.click());
+      await flush();
+      assert.equal(document.querySelectorAll(".dp").length, 1);
+      assert.equal(heading(), "file_51.go", "ping's pane comes back to the file the person left");
+      assert.ok(document.querySelector(".dp .dp-body")?.textContent.includes("package main"), "the file reads again");
+
       await React.act(() => document.querySelector(".dp-close").click());
       await flush();
-      assert.equal(document.querySelectorAll(".dp").length, 0);
+      assert.equal(document.querySelectorAll(".dp").length, 0, "Close leaves no earlier program's pane behind");
       assert.ok(document.activeElement === browse, "Close returns to Browse");
       assert.deepEqual(reads, [
         "list_proposal_command_files ping first",
@@ -8643,7 +8676,11 @@ test("an adopted program's files open a page at a time in one pane and Back retu
         "list_proposal_command_files ping first",
         "list_proposal_command_files ping 50",
         "list_proposal_command_files ping 50",
-      ], "every read names the service, and Back reads nothing again");
+        "get_proposal_command_file ping cmd/ping/file_51.go",
+        "list_proposal_command_files pong first",
+        "list_proposal_command_files ping 50",
+        "get_proposal_command_file ping cmd/ping/file_51.go",
+      ], "every read names its own program, and Back reads nothing again");
     } finally {
       await React.act(() => root.unmount());
     }

@@ -1,7 +1,7 @@
 // Before Agreement, show what the new service will change in an existing Go
-// program. Browse opens that program's committed files in one side pane: a
-// page of the list, then one file in the same pane, then Back to the same
-// page and row, and Close back to the proposal.
+// program. Browse opens that program's committed files in the proposal's one
+// files pane: a page of the list, then one file in the same pane, then Back
+// to the same page and row, and Close back to the proposal.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, DetailPane, Ledger, LedgerRow, LinkButton, SourceCode } from "../../ui";
 import { shortCommit } from "../../domain/adoption";
@@ -21,11 +21,14 @@ type ListPage = { cursor?: string; start: number };
 type ListRead = { page?: ProposalCommandFiles; start: number; loading: boolean; error?: string };
 
 // ProgramAdoptionReview keeps the plan separate from the existing files the
-// Builder could change, and reads file names and source only when opened.
-// serviceKey names the proposal's service placement that adopts the program,
-// so each read names the program it shows.
+// Builder could change, and reads file names and source only while its pane
+// is open. serviceKey names the proposal's service placement that adopts the
+// program, so each read names the program it shows. The proposal owns which
+// program's pane is open (active), so opening another program's files
+// replaces the pane and Close never reveals an earlier one. A program that
+// loses the pane keeps its page and file for when the person returns.
 export function ProgramAdoptionReview({
-  changeID, revision, serviceKey, serviceTitle, command, implementation, fileCount, request,
+  changeID, revision, serviceKey, serviceTitle, command, implementation, fileCount, active, onOpen, onClose, request,
 }: {
   changeID: string;
   revision: string;
@@ -34,6 +37,9 @@ export function ProgramAdoptionReview({
   command: string;
   implementation: string;
   fileCount: number;
+  active: boolean;
+  onOpen: () => void;
+  onClose: () => void;
   request: WorkspaceRequest;
 }) {
   const [opener, setOpener] = useState<HTMLButtonElement>();
@@ -49,7 +55,7 @@ export function ProgramAdoptionReview({
   const body = useRef<HTMLDivElement | null>(null);
   const back = useRef<HTMLButtonElement | null>(null);
   const listScrollTop = useRef(0);
-  const open = opener !== undefined;
+  const open = active && opener !== undefined;
   const folder = command === "." ? "the root Go package" : command;
 
   useEffect(() => {
@@ -67,7 +73,7 @@ export function ProgramAdoptionReview({
   }, [request, changeID, revision, serviceKey, open, pages, listAttempt]);
 
   useEffect(() => {
-    if (selected === undefined) return;
+    if (!open || selected === undefined) return;
     const controller = new AbortController();
     void request("get_proposal_command_file", {
       change_id: changeID, request_revision: revision, service_key: serviceKey, path: selected,
@@ -76,7 +82,7 @@ export function ProgramAdoptionReview({
         ? { kind: "ready", value: result.result } : { kind: "failed", message: result.message });
     });
     return () => controller.abort();
-  }, [request, changeID, revision, serviceKey, selected, fileAttempt]);
+  }, [request, changeID, revision, serviceKey, open, selected, fileAttempt]);
 
   // Opening a file starts at its Back control and the top of the file. Back
   // returns to the row that opened it, at the list's reading position, or to
@@ -115,7 +121,9 @@ export function ProgramAdoptionReview({
       // The open pane already shows this program; a second press keeps it.
       if (open) return;
       setList((current) => ({ ...current, loading: true, error: undefined }));
+      if (selected !== undefined) setFile({ kind: "loading" });
       setOpener(event.currentTarget);
+      onOpen();
     }}>
       Browse {fileCount} existing {fileCount === 1 ? "file" : "files"}
     </LinkButton>
@@ -130,6 +138,7 @@ export function ProgramAdoptionReview({
       onClose={() => {
         setSelected(undefined);
         setOpener(undefined);
+        onClose();
       }}>
       <div hidden={selected !== undefined} aria-busy={list.loading}>
         {shown === undefined ? null : <div className="workspace-actions" data-command-file-pages>
