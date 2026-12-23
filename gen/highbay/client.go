@@ -67,6 +67,7 @@ type Client struct {
 	ApproveAndMergeEndpoint               goa.Endpoint
 	RunBaselineCheckEndpoint              goa.Endpoint
 	RerunBaselineCheckEndpoint            goa.Endpoint
+	ConfirmCheckStoppedEndpoint           goa.Endpoint
 	GetBaselineTestFailuresEndpoint       goa.Endpoint
 	GetBaselineTestSourceEndpoint         goa.Endpoint
 	ListRepositoryFindingFilesEndpoint    goa.Endpoint
@@ -159,7 +160,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, rerunBaselineCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, rerunBaselineCheck, confirmCheckStopped, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                    goldenPath,
 		ModelDiagramWritingEndpoint:           modelDiagramWriting,
@@ -213,6 +214,7 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		ApproveAndMergeEndpoint:               approveAndMerge,
 		RunBaselineCheckEndpoint:              runBaselineCheck,
 		RerunBaselineCheckEndpoint:            rerunBaselineCheck,
+		ConfirmCheckStoppedEndpoint:           confirmCheckStopped,
 		GetBaselineTestFailuresEndpoint:       getBaselineTestFailures,
 		GetBaselineTestSourceEndpoint:         getBaselineTestSource,
 		ListRepositoryFindingFilesEndpoint:    listRepositoryFindingFiles,
@@ -1151,6 +1153,19 @@ func (c *Client) RerunBaselineCheck(ctx context.Context, p *RerunBaselineCheckPa
 		return
 	}
 	return ires.(*BaselineCheck), nil
+}
+
+// ConfirmCheckStopped calls the "confirm_check_stopped" endpoint of the
+// "highbay" service.
+// ConfirmCheckStopped may return the following errors:
+//   - "conflict" (type *goa.ServiceError): No check with this operation ID waits for confirmation, or a check helper still holds its files. Read get_workspace for the current step.
+//   - "unprocessable" (type *goa.ServiceError): The project folder no longer matches the folder this server opened.
+//   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ConfirmCheckStopped(ctx context.Context, p *ConfirmCheckStoppedPayload) (err error) {
+	_, err = c.ConfirmCheckStoppedEndpoint(ctx, p)
+	return
 }
 
 // GetBaselineTestFailures calls the "get_baseline_test_failures" endpoint of

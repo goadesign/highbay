@@ -1639,6 +1639,27 @@ func BuildRerunBaselineCheckPayload(highbayRerunBaselineCheckBody *string) (*hig
 	return v, nil
 }
 
+// BuildConfirmCheckStoppedPayload builds the payload for the highbay
+// confirm_check_stopped endpoint from CLI flags.
+func BuildConfirmCheckStoppedPayload(highbayConfirmCheckStoppedOpID *string) (*highbay.ConfirmCheckStoppedPayload, error) {
+	var err error
+	var opID string
+	{
+		if highbayConfirmCheckStoppedOpID == nil {
+			return nil, fmt.Errorf("missing required flag --op-id")
+		}
+		opID = *highbayConfirmCheckStoppedOpID
+		err = goa.MergeErrors(err, goa.ValidatePattern("op_id", opID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ConfirmCheckStoppedPayload{}
+	v.OpID = opID
+
+	return v, nil
+}
+
 // BuildGetBaselineTestFailuresPayload builds the payload for the highbay
 // get_baseline_test_failures endpoint from CLI flags.
 func BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpID *string, highbayGetBaselineTestFailuresCursor *string, highbayGetBaselineTestFailuresLogDetails *string) (*highbay.GetBaselineTestFailuresPayload, error) {

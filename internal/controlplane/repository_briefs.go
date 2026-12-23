@@ -384,7 +384,7 @@ func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAd
 		return adoption.Baseline == nil || adoption.Baseline.State != "running"
 	case "wait_for_baseline", "send_request", "fix_tests", "review_service_imports",
 		"check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies",
-		"prepare_service_imports", "checking_service_imports", "retry_service_imports":
+		"confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports":
 		return true
 	default:
 		return false
@@ -403,6 +403,10 @@ func (c *ControlPlane) briefNextAction(
 ) genhighbay.BriefAction {
 	delivery := brief.Delivery
 	if migration != nil && migration.State == migrationOriginalFolderRequired {
+		return "none"
+	}
+	if adoption != nil && adoption.NextAction == "confirm_check_stopped" {
+		// Discover's confirmation is the one action until the owner takes it.
 		return "none"
 	}
 	if adoption != nil && adoption.NextAction == "wait_for_baseline" && adoption.PreviousBaseline != nil {

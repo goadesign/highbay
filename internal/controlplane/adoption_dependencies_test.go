@@ -1,5 +1,6 @@
 // This file tests how a saved dependency check resumes after its server
-// stopped, and what it saves when its Go commands were never confirmed stopped.
+// stopped, how a check whose Go commands were never confirmed stopped holds
+// every other check, and how the owner's confirmation releases it.
 package controlplane
 
 import (
@@ -21,6 +22,7 @@ import (
 // savedDependencyCheck is a project server with a dependency check saved as
 // checking for its checkout, as an earlier run of the server left it.
 type savedDependencyCheck struct {
+	opts    Options
 	cp      *ControlPlane
 	user    context.Context
 	repo    string
@@ -31,41 +33,33 @@ type savedDependencyCheck struct {
 	dir string
 }
 
+// dependencyCheckStart is the start time the fixtures save with the check.
+var dependencyCheckStart = time.Date(2026, 12, 21, 14, 2, 0, 0, time.UTC)
+
 // TestSavedDependencyCheckResumesOnlyWhenItsGoCommandsStopped covers a check
 // an earlier run of the server left checking. While a helper from that run
-// still holds the check's folder, the check keeps its slot and shows as
-// running; once the helper exits, the saved request starts the check afresh.
-// A folder whose Go commands were never confirmed stopped saves
-// cleanup_failed without starting Go, and only the person's retry clears it.
+// still holds the check's folder, the check keeps the slot, so no request on
+// any commit starts a check; once the helper exits, the request saved on the
+// current checkout starts its own check. A folder whose Go commands were never
+// confirmed stopped saves cleanup_failed without starting Go and keeps the
+// slot, whatever is checked out.
 func TestSavedDependencyCheckResumesOnlyWhenItsGoCommandsStopped(t *testing.T) {
 	t.Run("a helper still holds the folder", func(t *testing.T) {
 		s := newSavedDependencyCheck(t, testCheckHelper(t))
+		fd := holdOperationFolder(t, s.dir)
+		s.restart(t)
 		// The resumed check runs the controlled Go, set after the fixture
 		// resolved its module with the developer's.
 		_, bin := newFakeEvaluatorGo(t)
 		t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-		require.NoError(t, os.Mkdir(s.dir, 0o700))
-		fd, err := unix.Open(s.dir, openDirFlags, 0)
-		require.NoError(t, err)
-		require.NoError(t, unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB))
-		require.NoError(t, s.claim())
 
-		s.cp.mu.RLock()
-		active := s.cp.activeAdoptionBaseline
-		s.cp.mu.RUnlock()
-		assert.Equal(t, s.pending.OpID, active)
+		assert.Equal(t, s.pending.OpID, s.slot())
 		saved := s.load(t)
 		assert.Equal(t, s.pending, *saved.Dependencies)
 		assert.EqualValues(t, "checking_design_dependencies",
-			s.cp.adoptionForDesign(s.insp, s.target, saved, active).NextAction)
+			s.cp.adoptionForDesign(s.insp, s.target, saved, s.slot()).NextAction)
 		// A request saved meanwhile waits for the held check.
-		brief, err := s.cp.StartRepositoryBrief(s.user, &genhighbay.StartRepositoryBriefPayload{
-			SubmissionKey: "5c1d6e0b-2f9e-4a37-9d63-2b0f61c4a8e1", Commit: s.target.Commit,
-			Brief: "Add an order lookup.", Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
-			Attachments: []*genhighbay.TeamMessageAttachment{},
-		})
-		require.NoError(t, err)
-		assert.EqualValues(t, "queued", brief.Delivery.State)
+		assert.EqualValues(t, "queued", s.saveRequest(t, s.target.Commit, "5c1d6e0b-2f9e-4a37-9d63-2b0f61c4a8e1").Delivery.State)
 
 		// The earlier helper exits.
 		require.NoError(t, unix.Close(fd))
@@ -77,75 +71,223 @@ func TestSavedDependencyCheckResumesOnlyWhenItsGoCommandsStopped(t *testing.T) {
 		assert.Equal(t, "Highbay could not resolve the committed design dependencies. Check go.mod and go.sum, then retry.",
 			resumed.Message)
 	})
+	t.Run("a helper still holds the folder of another commit", func(t *testing.T) {
+		s := newSavedDependencyCheck(t, testCheckHelper(t))
+		fd := holdOperationFolder(t, s.dir)
+		later := s.advance(t)
+		s.restart(t)
+		_, bin := newFakeEvaluatorGo(t)
+		t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+		// The later commit's request waits without replacing the held record.
+		assert.EqualValues(t, "queued", s.saveRequest(t, later, "8d0e2a47-6b13-4c9f-a521-3e7f90b1d6c4").Delivery.State)
+		assert.Equal(t, s.pending.OpID, s.slot())
+		assert.Equal(t, s.pending, *s.load(t).Dependencies)
+
+		require.NoError(t, unix.Close(fd))
+		s.cp.work.wait(checkWork)
+		resumed := s.load(t).Dependencies
+		require.NotNil(t, resumed)
+		assert.Equal(t, later, resumed.Target.Commit, "the current checkout's request gets its turn")
+		assert.NotEqual(t, s.pending.OpID, resumed.OpID)
+		assert.Equal(t, "failed", resumed.State)
+	})
+	t.Run("a helper still holds the folder, then exits without confirming", func(t *testing.T) {
+		s := newSavedDependencyCheck(t, func() *exec.Cmd {
+			t.Error("the check started a helper while its earlier Go commands may still run")
+			return exec.Command("false")
+		})
+		fd := holdOperationFolder(t, s.dir)
+		require.NoError(t, os.WriteFile(filepath.Join(s.dir, activeCheckFile), nil, 0o600))
+		s.restart(t)
+		assert.EqualValues(t, "queued", s.saveRequest(t, s.target.Commit, "0b7e4c19-3d2a-4f86-a9e5-6c1f08d3b247").Delivery.State)
+
+		require.NoError(t, unix.Close(fd))
+		s.cp.work.wait(checkWork)
+		stuck := s.pending
+		stuck.State = "cleanup_failed"
+		assert.Equal(t, stuck, *s.load(t).Dependencies)
+		assert.Equal(t, s.pending.OpID, s.slot())
+		assert.FileExists(t, filepath.Join(s.dir, activeCheckFile))
+	})
 	t.Run("the folder never confirmed its Go commands stopped", func(t *testing.T) {
 		s := newSavedDependencyCheck(t, func() *exec.Cmd {
 			t.Error("the check started a helper while its earlier Go commands may still run")
 			return exec.Command("false")
 		})
-		require.NoError(t, os.Mkdir(s.dir, 0o700))
-		require.NoError(t, os.WriteFile(filepath.Join(s.dir, activeCheckFile), nil, 0o600))
-		require.NoError(t, s.claim())
-		s.cp.work.wait(checkWork)
+		markOperationActive(t, s.dir)
+		later := s.advance(t)
+		s.restart(t)
 
-		saved := s.load(t)
 		stuck := s.pending
-		stuck.State, stuck.Message = "cleanup_failed", unconfirmedStopMessage("dependency check")
-		assert.Equal(t, stuck, *saved.Dependencies)
-		adoption := s.cp.adoptionForDesign(s.insp, s.target, saved, "")
-		assert.EqualValues(t, "retry_design_dependencies", adoption.NextAction)
-		require.NotNil(t, adoption.DependencyCheckFailure)
-		assert.Equal(t, stuck.Message, *adoption.DependencyCheckFailure)
-		assert.Equal(t, firstUseWaits, s.cp.nextFirstUseStep(adoption, saved, s.target, true))
-		// Another restart leaves it for the person.
-		require.NoError(t, s.claim())
+		stuck.State = "cleanup_failed"
 		assert.Equal(t, stuck, *s.load(t).Dependencies)
-
+		assert.Equal(t, s.pending.OpID, s.slot())
+		// A request on the later commit waits and cannot replace the record.
+		assert.EqualValues(t, "queued", s.saveRequest(t, later, "f3a9c1d2-7e48-4b05-8c6a-91d2e4b7a035").Delivery.State)
+		s.cp.work.wait(checkWork)
+		assert.Equal(t, stuck, *s.load(t).Dependencies)
+		overview, err := s.cp.GetWorkspace(s.user)
+		require.NoError(t, err)
+		assert.EqualValues(t, "confirm_check_stopped", overview.Adoption.NextAction)
+		assert.Equal(t, &genhighbay.UnconfirmedCheck{
+			OpID: s.pending.OpID, Commit: s.target.Commit, ModulePath: s.target.Module, StartedAt: "2026-12-21T14:02:00Z",
+		}, overview.Adoption.UnconfirmedCheck)
+		// Saving or retrying a request never clears it, on either commit.
 		s.cp.mu.Lock()
-		err := s.cp.acceptDesignCheckRetry(&briefDelivery{DesignTarget: &s.target})
+		err = s.cp.acceptDesignCheckRetry(&briefDelivery{DesignTarget: &s.target})
 		s.cp.mu.Unlock()
 		require.NoError(t, err)
-		assert.Nil(t, s.load(t).Dependencies, "the person's retry clears the check")
-		assert.FileExists(t, filepath.Join(s.dir, activeCheckFile), "the folder stays for the person to verify")
+		assert.Equal(t, stuck, *s.load(t).Dependencies)
+		// Another restart leaves it for the person.
+		s.restart(t)
+		assert.Equal(t, stuck, *s.load(t).Dependencies)
+		assert.Equal(t, s.pending.OpID, s.slot())
+		assert.FileExists(t, filepath.Join(s.dir, activeCheckFile))
 	})
 }
 
 // TestDependencyCheckWhoseGoCommandsMayStillRunWaitsForThePerson verifies
 // that a check whose helper ended while the check's folder still says its Go
-// commands may be running saves cleanup_failed, even while the server shuts
-// down or after the checkout moved, so no later run starts it on its own.
+// commands may be running saves cleanup_failed and keeps the slot, even while
+// the server shuts down or after the checkout moved, so no check starts until
+// the owner confirms.
 func TestDependencyCheckWhoseGoCommandsMayStillRunWaitsForThePerson(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
-		before func(t *testing.T, s savedDependencyCheck)
+		before func(t *testing.T, s *savedDependencyCheck)
 	}{
-		{name: "while serving", before: func(*testing.T, savedDependencyCheck) {}},
-		{name: "while the server shuts down", before: func(_ *testing.T, s savedDependencyCheck) { s.cp.cancelServer() }},
-		{name: "after the checkout moved", before: func(t *testing.T, s savedDependencyCheck) {
-			adoptionTestGit(t, s.repo, "commit", "--allow-empty", "-m", "Advance while checking dependencies")
-		}},
+		{name: "while serving", before: func(*testing.T, *savedDependencyCheck) {}},
+		{name: "while the server shuts down", before: func(_ *testing.T, s *savedDependencyCheck) { s.cp.cancelServer() }},
+		{name: "after the checkout moved", before: func(t *testing.T, s *savedDependencyCheck) { s.advance(t) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			// The helper marks the operation's Go commands as started and
-			// exits without a result, as a helper killed mid-check does.
-			script := filepath.Join(realTempDir(t), "check-run")
-			s := newSavedDependencyCheck(t, func() *exec.Cmd { return exec.Command(script) })
-			require.NoError(t, os.WriteFile(script, []byte("#!/bin/sh\n: > "+
-				shellQuoteForTest(filepath.Join(s.dir, activeCheckFile))+"\nexit 1\n"), 0o700))
-			s.cp.mu.Lock()
-			s.cp.activeAdoptionBaseline = s.pending.OpID
-			s.cp.mu.Unlock()
-			tc.before(t, s)
+			s := newCrashedDependencyCheck(t)
+			tc.before(t, &s)
 
 			require.NoError(t, s.cp.finishAdoptionDependencyCheck(s.user, s.insp, s.pending))
 			stuck := s.pending
-			stuck.State, stuck.Message = "cleanup_failed", unconfirmedStopMessage("dependency check")
+			stuck.State = "cleanup_failed"
 			assert.Equal(t, stuck, *s.load(t).Dependencies)
-			s.cp.mu.RLock()
-			assert.Empty(t, s.cp.activeAdoptionBaseline)
-			s.cp.mu.RUnlock()
+			assert.Equal(t, s.pending.OpID, s.slot())
 			assert.FileExists(t, filepath.Join(s.dir, activeCheckFile))
 		})
 	}
+}
+
+// TestConfirmCheckStoppedReleasesOnlyThatCheck follows the owner from a plain
+// Go commit checked out after the dependency check whose Go commands were never
+// confirmed stopped. Discover asks for the confirmation there, and only the
+// owner's confirmation of that exact check, while no helper holds its folder,
+// removes its files and lets the commit take its own next step.
+func TestConfirmCheckStoppedReleasesOnlyThatCheck(t *testing.T) {
+	s := newCrashedDependencyCheck(t)
+	require.NoError(t, s.cp.finishAdoptionDependencyCheck(s.user, s.insp, s.pending))
+	require.FileExists(t, filepath.Join(s.dir, checkScratchFile), "the helper left the check's scratch")
+	adoptionTestGit(t, s.repo, "rm", "-q", "-r", "design")
+	writeWorkspaceFiles(t, s.repo, map[string]string{"main.go": "package main\n\nfunc main() {}\n"})
+	adoptionTestGit(t, s.repo, "add", "main.go")
+	adoptionTestGit(t, s.repo, "commit", "-q", "-m", "Keep only the program")
+	plain := genhighbay.RepositoryCommit(adoptionTestGit(t, s.repo, "rev-parse", "HEAD"))
+	confirm := func(ctx context.Context, opID string) error {
+		return s.cp.ConfirmCheckStopped(ctx, &genhighbay.ConfirmCheckStoppedPayload{OpID: opID})
+	}
+
+	overview, err := s.cp.GetWorkspace(s.user)
+	require.NoError(t, err)
+	require.EqualValues(t, repoclass.ClassGo, overview.Adoption.Repository.Class)
+	assert.EqualValues(t, "confirm_check_stopped", overview.Adoption.NextAction)
+	require.NotNil(t, overview.Adoption.UnconfirmedCheck)
+	assert.Equal(t, s.target.Commit, overview.Adoption.UnconfirmedCheck.Commit)
+	_, err = s.cp.RunBaselineCheck(s.user, &genhighbay.RunBaselineCheckPayload{Commit: plain})
+	assertRefusalSays(t, err, "unprocessable", "resolve the repository setup shown in Discover")
+
+	stranger := WithPrincipal(t.Context(), Principal{ID: "someone-else", Kind: CallerUser})
+	assertRefusalSays(t, confirm(stranger, s.pending.OpID), "forbidden", "only the project owner")
+	assertRefusalSays(t, confirm(s.user, newOperationID()), "conflict", "no check with this operation ID")
+	fd := holdOperationFolder(t, s.dir)
+	assertRefusalSays(t, confirm(s.user, s.pending.OpID), "conflict", "a check helper still holds")
+	require.NoError(t, unix.Close(fd))
+	assert.FileExists(t, filepath.Join(s.dir, activeCheckFile), "a refused confirmation removes nothing")
+	assert.Equal(t, s.pending.OpID, s.slot())
+
+	require.NoError(t, confirm(s.user, s.pending.OpID))
+	s.cp.work.wait(checkWork)
+	assert.NoFileExists(t, filepath.Join(s.dir, activeCheckFile))
+	assert.NoFileExists(t, filepath.Join(s.dir, checkScratchFile))
+	unfinished := s.pending
+	unfinished.State, unfinished.Message = "failed", "The dependency check did not finish. Retry it on this commit."
+	saved := s.load(t)
+	assert.Equal(t, unfinished, *saved.Dependencies)
+	assert.Empty(t, s.slot())
+	overview, err = s.cp.GetWorkspace(s.user)
+	require.NoError(t, err)
+	assert.EqualValues(t, "run_baseline", overview.Adoption.NextAction, "the plain Go commit takes its own step")
+	assert.Nil(t, overview.Adoption.UnconfirmedCheck)
+	// The check's own commit offers the owner's retry.
+	onCheckedCommit := s.cp.adoptionForDesign(s.insp, s.target, saved, "")
+	assert.EqualValues(t, "retry_design_dependencies", onCheckedCommit.NextAction)
+	assert.Equal(t, &unfinished.Message, onCheckedCommit.DependencyCheckFailure)
+	// A page that still shows the confirmation is refused.
+	assertRefusalSays(t, confirm(s.user, s.pending.OpID), "conflict", "no check with this operation ID")
+}
+
+// TestConfirmCheckStoppedRefusesAReplacedFolderOrShutdown covers the remaining
+// refusals, each leaving the check unconfirmed with its files: a project
+// folder replaced since the server opened it, a saved check of another
+// folder, and a server shutting down.
+func TestConfirmCheckStoppedRefusesAReplacedFolderOrShutdown(t *testing.T) {
+	t.Run("the project folder was replaced", func(t *testing.T) {
+		s := newUnconfirmedDependencyCheck(t)
+		moved := s.repo + "-moved"
+		require.NoError(t, os.Rename(s.repo, moved))
+		t.Cleanup(func() { require.NoError(t, os.Rename(moved, s.repo)) })
+		require.NoError(t, os.Mkdir(s.repo, 0o700))
+		t.Cleanup(func() { require.NoError(t, os.Remove(s.repo)) })
+		err := s.cp.ConfirmCheckStopped(s.user, &genhighbay.ConfirmCheckStoppedPayload{OpID: s.pending.OpID})
+		assertRefusalSays(t, err, "unprocessable", "was replaced or removed")
+		assert.Equal(t, "cleanup_failed", s.load(t).Dependencies.State)
+		assert.FileExists(t, filepath.Join(s.dir, activeCheckFile))
+	})
+	t.Run("the check read another folder", func(t *testing.T) {
+		s := newUnconfirmedDependencyCheck(t)
+		saved := s.load(t)
+		elsewhere := *saved.Dependencies
+		elsewhere.Target.Directory, elsewhere.Target.Inode = realTempDir(t), s.target.Inode+1
+		saved.Dependencies = &elsewhere
+		require.NoError(t, s.cp.cards.saveAdoption(saved))
+		err := s.cp.ConfirmCheckStopped(s.user, &genhighbay.ConfirmCheckStoppedPayload{OpID: s.pending.OpID})
+		assertRefusalSays(t, err, "conflict", "no check with this operation ID")
+		assert.Equal(t, "cleanup_failed", s.load(t).Dependencies.State)
+		assert.FileExists(t, filepath.Join(s.dir, activeCheckFile))
+	})
+	t.Run("the server is shutting down", func(t *testing.T) {
+		s := newUnconfirmedDependencyCheck(t)
+		s.cp.cancelServer()
+		err := s.cp.ConfirmCheckStopped(s.user, &genhighbay.ConfirmCheckStoppedPayload{OpID: s.pending.OpID})
+		assertRefusalSays(t, err, "unavailable", "shutting down")
+		assert.Equal(t, "cleanup_failed", s.load(t).Dependencies.State)
+		assert.FileExists(t, filepath.Join(s.dir, activeCheckFile))
+	})
+}
+
+// TestConfirmedCheckStaysUnconfirmedUntilSaved covers a server that stops
+// after the confirmation removed the check's marker but before it saved the
+// check: the next run still asks for the confirmation, and confirming again
+// finishes.
+func TestConfirmedCheckStaysUnconfirmedUntilSaved(t *testing.T) {
+	s := newUnconfirmedDependencyCheck(t)
+	require.NoError(t, clearConfirmedCheck(s.dir))
+	require.NoFileExists(t, filepath.Join(s.dir, activeCheckFile))
+	s.restart(t)
+
+	assert.Equal(t, s.pending.OpID, s.slot())
+	overview, err := s.cp.GetWorkspace(s.user)
+	require.NoError(t, err)
+	assert.EqualValues(t, "confirm_check_stopped", overview.Adoption.NextAction)
+	require.NoError(t, s.cp.ConfirmCheckStopped(s.user, &genhighbay.ConfirmCheckStoppedPayload{OpID: s.pending.OpID}))
+	assert.Equal(t, "failed", s.load(t).Dependencies.State)
+	assert.Empty(t, s.slot())
 }
 
 // TestDependencyCheckReadsOnlyTheVerifiedRepository verifies that the check
@@ -172,31 +314,112 @@ func newSavedDependencyCheck(t *testing.T, helper CheckHelper) savedDependencyCh
 	repo := newCommittedDesignModule(t)
 	team := testTeamBinding()
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
-	cp := newControlPlane(t, Options{
-		WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
 		CheckHelper: helper, CheckTimeout: time.Minute,
-	})
+	}
+	cp := newControlPlane(t, opts)
 	insp, target, err := cp.inspectAdoption(user)
 	require.NoError(t, err)
-	pending := adoptionDependencies{Target: target, Policy: cp.moduleFloorPolicy, OpID: newOperationID(), State: "checking"}
+	pending := adoptionDependencies{
+		Target: target, Policy: cp.moduleFloorPolicy, OpID: newOperationID(), StartedAt: dependencyCheckStart,
+		State: "checking",
+	}
 	adoption, err := cp.cards.loadAdoption()
 	require.NoError(t, err)
 	adoption.Dependencies = &pending
 	require.NoError(t, cp.cards.saveAdoption(adoption))
 	return savedDependencyCheck{
-		cp: cp, user: user, repo: repo, insp: insp, target: target, pending: pending,
+		opts: opts, cp: cp, user: user, repo: repo, insp: insp, target: target, pending: pending,
 		dir: filepath.Join(cp.checkWorkDir, pending.OpID),
 	}
 }
 
-// claim takes the request's dependency step as a restart does, under the
-// workspace read lock and the card lock.
-func (s savedDependencyCheck) claim() error {
-	s.cp.workspaceMu.RLock()
-	defer s.cp.workspaceMu.RUnlock()
+// newCrashedDependencyCheck returns a saved check that holds the slot, whose
+// helper marks the operation's Go commands as started and exits without a
+// result, as a helper killed mid-check does.
+func newCrashedDependencyCheck(t *testing.T) savedDependencyCheck {
+	t.Helper()
+	script := filepath.Join(realTempDir(t), "check-run")
+	s := newSavedDependencyCheck(t, func() *exec.Cmd { return exec.Command(script) })
+	require.NoError(t, os.WriteFile(script, []byte("#!/bin/sh\n: > "+
+		shellQuoteForTest(filepath.Join(s.dir, activeCheckFile))+"\nexit 1\n"), 0o700))
 	s.cp.mu.Lock()
-	defer s.cp.mu.Unlock()
-	return s.cp.claimAdoptionDependencyCheck(s.user, s.insp, s.target)
+	s.cp.activeAdoptionBaseline = s.pending.OpID
+	s.cp.mu.Unlock()
+	return s
+}
+
+// newUnconfirmedDependencyCheck returns a saved check that the restarted
+// server found with its active marker, so it is cleanup_failed.
+func newUnconfirmedDependencyCheck(t *testing.T) savedDependencyCheck {
+	t.Helper()
+	s := newSavedDependencyCheck(t, func() *exec.Cmd {
+		t.Error("the check started a helper while its earlier Go commands may still run")
+		return exec.Command("false")
+	})
+	markOperationActive(t, s.dir)
+	s.restart(t)
+	require.Equal(t, "cleanup_failed", s.load(t).Dependencies.State)
+	return s
+}
+
+// holdOperationFolder holds the lock of the operation folder dir, creating it
+// when missing, as a check helper from an earlier run of the server does,
+// until the test closes the returned descriptor.
+func holdOperationFolder(t *testing.T, dir string) int {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	fd, err := unix.Open(dir, openDirFlags, 0)
+	require.NoError(t, err)
+	require.NoError(t, unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB))
+	return fd
+}
+
+// markOperationActive creates the operation folder dir with the marker a
+// helper writes before it starts the check's Go commands.
+func markOperationActive(t *testing.T, dir string) {
+	t.Helper()
+	require.NoError(t, os.Mkdir(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, activeCheckFile), nil, 0o600))
+}
+
+// restart closes the server and starts another on the same project state, as
+// when the server stopped while the check ran.
+func (s *savedDependencyCheck) restart(t *testing.T) {
+	t.Helper()
+	require.NoError(t, s.cp.Close())
+	s.cp = newControlPlane(t, s.opts)
+}
+
+// advance commits an empty change, so the checkout moves to a later commit
+// of the same module, and returns that commit.
+func (s *savedDependencyCheck) advance(t *testing.T) genhighbay.RepositoryCommit {
+	t.Helper()
+	adoptionTestGit(t, s.repo, "commit", "-q", "--allow-empty", "-m", "Advance while checking dependencies")
+	return genhighbay.RepositoryCommit(adoptionTestGit(t, s.repo, "rev-parse", "HEAD"))
+}
+
+// saveRequest saves the owner's request on commit under the submission key
+// key, as Discover does.
+func (s savedDependencyCheck) saveRequest(
+	t *testing.T, commit genhighbay.RepositoryCommit, key string,
+) *genhighbay.SubmittedBrief {
+	t.Helper()
+	brief, err := s.cp.StartRepositoryBrief(s.user, &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: key, Commit: commit,
+		Brief: "Add an order lookup.", Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
+		Attachments: []*genhighbay.TeamMessageAttachment{},
+	})
+	require.NoError(t, err)
+	return brief
+}
+
+// slot reads the check slot.
+func (s savedDependencyCheck) slot() string {
+	s.cp.mu.RLock()
+	defer s.cp.mu.RUnlock()
+	return s.cp.activeAdoptionBaseline
 }
 
 // load reads the saved adoption.

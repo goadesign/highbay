@@ -141,7 +141,7 @@ var BaselineCheck = Type("BaselineCheck", func() {
 var WorkspaceNextAction = Type("WorkspaceNextAction", String, func() {
 	Description("The single step the owner can take from the current workspace and saved evidence. The server derives it from the repository inspection and baseline; each value is a workspace step, never a per-request one.")
 	Enum("write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update",
-		"check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies",
+		"check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "confirm_check_stopped",
 		"prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request")
 })
 
@@ -269,6 +269,21 @@ var ServiceImportFile = Type("ServiceImportFile", func() {
 	Required("op_id", "commit", "path", "findings", "content")
 })
 
+// UnconfirmedCheck identifies a repository check whose commands Highbay could
+// not confirm ended, so the owner can check them before confirming.
+var UnconfirmedCheck = Type("UnconfirmedCheck", func() {
+	Description("A design dependency check that ended without Highbay confirming that the Go commands it may have started, and the programs they started, exited. Highbay starts no other repository check in the project until the owner confirms with confirm_check_stopped that they ended.")
+	Attribute("op_id", String, "Server-issued operation ID of the check. Pass it to confirm_check_stopped.", func() {
+		Pattern("^[0-9a-f]{32}$")
+	})
+	Attribute("commit", RepositoryCommit, "Exact commit the check read.")
+	Attribute("module_path", String, "Import path of the Go module the check read.")
+	Attribute("started_at", String, "When Highbay started the check.", func() {
+		Format(FormatDateTime)
+	})
+	Required("op_id", "commit", "module_path", "started_at")
+})
+
 // WorkspaceAdoption supplies Discover with repository facts and the next available action.
 var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
 	Description("The repository inspection and baseline evidence before the project's first design.")
@@ -280,6 +295,7 @@ var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
 	})
 	Attribute("import_check_failure", ServiceImportCheckFailure, "Why the service check stopped. Present when the next action is retry_service_imports.")
 	Attribute("service_imports", ServiceImportReview, "Existing service source findings on this commit. When the next action is review_service_imports, choose whether to migrate or leave them in place before design.")
+	Attribute("unconfirmed_check", UnconfirmedCheck, "The check whose commands Highbay could not confirm ended, which can name an earlier commit. Present exactly when the next action is confirm_check_stopped, whatever commit is checked out.")
 	Attribute("next_action", WorkspaceNextAction, "The one next step for this workspace, derived by the server from the inspection and baseline.")
 	Required("repository", "next_action")
 })
@@ -393,6 +409,25 @@ func adoptionMethods() {
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 			Response("not_implemented", StatusNotImplemented)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("confirm_check_stopped", func() {
+		Description("Record the project owner's confirmation that the commands of the unconfirmed check Discover shows have ended. Highbay removes that check's temporary files and records the check as unfinished, so its commit offers a retry, then lets queued work on the current commit continue. It stops no process and keeps every saved request. Read get_workspace for the next action.")
+		Payload(func() {
+			Attribute("op_id", String, "Operation ID of the unconfirmed_check Discover shows.", func() {
+				Pattern("^[0-9a-f]{32}$")
+			})
+			Required("op_id")
+		})
+		Error("conflict", ErrorResult, "No check with this operation ID waits for confirmation, or a check helper still holds its files. Read get_workspace for the current step.")
+		Error("unprocessable", ErrorResult, "The project folder no longer matches the folder this server opened.")
+		Error("unavailable", ErrorResult, "The project server is shutting down.")
+		HTTP(func() {
+			POST("/workspace/adoption/checks/{op_id}/confirm-stopped")
+			Response(StatusNoContent)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
 			Response("unavailable", StatusServiceUnavailable)
 		})
 	})

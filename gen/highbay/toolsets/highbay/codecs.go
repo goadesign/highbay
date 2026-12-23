@@ -7690,6 +7690,31 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check")},
+		JSONType:    "object",
+		Description: "The check whose commands Highbay could not confirm ended, which can name an earlier commit. Present exactly when the next action is confirm_check_stopped, whatever commit is checked out.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Server-issued operation ID of the check. Pass it to confirm_check_stopped.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit the check read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Import path of the Go module the check read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("started_at")},
+		JSONType:    "string",
+		Description: "When Highbay started the check.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
 		JSONType:    "string",
 		Description: "The one next step for this workspace, derived by the server from the inspection and baseline.",
@@ -9185,6 +9210,31 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 				Value:         "unowned_files",
 			},
 		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check")},
+		JSONType:    "object",
+		Description: "The check whose commands Highbay could not confirm ended, which can name an earlier commit. Present exactly when the next action is confirm_check_stopped, whatever commit is checked out.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Server-issued operation ID of the check. Pass it to confirm_check_stopped.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit the check read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Import path of the Go module the check read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("started_at")},
+		JSONType:    "string",
+		Description: "When Highbay started the check.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
@@ -18170,6 +18220,31 @@ var getBriefResultFields = []tools.FieldMetadata{
 				Value:         "unowned_files",
 			},
 		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check")},
+		JSONType:    "object",
+		Description: "The check whose commands Highbay could not confirm ended, which can name an earlier commit. Present exactly when the next action is confirm_check_stopped, whatever commit is checked out.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Server-issued operation ID of the check. Pass it to confirm_check_stopped.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit the check read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Import path of the Go module the check read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("started_at")},
+		JSONType:    "string",
+		Description: "When Highbay started the check.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
@@ -84319,6 +84394,13 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 			); err != nil {
 				return err
 			}
+		case "unconfirmed_check":
+			if err := validateBeginChangeResultUnconfirmedCheckTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The check whose commands Highbay could not confirm ended, which can name an earlier commit. Present exactly when the next action is confirm_check_stopped, whatever commit is checked out.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"baseline",
@@ -84328,6 +84410,7 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 				"previous_baseline",
 				"repository",
 				"service_imports",
+				"unconfirmed_check",
 			})
 		}
 	}
@@ -85162,6 +85245,66 @@ func validateBeginChangeResultServiceFilesWithoutOwnerTransportJSONValue(path st
 			return unknownJSONFieldError(path, key, []string{
 				"count",
 				"file",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultUnconfirmedCheckTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultUnconfirmedCheckTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact commit the check read.",
+			); err != nil {
+				return err
+			}
+		case "module_path":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Import path of the Go module the check read.",
+			); err != nil {
+				return err
+			}
+		case "op_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Server-issued operation ID of the check. Pass it to confirm_check_stopped.",
+			); err != nil {
+				return err
+			}
+		case "started_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When Highbay started the check.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+				"module_path",
+				"op_id",
+				"started_at",
 			})
 		}
 	}
@@ -97811,6 +97954,9 @@ func decodeWorkspaceAdoptionTransportToWorkspaceAdoption(v *toolhttp.WorkspaceAd
 	if v.ServiceImports != nil {
 		res.ServiceImports = decodeServiceImportReviewTransportToServiceImportReview(v.ServiceImports)
 	}
+	if v.UnconfirmedCheck != nil {
+		res.UnconfirmedCheck = decodeUnconfirmedCheckTransportToUnconfirmedCheck(v.UnconfirmedCheck)
+	}
 
 	return res
 }
@@ -98015,6 +98161,16 @@ func decodeServiceFilesWithoutOwnerTransportToServiceFilesWithoutOwner(v *toolht
 
 	return res
 }
+func decodeUnconfirmedCheckTransportToUnconfirmedCheck(v *toolhttp.UnconfirmedCheckTransport) *UnconfirmedCheck {
+	res := &UnconfirmedCheck{
+		OpID:       *v.OpID,
+		Commit:     RepositoryCommit(*v.Commit),
+		ModulePath: *v.ModulePath,
+		StartedAt:  *v.StartedAt,
+	}
+
+	return res
+}
 func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *toolhttp.WorkspaceAdoptionTransport {
 	res := &toolhttp.WorkspaceAdoptionTransport{
 		DependencyCheckFailure: v.DependencyCheckFailure,
@@ -98033,6 +98189,9 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *
 	}
 	if v.ServiceImports != nil {
 		res.ServiceImports = encodeServiceImportReviewToServiceImportReviewTransport(v.ServiceImports)
+	}
+	if v.UnconfirmedCheck != nil {
+		res.UnconfirmedCheck = encodeUnconfirmedCheckToUnconfirmedCheckTransport(v.UnconfirmedCheck)
 	}
 
 	return res
@@ -98242,6 +98401,17 @@ func encodeServiceFilesWithoutOwnerToServiceFilesWithoutOwnerTransport(v *Servic
 		Count: &v.Count,
 		File:  &v.File,
 	}
+
+	return res
+}
+func encodeUnconfirmedCheckToUnconfirmedCheckTransport(v *UnconfirmedCheck) *toolhttp.UnconfirmedCheckTransport {
+	res := &toolhttp.UnconfirmedCheckTransport{
+		OpID:       &v.OpID,
+		ModulePath: &v.ModulePath,
+		StartedAt:  &v.StartedAt,
+	}
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 
 	return res
 }

@@ -8220,6 +8220,81 @@ type RerunBaselineCheckForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// ConfirmCheckStoppedConflictResponseBody is the type of the "highbay" service
+// "confirm_check_stopped" endpoint HTTP response body for the "conflict" error.
+type ConfirmCheckStoppedConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ConfirmCheckStoppedUnprocessableResponseBody is the type of the "highbay"
+// service "confirm_check_stopped" endpoint HTTP response body for the
+// "unprocessable" error.
+type ConfirmCheckStoppedUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ConfirmCheckStoppedUnavailableResponseBody is the type of the "highbay"
+// service "confirm_check_stopped" endpoint HTTP response body for the
+// "unavailable" error.
+type ConfirmCheckStoppedUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ConfirmCheckStoppedForbiddenResponseBody is the type of the "highbay"
+// service "confirm_check_stopped" endpoint HTTP response body for the
+// "forbidden" error.
+type ConfirmCheckStoppedForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // GetBaselineTestFailuresForbiddenResponseBody is the type of the "highbay"
 // service "get_baseline_test_failures" endpoint HTTP response body for the
 // "forbidden" error.
@@ -17087,6 +17162,10 @@ type WorkspaceAdoptionResponseBody struct {
 	// review_service_imports, choose whether to migrate or leave them in place
 	// before design.
 	ServiceImports *ServiceImportReviewResponseBody `form:"service_imports,omitempty" json:"service_imports,omitempty" xml:"service_imports,omitempty"`
+	// The check whose commands Highbay could not confirm ended, which can name an
+	// earlier commit. Present exactly when the next action is
+	// confirm_check_stopped, whatever commit is checked out.
+	UnconfirmedCheck *UnconfirmedCheckResponseBody `form:"unconfirmed_check,omitempty" json:"unconfirmed_check,omitempty" xml:"unconfirmed_check,omitempty"`
 	// The one next step for this workspace, derived by the server from the
 	// inspection and baseline.
 	NextAction string `form:"next_action" json:"next_action" xml:"next_action"`
@@ -17243,6 +17322,18 @@ type ServiceFilesWithoutOwnerResponseBody struct {
 	// Module-relative path of the first such file in source order. The baseline
 	// check output lists every file.
 	File string `form:"file" json:"file" xml:"file"`
+}
+
+// UnconfirmedCheckResponseBody is used to define fields on response body types.
+type UnconfirmedCheckResponseBody struct {
+	// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
+	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
+	// Exact commit the check read.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Import path of the Go module the check read.
+	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
+	// When Highbay started the check.
+	StartedAt string `form:"started_at" json:"started_at" xml:"started_at"`
 }
 
 // TestRepairResponseBody is used to define fields on response body types.
@@ -49023,6 +49114,66 @@ func NewRerunBaselineCheckForbiddenResponseBody(res *goa.ServiceError) *RerunBas
 	return body
 }
 
+// NewConfirmCheckStoppedConflictResponseBody builds the HTTP response body
+// from the result of the "confirm_check_stopped" endpoint of the "highbay"
+// service.
+func NewConfirmCheckStoppedConflictResponseBody(res *goa.ServiceError) *ConfirmCheckStoppedConflictResponseBody {
+	body := &ConfirmCheckStoppedConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewConfirmCheckStoppedUnprocessableResponseBody builds the HTTP response
+// body from the result of the "confirm_check_stopped" endpoint of the
+// "highbay" service.
+func NewConfirmCheckStoppedUnprocessableResponseBody(res *goa.ServiceError) *ConfirmCheckStoppedUnprocessableResponseBody {
+	body := &ConfirmCheckStoppedUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewConfirmCheckStoppedUnavailableResponseBody builds the HTTP response body
+// from the result of the "confirm_check_stopped" endpoint of the "highbay"
+// service.
+func NewConfirmCheckStoppedUnavailableResponseBody(res *goa.ServiceError) *ConfirmCheckStoppedUnavailableResponseBody {
+	body := &ConfirmCheckStoppedUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewConfirmCheckStoppedForbiddenResponseBody builds the HTTP response body
+// from the result of the "confirm_check_stopped" endpoint of the "highbay"
+// service.
+func NewConfirmCheckStoppedForbiddenResponseBody(res *goa.ServiceError) *ConfirmCheckStoppedForbiddenResponseBody {
+	body := &ConfirmCheckStoppedForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewGetBaselineTestFailuresForbiddenResponseBody builds the HTTP response
 // body from the result of the "get_baseline_test_failures" endpoint of the
 // "highbay" service.
@@ -54647,6 +54798,15 @@ func NewRerunBaselineCheckPayload(body *RerunBaselineCheckRequestBody) *highbay.
 	v := &highbay.RerunBaselineCheckPayload{
 		OpID: *body.OpID,
 	}
+
+	return v
+}
+
+// NewConfirmCheckStoppedPayload builds a highbay service confirm_check_stopped
+// endpoint payload.
+func NewConfirmCheckStoppedPayload(opID string) *highbay.ConfirmCheckStoppedPayload {
+	v := &highbay.ConfirmCheckStoppedPayload{}
+	v.OpID = opID
 
 	return v
 }

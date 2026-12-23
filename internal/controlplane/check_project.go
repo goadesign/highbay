@@ -187,19 +187,12 @@ func recoverIdleCheck(dir string) (bool, error) {
 // that still records its scratch comes with the error naming the marker the
 // person clears once they verified the commands exited.
 func readCheckOperation(dir string) (checkOperationState, error) {
-	fd, err := unix.Open(dir, openDirFlags, 0)
-	if errors.Is(err, os.ErrNotExist) {
-		return checkOperationIdle, nil
-	}
-	if err != nil {
+	lock, held, err := lockCheckOperation(dir)
+	switch {
+	case held:
+		return checkOperationHeld, err
+	case lock == nil:
 		return checkOperationIdle, err
-	}
-	lock := os.NewFile(uintptr(fd), dir)
-	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
-		if errors.Is(err, unix.EWOULDBLOCK) {
-			return checkOperationHeld, lock.Close()
-		}
-		return checkOperationIdle, errors.Join(err, lock.Close())
 	}
 	inUse, err := recoverHeldCheck(lock)
 	err = errors.Join(err, releaseCheckLock(lock))
@@ -207,6 +200,47 @@ func readCheckOperation(dir string) (checkOperationState, error) {
 		return checkOperationUnconfirmed, err
 	}
 	return checkOperationIdle, err
+}
+
+// clearConfirmedCheck removes the active marker and the recorded scratch of
+// the operation folder dir once its owner confirmed that the check's commands
+// ended. removeOperationScratch removes the marker first, so a crash leaves
+// only scratch that recovery removes. A folder a check helper still holds is
+// refused before anything is removed, and a missing folder has nothing left.
+func clearConfirmedCheck(dir string) error {
+	lock, held, err := lockCheckOperation(dir)
+	switch {
+	case held:
+		return errors.Join(genhighbay.MakeConflict(errors.New(
+			"a check helper still holds this check's files; confirm again once it exits")), err)
+	case lock == nil:
+		return err
+	}
+	if err := verifyCheckEvidenceName(lock); err != nil {
+		return errors.Join(err, releaseCheckLock(lock))
+	}
+	return errors.Join(removeOperationScratch(lock), releaseCheckLock(lock))
+}
+
+// lockCheckOperation opens the operation folder dir and takes its lock without
+// waiting. It returns no lock for a missing folder, and held when a check
+// helper holds the lock.
+func lockCheckOperation(dir string) (lock *os.File, held bool, err error) {
+	fd, err := unix.Open(dir, openDirFlags, 0)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	lock = os.NewFile(uintptr(fd), dir)
+	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		if errors.Is(err, unix.EWOULDBLOCK) {
+			return nil, true, lock.Close()
+		}
+		return nil, false, errors.Join(err, lock.Close())
+	}
+	return lock, false, nil
 }
 
 // recoverHeldCheck uses the original operation directory held by the server

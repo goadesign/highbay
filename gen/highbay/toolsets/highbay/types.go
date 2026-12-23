@@ -4566,6 +4566,17 @@ type (
 	// UnavailableBuildWorker is a nested type used by the generated JSON contract.
 	UnavailableBuildWorker = struct {
 	}
+	// UnconfirmedCheck is a nested type used by the generated JSON contract.
+	UnconfirmedCheck = struct {
+		// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
+		OpID string
+		// Exact commit the check read.
+		Commit RepositoryCommit
+		// Import path of the Go module the check read.
+		ModulePath string
+		// When Highbay started the check.
+		StartedAt string
+	}
 	// UnreadableWorkspaceChange is a nested type used by the generated JSON contract.
 	UnreadableWorkspaceChange = struct {
 		// Identifier of the owner's matching brief, when it can be established.
@@ -4852,6 +4863,10 @@ type (
 		// review_service_imports, choose whether to migrate or leave them in place
 		// before design.
 		ServiceImports *ServiceImportReview
+		// The check whose commands Highbay could not confirm ended, which can name an
+		// earlier commit. Present exactly when the next action is
+		// confirm_check_stopped, whatever commit is checked out.
+		UnconfirmedCheck *UnconfirmedCheck
 		// The one next step for this workspace, derived by the server from the
 		// inspection and baseline.
 		NextAction WorkspaceNextAction

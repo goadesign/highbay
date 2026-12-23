@@ -5739,6 +5739,20 @@ type (
 	// the public tool type.
 	UnavailableBuildWorkerTransport struct {
 	}
+	// UnconfirmedCheckTransport is the internal JSON transport type for UnconfirmedCheckTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	UnconfirmedCheckTransport struct {
+		// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
+		OpID *string `json:"op_id"`
+		// Exact commit the check read.
+		Commit *RepositoryCommitTransport `json:"commit"`
+		// Import path of the Go module the check read.
+		ModulePath *string `json:"module_path"`
+		// When Highbay started the check.
+		StartedAt *string `json:"started_at"`
+	}
 	// UnreadableWorkspaceChangeTransport is the internal JSON transport type for UnreadableWorkspaceChangeTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -6094,6 +6108,10 @@ type (
 		// review_service_imports, choose whether to migrate or leave them in place
 		// before design.
 		ServiceImports *ServiceImportReviewTransport `json:"service_imports,omitempty"`
+		// The check whose commands Highbay could not confirm ended, which can name an
+		// earlier commit. Present exactly when the next action is
+		// confirm_check_stopped, whatever commit is checked out.
+		UnconfirmedCheck *UnconfirmedCheckTransport `json:"unconfirmed_check,omitempty"`
 		// The one next step for this workspace, derived by the server from the
 		// inspection and baseline.
 		NextAction *WorkspaceNextActionTransport `json:"next_action"`

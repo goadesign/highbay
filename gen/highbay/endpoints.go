@@ -67,6 +67,7 @@ type Endpoints struct {
 	ApproveAndMerge               goa.Endpoint
 	RunBaselineCheck              goa.Endpoint
 	RerunBaselineCheck            goa.Endpoint
+	ConfirmCheckStopped           goa.Endpoint
 	GetBaselineTestFailures       goa.Endpoint
 	GetBaselineTestSource         goa.Endpoint
 	ListRepositoryFindingFiles    goa.Endpoint
@@ -223,6 +224,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ApproveAndMerge:               NewApproveAndMergeEndpoint(s),
 		RunBaselineCheck:              NewRunBaselineCheckEndpoint(s),
 		RerunBaselineCheck:            NewRerunBaselineCheckEndpoint(s),
+		ConfirmCheckStopped:           NewConfirmCheckStoppedEndpoint(s),
 		GetBaselineTestFailures:       NewGetBaselineTestFailuresEndpoint(s),
 		GetBaselineTestSource:         NewGetBaselineTestSourceEndpoint(s),
 		ListRepositoryFindingFiles:    NewListRepositoryFindingFilesEndpoint(s),
@@ -369,6 +371,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ApproveAndMerge = m(e.ApproveAndMerge)
 	e.RunBaselineCheck = m(e.RunBaselineCheck)
 	e.RerunBaselineCheck = m(e.RerunBaselineCheck)
+	e.ConfirmCheckStopped = m(e.ConfirmCheckStopped)
 	e.GetBaselineTestFailures = m(e.GetBaselineTestFailures)
 	e.GetBaselineTestSource = m(e.GetBaselineTestSource)
 	e.ListRepositoryFindingFiles = m(e.ListRepositoryFindingFiles)
@@ -911,6 +914,15 @@ func NewRerunBaselineCheckEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RerunBaselineCheckPayload)
 		return s.RerunBaselineCheck(ctx, p)
+	}
+}
+
+// NewConfirmCheckStoppedEndpoint returns an endpoint function that calls the
+// method "confirm_check_stopped" of service "highbay".
+func NewConfirmCheckStoppedEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ConfirmCheckStoppedPayload)
+		return nil, s.ConfirmCheckStopped(ctx, p)
 	}
 }
 

@@ -310,6 +310,8 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
       return { variant: "accent", label: "Checking design dependencies" };
     case "retry_design_dependencies":
       return { variant: "warning", label: "Dependency check failed" };
+    case "confirm_check_stopped":
+      return { variant: "warning", label: "Check earlier commands" };
     case "prepare_service_imports":
       return { variant: "warning", label: "Check service boundaries" };
     case "checking_service_imports":

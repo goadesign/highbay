@@ -297,8 +297,9 @@ func (p *heldBaselineProject) setWakeErr(err error) {
 // TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck checks the claim against the
 // saved record of the operation holding the check slot: a check of the
 // request's own checkout counts, including one that moved on to its next
-// check, while another module or folder on the same commit, a free slot, or a
-// request saved earlier with a migration strategy does not.
+// check, while another module or folder on the same commit, a free slot, a
+// check that waits for the owner to confirm its commands ended, or a request
+// saved earlier with a migration strategy does not.
 func TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck(t *testing.T) {
 	t.Parallel()
 	const commit genhighbay.RepositoryCommit = "1111111111111111111111111111111111111111"
@@ -328,6 +329,8 @@ func TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck(t *testing.T) {
 	}{
 		{name: "the design's dependency check", target: &design, slot: dependencies, claims: true,
 			saved: savedAdoption{Dependencies: &adoptionDependencies{Target: design, OpID: dependencies, State: "checking"}}},
+		{name: "a dependency check waiting for the owner's confirmation", target: &design, slot: dependencies,
+			saved: savedAdoption{Dependencies: &adoptionDependencies{Target: design, OpID: dependencies, State: "cleanup_failed"}}},
 		{name: "the baseline that check handed the slot to", target: &design, slot: baseline, claims: true,
 			saved: savedAdoption{Dependencies: passedDependencies, Baseline: running, BaselineTarget: design}},
 		{name: "another module's baseline on the same commit", target: &design, slot: baseline,

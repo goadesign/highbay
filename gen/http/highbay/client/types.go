@@ -8220,6 +8220,81 @@ type RerunBaselineCheckForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// ConfirmCheckStoppedConflictResponseBody is the type of the "highbay" service
+// "confirm_check_stopped" endpoint HTTP response body for the "conflict" error.
+type ConfirmCheckStoppedConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ConfirmCheckStoppedUnprocessableResponseBody is the type of the "highbay"
+// service "confirm_check_stopped" endpoint HTTP response body for the
+// "unprocessable" error.
+type ConfirmCheckStoppedUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ConfirmCheckStoppedUnavailableResponseBody is the type of the "highbay"
+// service "confirm_check_stopped" endpoint HTTP response body for the
+// "unavailable" error.
+type ConfirmCheckStoppedUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ConfirmCheckStoppedForbiddenResponseBody is the type of the "highbay"
+// service "confirm_check_stopped" endpoint HTTP response body for the
+// "forbidden" error.
+type ConfirmCheckStoppedForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // GetBaselineTestFailuresForbiddenResponseBody is the type of the "highbay"
 // service "get_baseline_test_failures" endpoint HTTP response body for the
 // "forbidden" error.
@@ -17087,6 +17162,10 @@ type WorkspaceAdoptionResponseBody struct {
 	// review_service_imports, choose whether to migrate or leave them in place
 	// before design.
 	ServiceImports *ServiceImportReviewResponseBody `form:"service_imports,omitempty" json:"service_imports,omitempty" xml:"service_imports,omitempty"`
+	// The check whose commands Highbay could not confirm ended, which can name an
+	// earlier commit. Present exactly when the next action is
+	// confirm_check_stopped, whatever commit is checked out.
+	UnconfirmedCheck *UnconfirmedCheckResponseBody `form:"unconfirmed_check,omitempty" json:"unconfirmed_check,omitempty" xml:"unconfirmed_check,omitempty"`
 	// The one next step for this workspace, derived by the server from the
 	// inspection and baseline.
 	NextAction *string `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
@@ -17243,6 +17322,18 @@ type ServiceFilesWithoutOwnerResponseBody struct {
 	// Module-relative path of the first such file in source order. The baseline
 	// check output lists every file.
 	File *string `form:"file,omitempty" json:"file,omitempty" xml:"file,omitempty"`
+}
+
+// UnconfirmedCheckResponseBody is used to define fields on response body types.
+type UnconfirmedCheckResponseBody struct {
+	// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
+	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
+	// Exact commit the check read.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Import path of the Go module the check read.
+	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
+	// When Highbay started the check.
+	StartedAt *string `form:"started_at,omitempty" json:"started_at,omitempty" xml:"started_at,omitempty"`
 }
 
 // TestRepairResponseBody is used to define fields on response body types.
@@ -45028,6 +45119,66 @@ func NewRerunBaselineCheckForbidden(body *RerunBaselineCheckForbiddenResponseBod
 	return v
 }
 
+// NewConfirmCheckStoppedConflict builds a highbay service
+// confirm_check_stopped endpoint conflict error.
+func NewConfirmCheckStoppedConflict(body *ConfirmCheckStoppedConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewConfirmCheckStoppedUnprocessable builds a highbay service
+// confirm_check_stopped endpoint unprocessable error.
+func NewConfirmCheckStoppedUnprocessable(body *ConfirmCheckStoppedUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewConfirmCheckStoppedUnavailable builds a highbay service
+// confirm_check_stopped endpoint unavailable error.
+func NewConfirmCheckStoppedUnavailable(body *ConfirmCheckStoppedUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewConfirmCheckStoppedForbidden builds a highbay service
+// confirm_check_stopped endpoint forbidden error.
+func NewConfirmCheckStoppedForbidden(body *ConfirmCheckStoppedForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewGetBaselineTestFailuresBaselineTestFailurePageOK builds a "highbay"
 // service "get_baseline_test_failures" endpoint result from a HTTP "OK"
 // response.
@@ -67847,6 +67998,102 @@ func ValidateRerunBaselineCheckForbiddenResponseBody(body *RerunBaselineCheckFor
 	return
 }
 
+// ValidateConfirmCheckStoppedConflictResponseBody runs the validations defined
+// on ConfirmCheckStoppedConflictResponseBody
+func ValidateConfirmCheckStoppedConflictResponseBody(body *ConfirmCheckStoppedConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateConfirmCheckStoppedUnprocessableResponseBody runs the validations
+// defined on ConfirmCheckStoppedUnprocessableResponseBody
+func ValidateConfirmCheckStoppedUnprocessableResponseBody(body *ConfirmCheckStoppedUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateConfirmCheckStoppedUnavailableResponseBody runs the validations
+// defined on ConfirmCheckStoppedUnavailableResponseBody
+func ValidateConfirmCheckStoppedUnavailableResponseBody(body *ConfirmCheckStoppedUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateConfirmCheckStoppedForbiddenResponseBody runs the validations
+// defined on ConfirmCheckStoppedForbiddenResponseBody
+func ValidateConfirmCheckStoppedForbiddenResponseBody(body *ConfirmCheckStoppedForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateGetBaselineTestFailuresForbiddenResponseBody runs the validations
 // defined on GetBaselineTestFailuresForbiddenResponseBody
 func ValidateGetBaselineTestFailuresForbiddenResponseBody(body *GetBaselineTestFailuresForbiddenResponseBody) (err error) {
@@ -87133,9 +87380,14 @@ func ValidateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.UnconfirmedCheck != nil {
+		if err2 := validateUnconfirmedCheckResponseBody(body.UnconfirmedCheck, "body.unconfirmed_check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.NextAction != nil {
-		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "check_design_dependencies" || *body.NextAction == "checking_design_dependencies" || *body.NextAction == "retry_design_dependencies" || *body.NextAction == "prepare_service_imports" || *body.NextAction == "checking_service_imports" || *body.NextAction == "retry_service_imports" || *body.NextAction == "review_service_imports" || *body.NextAction == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "check_design_dependencies" || *body.NextAction == "checking_design_dependencies" || *body.NextAction == "retry_design_dependencies" || *body.NextAction == "confirm_check_stopped" || *body.NextAction == "prepare_service_imports" || *body.NextAction == "checking_service_imports" || *body.NextAction == "retry_service_imports" || *body.NextAction == "review_service_imports" || *body.NextAction == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -87180,9 +87432,14 @@ func validateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody, 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.UnconfirmedCheck != nil {
+		if err2 := validateUnconfirmedCheckResponseBody(body.UnconfirmedCheck, path+".unconfirmed_check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.NextAction != nil {
-		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "check_design_dependencies" || *body.NextAction == "checking_design_dependencies" || *body.NextAction == "retry_design_dependencies" || *body.NextAction == "prepare_service_imports" || *body.NextAction == "checking_service_imports" || *body.NextAction == "retry_service_imports" || *body.NextAction == "review_service_imports" || *body.NextAction == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "check_design_dependencies" || *body.NextAction == "checking_design_dependencies" || *body.NextAction == "retry_design_dependencies" || *body.NextAction == "confirm_check_stopped" || *body.NextAction == "prepare_service_imports" || *body.NextAction == "checking_service_imports" || *body.NextAction == "retry_service_imports" || *body.NextAction == "review_service_imports" || *body.NextAction == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -87863,6 +88120,60 @@ func validateServiceFilesWithoutOwnerResponseBody(body *ServiceFilesWithoutOwner
 		if *body.Count < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".count", *body.Count, 1, true))
 		}
+	}
+	return
+}
+
+// ValidateUnconfirmedCheckResponseBody runs the validations defined on
+// UnconfirmedCheck
+func ValidateUnconfirmedCheckResponseBody(body *UnconfirmedCheckResponseBody) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if body.StartedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
+	}
+	if body.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *body.OpID, "^[0-9a-f]{32}$"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.StartedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *body.StartedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateUnconfirmedCheckResponseBody checks UnconfirmedCheck and reports
+// errors using the path supplied by its caller
+func validateUnconfirmedCheckResponseBody(body *UnconfirmedCheckResponseBody, path string) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", path))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", path))
+	}
+	if body.StartedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", path))
+	}
+	if body.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".op_id", *body.OpID, "^[0-9a-f]{32}$"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.StartedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".started_at", *body.StartedAt, goa.FormatDateTime))
 	}
 	return
 }
@@ -89956,8 +90267,8 @@ func ValidateBriefWorkspaceActionResponseBody(body *BriefWorkspaceActionResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if body.Action != nil {
-		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "check_design_dependencies" || *body.Action == "checking_design_dependencies" || *body.Action == "retry_design_dependencies" || *body.Action == "prepare_service_imports" || *body.Action == "checking_service_imports" || *body.Action == "retry_service_imports" || *body.Action == "review_service_imports" || *body.Action == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "check_design_dependencies" || *body.Action == "checking_design_dependencies" || *body.Action == "retry_design_dependencies" || *body.Action == "confirm_check_stopped" || *body.Action == "prepare_service_imports" || *body.Action == "checking_service_imports" || *body.Action == "retry_service_imports" || *body.Action == "review_service_imports" || *body.Action == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -89970,8 +90281,8 @@ func validateBriefWorkspaceActionResponseBody(body *BriefWorkspaceActionResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
 	}
 	if body.Action != nil {
-		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "check_design_dependencies" || *body.Action == "checking_design_dependencies" || *body.Action == "retry_design_dependencies" || *body.Action == "prepare_service_imports" || *body.Action == "checking_service_imports" || *body.Action == "retry_service_imports" || *body.Action == "review_service_imports" || *body.Action == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "check_design_dependencies" || *body.Action == "checking_design_dependencies" || *body.Action == "retry_design_dependencies" || *body.Action == "confirm_check_stopped" || *body.Action == "prepare_service_imports" || *body.Action == "checking_service_imports" || *body.Action == "retry_service_imports" || *body.Action == "review_service_imports" || *body.Action == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return

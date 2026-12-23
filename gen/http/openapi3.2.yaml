@@ -538,7 +538,7 @@ paths:
                                     dependency_check_failure: fc
                                     import_check_failure:
                                         message: f
-                                    next_action: fix_tests
+                                    next_action: checking_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
@@ -624,6 +624,11 @@ paths:
                                                 count: 8792869416836647322
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
+                                    unconfirmed_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 agreement_summaries:
                                     - change_id: d
                                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
@@ -1585,7 +1590,7 @@ paths:
                                     dependency_check_failure: fc
                                     import_check_failure:
                                         message: f
-                                    next_action: fix_tests
+                                    next_action: checking_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
@@ -1671,6 +1676,11 @@ paths:
                                                 count: 8792869416836647322
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
+                                    unconfirmed_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 agreement_summaries:
                                     - change_id: d
                                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
@@ -8987,7 +8997,7 @@ paths:
                                     dependency_check_failure: fc
                                     import_check_failure:
                                         message: f
-                                    next_action: fix_tests
+                                    next_action: checking_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
@@ -9073,6 +9083,11 @@ paths:
                                                 count: 8792869416836647322
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
+                                    unconfirmed_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 agreement_summaries:
                                     - change_id: d
                                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
@@ -14239,7 +14254,7 @@ paths:
                                     dependency_check_failure: fc
                                     import_check_failure:
                                         message: f
-                                    next_action: fix_tests
+                                    next_action: checking_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
@@ -14325,6 +14340,11 @@ paths:
                                                 count: 8792869416836647322
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
+                                    unconfirmed_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 change_id: Est ducimus qui ipsum distinctio illo corporis.
                                 next_action:
                                     action:
@@ -15115,7 +15135,7 @@ paths:
                                     dependency_check_failure: fc
                                     import_check_failure:
                                         message: f
-                                    next_action: fix_tests
+                                    next_action: checking_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
@@ -15201,6 +15221,11 @@ paths:
                                                 count: 8792869416836647322
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
+                                    unconfirmed_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 attachments:
                                     - name: Iure illo rerum non rerum molestiae et.
                                       path: Sit incidunt ipsa.
@@ -18390,7 +18415,7 @@ paths:
                                     dependency_check_failure: fc
                                     import_check_failure:
                                         message: f
-                                    next_action: fix_tests
+                                    next_action: checking_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
@@ -18476,6 +18501,11 @@ paths:
                                                 count: 8792869416836647322
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
+                                    unconfirmed_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 change_id: Fugit facilis voluptas.
                                 next_action:
                                     action:
@@ -30197,6 +30227,79 @@ paths:
                                 name: unavailable
                                 temporary: false
                                 timeout: false
+    /workspace/adoption/checks/{op_id}/confirm-stopped:
+        post:
+            tags:
+                - highbay
+            summary: confirm_check_stopped highbay
+            description: Record the project owner's confirmation that the commands of the unconfirmed check Discover shows have ended. Highbay removes that check's temporary files and records the check as unfinished, so its commit offers a retry, then lets queued work on the current commit continue. It stops no process and keeps every saved request. Read get_workspace for the next action.
+            operationId: highbay#confirm_check_stopped
+            parameters:
+                - name: op_id
+                  in: path
+                  description: Operation ID of the unconfirmed_check Discover shows.
+                  required: true
+                  schema:
+                    type: string
+                    description: Operation ID of the unconfirmed_check Discover shows.
+                    example: 7ab88f26b376ca8e5b55b4e8854bf520
+                    pattern: ^[0-9a-f]{32}$
+                  example: 7ab88f26b376ca8e5b55b4e8854bf520
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: No check with this operation ID waits for confirmation, or a check helper still holds its files. Read get_workspace for the current step.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The project folder no longer matches the folder this server opened.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The project server is shutting down.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
     /workspace/adoption/cleanup-assignment:
         get:
             tags:
@@ -33215,7 +33318,7 @@ paths:
                                     dependency_check_failure: fc
                                     import_check_failure:
                                         message: f
-                                    next_action: fix_tests
+                                    next_action: checking_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
@@ -33301,6 +33404,11 @@ paths:
                                                 count: 8792869416836647322
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
+                                    unconfirmed_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 agreement_summaries:
                                     - change_id: d
                                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
@@ -35900,7 +36008,7 @@ components:
                     dependency_check_failure: fc
                     import_check_failure:
                         message: f
-                    next_action: fix_tests
+                    next_action: checking_service_imports
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         failure_reason: dependency_preparation
@@ -35986,6 +36094,11 @@ components:
                                 count: 8792869416836647322
                                 file: Et pariatur iure eligendi.
                         total: 7672735837828766138
+                    unconfirmed_check:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        module_path: Ut quam.
+                        op_id: 057333205aeaf1816bf252defd871348
+                        started_at: "1976-10-29T07:15:57Z"
                 attachments:
                     - name: Iure illo rerum non rerum molestiae et.
                       path: Sit incidunt ipsa.
@@ -36857,7 +36970,7 @@ components:
                     dependency_check_failure: fc
                     import_check_failure:
                         message: f
-                    next_action: fix_tests
+                    next_action: checking_service_imports
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         failure_reason: dependency_preparation
@@ -36943,6 +37056,11 @@ components:
                                 count: 8792869416836647322
                                 file: Et pariatur iure eligendi.
                         total: 7672735837828766138
+                    unconfirmed_check:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        module_path: Ut quam.
+                        op_id: 057333205aeaf1816bf252defd871348
+                        started_at: "1976-10-29T07:15:57Z"
                 change_id: Est ducimus qui ipsum distinctio illo corporis.
                 next_action:
                     action:
@@ -37797,7 +37915,7 @@ components:
                     $ref: '#/components/schemas/WorkspaceNextAction'
             description: The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.
             example:
-                action: fix_tests
+                action: checking_service_imports
             required:
                 - action
         BrowserLinkResponseBody:
@@ -77562,6 +77680,36 @@ components:
             type: object
             description: There are no changes to display for this pair of versions. An untracked file is read as current text and has no index comparison.
             example: {}
+        UnconfirmedCheck:
+            type: object
+            properties:
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                module_path:
+                    type: string
+                    description: Import path of the Go module the check read.
+                    example: Ut quam.
+                op_id:
+                    type: string
+                    description: Server-issued operation ID of the check. Pass it to confirm_check_stopped.
+                    example: 057333205aeaf1816bf252defd871348
+                    pattern: ^[0-9a-f]{32}$
+                started_at:
+                    type: string
+                    description: When Highbay started the check.
+                    example: "1976-10-29T07:15:57Z"
+                    format: date-time
+            description: A design dependency check that ended without Highbay confirming that the Go commands it may have started, and the programs they started, exited. Highbay starts no other repository check in the project until the owner confirms with confirm_check_stopped that they ended.
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                module_path: Ut quam.
+                op_id: 057333205aeaf1816bf252defd871348
+                started_at: "1976-10-29T07:15:57Z"
+            required:
+                - op_id
+                - commit
+                - module_path
+                - started_at
         UndoDesignUpdateRequestBody:
             type: object
             properties:
@@ -81117,6 +81265,8 @@ components:
                     $ref: '#/components/schemas/RepositoryInspection'
                 service_imports:
                     $ref: '#/components/schemas/ServiceImportReview'
+                unconfirmed_check:
+                    $ref: '#/components/schemas/UnconfirmedCheck'
             description: The repository inspection and baseline evidence before the project's first design.
             example:
                 baseline:
@@ -81129,7 +81279,7 @@ components:
                 dependency_check_failure: fc
                 import_check_failure:
                     message: f
-                next_action: fix_tests
+                next_action: checking_service_imports
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     failure_reason: dependency_preparation
@@ -81215,6 +81365,11 @@ components:
                             count: 8792869416836647322
                             file: Et pariatur iure eligendi.
                     total: 7672735837828766138
+                unconfirmed_check:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    module_path: Ut quam.
+                    op_id: 057333205aeaf1816bf252defd871348
+                    started_at: "1976-10-29T07:15:57Z"
             required:
                 - repository
                 - next_action
@@ -81616,7 +81771,7 @@ components:
         WorkspaceNextAction:
             type: string
             description: The single step the owner can take from the current workspace and saved evidence. The server derives it from the repository inspection and baseline; each value is a workspace step, never a per-request one.
-            example: fix_tests
+            example: checking_service_imports
             enum:
                 - write_request
                 - resolve_findings
@@ -81627,6 +81782,7 @@ components:
                 - check_design_dependencies
                 - checking_design_dependencies
                 - retry_design_dependencies
+                - confirm_check_stopped
                 - prepare_service_imports
                 - checking_service_imports
                 - retry_service_imports
@@ -82183,7 +82339,7 @@ components:
                     dependency_check_failure: fc
                     import_check_failure:
                         message: f
-                    next_action: fix_tests
+                    next_action: checking_service_imports
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         failure_reason: dependency_preparation
@@ -82269,6 +82425,11 @@ components:
                                 count: 8792869416836647322
                                 file: Et pariatur iure eligendi.
                         total: 7672735837828766138
+                    unconfirmed_check:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        module_path: Ut quam.
+                        op_id: 057333205aeaf1816bf252defd871348
+                        started_at: "1976-10-29T07:15:57Z"
                 agreement_summaries:
                     - change_id: d
                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd

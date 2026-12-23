@@ -71,6 +71,7 @@ type Server struct {
 	ApproveAndMerge               http.Handler
 	RunBaselineCheck              http.Handler
 	RerunBaselineCheck            http.Handler
+	ConfirmCheckStopped           http.Handler
 	GetBaselineTestFailures       http.Handler
 	GetBaselineTestSource         http.Handler
 	ListRepositoryFindingFiles    http.Handler
@@ -243,6 +244,7 @@ func New(
 			{"ApproveAndMerge", "POST", "/changes/{change_id}/approve-and-merge"},
 			{"RunBaselineCheck", "POST", "/workspace/adoption/baseline"},
 			{"RerunBaselineCheck", "POST", "/workspace/adoption/baseline/rerun"},
+			{"ConfirmCheckStopped", "POST", "/workspace/adoption/checks/{op_id}/confirm-stopped"},
 			{"GetBaselineTestFailures", "GET", "/workspace/adoption/baseline/{op_id}/failures"},
 			{"GetBaselineTestSource", "GET", "/workspace/adoption/baseline/{op_id}/test-source"},
 			{"ListRepositoryFindingFiles", "GET", "/workspace/adoption/repository-findings/files"},
@@ -382,6 +384,7 @@ func New(
 		ApproveAndMerge:               NewApproveAndMergeHandler(e.ApproveAndMerge, mux, decoder, encoder, errhandler, formatter),
 		RunBaselineCheck:              NewRunBaselineCheckHandler(e.RunBaselineCheck, mux, decoder, encoder, errhandler, formatter),
 		RerunBaselineCheck:            NewRerunBaselineCheckHandler(e.RerunBaselineCheck, mux, decoder, encoder, errhandler, formatter),
+		ConfirmCheckStopped:           NewConfirmCheckStoppedHandler(e.ConfirmCheckStopped, mux, decoder, encoder, errhandler, formatter),
 		GetBaselineTestFailures:       NewGetBaselineTestFailuresHandler(e.GetBaselineTestFailures, mux, decoder, encoder, errhandler, formatter),
 		GetBaselineTestSource:         NewGetBaselineTestSourceHandler(e.GetBaselineTestSource, mux, decoder, encoder, errhandler, formatter),
 		ListRepositoryFindingFiles:    NewListRepositoryFindingFilesHandler(e.ListRepositoryFindingFiles, mux, decoder, encoder, errhandler, formatter),
@@ -528,6 +531,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ApproveAndMerge = m(s.ApproveAndMerge)
 	s.RunBaselineCheck = m(s.RunBaselineCheck)
 	s.RerunBaselineCheck = m(s.RerunBaselineCheck)
+	s.ConfirmCheckStopped = m(s.ConfirmCheckStopped)
 	s.GetBaselineTestFailures = m(s.GetBaselineTestFailures)
 	s.GetBaselineTestSource = m(s.GetBaselineTestSource)
 	s.ListRepositoryFindingFiles = m(s.ListRepositoryFindingFiles)
@@ -673,6 +677,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountApproveAndMergeHandler(mux, h.ApproveAndMerge)
 	MountRunBaselineCheckHandler(mux, h.RunBaselineCheck)
 	MountRerunBaselineCheckHandler(mux, h.RerunBaselineCheck)
+	MountConfirmCheckStoppedHandler(mux, h.ConfirmCheckStopped)
 	MountGetBaselineTestFailuresHandler(mux, h.GetBaselineTestFailures)
 	MountGetBaselineTestSourceHandler(mux, h.GetBaselineTestSource)
 	MountListRepositoryFindingFilesHandler(mux, h.ListRepositoryFindingFiles)
@@ -3424,6 +3429,59 @@ func NewRerunBaselineCheckHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "rerun_baseline_check")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountConfirmCheckStoppedHandler configures the mux to serve the "highbay"
+// service "confirm_check_stopped" endpoint.
+func MountConfirmCheckStoppedHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/checks/{op_id}/confirm-stopped", f)
+}
+
+// NewConfirmCheckStoppedHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "confirm_check_stopped" endpoint.
+func NewConfirmCheckStoppedHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeConfirmCheckStoppedRequest(mux, decoder)
+		encodeResponse = EncodeConfirmCheckStoppedResponse(encoder)
+		encodeError    = EncodeConfirmCheckStoppedError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "confirm_check_stopped")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

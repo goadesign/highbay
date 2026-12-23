@@ -224,6 +224,10 @@ type Client struct {
 	// rerun_baseline_check endpoint.
 	RerunBaselineCheckDoer goahttp.Doer
 
+	// ConfirmCheckStopped Doer is the HTTP client used to make requests to the
+	// confirm_check_stopped endpoint.
+	ConfirmCheckStoppedDoer goahttp.Doer
+
 	// GetBaselineTestFailures Doer is the HTTP client used to make requests to the
 	// get_baseline_test_failures endpoint.
 	GetBaselineTestFailuresDoer goahttp.Doer
@@ -654,6 +658,7 @@ func NewClient(
 		ApproveAndMergeDoer:               doer,
 		RunBaselineCheckDoer:              doer,
 		RerunBaselineCheckDoer:            doer,
+		ConfirmCheckStoppedDoer:           doer,
 		GetBaselineTestFailuresDoer:       doer,
 		GetBaselineTestSourceDoer:         doer,
 		ListRepositoryFindingFilesDoer:    doer,
@@ -1910,6 +1915,25 @@ func (c *Client) RerunBaselineCheck() goa.Endpoint {
 		resp, err := c.RerunBaselineCheckDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "rerun_baseline_check", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ConfirmCheckStopped returns an endpoint that makes HTTP requests to the
+// highbay service confirm_check_stopped server.
+func (c *Client) ConfirmCheckStopped() goa.Endpoint {
+	var (
+		decodeResponse = DecodeConfirmCheckStoppedResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildConfirmCheckStoppedRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ConfirmCheckStoppedDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "confirm_check_stopped", err)
 		}
 		return decodeResponse(resp)
 	}

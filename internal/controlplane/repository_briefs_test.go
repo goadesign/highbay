@@ -1222,6 +1222,8 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 		{name: "uncertain follow-up", state: "sent", resume: "retry", next: "send_request", commit: current, read: true, answered: true, action: "retry"},
 		{name: "uncertain follow-up while checks rerun", state: "sent", resume: "retry", next: "wait_for_baseline", commit: current, read: true, answered: true, action: "none", refusal: "Discover"},
 		{name: "workspace blocker", state: "retry", next: "resolve_findings", commit: previous, action: "none", refusal: "commit changed"},
+		{name: "earlier check unconfirmed", state: "queued", next: "confirm_check_stopped", commit: current, action: "none", refusal: "Discover"},
+		{name: "earlier check unconfirmed after the commit changed", state: "sent", next: "confirm_check_stopped", commit: previous, action: "none", refusal: "finish repository setup in Discover"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var brief briefRecord

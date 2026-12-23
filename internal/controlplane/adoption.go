@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -340,10 +341,13 @@ func (c *ControlPlane) current(reading adoptionReading) bool {
 // holds the slot, from that check's saved record: the dependency check, or the
 // baseline and the design-import check that reuses its operation. A finished
 // check can keep the slot for the step after it, which then claims the next
-// check or frees the slot. It reports false for a free slot.
+// check or frees the slot. It reports false for a free slot, and for a check
+// that keeps the slot only until the owner confirms its commands ended.
 func checkSlotTarget(saved savedAdoption, op string) (adoptionTarget, bool) {
 	switch {
 	case op == "":
+		return adoptionTarget{}, false
+	case saved.Dependencies != nil && saved.Dependencies.OpID == op && saved.Dependencies.State == "cleanup_failed":
 		return adoptionTarget{}, false
 	case saved.Dependencies != nil && saved.Dependencies.OpID == op:
 		return saved.Dependencies.Target, true
@@ -359,7 +363,7 @@ func (c *ControlPlane) adoptionForDesign(
 	insp repoclass.Inspection, target adoptionTarget, saved savedAdoption, active string,
 ) *genhighbay.WorkspaceAdoption {
 	state := c.workspaceAdoption(insp, target, saved, active)
-	if !insp.Class.IsGoa() || state.NextAction == "resolve_findings" {
+	if !insp.Class.IsGoa() || state.NextAction == "resolve_findings" || state.NextAction == "confirm_check_stopped" {
 		return state
 	}
 	result := c.adoptionDependencyResult(saved, target)
@@ -544,6 +548,15 @@ func (c *ControlPlane) workspaceAdoption(
 			state.NextAction = "review_service_imports"
 		}
 	}
+	if check := saved.Dependencies; check != nil && check.State == "cleanup_failed" {
+		// The check holds the slot for every commit until the owner
+		// confirms, so this is the one step whatever is checked out.
+		state.UnconfirmedCheck = &genhighbay.UnconfirmedCheck{
+			OpID: check.OpID, Commit: check.Target.Commit, ModulePath: check.Target.Module,
+			StartedAt: check.StartedAt.Format(time.RFC3339),
+		}
+		state.NextAction = "confirm_check_stopped"
+	}
 	return state
 }
 
@@ -588,6 +601,13 @@ func briefSetupAction(
 		return nil
 	}
 	current := adoption.Repository.Commit
+	if adoption.NextAction == "confirm_check_stopped" {
+		// The owner confirms on every commit before any check can run.
+		return &genhighbay.BriefNextActionOutcome{
+			Actor: "person", Action: genhighbay.NewBriefNextActionWorkspace(
+				&genhighbay.BriefWorkspaceAction{Action: adoption.NextAction}),
+		}
+	}
 	if adoption.NextAction != "fix_tests" && scope != nil && current != nil &&
 		scope.Commit != "" && scope.Commit != *current {
 		return &genhighbay.BriefNextActionOutcome{

@@ -28,10 +28,14 @@ type (
 		Policy string         `json:"policy"`
 		// OpID names the operation folder of the check that saved this record.
 		OpID string `json:"op_id"`
+		// StartedAt is when the claim started the check. Discover shows it
+		// to the owner who confirms that a check's commands ended.
+		StartedAt time.Time `json:"started_at"`
 		// State is checking while the operation folder OpID may hold its
 		// running check; passed, update, missing_manifest or failed once it
 		// finished; cleanup_failed when its Go commands were never confirmed
-		// stopped, which only the person's retry replaces.
+		// stopped. A cleanup_failed check holds the check slot until the
+		// owner confirms its commands ended (confirm_check_stopped).
 		State   string                           `json:"state"`
 		Block   *genhighbay.DependencyFloorBlock `json:"block,omitempty"`
 		Message string                           `json:"message,omitempty"`
@@ -51,6 +55,55 @@ type (
 // by a check helper from its previous run looks again.
 const heldCheckPollInterval = 250 * time.Millisecond
 
+// ConfirmCheckStopped records the project owner's confirmation that the
+// commands of the unconfirmed dependency check named by op_id ended. It holds
+// the workspace read lock and the card lock throughout. Before removing
+// anything it refuses a check that is not the saved cleanup_failed one holding
+// the slot, as from a stale page, one from another workspace, and one whose
+// folder a check helper holds. It then removes that check's active marker and
+// scratch, saves the check as failed so its commit offers the owner's retry,
+// and frees the slot. A crash between those two steps leaves the check
+// unconfirmed, and confirming again finishes. Requests saved on the current
+// checkout then take their next step. Nothing is stopped or signaled.
+func (c *ControlPlane) ConfirmCheckStopped(ctx context.Context, p *genhighbay.ConfirmCheckStoppedPayload) error {
+	if err := c.requireAdoptionOwner(ctx); err != nil {
+		return err
+	}
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	_, target, err := c.inspectAdoption(ctx)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.serverCtx.Err() != nil {
+		return genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
+	}
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		return err
+	}
+	check := saved.Dependencies
+	if check == nil || check.OpID != p.OpID || check.State != "cleanup_failed" ||
+		c.activeAdoptionBaseline != p.OpID || !c.sameAdoptionWorkspace(check.Target, target) {
+		return genhighbay.MakeConflict(errors.New(
+			"no check with this operation ID waits for confirmation; reload Discover for the current step"))
+	}
+	if err := clearConfirmedCheck(filepath.Join(c.checkWorkDir, check.OpID)); err != nil {
+		return err
+	}
+	confirmed := *check
+	confirmed.State, confirmed.Message = "failed", "The dependency check did not finish. Retry it on this commit."
+	saved.Dependencies = &confirmed
+	if err := c.cards.saveAdoption(saved); err != nil {
+		return err
+	}
+	c.activeAdoptionBaseline = ""
+	c.work.start(checkWork, func() { c.advanceBriefsAfterCheckoutChange("") })
+	return nil
+}
+
 // adoptionDependencyResult returns the recorded check only for its inputs.
 func (c *ControlPlane) adoptionDependencyResult(saved savedAdoption, target adoptionTarget) *adoptionDependencies {
 	result := saved.Dependencies
@@ -61,16 +114,15 @@ func (c *ControlPlane) adoptionDependencyResult(saved savedAdoption, target adop
 }
 
 // retriedByPerson reports whether only the person's retry starts this
-// commit's check again: it failed, or its Go commands were never confirmed
-// stopped. Discover offers that retry, and accepting it clears the record.
+// commit's check again because it failed. Discover offers that retry, and
+// accepting it clears the record.
 func (d *adoptionDependencies) retriedByPerson() bool {
-	return d.State == "failed" || d.State == "cleanup_failed"
+	return d.State == "failed"
 }
 
 // dependencyRetryTarget identifies the unchanged repository authorized by
-// Start when its dependency check is missing, failed, interrupted, or never
-// confirmed its Go commands stopped. The caller holds the card lock and has
-// confirmed that no check is live.
+// Start when its dependency check is missing, failed or interrupted. The
+// caller holds the card lock and has confirmed that no check is live.
 func (c *ControlPlane) dependencyRetryTarget(
 	ctx context.Context, brief briefRecord, saved savedAdoption,
 ) (*adoptionTarget, error) {
@@ -105,37 +157,22 @@ func (c *ControlPlane) claimAdoptionDependencyCheck(
 	if err != nil || c.activeAdoptionBaseline != "" {
 		return err
 	}
-	result := c.adoptionDependencyResult(saved, target)
-	if result != nil && result.State != "checking" {
+	// A check saved as checking with a free slot stopped with its folder
+	// idle: its save was refused after the checkout moved, or startup found
+	// its folder idle (resumeDependencyCheck). Its saved request starts it
+	// afresh.
+	if result := c.adoptionDependencyResult(saved, target); result != nil && result.State != "checking" {
 		return nil
 	}
 	if err := c.requireBaselineRunner(); err != nil {
 		return err
 	}
-	if result != nil {
-		// No check of this server holds the slot for a check saved as
-		// checking: an earlier run of the server left it, or its save was
-		// refused after the checkout moved. Its folder says whether its Go
-		// commands can still be running.
-		state, err := readCheckOperation(filepath.Join(c.checkWorkDir, result.OpID))
-		switch state {
-		case checkOperationHeld:
-			c.awaitHeldDependencyCheck(*result)
-			return err
-		case checkOperationUnconfirmed:
-			stuck := *result
-			stuck.State, stuck.Message = "cleanup_failed", unconfirmedStopMessage("dependency check")
-			saved.Dependencies = &stuck
-			return c.cards.saveAdoption(saved)
-		}
-		if err != nil {
-			return err
-		}
-	}
 	if err := c.requireCurrentAdoption(ctx, target); err != nil {
 		return err
 	}
-	check := adoptionDependencies{Target: target, Policy: c.moduleFloorPolicy, OpID: newOperationID(), State: "checking"}
+	check := adoptionDependencies{
+		Target: target, Policy: c.moduleFloorPolicy, OpID: newOperationID(), StartedAt: time.Now().UTC(), State: "checking",
+	}
 	saved.Dependencies = &check
 	if saved.BaselineTarget.VolumeID == "" && c.sameAdoptionTarget(saved.BaselineTarget, target) {
 		// Retain proof on this authorized write only if the existing check
@@ -173,7 +210,7 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 	case unconfirmed:
 		// Neither a time limit nor shutdown stops Go commands nobody could
 		// confirm stopped, so this outranks both.
-		check.State, check.Message = "cleanup_failed", unconfirmedStopMessage("dependency check")
+		check.State = "cleanup_failed"
 	case timedOut:
 		check.State = "failed"
 		check.Message = "The dependency check timed out. Check that Go can download the required modules, then retry."
@@ -212,9 +249,11 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 
 // saveAdoptionDependencyResult rechecks the check's saved identity before
 // replacing the outcome that Discover and brief delivery read. A passed check
-// keeps the slot for its follow-up step; any other outcome releases it. A
-// cleanup_failed outcome is saved even after the checkout moved: it is what
-// keeps a later run of the server from starting the check again on its own.
+// keeps the slot for its follow-up step, and a cleanup_failed one keeps it,
+// even when its save fails, until the owner confirms its commands ended. Any
+// other outcome releases it. A cleanup_failed outcome is saved even after
+// the checkout moved: it is what keeps a later run of the server from
+// starting any check on its own.
 func (c *ControlPlane) saveAdoptionDependencyResult(ctx context.Context, check adoptionDependencies) error {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
@@ -229,7 +268,9 @@ func (c *ControlPlane) saveAdoptionDependencyResult(ctx context.Context, check a
 	if c.activeAdoptionBaseline != check.OpID {
 		return errors.New("the design dependency check lost its active operation")
 	}
-	c.activeAdoptionBaseline = ""
+	if check.State != "cleanup_failed" {
+		c.activeAdoptionBaseline = ""
+	}
 	if currentErr != nil {
 		return currentErr
 	}
@@ -251,35 +292,112 @@ func (c *ControlPlane) saveAdoptionDependencyResult(ctx context.Context, check a
 	return nil
 }
 
+// resumeDependencyCheck reads the dependency check an earlier run of the
+// server saved, before this run admits any repository check, so a check whose
+// Go commands may still run keeps every other check waiting. A cleanup_failed
+// check holds the slot until the owner confirms its commands ended. A check
+// saved as checking holds it while a helper from the earlier run still holds
+// its folder, and becomes cleanup_failed when that folder keeps its active
+// marker. An idle folder leaves the check to its saved requests. Every saved
+// record is read, whatever commit it checked.
+func (c *ControlPlane) resumeDependencyCheck() {
+	if c.checkWorkDir == "" {
+		return
+	}
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		otel.Handle(err)
+		return
+	}
+	check := saved.Dependencies
+	switch {
+	case check == nil:
+	case check.State == "cleanup_failed":
+		c.activeAdoptionBaseline = check.OpID
+	case check.State == "checking":
+		state, err := readCheckOperation(filepath.Join(c.checkWorkDir, check.OpID))
+		switch state {
+		case checkOperationHeld:
+			c.activeAdoptionBaseline = check.OpID
+			pending := *check
+			c.work.start(checkWork, func() { c.awaitHeldDependencyCheck(pending) })
+		case checkOperationUnconfirmed:
+			// The error names the marker, which the saved state now reports.
+			err = c.saveUnconfirmedDependencyCheck(saved)
+		}
+		if err != nil {
+			otel.Handle(err)
+		}
+	}
+}
+
 // awaitHeldDependencyCheck keeps the check slot for check, whose folder a
-// check helper from an earlier run of this server still holds, until that
-// helper exits. Then the request's next step reads the folder again: an idle
-// folder starts the check afresh and a folder whose Go commands were never
-// confirmed stopped saves cleanup_failed. The wait only observes the lock;
-// it ends with the server and never signals the helper. The caller holds
-// the card lock.
+// check helper from an earlier run of the server still holds, until that
+// helper exits. The wait only observes the lock; it ends with the server and
+// never signals the helper. No lock is held between observations.
 func (c *ControlPlane) awaitHeldDependencyCheck(check adoptionDependencies) {
-	c.activeAdoptionBaseline = check.OpID
-	dir := filepath.Join(c.checkWorkDir, check.OpID)
-	c.work.start(checkWork, func() {
-		ticker := time.NewTicker(heldCheckPollInterval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-c.serverCtx.Done():
-				return
-			case <-ticker.C:
-			}
-			if state, err := readCheckOperation(dir); state == checkOperationHeld {
-				if err != nil {
-					otel.Handle(err)
-				}
-				continue
-			}
-			c.advanceRepositoryBriefs(c.serverCtx, check.Target.Commit, check.OpID)
+	ticker := time.NewTicker(heldCheckPollInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-c.serverCtx.Done():
+			return
+		case <-ticker.C:
+		}
+		if c.settleHeldDependencyCheck(check) {
 			return
 		}
-	})
+	}
+}
+
+// settleHeldDependencyCheck reads check's folder again under the workspace
+// read lock and the card lock, and reports false while its helper still holds
+// it. A folder that keeps its active marker saves cleanup_failed and keeps the
+// slot. An idle folder gives the slot to the next step on the check's commit,
+// which starts the check afresh for its saved request, and then to the
+// requests saved on the current checkout if that is another commit.
+func (c *ControlPlane) settleHeldDependencyCheck(check adoptionDependencies) bool {
+	c.workspaceMu.RLock()
+	c.mu.Lock()
+	state, err := readCheckOperation(filepath.Join(c.checkWorkDir, check.OpID))
+	if state == checkOperationUnconfirmed {
+		saved, loadErr := c.cards.loadAdoption()
+		if loadErr == nil {
+			// The held slot kept the record from being replaced.
+			loadErr = c.saveUnconfirmedDependencyCheck(saved)
+		}
+		err = loadErr
+	}
+	c.mu.Unlock()
+	c.workspaceMu.RUnlock()
+	if err != nil {
+		otel.Handle(err)
+	}
+	switch state {
+	case checkOperationHeld:
+		return false
+	case checkOperationUnconfirmed:
+		return true
+	}
+	c.advanceRepositoryBriefs(c.serverCtx, check.Target.Commit, check.OpID)
+	c.advanceBriefsAfterCheckoutChange(check.Target.Commit)
+	return true
+}
+
+// saveUnconfirmedDependencyCheck saves the check saved as checking in saved
+// as cleanup_failed, and keeps the slot for it even when the save fails. The
+// caller holds the card lock and found the check's folder keeping its active
+// marker with no helper holding it.
+func (c *ControlPlane) saveUnconfirmedDependencyCheck(saved savedAdoption) error {
+	stuck := *saved.Dependencies
+	stuck.State = "cleanup_failed"
+	saved.Dependencies = &stuck
+	c.activeAdoptionBaseline = stuck.OpID
+	return c.cards.saveAdoption(saved)
 }
 
 // runModuleFloorsHelper runs check in a check helper, in the operation folder
