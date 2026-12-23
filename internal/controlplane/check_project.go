@@ -788,6 +788,8 @@ func summarizeCheckFailure(request, span trace.Span, name string, operation cont
 }
 
 // checkFailureSummary names why a check operation that ran its helper failed.
+// An unconfirmed stop takes precedence over the deadline: a caller must
+// verify the commands ended before retrying.
 // A refusal whose tool error is the caller's instruction, such as a busy
 // working copy or a machine without Go, is the outcome the caller received,
 // even when the operation's context ended after it: it returns "" for such a
@@ -797,6 +799,9 @@ func summarizeCheckFailure(request, span trace.Span, name string, operation cont
 // as text. Only the limit checkDeadline set names the configured duration; a
 // deadline the caller brought is reported as the caller's.
 func checkFailureSummary(operation context.Context, err error, timeout time.Duration) string {
+	if reason, stopped := stopUnconfirmed(err, "check"); stopped {
+		return reason
+	}
 	if err == nil || expectedRequestRefusal(err) {
 		return ""
 	}
