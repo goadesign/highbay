@@ -6152,7 +6152,11 @@ The separate **Full / browser (Linux)** job runs native browser tests for
 sessions, phone layout, build and test review, keyboard access, and browser
 cleanup. The page-policy journey checks browser session recovery, vertical
 Story journeys, and layouts down to 375 pixels. See the exact selections in
-[the integration workflow](../.github/workflows/integration.yml).
+[the integration workflow](../.github/workflows/integration.yml). This job and
+the three UX scenario jobs restore the browser archive that the Linux producer
+prepares on `main`, not the root module and compiler archives. Go downloads and
+compiles any package the archive lacks. A cold run skips that restore, so these
+jobs start with empty Go module and build caches.
 
 Local native checks need Chrome or Chromium and Node 22 or later. Set
 `HIGHBAY_TEST_BROWSER` when the browser is not installed in a standard place.
