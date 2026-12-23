@@ -40,9 +40,9 @@ export interface AdoptionCardsOptions {
   baselineContinuesRequest?: boolean;
   hasUnsavedRequest?: boolean;
   inFeatureBrief?: boolean;
-  // commitNamedByRequest leaves the checkout's commit to the open request,
-  // which shows the same one.
-  commitNamedByRequest?: boolean;
+  // waitsOnCheck: the open request is saved on the checkout's commit and waits
+  // only on its check, so the request names the commit and the check holds it.
+  waitsOnCheck?: boolean;
   migrationDetailsShown?: boolean;
   placement?: "above" | "below";
 }
@@ -291,7 +291,7 @@ export function WorkspaceAdoptionCards({
           outputOpen={workspaceAdoption.baseline !== undefined && adoption.isOutputOpen(workspaceAdoption.baseline.op_id)}
           placement={options?.placement}
           inFeatureBrief={options?.inFeatureBrief}
-          commitNamedByRequest={options?.commitNamedByRequest}
+          waitsOnCheck={options?.waitsOnCheck}
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
           onRerunBaseline={(opID) => void adoption.rerunBaseline(opID)}
           onStartRepair={(commit) => void adoption.startTestRepair(commit)}
@@ -435,7 +435,7 @@ export function WorkspaceBriefStage({
           baselineContinuesRequest: migrationForBrief === undefined && brief.action === "none" &&
             brief.delivery?.state === "queued" && brief.delivery.commit === currentCommit,
           inFeatureBrief: true,
-          commitNamedByRequest: waitsOnCheck,
+          waitsOnCheck,
           migrationDetailsShown: canStartSaved && postMigrationReady && migrationForBrief.migration_commit !== undefined,
           placement: canStartSaved ? "below" : "above",
         }}

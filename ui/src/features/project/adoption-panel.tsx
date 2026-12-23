@@ -58,9 +58,11 @@ interface AdoptionPanelProps {
   placement?: "above" | "below";
   // inFeatureBrief places the panel under a saved request's own page heading.
   inFeatureBrief?: boolean;
-  // commitNamedByRequest leaves the checkout's commit to the open request,
-  // which shows the same one. A different commit stays on the panel.
-  commitNamedByRequest?: boolean;
+  // waitsOnCheck: the open request is saved on the checkout's commit and waits
+  // only on its check. The request then names the commit, so the panel leaves
+  // it out, and a stopped check says it holds that request's design. With a
+  // different commit, the panel names its own and the requests saved there.
+  waitsOnCheck?: boolean;
   onRunBaseline: (commit: string) => void;
   onRerunBaseline: (opID: string) => void;
   onStartRepair?: (commit: string) => void;
@@ -131,7 +133,7 @@ export function AdoptionPanel({
   outputOpen = false,
   placement = "above",
   inFeatureBrief = false,
-  commitNamedByRequest = false,
+  waitsOnCheck = false,
   onRunBaseline,
   onRerunBaseline,
   onStartRepair,
@@ -195,7 +197,7 @@ export function AdoptionPanel({
   const baselineHeld = restartBaseline !== undefined || (!summary?.stale && baseline?.state === "stopping");
   const baselineDetail = firstCommitTest ? undefined : canRunBaseline
     ? [summary?.detail, incompleteCheck ? undefined : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ")
-    : baselineHeld ? heldDesign("baseline", inFeatureBrief)
+    : baselineHeld ? heldDesign("baseline", waitsOnCheck)
     : stopBaseline === undefined ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" ");
   const baselineButtonLabel = startingBaseline
     ? "Starting check…"
@@ -282,7 +284,7 @@ export function AdoptionPanel({
           <h2>{repositoryClassLabel(repository.class)}</h2>
           <div className="adoption-meta">
             {repository.module_path === undefined ? null : <code>{repository.module_path}</code>}
-            {commitShort === undefined || commitNamedByRequest ? null : (
+            {commitShort === undefined || waitsOnCheck ? null : (
               <span id={firstCommitTest ? baselineNoticeID : undefined}>Commit <code>{commitShort}</code></span>
             )}
             {repository.dirty && !(committedGo && failedCheck) ? (
@@ -342,7 +344,7 @@ export function AdoptionPanel({
 
       {checkControls === undefined ? null : (
         <DependencyCheckSection
-          adoption={adoption} inFeatureBrief={inFeatureBrief} controls={checkControls} disabled={disabled}
+          adoption={adoption} waitsOnCheck={waitsOnCheck} controls={checkControls} disabled={disabled}
         />
       )}
 

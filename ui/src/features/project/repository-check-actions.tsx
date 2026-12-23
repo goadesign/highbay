@@ -87,10 +87,11 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, desc
 // DependencyCheckSection presents the design dependency check that saved
 // requests on this commit wait for: its purpose and Stop while it runs, then
 // what its stop holds, and Restart once stopped. It owns that state on the
-// saved request's page as on Project Home.
-export function DependencyCheckSection({ adoption, inFeatureBrief, controls, disabled }: {
+// saved request's page as on Project Home. waitsOnCheck says the open request
+// is saved on this commit and waits on this check.
+export function DependencyCheckSection({ adoption, waitsOnCheck, controls, disabled }: {
   adoption: WorkspaceAdoption;
-  inFeatureBrief: boolean;
+  waitsOnCheck: boolean;
   controls: RepositoryCheckControls;
   disabled: boolean;
 }) {
@@ -104,7 +105,7 @@ export function DependencyCheckSection({ adoption, inFeatureBrief, controls, dis
   const held = restart !== undefined || adoption.dependency_check?.state === "stopping";
   const shown = stop ?? restart;
   const error = shown === undefined ? null : controls.changeFor(shown.opID)?.error ?? null;
-  const notice = held ? heldDesign("dependencies", inFeatureBrief)
+  const notice = held ? heldDesign("dependencies", waitsOnCheck)
     : [designStartNotice(adoption), stop === undefined ? undefined : stopHoldsDesign("dependencies")].filter(Boolean).join(" ");
   return (
     <div className="adoption-baseline" aria-label="Design dependency check">

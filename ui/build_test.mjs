@@ -4500,6 +4500,34 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(moved, /<h1>Checking baseline tests<\/h1>/);
   assert.match(moved, new RegExp(`saved for commit ${savedShort}, and the repository is now at <code>9999999</code>`));
   assert.match(moved, /<span>Commit <code>9999999<\/code><\/span>/);
+  // A check the owner stopped on the checkout's other commit holds the
+  // requests saved there, not this one: restarting it cannot advance a
+  // request saved on another commit, so the card names its own commit. The
+  // server offers this request a start on the checkout while the check stops,
+  // and only the Restart once it stopped.
+  for (const [name, check, briefAction, action] of [
+    ["stopping tests", { next: "wait_for_baseline", ...testsCheck({ state: "stopping", commit: movedCommit }) },
+      "start", undefined],
+    ["stopped tests", { next: "restart_check",
+      ...testsCheck({ state: "interrupted", failure_reason: "stopped", commit: movedCommit }) }, "none", "Restart tests"],
+    ["a stopping dependency check", { next: "checking_design_dependencies",
+      dependency_check: { op_id: stopOp, commit: movedCommit, state: "stopping" } }, "start", undefined],
+    ["a stopped dependency check", { next: "restart_check",
+      dependency_check: { op_id: stopOp, commit: movedCommit, state: "stopped" } }, "none", "Restart dependency check"],
+  ]) {
+    const { next, ...fields } = check;
+    const html = renderToStaticMarkup(WorkspaceBriefStage({
+      ...checkedCommit, brief: { ...heldBrief, action: briefAction }, workspaceAdoption: {
+        ...stopAdoption(next, fields), repository: { ...checkedCommit.workspaceAdoption.repository, commit: movedCommit },
+      },
+    }));
+    const subject = name.includes("dependency") ? "the dependency check" : "the tests";
+    assert.equal(html.split(`Design for requests saved on this commit waits until you restart ${subject}.`).length - 1, 1, name);
+    assert.doesNotMatch(html, /Design for your request/, name);
+    assert.match(html, /<span>Commit <code>9999999<\/code><\/span>/, `${name}: the card names the checkout's commit`);
+    if (action === undefined) assert.doesNotMatch(html, />Restart/, name);
+    else assert.ok(html.includes(`>${action}<`), `${name}: ${action}`);
+  }
 
   const projectDesignDetail = "Highbay did not find a project design in design/.";
   const serviceDesignDetail = "Highbay did not find a service design in services/<service>/design/.";

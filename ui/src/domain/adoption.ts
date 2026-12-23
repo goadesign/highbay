@@ -352,10 +352,11 @@ export function stopHoldsDesign(check: RepositoryCheck["check"]): string {
 }
 
 // heldDesign says what a stopping or stopped check holds: design for the open
-// request inside it, otherwise for every request saved on the commit. The
-// badge already names the check's state.
-export function heldDesign(check: RepositoryCheck["check"], inFeatureBrief: boolean): string {
-  return inFeatureBrief
+// request when it waits on this check of its own commit, otherwise for every
+// request saved on the commit the card names. A check of another commit cannot
+// advance the open request. The badge already names the check's state.
+export function heldDesign(check: RepositoryCheck["check"], requestWaits: boolean): string {
+  return requestWaits
     ? `Design for your request waits until you restart ${checkSubject(check)}.`
     : `Design for requests saved on this commit waits until you restart ${checkSubject(check)}.`;
 }

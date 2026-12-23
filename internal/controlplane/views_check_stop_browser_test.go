@@ -25,7 +25,9 @@ import (
 // TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser runs the baseline
 // through the real check helper and waits for its held dependency download.
 // The script stops the tests with the keyboard and reloads. It stops a second
-// commit's tests and checks out the first commit again, where it saves a request. Its Restart
+// commit's tests and checks out the first commit again, where it saves a
+// request. It opens that request with the second commit checked out, whose
+// stop holds only that commit's requests, and returns. Its Restart
 // reaches the server after another tab restarted the tests, and a stop is
 // shown while the server ends the download. A last Stop reaches the server
 // after the restarted tests passed. The saved request reaches the Architect
@@ -175,6 +177,9 @@ func TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser(t *testing.T) {
 	ps.act("advance", func() {
 		adoptionTestGit(t, repo, "checkout", "-q", "-b", "next")
 		adoptionTestGit(t, repo, "commit", "-q", "--allow-empty", "-m", "Advance to the next commit")
+	})
+	ps.act("revisit", func() {
+		adoptionTestGit(t, repo, "checkout", "-q", "next")
 	})
 	ps.act("return", func() {
 		adoptionTestGit(t, repo, "checkout", "-q", branch)

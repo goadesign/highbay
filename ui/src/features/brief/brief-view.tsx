@@ -174,7 +174,12 @@ export function BriefView({
   const noticeID = useId();
   const migrationIntent = check === undefined &&
     ((!postMigrationReady && heldByMigration) || startSavedLabel === "Start migration");
-  const notice = postMigrationReady
+  // The owner's stop holds the request until its restart, which the check's
+  // panel names once, with its commit. The request says only that it is saved
+  // and leaves out the start notice, which would repeat the panel.
+  const stopHeld = !hasDesign && (adoption?.next_action === "restart_check" || adoption?.baseline?.state === "stopping" ||
+    adoption?.dependency_check?.state === "stopping");
+  const notice = postMigrationReady || stopHeld
     ? undefined
     : designStartNotice(adoption, {
       migration: migrationIntent,
@@ -258,9 +263,6 @@ export function BriefView({
     </p>
   ) : null;
   const startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline";
-  // The owner's stop holds the request until its restart, which the check's
-  // panel names, so the request says only that it is saved.
-  const stopHeld = !hasDesign && (adoption?.next_action === "restart_check" || adoption?.baseline?.state === "stopping");
   const showSavedStatus = check !== undefined || heldImportReview || confirmHeld || stopHeld ||
     (canStartSaved && (startingBaseline || notice !== undefined));
   const commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === undefined &&
@@ -460,7 +462,8 @@ export function BriefView({
         {commitMoveNotice}
         {check?.import_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.import_check_failure.message}</p>}
         {dependencyFailure === undefined ? null : <p role="alert" className="workspace-error">{dependencyFailure}</p>}
-        {check !== undefined && !canStartSaved && !waitsOnCheck ? <p className="stage-subtitle" role="status">{notice}</p> : null}
+        {check !== undefined && !canStartSaved && !waitsOnCheck && notice !== undefined
+          ? <p className="stage-subtitle" role="status">{notice}</p> : null}
         {waitingOnAdoption && !canStartSaved ? adoptionPanel : null}
         {requestLeads && setupHeading !== undefined ? <>{original}{requestStatus}</> : null}
         {blockedByTests && direction !== undefined ? (

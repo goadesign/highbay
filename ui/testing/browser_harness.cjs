@@ -1480,6 +1480,8 @@ const CHECK_STOP_LABELS = {
   save: "Save request",
   wait: "Your request will wait until you restart the tests.",
   heading: "Your request is saved",
+  holdsRequest: "Design for your request waits until you restart the tests.",
+  holdsCommit: "Design for requests saved on this commit waits until you restart the tests.",
   stale: "This check changed. Discover shows its current state.",
 };
 
@@ -1488,7 +1490,8 @@ const CHECK_STOP_LABELS = {
 // stops with Enter and lands on Restart. Reload keeps the stop. A second
 // commit's tests run at once and are stopped too; checking out the first
 // commit again shows its own stop. A request saved there waits, through a
-// reload. Its Restart reaches the server after another tab restarted the
+// reload. With the second commit checked out again, the request's page shows
+// that commit's stop, which holds only the requests saved there. Its Restart reaches the server after another tab restarted the
 // tests and only announces the change. The stopping state shows while the
 // server ends the download. A Restart pressed from the keyboard leaves the
 // focus on the tests' notice, from which Tab reaches Stop. A Stop that reaches
@@ -1637,7 +1640,33 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   }
   facts.check_stop.saved = await waitFor("The saved request lost the stopped check's Restart", stopped);
   await act("check-saved-request");
+  // The request names its commit, so the card leaves it out and says the
+  // stop holds this request's design.
+  if (facts.check_stop.saved.copy !== CHECK_STOP_LABELS.holdsRequest || await shownCommit() !== "") {
+    throw new Error("The saved request's card misnamed what its stop holds: " + JSON.stringify(facts.check_stop.saved));
+  }
   await capture("check-stop-saved");
+
+  // With the second commit checked out, the request's page shows that
+  // commit's stopped tests under its own commit. Restarting them cannot
+  // advance this request, so the card speaks for that commit's requests.
+  await act("revisit");
+  const otherCommit = `Array.from(document.querySelectorAll('.adoption-meta span'))
+    .some((item) => item.textContent.startsWith('Commit') && item.textContent.includes(${JSON.stringify(second)}))`;
+  facts.check_stop.saved_elsewhere = await waitFor("The saved request did not show the second commit's stop",
+    `${stopped} && ${otherCommit}`);
+  const requestWait = `document.querySelector('main').innerText.includes(${JSON.stringify(CHECK_STOP_LABELS.holdsRequest)})`;
+  if (facts.check_stop.saved_elsewhere.copy !== CHECK_STOP_LABELS.holdsCommit || await evaluate(tab, requestWait)) {
+    throw new Error("The second commit's stop claimed the saved request: " + JSON.stringify(facts.check_stop.saved_elsewhere));
+  }
+  await act("check-no-run");
+  await capture("check-stop-saved-elsewhere");
+  await act("return");
+  facts.check_stop.saved_returned = await waitFor("The saved request did not return to its own stop",
+    `${stopped} && !${otherCommit} && section.querySelector('.adoption-baseline-copy')?.textContent.trim() ===
+      ${JSON.stringify(CHECK_STOP_LABELS.holdsRequest)}`);
+  await act("check-no-run");
+  await act("check-saved-request");
 
   // A Restart that reaches the server after another tab restarted the tests
   // changes nothing: the page shows the running tests and says the check
