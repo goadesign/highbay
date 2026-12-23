@@ -211,18 +211,20 @@ func TestRepositoryBriefAdmitsItsBaselineFromOneInspection(t *testing.T) {
 		require.NoError(t, err)
 		return saved.Baseline
 	}
-	// holdGoTests keeps every go test running until release. Register release
-	// with t.Cleanup after the control plane, so it runs before Close waits.
-	holdGoTests := func(t *testing.T) (release func()) {
+	// holdGoTests returns a controlled Go that keeps every go test running
+	// until release. Register release with t.Cleanup after the control plane,
+	// so it runs before Close waits.
+	holdGoTests := func(t *testing.T) (goTests *fakeCheckGo, release func()) {
 		held := make(chan struct{})
-		newFakeCheckGo(t).setOnRun(func(command *checkGoCommand) (string, string, int) {
+		goTests = newFakeCheckGo(t)
+		goTests.setOnRun(func(command *checkGoCommand) (string, string, int) {
 			if command.Args[0] != "test" {
 				return "", "", 0
 			}
 			<-held
 			return passing, "", 0
 		})
-		return sync.OnceFunc(func() { close(held) })
+		return goTests, sync.OnceFunc(func() { close(held) })
 	}
 	// goaRepo commits a Goa design whose dependency check passes on the fake Go.
 	goaRepo := func(t *testing.T) (string, genhighbay.RepositoryCommit) {
@@ -257,12 +259,12 @@ var _ = Service("shop", func() {})
 	}
 
 	t.Run("a new request answers with its baseline already running", func(t *testing.T) {
-		release := holdGoTests(t)
+		goTests, release := holdGoTests(t)
 		repo, commit := newRepo(t)
 		var inspections atomic.Int32
 		cp := newControlPlane(t, Options{
 			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: counted(&inspections, nil),
-			CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+			CheckHelper: goTests.checkHelper(t), CheckTimeout: time.Minute,
 		})
 		t.Cleanup(release)
 		before := inspections.Load()
@@ -285,12 +287,12 @@ var _ = Service("shop", func() {})
 	})
 
 	t.Run("a failed notice for one queued request still sends the other", func(t *testing.T) {
-		release := holdGoTests(t)
+		goTests, release := holdGoTests(t)
 		repo, commit := newRepo(t)
 		notices := &failingFirstNotice{teamServiceFixture: testTeamBinding().Service.(*teamServiceFixture)}
 		cp := newControlPlane(t, Options{
 			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: &TeamBinding{Owner: team.Owner, Service: notices},
-			ObserveWorkspace: ObserveLocalWorkspace, CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+			ObserveWorkspace: ObserveLocalWorkspace, CheckHelper: goTests.checkHelper(t), CheckTimeout: time.Minute,
 		})
 		t.Cleanup(release)
 		first, err := cp.StartRepositoryBrief(user, request(commit))
@@ -317,14 +319,14 @@ var _ = Service("shop", func() {})
 	})
 
 	t.Run("a browser that leaves while its request is saved still gets the baseline", func(t *testing.T) {
-		startFakeGoTests(t, passing, 0)
+		goTests := startFakeGoTests(t, passing, 0)
 		repo, commit := newRepo(t)
 		browser, leave := context.WithCancel(user)
 		defer leave()
 		choices := &choiceSaveHook{teamServiceFixture: testTeamBinding().Service.(*teamServiceFixture), during: leave}
 		cp := newControlPlane(t, Options{
 			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: &TeamBinding{Owner: team.Owner, Service: choices},
-			ObserveWorkspace: ObserveLocalWorkspace, CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+			ObserveWorkspace: ObserveLocalWorkspace, CheckHelper: goTests.checkHelper(t), CheckTimeout: time.Minute,
 		})
 		submission := request(commit)
 		submission.ArchitectChoice = &genhighbay.RoleAgentModel{Client: "codex", Program: "/bin/codex"}
@@ -346,7 +348,7 @@ var _ = Service("shop", func() {})
 	})
 
 	t.Run("a checkout that moves while the request is saved starts no check", func(t *testing.T) {
-		startFakeGoTests(t, passing, 0)
+		goTests := startFakeGoTests(t, passing, 0)
 		repo, commit := newRepo(t)
 		browser, leave := context.WithCancel(user)
 		defer leave()
@@ -356,7 +358,7 @@ var _ = Service("shop", func() {})
 		}}
 		cp := newControlPlane(t, Options{
 			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: &TeamBinding{Owner: team.Owner, Service: choices},
-			ObserveWorkspace: ObserveLocalWorkspace, CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+			ObserveWorkspace: ObserveLocalWorkspace, CheckHelper: goTests.checkHelper(t), CheckTimeout: time.Minute,
 		})
 		submission := request(commit)
 		submission.ArchitectChoice = &genhighbay.RoleAgentModel{Client: "codex", Program: "/bin/codex"}
@@ -370,7 +372,7 @@ var _ = Service("shop", func() {})
 	})
 
 	t.Run("a dependency check's follow-up delivers a request saved while it held the slot", func(t *testing.T) {
-		startFakeGoTests(t, passing, 0)
+		goTests := startFakeGoTests(t, passing, 0)
 		repo, commit := goaRepo(t)
 		var inspections atomic.Int32
 		following, resume := make(chan struct{}), make(chan struct{})
@@ -390,7 +392,7 @@ var _ = Service("shop", func() {})
 		notices := testTeamBinding().Service.(*teamServiceFixture)
 		cp := newControlPlane(t, Options{
 			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: &TeamBinding{Owner: team.Owner, Service: notices},
-			ObserveWorkspace: counted(&inspections, holdFollowUp), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+			ObserveWorkspace: counted(&inspections, holdFollowUp), CheckHelper: goTests.checkHelper(t), CheckTimeout: time.Minute,
 		})
 		resumeFollowUp := sync.OnceFunc(func() { close(resume) })
 		t.Cleanup(resumeFollowUp)
@@ -478,11 +480,11 @@ var _ = Service("shop", func() {})
 		require.Nil(t, baseline(t, first), "a server without a check runner only saves the request")
 		require.NoError(t, first.Close())
 
-		startFakeGoTests(t, passing, 0)
+		goTests := startFakeGoTests(t, passing, 0)
 		var inspections atomic.Int32
 		cp := newControlPlane(t, Options{
 			CardsDir: cards, WorkspaceDir: repo, Team: team, ObserveWorkspace: counted(&inspections, nil),
-			CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+			CheckHelper: goTests.checkHelper(t), CheckTimeout: time.Minute,
 		})
 		cp.work.wait(checkWork)
 		served := inspections.Load()
@@ -494,11 +496,11 @@ var _ = Service("shop", func() {})
 	})
 
 	t.Run("nothing starts a baseline without a request for the commit", func(t *testing.T) {
-		startFakeGoTests(t, passing, 0)
+		goTests := startFakeGoTests(t, passing, 0)
 		repo, commit := newRepo(t)
 		cp := newControlPlane(t, Options{
 			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-			CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+			CheckHelper: goTests.checkHelper(t), CheckTimeout: time.Minute,
 		})
 		cp.advanceRepositoryBriefs(user, commit, "")
 		cp.work.wait(checkWork)
@@ -516,7 +518,7 @@ var _ = Service("shop", func() {})
 		first.work.wait(checkWork)
 		require.NoError(t, first.Close())
 
-		startFakeGoTests(t, passing, 0)
+		goTests := startFakeGoTests(t, passing, 0)
 		var inspections atomic.Int32
 		var moveErr error
 		// The person commits right after the restart's step reads the checkout.
@@ -531,7 +533,7 @@ var _ = Service("shop", func() {})
 		cp := newControlPlane(t, Options{
 			CardsDir: cards, WorkspaceDir: repo, Team: team,
 			ObserveWorkspace: counted(&inspections, moveAfterStep),
-			CheckHelper:      testCheckHelper(t), CheckTimeout: time.Minute,
+			CheckHelper:      goTests.checkHelper(t), CheckTimeout: time.Minute,
 		})
 		cp.work.wait(checkWork)
 		require.NoError(t, moveErr)
@@ -540,7 +542,7 @@ var _ = Service("shop", func() {})
 	})
 
 	t.Run("a passed dependency check stays the shown step until its baseline starts", func(t *testing.T) {
-		release := holdGoTests(t)
+		goTests, release := holdGoTests(t)
 		repo, commit := goaRepo(t)
 		var inspections atomic.Int32
 		following, resume := make(chan struct{}), make(chan struct{})
@@ -560,7 +562,7 @@ var _ = Service("shop", func() {})
 		}
 		cp := newControlPlane(t, Options{
 			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: counted(&inspections, holdFollowUp),
-			CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+			CheckHelper: goTests.checkHelper(t), CheckTimeout: time.Minute,
 		})
 		resumeFollowUp := sync.OnceFunc(func() { close(resume) })
 		t.Cleanup(release)
@@ -585,7 +587,7 @@ var _ = Service("shop", func() {})
 	})
 
 	t.Run("a follow-up that cannot read the checkout keeps the dependency result and offers the baseline", func(t *testing.T) {
-		startFakeGoTests(t, passing, 0)
+		goTests := startFakeGoTests(t, passing, 0)
 		repo, commit := goaRepo(t)
 		// The step after the dependency pass is the server's first reading of its own.
 		var failed atomic.Bool
@@ -597,7 +599,7 @@ var _ = Service("shop", func() {})
 				}
 				return ObserveLocalWorkspace(ctx, dir)
 			},
-			CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+			CheckHelper: goTests.checkHelper(t), CheckTimeout: time.Minute,
 		})
 		saved, err := cp.StartRepositoryBrief(user, goaRequest(commit))
 		require.NoError(t, err)
@@ -633,11 +635,11 @@ var _ = Service("shop", func() {})
 	})
 
 	t.Run("a passed dependency check whose save is not flushed admits its baseline", func(t *testing.T) {
-		startFakeGoTests(t, passing, 0)
+		goTests := startFakeGoTests(t, passing, 0)
 		repo, commit := goaRepo(t)
 		cp := newControlPlane(t, Options{
 			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-			CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+			CheckHelper: goTests.checkHelper(t), CheckTimeout: time.Minute,
 		})
 		// From the pass on, every save is published but not flushed, so the
 		// baseline it admits runs no tests.
@@ -774,7 +776,7 @@ func TestRepositoryBriefRecoversAfterCheckoutChange(t *testing.T) {
 		{name: "save a request on the new commit while checking", startOnNewCommit: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			startFakeGoTests(t, `{"Action":"pass","Package":"example.com/shop/design"}`+"\n", 0)
+			goTests := startFakeGoTests(t, `{"Action":"pass","Package":"example.com/shop/design"}`+"\n", 0)
 			repo := realTempDir(t)
 			files := testmodule.Module(t, "example.com/shop", "", map[string]string{
 				"design/design.go": `package design
@@ -791,7 +793,7 @@ var _ = Service("shop", func() {})
 			user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 			cp := newControlPlane(t, Options{
 				WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-				CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+				CheckHelper: goTests.checkHelper(t), CheckTimeout: time.Minute,
 			})
 			insp, original, err := cp.inspectAdoption(user)
 			require.NoError(t, err)
@@ -919,7 +921,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	team.Service = fixture
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: goCommands.checkHelper(t), CheckTimeout: time.Minute,
 	}
 	cp := newControlPlane(t, opts)
 	defer unblockCheck()

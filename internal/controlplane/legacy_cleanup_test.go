@@ -148,6 +148,7 @@ func TestLegacyCleanupDiscardRetainsDetachedWorktree(t *testing.T) {
 // TestLegacyCleanupRequiresTheMigrationStory follows a verified landing through
 // the real isolated Git operations and run store. Only the check engines are faked.
 func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
+	t.Parallel()
 
 	daemon := newFakeCheckGo(t)
 
@@ -187,7 +188,7 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	}
 	cp := newControlPlane(t, Options{
 		WorkspaceDir: repo, Team: team, Verification: cfg,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: daemon.checkHelper(t), CheckTimeout: time.Minute,
 	})
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	service := genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "cmd/old"})

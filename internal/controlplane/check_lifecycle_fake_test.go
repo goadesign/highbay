@@ -48,6 +48,9 @@ type (
 
 	// fakeCheckGo supplies verdicts while the real helper supervises commands.
 	fakeCheckGo struct {
+		// command is the script that runs as Go for the helpers checkHelper
+		// starts.
+		command  string
 		mu       sync.Mutex
 		commands []checkGoCommand
 		onRun    func(*checkGoCommand) (string, string, int)
@@ -68,7 +71,9 @@ type (
 
 const testGoExecutableEnv = "HIGHBAY_CHECK_TEST_GO"
 
-// newFakeCheckGo installs a test-only Go command for this test's check helper.
+// newFakeCheckGo starts a test-only Go command. The check helpers its
+// checkHelper starts run it; the developer's Go stays the Go of every other
+// helper.
 func newFakeCheckGo(t *testing.T) *fakeCheckGo {
 	t.Helper()
 	state := &fakeCheckGo{stopCh: make(chan struct{})}
@@ -87,7 +92,7 @@ func newFakeCheckGo(t *testing.T) *fakeCheckGo {
 	script := "#!/bin/sh\nGORACE=" + shellQuote(raceOptionsWithoutExitPause()) + " exec " +
 		shellQuote(self) + " check-go " + shellQuote(srv.URL) + " \"$@\"\n"
 	require.NoError(t, os.WriteFile(path, []byte(script), 0o700))
-	t.Setenv(testGoExecutableEnv, path)
+	state.command = path
 	return state
 }
 
@@ -185,10 +190,17 @@ func (f *fakeCheckGo) setBeforeRun(before func(context.Context, string)) {
 	f.beforeRun = before
 }
 
+// checkHelper starts check helpers that run f as their Go.
+func (f *fakeCheckGo) checkHelper(t testing.TB) CheckHelper {
+	t.Helper()
+	return goCheckHelper(t, f.command)
+}
+
 // testGoToolchain uses the developer's Go for real local tests and a
-// controlled command only when the test explicitly installed that fixture. It
-// reads the settings with ReadGoEnv, as the command's resolver does, so a read
-// the operation's end stopped wraps its cause.
+// controlled command only when the helper's environment names one, as
+// goCheckHelper's helpers do. It reads the settings with ReadGoEnv, as the
+// command's resolver does, so a read the operation's end stopped wraps its
+// cause.
 func testGoToolchain(ctx context.Context) (CheckGo, error) {
 	goBin, err := exec.LookPath("go")
 	if err != nil {
@@ -221,6 +233,19 @@ func testCheckHelper(t testing.TB) CheckHelper {
 	require.NoError(t, err)
 	reports := checkHelperRaceReports(t)
 	return func() *exec.Cmd { return checkRunCommand(self, checkRaceOptions(reports)) }
+}
+
+// goCheckHelper starts testCheckHelper's helpers with goCommand as their Go,
+// named in each helper's own environment, so tests that run in parallel never
+// share one.
+func goCheckHelper(t testing.TB, goCommand string) CheckHelper {
+	t.Helper()
+	start := testCheckHelper(t)
+	return func() *exec.Cmd {
+		cmd := start()
+		cmd.Env = append(cmd.Env, testGoExecutableEnv+"="+goCommand)
+		return cmd
+	}
 }
 
 // checkRunCommand starts the test binary at self in TestMain's check-run role.
@@ -272,11 +297,11 @@ func raceOptionsWithoutExitPause() string {
 	return strings.TrimSpace(os.Getenv("GORACE") + " atexit_sleep_ms=0")
 }
 
-// newCheckTestServer mounts NewHTTPHandler with the check helper and bearer auth.
-func newCheckTestServer(t *testing.T, opts Options) checkClients {
+// newCheckTestServer mounts NewHTTPHandler with helper and bearer auth.
+func newCheckTestServer(t *testing.T, opts Options, helper CheckHelper) checkClients {
 	t.Helper()
 	opts.CardsDir = filepath.Join(realTempDir(t), "cards")
-	opts.CheckHelper = testCheckHelper(t)
+	opts.CheckHelper = helper
 	opts.CheckTimeout = 30 * time.Second
 	cp := newControlPlane(t, opts)
 	working := readCheckBuilderFixture(t, cp)
@@ -383,12 +408,12 @@ func prepareCheckProjectFixture(t *testing.T, workspace string) {
 	}
 }
 
-// openCheckCP opens a server using the check helper without registering cleanup.
-func openCheckCP(t *testing.T, cardsDir, workspace string) *ControlPlane {
+// openCheckCP opens a server using helper without registering cleanup.
+func openCheckCP(t *testing.T, cardsDir, workspace string, helper CheckHelper) *ControlPlane {
 	t.Helper()
 	cp, err := newControlPlaneFixture(Options{
 		CardsDir: cardsDir, WorkspaceDir: workspace, Team: testTeamBinding(),
-		CheckHelper: testCheckHelper(t), CheckTimeout: 30 * time.Second,
+		CheckHelper: helper, CheckTimeout: 30 * time.Second,
 	})
 	require.NoError(t, err)
 	return cp

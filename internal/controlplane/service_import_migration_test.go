@@ -130,6 +130,7 @@ func TestMigrateFirstRefusedForFilesWithoutOwner(t *testing.T) {
 // baseline holds the migration: no wake, Architect task or migration card,
 // and the saved request offers Leave as is for the commit it reviewed.
 func TestHeldMigrationWaitsForEveryFileToHaveAService(t *testing.T) {
+	t.Parallel()
 	cp, repo, fixture := newHeldMigrationProject(t)
 	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	user := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerUser})
@@ -176,6 +177,7 @@ func TestHeldMigrationWaitsForEveryFileToHaveAService(t *testing.T) {
 // TestRerunMigrationNeedsTheNewImportReview keeps an existing migrate-first
 // request queued until the owner chooses against the passing rerun's findings.
 func TestRerunMigrationNeedsTheNewImportReview(t *testing.T) {
+	t.Parallel()
 	cp, repo, fixture := newHeldMigrationProject(t)
 	adoptionTestGit(t, repo, "rm", "-q", heldMigrationStray)
 	adoptionTestGit(t, repo, "commit", "-q", "-m", "Only designed services")
@@ -258,6 +260,7 @@ func TestRerunMigrationNeedsTheNewImportReview(t *testing.T) {
 // TestRerunMigrationReviewShowsUnownedFiles keeps the original service when
 // a passing rerun allows the owner to leave imports in place but cannot migrate.
 func TestRerunMigrationReviewShowsUnownedFiles(t *testing.T) {
+	t.Parallel()
 	cp, _, fixture := newHeldMigrationProject(t)
 	user := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerUser})
 	_, target, err := cp.inspectAdoption(user)
@@ -308,6 +311,7 @@ func TestRerunMigrationReviewShowsUnownedFiles(t *testing.T) {
 // notice for an older commit. A passing rerun cannot move that approval or
 // send another notice until the owner chooses against its exact evidence.
 func TestRerunOnNewerCommitRequiresFreshMigrationChoice(t *testing.T) {
+	t.Parallel()
 	for _, strategy := range []genhighbay.RepositoryStrategy{"migrate_first", "leave_as_is"} {
 		t.Run(string(strategy), func(t *testing.T) {
 			cp, repo, fixture := newHeldMigrationProject(t)
@@ -388,6 +392,7 @@ func TestRerunOnNewerCommitRequiresFreshMigrationChoice(t *testing.T) {
 // leave exceptions in place, and a commit that gives the file an owner
 // restarts the migration. An opened migration card keeps its replay and its hold.
 func TestMigrationRestartWaitsForEveryFileToHaveAService(t *testing.T) {
+	t.Parallel()
 	cp, repo, fixture := newHeldMigrationProject(t)
 	adoptionTestGit(t, repo, "rm", "-q", heldMigrationStray)
 	adoptionTestGit(t, repo, "commit", "-q", "-m", "Only designed services")
@@ -482,7 +487,7 @@ func newHeldMigrationProject(t *testing.T) (*ControlPlane, string, *teamServiceF
 	fixture := &teamServiceFixture{}
 	cp := newControlPlane(t, Options{
 		WorkspaceDir: repo, Team: &TeamBinding{Owner: "owner", Service: fixture}, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: daemon.checkHelper(t), CheckTimeout: time.Minute,
 	})
 	return cp, repo, fixture
 }
@@ -557,10 +562,11 @@ func setMigrationNotice(t *testing.T, cp *ControlPlane, featureID, notice string
 // claiming the Architect is opening it. Once it passes with no findings,
 // nothing is left to migrate: the same request starts on that commit.
 func TestCleanCommitReleasesHeldMigration(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("runs the staged Go generator")
 	}
-	startFakeGoTests(t, "", 0)
+	goTests := startFakeGoTests(t, "", 0)
 	repo := realTempDir(t)
 	project := studioTwoServiceFiles()
 	project["go.mod"], project["go.sum"] = studioManifests(t)
@@ -584,7 +590,7 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	fixture := &teamServiceFixture{}
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: &TeamBinding{Owner: "owner", Service: fixture},
-		ObserveWorkspace: ObserveLocalWorkspace, CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
+		ObserveWorkspace: ObserveLocalWorkspace, CheckHelper: goTests.checkHelper(t), CheckTimeout: 2 * time.Minute,
 	}
 	cp := newControlPlane(t, opts)
 	user := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerUser})

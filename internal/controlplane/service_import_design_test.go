@@ -52,7 +52,7 @@ func init() {
 	team := testTeamBinding()
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
+		CheckHelper: daemon.checkHelper(t), CheckTimeout: 2 * time.Minute,
 	}
 	cp := newControlPlane(t, opts)
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
@@ -242,7 +242,8 @@ func TestServiceCheckFailureNamesGoCommandsThatMayStillRun(t *testing.T) {
 // the next server keeps that failure instead of starting the check again.
 // A report, an ordinary stop, or a replaced check's result saves nothing.
 func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
-	newFakeCheckGo(t)
+	t.Parallel()
+	checkGo := newFakeCheckGo(t)
 	repo := realTempDir(t)
 	writeWorkspaceFiles(t, repo, studioTwoServiceModule(t))
 	require.NoError(t, initCommittedFixtureGit(repo))
@@ -250,7 +251,7 @@ func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
 	team := testTeamBinding()
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
+		CheckHelper: checkGo.checkHelper(t), CheckTimeout: 2 * time.Minute,
 	}
 	cp := newControlPlane(t, opts)
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})

@@ -29,7 +29,7 @@ func TestCheckProjectReturnsRunningWhenSlowAndDeliversOnce(t *testing.T) {
 
 	daemon := newFakeCheckGo(t)
 
-	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), newShopModule(t, nil))
+	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), newShopModule(t, nil), daemon.checkHelper(t))
 	cp.checkWait = 80 * time.Millisecond
 	defer func() { assert.NoError(t, cp.Close()) }()
 	readAsyncCheckSlice(t, cp)
@@ -101,7 +101,7 @@ func TestCheckProjectSurvivesCallerDisconnectAndReattaches(t *testing.T) {
 
 	daemon := newFakeCheckGo(t)
 
-	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), newShopModule(t, nil))
+	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), newShopModule(t, nil), daemon.checkHelper(t))
 	defer func() { assert.NoError(t, cp.Close()) }()
 	readAsyncCheckSlice(t, cp)
 
@@ -166,7 +166,7 @@ func TestCheckProjectDiscardsDetachedResultAfterWorkingCopyEdit(t *testing.T) {
 	daemon := newFakeCheckGo(t)
 
 	workspace := newShopModule(t, nil)
-	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace)
+	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace, daemon.checkHelper(t))
 	cp.checkWait = 80 * time.Millisecond
 	defer func() { assert.NoError(t, cp.Close()) }()
 	builderCopy := readAsyncCheckSlice(t, cp)
@@ -228,7 +228,7 @@ func TestCheckProjectDiscardsInFlightResultAfterWorkingCopyEdit(t *testing.T) {
 	daemon := newFakeCheckGo(t)
 
 	workspace := newShopModule(t, nil)
-	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace)
+	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace, daemon.checkHelper(t))
 	cp.checkWait = 80 * time.Millisecond
 	defer func() { assert.NoError(t, cp.Close()) }()
 	builderCopy := readAsyncCheckSlice(t, cp)
@@ -295,7 +295,7 @@ func TestCheckProjectDiscardsDetachedResultAfterGitCommit(t *testing.T) {
 	daemon := newFakeCheckGo(t)
 
 	workspace := newShopModule(t, nil)
-	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace)
+	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace, daemon.checkHelper(t))
 	cp.checkWait = 80 * time.Millisecond
 	defer func() { assert.NoError(t, cp.Close()) }()
 	builderCopy := readAsyncCheckSlice(t, cp)
@@ -402,7 +402,7 @@ func TestCheckProjectReturnsNoBuildWhileTargetPreparing(t *testing.T) {
 // checkWait window.
 func TestCheckProjectReattachStaleSharesSingleWaitDeadline(t *testing.T) {
 	workspace := newShopModule(t, nil)
-	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace)
+	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace, testCheckHelper(t))
 	defer func() { assert.NoError(t, cp.Close()) }()
 	builderCopy := readAsyncCheckSlice(t, cp)
 
@@ -471,7 +471,7 @@ func TestCheckProjectDetachedRefusesStopWhileIdle(t *testing.T) {
 	daemon := newFakeCheckGo(t)
 
 	workspace := newShopModule(t, nil)
-	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace)
+	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace, daemon.checkHelper(t))
 	cp.checkWait = 80 * time.Millisecond
 	defer func() { assert.NoError(t, cp.Close()) }()
 	readAsyncCheckSlice(t, cp)
@@ -544,7 +544,7 @@ func TestCheckProjectConcurrentWaitersBothReceiveVerdict(t *testing.T) {
 	daemon := newFakeCheckGo(t)
 
 	workspace := newShopModule(t, nil)
-	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace)
+	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace, daemon.checkHelper(t))
 	cp.checkWait = 10 * time.Second
 	defer func() { assert.NoError(t, cp.Close()) }()
 	builderCopy := readAsyncCheckSlice(t, cp)

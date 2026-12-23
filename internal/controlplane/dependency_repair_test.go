@@ -20,6 +20,7 @@ import (
 // TestDependencyUpdateRepairsTheSelectedDesign exercises the committed
 // dependency gate, isolated revision, authored example diagnostic, and review.
 func TestDependencyUpdateRepairsTheSelectedDesign(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("evaluates and regenerates a real Goa design")
 	}
@@ -89,7 +90,7 @@ var _ = Service("orders", func() {
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	options := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: module, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
+		CheckHelper: daemon.checkHelper(t), CheckTimeout: 2 * time.Minute,
 	}
 	cp := newControlPlane(t, options)
 

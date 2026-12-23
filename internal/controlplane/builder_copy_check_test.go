@@ -35,12 +35,13 @@ import (
 // root and in a nested module. The verdict belongs to the slice, and the
 // object's candidate is published only after a clean check of a commit.
 func TestBuilderCheckUsesOnlyItsSliceCopy(t *testing.T) {
+	t.Parallel()
 
 	for _, prefix := range []string{".", "apps/shop"} {
 		t.Run(prefix, func(t *testing.T) {
 			project, cp, card, assignment := builderCheckCopyFixture(t, prefix)
-			configureBuilderCopyCheck(t, cp)
 			daemon := newFakeCheckGo(t)
+			configureBuilderCopyCheck(t, cp, daemon.checkHelper(t))
 
 			working := assignment.WorkingFolder
 			_, _, grant, err := builderSlotCopyFolder(t.Context(), project, 0)
@@ -89,7 +90,7 @@ func TestBuilderCopyCheckRefusesBeforeStarting(t *testing.T) {
 	for _, state := range []string{"unread", "dropped", "off branch", "busy", "nested link", "missing folder"} {
 		t.Run(state, func(t *testing.T) {
 			project, cp, card, assignment := builderCheckCopyFixture(t, "apps/shop")
-			configureBuilderCopyCheck(t, cp)
+			configureBuilderCopyCheck(t, cp, testCheckHelper(t))
 			writeBuildDesignFixture(t, project, "go.sum", "user sum\n")
 			writeBuildDesignFixture(t, assignment.WorkingFolder, "go.sum", "builder sum\n")
 			var launches atomic.Int64
@@ -166,7 +167,7 @@ func TestBuilderCopyCheckTurnCoversCleanup(t *testing.T) {
 			daemon := newFakeCheckGo(t)
 
 			_, cp, _, _ := builderCheckCopyFixture(t, ".")
-			configureBuilderCopyCheck(t, cp)
+			configureBuilderCopyCheck(t, cp, daemon.checkHelper(t))
 			held, release := make(chan struct{}), make(chan struct{})
 			releaseOnce := sync.OnceFunc(func() { close(release) })
 			defer releaseOnce()
@@ -235,7 +236,7 @@ func TestBuilderCopyCheckTurnCoversCleanup(t *testing.T) {
 func TestBuilderCopyCheckReleasesAfterLaunchFailure(t *testing.T) {
 	t.Parallel()
 	_, cp, _, _ := builderCheckCopyFixture(t, ".")
-	configureBuilderCopyCheck(t, cp)
+	configureBuilderCopyCheck(t, cp, testCheckHelper(t))
 	scratchRoot, err := shortCheckSystemRoot("")
 	require.NoError(t, err)
 	var operationDirs []os.DirEntry
@@ -272,7 +273,7 @@ func TestBuilderCopyCheckReleasesAfterLaunchFailure(t *testing.T) {
 func TestBuilderCopyCheckBusyHTTPMCP(t *testing.T) {
 	t.Parallel()
 	_, cp, _, assignment := builderCheckCopyFixture(t, ".")
-	configureBuilderCopyCheck(t, cp)
+	configureBuilderCopyCheck(t, cp, testCheckHelper(t))
 	design, err := os.ReadFile(filepath.Join(assignment.WorkingFolder, "design", "design.go"))
 	require.NoError(t, err)
 	var launches atomic.Int64
@@ -424,8 +425,8 @@ func TestBuilderCopyCheckSpanOutcomes(t *testing.T) {
 func TestBuilderCheckVerdictStaysWithTheCheckedBuild(t *testing.T) {
 
 	_, cp, _, assignment := builderCheckCopyFixture(t, ".")
-	configureBuilderCopyCheck(t, cp)
 	daemon := newFakeCheckGo(t)
+	configureBuilderCopyCheck(t, cp, daemon.checkHelper(t))
 
 	writeWorkspaceFiles(t, assignment.WorkingFolder, map[string]string{"services/shop/work.txt": "builder work\n"})
 	first, found, err := cp.cards.loadOpenBuild()
@@ -544,7 +545,7 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 				t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
 				cp := newControlPlane(t, Options{
 					WorkspaceDir: newShopModule(t, nil), TracerProvider: provider,
-					CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+					CheckHelper: daemon.checkHelper(t), CheckTimeout: time.Minute,
 				})
 				working := readCheckBuilderFixture(t, cp)
 				var manifest []byte
@@ -650,12 +651,13 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 	}
 }
 
-// configureBuilderCopyCheck adds the production helper configuration to the
-// build fixture without rebuilding its already-read numbered assignment.
-func configureBuilderCopyCheck(t *testing.T, cp *ControlPlane) {
+// configureBuilderCopyCheck adds the production helper configuration, with
+// helper, to the build fixture without rebuilding its already-read numbered
+// assignment.
+func configureBuilderCopyCheck(t *testing.T, cp *ControlPlane, helper CheckHelper) {
 	t.Helper()
 
-	cp.checkHelper = testCheckHelper(t)
+	cp.checkHelper = helper
 	cp.checkTimeout = time.Minute
 	cp.checkWorkDir = filepath.Join(cp.cards.dir, "check-work")
 	require.NoError(t, os.Mkdir(cp.checkWorkDir, 0o700))

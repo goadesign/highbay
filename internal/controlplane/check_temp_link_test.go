@@ -151,7 +151,7 @@ func TestRemoveTempLinkLeavesWhatItDidNotMake(t *testing.T) {
 // check returns.
 func TestCheckKeepsItsTemporaryFolderOutOfTheProject(t *testing.T) {
 	goFixture := newFakeCheckGo(t)
-	clients := newCheckTestServer(t, Options{WorkspaceDir: newShopModule(t, nil)})
+	clients := newCheckTestServer(t, Options{WorkspaceDir: newShopModule(t, nil)}, goFixture.checkHelper(t))
 	// An uncommitted file in the Builder's service makes the check copy the
 	// live working copy rather than export its last commit.
 	service := filepath.Join(clients.workingFolder, "services", "shop")

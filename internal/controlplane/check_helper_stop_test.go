@@ -118,6 +118,7 @@ func runStandInCheckHelper(result string) int {
 // helper's errors, with what the helper sent, and never its verdict. A check
 // whose Go command stopped keeps its ordinary answer and its marker is gone.
 func TestKeptActiveMarkerOutranksTheHelpersReport(t *testing.T) {
+	t.Parallel()
 	const private, verdict = "/private/kept-folder", "a verdict only the result holds"
 	cases := []struct {
 		name string
@@ -163,7 +164,7 @@ func TestKeptActiveMarkerOutranksTheHelpersReport(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			checkGo := newFakeCheckGo(t)
 			cp := newControlPlane(t, Options{
-				CardsDir: filepath.Join(realTempDir(t), "cards"), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+				CardsDir: filepath.Join(realTempDir(t), "cards"), CheckHelper: checkGo.checkHelper(t), CheckTimeout: time.Minute,
 			})
 			cancelAt := tc.arrange(t, cp, checkGo)
 			exporter := tracetest.NewInMemoryExporter()

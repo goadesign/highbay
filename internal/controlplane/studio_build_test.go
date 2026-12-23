@@ -128,7 +128,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 		return "", "", 0
 	}
 
-	repo, team, cp := newStudioBuildHarness(t)
+	repo, team, cp := newStudioBuildHarness(t, func(opts *Options) { opts.CheckHelper = daemon.checkHelper(t) })
 	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
 
 	twoFiles, twoEval, twoDeps, goMod := studioTwoServiceDesign(t)
@@ -500,7 +500,7 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 		return "", "", 0
 	}
 
-	repo, team, cp := newStudioBuildHarness(t)
+	repo, team, cp := newStudioBuildHarness(t, func(opts *Options) { opts.CheckHelper = daemon.checkHelper(t) })
 	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	fiveFiles, fiveEval, fiveDeps, goMod := studioFiveServiceDesign(t)
 	card := confirmStudioChange(t, cp, "chg-five-svc", head, fiveFiles, goMod, fiveDeps, fiveEval)
@@ -674,7 +674,7 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 		CardsDir:      cardsDir,
 		WorkspaceDir:  repo,
 		Team:          &TeamBinding{Owner: studioOwner, Service: team},
-		CheckHelper:   testCheckHelper(t),
+		CheckHelper:   daemon.checkHelper(t),
 		CheckTimeout:  3 * time.Minute,
 		BuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
 	})
