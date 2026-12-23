@@ -210,11 +210,11 @@ type (
 		RequestsSettled    bool              `json:"requests_settled"`
 		Requests           []observedRequest `json:"requests"`
 		Storage            struct {
-			LocalStorage   int    `json:"local_storage"`
-			SessionStorage int    `json:"session_storage"`
-			Cookie         string `json:"cookie"`
-			IndexedDB      int    `json:"indexed_db"`
-			BrowserCookies int    `json:"browser_cookies"`
+			LocalStorageKeys []string `json:"local_storage_keys"`
+			SessionStorage   int      `json:"session_storage"`
+			Cookie           string   `json:"cookie"`
+			IndexedDB        int      `json:"indexed_db"`
+			BrowserCookies   int      `json:"browser_cookies"`
 		} `json:"storage"`
 		LoadViolations         []violation       `json:"load_violations"`
 		InjectedScriptRan      bool              `json:"injected_script_ran"`
@@ -989,8 +989,16 @@ func checkFirstBriefInBrowser(t *testing.T) {
 	terminalCore.now = time.Now
 	terminalCore.mu.Unlock()
 	var firstTerminal atomic.Pointer[string]
+	// codexKeepsPrompts makes the checked Codex report no mode that skips
+	// permission prompts, as a client update can, while its saved opt-in stays.
+	var codexKeepsPrompts atomic.Bool
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/codex-keeps-prompts" {
+			codexKeepsPrompts.Store(r.URL.Query().Get("keeps") == "true")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if r.Method != http.MethodPost || r.URL.Path != "/__test/finish-first-agent-turn" {
 			upstream.ServeHTTP(w, r)
 			return
@@ -1026,7 +1034,9 @@ func checkFirstBriefInBrowser(t *testing.T) {
 		for _, option := range options {
 			work := *option
 			if work.Client == "codex" {
-				if probeRecovered.Load() {
+				if probeRecovered.Load() && codexKeepsPrompts.Load() {
+					work.YoloSupported, work.YoloEffect = false, nil
+				} else if probeRecovered.Load() {
 					work.YoloSupported = true
 					work.YoloEffect = new("Disables approval prompts and runs commands without Codex sandboxing.")
 				} else {
@@ -1156,6 +1166,9 @@ func checkViewsSessionInBrowser(t *testing.T) {
 
 	vp := startViewsProject(t, controlplane.Options{})
 	origin := vp.state.Origin()
+	// The browser keeps this project's Project channel read positions under
+	// its draft scope. Read it before the journey restarts the server.
+	readMarks := "highbay." + vp.server.Load().sessionResult("").DraftScope + ".read-marks"
 	guide := vp.agent(t, "guide")
 	target := proposeChange(t, origin, guide, "refunds")
 	confirmBody, err := genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
@@ -1257,7 +1270,10 @@ func checkViewsSessionInBrowser(t *testing.T) {
 
 	t.Run("origin-scoped localStorage session with zero cookies", func(t *testing.T) {
 		storage := facts.Views.Storage
-		assert.Equal(t, 1, storage.LocalStorage)
+		// The session is the page's only credential. Beside it the page keeps
+		// only this project's Project channel read positions.
+		assert.Contains(t, storage.LocalStorageKeys, "highbay.session")
+		assert.Subset(t, []string{"highbay.session", readMarks}, storage.LocalStorageKeys)
 		assert.Zero(t, storage.SessionStorage)
 		assert.Empty(t, storage.Cookie)
 		assert.Zero(t, storage.IndexedDB)

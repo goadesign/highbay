@@ -298,8 +298,10 @@ type SetTeamAgentChoiceRequestBody struct {
 	// New model preference, or the executable selected when the permission control
 	// was edited.
 	Choice *RoleAgentModelRequestBody `form:"choice" json:"choice" xml:"choice"`
-	// Explicit permission edit in Models. Omit when changing the executable,
-	// model, or effort only.
+	// Explicit permission edit in Models: true saves unattended for the choice's
+	// executable, false saves checks_on, and the saved model stays. Omit when
+	// changing the executable, model, or effort only: the role keeps its saved
+	// permission, or project_default when it had none.
 	Unattended *bool `form:"unattended,omitempty" json:"unattended,omitempty" xml:"unattended,omitempty"`
 }
 
@@ -1970,6 +1972,12 @@ type SendTeamMessageResponseBody struct {
 	Recipient *MessageRecipientResponseBody `form:"recipient,omitempty" json:"recipient,omitempty" xml:"recipient,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs *int64 `form:"sent_at_ms,omitempty" json:"sent_at_ms,omitempty" xml:"sent_at_ms,omitempty"`
+	// Chorus stream generation, included on retained posts by someone other than
+	// the person while Highbay's Chorus observation is connected. Service and
+	// system notices are excluded. The target, generation, and sequence identify
+	// what the person can mark seen after displaying this message. Absence cannot
+	// advance that position.
+	IncomingGeneration *string `form:"incoming_generation,omitempty" json:"incoming_generation,omitempty" xml:"incoming_generation,omitempty"`
 }
 
 // StartTeamAgentsResponseBody is the type of the "highbay" service
@@ -2254,6 +2262,10 @@ type GetWorkspaceResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
+	ConversationActivity *ConversationActivityResponseBody `form:"conversation_activity,omitempty" json:"conversation_activity,omitempty" xml:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
@@ -3080,6 +3092,10 @@ type DeferProposalResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
+	ConversationActivity *ConversationActivityResponseBody `form:"conversation_activity,omitempty" json:"conversation_activity,omitempty" xml:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
@@ -3383,6 +3399,10 @@ type SetAsideChangeResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
+	ConversationActivity *ConversationActivityResponseBody `form:"conversation_activity,omitempty" json:"conversation_activity,omitempty" xml:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
@@ -3451,6 +3471,10 @@ type RestoreSetAsideChangeResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
+	ConversationActivity *ConversationActivityResponseBody `form:"conversation_activity,omitempty" json:"conversation_activity,omitempty" xml:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
@@ -15590,8 +15614,8 @@ type TeamRoleStateResponseBody struct {
 	// unknown when assignments could not be read. The guide has no assignments
 	// (no_work).
 	Assignment *string `form:"assignment,omitempty" json:"assignment,omitempty" xml:"assignment,omitempty"`
-	// Configured coding-agent CLI selection for this role when saved.
-	Choice *RoleAgentChoiceResponseBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+	// The role's saved model and permission preference, when saved.
+	Choice *SavedAgentChoiceResponseBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
 	// Coding-agent client observed for a session the person attached, when known.
 	AttachedClient *string `form:"attached_client,omitempty" json:"attached_client,omitempty" xml:"attached_client,omitempty"`
 	// Options used to start this live managed terminal, when observed. Absent for
@@ -15621,10 +15645,11 @@ type TeamRoleStateResponseBody struct {
 	Milestones []*ProgressMilestoneResponseBody `form:"milestones,omitempty" json:"milestones,omitempty" xml:"milestones,omitempty"`
 }
 
-// RoleAgentChoiceResponseBody is used to define fields on response body types.
-type RoleAgentChoiceResponseBody struct {
-	// Whether to enable this client's advertised unattended permission mode.
-	Yolo *bool `form:"yolo,omitempty" json:"yolo,omitempty" xml:"yolo,omitempty"`
+// SavedAgentChoiceResponseBody is used to define fields on response body types.
+type SavedAgentChoiceResponseBody struct {
+	// The role's permission preference. A model edit keeps it; a permission edit
+	// in Models replaces it.
+	Permission *RolePermissionResponseBody `form:"permission,omitempty" json:"permission,omitempty" xml:"permission,omitempty"`
 	// Installed coding-agent client family.
 	Client *string `form:"client,omitempty" json:"client,omitempty" xml:"client,omitempty"`
 	// Installed executable selected from list_team_agent_options.
@@ -15633,6 +15658,24 @@ type RoleAgentChoiceResponseBody struct {
 	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
 	// Optional client-supported reasoning effort.
 	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
+}
+
+// ProjectDefaultPermissionResponseBody is used to define fields on response
+// body types.
+type ProjectDefaultPermissionResponseBody struct {
+}
+
+// PermissionPromptsResponseBody is used to define fields on response body
+// types.
+type PermissionPromptsResponseBody struct {
+}
+
+// AgentExecutableResponseBody is used to define fields on response body types.
+type AgentExecutableResponseBody struct {
+	// Coding-agent client family.
+	Client *string `form:"client,omitempty" json:"client,omitempty" xml:"client,omitempty"`
+	// Exact installed executable.
+	Program *string `form:"program,omitempty" json:"program,omitempty" xml:"program,omitempty"`
 }
 
 // ManagedAgentLaunchResponseBody is used to define fields on response body
@@ -15726,6 +15769,12 @@ type TeamMessageResponseBody struct {
 	Recipient *MessageRecipientResponseBody `form:"recipient,omitempty" json:"recipient,omitempty" xml:"recipient,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs *int64 `form:"sent_at_ms,omitempty" json:"sent_at_ms,omitempty" xml:"sent_at_ms,omitempty"`
+	// Chorus stream generation, included on retained posts by someone other than
+	// the person while Highbay's Chorus observation is connected. Service and
+	// system notices are excluded. The target, generation, and sequence identify
+	// what the person can mark seen after displaying this message. Absence cannot
+	// advance that position.
+	IncomingGeneration *string `form:"incoming_generation,omitempty" json:"incoming_generation,omitempty" xml:"incoming_generation,omitempty"`
 }
 
 // TeamMessageMentionResponseBody is used to define fields on response body
@@ -15746,21 +15795,6 @@ type SeveralRecipientsResponseBody struct {
 
 // NoRecipientResponseBody is used to define fields on response body types.
 type NoRecipientResponseBody struct {
-}
-
-// SavedAgentChoiceResponseBody is used to define fields on response body types.
-type SavedAgentChoiceResponseBody struct {
-	// Explicit permission choice for this executable. When absent, Highbay
-	// resolves the project's managed launch default.
-	Yolo *bool `form:"yolo,omitempty" json:"yolo,omitempty" xml:"yolo,omitempty"`
-	// Installed coding-agent client family.
-	Client *string `form:"client,omitempty" json:"client,omitempty" xml:"client,omitempty"`
-	// Installed executable selected from list_team_agent_options.
-	Program *string `form:"program,omitempty" json:"program,omitempty" xml:"program,omitempty"`
-	// Optional client-supported model.
-	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
-	// Optional client-supported reasoning effort.
-	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
 }
 
 // ProjectTeamRoleResponseBody is used to define fields on response body types.
@@ -15813,6 +15847,23 @@ type InstalledAgentExecutableResponseBody struct {
 	Program *string `form:"program,omitempty" json:"program,omitempty" xml:"program,omitempty"`
 	// Human-readable client name.
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+}
+
+// RoleAgentChoiceResponseBody is used to define fields on response body types.
+type RoleAgentChoiceResponseBody struct {
+	// Whether this client's advertised unattended permission mode is on. In a
+	// suggested choice it is what the next managed start applies; a launch request
+	// saves it as the role's permission, unattended for this executable or
+	// checks_on.
+	Yolo *bool `form:"yolo,omitempty" json:"yolo,omitempty" xml:"yolo,omitempty"`
+	// Installed coding-agent client family.
+	Client *string `form:"client,omitempty" json:"client,omitempty" xml:"client,omitempty"`
+	// Installed executable selected from list_team_agent_options.
+	Program *string `form:"program,omitempty" json:"program,omitempty" xml:"program,omitempty"`
+	// Optional client-supported model.
+	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
+	// Optional client-supported reasoning effort.
+	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
 }
 
 // InstalledAgentOptionResponseBody is used to define fields on response body
@@ -16015,6 +16066,31 @@ type TeamSnapshotResponseBody struct {
 	DismissedNotices []string `form:"dismissed_notices,omitempty" json:"dismissed_notices,omitempty" xml:"dismissed_notices,omitempty"`
 	// Whether Highbay's local Chorus connection is healthy.
 	ChorusStatus *string `form:"chorus_status,omitempty" json:"chorus_status,omitempty" xml:"chorus_status,omitempty"`
+}
+
+// ConversationActivityResponseBody is used to define fields on response body
+// types.
+type ConversationActivityResponseBody struct {
+	// Project channel and its latest retained, readable incoming position.
+	Channel *ConversationPositionResponseBody `form:"channel,omitempty" json:"channel,omitempty" xml:"channel,omitempty"`
+	// The Chorus target holding messages sent directly to the person, and its
+	// latest retained, readable incoming position.
+	Inbox *ConversationPositionResponseBody `form:"inbox,omitempty" json:"inbox,omitempty" xml:"inbox,omitempty"`
+}
+
+// ConversationPositionResponseBody is used to define fields on response body
+// types.
+type ConversationPositionResponseBody struct {
+	// Exact Chorus #channel or @handle address.
+	Target *string `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+	// Chorus stream generation, required whenever latest_incoming_seq is positive.
+	// Absent when the current view does not identify the stream, which gives no
+	// evidence of a replacement.
+	Generation *string `form:"generation,omitempty" json:"generation,omitempty" xml:"generation,omitempty"`
+	// Sequence of the latest retained, readable post by someone other than the
+	// person, excluding service and system notices. Zero when the observed target
+	// has no such post.
+	LatestIncomingSeq *int `form:"latest_incoming_seq,omitempty" json:"latest_incoming_seq,omitempty" xml:"latest_incoming_seq,omitempty"`
 }
 
 // WorkspaceActivityResponseBody is used to define fields on response body
@@ -19414,7 +19490,10 @@ type DesignSnapshotRequestBody struct {
 
 // RoleAgentChoiceRequestBody is used to define fields on request body types.
 type RoleAgentChoiceRequestBody struct {
-	// Whether to enable this client's advertised unattended permission mode.
+	// Whether this client's advertised unattended permission mode is on. In a
+	// suggested choice it is what the next managed start applies; a launch request
+	// saves it as the role's permission, unattended for this executable or
+	// checks_on.
 	Yolo bool `form:"yolo" json:"yolo" xml:"yolo"`
 	// Installed coding-agent client family.
 	Client string `form:"client" json:"client" xml:"client"`
@@ -31748,6 +31827,205 @@ func (u *RepositoryFindingFilesResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// RolePermissionResponseBody holds exactly one of its branch values.
+type RolePermissionResponseBody struct {
+	kind           RolePermissionResponseBodyKind
+	projectDefault *ProjectDefaultPermissionResponseBody
+	checksOn       *PermissionPromptsResponseBody
+	unattended     *AgentExecutableResponseBody
+}
+
+// RolePermissionResponseBodyKind records which RolePermissionResponseBody branch is selected.
+type RolePermissionResponseBodyKind string
+
+const (
+	// RolePermissionResponseBodyKindProjectDefault identifies the project_default branch.
+	RolePermissionResponseBodyKindProjectDefault RolePermissionResponseBodyKind = "project_default"
+	// RolePermissionResponseBodyKindChecksOn identifies the checks_on branch.
+	RolePermissionResponseBodyKindChecksOn RolePermissionResponseBodyKind = "checks_on"
+	// RolePermissionResponseBodyKindUnattended identifies the unattended branch.
+	RolePermissionResponseBodyKindUnattended RolePermissionResponseBodyKind = "unattended"
+)
+
+// Kind returns the selected branch.
+func (u RolePermissionResponseBody) Kind() RolePermissionResponseBodyKind {
+	return u.kind
+}
+
+// NewRolePermissionResponseBodyProjectDefault constructs RolePermissionResponseBody with the project_default branch set.
+func NewRolePermissionResponseBodyProjectDefault(v *ProjectDefaultPermissionResponseBody) RolePermissionResponseBody {
+	return RolePermissionResponseBody{
+		kind:           RolePermissionResponseBodyKindProjectDefault,
+		projectDefault: v,
+	}
+}
+
+// AsProjectDefault returns the value when the project_default branch is selected.
+func (u RolePermissionResponseBody) AsProjectDefault() (_ *ProjectDefaultPermissionResponseBody, ok bool) {
+	if u.kind != RolePermissionResponseBodyKindProjectDefault {
+		return
+	}
+	return u.projectDefault, true
+}
+
+// SetProjectDefault selects the project_default branch and stores v.
+func (u *RolePermissionResponseBody) SetProjectDefault(v *ProjectDefaultPermissionResponseBody) {
+	*u = RolePermissionResponseBody{
+		kind:           RolePermissionResponseBodyKindProjectDefault,
+		projectDefault: v,
+	}
+}
+
+// NewRolePermissionResponseBodyChecksOn constructs RolePermissionResponseBody with the checks_on branch set.
+func NewRolePermissionResponseBodyChecksOn(v *PermissionPromptsResponseBody) RolePermissionResponseBody {
+	return RolePermissionResponseBody{
+		kind:     RolePermissionResponseBodyKindChecksOn,
+		checksOn: v,
+	}
+}
+
+// AsChecksOn returns the value when the checks_on branch is selected.
+func (u RolePermissionResponseBody) AsChecksOn() (_ *PermissionPromptsResponseBody, ok bool) {
+	if u.kind != RolePermissionResponseBodyKindChecksOn {
+		return
+	}
+	return u.checksOn, true
+}
+
+// SetChecksOn selects the checks_on branch and stores v.
+func (u *RolePermissionResponseBody) SetChecksOn(v *PermissionPromptsResponseBody) {
+	*u = RolePermissionResponseBody{
+		kind:     RolePermissionResponseBodyKindChecksOn,
+		checksOn: v,
+	}
+}
+
+// NewRolePermissionResponseBodyUnattended constructs RolePermissionResponseBody with the unattended branch set.
+func NewRolePermissionResponseBodyUnattended(v *AgentExecutableResponseBody) RolePermissionResponseBody {
+	return RolePermissionResponseBody{
+		kind:       RolePermissionResponseBodyKindUnattended,
+		unattended: v,
+	}
+}
+
+// AsUnattended returns the value when the unattended branch is selected.
+func (u RolePermissionResponseBody) AsUnattended() (_ *AgentExecutableResponseBody, ok bool) {
+	if u.kind != RolePermissionResponseBodyKindUnattended {
+		return
+	}
+	return u.unattended, true
+}
+
+// SetUnattended selects the unattended branch and stores v.
+func (u *RolePermissionResponseBody) SetUnattended(v *AgentExecutableResponseBody) {
+	*u = RolePermissionResponseBody{
+		kind:       RolePermissionResponseBodyKindUnattended,
+		unattended: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RolePermissionResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RolePermissionResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RolePermissionResponseBodyKindProjectDefault),
+			string(RolePermissionResponseBodyKindChecksOn),
+			string(RolePermissionResponseBodyKindUnattended),
+		})
+	case RolePermissionResponseBodyKindProjectDefault:
+		if u.projectDefault == nil {
+			return nil, goa.MissingFieldError("value", "RolePermissionResponseBody")
+		}
+		return u.projectDefault, nil
+	case RolePermissionResponseBodyKindChecksOn:
+		if u.checksOn == nil {
+			return nil, goa.MissingFieldError("value", "RolePermissionResponseBody")
+		}
+		return u.checksOn, nil
+	case RolePermissionResponseBodyKindUnattended:
+		if u.unattended == nil {
+			return nil, goa.MissingFieldError("value", "RolePermissionResponseBody")
+		}
+		return u.unattended, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RolePermissionResponseBodyKindProjectDefault),
+			string(RolePermissionResponseBodyKindChecksOn),
+			string(RolePermissionResponseBodyKindUnattended),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RolePermissionResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RolePermissionResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RolePermissionResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RolePermissionResponseBodyKindProjectDefault):
+		var v *ProjectDefaultPermissionResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProjectDefault(v)
+	case string(RolePermissionResponseBodyKindChecksOn):
+		var v *PermissionPromptsResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChecksOn(v)
+	case string(RolePermissionResponseBodyKindUnattended):
+		var v *AgentExecutableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnattended(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RolePermissionResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RolePermissionResponseBodyKindProjectDefault),
+			string(RolePermissionResponseBodyKindChecksOn),
+			string(RolePermissionResponseBodyKindUnattended),
+		})
+	}
+	return nil
+}
+
 // RunApprovalObservationResponseBody holds exactly one of its branch values.
 type RunApprovalObservationResponseBody struct {
 	kind       RunApprovalObservationResponseBodyKind
@@ -42914,15 +43192,16 @@ func NewGetTeamConversationForbidden(body *GetTeamConversationForbiddenResponseB
 // "send_team_message" endpoint result from a HTTP "Created" response.
 func NewSendTeamMessageTeamMessageCreated(body *SendTeamMessageResponseBody) *highbay.TeamMessage {
 	v := &highbay.TeamMessage{
-		ID:         *body.ID,
-		Target:     *body.Target,
-		Seq:        *body.Seq,
-		Sender:     *body.Sender,
-		SenderRole: *body.SenderRole,
-		Model:      body.Model,
-		Text:       *body.Text,
-		ReplyTo:    body.ReplyTo,
-		SentAtMs:   *body.SentAtMs,
+		ID:                 *body.ID,
+		Target:             *body.Target,
+		Seq:                *body.Seq,
+		Sender:             *body.Sender,
+		SenderRole:         *body.SenderRole,
+		Model:              body.Model,
+		Text:               *body.Text,
+		ReplyTo:            body.ReplyTo,
+		SentAtMs:           *body.SentAtMs,
+		IncomingGeneration: body.IncomingGeneration,
 	}
 	v.Mentions = make([]*highbay.TeamMessageMention, len(body.Mentions))
 	for i, val := range body.Mentions {
@@ -45076,6 +45355,9 @@ func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay
 		InitializingPhase:  body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
+	if body.ConversationActivity != nil {
+		v.ConversationActivity = unmarshalConversationActivityResponseBodyToHighbayConversationActivity(body.ConversationActivity)
+	}
 	v.Activity = make([]*highbay.WorkspaceActivity, len(body.Activity))
 	for i, val := range body.Activity {
 		if val == nil {
@@ -48667,6 +48949,9 @@ func NewDeferProposalWorkspaceOverviewOK(body *DeferProposalResponseBody) *highb
 		InitializingPhase:  body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
+	if body.ConversationActivity != nil {
+		v.ConversationActivity = unmarshalConversationActivityResponseBodyToHighbayConversationActivity(body.ConversationActivity)
+	}
 	v.Activity = make([]*highbay.WorkspaceActivity, len(body.Activity))
 	for i, val := range body.Activity {
 		if val == nil {
@@ -49884,6 +50169,9 @@ func NewSetAsideChangeWorkspaceOverviewOK(body *SetAsideChangeResponseBody) *hig
 		InitializingPhase:  body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
+	if body.ConversationActivity != nil {
+		v.ConversationActivity = unmarshalConversationActivityResponseBodyToHighbayConversationActivity(body.ConversationActivity)
+	}
 	v.Activity = make([]*highbay.WorkspaceActivity, len(body.Activity))
 	for i, val := range body.Activity {
 		if val == nil {
@@ -50085,6 +50373,9 @@ func NewRestoreSetAsideChangeWorkspaceOverviewOK(body *RestoreSetAsideChangeResp
 		InitializingPhase:  body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
+	if body.ConversationActivity != nil {
+		v.ConversationActivity = unmarshalConversationActivityResponseBodyToHighbayConversationActivity(body.ConversationActivity)
+	}
 	v.Activity = make([]*highbay.WorkspaceActivity, len(body.Activity))
 	for i, val := range body.Activity {
 		if val == nil {
@@ -55744,6 +56035,14 @@ func ValidateSendTeamMessageResponseBody(body *SendTeamMessageResponseBody) (err
 		}
 
 	}
+	if body.IncomingGeneration != nil {
+		if utf8.RuneCountInString(*body.IncomingGeneration) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.incoming_generation", *body.IncomingGeneration, utf8.RuneCountInString(*body.IncomingGeneration), 1, true))
+		}
+		if utf8.RuneCountInString(*body.IncomingGeneration) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.incoming_generation", *body.IncomingGeneration, utf8.RuneCountInString(*body.IncomingGeneration), 128, false))
+		}
+	}
 	return
 }
 
@@ -56511,6 +56810,11 @@ func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error
 	}
 	if body.Team != nil {
 		if err2 := validateTeamSnapshotResponseBody(body.Team, "body.team"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ConversationActivity != nil {
+		if err2 := validateConversationActivityResponseBody(body.ConversationActivity, "body.conversation_activity"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -58609,6 +58913,11 @@ func ValidateDeferProposalResponseBody(body *DeferProposalResponseBody) (err err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.ConversationActivity != nil {
+		if err2 := validateConversationActivityResponseBody(body.ConversationActivity, "body.conversation_activity"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	for _, e := range body.Activity {
 		if e != nil {
 			if err2 := validateWorkspaceActivityResponseBody(e, "body.activity[*]"); err2 != nil {
@@ -59336,6 +59645,11 @@ func ValidateSetAsideChangeResponseBody(body *SetAsideChangeResponseBody) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.ConversationActivity != nil {
+		if err2 := validateConversationActivityResponseBody(body.ConversationActivity, "body.conversation_activity"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	for _, e := range body.Activity {
 		if e != nil {
 			if err2 := validateWorkspaceActivityResponseBody(e, "body.activity[*]"); err2 != nil {
@@ -59502,6 +59816,11 @@ func ValidateRestoreSetAsideChangeResponseBody(body *RestoreSetAsideChangeRespon
 	}
 	if body.Team != nil {
 		if err2 := validateTeamSnapshotResponseBody(body.Team, "body.team"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ConversationActivity != nil {
+		if err2 := validateConversationActivityResponseBody(body.ConversationActivity, "body.conversation_activity"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -80227,7 +80546,7 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 		}
 	}
 	if body.Choice != nil {
-		if err2 := validateRoleAgentChoiceResponseBody(body.Choice, "body.choice"); err2 != nil {
+		if err2 := validateSavedAgentChoiceResponseBody(body.Choice, "body.choice"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -80337,7 +80656,7 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 		}
 	}
 	if body.Choice != nil {
-		if err2 := validateRoleAgentChoiceResponseBody(body.Choice, path+".choice"); err2 != nil {
+		if err2 := validateSavedAgentChoiceResponseBody(body.Choice, path+".choice"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -80383,12 +80702,93 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 	return
 }
 
-// ValidateRoleAgentChoiceResponseBody runs the validations defined on
-// RoleAgentChoice
-func ValidateRoleAgentChoiceResponseBody(body *RoleAgentChoiceResponseBody) (err error) {
-	if body.Yolo == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", "body"))
+// ValidateSavedAgentChoiceResponseBody runs the validations defined on
+// SavedAgentChoice
+func ValidateSavedAgentChoiceResponseBody(body *SavedAgentChoiceResponseBody) (err error) {
+	if body.Permission == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("permission", "body"))
 	}
+	if body.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
+	}
+	if body.Program == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
+	}
+	if body.Permission != nil {
+
+		if err2 := body.Permission.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Permission.Kind()) {
+			case "unattended":
+				actual, _ := body.Permission.AsUnattended()
+				if actual != nil {
+					if err2 := validateAgentExecutableResponseBody(actual, "body.permission.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.Client != nil {
+		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	if body.Program != nil {
+		if utf8.RuneCountInString(*body.Program) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.program", *body.Program, utf8.RuneCountInString(*body.Program), 1, true))
+		}
+	}
+	return
+}
+
+// validateSavedAgentChoiceResponseBody checks SavedAgentChoice and reports
+// errors using the path supplied by its caller
+func validateSavedAgentChoiceResponseBody(body *SavedAgentChoiceResponseBody, path string) (err error) {
+	if body.Permission == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("permission", path))
+	}
+	if body.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", path))
+	}
+	if body.Program == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("program", path))
+	}
+	if body.Permission != nil {
+
+		if err2 := body.Permission.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Permission.Kind()) {
+			case "unattended":
+				actual, _ := body.Permission.AsUnattended()
+				if actual != nil {
+					if err2 := validateAgentExecutableResponseBody(actual, path+".permission.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.Client != nil {
+		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	if body.Program != nil {
+		if utf8.RuneCountInString(*body.Program) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".program", *body.Program, utf8.RuneCountInString(*body.Program), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateAgentExecutableResponseBody runs the validations defined on
+// AgentExecutable
+func ValidateAgentExecutableResponseBody(body *AgentExecutableResponseBody) (err error) {
 	if body.Client == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
 	}
@@ -80408,12 +80808,9 @@ func ValidateRoleAgentChoiceResponseBody(body *RoleAgentChoiceResponseBody) (err
 	return
 }
 
-// validateRoleAgentChoiceResponseBody checks RoleAgentChoice and reports
+// validateAgentExecutableResponseBody checks AgentExecutable and reports
 // errors using the path supplied by its caller
-func validateRoleAgentChoiceResponseBody(body *RoleAgentChoiceResponseBody, path string) (err error) {
-	if body.Yolo == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", path))
-	}
+func validateAgentExecutableResponseBody(body *AgentExecutableResponseBody, path string) (err error) {
 	if body.Client == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("client", path))
 	}
@@ -80834,6 +81231,14 @@ func ValidateTeamMessageResponseBody(body *TeamMessageResponseBody) (err error) 
 		}
 
 	}
+	if body.IncomingGeneration != nil {
+		if utf8.RuneCountInString(*body.IncomingGeneration) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.incoming_generation", *body.IncomingGeneration, utf8.RuneCountInString(*body.IncomingGeneration), 1, true))
+		}
+		if utf8.RuneCountInString(*body.IncomingGeneration) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.incoming_generation", *body.IncomingGeneration, utf8.RuneCountInString(*body.IncomingGeneration), 128, false))
+		}
+	}
 	return
 }
 
@@ -80904,6 +81309,14 @@ func validateTeamMessageResponseBody(body *TeamMessageResponseBody, path string)
 		}
 
 	}
+	if body.IncomingGeneration != nil {
+		if utf8.RuneCountInString(*body.IncomingGeneration) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".incoming_generation", *body.IncomingGeneration, utf8.RuneCountInString(*body.IncomingGeneration), 1, true))
+		}
+		if utf8.RuneCountInString(*body.IncomingGeneration) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".incoming_generation", *body.IncomingGeneration, utf8.RuneCountInString(*body.IncomingGeneration), 128, false))
+		}
+	}
 	return
 }
 
@@ -80946,50 +81359,6 @@ func validateTeamMessageMentionResponseBody(body *TeamMessageMentionResponseBody
 	if body.Role != nil {
 		if !(*body.Role == "you" || *body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "legacy_cleanup" || *body.Role == "service") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"you", "guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup", "service"}))
-		}
-	}
-	return
-}
-
-// ValidateSavedAgentChoiceResponseBody runs the validations defined on
-// SavedAgentChoice
-func ValidateSavedAgentChoiceResponseBody(body *SavedAgentChoiceResponseBody) (err error) {
-	if body.Client == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
-	}
-	if body.Program == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
-	}
-	if body.Client != nil {
-		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
-		}
-	}
-	if body.Program != nil {
-		if utf8.RuneCountInString(*body.Program) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.program", *body.Program, utf8.RuneCountInString(*body.Program), 1, true))
-		}
-	}
-	return
-}
-
-// validateSavedAgentChoiceResponseBody checks SavedAgentChoice and reports
-// errors using the path supplied by its caller
-func validateSavedAgentChoiceResponseBody(body *SavedAgentChoiceResponseBody, path string) (err error) {
-	if body.Client == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("client", path))
-	}
-	if body.Program == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("program", path))
-	}
-	if body.Client != nil {
-		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
-		}
-	}
-	if body.Program != nil {
-		if utf8.RuneCountInString(*body.Program) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".program", *body.Program, utf8.RuneCountInString(*body.Program), 1, true))
 		}
 	}
 	return
@@ -81200,6 +81569,56 @@ func validateInstalledAgentExecutableResponseBody(body *InstalledAgentExecutable
 	if body.Client != nil {
 		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	return
+}
+
+// ValidateRoleAgentChoiceResponseBody runs the validations defined on
+// RoleAgentChoice
+func ValidateRoleAgentChoiceResponseBody(body *RoleAgentChoiceResponseBody) (err error) {
+	if body.Yolo == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", "body"))
+	}
+	if body.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
+	}
+	if body.Program == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
+	}
+	if body.Client != nil {
+		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	if body.Program != nil {
+		if utf8.RuneCountInString(*body.Program) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.program", *body.Program, utf8.RuneCountInString(*body.Program), 1, true))
+		}
+	}
+	return
+}
+
+// validateRoleAgentChoiceResponseBody checks RoleAgentChoice and reports
+// errors using the path supplied by its caller
+func validateRoleAgentChoiceResponseBody(body *RoleAgentChoiceResponseBody, path string) (err error) {
+	if body.Yolo == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", path))
+	}
+	if body.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", path))
+	}
+	if body.Program == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("program", path))
+	}
+	if body.Client != nil {
+		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	if body.Program != nil {
+		if utf8.RuneCountInString(*body.Program) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".program", *body.Program, utf8.RuneCountInString(*body.Program), 1, true))
 		}
 	}
 	return
@@ -82105,6 +82524,106 @@ func validateTeamSnapshotResponseBody(body *TeamSnapshotResponseBody, path strin
 	if body.ChorusStatus != nil {
 		if !(*body.ChorusStatus == "connected" || *body.ChorusStatus == "unavailable") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".chorus_status", *body.ChorusStatus, []any{"connected", "unavailable"}))
+		}
+	}
+	return
+}
+
+// ValidateConversationActivityResponseBody runs the validations defined on
+// ConversationActivity
+func ValidateConversationActivityResponseBody(body *ConversationActivityResponseBody) (err error) {
+	if body.Channel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel", "body"))
+	}
+	if body.Inbox == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inbox", "body"))
+	}
+	if body.Channel != nil {
+		if err2 := validateConversationPositionResponseBody(body.Channel, "body.channel"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Inbox != nil {
+		if err2 := validateConversationPositionResponseBody(body.Inbox, "body.inbox"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateConversationActivityResponseBody checks ConversationActivity and
+// reports errors using the path supplied by its caller
+func validateConversationActivityResponseBody(body *ConversationActivityResponseBody, path string) (err error) {
+	if body.Channel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel", path))
+	}
+	if body.Inbox == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inbox", path))
+	}
+	if body.Channel != nil {
+		if err2 := validateConversationPositionResponseBody(body.Channel, path+".channel"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Inbox != nil {
+		if err2 := validateConversationPositionResponseBody(body.Inbox, path+".inbox"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateConversationPositionResponseBody runs the validations defined on
+// ConversationPosition
+func ValidateConversationPositionResponseBody(body *ConversationPositionResponseBody) (err error) {
+	if body.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if body.LatestIncomingSeq == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("latest_incoming_seq", "body"))
+	}
+	if body.Target != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target", *body.Target, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+	}
+	if body.Generation != nil {
+		if utf8.RuneCountInString(*body.Generation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.generation", *body.Generation, utf8.RuneCountInString(*body.Generation), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Generation) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.generation", *body.Generation, utf8.RuneCountInString(*body.Generation), 128, false))
+		}
+	}
+	if body.LatestIncomingSeq != nil {
+		if *body.LatestIncomingSeq < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.latest_incoming_seq", *body.LatestIncomingSeq, 0, true))
+		}
+	}
+	return
+}
+
+// validateConversationPositionResponseBody checks ConversationPosition and
+// reports errors using the path supplied by its caller
+func validateConversationPositionResponseBody(body *ConversationPositionResponseBody, path string) (err error) {
+	if body.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", path))
+	}
+	if body.LatestIncomingSeq == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("latest_incoming_seq", path))
+	}
+	if body.Target != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target", *body.Target, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+	}
+	if body.Generation != nil {
+		if utf8.RuneCountInString(*body.Generation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".generation", *body.Generation, utf8.RuneCountInString(*body.Generation), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Generation) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".generation", *body.Generation, utf8.RuneCountInString(*body.Generation), 128, false))
+		}
+	}
+	if body.LatestIncomingSeq != nil {
+		if *body.LatestIncomingSeq < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".latest_incoming_seq", *body.LatestIncomingSeq, 0, true))
 		}
 	}
 	return

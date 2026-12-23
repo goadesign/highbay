@@ -709,6 +709,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --dock-default-height: min(300px, 60dvh);
     --dock-preferred-height: initial;
     --dock-opening-height: initial;
+    --dock-channel-height: initial;
+    --dock-normal-height: initial;
     --dock-resize-minimum: 180px;
     --dock-terminal-minimum: 252px;
     --dock-maximum: min(75dvh, calc(100dvh - var(--topbar-h) - 48px));
@@ -2032,10 +2034,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .ui-dock {
     position: relative;
-    flex: none;
+    flex: 0 1 auto;
     display: flex;
     flex-direction: column;
-    block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-default-height)));
+    --dock-normal-height: max(var(--dock-default-height), var(--dock-channel-height, 0px));
+    block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-normal-height)));
     min-block-size: 0;
     max-block-size: var(--dock-maximum);
     border-block-start: 1px solid var(--border-strong);
@@ -2048,12 +2051,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   @media (width < 1360px) {
     .ui-dock[data-state=open]:is([data-tab=channel], [data-tab=activity]:has(.activity-panel-selected)):not([data-terminal], [data-expanded=true], [data-dragging]) {
-      block-size: max(var(--dock-opening-height, 0px), var(--dock-preferred-height, var(--dock-default-height)), var(--dock-resize-minimum));
+      block-size: max(var(--dock-opening-height, 0px), var(--dock-preferred-height, var(--dock-normal-height)), var(--dock-resize-minimum));
     }
   }
   .ui-dock[data-terminal] {
     --dock-resize-minimum: var(--dock-terminal-minimum);
-    block-size: var(--dock-preferred-height, var(--dock-default-height));
+    block-size: var(--dock-preferred-height, var(--dock-normal-height));
     min-block-size: min(var(--dock-resize-minimum), var(--dock-maximum));
   }
   .ui-dock[data-expanded=true] {
@@ -2266,13 +2269,19 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .ui-dock-status {
     flex: 1 1 0;
     min-inline-size: 0;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: .25em;
+    max-block-size: 1lh;
     margin: 0 var(--s2) 4px;
-    padding-inline-start: var(--s2);
-    border-inline-start: 1px solid var(--border);
     overflow: hidden;
     font-size: 13px;
-    text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .ui-dock-status:before {
+    content: "";
+    block-size: 1lh;
+    margin-inline-end: -.25em;
   }
   .ui-dock-extra {
     display: inline-flex;
@@ -2337,7 +2346,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       --dock-place: sheet;
     }
     .ui-dock[data-state=open] {
-      max-block-size: 72dvh;
+      max-block-size: calc(100dvh - var(--topbar-h));
+    }
+    .ui-dock[data-tab=channel] {
+      --dock-default-height: round(down, 72dvh, 1px);
     }
     .ui-dock[data-state=open][data-tab=activity]:not([data-terminal], [data-dragging]) {
       block-size: var(--dock-opening-height, var(--dock-preferred-height, 72dvh));
@@ -2379,10 +2391,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   @media (max-width: 360px) {
     .ui-dock-tab-list {
-      flex: 1;
-      flex-wrap: nowrap;
       gap: 0;
-      justify-content: space-between;
     }
     .ui-dock-tab {
       padding-inline: 2px;
@@ -2764,85 +2773,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     width: 12px;
     height: 12px;
   }
-  .workspace-crew {
-    appearance: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-height: 32px;
-    padding: 0 9px 0 8px;
-    border: 1px solid var(--border);
-    border-radius: var(--r-pill);
-    background: var(--surface);
-    color: var(--text);
-    font: 550 13.5px/1 var(--font);
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .workspace-crew:hover {
-    background: var(--surface-2);
-  }
-  .workspace-crew[data-open=true] {
-    background: var(--surface-2);
-    border-color: var(--border-strong);
-  }
-  .workspace-crew[data-attention=true] {
-    border-color: var(--accent-border);
-  }
-  .workspace-crew[data-working=true] {
-    border-color: color-mix(in srgb, var(--pip-live) 42%, var(--border));
-  }
-  .workspace-crew:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  .workspace-crew-dot {
-    position: relative;
-    inline-size: 8px;
-    block-size: 8px;
-    flex: none;
-    border-radius: 50%;
-    background: var(--border-strong);
-  }
-  .workspace-crew-dot[data-tone=attention] {
-    background: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
-  }
-  .workspace-crew-dot[data-tone=working] {
-    background: var(--pip-live);
-    box-shadow: 0 0 0 3px var(--success-soft);
-  }
-  .workspace-crew-dot[data-pulse=true] {
-    animation: highbay-beacon-core 2.1s ease-in-out infinite;
-  }
-  .workspace-crew-dot[data-pulse=true]:after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: var(--pip-live);
-    pointer-events: none;
-    animation: highbay-beacon-ring 2.1s cubic-bezier(.22, 1, .36, 1) infinite;
-  }
-  .workspace-crew .icon {
-    width: 13px;
-    height: 13px;
-    color: var(--muted);
-    transition: transform var(--dur-micro) var(--ease-standard);
-  }
-  .workspace-crew[data-open=true] .icon {
-    transform: rotate(180deg);
-  }
   @media (prefers-reduced-motion: reduce) {
-    .workspace-crew .icon {
-      transition: none;
-    }
-    .workspace-run-pip[data-pulse=true],
-    .workspace-crew-dot[data-pulse=true] {
+    .workspace-run-pip[data-pulse=true] {
       animation: none;
     }
-    .workspace-run-pip[data-pulse=true]:after,
-    .workspace-crew-dot[data-pulse=true]:after {
+    .workspace-run-pip[data-pulse=true]:after {
       animation: none;
       display: none;
     }
@@ -3237,14 +3172,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       padding: 0 6px;
       font-size: 12.5px;
     }
-    .workspace-crew {
-      padding: 0 7px;
-      font-size: 12.5px;
-      gap: 5px;
-    }
   }
   @media (pointer: coarse) {
-    .workspace-nav :is(.workspace-link, .ui-link-button:where([data-variant=navigation]), .workspace-crew) {
+    .workspace-nav :is(.workspace-link, .ui-link-button:where([data-variant=navigation])) {
       min-height: 44px;
     }
     .workspace-where > :is(.workspace-link, .ui-link-button:where([data-variant=navigation])) {
@@ -3267,11 +3197,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     .workspace-nav :is(.workspace-link, .ui-link-button:where([data-variant=navigation])) {
       padding: 0 5px;
-      gap: 4px;
-      font-size: 12px;
-    }
-    .workspace-crew {
-      padding: 0 6px;
       gap: 4px;
       font-size: 12px;
     }
@@ -3742,12 +3667,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     box-shadow: var(--shadow-lg);
     transition: transform var(--dur-medium) var(--ease-decel), opacity var(--dur-medium) var(--ease-standard);
   }
-  #highbay-workspace-view:has(> .workspace-activity-panel) {
-    --workspace-activity-h: 50px;
+  .workspace-activity-panel[data-quiet] {
+    inline-size: max-content;
+  }
+  body:has(#highbay-workspace-view > .workspace-activity-panel) {
+    --workspace-activity-h: 58px;
+    scroll-padding-block-end: calc(var(--workspace-activity-h) + var(--s6));
   }
   #highbay-workspace-view > main {
     margin-block-end: var(--workspace-activity-h);
-    scroll-padding-block-end: calc(var(--workspace-activity-h) + var(--s6));
   }
   #highbay-workspace-view [data-proposal-arrival] {
     scroll-margin-block-end: calc(var(--workspace-activity-h) + var(--s2));
@@ -3755,27 +3683,26 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .activity-panel-header {
     display: flex;
     align-items: center;
-    padding-inline-end: 10px;
+    gap: 6px;
+    min-block-size: 56px;
+    padding: 5px 8px 5px 6px;
     background: var(--surface);
   }
-  .activity-panel-header > :is(.ui-button[aria-expanded], .activity-panel-summary) {
+  .activity-panel-header > .ui-button[aria-expanded] {
     display: flex;
     flex: 1 1 auto;
     min-inline-size: 0;
     align-items: center;
     justify-content: flex-start;
     gap: 10px;
-    min-block-size: 48px;
-    padding: 8px 10px 8px 14px;
+    min-block-size: 46px;
+    padding: 0 8px 0 10px;
     border: 0;
-    border-radius: 0;
+    border-radius: 10px;
     background: transparent;
     color: var(--text);
     text-align: start;
     font: 500 14px/1.35 var(--font);
-  }
-  .activity-panel-summary {
-    margin: 0;
   }
   .activity-panel-header > .ui-button:not([aria-expanded]),
   .activity-panel-actions > .ui-button {
@@ -3803,6 +3730,20 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .activity-panel-dot[data-needs-you] {
     background: var(--warning);
+  }
+  .activity-panel-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+  .activity-panel-name {
+    font-weight: 600;
+  }
+  .activity-panel-text > .activity-panel-name {
+    color: var(--muted);
+    font: 650 12px/1 var(--font);
   }
   .activity-panel-line {
     flex: 1 1 auto;
@@ -3854,17 +3795,34 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     vertical-align: top;
     overflow-wrap: anywhere;
   }
-  .activity-panel-separator,
-  .activity-panel-count {
+  .activity-panel-separator {
     color: var(--muted);
   }
-  .activity-panel-count {
-    flex: none;
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
+  .activity-panel-header > .ui-button[data-news] {
+    min-block-size: 34px;
+    padding-inline: 11px;
+    border-radius: 9px;
+    border-color: transparent;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 650;
+  }
+  .activity-panel-header > .ui-button[data-news] .icon {
+    display: none;
+    inline-size: 18px;
+    block-size: 18px;
+    margin: 0;
+    color: currentColor;
+    transform: none;
+  }
+  .activity-panel-header[data-compact-action]:has(> .ui-button[data-news]) {
+    grid-template-columns: minmax(0, max-content) minmax(min-content, 1fr) max-content;
   }
   .workspace-activity-panel[data-tone=you] .activity-panel-header {
     background: var(--warning-soft);
+  }
+  .workspace-activity-panel[data-tone=idle] .activity-panel-dot {
+    background: var(--faint);
   }
   .workspace-activity-panel[data-tone=you] .activity-panel-dot {
     background: var(--warning);
@@ -3877,6 +3835,27 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .workspace-activity-panel[data-tone=queued] .activity-panel-dot {
     background: var(--muted);
+  }
+  .workspace-activity-panel .activity-panel-dot[data-beacon] {
+    position: relative;
+  }
+  .workspace-activity-panel .activity-panel-dot[data-beacon=attention] {
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .workspace-activity-panel .activity-panel-dot[data-beacon=working] {
+    background: var(--pip-live);
+    box-shadow: 0 0 0 3px var(--success-soft);
+    animation: highbay-beacon-core 2.1s ease-in-out infinite;
+  }
+  .workspace-activity-panel .activity-panel-dot[data-beacon=working]:after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--pip-live);
+    pointer-events: none;
+    animation: highbay-beacon-ring 2.1s cubic-bezier(.22, 1, .36, 1) infinite;
   }
   .answer-handoff-dot {
     position: fixed;
@@ -3968,8 +3947,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   .activity-panel-working {
+    display: contents;
     color: var(--muted);
     font-weight: 500;
+  }
+  .activity-panel-working > :first-child {
+    padding-inline-start: var(--s2);
+    border-inline-start: 1px solid var(--border);
   }
   @media (max-width: 600px) {
     .activity-panel-working :is([data-background-count], [data-activity-count="2"]) {
@@ -4249,10 +4233,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   @media (max-width: 600px) {
-    #highbay-workspace-view:has(> .workspace-activity-panel) {
-      --workspace-activity-h: 54px;
+    body:has(#highbay-workspace-view > .workspace-activity-panel) {
+      --workspace-activity-h: 64px;
+      scroll-padding-block-end: var(--workspace-activity-h);
     }
-    .workspace-activity-panel {
+    .workspace-activity-panel,
+    .workspace-activity-panel[data-quiet] {
       position: sticky;
       inset-inline: 0;
       inset-block-end: 0;
@@ -4261,19 +4247,40 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       border-block-end: 0;
       border-radius: var(--r-lg) var(--r-lg) 0 0;
     }
-    .activity-panel-header > :is(.ui-button[aria-expanded], .activity-panel-summary) {
-      min-block-size: 52px;
-      padding-inline-start: var(--s4);
+    .activity-panel-header {
+      min-block-size: 63px;
+      padding-inline-end: 10px;
+    }
+    .activity-panel-header[data-row-action] > .ui-button[data-news] {
+      min-inline-size: 44px;
+      padding-inline: 0;
+    }
+    .activity-panel-header[data-row-action] > .ui-button[data-news] .icon {
+      display: block;
+    }
+    .activity-panel-header[data-row-action] .activity-panel-news-label {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
     #highbay-workspace-view > main {
       margin-block-end: 0;
-      scroll-padding-block-end: var(--workspace-activity-h);
     }
   }
   @media (prefers-reduced-motion: reduce) {
     .workspace-activity-panel,
     .activity-panel-header .icon {
       transition: none;
+    }
+    .workspace-activity-panel .activity-panel-dot[data-beacon=working] {
+      animation: none;
+    }
+    .workspace-activity-panel .activity-panel-dot[data-beacon=working]:after {
+      animation: none;
+      display: none;
     }
   }
 }
@@ -10792,14 +10799,16 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 13px;
   }
   .workspace-transcript-stage {
-    position: relative;
     flex: 1;
-    min-block-size: 0;
     display: flex;
     flex-direction: column;
   }
+  .workspace-channel:not(:has(.workspace-channel-compose:focus-within)) > .workspace-transcript-stage,
+  [data-fitting] .workspace-transcript-stage {
+    min-block-size: min(100%, 4.5lh);
+  }
   .workspace-transcript {
-    flex: 1;
+    flex: 1 1 0px;
     min-block-size: 0;
     overflow: auto;
     overflow-anchor: none;
@@ -10911,26 +10920,17 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   .channel-jump {
-    position: absolute;
-    inset-block-end: var(--s3);
-    inset-inline-start: 50%;
-    transform: translate(-50%);
-    z-index: 10;
-    pointer-events: none;
+    flex: none;
+    display: flex;
+    justify-content: center;
+    padding-block-start: var(--s1);
     transition: translate var(--dur-short) var(--ease-decel), opacity var(--dur-short) var(--ease-standard);
   }
-  .channel-jump[data-state=closing] {
-    opacity: 0;
-    translate: 0 var(--motion-y-sm);
-  }
   @starting-style {
-    .channel-jump[data-state=open] {
+    .channel-jump {
       opacity: 0;
       translate: 0 var(--motion-y-sm);
     }
-  }
-  .channel-jump[data-state=closing] .ui-button {
-    pointer-events: none;
   }
   .workspace-channel-compose {
     flex: none;
@@ -12631,6 +12631,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   @media (pointer: coarse) {
     :where(.ui-button) {
       min-block-size: 44px;
+    }
+    :where(.ui-dock-window) {
+      min-block-size: 44px;
+      min-inline-size: 44px;
     }
     :where(.ui-ledger-row > .ui-button, .overview-lane-edit .ui-button, .channel-reply-action .ui-button) {
       min-inline-size: 44px;
@@ -24519,13 +24523,13 @@ var validateAsync = async (schema, value, _ctx) => {
 let ctx = _ctx ? { ..._ctx, async: !0, abortEarly: !0 } : { async: !0, abortEarly: !0 }, result = schema._zod.run({ value, issues: [] }, ctx);
 return result instanceof Promise && (result = await result), result.issues.length === 0;
 }, _encode = (_Err) => {
-let parse4 = _parse(_Err), fn3 = (schema, value, _ctx, _params) => {
+let parse5 = _parse(_Err), fn3 = (schema, value, _ctx, _params) => {
 let ctx = _ctx ? { ..._ctx, direction: "backward" } : { direction: "backward" };
-return parse4(schema, value, ctx, finalizeParams(fn3, _params));
+return parse5(schema, value, ctx, finalizeParams(fn3, _params));
 };
 return fn3;
 }, encode = /* @__PURE__ */ _encode($ZodRealError), _decode = (_Err) => {
-let parse4 = _parse(_Err), fn3 = (schema, value, _ctx, _params) => parse4(schema, value, _ctx, finalizeParams(fn3, _params));
+let parse5 = _parse(_Err), fn3 = (schema, value, _ctx, _params) => parse5(schema, value, _ctx, finalizeParams(fn3, _params));
 return fn3;
 }, decode = /* @__PURE__ */ _decode($ZodRealError), _encodeAsync = (_Err) => {
 let parseAsync3 = _parseAsync(_Err), fn3 = async (schema, value, _ctx, _params) => {
@@ -25581,7 +25585,7 @@ function capSize(inst, size4) {
 let caps = sizeCaps(inst._zod.def.checks);
 if (!caps.length)
 return;
-let cap = Math.min(...caps.map((c2) => c2[0])), parse4 = inst._zod.parse;
+let cap = Math.min(...caps.map((c2) => c2[0])), parse5 = inst._zod.parse;
 inst._zod.parse = (payload, ctx) => {
 let n2 = size4(payload.value);
 if (n2 > cap && !ctx?.skipChecks && ctx?.direction !== "backward") {
@@ -25591,7 +25595,7 @@ let start = payload.issues.length;
 return ch._zod.check(payload), payload.issues[start].continue = !1, attachSchema(payload.issues, start, inst), payload;
 }
 }
-return parse4(payload, ctx);
+return parse5(payload, ctx);
 };
 }
 var arraySize = (input2) => Array.isArray(input2) ? input2.length : -1, mapSize = (input2) => input2 instanceof Map ? input2.size : -1, setSize = (input2) => input2 instanceof Set ? input2.size : -1;
@@ -45443,7 +45447,8 @@ restore: "M4 9h5V4m6 0v5h5M9 20v-5H4m11 5v-5h5",
 arrow: "M4 12h15m-6-6 6 6-6 6",
 back: "M20 12H5m6-6-6 6 6 6",
 search: "M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z",
-down: "M12 4v15m-6-6 6 6 6-6"
+down: "M12 4v15m-6-6 6 6 6-6",
+message: "M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V5a1 1 0 0 1 1-1Z"
 };
 function Icon({ name }) {
 return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
@@ -45942,7 +45947,7 @@ children
 ] });
 }
 
-var import_jsx_runtime25 = __toESM(require_jsx_runtime()), useIsomorphicLayoutEffect2 = typeof window > "u" ? import_react9.useEffect : import_react9.useLayoutEffect, dockHeightKey = "highbay.agents.dock-height", openingHeight = "--dock-opening-height", workspaceStage = "#highbay-workspace-view > main", fittedIn = /* @__PURE__ */ new WeakMap(), awaitingFit = /* @__PURE__ */ new WeakSet();
+var import_jsx_runtime25 = __toESM(require_jsx_runtime()), useIsomorphicLayoutEffect2 = typeof window > "u" ? import_react9.useEffect : import_react9.useLayoutEffect, dockHeightKey = "highbay.agents.dock-height", openingHeight = "--dock-opening-height", channelHeight = "--dock-channel-height", workspaceStage = "#highbay-workspace-view > main", fittedIn = /* @__PURE__ */ new WeakMap(), awaitingFit = /* @__PURE__ */ new WeakSet();
 function measureWorkspaceDock(dock, reportSize) {
 let host = dock?.parentElement;
 if (dock === null || host === null || host === void 0) return;
@@ -45957,7 +45962,15 @@ dock.hidden && host.style.removeProperty("--workspace-dock-h");
 return;
 }
 let normalPanel = dock.dataset.state === "open" && dock.dataset.expanded !== "true" && style.position !== "fixed", fitted = fittedIn.get(dock);
-normalPanel && fitted !== void 0 && fitted !== place && (dock.style.removeProperty(openingHeight), fittedIn.delete(dock), awaitingFit.add(dock), dockHeight = dock.offsetHeight);
+if (normalPanel && fitted !== void 0 && fitted !== place && (dock.style.removeProperty(openingHeight), fittedIn.delete(dock), awaitingFit.add(dock), dockHeight = dock.offsetHeight), place === "sheet") dock.style.removeProperty(channelHeight);
+else if (normalPanel && dock.dataset.tab === "channel" && dock.style.getPropertyValue("--dock-preferred-height") === "") {
+let channel = dock.querySelector(".ui-dock-content:not([hidden]) .workspace-channel");
+if (channel !== null) {
+dock.style.removeProperty(channelHeight), dock.setAttribute("data-fitting", "");
+let needed = dock.offsetHeight + channel.scrollHeight - channel.clientHeight;
+dock.removeAttribute("data-fitting"), dock.style.setProperty(channelHeight, "".concat(needed, "px")), dockHeight = dock.offsetHeight;
+}
+}
 let fitsActivity = dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal");
 if (normalPanel && dock.style.getPropertyValue(openingHeight) === "" && (fitsActivity || !awaitingFit.has(dock))) {
 awaitingFit.delete(dock);
@@ -45973,7 +45986,11 @@ initialHeight = "".concat(Math.min(dockHeight, naturalHeight), "px");
 dock.style.setProperty(openingHeight, initialHeight), fittedIn.set(dock, place), dockHeight = dock.offsetHeight;
 }
 if (host.style.setProperty("--workspace-dock-h", "".concat(dockHeight, "px")), !normalPanel) return;
-let minimum = Math.min(dockHeight, Number.parseFloat(style.getPropertyValue("--dock-resize-minimum"))), maximum = Number.parseFloat(style.maxBlockSize);
+let minimum = Math.min(dockHeight, Number.parseFloat(style.getPropertyValue("--dock-resize-minimum"))), maximum = Number.parseFloat(style.maxBlockSize), stage = host.querySelector(":scope > main");
+if (stage !== null) {
+let stageStyle = window.getComputedStyle(stage), stageContent = stage.clientHeight - Number.parseFloat(stageStyle.paddingTop) - Number.parseFloat(stageStyle.paddingBottom);
+maximum = Math.min(maximum, Math.floor(dockHeight + Math.max(0, stageContent)));
+}
 Number.isFinite(minimum) && Number.isFinite(maximum) && reportSize({ height: dockHeight, minimum, maximum: Math.max(minimum, Math.round(maximum)) });
 }
 function syncWorkspaceDockMetrics(dock, reportSize) {
@@ -46064,7 +46081,7 @@ onHeightChange
 }) {
 let [drag, setDrag] = (0, import_react9.useState)(), [dragHeight, setDragHeight] = (0, import_react9.useState)(), [size4, setSize2] = (0, import_react9.useState)(), setAside2 = useSetAsideDetail(), statusID = "ui-dock-status-" + import_react9.default.useId().replace(/[^a-zA-Z0-9]/g, "");
 useIsomorphicLayoutEffect2(() => syncWorkspaceDockMetrics(pane.current, setSize2), [pane]), useIsomorphicLayoutEffect2(() => {
-state === "closing" && pane.current !== null && (pane.current.style.removeProperty(openingHeight), fittedIn.delete(pane.current), awaitingFit.delete(pane.current)), measureWorkspaceDock(pane.current, setSize2);
+state === "closing" && pane.current !== null && (pane.current.style.removeProperty(openingHeight), pane.current.style.removeProperty(channelHeight), fittedIn.delete(pane.current), awaitingFit.delete(pane.current)), measureWorkspaceDock(pane.current, setSize2);
 }, [pane, state, value, terminal]);
 let commitHeight = (0, import_react9.useCallback)((height2) => {
 pane.current !== null && fittedIn.delete(pane.current), height2 === void 0 ? pane.current?.style.removeProperty(openingHeight) : pane.current?.style.setProperty(openingHeight, "".concat(height2, "px")), onHeightChange(height2), height2 === void 0 && window.requestAnimationFrame(() => measureWorkspaceDock(pane.current, setSize2));
@@ -46412,11 +46429,21 @@ test_writer: "Writes verification tests from flows"
 function installedClient(agents, choice) {
 return agents.find((agent) => agent.client === choice?.client && agent.program === choice.program);
 }
-function modelForSave({ client, program, model, thinking }) {
+function shownAgentModel(saved, suggested) {
+let choice = saved ?? suggested;
+if (choice === void 0) return;
+let { client, program, model, thinking } = choice;
 return { client, program, model, thinking };
 }
-function displayedAgentChoice(saved, suggested) {
-return saved === void 0 ? suggested : { ...saved, yolo: saved.yolo ?? (saved.client === suggested?.client && saved.program === suggested.program && suggested.yolo) };
+function skipsPermissionPrompts(saved, suggested, shown2) {
+let permission = saved?.permission;
+return permission?.type === "checks_on" ? !1 : permission?.type === "unattended" ? sameExecutable(permission.value, shown2) : suggested !== void 0 && sameExecutable(suggested, shown2) && suggested.yolo;
+}
+function keepsPromptsAnyway(agent) {
+return agent?.launch_options_status === "reported" && !agent.yolo_supported;
+}
+function sameExecutable(left, right) {
+return left.client === right.client && left.program === right.program;
 }
 function describeClientAndModel(choice, agents) {
 let client = agents.find((agent) => agent.client === choice.client), model = client?.models.find((entry) => entry.id === choice.model);
@@ -46652,9 +46679,9 @@ permissionError,
 parallelBuilders,
 pendingContent,
 onChange,
-onPermissions
+permission
 }) {
-let portalContainer = useDialogPortalContainer(), staleNoteID = (0, import_react13.useId)(), listID = (0, import_react13.useId)(), permissionEffectID = (0, import_react13.useId)(), triggerRef = (0, import_react13.useRef)(null), customInputRef = (0, import_react13.useRef)(null), [menuOpen, setMenuOpen] = (0, import_react13.useState)(!1), active = import_react13.default.useContext(DockTabActive), [editingCustomClient, setEditingCustomClient] = (0, import_react13.useState)(null), [customDraft, setCustomDraft] = (0, import_react13.useState)(""), [activeIndex, setActiveIndex] = (0, import_react13.useState)(0), title = role === "builder" ? "Builders" : ROLE_TITLES[role], agent = installedClient(agents, choice), showPermissionDescription = choice?.yolo === !1 || agent?.yolo_effect !== void 0, model = agent?.models.find((entry) => entry.id === choice?.model), efforts = model?.efforts ?? agent?.default_efforts ?? [], selectedModel = choice?.model, isCustomOrUnlisted = selectedModel !== void 0 && model === void 0, isStaleCatalogChoice = editingCustomClient === null && agent?.catalog_status === "reported" && selectedModel !== void 0 && model === void 0;
+let portalContainer = useDialogPortalContainer(), staleNoteID = (0, import_react13.useId)(), listID = (0, import_react13.useId)(), permissionEffectID = (0, import_react13.useId)(), triggerRef = (0, import_react13.useRef)(null), customInputRef = (0, import_react13.useRef)(null), [menuOpen, setMenuOpen] = (0, import_react13.useState)(!1), active = import_react13.default.useContext(DockTabActive), [editingCustomClient, setEditingCustomClient] = (0, import_react13.useState)(null), [customDraft, setCustomDraft] = (0, import_react13.useState)(""), [activeIndex, setActiveIndex] = (0, import_react13.useState)(0), title = role === "builder" ? "Builders" : ROLE_TITLES[role], agent = installedClient(agents, choice), promptsAnyway = permission?.unattended === !0 && keepsPromptsAnyway(agent), showPermissionDescription = permission?.unattended === !1 || promptsAnyway || agent?.yolo_effect !== void 0, model = agent?.models.find((entry) => entry.id === choice?.model), efforts = model?.efforts ?? agent?.default_efforts ?? [], selectedModel = choice?.model, isCustomOrUnlisted = selectedModel !== void 0 && model === void 0, isStaleCatalogChoice = editingCustomClient === null && agent?.catalog_status === "reported" && selectedModel !== void 0 && model === void 0;
 (0, import_react13.useEffect)(() => {
 editingCustomClient !== null && customInputRef.current?.focus();
 }, [editingCustomClient]), (0, import_react13.useEffect)(() => {
@@ -46694,13 +46721,12 @@ disabled: !1
 }), { client, entries };
 }), flatEntries = groups.flatMap((group) => group.entries), selectedKey = choice === void 0 ? void 0 : isCustomOrUnlisted && agent?.model_supported ? "".concat(choice.program, "::custom") : model !== void 0 ? "".concat(choice.program, "::model:").concat(model.id) : "".concat(choice.program, "::default"), triggerText = choice === void 0 ? agents.length === 0 ? "No coding agent found" : "Choose a coding agent" : agent === void 0 ? "".concat(describeClientAndModel(choice, agents), " (unavailable)") : describeClientAndModel(choice, agents);
 function selectModelChoice(targetClient, nextModel) {
-let allowedEfforts = targetClient.models.find((item) => item.id === nextModel)?.efforts ?? targetClient.default_efforts, sameClient = choice?.client === targetClient.client && choice?.program === targetClient.program, keepThinking = sameClient && choice?.thinking !== void 0 && targetClient.thinking_supported && allowedEfforts.includes(choice.thinking) ? choice.thinking : void 0;
+let allowedEfforts = targetClient.models.find((item) => item.id === nextModel)?.efforts ?? targetClient.default_efforts, keepThinking = choice?.client === targetClient.client && choice?.program === targetClient.program && choice?.thinking !== void 0 && targetClient.thinking_supported && allowedEfforts.includes(choice.thinking) ? choice.thinking : void 0;
 onChange({
 client: targetClient.client,
 program: targetClient.program,
 model: nextModel,
-thinking: keepThinking,
-yolo: sameClient && choice.yolo
+thinking: keepThinking
 });
 }
 function handlePickEntry(entry) {
@@ -46881,28 +46907,32 @@ modelError === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("p
 "Couldn't save the model. ",
 modelError
 ] }),
-onPermissions !== void 0 && choice !== void 0 && agent !== void 0 && (agent.yolo_supported || choice.yolo) ? /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "model-permissions", children: [
+permission !== void 0 && choice !== void 0 && agent !== void 0 && (agent.yolo_supported || permission.unattended) ? /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "model-permissions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("label", { className: "model-permission-label", children: [
 /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
 Checkbox,
 {
 "aria-label": "".concat(title, ": Skip permission prompts"),
 "aria-describedby": showPermissionDescription ? permissionEffectID : void 0,
-checked: choice.yolo,
+checked: permission.unattended,
 disabled,
-onChange: (event) => onPermissions(event.currentTarget.checked)
+onChange: (event) => permission.onChange(event.currentTarget.checked)
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { children: "Skip permission prompts" })
 ] }),
 showPermissionDescription ? /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { id: permissionEffectID, className: "model-permission-description", children: [
-choice.yolo ? null : /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("p", { children: [
+promptsAnyway ? /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("p", { children: [
+"Setting saved. ",
+agent.title,
+" will still ask for permission."
+] }) : permission.unattended ? null : /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("p", { children: [
 "Uses ",
 agent.title,
 "\u2019s permission settings."
 ] }),
-agent.yolo_effect === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("p", { children: [
-choice.yolo ? null : /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)(import_jsx_runtime30.Fragment, { children: [
+agent.yolo_effect === void 0 || promptsAnyway ? null : /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("p", { children: [
+permission.unattended ? null : /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)(import_jsx_runtime30.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("strong", { children: "When enabled" }),
 /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("br", {})
 ] }),
@@ -47769,17 +47799,12 @@ buildAddress,
 onPauseBuild,
 pauseBuildDisabled,
 pausedBuild,
-showAgents,
-agentsAttention,
-agentsWorking = !1,
-agentsOpen,
-onAgents,
 onNavigate,
 onNewChange,
 onSupport,
 onReference
 }) {
-let pendingOption = (0, import_react15.useRef)(void 0), agentsWaiting2 = useAgentsWaiting(), agentsShown = agentsOpen && !agentsWaiting2, crewTone = agentsAttention ? "attention" : !disconnected && agentsWorking ? "working" : "idle", showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
+let pendingOption = (0, import_react15.useRef)(void 0), showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("header", { className: "workspace-bar", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("nav", { className: "workspace-where", "aria-label": "Current location", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
@@ -47841,35 +47866,6 @@ children: [
 pausedBuild === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "workspace-run", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(WorkspaceLink, { address: pausedBuild, onNavigate, children: "Build paused" }) }),
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("nav", { className: "workspace-nav", "aria-label": "Workspace", children: [
 needsYouTray,
-showAgents ? /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
-"button",
-{
-className: "workspace-crew",
-id: "highbay-agents-toggle",
-type: "button",
-"data-open": agentsShown || void 0,
-"data-attention": agentsAttention || void 0,
-"data-working": crewTone === "working" || void 0,
-"aria-describedby": crewTone === "working" || agentsAttention ? "highbay-agents-status" : void 0,
-"aria-expanded": agentsShown,
-"aria-controls": agentsShown ? "highbay-agents" : void 0,
-onClick: onAgents,
-children: [
-/* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
-"span",
-{
-className: "workspace-crew-dot",
-"data-tone": crewTone,
-"data-pulse": crewTone === "working" || void 0,
-"aria-hidden": "true"
-}
-),
-"Agents",
-/* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Icon, { name: "caret" })
-]
-}
-) : null,
-!showAgents || !agentsAttention && crewTone !== "working" ? null : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { id: "highbay-agents-status", className: "highbay-visually-hidden", children: agentsAttention ? "Needs attention" : "Agents are working" }),
 /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
 "button",
 {
@@ -103878,6 +103874,29 @@ type: "string"
 },
 additionalProperties: !1
 },
+AgentExecutable: {
+type: "object",
+required: [
+"client",
+"program"
+],
+properties: {
+client: {
+type: "string",
+enum: [
+"claude",
+"codex",
+"antigravity",
+"cursor",
+"opencode"
+]
+},
+program: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
 AgentPolicy: {
 type: "object",
 required: [
@@ -106251,6 +106270,42 @@ id: {
 type: "string"
 },
 question: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+ConversationActivity: {
+type: "object",
+required: [
+"channel",
+"inbox"
+],
+properties: {
+channel: {
+$ref: "#/$defs/ConversationPosition"
+},
+inbox: {
+$ref: "#/$defs/ConversationPosition"
+}
+},
+additionalProperties: !1
+},
+ConversationPosition: {
+type: "object",
+required: [
+"target",
+"latest_incoming_seq"
+],
+properties: {
+generation: {
+type: "string"
+},
+latest_incoming_seq: {
+type: "integer",
+minimum: 0
+},
+target: {
 type: "string"
 }
 },
@@ -108987,6 +109042,10 @@ $ref: "#/$defs/BriefCorrectionSubject"
 },
 additionalProperties: !1
 },
+PermissionPrompts: {
+type: "object",
+additionalProperties: !1
+},
 PersonQuestionRequest: {
 type: "object",
 required: [
@@ -109151,6 +109210,10 @@ type: "string"
 additionalProperties: !1
 },
 ProjectActivitySubject: {
+type: "object",
+additionalProperties: !1
+},
+ProjectDefaultPermission: {
 type: "object",
 additionalProperties: !1
 },
@@ -110579,6 +110642,7 @@ additionalProperties: !1
 SavedAgentChoice: {
 type: "object",
 required: [
+"permission",
 "client",
 "program"
 ],
@@ -110596,14 +110660,73 @@ enum: [
 model: {
 type: "string"
 },
+permission: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"project_default"
+]
+},
+value: {
+$ref: "#/$defs/ProjectDefaultPermission"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"checks_on"
+]
+},
+value: {
+$ref: "#/$defs/PermissionPrompts"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"unattended"
+]
+},
+value: {
+$ref: "#/$defs/AgentExecutable"
+}
+},
+additionalProperties: !1
+}
+]
+},
 program: {
 type: "string"
 },
 thinking: {
 type: "string"
-},
-yolo: {
-type: "boolean"
 }
 },
 additionalProperties: !1
@@ -114177,6 +114300,9 @@ properties: {
 id: {
 type: "string"
 },
+incoming_generation: {
+type: "string"
+},
 mentions: {
 type: "array",
 items: {
@@ -114472,7 +114598,7 @@ type: "integer",
 minimum: 0
 },
 choice: {
-$ref: "#/$defs/RoleAgentChoice"
+$ref: "#/$defs/SavedAgentChoice"
 },
 first_turn_without_tools: {
 type: "boolean"
@@ -117686,6 +117812,9 @@ items: {
 $ref: "#/$defs/BuildTarget"
 }
 },
+conversation_activity: {
+$ref: "#/$defs/ConversationActivity"
+},
 current_design_source: {
 $ref: "#/$defs/CurrentDesignSource"
 },
@@ -118041,8 +118170,8 @@ return matchesSchema(value, { $ref: "#/$defs/RepositoryFindingFilePage" });
 function isRepositoryMigration(value) {
 return matchesSchema(value, { $ref: "#/$defs/RepositoryMigration" });
 }
-function isRoleAgentChoice(value) {
-return matchesSchema(value, { $ref: "#/$defs/RoleAgentChoice" });
+function isRoleAgentModel(value) {
+return matchesSchema(value, { $ref: "#/$defs/RoleAgentModel" });
 }
 function isSaveDiagramLayoutResult(value) {
 return matchesSchema(value, { $ref: "#/$defs/SaveDiagramLayoutResult" });
@@ -118607,6 +118736,12 @@ children
 
 var import_react31 = __toESM(require_react());
 var import_jsx_runtime53 = __toESM(require_jsx_runtime()), useIsomorphicLayoutEffect4 = typeof window > "u" ? import_react31.useEffect : import_react31.useLayoutEffect;
+function rowOffsets(viewport, vertical) {
+let offsets = /* @__PURE__ */ new Map();
+for (let row of viewport.querySelectorAll("[data-activity-role]"))
+offsets.set(row, vertical ? row.offsetTop : row.offsetLeft);
+return offsets;
+}
 function workingRowsBelow(viewport, footerHeight) {
 let bottom = viewport.scrollTop + viewport.clientHeight, hidden = [], overflows = !1;
 for (let role of viewport.querySelectorAll("[data-activity-working]")) {
@@ -118634,10 +118769,11 @@ let movement = current - previous, bounds = action.getBoundingClientRect(), view
 if (!(previousStart < 0 || previousStart + (vertical ? bounds.height : bounds.width) > (vertical ? viewport.clientHeight : viewport.clientWidth)))
 return vertical ? viewport.scrollTop = previousScroll + movement : viewport.scrollLeft = previousScroll + movement, addedAbove[0];
 }
-function ActivitySummary({
+function AgentsBox({
 row,
-details: details2,
-onOpen
+beacon,
+onOpen,
+onNewMessages
 }) {
 let panelRef = (0, import_react31.useRef)(null);
 useIsomorphicLayoutEffect4(() => {
@@ -118654,39 +118790,83 @@ return observer?.observe(panel), () => {
 observer?.disconnect(), host.style.removeProperty("--workspace-activity-h");
 };
 }, []);
-let compact = row.action?.compact, headline = /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_jsx_runtime53.Fragment, { children: [
-row.tone === "idle" ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { className: "activity-panel-dot", "aria-hidden": "true" }),
+let compact = row?.action?.compact;
+return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
+"section",
+{
+ref: panelRef,
+className: "workspace-activity-panel",
+"aria-label": "Agents",
+"data-tone": row?.tone ?? "idle",
+"data-quiet": row === void 0 || void 0,
+children: /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(
+"div",
+{
+className: "activity-panel-header",
+"data-activity-update": row?.updateID,
+"data-row-action": row?.action !== void 0 || void 0,
+"data-compact-action": compact !== void 0 || void 0,
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(
+Button,
+{
+id: "highbay-agents-toggle",
+variant: "ghost",
+"aria-expanded": !1,
+"aria-describedby": beacon === "idle" ? void 0 : "highbay-agents-status",
+onClick: (event) => onOpen(event.currentTarget),
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { className: "activity-panel-dot", "aria-hidden": "true", "data-beacon": beacon === "idle" ? void 0 : beacon }),
+row === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { className: "activity-panel-name", children: "Agents" }) : /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("span", { className: "activity-panel-text", children: [
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { className: "activity-panel-name", children: "Agents" }),
 /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("span", { className: "activity-panel-line", children: [
-/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("strong", { children: row.title }),
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("strong", { id: "highbay-agents-subject", children: row.title }),
 row.detail === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_jsx_runtime53.Fragment, { children: [
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { className: "activity-panel-separator", children: "\xB7" }),
 " ",
 compact === void 0 ? row.detail : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { children: row.detail })
 ] })
+] })
 ] }),
-row.count === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { className: "activity-panel-count", children: row.count })
-] });
-return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("section", { ref: panelRef, className: "workspace-activity-panel", "aria-label": "Activity", "data-tone": row.tone, children: /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("div", { className: "activity-panel-header", "data-activity-update": row.updateID, "data-compact-action": compact !== void 0 || void 0, children: [
-details2 ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(Button, { id: "highbay-activity-toggle", variant: "ghost", "aria-expanded": !1, onClick: (event) => onOpen(event.currentTarget), children: [
-headline,
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Icon, { name: "caret" })
-] }) : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { className: "activity-panel-summary", children: headline }),
-row.action === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
+]
+}
+),
+row?.action === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
 Button,
 {
 variant: "secondary",
 disabled: row.action.disabled,
 onClick: row.action.onClick,
 "aria-label": compact === void 0 ? void 0 : row.action.label,
+"aria-describedby": compact === void 0 ? "highbay-agents-subject" : void 0,
 children: compact === void 0 ? row.action.label : /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("span", { className: "activity-panel-compact-action", "aria-hidden": "true", children: [
 compact.verb,
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { children: compact.subject })
 ] })
 }
+),
+beacon === "idle" ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { id: "highbay-agents-status", className: "highbay-visually-hidden", children: beacon === "attention" ? "Needs attention" : "Agents are working" }),
+onNewMessages === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(
+Button,
+{
+id: "highbay-news-toggle",
+variant: "secondary",
+"data-news": !0,
+onClick: (event) => onNewMessages(event.currentTarget),
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Icon, { name: "message" }),
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { className: "activity-panel-news-label", children: "New messages" })
+]
+}
 )
-] }) });
+]
+}
+)
+}
+);
 }
 function ActivityDetails({
 active,
@@ -118716,17 +118896,16 @@ clipped > 0 && (viewport.scrollTop += Math.ceil(clipped) + 1);
 }, [active, aboveLabel]), useIsomorphicLayoutEffect4(() => {
 let viewport = list2.current;
 if (!active || viewport === null || viewport.getClientRects().length === 0) return;
-let before = rowPositions.current, after = /* @__PURE__ */ new Map();
+let before = rowPositions.current, vertical = window.getComputedStyle(viewport).gridAutoFlow !== "column", after = rowOffsets(viewport, vertical);
 rowPositions.current = after;
-let vertical = window.getComputedStyle(viewport).gridAutoFlow !== "column";
-for (let row of viewport.querySelectorAll("[data-activity-role]"))
-after.set(row, vertical ? row.offsetTop : row.offsetLeft);
 let arrival = focusHandle ? void 0 : keepFocusedActionVisible(viewport, before, after, vertical ? scroll.current.top : scroll.current.left, vertical);
 vertical && arrival !== void 0 && (arrivalAbove.current = arrival), focusHandle || arrival !== void 0 ? finishLiveLayout(viewport) : animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard", vertical ? "y" : "x"), scroll.current = { top: viewport.scrollTop, left: viewport.scrollLeft };
 }, [active, cards, focusHandle]), useIsomorphicLayoutEffect4(() => {
 let viewport = list2.current;
 if (!active || viewport === null) return;
-let measure = () => measureWorkingRows(viewport), observer = typeof ResizeObserver > "u" ? void 0 : new ResizeObserver(measure);
+let measure = () => measureWorkingRows(viewport), observer = typeof ResizeObserver > "u" ? void 0 : new ResizeObserver(() => {
+viewport.getClientRects().length > 0 && (rowPositions.current = rowOffsets(viewport, window.getComputedStyle(viewport).gridAutoFlow !== "column")), measure();
+});
 observer?.observe(viewport);
 for (let group of viewport.children) observer?.observe(group);
 return measure(), () => observer?.disconnect();
@@ -121514,6 +121693,146 @@ function sameRoute(left, right) {
 return left.replyTo === right.replyTo && encodeRecipient(left.recipient) === encodeRecipient(right.recipient);
 }
 
+function firstMarks(marks, activity) {
+let first = /* @__PURE__ */ new Map();
+for (let position of [activity.channel, activity.inbox])
+seenBefore(marks, position.target) || first.set(markName(position.target, position.generation), position.latest_incoming_seq);
+return first;
+}
+function hasUnread(marks, activity) {
+return [activity.channel, activity.inbox].some((position) => {
+if (position.generation === void 0) return !1;
+let seen = markIn(marks, position.target, position.generation);
+return seen !== void 0 && position.latest_incoming_seq > seen;
+});
+}
+function firstUnread(marks, messages) {
+return messages.find((message) => isUnread(marks, message));
+}
+function unreadCount(marks, messages) {
+return messages.filter((message) => isUnread(marks, message)).length;
+}
+function readThrough(shown2) {
+let read = /* @__PURE__ */ new Map();
+for (let message of shown2) {
+if (message.incoming_generation === void 0) continue;
+let name = markName(message.target, message.incoming_generation);
+read.set(name, Math.max(read.get(name) ?? 0, message.seq));
+}
+return read;
+}
+function isUnread(marks, message) {
+if (message.incoming_generation === void 0) return !1;
+let seen = markIn(marks, message.target, message.incoming_generation);
+return seen !== void 0 && message.seq > seen;
+}
+function markIn(marks, target, generation) {
+return marks.get(markName(target, generation)) ?? (seenBefore(marks, target) ? 0 : void 0);
+}
+function seenBefore(marks, target) {
+for (let name of marks.keys())
+if (name === target || name.startsWith("".concat(target, "\n"))) return !0;
+return !1;
+}
+function markName(target, generation) {
+return generation === void 0 ? target : "".concat(target, "\n").concat(generation);
+}
+
+function createReadMarks(scope) {
+let key = draftKey(scope, "read-marks"), marks = parse4(storedValue(key));
+function current() {
+return marks = forward(marks, parse4(storedValue(key))) ?? marks, marks;
+}
+function advance(next) {
+let merged = forward(current(), next);
+return merged === null ? !1 : (marks = merged, saveStoredValue(key, JSON.stringify(Object.fromEntries(merged))), !0);
+}
+return {
+get marks() {
+return current();
+},
+advance,
+// changedBy reports whether another tab's storage change, named by its
+// key, may have moved these marks. A null key means storage was cleared.
+changedBy: (changed) => changed === key || changed === null
+};
+}
+function forward(base, next) {
+let merged = null;
+for (let [name, seq] of next) {
+let current = base.get(name);
+current !== void 0 && current >= seq || (merged ?? (merged = new Map(base)), merged.set(name, seq));
+}
+return merged;
+}
+function parse4(saved) {
+let marks = /* @__PURE__ */ new Map();
+if (saved === null) return marks;
+let value;
+try {
+value = JSON.parse(saved);
+} catch {
+return marks;
+}
+if (typeof value != "object" || value === null || Array.isArray(value)) return marks;
+for (let [name, seq] of Object.entries(value))
+typeof seq == "number" && Number.isSafeInteger(seq) && seq >= 0 && marks.set(name, seq);
+return marks;
+}
+
+function createChannelReading(scope, render) {
+let readMarks = createReadMarks(scope), activity, held = null;
+function read(shown2) {
+typeof document > "u" || document.visibilityState !== "visible" || (held !== null ? held = shown2 : readMarks.advance(readThrough(shown2)) && render());
+}
+return {
+// newMessages says someone else posted in Project channel after the
+// person last read it.
+get newMessages() {
+return activity !== void 0 && hasUnread(readMarks.marks, activity);
+},
+// inboxHasPost says someone else posted to the person's inbox, read or
+// not, which the workspace's channel preview leaves out. While Chorus
+// supplies no view, the transcript Project channel last loaded answers,
+// since its posts stay readable then.
+inboxHasPost(loaded) {
+return activity !== void 0 ? activity.inbox.latest_incoming_seq > 0 : loaded.some((message) => message.target.startsWith("@") && message.sender_role !== "you");
+},
+// holding says a landing holds reading.
+get holding() {
+return held !== null;
+},
+// observe takes a refresh's view of both conversations. A refresh without
+// Chorus's view claims nothing and records nothing.
+observe(observed) {
+activity = observed, observed !== void 0 && readMarks.advance(firstMarks(readMarks.marks, observed));
+},
+read,
+// hold keeps what Project channel displays unread until release.
+hold() {
+held = [];
+},
+// release ends the hold and returns the first post in messages the
+// person hasn't read, for the landing. Without one, or without messages
+// because the landing no longer applies, it reads what Project channel
+// displayed meanwhile: the person saw those posts.
+release(messages) {
+if (held === null) return;
+let seen = held;
+held = null;
+let first = messages === void 0 ? void 0 : firstUnread(readMarks.marks, messages);
+return first === void 0 && read(seen), first;
+},
+// reset forgets Chorus's view and any hold when the session ends.
+reset() {
+activity = void 0, held = null;
+},
+// unreadIn counts the posts in messages the person hasn't read.
+unreadIn: (messages) => unreadCount(readMarks.marks, messages),
+changedBy: readMarks.changedBy
+};
+}
+
 var personReplyPrefix = "person-question:";
 function restoreAgentMessage(storageKey, channel) {
 let raw = storedValue(storageKey);
@@ -121656,7 +121975,7 @@ function setModelDraftChoice(role, choice) {
 state.modelDraft = { ...state.modelDraft, [role]: choice }, state.restartFailure?.source === "models" && state.restartFailure.role === role && (state.restartFailure = null), host.render();
 }
 async function saveModelChoice(role, choice) {
-let saved = await applyAgentChange("set_team_agent_choice", { role, choice: modelForSave(choice) }, { kind: "model", role });
+let saved = await applyAgentChange("set_team_agent_choice", { role, choice }, { kind: "model", role });
 return saved && state.options?.suggested_choices[role]?.program !== choice.program && (refreshInstalledChoices(), await refreshOptions()), saved && state.modelDraft[role] === choice && (delete state.modelDraft[role], host.render()), saved;
 }
 function saveModelPermissions(role, choice, unattended) {
@@ -121687,7 +122006,7 @@ setParallelBuilderLimit
 }
 
 function createAgentsController(host) {
-let channel = createChannelDraft(host.draftScope), channelReading = {
+let channel = createChannelDraft(host.draftScope), reading = createChannelReading(host.draftScope, () => host.render()), landingFocus = null, channelReading = {
 firstVisibleID: null,
 following: !0,
 scrollTop: 0,
@@ -121746,6 +122065,14 @@ agentComposerKey: null,
 focusComposerSeq: 0,
 focusMessageID: null,
 focusMessageSeq: 0,
+// newMessages shows "New messages" on the Agents box. inboxHasPost keeps
+// the box, which opens those posts, on an otherwise empty project.
+get newMessages() {
+return reading.newMessages;
+},
+get inboxHasPost() {
+return reading.inboxHasPost(this.conversation?.messages ?? []);
+},
 quickMessageOpen: !1,
 quickMessageOpener: null,
 channelError: null,
@@ -121790,7 +122117,7 @@ function channelVisible(waiting) {
 return state.open && state.tab === "channel" && !waiting;
 }
 function resetSession() {
-state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpen = !1, state.activityFocusHandle = null, state.selectedAgentActivity = void 0, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.questionDismissals.clear(), state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), hasInitializedWaiting = !1, knownMessageKeys.clear(), state.restartFailure = null, state.modelActionFailure = null;
+reading.reset(), state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpen = !1, state.activityFocusHandle = null, state.selectedAgentActivity = void 0, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.questionDismissals.clear(), state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), hasInitializedWaiting = !1, knownMessageKeys.clear(), state.restartFailure = null, state.modelActionFailure = null;
 }
 function rememberChannelReading(position) {
 state.channelReading = position;
@@ -121817,10 +122144,9 @@ for (let item of team.recent_messages)
 byID.set(item.id, item);
 return Array.from(byID.values()).sort((left, right) => left.target === right.target && left.seq !== right.seq ? left.seq - right.seq : left.sent_at_ms !== right.sent_at_ms ? left.sent_at_ms - right.sent_at_ms : left.seq - right.seq);
 }
-function resetChannelReadingToLatest(seenID) {
+function resetChannelReadingToLatest() {
 state.channelReading = {
 firstVisibleID: null,
-seenID,
 scrollTop: state.channelReading.scrollTop,
 following: !0,
 hasOffscreenLatest: !1,
@@ -121896,6 +122222,17 @@ focusChannelMessage(targetID);
 function focusChannelMessage(messageID, opener) {
 state.focusMessageID = messageID, state.focusMessageSeq++, state.quickMessageOpen = !1, state.quickMessageOpener = null, cancelQuickMessageRestore(), state.open && opener !== void 0 && (state.opener = opener), reveal("channel", opener);
 }
+function openNewMessages(trigger) {
+landingFocus = document.activeElement, reading.hold(), reveal("channel", trigger), focusPanel(trigger, landingFocus, "channel");
+}
+function landOnFirstUnread() {
+if (!reading.holding) return;
+let first = reading.release(stillOwnsFocus(landingFocus) ? state.conversation?.messages : void 0);
+first !== void 0 && (state.focusMessageID = first.id, state.focusMessageSeq++);
+}
+function storageChanged(key) {
+reading.changedBy(key) && host.render();
+}
 function replyToPersonQuestion(team, question) {
 state.needsYouOpen = !1, state.arrivalToastKey = null, openAgentActivity({ role: question, subject: questionActivitySubject(question) }), openPersonReply(team, question);
 }
@@ -121907,16 +122244,23 @@ function reveal(tab, opener) {
 claimAgentsSlot(), show(tab, opener);
 }
 function show(tab, opener) {
-state.open || (tab === "channel" && (state.terminal = null), state.opener = opener ?? (typeof document < "u" && document.activeElement instanceof HTMLElement ? document.activeElement : null)), tab === "channel" && (state.quickMessageOpen = !1, state.quickMessageOpener = null, state.arrivalToastKey = null, cancelQuickMessageRestore()), state.open = !0, state.tab = tab, host.render(), host.refresh();
+state.open || (tab === "channel" && (state.terminal = null), state.opener = opener ?? (typeof document < "u" && document.activeElement instanceof HTMLElement ? document.activeElement : null)), tab === "channel" && (state.quickMessageOpen = !1, state.quickMessageOpener = null, state.arrivalToastKey = null, cancelQuickMessageRestore()), tab !== "channel" && reading.release(), state.open = !0, state.tab = tab, host.render(), host.refresh();
 }
 function openChannel() {
 reveal("channel");
 }
 function openActivity(trigger) {
-let previousFocus = trigger?.ownerDocument.activeElement ?? null;
-state.terminal = null, state.terminalExpanded = !1, reveal("activity", trigger), trigger !== void 0 && (saveStoredValue(activityPreferenceKey, "open"), window.requestAnimationFrame(() => {
-state.open && state.tab === "activity" && stillOwnsFocus(previousFocus) && document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]')?.focus({ preventScroll: !0 });
-}));
+let previousFocus = document.activeElement;
+state.terminal = null, state.terminalExpanded = !1, reveal("activity", trigger), trigger !== void 0 && (saveStoredValue(activityPreferenceKey, "open"), focusPanel(trigger, previousFocus, "activity"));
+}
+function focusPanel(trigger, previousFocus, tab) {
+if (previousFocus !== trigger && previousFocus !== document.body) return;
+let terminalHandle = state.visibleTerminalHandle;
+window.requestAnimationFrame(() => {
+if (!state.open || state.tab !== tab || state.visibleTerminalHandle !== terminalHandle || !stillOwnsFocus(previousFocus)) return;
+let selected = document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]');
+selected?.focus({ preventScroll: !0 }), reading.holding && selected !== null && document.activeElement === selected && (landingFocus = selected);
+});
 }
 function offerActivity() {
 state.terminal = null, state.terminalExpanded = !1, show("activity");
@@ -121957,17 +122301,20 @@ function dismissChannelReplyChoice() {
 channel.clearChoice(), host.render();
 }
 function collapse() {
-state.open = !1, state.opener = null, state.focusTerminalHandle = null, terminalOpener = void 0, saveStoredValue(activityPreferenceKey, "closed"), host.render();
+reading.release(), state.open = !1, state.opener = null, state.focusTerminalHandle = null, terminalOpener = void 0, saveStoredValue(activityPreferenceKey, "closed"), host.render();
 }
 function close(opener = state.opener) {
 let previousFocus = document.activeElement;
 collapse(), window.requestAnimationFrame(() => {
 if (state.open || !stillOwnsFocus(previousFocus)) return;
-((opener?.isConnected ? opener : opener?.id === "highbay-activity-toggle" ? document.getElementById(opener.id) : null) ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: !0 });
+((opener?.isConnected ? opener : opener?.id === "highbay-news-toggle" ? document.getElementById(opener.id) : null) ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: !0 });
 });
 }
-function toggle() {
-state.open && agentsWaiting() ? (claimAgentsSlot(), host.render()) : state.open ? close() : (saveStoredValue(activityPreferenceKey, "open"), openActivity());
+function openPanel(trigger) {
+if (state.open) {
+let previousFocus = document.activeElement;
+claimAgentsSlot(), host.render(), focusPanel(trigger, previousFocus, state.tab);
+} else openActivity(trigger);
 }
 function selectTab(tab) {
 reveal(tab);
@@ -121975,26 +122322,27 @@ reveal(tab);
 function askArchitect(suggestedWords) {
 channel.prepareMessage({ to: "guide" }, suggestedWords) && !state.sendingMessage && state.focusComposerSeq++, openChannel();
 }
-async function refreshConversationIfNeeded(team, waiting, signal, current) {
-activityDrafts.restorePersonReplies(team);
-let observed = team.conversation_version, needsMessage = waiting.some(({ request }) => {
+async function refreshConversationIfNeeded(team, waiting, signal, observed, current) {
+activityDrafts.restorePersonReplies(team), reading.observe(observed);
+let version2 = team.conversation_version, needsMessage = waiting.some(({ request }) => {
 if (request.type !== "person_question" || request.value.message === void 0)
 return !1;
 let ref = request.value.message;
 return !team.recent_messages.some((item) => teamMessageRefMatches(item, ref)) && !state.conversation?.messages.some((item) => teamMessageRefMatches(item, ref));
 }), readingProposalQuestions = current?.kind === "change" && !current.discover && hasProposalQuestions(host.draftScope, team, current.id);
-if ((!state.open || state.tab === "activity" && state.terminal !== null) && !needsMessage && !readingProposalQuestions || state.conversation?.team === team.team && state.conversation.chorus_status === team.chorus_status && observed !== void 0 && observed === state.readConversationVersion)
-return !0;
+if ((!state.open || state.tab === "activity" && state.terminal !== null) && !needsMessage && !readingProposalQuestions) return !0;
+if (state.conversation?.team === team.team && state.conversation.chorus_status === team.chorus_status && version2 !== void 0 && version2 === state.readConversationVersion)
+return landOnFirstUnread(), !0;
 let chat = await host.request("get_team_conversation", {}, signal);
 if (signal.aborted || !chat.ok && chat.kind === "session") return !1;
 if (chat.ok) {
-state.conversation = chat.result, state.readConversationVersion = observed;
+state.conversation = chat.result, state.readConversationVersion = version2, landOnFirstUnread();
 let loadedIDs = new Set(chat.result.messages.map((item) => item.id));
 state.acceptedMessages = state.acceptedMessages.filter(
 (item) => (item.target === chat.result.channel || item.target.startsWith("@")) && !loadedIDs.has(item.id)
 ), state.channelReadError = state.conversation.chorus_status === "unavailable" ? "Project channel is offline. Run highbay up in your terminal. Your unsent message is kept." : null;
 } else
-state.channelReadError = chat.message;
+state.channelReadError = chat.message, reading.release();
 return !0;
 }
 function setChannelWords(words, recipient) {
@@ -122027,7 +122375,7 @@ text,
 attachments,
 reply_to: draft.replyTo
 }), posted = postedFromSend(result);
-posted !== void 0 && (wasPosted = !0, rememberAcceptedMessage(posted), resetChannelReadingToLatest(posted.id)), result.ok || (state.channelError = result.message);
+posted !== void 0 && (wasPosted = !0, rememberAcceptedMessage(posted), resetChannelReadingToLatest()), result.ok || (state.channelError = result.message);
 } catch {
 state.channelError = "A selected file could not be read. Remove it and attach it again.";
 } finally {
@@ -122117,6 +122465,10 @@ toggleQuickMessage,
 offerActivity,
 focusAgentInChannel,
 focusChannelMessage,
+openNewMessages,
+markRead: reading.read,
+unreadIn: reading.unreadIn,
+storageChanged,
 replyToPersonQuestion,
 openActivity,
 openAgentActivity,
@@ -122131,7 +122483,7 @@ moveChannelDraftToReply,
 dismissChannelReplyChoice,
 collapse,
 close,
-toggle,
+openPanel,
 selectTab,
 askArchitect,
 refreshConversationIfNeeded,
@@ -122180,9 +122532,8 @@ key: value.key,
 words: value.words,
 fileNames: value.fileNames,
 attempted: value.attempted,
-architectChoice: isRoleAgentChoice(value.architectChoice) ? value.architectChoice : void 0,
-skepticChoice: isRoleAgentChoice(value.skepticChoice) ? value.skepticChoice : void 0,
-skipPermissions: value.skipPermissions === !1 ? !1 : void 0,
+architectChoice: isRoleAgentModel(value.architectChoice) ? value.architectChoice : void 0,
+skepticChoice: isRoleAgentModel(value.skepticChoice) ? value.skepticChoice : void 0,
 service: parseServiceSelection(value.service),
 strategy: parseStrategySelection(value.strategy)
 };
@@ -123521,8 +123872,8 @@ heading?.dataset.changeId === brief.change_id && heading.focus();
 function launchPlan() {
 let team = host.getTeam(), guide = team?.roles.find((role) => role.role === "guide"), roles = agentIsRunning(guide) ? ["skeptic"] : ["guide", "skeptic"], options = host.agents.state.installedChoices, agents = options?.agents ?? [], draft = { guide: state.draft.architectChoice, skeptic: state.draft.skepticChoice }, overrides = {}, choices = {};
 for (let role of roles) {
-let saved = team?.saved_choices[role], installedSaved = installedClient(agents, saved) === void 0 ? void 0 : saved, current = displayedAgentChoice(installedSaved, options?.suggested_choices[role]), override = draft[role];
-override !== void 0 && (overrides[role] = modelForSave(override)), choices[role] = override ?? current;
+let saved = team?.saved_choices[role], installedSaved = installedClient(agents, saved) === void 0 ? void 0 : saved, override = draft[role];
+override !== void 0 && (overrides[role] = override), choices[role] = override ?? shownAgentModel(installedSaved, options?.suggested_choices[role]);
 }
 let unavailableRole = roles.find((role) => (role === "guide" || choices[role] !== void 0) && installedClient(agents, choices[role]) === void 0);
 return { guide, roles, choices, overrides, agents, unavailableRole };
@@ -123535,7 +123886,7 @@ let read = ++recovery, result = await host.request("recover_brief_submission", {
 read !== recovery || state.draft !== draft || (result.ok ? result.result.submission.type === "saved" ? acceptBrief(result.result.submission.value) : (state.draftMessage = null, markAttempted(!1)) : state.draftMessage = result.message);
 }
 async function submitDraft(shown2, decision) {
-if (action !== null || !host.canAct() || !state.draft.attempted && state.draft.skipPermissions === !1) return;
+if (action !== null || !host.canAct()) return;
 let adoption = host.getAdoption();
 if (!(!state.draft.attempted && (adoptionBlocksStart(adoption) || shown2?.repository.commit !== adoption?.repository.commit || shown2?.next_action !== adoption?.next_action || adoption?.next_action === "review_service_imports" != (decision !== void 0)))) {
 action = state.draft.attempted ? "check" : "submit", state.draftMessage = null, host.render();
@@ -123597,14 +123948,14 @@ let result = await host.request("send_brief_to_architect", { change_id: changeID
 state.waking = !1, result.ok ? host.announceStatus("The Architect was notified.") : state.wakeMessage = result.message, host.render(), host.refresh();
 }
 function renderComposer(disabled, savingForRepair = !1) {
-let saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), reviewPermissions = !state.draft.attempted && state.draft.skipPermissions === !1, review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, strategyRepository = firstRequestStrategyRepository(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), saveOnly = adoption?.next_action === "fix_tests", selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), startNotice = state.draft.attempted ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = blocked ? void 0 : unavailableChoice ?? (saveOnly ? savingForRepair ? "After you merge the fix, start your request here." : "After you commit a fix for the failing tests, start your saved request." : void 0);
+let saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, strategyRepository = firstRequestStrategyRepository(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), saveOnly = adoption?.next_action === "fix_tests", selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), startNotice = state.draft.attempted ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = blocked ? void 0 : unavailableChoice ?? (saveOnly ? savingForRepair ? "After you merge the fix, start your request here." : "After you commit a fix for the failing tests, start your saved request." : void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(
 BriefComposer,
 {
 draft: state.draft,
 files: state.files,
 saving,
-disabled: disabled || !state.draft.attempted && (launch.unavailableRole !== void 0 || blocked || reviewPermissions),
+disabled: disabled || !state.draft.attempted && (launch.unavailableRole !== void 0 || blocked),
 architect,
 savingForRepair,
 submitLabel: saveOnly ? "Save request" : selectedStrategy === "migrate_first" ? "Start migration" : "Start designing",
@@ -123644,13 +123995,7 @@ disabled: disabled || saving || state.draft.attempted,
 onChange: (service) => editDraft({ ...state.draft, service })
 }
 ) : void 0,
-launchOptions: /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)(import_jsx_runtime62.Fragment, { children: [
-reviewPermissions ? /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("div", { className: "model-install", children: [
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { children: "This draft was saved with permission prompts on. Review the role settings in Models before starting." }),
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Button, { variant: "ghost", onClick: (event) => host.agents.openModels(event.currentTarget), children: "Open Models" }),
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Button, { variant: "secondary", onClick: () => editDraft({ ...state.draft, skipPermissions: void 0 }), children: "Use saved permissions" })
-] }) : null,
-launch.agents.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(
+launchOptions: launch.agents.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(
 LaunchChoicesBox,
 {
 roles: launch.roles,
@@ -123671,8 +124016,7 @@ checking: agentsState.waitingForInstalledChoices,
 error: agentsState.installedChoicesError,
 onRefresh: () => void host.agents.refreshInstalledChoices()
 }
-) : null
-] }),
+) : null,
 message: state.draftMessage,
 onWords: (words) => editDraft({ ...state.draft, words }),
 onFiles: (next, missingNames) => {
@@ -127373,8 +127717,8 @@ existing_draft: "Your draft is already open. Finish it here, or change who to no
 other_tab: "A draft is saved in another tab. You can finish it there.",
 sending: "Your message is still sending. Wait for it to finish before starting a new draft here."
 };
-function isPaneScrolledUp(pane) {
-return pane.scrollHeight - pane.clientHeight - pane.scrollTop >= 24;
+function isPaneScrolledUp(pane, jumpBar) {
+return pane.scrollHeight - pane.clientHeight - pane.scrollTop >= Math.max(24, jumpBar?.offsetHeight ?? 0);
 }
 function hasLayoutMetrics(pane) {
 return pane.scrollHeight > 0 || pane.clientHeight > 0;
@@ -127400,6 +127744,8 @@ deliveryTracker,
 offline = !1,
 readingPosition,
 onRememberReading,
+unreadCount: unreadCount2,
+onRead,
 busy,
 disabled,
 message,
@@ -127421,9 +127767,9 @@ onWords,
 onFiles,
 onSend
 }) {
-let active = (0, import_react53.useContext)(DockTabActive), audienceID = (0, import_react53.useId)(), mentionListID = (0, import_react53.useId)(), roles = team?.roles ?? [], allMessages = conversation?.messages.filter((item) => showsChannelMessage(item, personQuestionMessageKeys)) ?? [], [firstVisibleID, setFirstVisibleID] = (0, import_react53.useState)(readingPosition.firstVisibleID), [seenID, setSeenID] = (0, import_react53.useState)(readingPosition.seenID), [following, setFollowing] = (0, import_react53.useState)(readingPosition.following), [hasOffscreenLatest, setHasOffscreenLatest] = (0, import_react53.useState)(
+let active = (0, import_react53.useContext)(DockTabActive), audienceID = (0, import_react53.useId)(), mentionListID = (0, import_react53.useId)(), roles = team?.roles ?? [], allMessages = conversation?.messages.filter((item) => showsChannelMessage(item, personQuestionMessageKeys)) ?? [], [firstVisibleID, setFirstVisibleID] = (0, import_react53.useState)(readingPosition.firstVisibleID), [following, setFollowing] = (0, import_react53.useState)(readingPosition.following), [hasOffscreenLatest, setHasOffscreenLatest] = (0, import_react53.useState)(
 readingPosition.hasOffscreenLatest ?? !readingPosition.following
-), [fileError, setFileError] = (0, import_react53.useState)(null), [caret, setCaret] = (0, import_react53.useState)(words.length), [activeMentionKey, setActiveMentionKey] = (0, import_react53.useState)(null), [dismissedMentionAt, setDismissedMentionAt] = (0, import_react53.useState)(), [highlightedID, setHighlightedID] = (0, import_react53.useState)(null), picker = (0, import_react53.useRef)(null), composer = (0, import_react53.useRef)(null), moveDraftButton = (0, import_react53.useRef)(null), mentionList = (0, import_react53.useRef)(null), focusedSeq = (0, import_react53.useRef)(0), focusedMsgSeq = (0, import_react53.useRef)(0), sendSeq = (0, import_react53.useRef)(0), followSeqRef = (0, import_react53.useRef)(readingPosition.followSeq ?? 0), scroller = (0, import_react53.useRef)(null), remembered = (0, import_react53.useRef)(readingPosition), earlierHeight = (0, import_react53.useRef)(null), start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) : Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID)), latest = allMessages.at(-1)?.id, seenIndex = seenID === void 0 ? -1 : allMessages.findIndex((item) => item.id === seenID), unseen = seenIndex === -1 ? 0 : allMessages.length - seenIndex - 1, parentMessage = channelReplyParent(allMessages, conversation?.channel, replyTo), nextMessage = replyChoice === null ? void 0 : allMessages.find((message2) => teamMessageRefMatches(message2, replyChoice.reply.source)), messagesByID = new Map(allMessages.map((item) => [item.id, item])), roleBySender = new Map(roles.map((role) => [role.handle, role])), builders = roles.filter((role) => role.role === "builder"), addressableBuilders = builders.filter((builder) => builders.length === 1 || builder.service_key !== void 0), tester = roles.find((role) => role.role === "test_writer"), canSend = !busy && !disabled && (words.trim() !== "" || files.length > 0), isApple = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform);
+), [fileError, setFileError] = (0, import_react53.useState)(null), [caret, setCaret] = (0, import_react53.useState)(words.length), [activeMentionKey, setActiveMentionKey] = (0, import_react53.useState)(null), [dismissedMentionAt, setDismissedMentionAt] = (0, import_react53.useState)(), [highlightedID, setHighlightedID] = (0, import_react53.useState)(null), picker = (0, import_react53.useRef)(null), composer = (0, import_react53.useRef)(null), moveDraftButton = (0, import_react53.useRef)(null), mentionList = (0, import_react53.useRef)(null), focusedSeq = (0, import_react53.useRef)(0), focusedMsgSeq = (0, import_react53.useRef)(0), sendSeq = (0, import_react53.useRef)(0), followSeqRef = (0, import_react53.useRef)(readingPosition.followSeq ?? 0), scroller = (0, import_react53.useRef)(null), jumpBar = (0, import_react53.useRef)(null), remembered = (0, import_react53.useRef)(readingPosition), earlierHeight = (0, import_react53.useRef)(null), start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) : Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID)), latest = allMessages.at(-1)?.id, shown2 = allMessages.slice(start), shownRef = (0, import_react53.useRef)(shown2), parentMessage = channelReplyParent(allMessages, conversation?.channel, replyTo), nextMessage = replyChoice === null ? void 0 : allMessages.find((message2) => teamMessageRefMatches(message2, replyChoice.reply.source)), messagesByID = new Map(allMessages.map((item) => [item.id, item])), roleBySender = new Map(roles.map((role) => [role.handle, role])), builders = roles.filter((role) => role.role === "builder"), addressableBuilders = builders.filter((builder) => builders.length === 1 || builder.service_key !== void 0), tester = roles.find((role) => role.role === "test_writer"), canSend = !busy && !disabled && (words.trim() !== "" || files.length > 0), isApple = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform);
 (0, import_react53.useEffect)(() => {
 active && focusSeq > focusedSeq.current && (composer.current?.focus({ preventScroll: !0 }), focusedSeq.current = focusSeq);
 }, [focusSeq, active]), (0, import_react53.useEffect)(() => {
@@ -127452,7 +127798,7 @@ let el2 = document.getElementById("channel-message-" + focusMessageID), containe
 if (el2 !== null && container !== null) {
 let paneRect = container.getBoundingClientRect(), itemRect = el2.getBoundingClientRect(), delta = itemRect.top - paneRect.top - Math.max(0, (container.clientHeight - itemRect.height) / 2);
 container.scrollTop = Math.max(0, container.scrollTop + delta);
-let offscreen = hasLayoutMetrics(container) ? isPaneScrolledUp(container) : !1;
+let offscreen = hasLayoutMetrics(container) ? isPaneScrolledUp(container, jumpBar.current) : !1;
 setFollowing(!offscreen), setHasOffscreenLatest(offscreen), remembered.current.following = !offscreen, remembered.current.hasOffscreenLatest = offscreen, remembered.current.scrollTop = container.scrollTop, el2.focus({ preventScroll: !0 });
 }
 };
@@ -127468,17 +127814,16 @@ return () => window.clearTimeout(timer);
 }, [highlightedID]), (0, import_react53.useLayoutEffect)(() => () => onRememberReading(remembered.current), [onRememberReading]), (0, import_react53.useLayoutEffect)(() => {
 let nextFollowSeq = readingPosition.followSeq ?? 0;
 if (nextFollowSeq <= followSeqRef.current) return;
-followSeqRef.current = nextFollowSeq, sendSeq.current++, setHighlightedID(null), setFollowing(!0), setHasOffscreenLatest(!1), setFirstVisibleID(null), setSeenID(readingPosition.seenID ?? latest);
+followSeqRef.current = nextFollowSeq, sendSeq.current++, setHighlightedID(null), setFollowing(!0), setHasOffscreenLatest(!1), setFirstVisibleID(null);
 let pane = scroller.current;
 active && pane !== null && (pane.scrollTop = pane.scrollHeight), remembered.current = {
 firstVisibleID: null,
-seenID: readingPosition.seenID ?? latest,
 scrollTop: pane?.scrollTop ?? readingPosition.scrollTop,
 following: !0,
 hasOffscreenLatest: !1,
 followSeq: nextFollowSeq
 };
-}, [active, latest, readingPosition]), (0, import_react53.useLayoutEffect)(() => {
+}, [active, readingPosition]), (0, import_react53.useLayoutEffect)(() => {
 let pane = scroller.current;
 active && pane !== null && !remembered.current.following && (pane.scrollTop = remembered.current.scrollTop);
 }, [active]);
@@ -127487,22 +127832,27 @@ let deliveryPhase = deliveryTracker?.phase, messageCount = allMessages.length;
 let pane = scroller.current;
 if (!active || pane === null) return;
 let nextOffscreen = hasOffscreenLatest;
-earlierHeight.current !== null ? (pane.scrollTop += pane.scrollHeight - earlierHeight.current, earlierHeight.current = null, hasLayoutMetrics(pane) && (nextOffscreen = isPaneScrolledUp(pane), setHasOffscreenLatest(nextOffscreen))) : following && remembered.current.following ? (pane.scrollTop = pane.scrollHeight, setSeenID(latest), hasOffscreenLatest && (nextOffscreen = !1, setHasOffscreenLatest(!1))) : hasLayoutMetrics(pane) && (nextOffscreen = isPaneScrolledUp(pane), nextOffscreen !== hasOffscreenLatest && setHasOffscreenLatest(nextOffscreen)), remembered.current = {
+earlierHeight.current !== null ? (pane.scrollTop += pane.scrollHeight - earlierHeight.current, earlierHeight.current = null, hasLayoutMetrics(pane) && (nextOffscreen = isPaneScrolledUp(pane, jumpBar.current), setHasOffscreenLatest(nextOffscreen))) : following && remembered.current.following ? (pane.scrollTop = pane.scrollHeight, onRead(shown2), hasOffscreenLatest && (nextOffscreen = !1, setHasOffscreenLatest(!1))) : hasLayoutMetrics(pane) && (nextOffscreen = isPaneScrolledUp(pane, jumpBar.current), nextOffscreen !== hasOffscreenLatest && setHasOffscreenLatest(nextOffscreen)), shownRef.current = shown2, remembered.current = {
 firstVisibleID,
-seenID: following ? latest : seenID,
 scrollTop: pane.scrollTop,
 following,
 hasOffscreenLatest: following ? !1 : nextOffscreen,
 followSeq: followSeqRef.current
 };
-}, [active, deliveryPhase, firstVisibleID, following, hasOffscreenLatest, latest, messageCount, seenID, start]), (0, import_react53.useEffect)(() => {
+}, [active, conversation, deliveryPhase, firstVisibleID, following, hasOffscreenLatest, latest, messageCount, start]), (0, import_react53.useEffect)(() => {
+if (!active) return;
+let onVisible = () => {
+document.visibilityState === "visible" && remembered.current.following && onRead(shownRef.current);
+};
+return document.addEventListener("visibilitychange", onVisible), () => document.removeEventListener("visibilitychange", onVisible);
+}, [active, onRead]), (0, import_react53.useEffect)(() => {
 let pane = scroller.current;
 if (!active || pane === null || typeof ResizeObserver > "u") return;
 let observer = new ResizeObserver(() => {
 if (remembered.current.following)
 pane.scrollTop = pane.scrollHeight, remembered.current.scrollTop = pane.scrollTop, remembered.current.hasOffscreenLatest = !1;
 else if (hasLayoutMetrics(pane)) {
-let offscreen = isPaneScrolledUp(pane);
+let offscreen = isPaneScrolledUp(pane, jumpBar.current);
 remembered.current.hasOffscreenLatest = offscreen, setHasOffscreenLatest(offscreen);
 }
 });
@@ -127565,9 +127915,8 @@ composer.current?.focus({ preventScroll: !0 }), composer.current?.setSelectionRa
 }
 function jumpToLatest(focusLatest) {
 let pane = scroller.current;
-pane !== null && (pane.scrollTop = pane.scrollHeight), setFollowing(!0), setHasOffscreenLatest(!1), setSeenID(latest), setFirstVisibleID(null), remembered.current = {
+pane !== null && (pane.scrollTop = pane.scrollHeight), setFollowing(!0), setHasOffscreenLatest(!1), setFirstVisibleID(null), remembered.current = {
 firstVisibleID: null,
-seenID: latest,
 scrollTop: pane?.scrollTop ?? 0,
 following: !0,
 hasOffscreenLatest: !1,
@@ -127595,12 +127944,12 @@ window.requestAnimationFrame(() => {
 if (sendSeq.current !== startedSendSeq || document.activeElement !== previousFocus) return;
 let el2 = document.getElementById("channel-message-" + target.id), container = scroller.current;
 if (el2 !== null && (el2.scrollIntoView({ block: "center" }), el2.focus({ preventScroll: !0 })), container !== null && hasLayoutMetrics(container)) {
-let offscreen = isPaneScrolledUp(container);
+let offscreen = isPaneScrolledUp(container, jumpBar.current);
 setFollowing(!offscreen), setHasOffscreenLatest(offscreen), remembered.current.following = !offscreen, remembered.current.hasOffscreenLatest = offscreen, remembered.current.scrollTop = container.scrollTop;
 }
 });
 }
-let showJumpToLatest = active && !following && (hasOffscreenLatest || unseen > 0), jumpButton = (0, import_react53.useRef)(null), jumpPresence = usePresence2(showJumpToLatest, jumpButton);
+let showJumpToLatest = active && !following && (hasOffscreenLatest || unreadCount2 > 0);
 return /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "workspace-channel", children: [
 readError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "channel-offline", role: "status", children: [
 readError,
@@ -127617,12 +127966,12 @@ tabIndex: 0,
 "aria-label": "Channel messages",
 onScroll: (event) => {
 if (!active) return;
-let pane = event.currentTarget, offscreen = isPaneScrolledUp(pane), atLatest = !offscreen;
-remembered.current.scrollTop = pane.scrollTop, remembered.current.following = atLatest, remembered.current.hasOffscreenLatest = offscreen, setFollowing(atLatest), setHasOffscreenLatest(offscreen), atLatest ? setSeenID(latest) : firstVisibleID === null && setFirstVisibleID(allMessages[start]?.id ?? null);
+let pane = event.currentTarget, offscreen = isPaneScrolledUp(pane, jumpBar.current), atLatest = !offscreen;
+remembered.current.scrollTop = pane.scrollTop, remembered.current.following = atLatest, remembered.current.hasOffscreenLatest = offscreen, setFollowing(atLatest), setHasOffscreenLatest(offscreen), atLatest ? onRead(shown2) : firstVisibleID === null && setFirstVisibleID(allMessages[start]?.id ?? null);
 },
 children: [
 start > 0 ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "channel-earlier", children: /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "ghost", onClick: showEarlier, children: "Load earlier messages" }) }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime77.jsx)("ol", { className: "workspace-messages", children: allMessages.slice(start).map((entry) => {
+/* @__PURE__ */ (0, import_jsx_runtime77.jsx)("ol", { className: "workspace-messages", children: shown2.map((entry) => {
 let agent = entry.sender_role === "peer" ? void 0 : roleBySender.get(entry.sender), mention = agent === void 0 ? void 0 : allCandidates.find((candidate) => candidate.role === agent.role && (candidate.key === agent.handle || candidate.key === agent.role)), sender = formatMessageSender(entry), parent = messagesByID.get(entry.target + ":" + entry.reply_to), content = channelMessageContent(entry.text), prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey), canChannelReply = entry.target === conversation?.channel, directToYou = entry.target.startsWith("@"), directRecipient = directToYou ? replyRecipientForMessage(entry, roles) : void 0, entryRef = teamMessageToRef(entry), entryRefKey = teamMessageRefKey(entryRef), entryQuestionID = personQuestionByRefKey?.get(entryRefKey)?.questionID, needsYouDismiss = onDismissQuestion !== void 0 && entryQuestionID !== void 0 && waitingMessageKeys?.has(entryRefKey) === !0, dismissal = needsYouDismiss ? questionDismissals?.get(entryQuestionID) : void 0, dismissingEntry = dismissal?.state === "pending", parentPreview = parent === void 0 ? "" : rewriteTeamMentions(
 channelMessageContent(parent.text).prose,
 parent.mentions,
@@ -127719,9 +128068,9 @@ entry.id
 ]
 }
 ),
-jumpPresence.mounted ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { ref: jumpButton, className: "channel-jump ui-scroll-jump", "data-state": jumpPresence.state, inert: !showJumpToLatest, children: /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(Button, { variant: "secondary", onClick: () => jumpToLatest(!0), children: [
+showJumpToLatest ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { ref: jumpBar, className: "channel-jump ui-scroll-jump", children: /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(Button, { variant: "secondary", onClick: () => jumpToLatest(!0), children: [
 "Jump to latest",
-unseen === 0 ? "" : " \xB7 ".concat(unseen, " new")
+unreadCount2 === 0 ? "" : " \xB7 ".concat(unreadCount2, " new")
 ] }) }) : null
 ] }),
 deliveryTracker === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
@@ -127961,7 +128310,7 @@ let agents = options?.agents ?? [], groups = [
 { title: "Build and independent verification", roles: options?.build_roles ?? ["builder", "test_writer"] }
 ];
 function resolveChoice(role) {
-return draft[role] ?? displayedAgentChoice(team.saved_choices[role], options?.suggested_choices[role]);
+return draft[role] ?? shownAgentModel(team.saved_choices[role], options?.suggested_choices[role]);
 }
 return /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("section", { className: "models-controls", "aria-label": "Coding agents and models", children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("div", { className: "models-discovery", children: [
@@ -127976,10 +128325,10 @@ let firstRole = group.roles[0], secondRole = group.roles[1], firstChoice = first
 return /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("section", { className: "models-pair", "aria-label": group.title, children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("h2", { className: "models-pair-title", children: group.title }),
 group.roles.map((role) => {
-let selected = resolveChoice(role), available = installedClient(agents, selected) !== void 0, instances = team.roles.filter((item) => item.role === role), startableInstances = instances.filter((item) => {
+let selected = resolveChoice(role), agent = installedClient(agents, selected), available = agent !== void 0, unattended = selected !== void 0 && skipsPermissionPrompts(team.saved_choices[role], options?.suggested_choices[role], selected), nextSkipsPrompts = unattended && !keepsPromptsAnyway(agent), instances = team.roles.filter((item) => item.role === role), startableInstances = instances.filter((item) => {
 let guideNeedsRestart = item.role === "guide" && item.state === "error" && item.has_terminal;
 return canStartRoleSession(item) && !guideNeedsRestart;
-}), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== selected.yolo)), hasPending = startTargets.length > 0 || mismatchedRunning.length > 0;
+}), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== nextSkipsPrompts)), hasPending = startTargets.length > 0 || mismatchedRunning.length > 0;
 return /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(
 AgentChoiceFields,
 {
@@ -127990,7 +128339,10 @@ statusLabel: roleStatusLabel(role, instances, roleAttention),
 disabled: working,
 modelError: actionFailure?.target.kind === "model" && actionFailure.target.role === role ? actionFailure.message : void 0,
 permissionError: actionFailure?.target.kind === "permissions" && actionFailure.target.role === role ? actionFailure.message : void 0,
-onPermissions: selected === void 0 || draft[role] !== void 0 ? void 0 : (unattended) => onPermissions(role, selected, unattended),
+permission: selected === void 0 || draft[role] !== void 0 ? void 0 : {
+unattended,
+onChange: (next) => onPermissions(role, selected, next)
+},
 parallelBuilders: role === "builder" ? {
 value: team.max_parallel_builders,
 error: actionFailure?.target.kind === "builder-limit" ? actionFailure.message : void 0,
@@ -128630,10 +128982,10 @@ function WorkspaceActivity(props) {
 let restoreActivity = (0, import_react59.useRef)(storedValue(activityPreferenceKey) === "open"), offeredRepair = (0, import_react59.useRef)(void 0), keyboard = useStageKeyboard(), waitingForSlot = useAgentsWaiting(), [openedResult, setOpenedResult] = (0, import_react59.useState)(() => storedValue(openedResultKey)), handoffDot = (0, import_react59.useRef)(null), [questionVisit, setQuestionVisit] = (0, import_react59.useState)({ address: "" });
 (0, import_react59.useEffect)(() => {
 function onStorage(event) {
-(event.key === openedResultKey || event.key === null) && setOpenedResult(storedValue(openedResultKey));
+(event.key === openedResultKey || event.key === null) && setOpenedResult(storedValue(openedResultKey)), props.agents.storageChanged(event.key);
 }
 return window.addEventListener("storage", onStorage), () => window.removeEventListener("storage", onStorage);
-}, []);
+}, [props.agents]);
 let { address, displayedChangeID, workspace, observed, delivery, onNavigate, agents } = props, { open: expanded, tab } = agents.state, terminalSelected = agents.state.terminal !== null, url2 = workspaceURL(address), target = workspace.open_build?.target_progress?.target, onBuild = target !== void 0 && showsOpenBuild(address, workspace.open_build), openRunID = address.kind === "verdict" ? address.evidenceRunID ?? address.runID : void 0, visible = openRunID !== void 0 ? "verification:" + openRunID : onBuild ? "build:" + target.id : address.kind === "change" ? "change:" + address.id : "project";
 (0, import_react59.useEffect)(() => {
 let handoff2 = props.answerHandoff;
@@ -128846,11 +129198,19 @@ return;
 function acknowledgeResult(runID) {
 setOpenedResult(runID), saveStoredValue(openedResultKey, runID);
 }
-let summaryRole = first?.role, titleShown = summaryRows[0]?.title === void 0 || summaryRows[0].id === "project" && address.kind !== "project", summaryOnly = first !== void 0 && summaryRows.length === 1 && titleShown && summaryRole !== void 0 && summaryRole.title === first.row.title && (summaryRole.summary ?? "") === first.row.detail && !summaryRole.error && !summaryRole.steps?.length && !summaryRole.actions?.length;
+let newMessages = agents.state.newMessages, announcement = [row?.announcement, newMessages ? "New messages in Project channel." : void 0].filter(Boolean).join(" ");
 return /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(import_jsx_runtime84.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: row?.announcement }),
+/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: announcement }),
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("span", { className: "answer-handoff-dot", ref: handoffDot, "aria-hidden": "true" }),
-expanded || keyboard || row === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(ActivitySummary, { row, details: !summaryOnly, onOpen: agents.openActivity }),
+!props.showAgents && !agents.state.inboxHasPost || expanded && !waitingForSlot || keyboard ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+AgentsBox,
+{
+row,
+onOpen: agents.openPanel,
+beacon: props.agentsAttention ? "attention" : !props.disconnected && props.agentsWorking ? "working" : "idle",
+onNewMessages: newMessages ? agents.openNewMessages : void 0
+}
+),
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
 Dock,
 {
@@ -129154,15 +129514,14 @@ maxLength: 3500 - (isConfigurableAgentRole(role.role) ? 0 : role.handle.length +
 send: () => agents.sendAgentMessage(role)
 }
 )
-};
+}, inNeedsYou = firstTurnRecovery || state.type === "current" && state.value.status === "input";
 return {
 row: {
 title: name,
-detail: firstTurnRecovery ? needsYouLabel : receipt ?? (tone === "working" ? step?.title ?? detail : detail),
+detail: inNeedsYou || shelfAction !== void 0 ? "" : receipt ?? (tone === "working" ? step?.title ?? detail : detail),
 tone,
-count: step?.count,
 action: shelfAction,
-announcement: tone === "working" ? "".concat(name, " has work in progress") : detail === "" ? "".concat(name, ".") : "".concat(name, ". ").concat(detail)
+announcement: tone === "working" ? "".concat(name, " has work in progress") : inNeedsYou || detail === "" ? "".concat(name, ".") : "".concat(name, ". ").concat(detail)
 },
 // A settled entry is the server's idle state (not working, surviving
 // only on derived completed rows); marking it keeps its later
@@ -129386,6 +129745,9 @@ address,
 displayedChangeID,
 backgroundWork,
 stageAgents,
+showAgents,
+agentsAttention,
+agentsWorking,
 stage,
 disconnected = !1,
 answerHandoff,
@@ -129799,6 +130161,9 @@ stage,
 displayedChangeID,
 observed: backgroundWork,
 stageAgents,
+showAgents,
+agentsAttention,
+agentsWorking,
 working,
 answerHandoff,
 workspace,
@@ -129834,6 +130199,8 @@ deliveryTracker,
 offline: disconnected,
 readingPosition: agentsState.channelReading,
 onRememberReading: agents.rememberChannelReading,
+unreadCount: agents.unreadIn(agentsState.conversation?.messages ?? []),
+onRead: agents.markRead,
 busy: agentsState.sendingMessage,
 disabled: disabled || agentsState.channelReadError !== null,
 message: agentsState.channelError,
@@ -138137,8 +138504,8 @@ documentHistory: historyButton
 if (address.kind === "change" && !address.discover && selected?.design !== void 0) {
 let { brief, design } = selected, savedCard = selected.card, changeID = brief.change_id, requestRevision = design.revision.request_revision, shownVersion = { revision: requestRevision, saved: address.proposal?.saved }, next = { kind: "change", id: changeID, proposal: shownVersion }, launchDraft = buildLaunchDraft?.revision === requestRevision ? buildLaunchDraft : { revision: requestRevision, choices: {} }, installedChoices = agentsState.installedChoices, buildRoles = installedChoices?.build_roles ?? [], availableAgents = installedChoices?.agents ?? [], buildChoices = {}, buildOverrides = {};
 for (let role of buildRoles) {
-let saved = team.saved_choices[role], installedSaved = installedClient(availableAgents, saved) === void 0 ? void 0 : saved, current = displayedAgentChoice(installedSaved, installedChoices?.suggested_choices[role]), override = launchDraft.choices[role];
-override !== void 0 && (buildOverrides[role] = modelForSave(override)), buildChoices[role] = override ?? current;
+let saved = team.saved_choices[role], installedSaved = installedClient(availableAgents, saved) === void 0 ? void 0 : saved, override = launchDraft.choices[role];
+override !== void 0 && (buildOverrides[role] = override), buildChoices[role] = override ?? shownAgentModel(installedSaved, installedChoices?.suggested_choices[role]);
 }
 let launchUnavailable = installedChoices === null || buildRoles.some((role) => installedClient(availableAgents, buildChoices[role]) === void 0), boundary = design.snapshot.design_docs.markdown_files["docs/design/boundary/report.md"], { questionsToAnswer } = design, walk = address.proposal?.walk, walkFlowKeys = new Set(design.snapshot.proposal_flow_keys), walkFlows = design.snapshot.flows.filter((flow) => walkFlowKeys.has(flow.key)), proposalDisabled = disabled || proposalPending || buildBusy || subjectError !== null || selected.newerProposal !== void 0 || address.proposal?.saved === !0, currentDesign = requestRevision === (savedCard?.proposed_revision?.request_revision ?? savedCard?.request_revision), editableFeedback = currentDesign && !shownVersion.saved && design.snapshot.subject_kind === "proposal", readyProposal = workspace.ready_proposals.some((proposal) => proposal.change_id === changeID && proposal.request_revision === requestRevision), replacingBuild = target?.agreements.some((member) => member.change_id === changeID) === !0, updateBlocker = design.snapshot.agreement?.blockers.find(({ kind }) => kind === "pending_design_updates"), blockingUpdate = changeUpdates?.items.find(({ update_id }) => update_id === updateBlocker?.target_key), blockingRequest = blockingUpdate?.input.kind === "change_request" ? blockingUpdate : void 0, documentEditing = !currentDesign || address.proposal?.saved || changeUpdates === void 0 || workspace.merged.some((item) => item.change_id === changeID) ? void 0 : {
 disabled: proposalDisabled,
@@ -138659,7 +139026,9 @@ if (controller.signal.aborted) return !1;
 if (!overview.ok)
 return overview.kind !== "session" && (reconnecting = !0, readError = { message: overview.message, workspaceReplaced: overview.body?.name === "workspace_replaced" }), render(), !1;
 let latest = overview.result;
-if (sessionCtrl.observeWorkspace(latest.version), current.kind === "project-design" && (currentDesign.observe(latest.current_design_source), workspace === null && (workspace = latest, render())), !await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal, current)) return !1;
+sessionCtrl.observeWorkspace(latest.version), current.kind === "project-design" && (currentDesign.observe(latest.current_design_source), workspace === null && (workspace = latest, render()));
+let activity = latest.conversation_activity;
+if (!await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal, activity, current)) return !1;
 let openBuild = latest.open_build, showsBuild = showsOpenBuild(current, openBuild);
 if (showsBuild && openBuild !== void 0) {
 let loaded = await readOpenBuild(openBuild, buildDesign, controller.signal, request);
@@ -138957,9 +139326,6 @@ onNavigate: navigate,
 onRefresh: () => refresh()
 }
 ),
-showAgents,
-agentsAttention,
-agentsWorking: hasLiveManagedWork(team.roles, working),
 buildStatus: showBuild ? void 0 : barBuild?.label,
 buildStatusAttention: showBuild ? void 0 : barBuild?.attention,
 buildStatusPulse: showBuild ? void 0 : barBuild?.pulse,
@@ -138968,7 +139334,6 @@ onPauseBuild: showBuild ? void 0 : pauseBuildHandler,
 pauseBuildDisabled: buildBusy || missingAgreementTitle,
 pausedBuild: targetProgress?.paused && !showBuild ? buildAddress : void 0,
 disconnected,
-agentsOpen: agents.state.open,
 onNavigate: navigate,
 onNewChange: () => {
 navigate({ kind: "project" }), window.requestAnimationFrame(() => {
@@ -138979,8 +139344,7 @@ field instanceof HTMLTextAreaElement && field.focus();
 onSupport: companion.openSupport,
 onReference: () => {
 adoption.closeEvidence(), companion.state.referenceOpen = !0, render();
-},
-onAgents: agents.toggle
+}
 }
 ),
 !showChangeHeader || stage === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime114.jsx)(
@@ -139105,6 +139469,9 @@ address,
 displayedChangeID: subject === void 0 ? null : current,
 backgroundWork,
 stageAgents,
+showAgents,
+agentsAttention,
+agentsWorking: hasLiveManagedWork(team.roles, working),
 proposalArrival,
 answerHandoff: answerHandoff?.changeID === current ? answerHandoff : void 0,
 stage,

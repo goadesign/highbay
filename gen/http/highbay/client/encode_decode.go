@@ -22876,7 +22876,7 @@ func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateRe
 		ChannelReadSeq:        v.ChannelReadSeq,
 	}
 	if v.Choice != nil {
-		res.Choice = unmarshalRoleAgentChoiceResponseBodyToHighbayRoleAgentChoice(v.Choice)
+		res.Choice = unmarshalSavedAgentChoiceResponseBodyToHighbaySavedAgentChoice(v.Choice)
 	}
 	if v.Launched != nil {
 		res.Launched = unmarshalManagedAgentLaunchResponseBodyToHighbayManagedAgentLaunch(v.Launched)
@@ -22898,16 +22898,74 @@ func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateRe
 	return res
 }
 
-// unmarshalRoleAgentChoiceResponseBodyToHighbayRoleAgentChoice builds a value
-// of type *highbay.RoleAgentChoice from a value of type
-// *RoleAgentChoiceResponseBody.
-func unmarshalRoleAgentChoiceResponseBodyToHighbayRoleAgentChoice(v *RoleAgentChoiceResponseBody) *highbay.RoleAgentChoice {
-	res := &highbay.RoleAgentChoice{
-		Yolo:     *v.Yolo,
+// unmarshalSavedAgentChoiceResponseBodyToHighbaySavedAgentChoice builds a
+// value of type *highbay.SavedAgentChoice from a value of type
+// *SavedAgentChoiceResponseBody.
+func unmarshalSavedAgentChoiceResponseBodyToHighbaySavedAgentChoice(v *SavedAgentChoiceResponseBody) *highbay.SavedAgentChoice {
+	res := &highbay.SavedAgentChoice{
 		Client:   *v.Client,
 		Program:  *v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
+	}
+	switch string(v.Permission.Kind()) {
+	case "project_default":
+		actual, _ := v.Permission.AsProjectDefault()
+		var obj *highbay.ProjectDefaultPermission
+		if actual != nil {
+			obj = unmarshalProjectDefaultPermissionResponseBodyToHighbayProjectDefaultPermission(actual)
+		}
+		u := res.Permission
+		u.SetProjectDefault((*highbay.ProjectDefaultPermission)(obj))
+		res.Permission = u
+	case "checks_on":
+		actual, _ := v.Permission.AsChecksOn()
+		var obj *highbay.PermissionPrompts
+		if actual != nil {
+			obj = unmarshalPermissionPromptsResponseBodyToHighbayPermissionPrompts(actual)
+		}
+		u := res.Permission
+		u.SetChecksOn((*highbay.PermissionPrompts)(obj))
+		res.Permission = u
+	case "unattended":
+		actual, _ := v.Permission.AsUnattended()
+		var obj *highbay.AgentExecutable
+		if actual != nil {
+			obj = unmarshalAgentExecutableResponseBodyToHighbayAgentExecutable(actual)
+		}
+		u := res.Permission
+		u.SetUnattended((*highbay.AgentExecutable)(obj))
+		res.Permission = u
+	}
+
+	return res
+}
+
+// unmarshalProjectDefaultPermissionResponseBodyToHighbayProjectDefaultPermission
+// builds a value of type *highbay.ProjectDefaultPermission from a value of
+// type *ProjectDefaultPermissionResponseBody.
+func unmarshalProjectDefaultPermissionResponseBodyToHighbayProjectDefaultPermission(v *ProjectDefaultPermissionResponseBody) *highbay.ProjectDefaultPermission {
+	res := &highbay.ProjectDefaultPermission{}
+
+	return res
+}
+
+// unmarshalPermissionPromptsResponseBodyToHighbayPermissionPrompts builds a
+// value of type *highbay.PermissionPrompts from a value of type
+// *PermissionPromptsResponseBody.
+func unmarshalPermissionPromptsResponseBodyToHighbayPermissionPrompts(v *PermissionPromptsResponseBody) *highbay.PermissionPrompts {
+	res := &highbay.PermissionPrompts{}
+
+	return res
+}
+
+// unmarshalAgentExecutableResponseBodyToHighbayAgentExecutable builds a value
+// of type *highbay.AgentExecutable from a value of type
+// *AgentExecutableResponseBody.
+func unmarshalAgentExecutableResponseBodyToHighbayAgentExecutable(v *AgentExecutableResponseBody) *highbay.AgentExecutable {
+	res := &highbay.AgentExecutable{
+		Client:  *v.Client,
+		Program: *v.Program,
 	}
 
 	return res
@@ -22992,15 +23050,16 @@ func unmarshalProgressMilestoneResponseBodyToHighbayProgressMilestone(v *Progres
 // *highbay.TeamMessage from a value of type *TeamMessageResponseBody.
 func unmarshalTeamMessageResponseBodyToHighbayTeamMessage(v *TeamMessageResponseBody) *highbay.TeamMessage {
 	res := &highbay.TeamMessage{
-		ID:         *v.ID,
-		Target:     *v.Target,
-		Seq:        *v.Seq,
-		Sender:     *v.Sender,
-		SenderRole: *v.SenderRole,
-		Model:      v.Model,
-		Text:       *v.Text,
-		ReplyTo:    v.ReplyTo,
-		SentAtMs:   *v.SentAtMs,
+		ID:                 *v.ID,
+		Target:             *v.Target,
+		Seq:                *v.Seq,
+		Sender:             *v.Sender,
+		SenderRole:         *v.SenderRole,
+		Model:              v.Model,
+		Text:               *v.Text,
+		ReplyTo:            v.ReplyTo,
+		SentAtMs:           *v.SentAtMs,
+		IncomingGeneration: v.IncomingGeneration,
 	}
 	res.Mentions = make([]*highbay.TeamMessageMention, len(v.Mentions))
 	for i, val := range v.Mentions {
@@ -23067,21 +23126,6 @@ func unmarshalSeveralRecipientsResponseBodyToHighbaySeveralRecipients(v *Several
 // *highbay.NoRecipient from a value of type *NoRecipientResponseBody.
 func unmarshalNoRecipientResponseBodyToHighbayNoRecipient(v *NoRecipientResponseBody) *highbay.NoRecipient {
 	res := &highbay.NoRecipient{}
-
-	return res
-}
-
-// unmarshalSavedAgentChoiceResponseBodyToHighbaySavedAgentChoice builds a
-// value of type *highbay.SavedAgentChoice from a value of type
-// *SavedAgentChoiceResponseBody.
-func unmarshalSavedAgentChoiceResponseBodyToHighbaySavedAgentChoice(v *SavedAgentChoiceResponseBody) *highbay.SavedAgentChoice {
-	res := &highbay.SavedAgentChoice{
-		Yolo:     v.Yolo,
-		Client:   *v.Client,
-		Program:  *v.Program,
-		Model:    v.Model,
-		Thinking: v.Thinking,
-	}
 
 	return res
 }
@@ -23531,6 +23575,21 @@ func unmarshalInstalledAgentExecutableResponseBodyToHighbayInstalledAgentExecuta
 	return res
 }
 
+// unmarshalRoleAgentChoiceResponseBodyToHighbayRoleAgentChoice builds a value
+// of type *highbay.RoleAgentChoice from a value of type
+// *RoleAgentChoiceResponseBody.
+func unmarshalRoleAgentChoiceResponseBodyToHighbayRoleAgentChoice(v *RoleAgentChoiceResponseBody) *highbay.RoleAgentChoice {
+	res := &highbay.RoleAgentChoice{
+		Yolo:     *v.Yolo,
+		Client:   *v.Client,
+		Program:  *v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
+	}
+
+	return res
+}
+
 // unmarshalInstalledAgentOptionResponseBodyToHighbayInstalledAgentOption
 // builds a value of type *highbay.InstalledAgentOption from a value of type
 // *InstalledAgentOptionResponseBody.
@@ -23929,6 +23988,30 @@ func unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(v *TeamSnapshotRespo
 	res.DismissedNotices = make([]string, len(v.DismissedNotices))
 	for i, val := range v.DismissedNotices {
 		res.DismissedNotices[i] = val
+	}
+
+	return res
+}
+
+// unmarshalConversationActivityResponseBodyToHighbayConversationActivity
+// builds a value of type *highbay.ConversationActivity from a value of type
+// *ConversationActivityResponseBody.
+func unmarshalConversationActivityResponseBodyToHighbayConversationActivity(v *ConversationActivityResponseBody) *highbay.ConversationActivity {
+	res := &highbay.ConversationActivity{}
+	res.Channel = unmarshalConversationPositionResponseBodyToHighbayConversationPosition(v.Channel)
+	res.Inbox = unmarshalConversationPositionResponseBodyToHighbayConversationPosition(v.Inbox)
+
+	return res
+}
+
+// unmarshalConversationPositionResponseBodyToHighbayConversationPosition
+// builds a value of type *highbay.ConversationPosition from a value of type
+// *ConversationPositionResponseBody.
+func unmarshalConversationPositionResponseBodyToHighbayConversationPosition(v *ConversationPositionResponseBody) *highbay.ConversationPosition {
+	res := &highbay.ConversationPosition{
+		Target:            *v.Target,
+		Generation:        v.Generation,
+		LatestIncomingSeq: *v.LatestIncomingSeq,
 	}
 
 	return res

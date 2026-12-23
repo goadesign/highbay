@@ -839,7 +839,7 @@ func TestAskPersonConcurrentWorkspaceReads(t *testing.T) {
 	_, err := registerTestAgent(server, guide, "guide", t.TempDir())
 	require.NoError(t, err)
 
-	view := &genchorus.SwarmView{Etag: "fixture"}
+	server.team.observed.chorusRead(&genchorus.SwarmView{Etag: "fixture"}, true)
 	done := make(chan struct{})
 	go func() {
 		for {
@@ -847,8 +847,7 @@ func TestAskPersonConcurrentWorkspaceReads(t *testing.T) {
 			case <-done:
 				return
 			default:
-				record, roles := server.currentTeam()
-				_, _ = server.readTeam(t.Context(), record, roles, view)
+				_, _ = server.ReadWorkspaceTeam(t.Context())
 			}
 		}
 	}()

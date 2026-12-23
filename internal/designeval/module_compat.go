@@ -110,8 +110,10 @@ func ModuleFloorBlocks(err error) []ModuleFloorBlock {
 }
 
 // InspectModuleFloors selects dependencies from the project's committed
-// manifests, including its local replacement manifests. It does not load
-// packages or execute authored Go code.
+// manifests, including its local replacement manifests. Go checks the full
+// dependency graph. When the manifest declares a floor module, the list
+// queries metadata only for the declared floor patterns. This check does
+// not load packages or execute authored Go code.
 func (e *Evaluator) InspectModuleFloors(
 	ctx context.Context, manifests map[string]string, source ModuleSource,
 ) ([]ModuleFloorBlock, error) {
@@ -125,6 +127,19 @@ func (e *Evaluator) InspectModuleFloors(
 	evalMod, err := evaluatorGoMod()
 	if err != nil {
 		return nil, err
+	}
+	var queries []string
+	for _, minimum := range systemModuleMinimums {
+		if _, declared := requiredVersion(mod, minimum.module); declared {
+			// A module pattern expands the full Go graph. A literal root
+			// requirement can return its version before Go checks the graph.
+			queries = append(queries, minimum.module+"/...")
+		}
+	}
+	if len(queries) == 0 {
+		// The check still verifies the full read-only list when there is
+		// no floor version to compare.
+		queries = []string{"all"}
 	}
 	var blocks []ModuleFloorBlock
 	err = e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
@@ -144,7 +159,7 @@ func (e *Evaluator) InspectModuleFloors(
 			return err
 		}
 		gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go"), modCache: tc.modCache}
-		resolved, err := gocmd.listModules(ctx, dir, filepath.Join(dir, "modules.log"), "-mod=readonly")
+		resolved, err := gocmd.listModules(ctx, dir, filepath.Join(dir, "modules.log"), queries[0], queries[1:]...)
 		if err != nil {
 			return fmt.Errorf("resolve committed dependencies: %w", err)
 		}

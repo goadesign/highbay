@@ -55,5 +55,5 @@ export { BuildScopeCard } from "./build-scope-card";
 export { ChangeHeader, WorkspaceBar, WorkspaceLink } from "./workspace-bar";
 
 export {
-  ActivityDetails, ActivitySummary, type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
+  ActivityDetails, AgentsBox, type ActivityPanelAction, type AgentsBeacon, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
 } from "./activity-panel";

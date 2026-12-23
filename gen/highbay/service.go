@@ -1063,6 +1063,16 @@ type AgentBuildReportSubject struct {
 	Assignment string
 }
 
+// One coding-agent executable, named by its client family and exact program
+// path. As a permission, only this executable starts unattended; another
+// executable the role switches to starts with permission prompts.
+type AgentExecutable struct {
+	// Coding-agent client family.
+	Client string
+	// Exact installed executable.
+	Program string
+}
+
 // Evaluated Goa-AI cost, safety, history, and cache policy for a single agent.
 type AgentPolicy struct {
 	// Scoped agent container identifier.
@@ -2726,6 +2736,32 @@ type ConfirmedAnswer struct {
 type ContinueDesign struct {
 	// Commit the saved request and the inspected workspace agree on.
 	Commit RepositoryCommit
+}
+
+// The project's channel and the messages sent directly to the person, as
+// observed together in Chorus. A page compares each position with what the
+// person has seen in that target and stream generation.
+type ConversationActivity struct {
+	// Project channel and its latest retained, readable incoming position.
+	Channel *ConversationPosition
+	// The Chorus target holding messages sent directly to the person, and its
+	// latest retained, readable incoming position.
+	Inbox *ConversationPosition
+}
+
+// The newest readable incoming message in a Chorus target. Zero means the
+// current view has no such message.
+type ConversationPosition struct {
+	// Exact Chorus #channel or @handle address.
+	Target string
+	// Chorus stream generation, required whenever latest_incoming_seq is positive.
+	// Absent when the current view does not identify the stream, which gives no
+	// evidence of a replacement.
+	Generation *string
+	// Sequence of the latest retained, readable post by someone other than the
+	// person, excluding service and system notices. Zero when the observed target
+	// has no such post.
+	LatestIncomingSeq int
 }
 
 // Highbay cannot use the worker's copy because of its branch, uncommitted
@@ -4618,6 +4654,11 @@ type PendingBriefCorrection struct {
 	Subject *BriefCorrectionSubject
 }
 
+// The person kept permission prompts on: Highbay starts this role's agents
+// with the client's own permission settings, whatever executable the role uses.
+type PermissionPrompts struct {
+}
+
 // The person's answer to one agent question, carried in the asking agent's
 // next work-read, ask_person, or withdraw_question result.
 type PersonQuestionAnswer struct {
@@ -4726,6 +4767,12 @@ type ProjectCheckRunning struct {
 	Message string
 	// The operation that waits for this same check to finish.
 	NextActions []BuilderNextAction
+}
+
+// The person has not set this role's permission. Highbay starts its agents
+// unattended when the executable supports it, except after a session of this
+// role that kept permission prompts or that the person attached.
+type ProjectDefaultPermission struct {
 }
 
 // The whole project, used as the subject of a person question that is not
@@ -5810,7 +5857,10 @@ type RevisionOption struct {
 // Selected coding-agent CLI executable, optional model and effort, and
 // resolved unattended permission mode for one project role.
 type RoleAgentChoice struct {
-	// Whether to enable this client's advertised unattended permission mode.
+	// Whether this client's advertised unattended permission mode is on. In a
+	// suggested choice it is what the next managed start applies; a launch request
+	// saves it as the role's permission, unattended for this executable or
+	// checks_on.
 	Yolo bool
 	// Installed coding-agent client family.
 	Client string
@@ -5930,12 +5980,13 @@ type SaveDiagramLayoutResult struct {
 	BaselineLayoutDirty bool
 }
 
-// Saved executable, optional model and effort, and any explicit permission
-// choice for the saved executable.
+// Saved executable, optional model and effort, and the permission preference
+// Highbay applies when it starts this role's agents. project.json stores the
+// same shape.
 type SavedAgentChoice struct {
-	// Explicit permission choice for this executable. When absent, Highbay
-	// resolves the project's managed launch default.
-	Yolo *bool
+	// The role's permission preference. A model edit keeps it; a permission edit
+	// in Models replaces it.
+	Permission RolePermission
 	// Installed coding-agent client family.
 	Client string
 	// Installed executable selected from list_team_agent_options.
@@ -6249,8 +6300,10 @@ type SetTeamAgentChoicePayload struct {
 	// New model preference, or the executable selected when the permission control
 	// was edited.
 	Choice *RoleAgentModel
-	// Explicit permission edit in Models. Omit when changing the executable,
-	// model, or effort only.
+	// Explicit permission edit in Models: true saves unattended for the choice's
+	// executable, false saves checks_on, and the saved model stays. Omit when
+	// changing the executable, model, or effort only: the role keeps its saved
+	// permission, or project_default when it had none.
 	Unattended *bool
 }
 
@@ -7758,6 +7811,12 @@ type TeamMessage struct {
 	Recipient MessageRecipient
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs int64
+	// Chorus stream generation, included on retained posts by someone other than
+	// the person while Highbay's Chorus observation is connected. Service and
+	// system notices are excluded. The target, generation, and sequence identify
+	// what the person can mark seen after displaying this message. Absence cannot
+	// advance that position.
+	IncomingGeneration *string
 }
 
 // User-attached file or screenshot uploaded with a browser conversation
@@ -7861,8 +7920,8 @@ type TeamRoleState struct {
 	// unknown when assignments could not be read. The guide has no assignments
 	// (no_work).
 	Assignment string
-	// Configured coding-agent CLI selection for this role when saved.
-	Choice *RoleAgentChoice
+	// The role's saved model and permission preference, when saved.
+	Choice *SavedAgentChoice
 	// Coding-agent client observed for a session the person attached, when known.
 	AttachedClient *string
 	// Options used to start this live managed terminal, when observed. Absent for
@@ -9273,6 +9332,10 @@ type WorkspaceOverview struct {
 	Version string
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshot
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
+	ConversationActivity *ConversationActivity
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
@@ -10061,6 +10124,26 @@ func ValidatecheckedSourceIntTransport(value checkedSourceIntTransport) (err err
 	return err
 }
 
+// conversationActivityIntTransport stores JSON fields until they have been validated.
+type conversationActivityIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *conversationActivityIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode conversationActivityIntTransport integer: %w", err)
+	}
+	*value = conversationActivityIntTransport(number)
+	return nil
+}
+
+// ValidateconversationActivityIntTransport checks decoded JSON before it becomes a service value.
+func ValidateconversationActivityIntTransport(value conversationActivityIntTransport) (err error) {
+
+	return err
+}
+
 // copyOffBranchIntTransport stores JSON fields until they have been validated.
 type copyOffBranchIntTransport int
 
@@ -10278,6 +10361,38 @@ func validatejsonAgentBuildReportSubjectTransport(value *jsonAgentBuildReportSub
 	if value.Assignment != nil {
 		if !(*value.Assignment == "current" || *value.Assignment == "earlier" || *value.Assignment == "unknown") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.assignment", *value.Assignment, []any{"current", "earlier", "unknown"}))
+		}
+	}
+	return err
+}
+
+// jsonAgentExecutableTransport stores JSON fields until they have been validated.
+type jsonAgentExecutableTransport struct {
+	// Coding-agent client family.
+	Client *string `json:"client"`
+	// Exact installed executable.
+	Program *string `json:"program"`
+}
+
+// validatejsonAgentExecutableTransport checks decoded JSON before it becomes a service value.
+func validatejsonAgentExecutableTransport(value *jsonAgentExecutableTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
+	}
+	if value.Program == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
+	}
+	if value.Client != nil {
+		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	if value.Program != nil {
+		if utf8.RuneCountInString(*value.Program) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.program", *value.Program, utf8.RuneCountInString(*value.Program), 1, true))
 		}
 	}
 	return err
@@ -14990,6 +15105,83 @@ func validatejsonContinueDesignTransport(value *jsonContinueDesignTransport) (er
 	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// jsonConversationActivityTransport stores JSON fields until they have been validated.
+type jsonConversationActivityTransport struct {
+	// Project channel and its latest retained, readable incoming position.
+	Channel *jsonConversationPositionTransport `json:"channel"`
+	// The Chorus target holding messages sent directly to the person, and its
+	// latest retained, readable incoming position.
+	Inbox *jsonConversationPositionTransport `json:"inbox"`
+}
+
+// validatejsonConversationActivityTransport checks decoded JSON before it becomes a service value.
+func validatejsonConversationActivityTransport(value *jsonConversationActivityTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Channel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel", "body"))
+	}
+	if value.Inbox == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inbox", "body"))
+	}
+	if value.Channel != nil {
+		if err2 := validatejsonConversationPositionTransport(value.Channel); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Inbox != nil {
+		if err2 := validatejsonConversationPositionTransport(value.Inbox); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// jsonConversationPositionTransport stores JSON fields until they have been validated.
+type jsonConversationPositionTransport struct {
+	// Exact Chorus #channel or @handle address.
+	Target *string `json:"target"`
+	// Chorus stream generation, required whenever latest_incoming_seq is positive.
+	// Absent when the current view does not identify the stream, which gives no
+	// evidence of a replacement.
+	Generation *string `json:"generation,omitempty"`
+	// Sequence of the latest retained, readable post by someone other than the
+	// person, excluding service and system notices. Zero when the observed target
+	// has no such post.
+	LatestIncomingSeq *conversationActivityIntTransport `json:"latest_incoming_seq"`
+}
+
+// validatejsonConversationPositionTransport checks decoded JSON before it becomes a service value.
+func validatejsonConversationPositionTransport(value *jsonConversationPositionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if value.LatestIncomingSeq == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("latest_incoming_seq", "body"))
+	}
+	if value.Target != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target", *value.Target, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+	}
+	if value.Generation != nil {
+		if utf8.RuneCountInString(*value.Generation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.generation", *value.Generation, utf8.RuneCountInString(*value.Generation), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Generation) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.generation", *value.Generation, utf8.RuneCountInString(*value.Generation), 128, false))
+		}
+	}
+	if value.LatestIncomingSeq != nil {
+		if int(*value.LatestIncomingSeq) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.latest_incoming_seq", int(*value.LatestIncomingSeq), 0, true))
+		}
 	}
 	return err
 }
@@ -20168,6 +20360,19 @@ func validatejsonPendingBriefCorrectionTransport(value *jsonPendingBriefCorrecti
 	return err
 }
 
+// jsonPermissionPromptsTransport stores JSON fields until they have been validated.
+type jsonPermissionPromptsTransport struct {
+}
+
+// validatejsonPermissionPromptsTransport checks decoded JSON before it becomes a service value.
+func validatejsonPermissionPromptsTransport(value *jsonPermissionPromptsTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // jsonPersonQuestionAnswerTransport stores JSON fields until they have been validated.
 type jsonPersonQuestionAnswerTransport struct {
 	// Saved person question this answer settles.
@@ -20526,6 +20731,19 @@ func validatejsonProjectCheckRunningTransport(value *jsonProjectCheckRunningTran
 			}
 		}
 	}
+	return err
+}
+
+// jsonProjectDefaultPermissionTransport stores JSON fields until they have been validated.
+type jsonProjectDefaultPermissionTransport struct {
+}
+
+// validatejsonProjectDefaultPermissionTransport checks decoded JSON before it becomes a service value.
+func validatejsonProjectDefaultPermissionTransport(value *jsonProjectDefaultPermissionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -23302,7 +23520,10 @@ func validatejsonRevisionOptionTransport(value *jsonRevisionOptionTransport) (er
 
 // jsonRoleAgentChoiceTransport stores JSON fields until they have been validated.
 type jsonRoleAgentChoiceTransport struct {
-	// Whether to enable this client's advertised unattended permission mode.
+	// Whether this client's advertised unattended permission mode is on. In a
+	// suggested choice it is what the next managed start applies; a launch request
+	// saves it as the role's permission, unattended for this executable or
+	// checks_on.
 	Yolo *bool `json:"yolo"`
 	// Installed coding-agent client family.
 	Client *string `json:"client"`
@@ -23607,9 +23828,9 @@ func validatejsonSaveDiagramLayoutResultTransport(value *jsonSaveDiagramLayoutRe
 
 // jsonSavedAgentChoiceTransport stores JSON fields until they have been validated.
 type jsonSavedAgentChoiceTransport struct {
-	// Explicit permission choice for this executable. When absent, Highbay
-	// resolves the project's managed launch default.
-	Yolo *bool `json:"yolo,omitempty"`
+	// The role's permission preference. A model edit keeps it; a permission edit
+	// in Models replaces it.
+	Permission *jsonRolePermissionTransport `json:"permission"`
 	// Installed coding-agent client family.
 	Client *string `json:"client"`
 	// Installed executable selected from list_team_agent_options.
@@ -23625,11 +23846,31 @@ func validatejsonSavedAgentChoiceTransport(value *jsonSavedAgentChoiceTransport)
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
+	if value.Permission == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("permission", "body"))
+	}
 	if value.Client == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
 	}
 	if value.Program == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
+	}
+	if value.Permission != nil {
+
+		if err2 := value.Permission.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Permission.Kind()) {
+			case "unattended":
+				actual, _ := value.Permission.AsUnattended()
+				if actual != nil {
+					if err2 := validatejsonAgentExecutableTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	if value.Client != nil {
 		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
@@ -28980,6 +29221,12 @@ type jsonTeamMessageTransport struct {
 	Recipient *jsonMessageRecipientTransport `json:"recipient"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs *teamConversationInt64Transport `json:"sent_at_ms"`
+	// Chorus stream generation, included on retained posts by someone other than
+	// the person while Highbay's Chorus observation is connected. Service and
+	// system notices are excluded. The target, generation, and sequence identify
+	// what the person can mark seen after displaying this message. Absence cannot
+	// advance that position.
+	IncomingGeneration *string `json:"incoming_generation,omitempty"`
 }
 
 // validatejsonTeamMessageTransport checks decoded JSON before it becomes a service value.
@@ -29050,6 +29297,14 @@ func validatejsonTeamMessageTransport(value *jsonTeamMessageTransport) (err erro
 			}
 		}
 
+	}
+	if value.IncomingGeneration != nil {
+		if utf8.RuneCountInString(*value.IncomingGeneration) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.incoming_generation", *value.IncomingGeneration, utf8.RuneCountInString(*value.IncomingGeneration), 1, true))
+		}
+		if utf8.RuneCountInString(*value.IncomingGeneration) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.incoming_generation", *value.IncomingGeneration, utf8.RuneCountInString(*value.IncomingGeneration), 128, false))
+		}
 	}
 	return err
 }
@@ -29179,8 +29434,8 @@ type jsonTeamRoleStateTransport struct {
 	// unknown when assignments could not be read. The guide has no assignments
 	// (no_work).
 	Assignment *string `json:"assignment"`
-	// Configured coding-agent CLI selection for this role when saved.
-	Choice *jsonRoleAgentChoiceTransport `json:"choice,omitempty"`
+	// The role's saved model and permission preference, when saved.
+	Choice *jsonSavedAgentChoiceTransport `json:"choice,omitempty"`
 	// Coding-agent client observed for a session the person attached, when known.
 	AttachedClient *string `json:"attached_client,omitempty"`
 	// Options used to start this live managed terminal, when observed. Absent for
@@ -29276,7 +29531,7 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 		}
 	}
 	if value.Choice != nil {
-		if err2 := validatejsonRoleAgentChoiceTransport(value.Choice); err2 != nil {
+		if err2 := validatejsonSavedAgentChoiceTransport(value.Choice); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -33834,6 +34089,10 @@ type jsonWorkspaceOverviewTransport struct {
 	Version *string `json:"version"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *jsonTeamSnapshotTransport `json:"team"`
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
+	ConversationActivity *jsonConversationActivityTransport `json:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
@@ -33950,6 +34209,11 @@ func validatejsonWorkspaceOverviewTransport(value *jsonWorkspaceOverviewTranspor
 	}
 	if value.Team != nil {
 		if err2 := validatejsonTeamSnapshotTransport(value.Team); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.ConversationActivity != nil {
+		if err2 := validatejsonConversationActivityTransport(value.ConversationActivity); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -34808,6 +35072,17 @@ func validateAgentBuildReportSubjectOriginal(value *AgentBuildReportSubject) (er
 	}
 	if !(value.Assignment == "current" || value.Assignment == "earlier" || value.Assignment == "unknown") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.assignment", value.Assignment, []any{"current", "earlier", "unknown"}))
+	}
+	return err
+}
+
+// validateAgentExecutableOriginal checks the original typed value before JSON conversion.
+func validateAgentExecutableOriginal(value *AgentExecutable) (err error) {
+	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+	}
+	if utf8.RuneCountInString(value.Program) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.program", value.Program, utf8.RuneCountInString(value.Program), 1, true))
 	}
 	return err
 }
@@ -39279,6 +39554,44 @@ func validateConfirmIntentPayloadOriginal(value *ConfirmIntentPayload) (err erro
 	return err
 }
 
+// validateConversationActivityOriginal checks the original typed value before JSON conversion.
+func validateConversationActivityOriginal(value *ConversationActivity) (err error) {
+	if value.Channel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel", "value"))
+	}
+	if value.Inbox == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inbox", "value"))
+	}
+	if value.Channel != nil {
+		if err2 := validateConversationPositionOriginal(value.Channel); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Inbox != nil {
+		if err2 := validateConversationPositionOriginal(value.Inbox); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateConversationPositionOriginal checks the original typed value before JSON conversion.
+func validateConversationPositionOriginal(value *ConversationPosition) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.target", value.Target, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+	if value.Generation != nil {
+		if utf8.RuneCountInString(*value.Generation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.generation", *value.Generation, utf8.RuneCountInString(*value.Generation), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Generation) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.generation", *value.Generation, utf8.RuneCountInString(*value.Generation), 128, false))
+		}
+	}
+	if value.LatestIncomingSeq < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.latest_incoming_seq", value.LatestIncomingSeq, 0, true))
+	}
+	return err
+}
+
 // validateCopyOffBranchOriginal checks the original typed value before JSON conversion.
 func validateCopyOffBranchOriginal(value *CopyOffBranch) (err error) {
 	if value.Uncommitted == nil {
@@ -41412,6 +41725,24 @@ func validateSaveDiagramLayoutPayloadOriginal(value *SaveDiagramLayoutPayload) (
 
 // validateSavedAgentChoiceOriginal checks the original typed value before JSON conversion.
 func validateSavedAgentChoiceOriginal(value *SavedAgentChoice) (err error) {
+	if value.Permission.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("permission", "value"))
+	}
+
+	if err2 := value.Permission.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Permission.Kind()) {
+		case "unattended":
+			actual, _ := value.Permission.AsUnattended()
+			if actual != nil {
+				if err2 := validateAgentExecutableOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
 	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 	}
@@ -43280,6 +43611,14 @@ func validateTeamMessageOriginal(value *TeamMessage) (err error) {
 		}
 	}
 
+	if value.IncomingGeneration != nil {
+		if utf8.RuneCountInString(*value.IncomingGeneration) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.incoming_generation", *value.IncomingGeneration, utf8.RuneCountInString(*value.IncomingGeneration), 1, true))
+		}
+		if utf8.RuneCountInString(*value.IncomingGeneration) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.incoming_generation", *value.IncomingGeneration, utf8.RuneCountInString(*value.IncomingGeneration), 128, false))
+		}
+	}
 	return err
 }
 
@@ -43367,7 +43706,7 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.assignment", value.Assignment, []any{"unread", "nothing_owed", "no_work", "unknown"}))
 	}
 	if value.Choice != nil {
-		if err2 := validateRoleAgentChoiceOriginal(value.Choice); err2 != nil {
+		if err2 := validateSavedAgentChoiceOriginal(value.Choice); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -44805,6 +45144,11 @@ func validateWorkspaceOverviewOriginal(value *WorkspaceOverview) (err error) {
 	}
 	if value.Team != nil {
 		if err2 := validateTeamSnapshotOriginal(value.Team); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.ConversationActivity != nil {
+		if err2 := validateConversationActivityOriginal(value.ConversationActivity); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -54466,6 +54810,192 @@ func (u *jsonRepositoryFindingFilesTransport) UnmarshalJSON(data []byte) error {
 	return u.Validate()
 }
 
+// jsonRolePermissionTransport stores exactly one selected Goa OneOf branch.
+type jsonRolePermissionTransport struct {
+	kind           jsonRolePermissionTransportKind
+	ProjectDefault *jsonProjectDefaultPermissionTransport
+	ChecksOn       *jsonPermissionPromptsTransport
+	Unattended     *jsonAgentExecutableTransport
+}
+
+// jsonRolePermissionTransportKind identifies the selected branch of jsonRolePermissionTransport.
+type jsonRolePermissionTransportKind string
+
+const (
+	jsonRolePermissionTransportKindProjectDefault jsonRolePermissionTransportKind = "project_default"
+	jsonRolePermissionTransportKindChecksOn       jsonRolePermissionTransportKind = "checks_on"
+	jsonRolePermissionTransportKindUnattended     jsonRolePermissionTransportKind = "unattended"
+)
+
+// Kind returns the selected branch.
+func (u jsonRolePermissionTransport) Kind() jsonRolePermissionTransportKind {
+	return u.kind
+}
+
+// newjsonRolePermissionTransportProjectDefault creates jsonRolePermissionTransport with its project_default branch selected.
+func newjsonRolePermissionTransportProjectDefault(value *jsonProjectDefaultPermissionTransport) jsonRolePermissionTransport {
+	return jsonRolePermissionTransport{kind: jsonRolePermissionTransportKindProjectDefault, ProjectDefault: value}
+}
+
+// AsProjectDefault returns the project_default branch when it is selected.
+func (u jsonRolePermissionTransport) AsProjectDefault() (_ *jsonProjectDefaultPermissionTransport, ok bool) {
+	if u.kind != jsonRolePermissionTransportKindProjectDefault {
+		return
+	}
+	return u.ProjectDefault, true
+}
+
+// SetProjectDefault selects the project_default branch.
+func (u *jsonRolePermissionTransport) SetProjectDefault(value *jsonProjectDefaultPermissionTransport) {
+	u.kind = jsonRolePermissionTransportKindProjectDefault
+	u.ProjectDefault = value
+}
+
+// newjsonRolePermissionTransportChecksOn creates jsonRolePermissionTransport with its checks_on branch selected.
+func newjsonRolePermissionTransportChecksOn(value *jsonPermissionPromptsTransport) jsonRolePermissionTransport {
+	return jsonRolePermissionTransport{kind: jsonRolePermissionTransportKindChecksOn, ChecksOn: value}
+}
+
+// AsChecksOn returns the checks_on branch when it is selected.
+func (u jsonRolePermissionTransport) AsChecksOn() (_ *jsonPermissionPromptsTransport, ok bool) {
+	if u.kind != jsonRolePermissionTransportKindChecksOn {
+		return
+	}
+	return u.ChecksOn, true
+}
+
+// SetChecksOn selects the checks_on branch.
+func (u *jsonRolePermissionTransport) SetChecksOn(value *jsonPermissionPromptsTransport) {
+	u.kind = jsonRolePermissionTransportKindChecksOn
+	u.ChecksOn = value
+}
+
+// newjsonRolePermissionTransportUnattended creates jsonRolePermissionTransport with its unattended branch selected.
+func newjsonRolePermissionTransportUnattended(value *jsonAgentExecutableTransport) jsonRolePermissionTransport {
+	return jsonRolePermissionTransport{kind: jsonRolePermissionTransportKindUnattended, Unattended: value}
+}
+
+// AsUnattended returns the unattended branch when it is selected.
+func (u jsonRolePermissionTransport) AsUnattended() (_ *jsonAgentExecutableTransport, ok bool) {
+	if u.kind != jsonRolePermissionTransportKindUnattended {
+		return
+	}
+	return u.Unattended, true
+}
+
+// SetUnattended selects the unattended branch.
+func (u *jsonRolePermissionTransport) SetUnattended(value *jsonAgentExecutableTransport) {
+	u.kind = jsonRolePermissionTransportKindUnattended
+	u.Unattended = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonRolePermissionTransport) Validate() error {
+	switch u.kind {
+	case jsonRolePermissionTransportKindProjectDefault:
+		if u.ProjectDefault == nil {
+			return goa.MissingFieldError("value", "jsonRolePermissionTransport")
+		}
+		return nil
+	case jsonRolePermissionTransportKindChecksOn:
+		if u.ChecksOn == nil {
+			return goa.MissingFieldError("value", "jsonRolePermissionTransport")
+		}
+		return nil
+	case jsonRolePermissionTransportKindUnattended:
+		if u.Unattended == nil {
+			return goa.MissingFieldError("value", "jsonRolePermissionTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonRolePermissionTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonRolePermissionTransportKindProjectDefault), string(jsonRolePermissionTransportKindChecksOn), string(jsonRolePermissionTransportKindUnattended)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonRolePermissionTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonRolePermissionTransportKindProjectDefault:
+		value = u.ProjectDefault
+	case jsonRolePermissionTransportKindChecksOn:
+		value = u.ChecksOn
+	case jsonRolePermissionTransportKindUnattended:
+		value = u.Unattended
+	default:
+		return nil, fmt.Errorf("unexpected jsonRolePermissionTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonRolePermissionTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonRolePermissionTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonRolePermissionTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonRolePermissionTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonRolePermissionTransportKindProjectDefault):
+		var value *jsonProjectDefaultPermissionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRolePermissionTransportKindProjectDefault
+		u.ProjectDefault = value
+	case string(jsonRolePermissionTransportKindChecksOn):
+		var value *jsonPermissionPromptsTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRolePermissionTransportKindChecksOn
+		u.ChecksOn = value
+	case string(jsonRolePermissionTransportKindUnattended):
+		var value *jsonAgentExecutableTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRolePermissionTransportKindUnattended
+		u.Unattended = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonRolePermissionTransportKindProjectDefault), string(jsonRolePermissionTransportKindChecksOn), string(jsonRolePermissionTransportKindUnattended)})
+	}
+	return u.Validate()
+}
+
 // jsonRunApprovalObservationTransport stores exactly one selected Goa OneOf branch.
 type jsonRunApprovalObservationTransport struct {
 	kind       jsonRunApprovalObservationTransportKind
@@ -60109,6 +60639,92 @@ func DecodeAgentBuildReportSubject(data []byte) (out *AgentBuildReportSubject, e
 			TargetID:   BuildTargetID(*body.TargetID),
 			ServiceKey: body.ServiceKey,
 			Assignment: *body.Assignment,
+		}
+	}
+	return out, nil
+}
+
+// EncodeAgentExecutable turns a service value into JSON using the field names in the Goa design.
+func EncodeAgentExecutable(in *AgentExecutable) ([]byte, error) {
+	if err := checkAgentExecutableValue(in); err != nil {
+		return nil, fmt.Errorf("encode AgentExecutable JSON: %w", err)
+	}
+	if err := validateAgentExecutableOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate AgentExecutable value: %w", err)
+	}
+	var body *jsonAgentExecutableTransport
+	{
+		body = &jsonAgentExecutableTransport{
+			Client:  &in.Client,
+			Program: &in.Program,
+		}
+	}
+	if err := validatejsonAgentExecutableTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AgentExecutable JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AgentExecutable JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAgentExecutableValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAgentExecutableValue(in *AgentExecutable) error {
+	if err := checkAgentExecutableValue(in); err != nil {
+		return fmt.Errorf("validate AgentExecutable value: %w", err)
+	}
+	if err := validateAgentExecutableOriginal(in); err != nil {
+		return fmt.Errorf("validate AgentExecutable value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AgentExecutable")
+	}
+
+	var body *jsonAgentExecutableTransport
+	{
+		body = &jsonAgentExecutableTransport{
+			Client:  &in.Client,
+			Program: &in.Program,
+		}
+	}
+	if err := validatejsonAgentExecutableTransport(body); err != nil {
+		return fmt.Errorf("validate AgentExecutable value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAgentExecutable checks JSON field names from the Goa design and returns a service value.
+func DecodeAgentExecutable(data []byte) (out *AgentExecutable, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AgentExecutable JSON: %w", err)
+	}
+	if err := validateAgentExecutableJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AgentExecutable JSON: %w", err)
+	}
+	var body *jsonAgentExecutableTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AgentExecutable JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AgentExecutable JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AgentExecutable JSON after first value: %w", err)
+	}
+	if err := validatejsonAgentExecutableTransport(body); err != nil {
+		return out, fmt.Errorf("validate AgentExecutable JSON: %w", err)
+	}
+	{
+		out = &AgentExecutable{
+			Client:  *body.Client,
+			Program: *body.Program,
 		}
 	}
 	return out, nil
@@ -72299,6 +72915,180 @@ func DecodeContinueDesign(data []byte) (out *ContinueDesign, err error) {
 	{
 		out = &ContinueDesign{
 			Commit: RepositoryCommit(*body.Commit),
+		}
+	}
+	return out, nil
+}
+
+// EncodeConversationActivity turns a service value into JSON using the field names in the Goa design.
+func EncodeConversationActivity(in *ConversationActivity) ([]byte, error) {
+	if err := checkConversationActivityValue(in); err != nil {
+		return nil, fmt.Errorf("encode ConversationActivity JSON: %w", err)
+	}
+	if err := validateConversationActivityOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ConversationActivity value: %w", err)
+	}
+	var body *jsonConversationActivityTransport
+	{
+		body = &jsonConversationActivityTransport{}
+		body.Channel = encodeConversationPositionToConversationPositionTransport(in.Channel)
+		body.Inbox = encodeConversationPositionToConversationPositionTransport2(in.Inbox)
+	}
+	if err := validatejsonConversationActivityTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ConversationActivity JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ConversationActivity JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateConversationActivityValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateConversationActivityValue(in *ConversationActivity) error {
+	if err := checkConversationActivityValue(in); err != nil {
+		return fmt.Errorf("validate ConversationActivity value: %w", err)
+	}
+	if err := validateConversationActivityOriginal(in); err != nil {
+		return fmt.Errorf("validate ConversationActivity value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ConversationActivity")
+	}
+
+	var body *jsonConversationActivityTransport
+	{
+		body = &jsonConversationActivityTransport{}
+		body.Channel = encodeConversationPositionToConversationPositionTransport(in.Channel)
+		body.Inbox = encodeConversationPositionToConversationPositionTransport2(in.Inbox)
+	}
+	if err := validatejsonConversationActivityTransport(body); err != nil {
+		return fmt.Errorf("validate ConversationActivity value: %w", err)
+	}
+	return nil
+}
+
+// DecodeConversationActivity checks JSON field names from the Goa design and returns a service value.
+func DecodeConversationActivity(data []byte) (out *ConversationActivity, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ConversationActivity JSON: %w", err)
+	}
+	if err := validateConversationActivityJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ConversationActivity JSON: %w", err)
+	}
+	var body *jsonConversationActivityTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ConversationActivity JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ConversationActivity JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ConversationActivity JSON after first value: %w", err)
+	}
+	if err := validatejsonConversationActivityTransport(body); err != nil {
+		return out, fmt.Errorf("validate ConversationActivity JSON: %w", err)
+	}
+	{
+		out = &ConversationActivity{}
+		out.Channel = decodeConversationPositionTransportToConversationPosition(body.Channel)
+		out.Inbox = decodeConversationPositionTransportToConversationPosition(body.Inbox)
+	}
+	return out, nil
+}
+
+// EncodeConversationPosition turns a service value into JSON using the field names in the Goa design.
+func EncodeConversationPosition(in *ConversationPosition) ([]byte, error) {
+	if err := checkConversationPositionValue(in); err != nil {
+		return nil, fmt.Errorf("encode ConversationPosition JSON: %w", err)
+	}
+	if err := validateConversationPositionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ConversationPosition value: %w", err)
+	}
+	var body *jsonConversationPositionTransport
+	{
+		body = &jsonConversationPositionTransport{
+			Target:     &in.Target,
+			Generation: in.Generation,
+		}
+		latestIncomingSeq := conversationActivityIntTransport(in.LatestIncomingSeq)
+		body.LatestIncomingSeq = &latestIncomingSeq
+	}
+	if err := validatejsonConversationPositionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ConversationPosition JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ConversationPosition JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateConversationPositionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateConversationPositionValue(in *ConversationPosition) error {
+	if err := checkConversationPositionValue(in); err != nil {
+		return fmt.Errorf("validate ConversationPosition value: %w", err)
+	}
+	if err := validateConversationPositionOriginal(in); err != nil {
+		return fmt.Errorf("validate ConversationPosition value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ConversationPosition")
+	}
+
+	var body *jsonConversationPositionTransport
+	{
+		body = &jsonConversationPositionTransport{
+			Target:     &in.Target,
+			Generation: in.Generation,
+		}
+		latestIncomingSeq := conversationActivityIntTransport(in.LatestIncomingSeq)
+		body.LatestIncomingSeq = &latestIncomingSeq
+	}
+	if err := validatejsonConversationPositionTransport(body); err != nil {
+		return fmt.Errorf("validate ConversationPosition value: %w", err)
+	}
+	return nil
+}
+
+// DecodeConversationPosition checks JSON field names from the Goa design and returns a service value.
+func DecodeConversationPosition(data []byte) (out *ConversationPosition, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ConversationPosition JSON: %w", err)
+	}
+	if err := validateConversationActivityJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ConversationPosition JSON: %w", err)
+	}
+	var body *jsonConversationPositionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ConversationPosition JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ConversationPosition JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ConversationPosition JSON after first value: %w", err)
+	}
+	if err := validatejsonConversationPositionTransport(body); err != nil {
+		return out, fmt.Errorf("validate ConversationPosition JSON: %w", err)
+	}
+	{
+		out = &ConversationPosition{
+			Target:            *body.Target,
+			Generation:        body.Generation,
+			LatestIncomingSeq: int(*body.LatestIncomingSeq),
 		}
 	}
 	return out, nil
@@ -85378,6 +86168,77 @@ func DecodePendingBriefCorrection(data []byte) (out *PendingBriefCorrection, err
 	return out, nil
 }
 
+// EncodePermissionPrompts turns a service value into JSON using the field names in the Goa design.
+func EncodePermissionPrompts(in *PermissionPrompts) ([]byte, error) {
+	if err := checkPermissionPromptsValue(in); err != nil {
+		return nil, fmt.Errorf("encode PermissionPrompts JSON: %w", err)
+	}
+	var body *jsonPermissionPromptsTransport
+	{
+		body = &jsonPermissionPromptsTransport{}
+	}
+	if err := validatejsonPermissionPromptsTransport(body); err != nil {
+		return nil, fmt.Errorf("validate PermissionPrompts JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode PermissionPrompts JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidatePermissionPromptsValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidatePermissionPromptsValue(in *PermissionPrompts) error {
+	if err := checkPermissionPromptsValue(in); err != nil {
+		return fmt.Errorf("validate PermissionPrompts value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "PermissionPrompts")
+	}
+
+	var body *jsonPermissionPromptsTransport
+	{
+		body = &jsonPermissionPromptsTransport{}
+	}
+	if err := validatejsonPermissionPromptsTransport(body); err != nil {
+		return fmt.Errorf("validate PermissionPrompts value: %w", err)
+	}
+	return nil
+}
+
+// DecodePermissionPrompts checks JSON field names from the Goa design and returns a service value.
+func DecodePermissionPrompts(data []byte) (out *PermissionPrompts, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode PermissionPrompts JSON: %w", err)
+	}
+	if err := validatePermissionPromptsJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode PermissionPrompts JSON: %w", err)
+	}
+	var body *jsonPermissionPromptsTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode PermissionPrompts JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode PermissionPrompts JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode PermissionPrompts JSON after first value: %w", err)
+	}
+	if err := validatejsonPermissionPromptsTransport(body); err != nil {
+		return out, fmt.Errorf("validate PermissionPrompts JSON: %w", err)
+	}
+	{
+		out = &PermissionPrompts{}
+	}
+	return out, nil
+}
+
 // EncodePersonQuestionAnswer turns a service value into JSON using the field names in the Goa design.
 func EncodePersonQuestionAnswer(in *PersonQuestionAnswer) ([]byte, error) {
 	if err := checkPersonQuestionAnswerValue(in); err != nil {
@@ -86241,6 +87102,77 @@ func DecodeProjectCheckRunning(data []byte) (out *ProjectCheckRunning, err error
 		for i, val := range body.NextActions {
 			out.NextActions[i] = BuilderNextAction(*val)
 		}
+	}
+	return out, nil
+}
+
+// EncodeProjectDefaultPermission turns a service value into JSON using the field names in the Goa design.
+func EncodeProjectDefaultPermission(in *ProjectDefaultPermission) ([]byte, error) {
+	if err := checkProjectDefaultPermissionValue(in); err != nil {
+		return nil, fmt.Errorf("encode ProjectDefaultPermission JSON: %w", err)
+	}
+	var body *jsonProjectDefaultPermissionTransport
+	{
+		body = &jsonProjectDefaultPermissionTransport{}
+	}
+	if err := validatejsonProjectDefaultPermissionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ProjectDefaultPermission JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ProjectDefaultPermission JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateProjectDefaultPermissionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateProjectDefaultPermissionValue(in *ProjectDefaultPermission) error {
+	if err := checkProjectDefaultPermissionValue(in); err != nil {
+		return fmt.Errorf("validate ProjectDefaultPermission value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ProjectDefaultPermission")
+	}
+
+	var body *jsonProjectDefaultPermissionTransport
+	{
+		body = &jsonProjectDefaultPermissionTransport{}
+	}
+	if err := validatejsonProjectDefaultPermissionTransport(body); err != nil {
+		return fmt.Errorf("validate ProjectDefaultPermission value: %w", err)
+	}
+	return nil
+}
+
+// DecodeProjectDefaultPermission checks JSON field names from the Goa design and returns a service value.
+func DecodeProjectDefaultPermission(data []byte) (out *ProjectDefaultPermission, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ProjectDefaultPermission JSON: %w", err)
+	}
+	if err := validateProjectDefaultPermissionJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ProjectDefaultPermission JSON: %w", err)
+	}
+	var body *jsonProjectDefaultPermissionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ProjectDefaultPermission JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ProjectDefaultPermission JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ProjectDefaultPermission JSON after first value: %w", err)
+	}
+	if err := validatejsonProjectDefaultPermissionTransport(body); err != nil {
+		return out, fmt.Errorf("validate ProjectDefaultPermission JSON: %w", err)
+	}
+	{
+		out = &ProjectDefaultPermission{}
 	}
 	return out, nil
 }
@@ -93958,12 +94890,42 @@ func EncodeSavedAgentChoice(in *SavedAgentChoice) ([]byte, error) {
 	var body *jsonSavedAgentChoiceTransport
 	{
 		body = &jsonSavedAgentChoiceTransport{
-			Yolo:     in.Yolo,
 			Client:   &in.Client,
 			Program:  &in.Program,
 			Model:    in.Model,
 			Thinking: in.Thinking,
 		}
+		var permissionValue jsonRolePermissionTransport
+		switch string(in.Permission.Kind()) {
+		case "project_default":
+			actual, _ := in.Permission.AsProjectDefault()
+			var obj *jsonProjectDefaultPermissionTransport
+			if actual != nil {
+				obj = encodeProjectDefaultPermissionToProjectDefaultPermissionTransport(actual)
+			}
+			u := permissionValue
+			u.SetProjectDefault((*jsonProjectDefaultPermissionTransport)(obj))
+			permissionValue = u
+		case "checks_on":
+			actual, _ := in.Permission.AsChecksOn()
+			var obj *jsonPermissionPromptsTransport
+			if actual != nil {
+				obj = encodePermissionPromptsToPermissionPromptsTransport(actual)
+			}
+			u := permissionValue
+			u.SetChecksOn((*jsonPermissionPromptsTransport)(obj))
+			permissionValue = u
+		case "unattended":
+			actual, _ := in.Permission.AsUnattended()
+			var obj *jsonAgentExecutableTransport
+			if actual != nil {
+				obj = encodeAgentExecutableToAgentExecutableTransport(actual)
+			}
+			u := permissionValue
+			u.SetUnattended((*jsonAgentExecutableTransport)(obj))
+			permissionValue = u
+		}
+		body.Permission = &permissionValue
 	}
 	if err := validatejsonSavedAgentChoiceTransport(body); err != nil {
 		return nil, fmt.Errorf("validate SavedAgentChoice JSON: %w", err)
@@ -93993,12 +94955,42 @@ func ValidateSavedAgentChoiceValue(in *SavedAgentChoice) error {
 	var body *jsonSavedAgentChoiceTransport
 	{
 		body = &jsonSavedAgentChoiceTransport{
-			Yolo:     in.Yolo,
 			Client:   &in.Client,
 			Program:  &in.Program,
 			Model:    in.Model,
 			Thinking: in.Thinking,
 		}
+		var permissionValue jsonRolePermissionTransport
+		switch string(in.Permission.Kind()) {
+		case "project_default":
+			actual, _ := in.Permission.AsProjectDefault()
+			var obj *jsonProjectDefaultPermissionTransport
+			if actual != nil {
+				obj = encodeProjectDefaultPermissionToProjectDefaultPermissionTransport(actual)
+			}
+			u := permissionValue
+			u.SetProjectDefault((*jsonProjectDefaultPermissionTransport)(obj))
+			permissionValue = u
+		case "checks_on":
+			actual, _ := in.Permission.AsChecksOn()
+			var obj *jsonPermissionPromptsTransport
+			if actual != nil {
+				obj = encodePermissionPromptsToPermissionPromptsTransport(actual)
+			}
+			u := permissionValue
+			u.SetChecksOn((*jsonPermissionPromptsTransport)(obj))
+			permissionValue = u
+		case "unattended":
+			actual, _ := in.Permission.AsUnattended()
+			var obj *jsonAgentExecutableTransport
+			if actual != nil {
+				obj = encodeAgentExecutableToAgentExecutableTransport(actual)
+			}
+			u := permissionValue
+			u.SetUnattended((*jsonAgentExecutableTransport)(obj))
+			permissionValue = u
+		}
+		body.Permission = &permissionValue
 	}
 	if err := validatejsonSavedAgentChoiceTransport(body); err != nil {
 		return fmt.Errorf("validate SavedAgentChoice value: %w", err)
@@ -94032,11 +95024,39 @@ func DecodeSavedAgentChoice(data []byte) (out *SavedAgentChoice, err error) {
 	}
 	{
 		out = &SavedAgentChoice{
-			Yolo:     body.Yolo,
 			Client:   *body.Client,
 			Program:  *body.Program,
 			Model:    body.Model,
 			Thinking: body.Thinking,
+		}
+		switch string(body.Permission.Kind()) {
+		case "project_default":
+			actual, _ := body.Permission.AsProjectDefault()
+			var obj *ProjectDefaultPermission
+			if actual != nil {
+				obj = decodeProjectDefaultPermissionTransportToProjectDefaultPermission(actual)
+			}
+			u := out.Permission
+			u.SetProjectDefault((*ProjectDefaultPermission)(obj))
+			out.Permission = u
+		case "checks_on":
+			actual, _ := body.Permission.AsChecksOn()
+			var obj *PermissionPrompts
+			if actual != nil {
+				obj = decodePermissionPromptsTransportToPermissionPrompts(actual)
+			}
+			u := out.Permission
+			u.SetChecksOn((*PermissionPrompts)(obj))
+			out.Permission = u
+		case "unattended":
+			actual, _ := body.Permission.AsUnattended()
+			var obj *AgentExecutable
+			if actual != nil {
+				obj = decodeAgentExecutableTransportToAgentExecutable(actual)
+			}
+			u := out.Permission
+			u.SetUnattended((*AgentExecutable)(obj))
+			out.Permission = u
 		}
 	}
 	return out, nil
@@ -106815,12 +107835,13 @@ func EncodeTeamMessage(in *TeamMessage) ([]byte, error) {
 	var body *jsonTeamMessageTransport
 	{
 		body = &jsonTeamMessageTransport{
-			ID:         &in.ID,
-			Target:     &in.Target,
-			Sender:     &in.Sender,
-			SenderRole: &in.SenderRole,
-			Model:      in.Model,
-			Text:       &in.Text,
+			ID:                 &in.ID,
+			Target:             &in.Target,
+			Sender:             &in.Sender,
+			SenderRole:         &in.SenderRole,
+			Model:              in.Model,
+			Text:               &in.Text,
+			IncomingGeneration: in.IncomingGeneration,
 		}
 		seq := teamConversationIntTransport(in.Seq)
 		body.Seq = &seq
@@ -106896,12 +107917,13 @@ func ValidateTeamMessageValue(in *TeamMessage) error {
 	var body *jsonTeamMessageTransport
 	{
 		body = &jsonTeamMessageTransport{
-			ID:         &in.ID,
-			Target:     &in.Target,
-			Sender:     &in.Sender,
-			SenderRole: &in.SenderRole,
-			Model:      in.Model,
-			Text:       &in.Text,
+			ID:                 &in.ID,
+			Target:             &in.Target,
+			Sender:             &in.Sender,
+			SenderRole:         &in.SenderRole,
+			Model:              in.Model,
+			Text:               &in.Text,
+			IncomingGeneration: in.IncomingGeneration,
 		}
 		seq := teamConversationIntTransport(in.Seq)
 		body.Seq = &seq
@@ -106981,14 +108003,15 @@ func DecodeTeamMessage(data []byte) (out *TeamMessage, err error) {
 	}
 	{
 		out = &TeamMessage{
-			ID:         *body.ID,
-			Target:     *body.Target,
-			Seq:        int(*body.Seq),
-			Sender:     *body.Sender,
-			SenderRole: *body.SenderRole,
-			Model:      body.Model,
-			Text:       *body.Text,
-			SentAtMs:   int64(*body.SentAtMs),
+			ID:                 *body.ID,
+			Target:             *body.Target,
+			Seq:                int(*body.Seq),
+			Sender:             *body.Sender,
+			SenderRole:         *body.SenderRole,
+			Model:              body.Model,
+			Text:               *body.Text,
+			SentAtMs:           int64(*body.SentAtMs),
+			IncomingGeneration: body.IncomingGeneration,
 		}
 		if body.ReplyTo != nil {
 			replyTo := int(*body.ReplyTo)
@@ -107493,7 +108516,7 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 			body.ChannelReadSeq = &channelReadSeq
 		}
 		if in.Choice != nil {
-			body.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport2(in.Choice)
+			body.Choice = encodeSavedAgentChoiceToSavedAgentChoiceTransport(in.Choice)
 		}
 		if in.Launched != nil {
 			body.Launched = encodeManagedAgentLaunchToManagedAgentLaunchTransport(in.Launched)
@@ -107563,7 +108586,7 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 			body.ChannelReadSeq = &channelReadSeq
 		}
 		if in.Choice != nil {
-			body.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport2(in.Choice)
+			body.Choice = encodeSavedAgentChoiceToSavedAgentChoiceTransport(in.Choice)
 		}
 		if in.Launched != nil {
 			body.Launched = encodeManagedAgentLaunchToManagedAgentLaunchTransport(in.Launched)
@@ -107636,7 +108659,7 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 			out.ChannelReadSeq = &channelReadSeq
 		}
 		if body.Choice != nil {
-			out.Choice = decodeRoleAgentChoiceTransportToRoleAgentChoice(body.Choice)
+			out.Choice = decodeSavedAgentChoiceTransportToSavedAgentChoice(body.Choice)
 		}
 		if body.Launched != nil {
 			out.Launched = decodeManagedAgentLaunchTransportToManagedAgentLaunch(body.Launched)
@@ -107699,7 +108722,7 @@ func EncodeTeamSnapshot(in *TeamSnapshot) ([]byte, error) {
 				body.SavedChoices[tk] = nil
 				continue
 			}
-			body.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport(val)
+			body.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport2(val)
 		}
 		body.DismissedNotices = make([]string, len(in.DismissedNotices))
 		for i, val := range in.DismissedNotices {
@@ -107764,7 +108787,7 @@ func ValidateTeamSnapshotValue(in *TeamSnapshot) error {
 				body.SavedChoices[tk] = nil
 				continue
 			}
-			body.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport(val)
+			body.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport2(val)
 		}
 		body.DismissedNotices = make([]string, len(in.DismissedNotices))
 		for i, val := range in.DismissedNotices {
@@ -119843,6 +120866,9 @@ func EncodeWorkspaceOverview(in *WorkspaceOverview) ([]byte, error) {
 			InitializingPhase:  in.InitializingPhase,
 		}
 		body.Team = encodeTeamSnapshotToTeamSnapshotTransport(in.Team)
+		if in.ConversationActivity != nil {
+			body.ConversationActivity = encodeConversationActivityToConversationActivityTransport(in.ConversationActivity)
+		}
 		body.Activity = make([]*jsonWorkspaceActivityTransport, len(in.Activity))
 		for i, val := range in.Activity {
 			if val == nil {
@@ -119991,6 +121017,9 @@ func ValidateWorkspaceOverviewValue(in *WorkspaceOverview) error {
 			InitializingPhase:  in.InitializingPhase,
 		}
 		body.Team = encodeTeamSnapshotToTeamSnapshotTransport(in.Team)
+		if in.ConversationActivity != nil {
+			body.ConversationActivity = encodeConversationActivityToConversationActivityTransport(in.ConversationActivity)
+		}
 		body.Activity = make([]*jsonWorkspaceActivityTransport, len(in.Activity))
 		for i, val := range in.Activity {
 			if val == nil {
@@ -120143,6 +121172,9 @@ func DecodeWorkspaceOverview(data []byte) (out *WorkspaceOverview, err error) {
 			InitializingPhase:  body.InitializingPhase,
 		}
 		out.Team = decodeTeamSnapshotTransportToTeamSnapshot(body.Team)
+		if body.ConversationActivity != nil {
+			out.ConversationActivity = decodeConversationActivityTransportToConversationActivity(body.ConversationActivity)
+		}
 		out.Activity = make([]*WorkspaceActivity, len(body.Activity))
 		for i, val := range body.Activity {
 			if val == nil {
@@ -120761,6 +121793,15 @@ func decodeAgentBuildReportSubjectTransportToAgentBuildReportSubject(v *jsonAgen
 		TargetID:   BuildTargetID(*v.TargetID),
 		ServiceKey: v.ServiceKey,
 		Assignment: *v.Assignment,
+	}
+
+	return res
+}
+
+func decodeAgentExecutableTransportToAgentExecutable(v *jsonAgentExecutableTransport) *AgentExecutable {
+	res := &AgentExecutable{
+		Client:  *v.Client,
+		Program: *v.Program,
 	}
 
 	return res
@@ -122060,6 +123101,24 @@ func decodeConfirmedAnswerTransportToConfirmedAnswer(v *jsonConfirmedAnswerTrans
 func decodeContinueDesignTransportToContinueDesign(v *jsonContinueDesignTransport) *ContinueDesign {
 	res := &ContinueDesign{
 		Commit: RepositoryCommit(*v.Commit),
+	}
+
+	return res
+}
+
+func decodeConversationActivityTransportToConversationActivity(v *jsonConversationActivityTransport) *ConversationActivity {
+	res := &ConversationActivity{}
+	res.Channel = decodeConversationPositionTransportToConversationPosition(v.Channel)
+	res.Inbox = decodeConversationPositionTransportToConversationPosition(v.Inbox)
+
+	return res
+}
+
+func decodeConversationPositionTransportToConversationPosition(v *jsonConversationPositionTransport) *ConversationPosition {
+	res := &ConversationPosition{
+		Target:            *v.Target,
+		Generation:        v.Generation,
+		LatestIncomingSeq: int(*v.LatestIncomingSeq),
 	}
 
 	return res
@@ -123604,6 +124663,12 @@ func decodePendingBriefCorrectionTransportToPendingBriefCorrection(v *jsonPendin
 	return res
 }
 
+func decodePermissionPromptsTransportToPermissionPrompts(v *jsonPermissionPromptsTransport) *PermissionPrompts {
+	res := &PermissionPrompts{}
+
+	return res
+}
+
 func decodePersonQuestionAnswerTransportToPersonQuestionAnswer(v *jsonPersonQuestionAnswerTransport) *PersonQuestionAnswer {
 	res := &PersonQuestionAnswer{
 		QuestionID: *v.QuestionID,
@@ -123703,6 +124768,12 @@ func decodeProjectCheckRunningTransportToProjectCheckRunning(v *jsonProjectCheck
 	for i, val := range v.NextActions {
 		res.NextActions[i] = BuilderNextAction(*val)
 	}
+
+	return res
+}
+
+func decodeProjectDefaultPermissionTransportToProjectDefaultPermission(v *jsonProjectDefaultPermissionTransport) *ProjectDefaultPermission {
+	res := &ProjectDefaultPermission{}
 
 	return res
 }
@@ -124655,11 +125726,39 @@ func decodeRunningLiveTargetTransportToRunningLiveTarget(v *jsonRunningLiveTarge
 
 func decodeSavedAgentChoiceTransportToSavedAgentChoice(v *jsonSavedAgentChoiceTransport) *SavedAgentChoice {
 	res := &SavedAgentChoice{
-		Yolo:     v.Yolo,
 		Client:   *v.Client,
 		Program:  *v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
+	}
+	switch string(v.Permission.Kind()) {
+	case "project_default":
+		actual, _ := v.Permission.AsProjectDefault()
+		var obj *ProjectDefaultPermission
+		if actual != nil {
+			obj = decodeProjectDefaultPermissionTransportToProjectDefaultPermission(actual)
+		}
+		u := res.Permission
+		u.SetProjectDefault((*ProjectDefaultPermission)(obj))
+		res.Permission = u
+	case "checks_on":
+		actual, _ := v.Permission.AsChecksOn()
+		var obj *PermissionPrompts
+		if actual != nil {
+			obj = decodePermissionPromptsTransportToPermissionPrompts(actual)
+		}
+		u := res.Permission
+		u.SetChecksOn((*PermissionPrompts)(obj))
+		res.Permission = u
+	case "unattended":
+		actual, _ := v.Permission.AsUnattended()
+		var obj *AgentExecutable
+		if actual != nil {
+			obj = decodeAgentExecutableTransportToAgentExecutable(actual)
+		}
+		u := res.Permission
+		u.SetUnattended((*AgentExecutable)(obj))
+		res.Permission = u
 	}
 
 	return res
@@ -126338,14 +127437,15 @@ func decodeTeamMessageRefTransportToTeamMessageRef(v *jsonTeamMessageRefTranspor
 
 func decodeTeamMessageTransportToTeamMessage(v *jsonTeamMessageTransport) *TeamMessage {
 	res := &TeamMessage{
-		ID:         *v.ID,
-		Target:     *v.Target,
-		Seq:        int(*v.Seq),
-		Sender:     *v.Sender,
-		SenderRole: *v.SenderRole,
-		Model:      v.Model,
-		Text:       *v.Text,
-		SentAtMs:   int64(*v.SentAtMs),
+		ID:                 *v.ID,
+		Target:             *v.Target,
+		Seq:                int(*v.Seq),
+		Sender:             *v.Sender,
+		SenderRole:         *v.SenderRole,
+		Model:              v.Model,
+		Text:               *v.Text,
+		SentAtMs:           int64(*v.SentAtMs),
+		IncomingGeneration: v.IncomingGeneration,
 	}
 	if v.ReplyTo != nil {
 		replyTo := int(*v.ReplyTo)
@@ -126446,7 +127546,7 @@ func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) 
 		res.ChannelReadSeq = &channelReadSeq
 	}
 	if v.Choice != nil {
-		res.Choice = decodeRoleAgentChoiceTransportToRoleAgentChoice(v.Choice)
+		res.Choice = decodeSavedAgentChoiceTransportToSavedAgentChoice(v.Choice)
 	}
 	if v.Launched != nil {
 		res.Launched = decodeManagedAgentLaunchTransportToManagedAgentLaunch(v.Launched)
@@ -128033,6 +129133,15 @@ func encodeAgentBuildReportSubjectToAgentBuildReportSubjectTransport(v *AgentBui
 	}
 	targetID := jsonBuildTargetIDTransport(v.TargetID)
 	res.TargetID = &targetID
+
+	return res
+}
+
+func encodeAgentExecutableToAgentExecutableTransport(v *AgentExecutable) *jsonAgentExecutableTransport {
+	res := &jsonAgentExecutableTransport{
+		Client:  &v.Client,
+		Program: &v.Program,
+	}
 
 	return res
 }
@@ -130246,6 +131355,36 @@ func encodeContinueDesignToContinueDesignTransport(v *ContinueDesign) *jsonConti
 	return res
 }
 
+func encodeConversationActivityToConversationActivityTransport(v *ConversationActivity) *jsonConversationActivityTransport {
+	res := &jsonConversationActivityTransport{}
+	res.Channel = encodeConversationPositionToConversationPositionTransport(v.Channel)
+	res.Inbox = encodeConversationPositionToConversationPositionTransport2(v.Inbox)
+
+	return res
+}
+
+func encodeConversationPositionToConversationPositionTransport(v *ConversationPosition) *jsonConversationPositionTransport {
+	res := &jsonConversationPositionTransport{
+		Target:     &v.Target,
+		Generation: v.Generation,
+	}
+	latestIncomingSeq := conversationActivityIntTransport(v.LatestIncomingSeq)
+	res.LatestIncomingSeq = &latestIncomingSeq
+
+	return res
+}
+
+func encodeConversationPositionToConversationPositionTransport2(v *ConversationPosition) *jsonConversationPositionTransport {
+	res := &jsonConversationPositionTransport{
+		Target:     &v.Target,
+		Generation: v.Generation,
+	}
+	latestIncomingSeq := conversationActivityIntTransport(v.LatestIncomingSeq)
+	res.LatestIncomingSeq = &latestIncomingSeq
+
+	return res
+}
+
 func encodeCurrentAgentActivityToCurrentAgentActivityTransport(v *CurrentAgentActivity) *jsonCurrentAgentActivityTransport {
 	res := &jsonCurrentAgentActivityTransport{
 		Status:   &v.Status,
@@ -132179,6 +133318,12 @@ func encodePendingBriefCorrectionToPendingBriefCorrectionTransport(v *PendingBri
 	return res
 }
 
+func encodePermissionPromptsToPermissionPromptsTransport(v *PermissionPrompts) *jsonPermissionPromptsTransport {
+	res := &jsonPermissionPromptsTransport{}
+
+	return res
+}
+
 func encodePersonQuestionAnswerToPersonQuestionAnswerTransport(v *PersonQuestionAnswer) *jsonPersonQuestionAnswerTransport {
 	res := &jsonPersonQuestionAnswerTransport{
 		QuestionID: &v.QuestionID,
@@ -132336,6 +133481,12 @@ func encodeProjectCheckRunningToProjectCheckRunningTransport(v *ProjectCheckRunn
 		transformed = jsonBuilderNextActionTransport(val)
 		res.NextActions[i] = &transformed
 	}
+
+	return res
+}
+
+func encodeProjectDefaultPermissionToProjectDefaultPermissionTransport(v *ProjectDefaultPermission) *jsonProjectDefaultPermissionTransport {
+	res := &jsonProjectDefaultPermissionTransport{}
 
 	return res
 }
@@ -133566,18 +134717,6 @@ func encodeRoleAgentChoiceToRoleAgentChoiceTransport(v *RoleAgentChoice) *jsonRo
 	return res
 }
 
-func encodeRoleAgentChoiceToRoleAgentChoiceTransport2(v *RoleAgentChoice) *jsonRoleAgentChoiceTransport {
-	res := &jsonRoleAgentChoiceTransport{
-		Yolo:     &v.Yolo,
-		Client:   &v.Client,
-		Program:  &v.Program,
-		Model:    v.Model,
-		Thinking: v.Thinking,
-	}
-
-	return res
-}
-
 func encodeRunApprovalAvailableToRunApprovalAvailableTransport(v *RunApprovalAvailable) *jsonRunApprovalAvailableTransport {
 	res := &jsonRunApprovalAvailableTransport{}
 
@@ -133654,12 +134793,84 @@ func encodeRunningLiveTargetToRunningLiveTargetTransport(v *RunningLiveTarget) *
 
 func encodeSavedAgentChoiceToSavedAgentChoiceTransport(v *SavedAgentChoice) *jsonSavedAgentChoiceTransport {
 	res := &jsonSavedAgentChoiceTransport{
-		Yolo:     v.Yolo,
 		Client:   &v.Client,
 		Program:  &v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
 	}
+	var permissionValue jsonRolePermissionTransport
+	switch string(v.Permission.Kind()) {
+	case "project_default":
+		actual, _ := v.Permission.AsProjectDefault()
+		var obj *jsonProjectDefaultPermissionTransport
+		if actual != nil {
+			obj = encodeProjectDefaultPermissionToProjectDefaultPermissionTransport(actual)
+		}
+		u := permissionValue
+		u.SetProjectDefault((*jsonProjectDefaultPermissionTransport)(obj))
+		permissionValue = u
+	case "checks_on":
+		actual, _ := v.Permission.AsChecksOn()
+		var obj *jsonPermissionPromptsTransport
+		if actual != nil {
+			obj = encodePermissionPromptsToPermissionPromptsTransport(actual)
+		}
+		u := permissionValue
+		u.SetChecksOn((*jsonPermissionPromptsTransport)(obj))
+		permissionValue = u
+	case "unattended":
+		actual, _ := v.Permission.AsUnattended()
+		var obj *jsonAgentExecutableTransport
+		if actual != nil {
+			obj = encodeAgentExecutableToAgentExecutableTransport(actual)
+		}
+		u := permissionValue
+		u.SetUnattended((*jsonAgentExecutableTransport)(obj))
+		permissionValue = u
+	}
+	res.Permission = &permissionValue
+
+	return res
+}
+
+func encodeSavedAgentChoiceToSavedAgentChoiceTransport2(v *SavedAgentChoice) *jsonSavedAgentChoiceTransport {
+	res := &jsonSavedAgentChoiceTransport{
+		Client:   &v.Client,
+		Program:  &v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
+	}
+	var permissionValue jsonRolePermissionTransport
+	switch string(v.Permission.Kind()) {
+	case "project_default":
+		actual, _ := v.Permission.AsProjectDefault()
+		var obj *jsonProjectDefaultPermissionTransport
+		if actual != nil {
+			obj = encodeProjectDefaultPermissionToProjectDefaultPermissionTransport(actual)
+		}
+		u := permissionValue
+		u.SetProjectDefault((*jsonProjectDefaultPermissionTransport)(obj))
+		permissionValue = u
+	case "checks_on":
+		actual, _ := v.Permission.AsChecksOn()
+		var obj *jsonPermissionPromptsTransport
+		if actual != nil {
+			obj = encodePermissionPromptsToPermissionPromptsTransport(actual)
+		}
+		u := permissionValue
+		u.SetChecksOn((*jsonPermissionPromptsTransport)(obj))
+		permissionValue = u
+	case "unattended":
+		actual, _ := v.Permission.AsUnattended()
+		var obj *jsonAgentExecutableTransport
+		if actual != nil {
+			obj = encodeAgentExecutableToAgentExecutableTransport(actual)
+		}
+		u := permissionValue
+		u.SetUnattended((*jsonAgentExecutableTransport)(obj))
+		permissionValue = u
+	}
+	res.Permission = &permissionValue
 
 	return res
 }
@@ -136381,12 +137592,13 @@ func encodeTeamMessageRefToTeamMessageRefTransport2(v *TeamMessageRef) *jsonTeam
 
 func encodeTeamMessageToTeamMessageTransport(v *TeamMessage) *jsonTeamMessageTransport {
 	res := &jsonTeamMessageTransport{
-		ID:         &v.ID,
-		Target:     &v.Target,
-		Sender:     &v.Sender,
-		SenderRole: &v.SenderRole,
-		Model:      v.Model,
-		Text:       &v.Text,
+		ID:                 &v.ID,
+		Target:             &v.Target,
+		Sender:             &v.Sender,
+		SenderRole:         &v.SenderRole,
+		Model:              v.Model,
+		Text:               &v.Text,
+		IncomingGeneration: v.IncomingGeneration,
 	}
 	seq := teamConversationIntTransport(v.Seq)
 	res.Seq = &seq
@@ -136439,12 +137651,13 @@ func encodeTeamMessageToTeamMessageTransport(v *TeamMessage) *jsonTeamMessageTra
 
 func encodeTeamMessageToTeamMessageTransport2(v *TeamMessage) *jsonTeamMessageTransport {
 	res := &jsonTeamMessageTransport{
-		ID:         &v.ID,
-		Target:     &v.Target,
-		Sender:     &v.Sender,
-		SenderRole: &v.SenderRole,
-		Model:      v.Model,
-		Text:       &v.Text,
+		ID:                 &v.ID,
+		Target:             &v.Target,
+		Sender:             &v.Sender,
+		SenderRole:         &v.SenderRole,
+		Model:              v.Model,
+		Text:               &v.Text,
+		IncomingGeneration: v.IncomingGeneration,
 	}
 	seq := teamConversationIntTransport(v.Seq)
 	res.Seq = &seq
@@ -136497,12 +137710,13 @@ func encodeTeamMessageToTeamMessageTransport2(v *TeamMessage) *jsonTeamMessageTr
 
 func encodeTeamMessageToTeamMessageTransport3(v *TeamMessage) *jsonTeamMessageTransport {
 	res := &jsonTeamMessageTransport{
-		ID:         &v.ID,
-		Target:     &v.Target,
-		Sender:     &v.Sender,
-		SenderRole: &v.SenderRole,
-		Model:      v.Model,
-		Text:       &v.Text,
+		ID:                 &v.ID,
+		Target:             &v.Target,
+		Sender:             &v.Sender,
+		SenderRole:         &v.SenderRole,
+		Model:              v.Model,
+		Text:               &v.Text,
+		IncomingGeneration: v.IncomingGeneration,
 	}
 	seq := teamConversationIntTransport(v.Seq)
 	res.Seq = &seq
@@ -136610,7 +137824,7 @@ func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRole
 		res.ChannelReadSeq = &channelReadSeq
 	}
 	if v.Choice != nil {
-		res.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport2(v.Choice)
+		res.Choice = encodeSavedAgentChoiceToSavedAgentChoiceTransport(v.Choice)
 	}
 	if v.Launched != nil {
 		res.Launched = encodeManagedAgentLaunchToManagedAgentLaunchTransport(v.Launched)
@@ -136664,7 +137878,7 @@ func encodeTeamSnapshotToTeamSnapshotTransport(v *TeamSnapshot) *jsonTeamSnapsho
 			res.SavedChoices[tk] = nil
 			continue
 		}
-		res.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport(val)
+		res.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport2(val)
 	}
 	res.DismissedNotices = make([]string, len(v.DismissedNotices))
 	for i, val := range v.DismissedNotices {
@@ -138750,6 +139964,50 @@ func validateAgentBuildReportSubjectJSONValue(path string, value any, descriptio
 				"assignment",
 				"service_key",
 				"target_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateAgentExecutableJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAgentExecutableJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "client":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Coding-agent client family.",
+			); err != nil {
+				return err
+			}
+		case "program":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact installed executable.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"client",
+				"program",
 			})
 		}
 	}
@@ -157004,6 +158262,102 @@ func validateConfirmIntentPayloadJSONValue3(path string, value any, description 
 	return nil
 }
 
+// validateConversationActivityJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateConversationActivityJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "channel":
+			if err := validateConversationActivityJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Project channel and its latest retained, readable incoming position.",
+			); err != nil {
+				return err
+			}
+		case "inbox":
+			if err := validateConversationActivityJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Chorus target holding messages sent directly to the person, and its latest retained, readable incoming position.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"channel",
+				"inbox",
+			})
+		}
+	}
+	return nil
+}
+
+// validateConversationActivityJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateConversationActivityJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "generation":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Chorus stream generation, required whenever latest_incoming_seq is positive. Absent when the current view does not identify the stream, which gives no evidence of a replacement.",
+			); err != nil {
+				return err
+			}
+		case "latest_incoming_seq":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Sequence of the latest retained, readable post by someone other than the person, excluding service and system notices. Zero when the observed target has no such post.",
+			); err != nil {
+				return err
+			}
+		case "target":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Chorus #channel or @handle address.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"generation",
+				"latest_incoming_seq",
+				"target",
+			})
+		}
+	}
+	return nil
+}
+
 // validateCopyOffBranchJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateCopyOffBranchJSONValue(path string, value any, description string) error {
 	field := path
@@ -163189,6 +164543,33 @@ func validateOriginalBriefJSONValue3(path string, value any, description string)
 	return nil
 }
 
+// validatePermissionPromptsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validatePermissionPromptsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
 // validatePersonQuestionRequestJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validatePersonQuestionRequestJSONValue(path string, value any, description string) error {
 	field := path
@@ -163388,6 +164769,33 @@ func validateProgressMilestoneJSONValue(path string, value any, description stri
 				"status",
 				"title",
 			})
+		}
+	}
+	return nil
+}
+
+// validateProjectDefaultPermissionJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProjectDefaultPermissionJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
 		}
 	}
 	return nil
@@ -165751,7 +167159,7 @@ func validateRoleAgentChoiceJSONValue(path string, value any, description string
 		case "yolo":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether to enable this client's advertised unattended permission mode.",
+				typed[key], "Whether this client's advertised unattended permission mode is on. In a suggested choice it is what the next managed start applies; a launch request saves it as the role's permission, unattended for this executable or checks_on.",
 			); err != nil {
 				return err
 			}
@@ -166048,6 +167456,13 @@ func validateSavedAgentChoiceJSONValue(path string, value any, description strin
 			); err != nil {
 				return err
 			}
+		case "permission":
+			if err := validateSavedAgentChoiceJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The role's permission preference. A model edit keeps it; a permission edit in Models replaces it.",
+			); err != nil {
+				return err
+			}
 		case "program":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -166062,24 +167477,55 @@ func validateSavedAgentChoiceJSONValue(path string, value any, description strin
 			); err != nil {
 				return err
 			}
-		case "yolo":
-			if err := validateAgentPolicyJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Explicit permission choice for this executable. When absent, Highbay resolves the project's managed launch default.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"client",
 				"model",
+				"permission",
 				"program",
 				"thinking",
-				"yolo",
 			})
 		}
 	}
 	return nil
+}
+
+// validateSavedAgentChoiceJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSavedAgentChoiceJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "project_default":
+		return validateProjectDefaultPermissionJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "checks_on":
+		return validatePermissionPromptsJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "unattended":
+		return validateAgentExecutableJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
 }
 
 // validateSendTeamMessagePayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
@@ -173461,6 +174907,13 @@ func validateTeamConversationJSONValue3(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "incoming_generation":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Chorus stream generation, included on retained posts by someone other than the person while Highbay's Chorus observation is connected. Service and system notices are excluded. The target, generation, and sequence identify what the person can mark seen after displaying this message. Absence cannot advance that position.",
+			); err != nil {
+				return err
+			}
 		case "mentions":
 			if err := validateTeamConversationJSONValue4(
 				generatedJSONChildPath(path, key, false),
@@ -173534,6 +174987,7 @@ func validateTeamConversationJSONValue3(path string, value any, description stri
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"id",
+				"incoming_generation",
 				"mentions",
 				"model",
 				"recipient",
@@ -173882,9 +175336,9 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 				return err
 			}
 		case "choice":
-			if err := validateRoleAgentChoiceJSONValue(
+			if err := validateSavedAgentChoiceJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Configured coding-agent CLI selection for this role when saved.",
+				typed[key], "The role's saved model and permission preference, when saved.",
 			); err != nil {
 				return err
 			}
@@ -178469,6 +179923,13 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "conversation_activity":
+			if err := validateConversationActivityJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The latest readable incoming positions, present when Highbay has a connected Chorus observation. Absent activity gives no evidence that either target is empty.",
+			); err != nil {
+				return err
+			}
 		case "current_design_source":
 			if err := validateCurrentDesignSourceJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -178615,6 +180076,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 				"adoption",
 				"agreement_summaries",
 				"checkable_merges",
+				"conversation_activity",
 				"current_design_source",
 				"designing",
 				"has_current_design",
@@ -179331,6 +180793,39 @@ func checkAgentBuildReportSubjectAgentBuildReportSubjectValue(in *AgentBuildRepo
 func checkAgentBuildReportSubjectBuildTargetIDValue(in BuildTargetID, active map[any]bool) (string, error) {
 	if !utf8.ValidString(string(in)) {
 		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkAgentExecutableValue checks text and cycles before conversion.
+func checkAgentExecutableValue(in *AgentExecutable) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkAgentExecutableAgentExecutableValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkAgentExecutableAgentExecutableValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAgentExecutableAgentExecutableValue(in *AgentExecutable, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Client)) {
+			return generatedJSONChildPath("", "client", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Program)) {
+			return generatedJSONChildPath("", "program", false), fmt.Errorf("invalid UTF-8")
+		}
 	}
 	return "", nil
 }
@@ -188301,6 +189796,74 @@ func checkContinueDesignValue(in *ContinueDesign) error {
 	return nil
 }
 
+// checkConversationActivityValue checks text and cycles before conversion.
+func checkConversationActivityValue(in *ConversationActivity) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkConversationActivityConversationActivityValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkConversationActivityConversationActivityValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkConversationActivityConversationActivityValue(in *ConversationActivity, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkConversationActivityConversationPositionValue(in.Channel, active); err != nil {
+			return generatedJSONChildPath("", "channel", false) + suffix, err
+		}
+		if suffix, err := checkConversationActivityConversationPositionValue(in.Inbox, active); err != nil {
+			return generatedJSONChildPath("", "inbox", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkConversationActivityConversationPositionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkConversationActivityConversationPositionValue(in *ConversationPosition, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Target)) {
+			return generatedJSONChildPath("", "target", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.Generation != nil {
+			if !utf8.ValidString(string(*in.Generation)) {
+				return generatedJSONChildPath("", "generation", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkConversationPositionValue checks text and cycles before conversion.
+func checkConversationPositionValue(in *ConversationPosition) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkConversationActivityConversationPositionValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkCopyOffBranchValue checks text and cycles before conversion.
 func checkCopyOffBranchValue(in *CopyOffBranch) error {
 	if in == nil {
@@ -192547,6 +194110,33 @@ func checkPendingBriefCorrectionValue(in *PendingBriefCorrection) error {
 	return nil
 }
 
+// checkPermissionPromptsValue checks text and cycles before conversion.
+func checkPermissionPromptsValue(in *PermissionPrompts) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkPermissionPromptsPermissionPromptsValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkPermissionPromptsPermissionPromptsValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkPermissionPromptsPermissionPromptsValue(in *PermissionPrompts, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
 // checkPersonQuestionAnswerValue checks text and cycles before conversion.
 func checkPersonQuestionAnswerValue(in *PersonQuestionAnswer) error {
 	if in == nil {
@@ -192747,6 +194337,33 @@ func checkProjectCheckRunningValue(in *ProjectCheckRunning) error {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
+}
+
+// checkProjectDefaultPermissionValue checks text and cycles before conversion.
+func checkProjectDefaultPermissionValue(in *ProjectDefaultPermission) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkProjectDefaultPermissionProjectDefaultPermissionValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkProjectDefaultPermissionProjectDefaultPermissionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkProjectDefaultPermissionProjectDefaultPermissionValue(in *ProjectDefaultPermission, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
 }
 
 // checkProjectSubjectValue checks text and cycles before conversion.
@@ -194747,6 +196364,24 @@ func checkSavedAgentChoiceSavedAgentChoiceValue(in *SavedAgentChoice, active map
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+		if branch1, ok := in.Permission.AsProjectDefault(); ok {
+			_ = branch1
+			if suffix, err := checkProjectDefaultPermissionProjectDefaultPermissionValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "permission", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Permission.AsChecksOn(); ok {
+			_ = branch1
+			if suffix, err := checkPermissionPromptsPermissionPromptsValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "permission", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Permission.AsUnattended(); ok {
+			_ = branch1
+			if suffix, err := checkAgentExecutableAgentExecutableValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "permission", false), "value", false) + suffix, err
+			}
+		}
 		if !utf8.ValidString(string(in.Client)) {
 			return generatedJSONChildPath("", "client", false), fmt.Errorf("invalid UTF-8")
 		}
@@ -198618,6 +200253,11 @@ func checkTeamConversationTeamMessageValue(in *TeamMessage, active map[any]bool)
 				return generatedJSONChildPath(generatedJSONChildPath("", "recipient", false), "value", false) + suffix, err
 			}
 		}
+		if in.IncomingGeneration != nil {
+			if !utf8.ValidString(string(*in.IncomingGeneration)) {
+				return generatedJSONChildPath("", "incoming_generation", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
 	}
 	return "", nil
 }
@@ -198815,7 +200455,7 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, active map[any]bool
 		if !utf8.ValidString(string(in.Assignment)) {
 			return generatedJSONChildPath("", "assignment", false), fmt.Errorf("invalid UTF-8")
 		}
-		if suffix, err := checkRoleAgentChoiceRoleAgentChoiceValue(in.Choice, active); err != nil {
+		if suffix, err := checkSavedAgentChoiceSavedAgentChoiceValue(in.Choice, active); err != nil {
 			return generatedJSONChildPath("", "choice", false) + suffix, err
 		}
 		if in.AttachedClient != nil {
@@ -202050,6 +203690,9 @@ func checkWorkspaceOverviewWorkspaceOverviewValue(in *WorkspaceOverview, active 
 		}
 		if suffix, err := checkTeamSnapshotTeamSnapshotValue(in.Team, active); err != nil {
 			return generatedJSONChildPath("", "team", false) + suffix, err
+		}
+		if suffix, err := checkConversationActivityConversationActivityValue(in.ConversationActivity, active); err != nil {
+			return generatedJSONChildPath("", "conversation_activity", false) + suffix, err
 		}
 		for index1, item1 := range in.Activity {
 			_ = index1

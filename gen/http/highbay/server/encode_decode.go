@@ -17250,7 +17250,7 @@ func marshalHighbayTeamRoleStateToTeamRoleStateResponseBody(v *highbay.TeamRoleS
 		ChannelReadSeq:        v.ChannelReadSeq,
 	}
 	if v.Choice != nil {
-		res.Choice = marshalHighbayRoleAgentChoiceToRoleAgentChoiceResponseBody(v.Choice)
+		res.Choice = marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody(v.Choice)
 	}
 	if v.Launched != nil {
 		res.Launched = marshalHighbayManagedAgentLaunchToManagedAgentLaunchResponseBody(v.Launched)
@@ -17272,16 +17272,76 @@ func marshalHighbayTeamRoleStateToTeamRoleStateResponseBody(v *highbay.TeamRoleS
 	return res
 }
 
-// marshalHighbayRoleAgentChoiceToRoleAgentChoiceResponseBody builds a value of
-// type *RoleAgentChoiceResponseBody from a value of type
-// *highbay.RoleAgentChoice.
-func marshalHighbayRoleAgentChoiceToRoleAgentChoiceResponseBody(v *highbay.RoleAgentChoice) *RoleAgentChoiceResponseBody {
-	res := &RoleAgentChoiceResponseBody{
-		Yolo:     v.Yolo,
+// marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody builds a value
+// of type *SavedAgentChoiceResponseBody from a value of type
+// *highbay.SavedAgentChoice.
+func marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody(v *highbay.SavedAgentChoice) *SavedAgentChoiceResponseBody {
+	res := &SavedAgentChoiceResponseBody{
 		Client:   v.Client,
 		Program:  v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
+	}
+	if v.Permission.Kind() != "" {
+		switch string(v.Permission.Kind()) {
+		case "project_default":
+			actual, _ := v.Permission.AsProjectDefault()
+			var obj *ProjectDefaultPermissionResponseBody
+			if actual != nil {
+				obj = marshalHighbayProjectDefaultPermissionToProjectDefaultPermissionResponseBody(actual)
+			}
+			u := res.Permission
+			u.SetProjectDefault((*ProjectDefaultPermissionResponseBody)(obj))
+			res.Permission = u
+		case "checks_on":
+			actual, _ := v.Permission.AsChecksOn()
+			var obj *PermissionPromptsResponseBody
+			if actual != nil {
+				obj = marshalHighbayPermissionPromptsToPermissionPromptsResponseBody(actual)
+			}
+			u := res.Permission
+			u.SetChecksOn((*PermissionPromptsResponseBody)(obj))
+			res.Permission = u
+		case "unattended":
+			actual, _ := v.Permission.AsUnattended()
+			var obj *AgentExecutableResponseBody
+			if actual != nil {
+				obj = marshalHighbayAgentExecutableToAgentExecutableResponseBody(actual)
+			}
+			u := res.Permission
+			u.SetUnattended((*AgentExecutableResponseBody)(obj))
+			res.Permission = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayProjectDefaultPermissionToProjectDefaultPermissionResponseBody
+// builds a value of type *ProjectDefaultPermissionResponseBody from a value of
+// type *highbay.ProjectDefaultPermission.
+func marshalHighbayProjectDefaultPermissionToProjectDefaultPermissionResponseBody(v *highbay.ProjectDefaultPermission) *ProjectDefaultPermissionResponseBody {
+	res := &ProjectDefaultPermissionResponseBody{}
+
+	return res
+}
+
+// marshalHighbayPermissionPromptsToPermissionPromptsResponseBody builds a
+// value of type *PermissionPromptsResponseBody from a value of type
+// *highbay.PermissionPrompts.
+func marshalHighbayPermissionPromptsToPermissionPromptsResponseBody(v *highbay.PermissionPrompts) *PermissionPromptsResponseBody {
+	res := &PermissionPromptsResponseBody{}
+
+	return res
+}
+
+// marshalHighbayAgentExecutableToAgentExecutableResponseBody builds a value of
+// type *AgentExecutableResponseBody from a value of type
+// *highbay.AgentExecutable.
+func marshalHighbayAgentExecutableToAgentExecutableResponseBody(v *highbay.AgentExecutable) *AgentExecutableResponseBody {
+	res := &AgentExecutableResponseBody{
+		Client:  v.Client,
+		Program: v.Program,
 	}
 
 	return res
@@ -17366,15 +17426,16 @@ func marshalHighbayProgressMilestoneToProgressMilestoneResponseBody(v *highbay.P
 // *TeamMessageResponseBody from a value of type *highbay.TeamMessage.
 func marshalHighbayTeamMessageToTeamMessageResponseBody(v *highbay.TeamMessage) *TeamMessageResponseBody {
 	res := &TeamMessageResponseBody{
-		ID:         v.ID,
-		Target:     v.Target,
-		Seq:        v.Seq,
-		Sender:     v.Sender,
-		SenderRole: v.SenderRole,
-		Model:      v.Model,
-		Text:       v.Text,
-		ReplyTo:    v.ReplyTo,
-		SentAtMs:   v.SentAtMs,
+		ID:                 v.ID,
+		Target:             v.Target,
+		Seq:                v.Seq,
+		Sender:             v.Sender,
+		SenderRole:         v.SenderRole,
+		Model:              v.Model,
+		Text:               v.Text,
+		ReplyTo:            v.ReplyTo,
+		SentAtMs:           v.SentAtMs,
+		IncomingGeneration: v.IncomingGeneration,
 	}
 	if v.Mentions != nil {
 		res.Mentions = make([]*TeamMessageMentionResponseBody, len(v.Mentions))
@@ -17447,21 +17508,6 @@ func marshalHighbaySeveralRecipientsToSeveralRecipientsResponseBody(v *highbay.S
 // *NoRecipientResponseBody from a value of type *highbay.NoRecipient.
 func marshalHighbayNoRecipientToNoRecipientResponseBody(v *highbay.NoRecipient) *NoRecipientResponseBody {
 	res := &NoRecipientResponseBody{}
-
-	return res
-}
-
-// marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody builds a value
-// of type *SavedAgentChoiceResponseBody from a value of type
-// *highbay.SavedAgentChoice.
-func marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody(v *highbay.SavedAgentChoice) *SavedAgentChoiceResponseBody {
-	res := &SavedAgentChoiceResponseBody{
-		Yolo:     v.Yolo,
-		Client:   v.Client,
-		Program:  v.Program,
-		Model:    v.Model,
-		Thinking: v.Thinking,
-	}
 
 	return res
 }
@@ -17732,6 +17778,21 @@ func marshalHighbayInstalledAgentExecutableToInstalledAgentExecutableResponseBod
 		Client:  v.Client,
 		Program: v.Program,
 		Title:   v.Title,
+	}
+
+	return res
+}
+
+// marshalHighbayRoleAgentChoiceToRoleAgentChoiceResponseBody builds a value of
+// type *RoleAgentChoiceResponseBody from a value of type
+// *highbay.RoleAgentChoice.
+func marshalHighbayRoleAgentChoiceToRoleAgentChoiceResponseBody(v *highbay.RoleAgentChoice) *RoleAgentChoiceResponseBody {
+	res := &RoleAgentChoiceResponseBody{
+		Yolo:     v.Yolo,
+		Client:   v.Client,
+		Program:  v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
 	}
 
 	return res
@@ -18126,6 +18187,34 @@ func marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(v *highbay.TeamSnapsho
 		}
 	} else {
 		res.DismissedNotices = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayConversationActivityToConversationActivityResponseBody builds
+// a value of type *ConversationActivityResponseBody from a value of type
+// *highbay.ConversationActivity.
+func marshalHighbayConversationActivityToConversationActivityResponseBody(v *highbay.ConversationActivity) *ConversationActivityResponseBody {
+	res := &ConversationActivityResponseBody{}
+	if v.Channel != nil {
+		res.Channel = marshalHighbayConversationPositionToConversationPositionResponseBody(v.Channel)
+	}
+	if v.Inbox != nil {
+		res.Inbox = marshalHighbayConversationPositionToConversationPositionResponseBody(v.Inbox)
+	}
+
+	return res
+}
+
+// marshalHighbayConversationPositionToConversationPositionResponseBody builds
+// a value of type *ConversationPositionResponseBody from a value of type
+// *highbay.ConversationPosition.
+func marshalHighbayConversationPositionToConversationPositionResponseBody(v *highbay.ConversationPosition) *ConversationPositionResponseBody {
+	res := &ConversationPositionResponseBody{
+		Target:            v.Target,
+		Generation:        v.Generation,
+		LatestIncomingSeq: v.LatestIncomingSeq,
 	}
 
 	return res

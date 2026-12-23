@@ -32,7 +32,7 @@ const workersStep = "Start build workers from the Highbay page."
 // never started is a value, not_started.
 func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error) {
 	record, roles := s.currentTeam()
-	observed, err := s.readTeam(ctx, record, roles, s.team.observed.chorusView())
+	observed, err := s.readTeam(ctx, record, roles)
 	return observed.Snapshot, err
 }
 
@@ -41,8 +41,7 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 // workspace request.
 func (s *Server) ReadWorkspaceTeam(ctx context.Context) (controlplane.WorkspaceTeam, error) {
 	record, roles := s.currentTeam()
-	view := s.team.observed.chorusView()
-	result, err := s.readTeam(ctx, record, roles, view)
+	result, err := s.readTeam(ctx, record, roles)
 	if err != nil {
 		return controlplane.WorkspaceTeam{}, err
 	}
@@ -50,15 +49,16 @@ func (s *Server) ReadWorkspaceTeam(ctx context.Context) (controlplane.WorkspaceT
 	return result, nil
 }
 
-// readTeam builds role observations with the channel history version
-// requested by its caller.
+// readTeam builds the role states, channel preview, and readable incoming
+// positions from the latest observation without calling Chorus.
 func (s *Server) readTeam(
-	ctx context.Context, record Record, roles []teamRole, view *genchorus.SwarmView,
+	ctx context.Context, record Record, roles []teamRole,
 ) (controlplane.WorkspaceTeam, error) {
 	if err := ctx.Err(); err != nil {
 		return controlplane.WorkspaceTeam{}, err
 	}
 	effectiveRoles := s.rolesWithLiveSlices(ctx, roles)
+	view, chorusStatus := s.team.observed.chorusView()
 	result := &genhighbay.TeamSnapshot{
 		Team:             record.Team,
 		Channel:          "#" + record.Team,
@@ -66,9 +66,10 @@ func (s *Server) readTeam(
 		RecentMessages:   []*genhighbay.TeamMessage{},
 		SavedChoices:     make(map[string]*genhighbay.SavedAgentChoice, len(record.SavedChoices)),
 		DismissedNotices: append([]string{}, record.DismissedNotices...),
-		ChorusStatus:     s.team.observed.chorusStatus(),
+		ChorusStatus:     chorusStatus,
 	}
 	var readSeqByHandle map[string]int
+	var primaryChannel *genchorus.Channel
 	if view != nil {
 		s.state.mu.Lock()
 		questions := slices.Clone(s.state.Record.PersonQuestions)
@@ -76,6 +77,7 @@ func (s *Server) readTeam(
 		result.ConversationVersion = conversationVersion(view.Etag, questions)
 		for _, channel := range view.Channels {
 			if channel.Name == result.Channel {
+				primaryChannel = channel
 				if len(channel.Positions) > 0 {
 					readSeqByHandle = make(map[string]int, len(channel.Positions))
 					for _, pos := range channel.Positions {
@@ -103,19 +105,16 @@ func (s *Server) readTeam(
 		result.MaxParallelBuilders = testwriter.MaxParallelBuilders
 	}
 	for role, saved := range record.SavedChoices {
-		choice := &genhighbay.SavedAgentChoice{
-			Client: saved.Client, Program: saved.Program,
-			Model: cloneChoiceOption(saved.Model), Thinking: cloneChoiceOption(saved.Thinking),
-		}
-		if permissions := saved.permissions(); permissions != nil {
-			unattended := permissions.allows(saved.Client, saved.Program)
-			choice.Yolo = &unattended
-		}
-		result.SavedChoices[role] = choice
+		result.SavedChoices[role] = saved.snapshot()
 	}
 	now := s.now()
 	guideClient := s.state.guideClient()
 	observed := controlplane.WorkspaceTeam{Snapshot: result}
+	if view != nil && chorusStatus == "connected" {
+		observed.ConversationActivity = conversationActivity(
+			view, primaryChannel, result.Channel, userHandle(record),
+		)
+	}
 	for _, role := range roles {
 		state, activityPending, recovery, work := s.team.observed.observeRole(now, role, s.team.dependencies.Shell)
 		if work != (controlplane.ObservedWorkspaceWork{}) {
@@ -142,12 +141,7 @@ func (s *Server) readTeam(
 			}
 			observed.RestartingWorkers[role.Handle] = recovery.targetID
 		}
-		if saved := result.SavedChoices[role.Role]; saved != nil {
-			state.Choice = &genhighbay.RoleAgentChoice{
-				Client: saved.Client, Program: saved.Program, Model: saved.Model, Thinking: saved.Thinking,
-				Yolo: saved.Yolo != nil && *saved.Yolo,
-			}
-		}
+		state.Choice = result.SavedChoices[role.Role]
 		if role.Role == "guide" && guideClient != "" {
 			state.AttachedClient = &guideClient
 		}
@@ -646,16 +640,6 @@ func (s *Server) removeBuildersExcept(keep map[string]bool) error {
 		}
 	}
 	return nil
-}
-
-// chorusStatus says whether the latest Chorus read succeeded.
-func (o *teamObservation) chorusStatus() string {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
-	if o.chorusConnected {
-		return "connected"
-	}
-	return "unavailable"
 }
 
 // conversationVersion combines Chorus's view Etag with the project's saved

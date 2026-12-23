@@ -3,7 +3,7 @@
 import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Button, DockTabActive, DropdownItem, DropdownMenu, EditorSuggestions, FileInput, Icon, LinkButton,
-  ProjectChannelAudience, RoleAvatar, Select, Textarea, WorkspaceLink, renderMessageMarkdown, usePresence,
+  ProjectChannelAudience, RoleAvatar, Select, Textarea, WorkspaceLink, renderMessageMarkdown,
 } from "../../ui";
 import { attachmentError } from "../../domain/attachments";
 import { verificationReplyAddress, type VerdictAddress } from "../../domain/journey";
@@ -53,6 +53,11 @@ interface ProjectChannelProps {
   offline?: boolean;
   readingPosition: ChannelReadingPosition;
   onRememberReading: (position: ChannelReadingPosition) => void;
+  // unreadCount counts the loaded posts the person hasn't read (domain/unread.ts).
+  unreadCount: number;
+  // onRead reports the posts the channel displays while the reader is at the
+  // bottom. The controller records them read only while the page is visible.
+  onRead: (shown: readonly TeamMessage[]) => void;
   busy: boolean;
   disabled: boolean;
   message: string | null;
@@ -82,8 +87,12 @@ const draftNotices: Record<ChannelDraftNotice, string> = {
   sending: "Your message is still sending. Wait for it to finish before starting a new draft here.",
 };
 
-function isPaneScrolledUp(pane: HTMLElement): boolean {
-  return pane.scrollHeight - pane.clientHeight - pane.scrollTop >= 24;
+// isPaneScrolledUp reports whether posts lie below the reader's view: 24 px
+// or more, or, while Jump to latest shows under the messages, at least its
+// height. The bar steps aside when what is left below fits the space it frees,
+// so leaving it moves the messages by at most the last scroll step.
+function isPaneScrolledUp(pane: HTMLElement, jumpBar: HTMLElement | null): boolean {
+  return pane.scrollHeight - pane.clientHeight - pane.scrollTop >= Math.max(24, jumpBar?.offsetHeight ?? 0);
 }
 
 function hasLayoutMetrics(pane: HTMLElement): boolean {
@@ -98,7 +107,7 @@ export function ProjectChannel({
   waitingMessageKeys, personQuestionMessageKeys, personQuestionByRefKey,
   questionDismissals, announceDismissalFailures = false, onDismissQuestion,
   deliveryTracker, offline = false,
-  readingPosition, onRememberReading, busy, disabled,
+  readingPosition, onRememberReading, unreadCount, onRead, busy, disabled,
   message, readError, replyTo, draftNotice, replyChoice, onCancelReply, onReplyMessage, onConsumeMoveDraftFocus,
   onMoveDraft, onDismissReplyChoice, onOpenVerificationLine, onRecipient, onRefresh, onTerminal, startRole,
   onWords, onFiles, onSend,
@@ -111,7 +120,6 @@ export function ProjectChannel({
   // posts are the question thread the person reads and replies in.
   const allMessages = conversation?.messages.filter((item) => showsChannelMessage(item, personQuestionMessageKeys)) ?? [];
   const [firstVisibleID, setFirstVisibleID] = useState(readingPosition.firstVisibleID);
-  const [seenID, setSeenID] = useState(readingPosition.seenID);
   const [following, setFollowing] = useState(readingPosition.following);
   const [hasOffscreenLatest, setHasOffscreenLatest] = useState(
     readingPosition.hasOffscreenLatest ?? !readingPosition.following,
@@ -130,13 +138,15 @@ export function ProjectChannel({
   const sendSeq = useRef(0);
   const followSeqRef = useRef(readingPosition.followSeq ?? 0);
   const scroller = useRef<HTMLDivElement>(null);
+  const jumpBar = useRef<HTMLDivElement>(null);
   const remembered = useRef(readingPosition);
   const earlierHeight = useRef<number | null>(null);
   const start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) :
     Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID));
   const latest = allMessages.at(-1)?.id;
-  const seenIndex = seenID === undefined ? -1 : allMessages.findIndex((item) => item.id === seenID);
-  const unseen = seenIndex === -1 ? 0 : allMessages.length - seenIndex - 1;
+  const shown = allMessages.slice(start);
+  // shownRef holds the last committed window for the page's return to view.
+  const shownRef = useRef(shown);
   const parentMessage = channelReplyParent(allMessages, conversation?.channel, replyTo);
   const nextMessage = replyChoice === null ? undefined
     : allMessages.find((message) => teamMessageRefMatches(message, replyChoice.reply.source));
@@ -194,7 +204,7 @@ export function ProjectChannel({
         const itemRect = el.getBoundingClientRect();
         const delta = itemRect.top - paneRect.top - Math.max(0, (container.clientHeight - itemRect.height) / 2);
         container.scrollTop = Math.max(0, container.scrollTop + delta);
-        const offscreen = hasLayoutMetrics(container) ? isPaneScrolledUp(container) : false;
+        const offscreen = hasLayoutMetrics(container) ? isPaneScrolledUp(container, jumpBar.current) : false;
         setFollowing(!offscreen);
         setHasOffscreenLatest(offscreen);
         remembered.current.following = !offscreen;
@@ -232,18 +242,16 @@ export function ProjectChannel({
     setFollowing(true);
     setHasOffscreenLatest(false);
     setFirstVisibleID(null);
-    setSeenID(readingPosition.seenID ?? latest);
     const pane = scroller.current;
     if (active && pane !== null) pane.scrollTop = pane.scrollHeight;
     remembered.current = {
       firstVisibleID: null,
-      seenID: readingPosition.seenID ?? latest,
       scrollTop: pane?.scrollTop ?? readingPosition.scrollTop,
       following: true,
       hasOffscreenLatest: false,
       followSeq: nextFollowSeq,
     };
-  }, [active, latest, readingPosition]);
+  }, [active, readingPosition]);
 
   useLayoutEffect(() => {
     const pane = scroller.current;
@@ -253,6 +261,9 @@ export function ProjectChannel({
   const deliveryPhase = deliveryTracker?.phase;
   const messageCount = allMessages.length;
 
+  // Each new transcript runs this again, even with the same posts: a
+  // reconnect can restore the generations an outage withheld, and a reader
+  // following those posts reads them where they are.
   useLayoutEffect(() => {
     const pane = scroller.current;
     if (!active || pane === null) return;
@@ -261,31 +272,42 @@ export function ProjectChannel({
       pane.scrollTop += pane.scrollHeight - earlierHeight.current;
       earlierHeight.current = null;
       if (hasLayoutMetrics(pane)) {
-        nextOffscreen = isPaneScrolledUp(pane);
+        nextOffscreen = isPaneScrolledUp(pane, jumpBar.current);
         setHasOffscreenLatest(nextOffscreen);
       }
     } else if (following && remembered.current.following) {
       pane.scrollTop = pane.scrollHeight;
-      setSeenID(latest);
+      onRead(shown);
       if (hasOffscreenLatest) {
         nextOffscreen = false;
         setHasOffscreenLatest(false);
       }
     } else if (hasLayoutMetrics(pane)) {
-      nextOffscreen = isPaneScrolledUp(pane);
+      nextOffscreen = isPaneScrolledUp(pane, jumpBar.current);
       if (nextOffscreen !== hasOffscreenLatest) {
         setHasOffscreenLatest(nextOffscreen);
       }
     }
+    shownRef.current = shown;
     remembered.current = {
       firstVisibleID,
-      seenID: following ? latest : seenID,
       scrollTop: pane.scrollTop,
       following,
       hasOffscreenLatest: following ? false : nextOffscreen,
       followSeq: followSeqRef.current,
     };
-  }, [active, deliveryPhase, firstVisibleID, following, hasOffscreenLatest, latest, messageCount, seenID, start]);
+  }, [active, conversation, deliveryPhase, firstVisibleID, following, hasOffscreenLatest, latest, messageCount, start]);
+
+  // A reader who returns to the page while following the latest posts reads
+  // the ones that arrived while it was hidden.
+  useEffect(() => {
+    if (!active) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && remembered.current.following) onRead(shownRef.current);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [active, onRead]);
 
   useEffect(() => {
     const pane = scroller.current;
@@ -296,7 +318,7 @@ export function ProjectChannel({
         remembered.current.scrollTop = pane.scrollTop;
         remembered.current.hasOffscreenLatest = false;
       } else if (hasLayoutMetrics(pane)) {
-        const offscreen = isPaneScrolledUp(pane);
+        const offscreen = isPaneScrolledUp(pane, jumpBar.current);
         remembered.current.hasOffscreenLatest = offscreen;
         setHasOffscreenLatest(offscreen);
       }
@@ -404,11 +426,9 @@ export function ProjectChannel({
     if (pane !== null) pane.scrollTop = pane.scrollHeight;
     setFollowing(true);
     setHasOffscreenLatest(false);
-    setSeenID(latest);
     setFirstVisibleID(null);
     remembered.current = {
       firstVisibleID: null,
-      seenID: latest,
       scrollTop: pane?.scrollTop ?? 0,
       following: true,
       hasOffscreenLatest: false,
@@ -464,7 +484,7 @@ export function ProjectChannel({
         el.focus({ preventScroll: true });
       }
       if (container !== null && hasLayoutMetrics(container)) {
-        const offscreen = isPaneScrolledUp(container);
+        const offscreen = isPaneScrolledUp(container, jumpBar.current);
         setFollowing(!offscreen);
         setHasOffscreenLatest(offscreen);
         remembered.current.following = !offscreen;
@@ -474,9 +494,7 @@ export function ProjectChannel({
     });
   }
 
-  const showJumpToLatest = active && !following && (hasOffscreenLatest || unseen > 0);
-  const jumpButton = useRef<HTMLDivElement>(null);
-  const jumpPresence = usePresence(showJumpToLatest, jumpButton);
+  const showJumpToLatest = active && !following && (hasOffscreenLatest || unreadCount > 0);
 
   return (
     <div className="workspace-channel">
@@ -490,19 +508,19 @@ export function ProjectChannel({
           onScroll={(event) => {
             if (!active) return;
             const pane = event.currentTarget;
-            const offscreen = isPaneScrolledUp(pane);
+            const offscreen = isPaneScrolledUp(pane, jumpBar.current);
             const atLatest = !offscreen;
             remembered.current.scrollTop = pane.scrollTop;
             remembered.current.following = atLatest;
             remembered.current.hasOffscreenLatest = offscreen;
             setFollowing(atLatest);
             setHasOffscreenLatest(offscreen);
-            if (atLatest) setSeenID(latest);
+            if (atLatest) onRead(shown);
             else if (firstVisibleID === null) setFirstVisibleID(allMessages[start]?.id ?? null);
           }}>
           {start > 0 ? <div className="channel-earlier"><Button variant="ghost" onClick={showEarlier}>Load earlier messages</Button></div> : null}
           <ol className="workspace-messages">
-            {allMessages.slice(start).map((entry) => {
+            {shown.map((entry) => {
               const agent = entry.sender_role === "peer" ? undefined : roleBySender.get(entry.sender);
               const mention = agent === undefined ? undefined : allCandidates.find((candidate) =>
                 candidate.role === agent.role && (candidate.key === agent.handle || candidate.key === agent.role));
@@ -633,10 +651,13 @@ export function ProjectChannel({
             })}
           </ol>
         </div>
-        {jumpPresence.mounted ? (
-          <div ref={jumpButton} className="channel-jump ui-scroll-jump" data-state={jumpPresence.state} inert={!showJumpToLatest}>
+        {/* Jump to latest takes its own row under the messages, so it never
+            covers a sender, a line or a Reply. It leaves at once, so the
+            messages take its place before a jump scrolls them. */}
+        {showJumpToLatest ? (
+          <div ref={jumpBar} className="channel-jump ui-scroll-jump">
             <Button variant="secondary" onClick={() => jumpToLatest(true)}>
-              Jump to latest{unseen === 0 ? "" : ` · ${unseen} new`}
+              Jump to latest{unreadCount === 0 ? "" : ` · ${unreadCount} new`}
             </Button>
           </div>
         ) : null}

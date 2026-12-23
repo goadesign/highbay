@@ -58,10 +58,6 @@ type (
 		Team string `json:"team,omitempty"`
 		// SavedChoices remembers the last valid worker settings for each role.
 		SavedChoices map[string]roleChoice `json:"saved_choices,omitempty"`
-		// UnattendedAgentDefaults enables the advertised permission mode for a
-		// new managed role with no saved preference. Previous projects keep
-		// their original default when this field is absent.
-		UnattendedAgentDefaults bool `json:"unattended_agent_defaults,omitempty"`
 		// MaxParallelBuilders is the maximum for future builds. Zero means the owner
 		// has not chosen a cap and the project uses its supported maximum.
 		MaxParallelBuilders int `json:"max_parallel_builders,omitempty"`
@@ -519,7 +515,7 @@ func (s *State) initialize(owner string, freePort func() (int, error)) (bool, er
 	}
 	s.Record = Record{
 		ID: id, Directory: s.Record.Directory, Owner: owner, Port: port,
-		Agents: map[string]agentRecord{}, UnattendedAgentDefaults: true,
+		Agents: map[string]agentRecord{},
 	}
 	if err := s.save(); err != nil {
 		return false, err
@@ -703,8 +699,10 @@ func recordReadError(dir, project string, err error) error {
 
 // stateFileError names the record of the project folder project, kept in its private
 // state folder dir, and the step that repairs it: a record this account cannot read
-// gets its permissions back, and a damaged one is restored, or its folder set aside so
-// the project folder starts again as a new, empty project. Discovery walks up through
+// gets its permissions back, a saved choice Highbay refuses is repaired in place with
+// permission prompts on, never deleted, and a damaged record is
+// restored, or its folder
+// set aside so the project folder starts again as a new, empty project. Discovery walks up through
 // parent folders, so project can be a parent of the folder where Highbay starts; the step
 // names project as the folder to start Highbay in, since a start in a subfolder would
 // create a new project for that subfolder instead.
@@ -712,6 +710,10 @@ func stateFileError(dir, project string, err error) error {
 	path := filepath.Join(dir, "project.json")
 	if errors.Is(err, errNotPrivateFile) || errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.ELOOP) {
 		return fmt.Errorf("the record of the Highbay project in %s cannot be read: %s: %w; make it a regular file of this account that only this account can read and write (chmod 600 %s, and chown it to this account if another account owns it), then try again", project, path, err, path)
+	}
+	var choice damagedSavedChoice
+	if errors.As(err, &choice) {
+		return fmt.Errorf("the record of the Highbay project in %s has a saved choice Highbay can't start a role from: %s: %w; %s", project, path, err, choice.repair(path))
 	}
 	return fmt.Errorf("the record of the Highbay project in %s is damaged: %s: %w; restore it from a backup and try again, or move the folder %s out of %s, then start Highbay in %s again to make that project folder a new, empty Highbay project", project, path, err, dir, filepath.Dir(dir), project)
 }

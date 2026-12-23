@@ -157,13 +157,16 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     module, exports: module.exports, window, crypto: webcrypto,
     require: (name) => name.startsWith("@xterm/") || name.includes("model-viewer") ? {} : uiRequire(name),
   });
-  const codex = { client: "codex", program: "/agents/codex", yolo: true };
-  const cursor = { client: "cursor", program: "/agents/cursor", model: "default", yolo: false };
-  const claude = { client: "claude", program: "/agents/claude", yolo: true };
+  const codex = { client: "codex", program: "/agents/codex" };
+  const cursor = { client: "cursor", program: "/agents/cursor", model: "default" };
+  const claude = { client: "claude", program: "/agents/claude" };
+  // A saved choice always carries its permission; a model pick never does.
+  const saved = (choice, permission = { type: "project_default", value: {} }) => ({ ...choice, permission });
+  const plain = (value) => JSON.parse(JSON.stringify(value));
   const installed = [codex, cursor, claude].map(({ client, program }) => ({
     client, program, yolo_supported: true, launch_options_status: client === "cursor" ? "unavailable" : "reported",
   }));
-  const options = { agents: installed, suggested_choices: { guide: codex, skeptic: claude } };
+  const options = { agents: installed, suggested_choices: { guide: { ...codex, yolo: true }, skeptic: { ...claude, yolo: true } } };
   const team = { roles: [], saved_choices: {} };
   const calls = [];
   const host = {
@@ -181,7 +184,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   };
   let controller = module.exports.createBriefController(host);
   const composer = () => controller.renderComposer(false).props;
-  const picker = () => composer().launchOptions.props.children[1].props;
+  const picker = () => composer().launchOptions.props;
   const submit = async () => {
     composer().onSubmit();
     await new Promise(setImmediate);
@@ -190,10 +193,10 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   composer().onWords("Let staff look up an order by its number.");
   const other = module.exports.createBriefController({ ...host, draftScope: "other" });
   assert.equal(other.state.draft.words, "");
-  assert.equal(picker().choices.guide, codex);
-  team.saved_choices = { guide: cursor, skeptic: codex };
-  assert.deepEqual({ ...picker().choices.guide }, cursor, "saving Models changes the existing draft's Architect");
-  assert.deepEqual({ ...picker().choices.skeptic }, codex, "the existing draft follows the saved Skeptic too");
+  assert.deepEqual(plain(picker().choices.guide), codex);
+  team.saved_choices = { guide: saved(cursor), skeptic: saved(codex) };
+  assert.deepEqual(plain(picker().choices.guide), cursor, "saving Models changes the existing draft's Architect");
+  assert.deepEqual(plain(picker().choices.skeptic), codex, "the existing draft follows the saved Skeptic too");
   await submit();
   assert.equal(calls[0].operation, "submit_brief");
   assert.equal(calls[0].payload.architect_choice, undefined, "submitting words must leave the server's Architect preference alone");
@@ -203,7 +206,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   picker().onChoice("guide", claude);
   picker().onChoice("skeptic", cursor);
   assert.notEqual(sibling.state.draft.key, controller.state.draft.key, "a choice edited in one tab needs its own submission");
-  team.saved_choices = { ...team.saved_choices, guide: { ...claude, yolo: false } };
+  team.saved_choices = { ...team.saved_choices, guide: saved(claude, { type: "checks_on", value: {} }) };
   controller = module.exports.createBriefController(host);
   assert.equal(picker().choices.guide.client, "claude", "reopening retains an explicit Architect");
   assert.equal(picker().choices.skeptic.client, "cursor", "reopening retains an explicit Skeptic");
@@ -224,9 +227,9 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   await submit();
   assert.equal(calls.length, 3, "a missing explicit choice cannot silently disappear from the request");
   stored.clear();
-  team.saved_choices = { guide: cursor, skeptic: codex };
+  team.saved_choices = { guide: saved(cursor), skeptic: saved(codex) };
   controller = module.exports.createBriefController(host);
-  assert.equal(picker().choices.guide, codex, "a missing inherited choice uses the server suggestion");
+  assert.deepEqual(plain(picker().choices.guide), codex, "a missing inherited choice uses the server suggestion");
 
   // A checked commit needs its own decision. Neither a normal submit nor a
   // choice from a previously displayed commit can authorize a fresh review.
@@ -323,21 +326,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(calls.at(-1).operation, "start_repository_brief");
   assert.equal(calls.at(-1).payload.strategy, "migrate_first", "the saved request carries the choice the owner saw");
 
-  const [draftKey] = stored.keys();
-  stored.set(draftKey, JSON.stringify({ ...controller.state.draft, skipPermissions: false }));
   host.getAdoption = () => undefined;
-  controller = module.exports.createBriefController(host);
-  const count = calls.length;
-  assert.equal(composer().disabled, true, "an older draft pauses for an explicit review of permissions");
-  await submit();
-  assert.equal(calls.length, count);
-  const permissionReview = composer().launchOptions.props.children[0];
-  assert.equal(permissionReview.props.children[1].props.children, "Open Models");
-  permissionReview.props.children[2].props.onClick();
-  await submit();
-  assert.equal(calls.length, count + 1, "the owner can continue with current permissions after the review");
-  assert.equal(calls.at(-1).payload.architect_choice?.yolo, undefined);
-  assert.equal(calls.at(-1).payload.skeptic_choice?.yolo, undefined);
 
   // While a blocker takes the place of the request form, the words typed
   // before it survive a reload and fill the form that returns after the fix.
@@ -5056,7 +5045,7 @@ function bundleChannelModule(entry, stored = new Map(), runtime = {}) {
     getItem: (key) => stored.get(key) ?? null,
     setItem: (key, value) => stored.set(key, value),
     removeItem: (key) => stored.delete(key),
-  } };
+  }, addEventListener: () => {}, removeEventListener: () => {} };
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const external = ["react", "react/jsx-runtime", "react-dom", "@xterm/*", "../model-viewer/model-viewer.js"];
   if (runtime.window === undefined) external.push("@radix-ui/*");
@@ -5157,6 +5146,264 @@ test("silent dismissal calls dismiss_person_question without posting to Chorus a
     "a request missing from the short recent list loads its full transcript context after reloading");
 });
 
+// The person's read marks decide "New messages" on the closed Agents row and
+// the "Jump to latest · N new" count: a first visit shows no old backlog, a
+// conversation seen empty or replaced counts its first post, own sends and
+// posts without a generation never count, only a visible page reads, and
+// marks only move forward across tabs, reloads and blocked storage.
+test("Project channel read marks count only unread incoming posts and land New messages on the first one", async (t) => {
+  const generation = "g1";
+  const post = (seq, sender, incoming = true) => ({
+    id: "#team:" + seq, seq, target: "#team", sender, sender_role: sender === "you" ? "you" : "guide",
+    text: "Post " + seq, mentions: [], sent_at_ms: 1000 + seq,
+    ...(incoming ? { incoming_generation: generation } : {}),
+  });
+  const activity = (channel, inbox = { target: "@you", latest_incoming_seq: 0 }) => ({
+    channel: { target: "#team", ...channel }, inbox,
+  });
+
+  await t.test("the unread rules", () => {
+    const unread = bundleChannelModule("src/domain/unread.ts");
+    const first = unread.firstMarks(new Map(), activity({ generation, latest_incoming_seq: 7 }));
+    assert.equal(JSON.stringify([...first]), JSON.stringify([["#team\ng1", 7], ["@you", 0]]),
+      "a first visit marks the channel's newest post and records the inbox as seen empty");
+    assert.equal(unread.hasUnread(first, activity({ generation, latest_incoming_seq: 7 })), false,
+      "a first visit shows no old backlog");
+    assert.equal(unread.firstMarks(first, activity({ generation, latest_incoming_seq: 9 })).size, 0,
+      "a conversation seen before keeps its mark");
+    assert.equal(unread.hasUnread(first, activity({ generation, latest_incoming_seq: 7 },
+      { target: "@you", generation: "i1", latest_incoming_seq: 1 })), true,
+    "the first post in an inbox seen empty is new");
+    assert.equal(unread.hasUnread(first, activity({ generation: "g2", latest_incoming_seq: 1 })), true,
+      "a replaced channel counts its first post");
+    assert.equal(unread.hasUnread(first, activity({ latest_incoming_seq: 0 })), false,
+      "a position without a generation claims nothing");
+    assert.equal(unread.hasUnread(new Map(), activity({ generation, latest_incoming_seq: 7 })), false,
+      "a conversation this profile never saw has no mark to be after");
+
+    const messages = [post(7, "architect"), post(8, "you", false), post(9, "builder"), post(10, "architect")];
+    assert.equal(unread.firstUnread(first, messages)?.id, "#team:9", "an own send is never the first unread post");
+    assert.equal(unread.unreadCount(first, messages), 2, "own sends are not counted");
+    assert.equal(JSON.stringify([...unread.readThrough(messages.slice(0, 3))]), JSON.stringify([["#team\ng1", 9]]),
+      "reading moves the mark to the last incoming post shown");
+    assert.equal(unread.readThrough([post(8, "you", false)]).size, 0,
+      "posts without a generation move no mark");
+    const read = new Map([...first, ...unread.readThrough(messages)]);
+    assert.equal(unread.hasUnread(read, activity({ generation: "g2", latest_incoming_seq: 1 })), true,
+      "a transcript from the old generation cannot mark the replaced channel read");
+  });
+
+  await t.test("marks are saved forward only for this project", () => {
+    const stored = new Map();
+    const { createReadMarks } = bundleChannelModule("src/features/agents/read-marks.ts", stored);
+    const tab = createReadMarks("project-a");
+    const other = createReadMarks("project-a");
+    assert.equal(tab.advance(new Map([["#team\ng1", 9], ["@you", 0]])), true);
+    assert.equal(other.advance(new Map([["#team\ng1", 5]])), false, "another tab cannot move a mark back");
+    assert.equal(other.marks.get("#team\ng1"), 9, "another tab reads the saved mark");
+    assert.equal(createReadMarks("project-b").marks.size, 0, "a new project at the same address starts unread-free");
+    stored.set("highbay.project-c.read-marks", JSON.stringify({ "#team\ng1": -1, "@you": "3", "#other": 2 }));
+    assert.equal(JSON.stringify([...createReadMarks("project-c").marks]), JSON.stringify([["#other", 2]]),
+      "a saved mark that is not a whole number of posts is dropped");
+
+    const blocked = bundleChannelModule("src/features/agents/read-marks.ts", new Map(), {
+      window: { localStorage: {
+        getItem: () => { throw new Error("blocked"); },
+        setItem: () => { throw new Error("blocked"); },
+      } },
+    }).createReadMarks("project-a");
+    assert.equal(blocked.advance(new Map([["#team\ng1", 4]])), true);
+    assert.equal(blocked.marks.get("#team\ng1"), 4, "blocked storage keeps the marks while the tab stays open");
+
+    assert.equal(tab.changedBy("highbay.project-b.read-marks"), false, "another project's marks are not these");
+    assert.equal(tab.changedBy("highbay.project-a.read-marks"), true, "another tab saved these marks");
+    assert.equal(tab.changedBy(null), true, "cleared storage may have moved them");
+  });
+
+  await t.test("a stale transcript from a replaced stream cannot take the landing", async () => {
+    const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", new Map(), {
+      document: { activeElement: null, visibilityState: "visible" },
+    });
+    const replaced = [1, 2].map((seq) => ({ ...post(seq, "builder"), incoming_generation: "g2" }));
+    let transcript = [6, 7, 8].map((seq) => post(seq, "architect"));
+    let version = "v1";
+    let current = activity({ generation, latest_incoming_seq: 5 });
+    let ctrl;
+    let refreshing;
+    const team = () => ({
+      team: "team", channel: "#team", chorus_status: "connected", roles: [], recent_messages: [], conversation_version: version,
+    });
+    const signal = new AbortController().signal;
+    ctrl = createAgentsController({
+      draftScope: "project-a",
+      request: async () => ({ ok: true, result: { team: "team", channel: "#team", chorus_status: "connected", messages: transcript } }),
+      refresh: () => (refreshing = ctrl.refreshConversationIfNeeded(team(), [], signal, current)),
+      render: () => {},
+      canAct: () => true,
+      isSessionActive: () => true,
+    });
+    ctrl.openChannel();
+    await refreshing;
+    ctrl.collapse();
+    version = "v2";
+    transcript = replaced;
+    current = activity({ generation: "g2", latest_incoming_seq: 2 });
+    await ctrl.refreshConversationIfNeeded(team(), [], signal, current);
+    assert.equal(ctrl.state.newMessages, true, "the replaced stream's posts are new");
+    ctrl.openNewMessages({});
+    assert.equal(ctrl.state.focusMessageID ?? null, null, "the earlier transcript's unread post does not take the landing");
+    await refreshing;
+    assert.equal(ctrl.state.focusMessageID, "#team:1", "the current transcript lands on the replaced stream's first post");
+  });
+
+  await t.test("only a visible page reads, and New messages lands on the first unread post", async () => {
+    const stored = new Map();
+    const page = { activeElement: null, visibilityState: "hidden" };
+    const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", stored, {
+      document: page,
+    });
+    const messages = [post(1, "architect"), post(2, "architect"), post(3, "you", false), post(4, "builder"), post(5, "architect")];
+    const team = (version) => ({
+      team: "team", channel: "#team", chorus_status: "connected", roles: [], recent_messages: [], conversation_version: version,
+    });
+    const before = activity({ generation, latest_incoming_seq: 2 });
+    const after = activity({ generation, latest_incoming_seq: 5 });
+    const signal = new AbortController().signal;
+    let ctrl;
+    let refreshing;
+    const reads = [];
+    const host = {
+      draftScope: "project-a",
+      request: async (method, payload) => {
+        reads.push({ method, payload });
+        return { ok: true, result: { team: "team", channel: "#team", chorus_status: "connected", messages } };
+      },
+      refresh: () => (refreshing = ctrl.refreshConversationIfNeeded(team("v2"), [], signal, after)),
+      render: () => {},
+      canAct: () => true,
+      isSessionActive: () => true,
+    };
+    ctrl = createAgentsController(host);
+    await ctrl.refreshConversationIfNeeded(team("v1"), [], signal, undefined);
+    assert.equal(stored.size, 0, "a refresh without Chorus's view records nothing");
+    await ctrl.refreshConversationIfNeeded(team("v1"), [], signal, before);
+    assert.equal(ctrl.state.newMessages, false, "the first view records the backlog as seen");
+    await ctrl.refreshConversationIfNeeded(team("v2"), [], signal, after);
+    assert.equal(ctrl.state.newMessages, true, "posts 4 and 5 are new");
+    assert.equal(reads.length, 0, "the closed panel loads no transcript");
+
+    ctrl.markRead(messages);
+    assert.equal(ctrl.state.newMessages, true, "a hidden page reads nothing");
+    page.visibilityState = "visible";
+    ctrl.openNewMessages({});
+    assert.equal(ctrl.state.open && ctrl.state.tab, "channel");
+    ctrl.markRead(messages);
+    assert.equal(ctrl.state.newMessages, true, "nothing is read while New messages waits for its transcript");
+    await refreshing;
+    assert.equal(JSON.stringify(reads.map(({ method }) => method)),
+      JSON.stringify(["get_team_conversation"]), "opening the channel loads one transcript with its generations");
+    assert.equal(ctrl.state.focusMessageID, "#team:4", "New messages lands on the first unread post, after the own send");
+    assert.equal(ctrl.unreadIn(messages), 2);
+
+    ctrl.markRead(messages.slice(0, 4));
+    assert.equal(ctrl.unreadIn(messages), 1, "only the posts shown are read");
+    ctrl.markRead(messages);
+    assert.equal(ctrl.state.newMessages, false);
+
+    let renders = 0;
+    const otherTab = createAgentsController({ ...host, render: () => renders++ });
+    await otherTab.refreshConversationIfNeeded(team("v2"), [], signal, activity({ generation, latest_incoming_seq: 7 }));
+    assert.equal(otherTab.state.newMessages, true, "posts 6 and 7 are new in the other tab");
+    ctrl.markRead([...messages, post(6, "architect"), post(7, "builder")]);
+    otherTab.storageChanged("highbay.project-b.read-marks");
+    assert.equal(renders, 0, "another project's save does not re-render");
+    otherTab.storageChanged("highbay.project-a.read-marks");
+    assert.equal(renders, 1, "this project's save in another tab re-renders");
+    assert.equal(otherTab.state.newMessages, false, "the re-render no longer shows what the first tab read");
+    const reloaded = createAgentsController({ ...host, refresh: async () => true });
+    await reloaded.refreshConversationIfNeeded(team("v2"), [], signal, after);
+    assert.equal(reloaded.state.newMessages, false, "the read position survives a reload");
+  });
+
+  // While the transcript loads, the person may move on: to another control
+  // or another tab. The landing then moves nothing, and the posts Project
+  // channel showed meanwhile are read.
+  await t.test("New messages lands only while the reader stays where it left them", async (t) => {
+    const control = () => ({ isConnected: true, closest: () => null });
+    const editor = control();
+    const messages = [post(1, "architect"), post(2, "builder"), post(3, "architect")];
+    const team = { team: "team", channel: "#team", chorus_status: "connected", roles: [], recent_messages: [],
+      conversation_version: "v1" };
+    const signal = new AbortController().signal;
+    const cases = [
+      { name: "a reader who stays lands on the first unread post", landsOn: "#team:2" },
+      { name: "a reader who focuses another control keeps it", moveOn: (page) => { page.activeElement = control(); } },
+      { name: "a reader who opens Activity stays there", moveOn: (page, ctrl) => ctrl.selectTab("activity") },
+      { name: "a reader who returns from Activity keeps their place", moveOn: (page, ctrl) => {
+        ctrl.selectTab("activity");
+        ctrl.selectTab("channel");
+      } },
+    ];
+    for (const scenario of cases) await t.test(scenario.name, async () => {
+      const page = { activeElement: editor, visibilityState: "visible" };
+      const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", new Map(), {
+        document: page,
+      });
+      const refreshes = [];
+      let current = activity({ generation, latest_incoming_seq: 1 });
+      const ctrl = createAgentsController({
+        draftScope: "project-a",
+        request: async () => ({ ok: true, result: { team: "team", channel: "#team", chorus_status: "connected", messages } }),
+        refresh: () => refreshes.push(ctrl.refreshConversationIfNeeded(team, [], signal, current)),
+        render: () => {}, canAct: () => true, isSessionActive: () => true,
+      });
+      await ctrl.refreshConversationIfNeeded(team, [], signal, current);
+      assert.equal(ctrl.state.inboxHasPost, false, "an empty inbox has no post to open");
+      current = activity({ generation, latest_incoming_seq: 3 }, { target: "@you", generation: "i1", latest_incoming_seq: 1 });
+      await ctrl.refreshConversationIfNeeded(team, [], signal, current);
+      assert.equal(ctrl.state.inboxHasPost, true, "a post in the inbox can be opened");
+      ctrl.openNewMessages({});
+      ctrl.markRead(messages);
+      scenario.moveOn?.(page, ctrl);
+      await Promise.all(refreshes);
+      assert.equal(ctrl.state.focusMessageID ?? null, scenario.landsOn ?? null);
+      assert.equal(ctrl.unreadIn(messages), scenario.landsOn === undefined ? 0 : 2,
+        "posts shown while the landing waited are read only when it lands nowhere");
+    });
+  });
+
+  // An otherwise empty project shows the Agents box for the person's inbox.
+  // While Chorus is offline, the transcript already loaded keeps it.
+  await t.test("a loaded inbox post keeps the Agents box while Chorus is offline", async () => {
+    const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", new Map(), {
+      document: { activeElement: null, visibilityState: "visible" },
+    });
+    const direct = { ...post(1, "peer"), id: "@you:1", target: "@you", sender_role: "peer", incoming_generation: "i1" };
+    const team = { team: "team", channel: "#team", chorus_status: "connected", roles: [], recent_messages: [],
+      conversation_version: "v1" };
+    const signal = new AbortController().signal;
+    let view = activity({ generation, latest_incoming_seq: 0 });
+    let refreshing;
+    const ctrl = createAgentsController({
+      draftScope: "project-a",
+      request: async () => ({ ok: true, result: { team: "team", channel: "#team", chorus_status: "connected", messages: [direct] } }),
+      refresh: () => (refreshing = ctrl.refreshConversationIfNeeded(team, [], signal, view)),
+      render: () => {}, canAct: () => true, isSessionActive: () => true,
+    });
+    await ctrl.refreshConversationIfNeeded(team, [], signal, view);
+    view = activity({ generation, latest_incoming_seq: 0 }, { target: "@you", generation: "i1", latest_incoming_seq: 1 });
+    ctrl.openNewMessages({});
+    await refreshing;
+    ctrl.collapse();
+    await ctrl.refreshConversationIfNeeded(team, [], signal, undefined);
+    assert.equal(ctrl.state.newMessages, false, "an offline refresh claims nothing unread");
+    assert.equal(ctrl.state.inboxHasPost, true, "the loaded inbox post keeps the Agents box");
+    ctrl.state.conversation = { ...ctrl.state.conversation, messages: [{ ...direct, sender: "you", sender_role: "you" },
+      post(2, "architect")] };
+    assert.equal(ctrl.state.inboxHasPost, false, "the person's own posts and channel posts are not the inbox");
+  });
+});
+
 test("server-attributed message senders avoid Teammate, preserve reassigned Builder history, and guard unreplyable inbox DMs", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
@@ -5248,8 +5495,10 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
     files: [],
     recipient: { to: "team" },
     focusSeq: 0,
-    readingPosition: { firstVisibleID: null, seenID: undefined, scrollTop: 0, following: true },
+    readingPosition: { firstVisibleID: null, scrollTop: 0, following: true },
     onRememberReading: () => {},
+    unreadCount: 0,
+    onRead: () => {},
     busy: false,
     disabled: false,
     message: null,
@@ -6733,6 +6982,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     progress: { ...baseRole.progress, headline: "Applying your design update", change_id: "chg-updating" },
   };
   const stopped = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true,
     stageAgents: [],
     working: new Set(),
     observed: [{
@@ -6753,8 +7003,61 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   }));
   assert.match(stopped, /data-tone="stopped"/);
   assert.match(stopped, />Start</);
-  assert.match(stopped, /class="activity-panel-line"><strong>Architect<\/strong> <span class="activity-panel-separator">·<\/span> Stopped/);
+  // Beside its Start the line names only the agent: the grey dot and Start
+  // already say it stopped, and Start names the agent it starts.
+  assert.match(stopped, /class="activity-panel-line"><strong id="highbay-agents-subject">Architect<\/strong><\/span>/);
+  assert.match(stopped, /aria-describedby="highbay-agents-subject"[^>]*>Start</, "Start names the agent it starts");
   assert.doesNotMatch(stopped, /Applying your design update|Agent not running/);
+
+  // "New messages" ends the Agents box. With nobody working the box is a
+  // quiet "Agents" toggle that never says that nobody is working.
+  const unreadAgents = { state: { ...idleActivity, newMessages: true }, openNewMessages: () => {} };
+  const idleProject = {
+    stageAgents: [], working: new Set(), observed: [],
+    workspace: { designing: [], merged: [], waiting: [], team: { roles: [], recent_messages: [], channel: "#team" } },
+    address: { kind: "build" }, changes: [], serviceTitles: new Map(), disabled: false, disconnected: false,
+  };
+  const empty = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    ...idleProject, showAgents: false, agents: { state: idleActivity },
+  }));
+  assert.doesNotMatch(empty, /workspace-activity-panel|New messages/,
+    "a project with no change, design, agent or message shows no Agents box");
+  // The channel preview leaves out the person's inbox, which a Chorus peer
+  // can post to on its own.
+  const inboxUnread = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    ...idleProject, showAgents: false,
+    agents: { state: { ...idleActivity, inboxHasPost: true, newMessages: true }, openNewMessages: () => {} },
+  }));
+  assert.match(inboxUnread, /id="highbay-agents-toggle"[\s\S]*<span class="activity-panel-news-label">New messages<\/span>/,
+    "an otherwise empty project shows New messages for a post in the person's inbox");
+  const inboxRead = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    ...idleProject, showAgents: false, agents: { state: { ...idleActivity, inboxHasPost: true } },
+  }));
+  assert.match(inboxRead, /id="highbay-agents-toggle"/, "the Agents box stays to open that post once it is read");
+  assert.doesNotMatch(inboxRead, /New messages/);
+  const quiet = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    ...idleProject, showAgents: true, agents: { state: idleActivity },
+  }));
+  assert.match(quiet, /data-tone="idle" data-quiet="true"[\s\S]*id="highbay-agents-toggle"[^>]*>[\s\S]*?<span class="activity-panel-name">Agents<\/span>/,
+    "an idle project shows a quiet Agents toggle");
+  assert.doesNotMatch(quiet, /Nobody is working|<strong>|New messages/, "the quiet box names no agent and no idle state");
+  const unreadIdle = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    ...idleProject, showAgents: true, agents: unreadAgents,
+  }));
+  assert.match(unreadIdle, /data-quiet="true"[\s\S]*>Agents<\/span>[\s\S]*data-news="true">[\s\S]*?<span class="activity-panel-news-label">New messages<\/span><\/button><\/div><\/section>$/,
+    "an idle project with unread posts shows Agents and New messages");
+  assert.doesNotMatch(unreadIdle, /Nobody is working|<strong>/, "the idle cue names no agent and no idle state");
+  assert.match(unreadIdle, /role="status">New messages in Project channel\.</, "the cue is announced");
+  const stoppedUnread = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true,
+    stageAgents: [], working: new Set(),
+    observed: [{ subject: { type: "change", value: "chg-updating" }, work: [agentActivityFixture(stoppedArchitect.handle, "stopped")] }],
+    workspace: { designing: [], merged: [], waiting: [], team: { roles: [stoppedArchitect], recent_messages: [], channel: "#team" } },
+    address: { kind: "change", id: "chg-updating" }, changes: [{ change_id: "chg-updating", summary: "Update receipts" }],
+    delivery: conv.messageDeliveryStatus([userMsg1], [stoppedArchitect], "#team"),
+    serviceTitles: new Map(), agents: unreadAgents, disabled: false, disconnected: false,
+  }));
+  assertAppearsBefore(stoppedUnread, ">Start<", ">New messages<", "New messages follows the row's own action");
 
   const firstRequest = "chg-first";
   const followingRequest = "chg-next";
@@ -6768,6 +7071,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   };
   for (const address of [{ kind: "build" }, { kind: "change", id: followingRequest, discover: true }]) {
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true,
       stageAgents: [],
       working: new Set(),
       observed: [{
@@ -6799,14 +7103,16 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       changes: requestTitles, serviceTitles: new Map(), disabled: false, disconnected: false,
     };
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true,
       ...activityProps, agents: { state: idleActivity },
     }));
     const opened = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true,
       ...activityProps, agents: { state: { ...idleActivity, open: true, tab: "activity", terminal: null } },
     }));
     const headline = activity.match(/<span class="activity-panel-line">(.+?)<\/button>/)?.[1];
     assert.ok(headline, "Activity renders a disclosure headline");
-    assertAppearsBefore(headline, "<strong>Architect</strong>", "Checking the pickup workflow", "Actor and step lead");
+    assertAppearsBefore(headline, ">Architect</strong>", "Checking the pickup workflow", "Actor and step lead");
     if (change_id === firstRequest) {
       assert.ok(!headline.includes(summary), "Activity leaves out the title of the request already on the page");
       assert.ok(!opened.includes(summary), "The open card also leaves out the title already on the page");
@@ -6826,6 +7132,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const renderProjectActivity = (work, roles = roster, open = false, delivery) => {
     const observed = [{ subject: { type: "project", value: {} }, work }];
     return renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true,
       stageAgents: [],
       observed, working: workingAgentHandles(observed),
       workspace: {
@@ -6892,7 +7199,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   ]) {
     const work = roster.map((role, index) => agentActivityFixture(role.handle, states[index]));
     const activity = renderProjectActivity(work);
-    assert.ok(activity.includes(`class="activity-panel-line"><strong>${first}</strong>`),
+    assert.ok(activity.includes(`class="activity-panel-line"><strong id="highbay-agents-subject">${first}</strong>`),
       "the headline names the first agent in the ordered activity");
     const opened = renderProjectActivity(work, roster, true);
     assert.deepEqual(Array.from(opened.matchAll(/data-activity-role="([^"]+)"/g), (match) => match[1]), order,
@@ -6913,6 +7220,17 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const workingHandles = workingAgentHandles([{ subject: { type: "project", value: {} }, work: mixedWork }]);
   assert.deepEqual(Array.from(workingHandles), [mixedRoster[0].handle]);
   assert.equal(hasLiveManagedWork(mixedRoster, workingHandles), false, "the one active attached role does not pulse the managed Agents dot");
+  // The closed box names the step without its checklist position, which
+  // beside a long step reads like progress; the open card keeps the position.
+  const stepWork = [agentActivityFixture(roster[0].handle, "working", [
+    { title: "Read the request", status: "done" },
+    { title: "Trace how reservations expire", status: "in_progress" },
+    { title: "Draft the design", status: "pending" },
+  ])];
+  const closedStep = renderProjectActivity(stepWork, [roster[0]]);
+  assert.match(closedStep, /class="activity-panel-line">[\s\S]*?Trace how reservations expire<\/span>/);
+  assert.doesNotMatch(closedStep, /2 of 3/, "the closed box shows no checklist position");
+  assert.match(renderProjectActivity(stepWork, [roster[0]], true), /2 of 3 steps/, "the open card keeps the checklist position");
 
   // A running agent Highbay does not see working is shown by its last report:
   // its checklist under the report's date, claiming neither work nor a wait.
@@ -6954,7 +7272,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     const delivery = conv.messageDeliveryStatus([sentToReported], [role], "#team");
     assert.equal(delivery?.phase, phase);
     const summary = renderProjectActivity(work, [role], false, delivery);
-    assert.match(summary, new RegExp('class="activity-panel-line"><strong>[^<]+</strong> <span class="activity-panel-separator">·</span> ' + label));
+    assert.match(summary, new RegExp('class="activity-panel-line"><strong id="highbay-agents-subject">[^<]+</strong> <span class="activity-panel-separator">·</span> ' + label));
   }
 
   // The request overview dates the Architect's last report as Activity does,
@@ -7824,6 +8142,7 @@ test("Build Activity reads and replies to the exact Architect question across tw
   };
   const render = (agents) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     workspace, agents, observed, stageAgents: [builder], working: new Set(), address: { kind: "build" }, disabled: false, disconnected: false,
+    showAgents: true,
     changes: [{ change_id: "orders", summary: "Orders" }, { change_id: "returns", summary: "Returns" }],
     serviceTitles: new Map(),
   }));
@@ -7929,8 +8248,8 @@ test("Build Activity reads and replies to the exact Architect question across tw
   assert.ok(reload.hasUnsavedDraft());
   assert.deepEqual([...reload.agentDraftWords()], [draft], "only this workspace and team's legacy draft is restored");
   const collapsed = render(reload).match(/<section[^>]*data-tone="idle"[\s\S]*?<\/section>/)?.[0] ?? "";
-  assert.match(collapsed, /id="highbay-activity-toggle"[^>]*>.*Unsent reply/s);
-  assert.doesNotMatch(collapsed, /activity-panel-dot/, "an unsent reply alone does not signal agent work");
+  assert.match(collapsed, /id="highbay-agents-toggle"[^>]*>.*Unsent reply/s);
+  assert.doesNotMatch(collapsed, /data-beacon/, "an unsent reply alone does not signal agent work");
   reload.openActivity();
   assert.match(render(reload), /Confirm packing before pickup\.\n\nKeep both copies\./);
   assert.match(render(reload), /Copy draft.*Discard draft.*Orders context.*Open original in Project channel/s);
@@ -7942,6 +8261,52 @@ test("Build Activity reads and replies to the exact Architect question across tw
   assert.equal(reload.state.channelDraft.words, "Unsent team message");
   assert.doesNotMatch(render(reload), /data-activity-unsent/);
   assert.equal(sent.length, 2, "reopening or discarding an unsent reply never posts to Chorus");
+});
+
+test("the Agents box hands its focus to Activity's tab and leaves an editor's focus alone", async (t) => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = require("jsdom");
+  const dom = new JSDOM(`<textarea name="brief"></textarea><button id="highbay-agents-toggle">Agents</button>
+    <div id="highbay-agents"><button role="tab" aria-selected="true">Activity</button></div>`, { url: "http://localhost/" });
+  const { window } = dom;
+  const { document } = window;
+  const frames = [];
+  window.requestAnimationFrame = (callback) => frames.push(callback);
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const runtime = {
+    window, document, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+    requestAnimationFrame: window.requestAnimationFrame,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  try {
+    const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", new Map(), runtime);
+    const box = document.getElementById("highbay-agents-toggle");
+    const editor = document.querySelector("textarea");
+    const tab = document.querySelector('[role="tab"]');
+    const cases = [
+      { name: "a click or key on the box's button moves focus into the panel", focused: box, expected: tab },
+      { name: "a click that left focus on the page moves it into the panel", focused: null, expected: tab },
+      { name: "an editor that kept focus keeps it", focused: editor, expected: editor },
+      { name: "a move to an editor before the next frame keeps the editor", focused: box, movedTo: editor, expected: editor },
+    ];
+    for (const scenario of cases) await t.test(scenario.name, () => {
+      document.activeElement?.blur();
+      scenario.focused?.focus();
+      const agents = createAgentsController({
+        draftScope: "box-focus", canAct: () => true, isSessionActive: () => true,
+        render: () => {}, refresh: async () => true, request: async () => ({ ok: true, result: {} }),
+      });
+      agents.openPanel(box);
+      assert.equal(agents.state.tab, "activity");
+      scenario.movedTo?.focus();
+      frames.splice(0).forEach((frame) => frame());
+      assert.equal(document.activeElement, scenario.expected);
+    });
+  } finally {
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  }
 });
 
 test("Activity focuses a reply receipt when it renders without taking focus from other work", async (t) => {
@@ -10205,9 +10570,6 @@ test("Top-bar Discover/Design/Build/Validate links replace Inspect and Goa sourc
     statusUnknown: false,
     disconnected: false,
     address: { kind: "change", id: "chg-orders" },
-    showAgents: false,
-    agentsOpen: false,
-    onAgents: () => {},
     onNavigate: () => {},
     onNewChange: () => {},
     onSupport: () => {},
@@ -10922,9 +11284,6 @@ test("workspace bar hides Needs you at zero, unifies project home link, and Need
     needsYouTray: React.createElement(NeedsYouTray, trayBaseProps),
     disconnected: false,
     address: { kind: "change", id: "chg-orders" },
-    showAgents: true,
-    agentsOpen: false,
-    onAgents: () => {},
     onNavigate: () => {},
     onNewChange: () => {},
     onSupport: () => {},
@@ -10946,9 +11305,6 @@ test("workspace bar hides Needs you at zero, unifies project home link, and Need
     }),
     disconnected: false,
     address: { kind: "change", id: "chg-orders" },
-    showAgents: true,
-    agentsOpen: false,
-    onAgents: () => {},
     onNavigate: () => {},
     onNewChange: () => {},
     onSupport: () => {},
@@ -12386,9 +12742,6 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     buildStatus: "Build needs attention",
     buildAddress: { kind: "change", id: "chg-orders" },
     buildStatusAttention: true,
-    showAgents: true,
-    agentsOpen: false,
-    onAgents: () => {},
     onNavigate: () => {},
     onNewChange: () => {},
     onSupport: () => {},
@@ -13313,7 +13666,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   await ctrl.startModelRole("builder", "billing");
   assert.equal(ctrl.state.modelActionFailure, null);
 
-  const saving = ctrl.saveModelChoice("builder", { client: "codex", program: "/bin/codex", yolo: false });
+  const saving = ctrl.saveModelChoice("builder", { client: "codex", program: "/bin/codex" });
   assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.pendingModelAction)), { kind: "model", role: "builder" });
   await saving;
   assert.equal(ctrl.state.pendingModelAction, null);
@@ -13321,10 +13674,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   // A healthy managed terminal can refuse a restart from Models while its
   // current process is still running or after it has already been removed.
   const models = bundleModule("src/features/agents/models-view.tsx");
-  const preferredBuilder = { client: "codex", program: "/bin/codex", yolo: false };
+  const preferredBuilder = { client: "codex", program: "/bin/codex", permission: { type: "checks_on", value: {} } };
   const healthyBuilder = {
     ...liveOscErrorBuilder, state: "working",
-    launched: { ...preferredBuilder, skip_permissions: true },
+    launched: { client: "codex", program: "/bin/codex", skip_permissions: true },
   };
   const stoppedBuilder = {
     ...healthyBuilder, state: "idle", has_terminal: false,
@@ -13405,6 +13758,68 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   await ctrl.restartTerminal(healthyBuilder);
   ctrl.reconcileRoles([{ ...healthyBuilder, handle: "replacement" }], []);
   assert.equal(ctrl.state.restartFailure, null);
+
+  // The Architect's toggle shows its saved permission for the executable on
+  // screen. Unattended saved for A stays off after a switch to B, even when a
+  // suggestion read earlier says B would skip prompts, and shows on again
+  // after switching back to A. While a save is pending or after it fails, the
+  // toggle keeps the saved value from the team the page last read.
+  const executableA = { client: "codex", program: "/bin/codex" };
+  const executableB = { client: "claude", program: "/bin/claude" };
+  const unattendedA = { type: "unattended", value: executableA };
+  const checksOn = { type: "checks_on", value: {} };
+  const projectDefault = { type: "project_default", value: {} };
+  const runningArchitect = {
+    role: "guide", handle: "guide-1", state: "working", attention: "none", assignment: "no_work",
+    has_terminal: true, terminal_managed: true, availability: "running",
+    launched: { ...executableA, skip_permissions: false },
+  };
+  const renderArchitect = ({ saved, suggested, supportsA = true, roles = [], working = false, failure = null }) =>
+    renderToStaticMarkup(React.createElement(models.ModelsView, {
+      team: { roles, saved_choices: saved === undefined ? {} : { guide: saved }, max_parallel_builders: 1 },
+      options: {
+        agents: [
+          { ...executableA, title: "Codex", models: [], launch_options_status: "reported", yolo_supported: supportsA },
+          { ...executableB, title: "Claude Code", models: [], launch_options_status: "reported", yolo_supported: true },
+        ],
+        build_roles: ["builder", "test_writer"],
+        suggested_choices: suggested === undefined ? {} : { guide: suggested },
+      },
+      draft: {}, roleAttention: new Map(), serviceTitles, discoveryError: null,
+      actionFailure: failure, pendingAction: null, restartFailure: null, refreshing: false, working,
+    }));
+  const architectBox = (html) => html.match(/<input[^>]*aria-label="Architect: Skip permission prompts"[^>]*>/)?.[0];
+  const checked = (html) => /\bchecked=""/.test(architectBox(html) ?? "");
+  for (const { name, saved, suggested, want } of [
+    { name: "switched away from A", saved: { ...executableB, permission: unattendedA }, suggested: { ...executableB, yolo: true }, want: false },
+    { name: "switched back to A", saved: { ...executableA, permission: unattendedA }, suggested: { ...executableB, yolo: true }, want: true },
+    { name: "prompts saved for A", saved: { ...executableA, permission: checksOn }, suggested: { ...executableA, yolo: true }, want: false },
+    { name: "default for A", saved: { ...executableA, permission: projectDefault }, suggested: { ...executableA, yolo: true }, want: true },
+    { name: "default with a suggestion for B", saved: { ...executableA, permission: projectDefault }, suggested: { ...executableB, yolo: true }, want: false },
+    { name: "nothing saved", saved: undefined, suggested: { ...executableA, yolo: true }, want: true },
+  ]) {
+    const html = renderArchitect({ saved, suggested });
+    assert.ok(architectBox(html), name);
+    assert.equal(checked(html), want, name);
+  }
+  const savedForA = { ...executableA, permission: unattendedA };
+  const unsupported = renderArchitect({ saved: savedForA, supportsA: false });
+  assert.equal(checked(unsupported), true, "the saved opt-in for A stays visible when A reports no unattended mode");
+  assert.match(unsupported, /Setting saved\. Codex will still ask for permission\./);
+  assert.doesNotMatch(architectBox(unsupported), /disabled=""/, "the person can still withdraw the saved opt-in");
+  assert.doesNotMatch(renderArchitect({ saved: savedForA, supportsA: false, roles: [runningArchitect] }), /Running /,
+    "a session running with prompts matches a start that keeps them");
+  assert.match(renderArchitect({ saved: savedForA, roles: [runningArchitect] }), /Running Codex/,
+    "a session running with prompts differs from an unattended start");
+  const pending = renderArchitect({ saved: savedForA, working: true });
+  assert.equal(checked(pending), true, "a pending edit shows the saved value");
+  assert.match(architectBox(pending), /disabled=""/);
+  const failed = renderArchitect({
+    saved: { ...executableA, permission: checksOn },
+    failure: { target: { kind: "permissions", role: "guide" }, message: "Another tab saved a different choice." },
+  });
+  assert.equal(checked(failed), false, "a refused edit is never shown as saved");
+  assert.match(failed, /Couldn&#x27;t save the permission setting\. Another tab saved a different choice\./);
 
   // 4. NeedsYouTray renders valid non-nested inline Restart for crashed managed errors and routes attached/helper errors to channel.
   const attentionMod = bundleModule("src/ui/attention.tsx");
@@ -13795,43 +14210,45 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   assert.equal(rolesMod.hasLiveManagedWork([attachedRole], attachedWork), false, "attached session never pulses the managed Agents beacon");
   assert.equal(rolesMod.hasLiveManagedWork([progressRole, assignedBuilder], waitingWork), false, "queued or waiting work stays quiet");
 
-  // 2. WorkspaceBar: constant-width Agents dot, cross-scope Build run pip, attention priority, and offline silence.
+  // 2. The Agents box's dot pulses during live managed work, shows attention
+  //    first, and stays quiet while the page is offline or nobody works.
+  const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
+  const live = [{ subject: { type: "project", value: {} }, work: [agentActivityFixture(progressRole.handle, "reading")] }];
+  const box = (props) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    stageAgents: [], working: rolesMod.workingAgentHandles(live), observed: live,
+    workspace: { designing: [], merged: [], waiting: [], team: { roles: [progressRole], recent_messages: [], channel: "#team" } },
+    address: { kind: "project" }, changes: [], serviceTitles: new Map(),
+    agents: { state: { agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null } },
+    disabled: false, disconnected: false, showAgents: true, agentsAttention: false, agentsWorking: true,
+    ...props,
+  }));
+  const liveBox = box({});
+  assert.ok(liveBox.includes('class="activity-panel-dot" aria-hidden="true" data-beacon="working"'),
+    "the Agents box's dot pulses while managed work is live");
+  assert.ok(liveBox.includes('aria-describedby="highbay-agents-status"') && liveBox.includes("Agents are working"),
+    "the Agents box announces live managed work");
+  const attentionBox = box({ agentsAttention: true });
+  assert.ok(attentionBox.includes('data-beacon="attention"') && attentionBox.includes("Needs attention"),
+    "attention takes the Agents box's dot when an agent needs the person");
+  assert.equal(attentionBox.includes('data-beacon="working"'), false, "the pulse yields to attention");
+  const offlineBox = box({ disconnected: true });
+  assert.equal(offlineBox.includes("data-beacon") || offlineBox.includes("highbay-agents-status"), false,
+    "a disconnected page pauses the Agents pulse and its announcement");
+  assert.equal(box({ agentsWorking: false }).includes("data-beacon"), false,
+    "the Agents box's dot stays quiet when no managed work is live");
+
+  // 2a. WorkspaceBar: cross-scope Build run pip and offline silence.
   const barProps = {
     project: "Shop",
     reviewCount: 0,
     statusUnknown: false,
     disconnected: false,
     address: { kind: "project" },
-    showAgents: true,
-    agentsAttention: false,
-    agentsWorking: true,
-    agentsOpen: false,
-    onAgents: () => {},
     onNavigate: () => {},
     onNewChange: () => {},
     onSupport: () => {},
     onReference: () => {},
   };
-  const liveBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, barProps));
-  assert.ok(liveBarHtml.includes('class="workspace-crew-dot" data-tone="working" data-pulse="true"'),
-    "WorkspaceBar renders constant-width pulsing Agents beacon when managed work is active");
-  assert.ok(liveBarHtml.includes('data-working="true"'),
-    "WorkspaceBar marks Agents button data-working=true during live managed work");
-  assert.ok(liveBarHtml.includes('aria-describedby="highbay-agents-status"') && liveBarHtml.includes("Agents are working"),
-    "WorkspaceBar announces live managed background work on the Agents button for assistive tech");
-
-  const attentionBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
-    ...barProps,
-    agentsAttention: true,
-    agentsWorking: true,
-  }));
-  assert.ok(attentionBarHtml.includes('class="workspace-crew-dot" data-tone="attention"'),
-    "Attention indicator takes precedence on the constant-width Agents dot when an agent needs input");
-  assert.ok(attentionBarHtml.includes('aria-describedby="highbay-agents-status"') && attentionBarHtml.includes("Needs attention"),
-    "WorkspaceBar announces attention state on the Agents button");
-  assert.equal(attentionBarHtml.includes('data-pulse="true"'), false,
-    "Agents live pulse yields cleanly when attention indicator is shown");
-
   const offlineBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
     ...barProps,
     disconnected: true,
@@ -13841,13 +14258,10 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     buildStatusPulse: true,
   }));
   assert.equal(offlineBarHtml.includes('data-pulse="true"'), false,
-    "Disconnected WorkspaceBar pauses both Agents and Build run pulses");
-  assert.equal(offlineBarHtml.includes('aria-label="Agents, working"'), false,
-    "Disconnected WorkspaceBar clears live working aria-label on Agents button");
+    "Disconnected WorkspaceBar pauses the Build run pulse");
 
   const idleBuildBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
     ...barProps,
-    agentsWorking: false,
     buildStatus: "Building",
     buildAddress: { kind: "build" },
     buildStatusAttention: false,
@@ -13860,7 +14274,6 @@ test("Pulsating background-activity beacons animate live managed work and stay q
 
   const verifyBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
     ...barProps,
-    agentsWorking: false,
     buildStatus: "Verifying",
     buildAddress: { kind: "build" },
     buildStatusAttention: false,
@@ -13868,12 +14281,9 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   }));
   assert.ok(verifyBarHtml.includes('class="workspace-run-pip" data-pulse="true"'),
     "Active verification pulses the top-bar Build run pip even with no active workers");
-  assert.ok(verifyBarHtml.includes('class="workspace-crew-dot" data-tone="idle"'),
-    "Agents pill stays quiet during verification when no workers are active");
 
   const buildAttentionBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
     ...barProps,
-    agentsWorking: false,
     buildStatus: "Build needs attention",
     buildAddress: { kind: "build" },
     buildStatusAttention: true,
@@ -14127,8 +14537,20 @@ test("Pulsating background-activity beacons animate live managed work and stay q
       }
     });
   }
-  assert.ok(/\.workspace-crew-dot\[data-pulse=(?:"true"|true)\]/.test(css),
-    "embedded CSS styles top-bar Agents live pulse");
+  assert.ok(/\.activity-panel-dot\[data-beacon=(?:"working"|working)\]\s*\{[^}]*animation:\s*highbay-beacon-core/.test(css),
+    "embedded CSS pulses the Agents box's dot");
+  // The Agents panel's Close is the only way back to the Agents box, so touch
+  // screens give it a 44 px square target in the final cascade layer.
+  const touchClose = [];
+  postcss.parse(css).walkAtRules("layer", (layer) => {
+    if (layer.params !== "touch") return;
+    layer.walkRules((rule) => {
+      if (!rule.selector.includes(".ui-dock-window") || rule.parent?.params !== "(pointer: coarse)") return;
+      rule.walkDecls((decl) => { touchClose.push(`${decl.prop}: ${decl.value}`); });
+    });
+  });
+  assert.deepEqual(touchClose.sort(), ["min-block-size: 44px", "min-inline-size: 44px"],
+    "touch screens give the Agents panel's Close a 44 px square target");
   assert.ok(/\.workspace-run-pip\[data-pulse=(?:"true"|true)\]/.test(css),
     "embedded CSS styles top-bar Build run pip pulse");
   assert.equal(html.includes("dismissedYouMessageKey") || html.includes("highbay.dismissed-you-message"), false,
@@ -14180,7 +14602,6 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const convMod = bundleModule("src/domain/conversation.ts");
   const teamMod = bundleModule("src/ui/team-activity.tsx");
   const buildViewMod = bundleModule("src/features/build/build-view.tsx");
-  const barMod = bundleModule("src/ui/workspace-bar.tsx");
 
   // 1. formatRelativeTime never prints "0 min ago" between 45s and 59s.
   const now = 1_700_000_120_000;
@@ -14222,15 +14643,6 @@ test("Project channel and live workspace rows preserve reading and focus", async
   assert.equal(rolesMod.hasAgentAttentionWaiting(errWaiting), true);
   assert.equal(rolesMod.hasAgentAttentionWaiting(errWaiting, new Set(["builder-1"])), false,
     "settled errored builder does not light up Agents attention dot");
-
-  // 4. Desktop WorkspaceBar marks open dock with data-open="true" for caret rotation.
-  const openBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
-    project: "Shop", disconnected: false,
-    address: { kind: "project" }, showAgents: true, agentsOpen: true, agentsAttention: false,
-    onAgents: () => {}, onNavigate: () => {}, onNewChange: () => {}, onSupport: () => {}, onReference: () => {},
-  }));
-  assert.ok(openBarHtml.includes('id="highbay-agents-toggle"') && openBarHtml.includes('data-open="true"'),
-    "open Agents toggle exposes data-open=true so the caret rotates upward");
 
   // 5. ArrivalToast shows the server preview with Reply, Dismiss, and Hide actions.
   const guideRole = {
@@ -14416,6 +14828,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
           }) : null),
           React.createElement(WorkspaceActivity, {
             key: "new-phone-question",
+            showAgents: true,
             stageAgents: [],
             working: new Set(hasBackgroundWork ? [roster[0].handle] : []),
             observed: hasBackgroundWork ? [{ subject: { type: "project", value: {} },
@@ -14434,7 +14847,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       assert.equal(agents.state.open, false, "the newly visible question wins over the saved disclosure");
       assert.equal(dom.window.localStorage.getItem(preference), "closed");
 
-      React.act(() => agents.toggle());
+      React.act(() => host.querySelector("#highbay-agents-toggle").click());
       assert.equal(agents.state.open, true, "the person can reopen Activity on this question");
       hasQuestion = false;
       React.act(renderQuestionStage);
@@ -14465,6 +14878,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
         const state = hasTerminal ? "working" : "error";
         root.render(React.createElement(WorkspaceActivity, {
           key: `repair-${view}`,
+          showAgents: true,
           stage,
           address: { kind: "change", id: "saved-request", discover: stage === "Discover" },
           stageAgents: [],
@@ -14513,12 +14927,12 @@ test("Project channel and live workspace rows preserve reading and focus", async
       hasTerminal = true;
       React.act(render);
       assert.ok(roleAction("Open terminal"));
-      React.act(() => agents.toggle());
+      React.act(() => agents.close());
       React.act(render);
       assert.equal(agents.state.open, false, "activity refresh respects manual collapse");
       React.act(reopen);
       assert.equal(agents.state.open, false, "reopening Discover respects saved collapse");
-      React.act(() => agents.toggle());
+      React.act(() => host.querySelector("#highbay-agents-toggle").click());
       assert.ok(roleAction("Open terminal"), "the user can reopen the same worker's panel");
 
       dom.window.localStorage.removeItem(preference);
@@ -14527,7 +14941,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       const setItem = dom.window.Storage.prototype.setItem;
       dom.window.Storage.prototype.setItem = () => { throw new Error("Storage is unavailable"); };
       try {
-        React.act(() => agents.toggle());
+        React.act(() => agents.close());
         React.act(render);
         assert.equal(agents.state.open, false, "a blocked browser still respects collapse during this visit");
       } finally {
@@ -14538,7 +14952,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       phone = true;
       React.act(reopen);
       assert.equal(agents.state.open, false, "the phone starts with the compact entry");
-      React.act(() => agents.toggle());
+      React.act(() => host.querySelector("#highbay-agents-toggle").click());
       assert.ok(roleAction("Open terminal"), "opening the phone entry exposes the terminal action");
 
       dom.window.localStorage.removeItem(preference);
@@ -14587,8 +15001,10 @@ test("Project channel and live workspace rows preserve reading and focus", async
       files: [],
       recipient: { to: "team" },
       focusSeq: 0,
-      readingPosition: { firstVisibleID: null, seenID: undefined, scrollTop: 0, following: true, hasOffscreenLatest: false },
+      readingPosition: { firstVisibleID: null, scrollTop: 0, following: true, hasOffscreenLatest: false },
       onRememberReading: () => {},
+      unreadCount: 0,
+      onRead: () => {},
       busy: false,
       disabled: false,
       message: null,
@@ -14605,6 +15021,19 @@ test("Project channel and live workspace rows preserve reading and focus", async
       onSend: () => { sends++; },
       ...overrides,
     });
+
+    // An outage serves the posts on screen without their generations, and a
+    // reconnect returns the same posts with them. A reader following those
+    // posts reads them there, without scrolling.
+    const reads = [];
+    const onRead = (shown) => reads.push(JSON.stringify(shown.map((item) => item.incoming_generation ?? null)));
+    currentMessages = longMessages.slice(0, 2);
+    React.act(() => renderChannel(makeProps({ onRead })));
+    assert.equal(reads.at(-1), JSON.stringify([null, null]), "the outage's posts are shown without generations");
+    currentMessages = currentMessages.map((item) => ({ ...item, incoming_generation: "g1" }));
+    React.act(() => renderChannel(makeProps({ onRead })));
+    assert.equal(reads.at(-1), JSON.stringify(["g1", "g1"]), "the reconnected transcript's posts are read");
+    currentMessages = longMessages.slice(0, 2);
 
     // Short feed (fits completely in 360px): focusing msg #1 does NOT show Jump to latest.
     React.act(() => renderChannel(makeProps()));
@@ -14640,7 +15069,25 @@ test("Project channel and live workspace rows preserve reading and focus", async
       pane.dispatchEvent(new dom.window.Event("scroll"));
     });
     assert.ok(host.querySelector(".channel-jump button"),
-      "scrolling up with offscreen messages shows floating Jump to latest pill");
+      "scrolling up with offscreen messages shows Jump to latest under them");
+    // While it shows, the bar's row counts toward the end: it steps aside once
+    // what is left below fits the space it frees, so leaving moves no message.
+    Object.defineProperty(host.querySelector(".channel-jump"), "offsetHeight", { configurable: true, get: () => 44 });
+    React.act(() => {
+      pane.scrollTop = 960 - 360 - 50;
+      pane.dispatchEvent(new dom.window.Event("scroll"));
+    });
+    assert.ok(host.querySelector(".channel-jump button"), "Jump to latest stays while more than its row lies below");
+    React.act(() => {
+      pane.scrollTop = 960 - 360 - 30;
+      pane.dispatchEvent(new dom.window.Event("scroll"));
+    });
+    assert.equal(host.querySelector(".channel-jump"), null, "Jump to latest steps aside once what is below fits its row");
+    React.act(() => {
+      pane.scrollTop = 80;
+      pane.dispatchEvent(new dom.window.Event("scroll"));
+    });
+    assert.ok(host.querySelector(".channel-jump button"), "scrolling back up shows Jump to latest again");
 
     // Submitting reply re-anchors following=true, hides Jump to latest, and scrolls new message into view!
     const form = host.querySelector(".workspace-channel-compose");
@@ -14648,8 +15095,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
       form.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
     });
     assert.equal(sends, 1, "submitting composer calls onSend");
-    assert.ok(host.querySelector(".channel-jump[data-state='closing'][inert]"),
-      "sending a reply immediately makes Jump to latest inert during its exit");
+    assert.equal(host.querySelector(".channel-jump"), null,
+      "sending a reply removes Jump to latest at once, so the messages fill its row before they scroll");
 
     currentMessages = [
       ...longMessages,
@@ -14682,15 +15129,15 @@ test("Project channel and live workspace rows preserve reading and focus", async
     });
     React.act(() => {
       renderChannel(makeProps({
-        readingPosition: { firstVisibleID: null, seenID: "#proj:25", scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
+        readingPosition: { firstVisibleID: null, scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
       }), false);
     });
     React.act(() => {
       renderChannel(makeProps({
-        readingPosition: { firstVisibleID: null, seenID: "#proj:25", scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
+        readingPosition: { firstVisibleID: null, scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
       }));
     });
-    assert.ok(host.querySelector(".channel-jump:not([inert])") === null,
+    assert.equal(host.querySelector(".channel-jump"), null,
       "external send while ProjectChannel is hidden on another tab re-anchors auto-follow");
     assert.equal(pane.scrollTop, 1040,
       "returning to ProjectChannel after an external send scrolls to the latest message");
@@ -14906,23 +15353,26 @@ test("Project channel and live workspace rows preserve reading and focus", async
   assert.ok(/\.ui-dock\{[^}]*border-block-start:1px solid var\(--border-strong\)/.test(css),
     "dock uses strong top border for clear dark-mode separation");
   assert.ok(/--dock-default-height:\s*min\(300px,\s*60dvh\)/.test(css) &&
-    /\.ui-dock\{[^}]*block-size:var\(--dock-opening-height,\s*var\(--dock-preferred-height,\s*var\(--dock-default-height\)\)\)/.test(css),
-    "the dock holds its opening height and uses the preferred or 300 px default height when it opens");
+    /\.ui-dock\{[^}]*--dock-normal-height:max\(var\(--dock-default-height\),var\(--dock-channel-height,0px\)\)/.test(css) &&
+    /\.ui-dock\{[^}]*block-size:var\(--dock-opening-height,\s*var\(--dock-preferred-height,\s*var\(--dock-normal-height\)\)\)/.test(css),
+    "the dock holds its opening height and otherwise uses the preferred height or its normal height: the 300 px default, or Project channel's need when taller");
   assert.ok(/\.ui-dock\[data-tab=(?:"channel"|channel)\] \.ui-dock-content\{padding-block:var\(--s1\) var\(--s3\)\}/.test(css),
     "channel dock content overrides padding-block only so mobile <=520px keeps 12px inline padding");
   assert.ok(/\.workspace-channel-compose\{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(css) &&
     /\.channel-compose-bar\{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(css),
     "channel composer grids constrain tracks with minmax(0, 1fr)");
-  assert.ok(/\.channel-jump\{[^}]*position:absolute[^}]*inset-block-end:[^}]*inset-inline-start:50%[^}]*transform:translateX?\(-50%\)/.test(css),
-    "Jump to latest floats at bottom-center of the transcript");
+  assert.ok(/\.ui-dock\{[^}]*flex:0 1 auto/.test(css),
+    "a window too short for the stage and the panel's height fits the panel to what is left");
+  assert.ok(/\.channel-jump\{[^}]*flex:none/.test(css) && !/\.channel-jump\{[^}]*position:absolute/.test(css),
+    "Jump to latest is a row under the messages, never a layer over them");
+  assert.equal(css.match(/body:has\(#highbay-workspace-view>\.workspace-activity-panel\)\{[^}]*scroll-padding-block-end:/g)?.length, 2,
+    "body, which scrolls while the Agents box shows, stops focused controls clear of the box at every width");
   assert.equal(/\.agent-you-callout/.test(css), false,
     "deleted .agent-you-callout must not linger in compiled views.html CSS");
   assert.ok(/\.arrival-toast::?before\{[^}]*inline-size:3px[^}]*background:var\(--accent\)/.test(css),
     "ArrivalToast uses clipped ::before accent stripe instead of pinched inset shadow");
   assert.ok(/\.channel-quote \.ui-link-button\{[^}]*text-decoration:none/.test(css),
     "Quoted reply link removes broken underline clipping before ellipsis");
-  assert.ok(/\.workspace-crew\[data-open=(?:"true"|true)\] \.icon\{transform:rotate\(180deg\)\}/.test(css),
-    "Open Agents button flips its caret upward");
   assert.ok(/\.channel-send-hint kbd\{[^}]*currentColor/.test(css),
     "Send shortcut keycap derives contrast from currentColor for light/dark WCAG AA");
   assert.equal(/\.channel-send-hint\{[^}]*opacity:\s*0\.85/.test(css), false,
@@ -17145,8 +17595,10 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     files: [],
     recipient: { to: "team" },
     focusSeq: 0,
-    readingPosition: { firstVisibleID: null, seenID: null, scrollTop: 0, following: true, hasOffscreenLatest: false, followSeq: 0 },
+    readingPosition: { firstVisibleID: null, scrollTop: 0, following: true, hasOffscreenLatest: false, followSeq: 0 },
     onRememberReading: () => {},
+    unreadCount: 0,
+    onRead: () => {},
     busy: false,
     disabled: false,
     message: null,
@@ -18201,8 +18653,10 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
         focusMessageSeq: 1,
         waitingMessageKeys: new Set(["#shop:1:1700000001000"]),
         onDismissQuestion: (questionID) => dismissedIDs.push(questionID),
-        readingPosition: { firstVisibleID: null, seenID: undefined, scrollTop: 0, following: true },
+        readingPosition: { firstVisibleID: null, scrollTop: 0, following: true },
         onRememberReading: () => {},
+        unreadCount: 0,
+        onRead: () => {},
         busy: false,
         disabled: false,
         message: null,

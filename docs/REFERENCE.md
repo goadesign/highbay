@@ -524,6 +524,7 @@ every project's state folder is `<UserConfigDir>/highbay/operator`:
 | --- | --- |
 | The record cannot be read, for example because it is not a private file of this account | `the record of the Highbay project in <project folder> cannot be read: <record>: <cause>; make it a regular file of this account that only this account can read and write (chmod 600 <record>, and chown it to this account if another account owns it), then try again` |
 | The record is damaged | `the record of the Highbay project in <project folder> is damaged: <record>: <cause>; restore it from a backup and try again, or move the folder <state folder> out of <UserConfigDir>/highbay/operator, then start Highbay in <project folder> again to make that project folder a new, empty Highbay project` |
+| A saved agent choice names no Highbay role, or has no valid model or permission, including a permission that is absent or does not decode | `the record of the Highbay project in <project folder> has a saved choice Highbay can't start a role from: <record>: saved choice "<role>" <what is unusable>; <step>`. Each step edits only that entry and ends `leaving the rest of the record as it is, then try again`. When only the permission is unusable, the step is `in <record>, set "permission" in saved_choices."<role>" to {"type":"checks_on","value":{}}`, which keeps the role's model. When the model is unusable, the step copies that entry from a known-good copy of the record and sets the same permission. Either way the role starts with permission prompts on, and the person chooses another permission in **Models** once the project opens; no older permission comes back. A key that names no role is renamed to the role key a known-good copy uses for it; if `saved_choices` already has an entry under that key, the step keeps that entry and removes the unknown one instead. Highbay never deletes the choice or reads it as `project_default`: without a saved permission, the role would start unattended. |
 | `<UserConfigDir>/highbay/operator` exists but is not a folder of this account that only this account can open; it is checked before any record is read | `prepare operator storage root <folder>: <cause>; make it a folder of this account that only this account can open (chmod 700 <folder>, and chown -R it to this account if another account owns it), then try again` |
 | A project's state folder is closed to this account or owned by another, or a new project cannot list the folder that holds them | `the Highbay state folder <folder> cannot be used: <cause>; make it a folder of this account that only this account can open (chmod 700 <folder>, and chown -R it to this account if another account owns it), then try again` |
 | The project's state folder cannot be created | `project state folder <folder> could not be created: <cause>; make <UserConfigDir>/highbay/operator a folder this account can write, then try again` |
@@ -2217,6 +2218,16 @@ ready list.
 `approval_blockers` lists the exact waiting agreements that fix confirmed
 defects in the current build. Each entry names the saved change and revision.
 Validate also shows the first required fix when it is still a proposal.
+
+`conversation_activity` gives the latest readable incoming position in the
+Project channel and among the messages sent directly to you. Each position
+names its target, its Chorus stream generation when known, and the latest
+incoming sequence. Zero means the current view has no retained incoming post
+from someone else. Service and system notices do not count. When Chorus is
+unavailable or Highbay has yet to read a view, the result omits
+`conversation_activity`. An omitted generation gives no evidence that a
+stream was replaced. Read positions come from [the displayed
+conversation](#get_team_conversation).
 
 The running server returns `workspace_replaced` (`422`) when it confirms
 the project folder was replaced. Discover shows how the owner can reopen the
@@ -5125,6 +5136,9 @@ and reuses the only family installed otherwise.
 
 `GET /team` reads `team`, `channel`, `chorus_status`, `roles`, `saved_choices`,
 and `dismissed_notices`. `chorus_status` is `connected` or `unavailable`.
+Each entry of `saved_choices` holds the role's `client`, `program`, optional
+`model` and `thinking`, and its `permission`, described under
+[role controls](#role-controls).
 Roles appear in `guide`, `skeptic`, `builder`, `test_writer` order, Builders sorted
 by working folder. This read starts no processes and marks no assignments
 read.
@@ -5151,7 +5165,7 @@ its time, step and checklist.
 | `state_since` | UTC time for the current state when known. Uses the terminal's recorded transition time or when Highbay observed the change in the live terminal stream. |
 | `attention` | `none`, `permission`, `question`, `auth`, or `unknown` for a terminal reporting a block without a prompt kind. |
 | `assignment` | `unread` when the role owes a read, `nothing_owed` when a working role owes none, `no_work` when the build needs nothing from the role, or `unknown`. The Architect reads `no_work`. |
-| `choice` | The role's saved agent choice, when set. |
+| `choice` | The role's saved agent choice, when set: `client`, `program`, optional `model` and `thinking`, and its `permission` (see [role controls](#role-controls)). |
 | `active_change_id` | The Change Card the active role is currently working on, when Highbay knows it. |
 | `activity` | Plain-English description of the active role's latest observed step while working. |
 | `activity_since` | UTC time when Highbay started the operation described by `activity`, when known. |
@@ -5180,6 +5194,11 @@ this with @Skeptic` addresses `several`, and so does a reply to the
 Builder that names the Skeptic. The page shows whether a message was read
 only for a message with `one` recipient. New messages, answers to person
 questions, and silent question dismissals advance `wait_for_changes`.
+
+In a connected Chorus view, readable incoming posts carry
+`incoming_generation`. The page can mark a displayed message's target,
+generation, and sequence as seen. A message without `incoming_generation`
+cannot advance that position.
 
 ### `send_team_message`
 
@@ -5319,21 +5338,29 @@ When Highbay cannot check the chosen client's launch options, it returns
 `503` (`team_unavailable`) with the client name and a retry message.
 
 `PUT /team/roles/{role}/choice` (`set_team_agent_choice`) saves the executable,
-model, and effort in `choice` for the next launch. If `unattended` is present,
-it applies the explicit permission edit to the `client` and `program` in
-`choice`. The edit keeps the saved model and effort, even when the client no
-longer supports them. A changed saved executable returns
-`conflict`. `PUT /team/parallel-builders` (`set_parallel_builder_limit`)
-saves a `limit` between 1 and 4 for the next build. `GET /team` returns both
-preferences and the `launched` options Highbay observed on each managed terminal.
+model, and effort in `choice` for the next launch. Without `unattended`, the
+role keeps its saved permission; a role with no saved choice gets
+`project_default`. With `unattended`, the request is a permission edit for the
+`client` and `program` in `choice`: `true` saves `unattended` for that
+executable and `false` saves `checks_on`. The edit keeps the saved model and
+effort, even when the client no longer supports them. A changed saved
+executable returns `conflict`. `PUT /team/parallel-builders`
+(`set_parallel_builder_limit`) saves a `limit` between 1 and 4 for the next
+build. `GET /team` returns both preferences and the `launched` options
+Highbay observed on each managed terminal.
 
-In newly initialized projects, the first managed launch for an unconfigured
-role uses unattended mode if the installed client advertises support. Earlier
-projects use the client's normal permission settings until you make a
-choice. Explicitly turning off **Skip permission prompts** keeps those settings. An unconfigured role can
-use unattended mode on restart only if its previous managed session used
-it with the same executable and the executable still supports it. Use
-**Models** to change the preference for the next launch.
+A saved choice's `permission` decides whether the role's next managed start
+skips the client's permission prompts. It has a `type` and a `value`:
+
+| `type` | `value` | Next managed start |
+| --- | --- | --- |
+| `project_default` | `{}` | Unattended when the installed client advertises an unattended mode. On restart, only when the previous managed session ran unattended with the same executable. |
+| `checks_on` | `{}` | The client's own permission settings. |
+| `unattended` | `{"client": "codex", "program": "/usr/local/bin/codex"}` | Unattended only for that exact executable while it advertises the mode. Another executable starts with prompts, and switching back to the named one starts it unattended again. |
+
+A role with no saved choice uses `project_default`. In **Models**, turning off
+**Skip permission prompts** saves `checks_on` and turning it on saves
+`unattended` for the shown executable.
 
 `POST /team/roles/{role}/restart` (`restart_team_role`) stops and removes the
 existing Highbay-managed terminal for `role` (`guide`, `skeptic`, `builder`,

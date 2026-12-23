@@ -122,7 +122,7 @@ var RoleStatus = Type("RoleStatus", func() {
 	Attribute("assignment", String, "unread when this worker owes an assignment read; nothing_owed when it has work and owes no read; no_work when the open build needs nothing from it; unknown when assignments could not be read. The guide has no assignments (no_work).", func() {
 		Enum("unread", "nothing_owed", "no_work", "unknown")
 	})
-	Attribute("choice", RoleAgentChoice, "Configured coding-agent CLI selection for this role when saved.")
+	Attribute("choice", SavedAgentChoice, "The role's saved model and permission preference, when saved.")
 	Attribute("attached_client", String, "Coding-agent client observed for a session the person attached, when known.", func() {
 		Enum("claude", "codex", "antigravity", "cursor", "opencode")
 	})
@@ -314,7 +314,37 @@ var TeamMessage = Type("TeamMessage", func() {
 		Attribute("none", NoRecipient)
 	})
 	Attribute("sent_at_ms", Int64, "Unix timestamp in milliseconds when Chorus recorded the message.")
+	Attribute("incoming_generation", String, "Chorus stream generation, included on retained posts by someone other than the person while Highbay's Chorus observation is connected. Service and system notices are excluded. The target, generation, and sequence identify what the person can mark seen after displaying this message. Absence cannot advance that position.", func() {
+		MinLength(1)
+		MaxLength(128)
+	})
 	Required("id", "target", "seq", "sender", "sender_role", "text", "mentions", "recipient", "sent_at_ms")
+})
+
+// ConversationActivity identifies the latest readable incoming post in each
+// target displayed in Project channel.
+var ConversationActivity = Type("ConversationActivity", func() {
+	Description("The project's channel and the messages sent directly to the person, as observed together in Chorus. A page compares each position with what the person has seen in that target and stream generation.")
+	Attribute("channel", ConversationPosition, "Project channel and its latest retained, readable incoming position.")
+	Attribute("inbox", ConversationPosition, "The Chorus target holding messages sent directly to the person, and its latest retained, readable incoming position.")
+	Required("channel", "inbox")
+})
+
+// ConversationPosition names a Chorus target and the latest incoming message
+// the person can read there, if any.
+var ConversationPosition = Type("ConversationPosition", func() {
+	Description("The newest readable incoming message in a Chorus target. Zero means the current view has no such message.")
+	Attribute("target", String, "Exact Chorus #channel or @handle address.", func() {
+		Pattern("^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
+	})
+	Attribute("generation", String, "Chorus stream generation, required whenever latest_incoming_seq is positive. Absent when the current view does not identify the stream, which gives no evidence of a replacement.", func() {
+		MinLength(1)
+		MaxLength(128)
+	})
+	Attribute("latest_incoming_seq", Int, "Sequence of the latest retained, readable post by someone other than the person, excluding service and system notices. Zero when the observed target has no such post.", func() {
+		Minimum(0)
+	})
+	Required("target", "latest_incoming_seq")
 })
 
 // SeveralRecipients means a message addresses more than one participant.
@@ -661,7 +691,7 @@ func teamMethods() {
 		Payload(func() {
 			Attribute("role", String, "Project role to configure for its next launch.", func() { Enum("guide", "skeptic", "builder", "test_writer") })
 			Attribute("choice", RoleAgentModel, "New model preference, or the executable selected when the permission control was edited.")
-			Attribute("unattended", Boolean, "Explicit permission edit in Models. Omit when changing the executable, model, or effort only.")
+			Attribute("unattended", Boolean, "Explicit permission edit in Models: true saves unattended for the choice's executable, false saves checks_on, and the saved model stays. Omit when changing the executable, model, or effort only: the role keeps its saved permission, or project_default when it had none.")
 			Required("role", "choice")
 		})
 		Error("conflict", ErrorResult, "The role's saved executable changed before the permission edit was applied.")

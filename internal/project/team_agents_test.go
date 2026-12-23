@@ -32,14 +32,12 @@ func TestManagedPermissionDefaults(t *testing.T) {
 	for _, test := range []struct {
 		name           string
 		supported      bool
-		legacy         bool
 		savedOff       bool
 		supportAppears bool
 		want           bool
 	}{
 		{name: "unconfigured with advertised support", supported: true, want: true},
 		{name: "unconfigured without support"},
-		{name: "existing project without a saved choice", supported: true, legacy: true},
 		{name: "saved off", supported: true, savedOff: true},
 		{name: "restart after support appears", supportAppears: true},
 	} {
@@ -72,22 +70,13 @@ func TestManagedPermissionDefaults(t *testing.T) {
 				assert.Equal(t, test.want, choice.Yolo)
 				return []string{choice.Program}, nil
 			}
-			if test.legacy {
-				server.state.Record.UnattendedAgentDefaults = false
-				require.NoError(t, server.state.save())
-			}
 			if test.savedOff {
 				require.NoError(t, server.SetAgentPermissions(ctx, "guide", &genhighbay.RoleAgentModel{
 					Client: option.Client, Program: option.Program,
 				}, false))
-			}
-			if test.legacy || test.savedOff {
 				reopen()
-				assert.Equal(t, !test.legacy, server.state.Record.UnattendedAgentDefaults)
-				if test.savedOff {
-					require.Contains(t, server.state.Record.SavedChoices, "guide")
-					assert.Equal(t, &rolePermissions{}, server.state.Record.SavedChoices["guide"].Permissions)
-				}
+				require.Contains(t, server.state.Record.SavedChoices, "guide")
+				assert.Equal(t, checksOn(), server.state.Record.SavedChoices["guide"].Permission)
 			}
 			choices, err := server.ListAgentOptions(ctx)
 			require.NoError(t, err)
@@ -132,8 +121,7 @@ func TestModelCommitPreservesPermissions(t *testing.T) {
 		choice := team.SavedChoices[role]
 		require.NotNil(t, choice)
 		assert.Equal(t, model.Model, choice.Model)
-		require.NotNil(t, choice.Yolo)
-		assert.False(t, *choice.Yolo)
+		assert.Equal(t, checksOn(), choice.Permission)
 	}
 	launches, err := server.resolveChoices(ctx, []teamRole{{Role: "guide"}, {Role: "builder"}}, nil)
 	require.NoError(t, err)
@@ -143,7 +131,9 @@ func TestModelCommitPreservesPermissions(t *testing.T) {
 }
 
 // TestSavedPermissionsStayWithTheirExecutable changes the model's executable
-// while keeping a prior authorization bound to the one the person selected.
+// while keeping a prior authorization bound to the one the person selected:
+// switching away starts the other executable with prompts, and switching back
+// starts the authorized one unattended again.
 func TestSavedPermissionsStayWithTheirExecutable(t *testing.T) {
 	server, _ := teamServer(t)
 	t.Cleanup(func() { assert.NoError(t, server.Close()) })
@@ -156,12 +146,10 @@ func TestSavedPermissionsStayWithTheirExecutable(t *testing.T) {
 			{Option: &genhighbay.InstalledAgentOption{Client: second.Client, Program: second.Program, LaunchOptionsStatus: "reported", YoloSupported: true}},
 		}, nil
 	}
-	// An older project stored an explicit opt-in directly on its saved model.
-	server.state.mu.Lock()
-	server.state.Record.SavedChoices = map[string]roleChoice{
-		"guide": {Client: first.Client, Program: first.Program, LegacyYolo: new(true)},
-	}
-	server.state.mu.Unlock()
+	commit, err := server.PrepareAgentModels(ctx, map[string]*genhighbay.RoleAgentModel{"guide": first})
+	require.NoError(t, err)
+	require.NoError(t, commit())
+	require.NoError(t, server.SetAgentPermissions(ctx, "guide", first, true))
 	for _, next := range []struct {
 		model *genhighbay.RoleAgentModel
 		stale *genhighbay.RoleAgentModel
@@ -176,7 +164,7 @@ func TestSavedPermissionsStayWithTheirExecutable(t *testing.T) {
 		assert.Equal(t, "conflict", errorName(server.SetAgentPermissions(ctx, "guide", next.stale, true)))
 		reopened, err := Open(server.state.Dir)
 		require.NoError(t, err)
-		assert.Equal(t, &rolePermissions{Client: first.Client, Program: first.Program}, reopened.Record.SavedChoices["guide"].Permissions)
+		assert.Equal(t, unattendedFor(first.Client, first.Program), reopened.Record.SavedChoices["guide"].Permission)
 		launches, err := server.resolveChoices(ctx, []teamRole{{Role: "guide"}}, nil)
 		require.NoError(t, err)
 		assert.Equal(t, next.model.Program, launches["guide"].choice.Program)
@@ -281,8 +269,19 @@ func TestPermissionEditKeepsUnsupportedModel(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, &genhighbay.SavedAgentChoice{
 		Client: selection.Client, Program: selection.Program, Model: selection.Model,
-		Thinking: selection.Thinking, Yolo: new(false),
+		Thinking: selection.Thinking, Permission: checksOn(),
 	}, team.SavedChoices["guide"])
+}
+
+// checksOn is the saved permission that keeps a client's own prompts.
+func checksOn() genhighbay.RolePermission {
+	return genhighbay.NewRolePermissionChecksOn(&genhighbay.PermissionPrompts{})
+}
+
+// unattendedFor is the saved permission that lets exactly one executable
+// start unattended.
+func unattendedFor(client, program string) genhighbay.RolePermission {
+	return genhighbay.NewRolePermissionUnattended(&genhighbay.AgentExecutable{Client: client, Program: program})
 }
 
 // errorName returns the generated error name of err, or "" when it has none.
@@ -422,7 +421,7 @@ func TestStartAgentsGuide(t *testing.T) {
 	assert.Contains(t, server.state.Record.Agents, team.Roles[0].Handle, "starting the guide registers it")
 	assert.Equal(t, roleChoice{
 		Client: "claude", Program: "/bin/claude", Thinking: &effort,
-		Permissions: &rolePermissions{Client: "claude", Program: "/bin/claude"},
+		Permission: unattendedFor("claude", "/bin/claude"),
 	}, server.state.Record.SavedChoices["guide"])
 	assert.Equal(t, 1, discoveryReads, "launch must only read executable and switch information")
 
@@ -1049,7 +1048,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		fixtureAssignments(server, false)
 		server.state.mu.Lock()
 		server.state.Record.SavedChoices = map[string]roleChoice{
-			"guide": {Client: "codex", Program: "/bin/codex"},
+			"guide": {Client: "codex", Program: "/bin/codex", Permission: checksOn()},
 		}
 		server.state.mu.Unlock()
 

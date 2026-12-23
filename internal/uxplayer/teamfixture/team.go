@@ -50,6 +50,11 @@ type (
 	}
 )
 
+// streamGeneration is the generation of every stream the fixture opens.
+// Chorus starts a new generation only when it recreates a stream, which the
+// fixture never does.
+const streamGeneration = "1"
+
 // New creates independent in-memory effects for the project server.
 func New() *Team {
 	return &Team{
@@ -274,11 +279,20 @@ func (t *Team) join(channel, handle string) {
 	}
 }
 
-// appendPost creates an immutable message within its own target's sequence.
+// appendPost creates an immutable message within its own target's sequence,
+// at the position Chorus gives a stored entry: the stream's generation and its
+// entry ID. Send times never go back within a stream, as entry IDs don't.
 func (t *Team) appendPost(target string, message *genchorus.Message) {
-	message.Seq = len(t.posts[target]) + 1
+	posts := t.posts[target]
+	message.Seq = len(posts) + 1
 	message.SentAtMs = time.Now().UnixMilli()
-	t.posts[target] = append(t.posts[target], message)
+	if len(posts) > 0 {
+		message.SentAtMs = max(message.SentAtMs, posts[len(posts)-1].SentAtMs)
+	}
+	message.Position = &genchorus.MessagePosition{
+		Generation: streamGeneration, Anchor: entryID(posts, message.SentAtMs),
+	}
+	t.posts[target] = append(posts, message)
 	t.notifyChorus()
 }
 
@@ -318,7 +332,7 @@ func (t *Team) swarmView(swarm, etag string) *genchorus.SwarmView {
 				})
 			}
 			result.Channels = append(result.Channels, &genchorus.Channel{
-				Name: key, HeadSeq: len(messages), Messages: messages,
+				Name: key, Generation: new(streamGeneration), HeadSeq: len(messages), Messages: messages,
 				Positions: positions,
 			})
 		} else {
@@ -341,4 +355,15 @@ func (t *Team) notifyChorus() {
 	t.version++
 	close(t.chorusChanged)
 	t.chorusChanged = make(chan struct{})
+}
+
+// entryID returns the Redis stream entry ID of a post sent at sentAtMs after
+// posts, "<milliseconds>-<index>": the index counts the earlier posts sent in
+// the same millisecond.
+func entryID(posts []*genchorus.Message, sentAtMs int64) string {
+	index := 0
+	for i := len(posts) - 1; i >= 0 && posts[i].SentAtMs == sentAtMs; i-- {
+		index++
+	}
+	return fmt.Sprintf("%d-%d", sentAtMs, index)
 }
