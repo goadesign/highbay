@@ -424,7 +424,7 @@ func (c *ControlPlane) saveRevision(
 	} else {
 		authored, _ := splitAuthoredAndManifests(files)
 		snapshot := refreshedSnapshot{systemEval: next.systemEval, madeFrom: next.madeFrom}
-		if err := c.checkRevisedProposalBrief(p.ChangeID, snapshot, authored); err != nil {
+		if err := c.checkRevisedProposalBrief(principal.ID, p.ChangeID, next.card.BasedOn, snapshot, authored); err != nil {
 			return storedChangeCard{}, err
 		}
 	}

@@ -18,6 +18,7 @@ import (
 // proposalCommandScope identifies the exact committed module and project command.
 type proposalCommandScope struct {
 	commit   string
+	request  changeRevision
 	program  designeval.AdoptedProgram
 	location importguard.ServiceLocation
 	target   adoptionTarget
@@ -37,16 +38,16 @@ func (c *ControlPlane) ListProposalCommandFiles(
 	defer cancel()
 	c.initGate.RLock()
 	defer c.initGate.RUnlock()
-	scope, err := c.currentProposalCommand(work, p.ChangeID, p.RequestRevision)
+	scope, err := c.currentProposalCommand(work, p.ChangeID, p.RequestRevision, p.ServiceKey)
 	if err != nil {
 		return nil, err
 	}
-	cursorKey := p.ChangeID + "/" + p.RequestRevision
+	cursorKey := p.ChangeID + "/" + p.RequestRevision + "/" + p.ServiceKey
 	var offset int64
 	if p.Cursor != nil {
 		key, next, err := decodeCursor(*p.Cursor)
 		if err != nil || key != cursorKey || next == 0 {
-			return nil, genhighbay.MakeUnprocessable(errors.New("select the next page of this proposal's command files"))
+			return nil, genhighbay.MakeUnprocessable(errors.New("select the next page of this service's command files at the current proposal revision"))
 		}
 		offset = next
 	}
@@ -75,7 +76,7 @@ func (c *ControlPlane) ListProposalCommandFiles(
 	if end < len(paths) {
 		page.NextCursor = new(encodeCursor(cursorKey, int64(end)))
 	}
-	if err := c.recheckProposalCommand(work, p.ChangeID, p.RequestRevision, scope); err != nil {
+	if err := c.recheckProposalCommand(work, p.ChangeID, p.RequestRevision, p.ServiceKey, scope); err != nil {
 		return nil, err
 	}
 	return page, nil
@@ -116,7 +117,7 @@ func (c *ControlPlane) GetProposalCommandFile(
 ) (*genhighbay.CheckedFileSource, error) {
 	c.initGate.RLock()
 	defer c.initGate.RUnlock()
-	scope, err := c.currentProposalCommand(ctx, p.ChangeID, p.RequestRevision)
+	scope, err := c.currentProposalCommand(ctx, p.ChangeID, p.RequestRevision, p.ServiceKey)
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +143,7 @@ func (c *ControlPlane) GetProposalCommandFile(
 		if err != nil {
 			return nil, err
 		}
-		if err := c.recheckProposalCommand(work, p.ChangeID, p.RequestRevision, scope); err != nil {
+		if err := c.recheckProposalCommand(work, p.ChangeID, p.RequestRevision, p.ServiceKey, scope); err != nil {
 			return nil, err
 		}
 		return result, nil
@@ -162,7 +163,7 @@ func proposalCommandFile(location importguard.ServiceLocation, name string, gene
 // currentProposalCommand authorizes the owner and selects the current proposal
 // before opening its evidence or accessing the project repository.
 func (c *ControlPlane) currentProposalCommand(
-	ctx context.Context, changeID, revision string,
+	ctx context.Context, changeID, revision, serviceKey string,
 ) (proposalCommandScope, error) {
 	owner, ok := PrincipalFromContext(ctx)
 	if !ok || owner.Kind != CallerUser || owner.ID != c.team.Owner {
@@ -185,22 +186,54 @@ func (c *ControlPlane) currentProposalCommand(
 	if err != nil {
 		return proposalCommandScope{}, err
 	}
-	if workflow == nil || workflow.Services == nil || len(workflow.Services.AdoptedPrograms) != 1 || selected.revision.madeFrom == nil {
+	if workflow == nil || workflow.Services == nil || selected.revision.madeFrom == nil {
 		return proposalCommandScope{}, genhighbay.MakeNotFound(errors.New("this proposal does not adopt an existing command"))
 	}
-	brief, found, err := c.cards.loadBrief(changeID)
+	services := workflow.Services
+	program, found := services.AdoptedPrograms[serviceKey]
+	if !found {
+		return proposalCommandScope{}, genhighbay.MakeNotFound(errors.New("this service does not adopt an existing command in the proposal"))
+	}
+	grants, err := c.revisionProgramGrants(owner.ID, selected.revision, services)
 	if err != nil {
+		if expectedRequestRefusal(err) {
+			return proposalCommandScope{}, genhighbay.MakeConflict(errors.New("the proposal's command scope changed; reopen the proposal"))
+		}
 		return proposalCommandScope{}, err
 	}
-	scope := proposalCommandScope{commit: selected.revision.madeFrom.projectCommit()}
-	if found && brief.Delivery != nil && brief.Delivery.DesignTarget != nil {
-		scope.target = *brief.Delivery.DesignTarget
+	grant := grants[serviceKey]
+	if grant.request.ChangeID == changeID {
+		grant.request.RequestRevision = revision
 	}
-	for key, program := range workflow.Services.AdoptedPrograms {
-		scope.program = program
-		scope.location = workflow.Services.Locations[key]
+	return proposalCommandScope{
+		commit: grant.commit, request: grant.request, program: program,
+		location: grant.location, target: grant.target,
+	}, nil
+}
+
+// revisionProgramGrants checks a saved proposal's program scope for the review
+// view and for file reads. The caller holds the card read lock.
+func (c *ControlPlane) revisionProgramGrants(
+	owner string, revision storedRevision, services *designeval.ServiceInputs,
+) (map[string]proposalProgramGrant, error) {
+	changeID := revision.card.ChangeID
+	brief, found, err := c.cards.loadBrief(changeID)
+	if err != nil {
+		return nil, err
 	}
-	return scope, nil
+	if !found {
+		brief = briefRecord{ChangeID: changeID, Owner: owner}
+	} else if brief.Owner != owner {
+		return nil, genhighbay.MakeNotFound(errors.New("this change's saved brief is unavailable"))
+	}
+	if revision.madeFrom == nil {
+		return nil, genhighbay.MakeConflict(errors.New("the proposal's committed design input is unavailable; refresh the proposal"))
+	}
+	plan := proposalProgramLayout{
+		commit: revision.madeFrom.projectCommit(), locations: services.Locations,
+		newCode: services.NewServiceCode, programs: services.AdoptedPrograms,
+	}
+	return c.bindProposalPrograms(brief, revision.card.BasedOn, plan)
 }
 
 // proposalCommandRepository refuses a different module, even if its Git
@@ -225,9 +258,9 @@ func (c *ControlPlane) proposalCommandRepository(
 
 // recheckProposalCommand refuses a file read that outlasts its current proposal.
 func (c *ControlPlane) recheckProposalCommand(
-	ctx context.Context, changeID, revision string, before proposalCommandScope,
+	ctx context.Context, changeID, revision, serviceKey string, before proposalCommandScope,
 ) error {
-	current, err := c.currentProposalCommand(ctx, changeID, revision)
+	current, err := c.currentProposalCommand(ctx, changeID, revision, serviceKey)
 	if err != nil {
 		return err
 	}

@@ -2916,19 +2916,21 @@ the same path and size rules as [`get_repository_document`](#get_repository_docu
 #### `list_proposal_command_files`
 
 The project owner sends `GET /changes/{change_id}/revisions/{request_revision}/command-files`
-for the current proposal. Highbay reads the proposal's selected program at the
-inspected commit and returns its `commit` and a page of eligible regular files
-in `paths`. Use `next_cursor`, when present, as `cursor` on the same proposal
-to read the next page.
+with a `service_key` from the current proposal's service placements. Highbay
+returns the selected service's inspected `commit` and a page of eligible
+regular files in `paths`. Use `next_cursor`, when present, as `cursor` with
+the same service and proposal revision to read the next page.
 
 #### `get_proposal_command_file`
 
 The project owner sends `GET /changes/{change_id}/revisions/{request_revision}/command-file`
-with a `path` from that list. Highbay returns `commit`, `path`, and the exact
+with the same `service_key` and a `path` from that service's list. Highbay
+returns `commit`, `path`, and the exact
 UTF-8 `content`, or an omission reason for a binary file or a file over 1 MiB.
 The file read refuses paths outside the command's scope. Both reads refuse a
-superseded proposal or a different repository module. Working-tree edits do
-not change the result.
+superseded proposal, an earlier selection that is no longer part of the active
+design, or a different repository module. Working-tree edits do not change the
+result.
 
 #### `export_agreed_design_view`
 

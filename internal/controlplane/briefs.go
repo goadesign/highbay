@@ -493,7 +493,8 @@ func (c *ControlPlane) checkProposalBrief(
 	if current.Delivery != nil && snapshot.madeFrom != nil && snapshot.madeFrom.projectCommit() != string(current.Delivery.Commit) {
 		return genhighbay.MakeUnprocessable(errors.New("the design draft used an older repository commit; update the draft and refresh the Story before proposing"))
 	}
-	if err := checkProposedProgram(current, snapshot); err != nil {
+	basis := revisionReferences(precedingChangeRevisions(snapshot.revisions, current.ChangeID))
+	if err := c.checkProposedPrograms(current, basis, snapshot); err != nil {
 		return err
 	}
 	return checkBriefSourcePrivacy(current, authored)
@@ -502,13 +503,20 @@ func (c *ControlPlane) checkProposalBrief(
 // checkRevisedProposalBrief checks the saved program choice and private source references.
 // The caller holds the card lock through the proposal write.
 func (c *ControlPlane) checkRevisedProposalBrief(
-	changeID string, snapshot refreshedSnapshot, authored map[string]string,
+	owner, changeID string, basis []*genhighbay.ChangeRevision, snapshot refreshedSnapshot, authored map[string]string,
 ) error {
-	brief, _, err := c.cards.loadBrief(changeID)
+	brief, found, err := c.cards.loadBrief(changeID)
 	if err != nil {
 		return err
 	}
-	if err := checkProposedProgram(brief, snapshot); err != nil {
+	if !found {
+		// Older cards can predate saved briefs. Their stored owner can still
+		// carry earlier requests, but cannot authorize a new program.
+		brief = briefRecord{ChangeID: changeID, Owner: owner}
+	} else if brief.Owner != owner {
+		return genhighbay.MakeNotFound(errors.New("this change's saved brief is unavailable"))
+	}
+	if err := c.checkProposedPrograms(brief, basis, snapshot); err != nil {
 		return err
 	}
 	return checkBriefSourcePrivacy(brief, authored)

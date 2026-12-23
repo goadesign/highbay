@@ -163,30 +163,6 @@ func checkCommittedProgramEntrypoint(
 	return nil
 }
 
-// checkProposedProgram binds a refresh's plain program to the person's saved
-// choice for this request. The caller holds the card lock through publication.
-func checkProposedProgram(brief briefRecord, snapshot refreshedSnapshot) error {
-	if snapshot.systemEval == nil || len(snapshot.systemEval.AdoptedPrograms) == 0 {
-		return nil
-	}
-	if len(snapshot.systemEval.AdoptedPrograms) != 1 {
-		return genhighbay.MakeUnprocessable(errors.New("a proposal can adopt only the main package selected for this request"))
-	}
-	if brief.Delivery == nil || brief.Delivery.Service == nil || snapshot.madeFrom == nil {
-		return genhighbay.MakeUnprocessable(errors.New("the saved request must select this existing main package in Discover"))
-	}
-	selected, existing := brief.Delivery.Service.AsExisting()
-	for key := range snapshot.systemEval.AdoptedPrograms {
-		if !existing || selected.PackageDir != snapshot.systemEval.ServiceLocations[key].Command {
-			return genhighbay.MakeUnprocessable(errors.New("the proposal must use the main package selected for this request in Discover"))
-		}
-	}
-	if string(brief.Delivery.Commit) != snapshot.madeFrom.projectCommit() {
-		return genhighbay.MakeUnprocessable(errors.New("the proposal must use the project commit saved with the selected program in Discover"))
-	}
-	return nil
-}
-
 // servicePlacements projects the evaluated locations and whether they need
 // source. Refresh includes every resolved service; a proposal includes only
 // those that reserve new source.

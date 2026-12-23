@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +17,187 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestProposalProgramSelectionRefusesFreeCommand exercises publication when
+// Discover selected an existing main and the draft reserves a new command.
+func TestProposalProgramSelectionRefusesFreeCommand(t *testing.T) {
+	const commit = "0123456789012345678901234567890123456789"
+	brief := briefRecord{
+		ChangeID: "change-ping",
+		Delivery: queuedRepositoryDelivery(commit,
+			genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "cmd/ping"})),
+	}
+	snapshot := refreshedSnapshot{
+		madeFrom: &madeFromSnapshot{Start: madeFromStart{ProjectCommit: commit}},
+		systemEval: &designeval.SystemEvaluation{
+			ServiceLocations: map[string]importguard.ServiceLocation{
+				"alpha": {Implementation: "services/alpha", Command: "cmd/new-ping"},
+			},
+			NewServiceCode: []string{"alpha"},
+		},
+	}
+	assertRefusalSays(t, new(ControlPlane).checkProposedPrograms(brief, nil, snapshot), "unprocessable", "cmd/ping")
+}
+
+// TestProposalProgramsKeepEarlierSelections checks that two saved requests can
+// place their own programs and that the owner can read only the chosen service.
+func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
+	repo := realTempDir(t)
+	files := map[string]string{"go.mod": "module example.com/programs\n\ngo 1.27\n"}
+	for _, key := range []string{"alpha", "beta"} {
+		command := "cmd/" + key
+		files[command+"/main.go"] = "package main\n\nfunc main() {}\n"
+		for i := range proposalCommandFilePageSize {
+			files[fmt.Sprintf("%s/source%02d.go", command, i)] = "package main\n"
+		}
+	}
+	writeWorkspaceFiles(t, repo, files)
+	require.NoError(t, initCommittedFixtureGit(repo))
+	commit := genhighbay.RepositoryCommit(productionBuildGit(t, repo, "rev-parse", "HEAD"))
+	team := testTeamBinding()
+	cp := newControlPlane(t, Options{CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team})
+
+	alphaSelection := genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "cmd/alpha"})
+	betaSelection := genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "cmd/beta"})
+	alpha := importguard.ServiceLocation{Command: "cmd/alpha", Implementation: "services/alpha"}
+	beta := importguard.ServiceLocation{Command: "cmd/beta", Implementation: "services/beta"}
+	program := designeval.AdoptedProgram{FileCount: proposalCommandFilePageSize + 1}
+	first := &designeval.SystemEvaluation{
+		ServiceLocations: map[string]importguard.ServiceLocation{"alpha": alpha},
+		NewServiceCode:   []string{"alpha"},
+		AdoptedPrograms:  map[string]designeval.AdoptedProgram{"alpha": program},
+	}
+	earlier := saveProgramProposalFixture(t, cp, "chg-first-program", commit, alphaSelection, first, nil)
+	basis := []*genhighbay.ChangeRevision{{ChangeID: earlier.ChangeID, RequestRevision: earlier.RequestRevision}}
+	both := &designeval.SystemEvaluation{
+		ServiceLocations: map[string]importguard.ServiceLocation{"alpha": alpha, "beta": beta},
+		NewServiceCode:   []string{"alpha", "beta"},
+		AdoptedPrograms:  map[string]designeval.AdoptedProgram{"alpha": program, "beta": program},
+	}
+	added := &designeval.SystemEvaluation{
+		ServiceLocations: both.ServiceLocations,
+		NewServiceCode:   both.NewServiceCode,
+		AdoptedPrograms:  first.AdoptedPrograms,
+	}
+	addNew := genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{})
+	for _, tc := range []struct {
+		name      string
+		selection genhighbay.AdoptionService
+		layout    *designeval.SystemEvaluation
+	}{
+		{"new service keeps the earlier program", addNew, added},
+		{"another selection has its own service", betaSelection, both},
+		{"an explicit follow-up keeps the original service", alphaSelection, first},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			brief := briefRecord{Owner: team.Owner, Delivery: queuedRepositoryDelivery(commit, tc.selection)}
+			snapshot := refreshedSnapshot{
+				madeFrom: &madeFromSnapshot{Start: madeFromStart{ProjectCommit: string(commit)}}, systemEval: tc.layout,
+			}
+			require.NoError(t, cp.checkProposedPrograms(brief, basis, snapshot))
+		})
+	}
+	t.Run("new service cannot adopt an unselected second program", func(t *testing.T) {
+		brief := briefRecord{Owner: team.Owner, Delivery: queuedRepositoryDelivery(commit, addNew)}
+		snapshot := refreshedSnapshot{
+			madeFrom: &madeFromSnapshot{Start: madeFromStart{ProjectCommit: string(commit)}}, systemEval: both,
+		}
+		assertRefusalSays(t, cp.checkProposedPrograms(brief, basis, snapshot), "unprocessable", "Name a free commandPackage")
+	})
+	t.Run("an unavailable earlier revision supplies no selection", func(t *testing.T) {
+		brief := briefRecord{Owner: team.Owner, Delivery: queuedRepositoryDelivery(commit, addNew)}
+		snapshot := refreshedSnapshot{
+			madeFrom: &madeFromSnapshot{Start: madeFromStart{ProjectCommit: string(commit)}}, systemEval: added,
+		}
+		stale := []*genhighbay.ChangeRevision{{
+			ChangeID: earlier.ChangeID, RequestRevision: strings.Repeat("0", 64),
+		}}
+		assertServiceError(t, cp.checkProposedPrograms(brief, stale, snapshot), "unprocessable")
+	})
+	t.Run("the earlier service key keeps its placement", func(t *testing.T) {
+		brief := briefRecord{Owner: team.Owner, Delivery: queuedRepositoryDelivery(commit, alphaSelection)}
+		changed := &designeval.SystemEvaluation{
+			ServiceLocations: map[string]importguard.ServiceLocation{"renamed": alpha},
+			NewServiceCode:   []string{"renamed"},
+			AdoptedPrograms:  map[string]designeval.AdoptedProgram{"renamed": program},
+		}
+		snapshot := refreshedSnapshot{
+			madeFrom: &madeFromSnapshot{Start: madeFromStart{ProjectCommit: string(commit)}}, systemEval: changed,
+		}
+		assertRefusalSays(t, cp.checkProposedPrograms(brief, basis, snapshot), "unprocessable", "restore the service alpha")
+	})
+
+	later := saveProgramProposalFixture(t, cp, "chg-second-program", commit, betaSelection, both, basis)
+	user := asCaller(team.Owner, CallerUser)
+	alphaList := &genhighbay.ListProposalCommandFilesPayload{
+		ChangeID: later.ChangeID, RequestRevision: later.RequestRevision, ServiceKey: "alpha",
+	}
+	betaList := *alphaList
+	betaList.ServiceKey = "beta"
+	for _, list := range []*genhighbay.ListProposalCommandFilesPayload{alphaList, &betaList} {
+		page, err := cp.ListProposalCommandFiles(user, list)
+		require.NoError(t, err)
+		require.Len(t, page.Paths, proposalCommandFilePageSize)
+		assert.Contains(t, page.Paths, "cmd/"+list.ServiceKey+"/main.go")
+		require.NotNil(t, page.NextCursor)
+		list.Cursor = page.NextCursor
+		second, err := cp.ListProposalCommandFiles(user, list)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"cmd/" + list.ServiceKey + "/source11.go"}, second.Paths)
+	}
+	betaList.Cursor = alphaList.Cursor
+	_, err := cp.ListProposalCommandFiles(user, &betaList)
+	assertServiceError(t, err, "unprocessable")
+	file := &genhighbay.GetProposalCommandFilePayload{
+		ChangeID: later.ChangeID, RequestRevision: later.RequestRevision, ServiceKey: "alpha", Path: "cmd/beta/main.go",
+	}
+	_, err = cp.GetProposalCommandFile(user, file)
+	assertServiceError(t, err, "not_found")
+	file.Path = "cmd/alpha/main.go"
+	source, err := cp.GetProposalCommandFile(user, file)
+	require.NoError(t, err)
+	assert.Equal(t, commit, source.Commit)
+
+	snapshot, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &later.ChangeID})
+	require.NoError(t, err)
+	require.Len(t, snapshot.NewServiceCode, 2)
+	for _, placement := range snapshot.NewServiceCode {
+		assert.Equal(t, &program.FileCount, placement.AdoptedCommandFileCount)
+	}
+
+	require.NoError(t, cp.cards.saveProjectBuilds(projectBuilds{
+		SetAside: []buildAgreement{{ChangeID: earlier.ChangeID, RequestRevision: earlier.RequestRevision}},
+	}))
+	_, err = cp.GetProposalCommandFile(user, file)
+	assertServiceError(t, err, "conflict")
+	snapshot, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &later.ChangeID})
+	require.NoError(t, err)
+	assert.Empty(t, snapshot.NewServiceCode)
+}
+
+// saveProgramProposalFixture records the exact saved choice and evaluated
+// placement for downstream tests. The native journey exercises their producers.
+func saveProgramProposalFixture(
+	t *testing.T, cp *ControlPlane, changeID string, commit genhighbay.RepositoryCommit,
+	selection genhighbay.AdoptionService, evaluation *designeval.SystemEvaluation, basis []*genhighbay.ChangeRevision,
+) *genhighbay.ChangeCard {
+	t.Helper()
+	owner := cp.team.Owner
+	saveProposedCardFixture(t, cp, owner, changeID, "Serve a Go command.", refundAnalysis("Serve a Go command."))
+	attachBuildSnapshot(t, cp, changeID)
+	brief, found, err := cp.cards.loadBrief(changeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	brief.Delivery = queuedRepositoryDelivery(commit, selection)
+	require.NoError(t, cp.cards.replaceBriefManifest(brief))
+	record := loadMetadataRecord(t, cp, changeID)
+	record.systemEval = evaluation
+	record.card.BasedOn = basis
+	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designCommit)
+	require.NoError(t, err)
+	saveMetadataRecord(t, cp, record)
+	return record.card
+}
 
 // TestSelectedProgramReachesBuilderAssignment uses the saved Discover choice
 // through Story refresh, proposal publication, and the first agreeing owner.
@@ -140,14 +322,16 @@ func TestSelectedProgramReachesBuilderAssignment(t *testing.T) {
 	proposal, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
 	require.NoError(t, err)
 	require.Equal(t, []*genhighbay.ServicePlacement{placement}, proposal.NewServiceCode)
-	list := &genhighbay.ListProposalCommandFilesPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}
+	list := &genhighbay.ListProposalCommandFilesPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, ServiceKey: "alpha",
+	}
 	first, err := cp.ListProposalCommandFiles(user, list)
 	require.NoError(t, err)
 	require.Len(t, first.Paths, proposalCommandFilePageSize)
 	require.NotNil(t, first.NextCursor)
-	list.Cursor = new(encodeCursor(other.ChangeID+"/"+card.RequestRevision, proposalCommandFilePageSize))
+	list.Cursor = new(encodeCursor(other.ChangeID+"/"+card.RequestRevision+"/alpha", proposalCommandFilePageSize))
 	_, err = cp.ListProposalCommandFiles(user, list)
-	assertRefusalSays(t, err, "unprocessable", "select the next page of this proposal's command files")
+	assertRefusalSays(t, err, "unprocessable", "select the next page of this service's command files")
 	list.Cursor = first.NextCursor
 	second, err := cp.ListProposalCommandFiles(user, list)
 	require.NoError(t, err)
@@ -156,7 +340,7 @@ func TestSelectedProgramReachesBuilderAssignment(t *testing.T) {
 	assert.Nil(t, second.NextCursor)
 	assert.Contains(t, first.Paths, mainFile)
 	selectFile := &genhighbay.GetProposalCommandFilePayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Path: mainFile,
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, ServiceKey: "alpha", Path: mainFile,
 	}
 	writeWorkspaceFiles(t, repo, map[string]string{mainFile: mainSource + "// local edits\n"})
 	committed, err := cp.GetProposalCommandFile(user, selectFile)
@@ -168,14 +352,14 @@ func TestSelectedProgramReachesBuilderAssignment(t *testing.T) {
 	writeWorkspaceFiles(t, repo, map[string]string{mainFile: mainSource})
 	for _, outside := range []string{otherCommand + "/main.go", nested + "/main.go", "go.mod"} {
 		_, err := cp.GetProposalCommandFile(user, &genhighbay.GetProposalCommandFilePayload{
-			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Path: outside,
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, ServiceKey: "alpha", Path: outside,
 		})
 		assertRefusalSays(t, err, "not_found", "outside this proposal's command files")
 	}
 	_, err = cp.GetProposalCommandFile(guide, selectFile)
 	assertRefusalSays(t, err, "forbidden", "only the project owner")
 	_, err = cp.GetProposalCommandFile(user, &genhighbay.GetProposalCommandFilePayload{
-		ChangeID: other.ChangeID, RequestRevision: card.RequestRevision, Path: mainFile,
+		ChangeID: other.ChangeID, RequestRevision: card.RequestRevision, ServiceKey: "alpha", Path: mainFile,
 	})
 	assertServiceError(t, err, "not_found")
 	resolvedSuite, err := cp.cards.readDraftSuiteCommit(t.Context(), loadChange(t, cp, card.ChangeID).designCommit)

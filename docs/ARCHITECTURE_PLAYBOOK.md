@@ -77,8 +77,15 @@ that main package in `commandPackage` and a free implementation directory in
 declare `func main` and checks placement at the draft's project commit.
 Saving a proposal or a refreshed
 revision requires the same command and commit in that request's saved scope.
-The proposal records a file count. The owner can page through those files and
-open each one at the inspected commit. Those reads use the assignment's
+The proposal places an explicitly selected main package on one service. A
+later proposal can keep earlier selections on their original services while
+it adds another service. Highbay checks the earlier request's saved choice
+and the exact revision included in the later proposal, then refuses a selection
+whose request is no longer active in the design.
+
+The proposal records a file count for each adopted command. The owner can
+page through those files and open each one at the inspected commit using the
+service key and proposal revision. Those reads use the selected service's
 command scope and never consult working files. Agreement authorizes the
 Builder to update the command and write the new implementation. At the module
 root, the assignment covers only the command's Go package files there.
