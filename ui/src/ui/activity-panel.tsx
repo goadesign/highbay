@@ -130,7 +130,7 @@ function keepFocusedActionVisible(
 // AgentsBox is the one entry to the Agents panel while it is closed: a
 // permanent box at the bottom right, the bottom bar on a phone. Its main part
 // opens the panel; it reads "Agents" over the most urgent unfinished item, or
-// just "Agents" when nobody is working. The item's action and "New messages"
+// just "Agents" when nothing is unfinished. The item's action and "New messages"
 // (posts the person hasn't read in Project channel) follow it.
 // Its dot is the beacon: it pulses while managed agents work and turns to
 // attention while one waits on the person.

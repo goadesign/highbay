@@ -1,6 +1,7 @@
 /* The Agents box floats at the bottom right while the panel is closed; its
-   open details are an Agents tab. With nobody working it is a quiet
-   "Agents" toggle no wider than its words. */
+   open details are an Agents tab. With nothing unfinished to show it is a
+   quiet "Agents" toggle no wider than its words, its dot still pulsing while
+   agents work. */
 .workspace-activity-panel {
   position: fixed;
   z-index: 28;

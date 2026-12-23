@@ -54,21 +54,57 @@ const BOOTSTRAP_COLLECTORS =
         source_file: event.sourceFile,
       });
     });
+    // stageShift scores the page boxes that moved in one frame the way the
+    // Layout Instability specification scores the whole frame: the share of
+    // the viewport they cover before and after, times their largest move as
+    // a share of the viewport's longer side.
+    const stageShift = (moved) => {
+      const width = innerWidth;
+      const height = innerHeight;
+      const rects = moved.flatMap(({ previousRect, currentRect }) => [previousRect, currentRect])
+        .map((rect) => [Math.max(0, rect.left), Math.min(width, rect.right), Math.max(0, rect.top), Math.min(height, rect.bottom)])
+        .filter(([left, right, top, bottom]) => right > left && bottom > top);
+      const edges = [...new Set(rects.flatMap(([left, right]) => [left, right]))].sort((a, b) => a - b);
+      let area = 0;
+      for (let index = 0; index + 1 < edges.length; index++) {
+        const spans = rects.filter(([left, right]) => left <= edges[index] && right >= edges[index + 1])
+          .map(([, , top, bottom]) => [top, bottom]).sort((a, b) => a[0] - b[0]);
+        let covered = 0;
+        let end = -Infinity;
+        for (const [top, bottom] of spans) {
+          if (bottom > end) {
+            covered += bottom - Math.max(top, end);
+            end = bottom;
+          }
+        }
+        area += covered * (edges[index + 1] - edges[index]);
+      }
+      const distance = Math.max(...moved.map(({ previousRect, currentRect }) =>
+        Math.max(Math.abs(currentRect.x - previousRect.x), Math.abs(currentRect.y - previousRect.y))));
+      return (area / (width * height)) * (distance / Math.max(width, height));
+    };
     if (typeof PerformanceObserver === "function") {
       try {
         const observer = new PerformanceObserver((list) => {
           for (const entry of list.getEntries()) {
             if (!entry.hadRecentInput) {
               const sources = entry.sources || [];
-              const activityOnly = sources.length > 0 && sources.every(({ node }) =>
-                (node instanceof Element ? node : node?.parentElement)?.closest(".workspace-activity-panel"));
+              const page = sources.filter(({ node }) =>
+                !(node instanceof Element ? node : node?.parentElement)?.closest(".workspace-activity-panel"));
+              // The closed Agents box and the page often change in the same
+              // frame, since both show the same update. The box's own moves
+              // never count as the page's: a frame that moved both scores the
+              // page's sources alone. Chrome names at most five sources, so a
+              // page box beyond them goes unscored in such a frame.
+              const stageValue = page.length === sources.length ? entry.value || 0
+                : page.length === 0 ? 0 : stageShift(page);
               // Each source names its element, how far it moved on each axis,
               // and its visible size before and after, so a reported shift says
               // what moved without a rerun.
               shifts.push({
                 value: entry.value || 0,
+                stage_value: stageValue,
                 start_time: entry.startTime || 0,
-                activity_only: activityOnly,
                 viewport: innerWidth + "×" + innerHeight,
                 sources: sources.map(({ node, previousRect, currentRect }) => {
                   const moveX = Math.round(currentRect.x - previousRect.x);
@@ -842,7 +878,7 @@ async function collectMetrics(tab) {
 
       const shifts = (window.__highbayLayoutShifts || []).slice();
       const clsTotal = Math.round(shifts.reduce((acc, s) => acc + (s.value || 0), 0) * 10000) / 10000;
-      const activityCLS = shifts.reduce((sum, shift) => sum + (shift.activity_only ? shift.value : 0), 0);
+      const stageCLS = shifts.reduce((sum, shift) => sum + shift.stage_value, 0);
 
       return {
         url: location.href,
@@ -852,7 +888,7 @@ async function collectMetrics(tab) {
         scroll_width: document.documentElement.scrollWidth,
         overflow_px: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
         cls_total: clsTotal,
-        cls_stage: Math.round((clsTotal - activityCLS) * 10000) / 10000,
+        cls_stage: Math.round(stageCLS * 10000) / 10000,
         layout_shift_count: shifts.length,
         anchors,
         checklist_count: checklistSteps.length,
