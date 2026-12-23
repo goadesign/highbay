@@ -2492,6 +2492,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding: var(--s2) 0;
     border-block-end: 1px solid var(--border);
   }
+  .file-review-folder {
+    grid-column: 1 / -1;
+  }
   .file-review-row:has(.file-review-kind) {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -94363,9 +94366,10 @@ patch.content.type === "patch" ? /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(S
 
 var import_jsx_runtime48 = __toESM(require_jsx_runtime());
 function FileReviewRows({ label, files, disabled, onOpen }) {
-return /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("ul", { className: "file-review-rows", "aria-label": label, children: files.map((file2) => {
-let slash = file2.name.lastIndexOf("/"), basename = file2.name.slice(slash + 1), dot = basename.lastIndexOf(".");
+return /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("ul", { className: "file-review-rows", "aria-label": label, children: files.map((file2, index2) => {
+let parent = parentPath(file2.name), sameAsPrevious = parent !== "" && parentPath(files[index2 - 1]?.name) === parent, sameAsNext = parent !== "" && parentPath(files[index2 + 1]?.name) === parent, basename = file2.name.slice(parent.length), dot = basename.lastIndexOf(".");
 return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("li", { className: "file-review-row", children: [
+!sameAsPrevious && sameAsNext ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("code", { className: "file-review-parent file-review-folder", "aria-hidden": "true", children: parent }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(
 LinkButton,
 {
@@ -94379,7 +94383,7 @@ children: [
 basename.slice(0, dot),
 /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("span", { children: basename.slice(dot) })
 ] }) }),
-slash < 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("code", { className: "file-review-parent", "aria-hidden": "true", children: file2.name.slice(0, slash + 1) })
+parent === "" || sameAsPrevious || sameAsNext ? null : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("code", { className: "file-review-parent", "aria-hidden": "true", children: parent })
 ]
 }
 ),
@@ -94387,7 +94391,9 @@ file2.status === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("
 ] }, file2.key);
 }) });
 }
-function FileReviewPager({ range, navigation }) {
+function FileReviewPager({ offset: offset4, shown: shown2, total, matching = !1, navigation }) {
+let first = (offset4 + 1).toLocaleString(), last = (offset4 + shown2).toLocaleString(), count3 = total.toLocaleString(), files = matching ? "matching files" : "files", oneFile = matching ? "matching file" : "file", range = "".concat(count3, " ").concat(total === 1 ? oneFile : files);
+shown2 > 0 && shown2 < total && (range = shown2 === 1 ? "".concat(matching ? "Matching file" : "File", " ").concat(first, " of ").concat(count3) : "".concat(matching ? "Matching files" : "Files", " ").concat(first, "\u2013").concat(last, " of ").concat(count3));
 let previousDisabled = navigation?.busy === !0 || navigation?.onPrevious === void 0, nextDisabled = navigation?.busy === !0 || navigation?.onNext === void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "file-review-pager", children: [
 /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("p", { role: "status", children: range }),
@@ -94430,6 +94436,9 @@ return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(dist_exports9.Root, { defa
 /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.Content, { value: "before", className: "file-review-version", children: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(FileVersion, { name: "Before: ".concat(name), version: detail.before, absent: "This file is added." }) }),
 /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.Content, { value: "after", className: "file-review-version", children: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(FileVersion, { name: "After: ".concat(name), version: detail.after, absent: "This file is removed." }) })
 ] });
+}
+function parentPath(name = "") {
+return name.slice(0, name.lastIndexOf("/") + 1);
 }
 
 var import_react27 = __toESM(require_react()), import_jsx_runtime49 = __toESM(require_jsx_runtime()), scrollHeightBudget = 16e6;
@@ -135078,7 +135087,9 @@ children: [
 shown2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
 FileReviewPager,
 {
-range: shown2.paths.length === fileCount ? "".concat(fileCount, " ").concat(fileCount === 1 ? "file" : "files") : "Files ".concat(list2.start + 1, "\u2013").concat(list2.start + shown2.paths.length, " of ").concat(fileCount),
+offset: list2.start,
+shown: shown2.paths.length,
+total: fileCount,
 navigation: shown2.paths.length === fileCount ? void 0 : {
 busy: list2.loading,
 onPrevious: previousPage === void 0 ? void 0 : () => startListRead({ current: previousPage, earlier: pages.earlier.slice(0, -1) }),
@@ -137161,7 +137172,10 @@ document.activeElement === event.currentTarget && search.current?.focus({ preven
 /* @__PURE__ */ (0, import_jsx_runtime109.jsx)(
 FileReviewPager,
 {
-range: "".concat(page.offset + 1, "\u2013").concat(page.offset + page.result.files.length, " of ").concat(page.total.toLocaleString(), " ").concat(page.query === "" ? "files" : "matches"),
+offset: page.offset,
+shown: page.result.files.length,
+total: page.total,
+matching: page.query !== "",
 navigation: page.result.files.length === page.total ? void 0 : {
 busy: current?.loading === !0,
 onPrevious: previousOffset === void 0 ? void 0 : () => void readPage(page.query, previousOffset, page),

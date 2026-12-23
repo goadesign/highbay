@@ -238,7 +238,7 @@ export function MergeReviewPane({
             }}>Clear search</Button>}
           </> : <>
             <FileReviewPager
-              range={`${page.offset + 1}–${page.offset + page.result.files.length} of ${page.total.toLocaleString()} ${page.query === "" ? "files" : "matches"}`}
+              offset={page.offset} shown={page.result.files.length} total={page.total} matching={page.query !== ""}
               navigation={page.result.files.length === page.total ? undefined : {
                 busy: current?.loading === true,
                 onPrevious: previousOffset === undefined ? undefined : () => void readPage(page.query, previousOffset, page),

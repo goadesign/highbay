@@ -11,7 +11,7 @@ export interface FileReviewEntry {
   status?: string;
 }
 
-// FileReviewRows shows each name and its parent path without treating a page as a folder.
+// FileReviewRows labels consecutive files in the same folder while keeping page order.
 export function FileReviewRows({ label, files, disabled, onOpen }: {
   label: string;
   files: readonly FileReviewEntry[];
@@ -19,17 +19,22 @@ export function FileReviewRows({ label, files, disabled, onOpen }: {
   onOpen: (key: string, opener: HTMLButtonElement) => void;
 }) {
   return <ul className="file-review-rows" aria-label={label}>
-    {files.map((file) => {
-      const slash = file.name.lastIndexOf("/");
-      const basename = file.name.slice(slash + 1);
+    {files.map((file, index) => {
+      const parent = parentPath(file.name);
+      const sameAsPrevious = parent !== "" && parentPath(files[index - 1]?.name) === parent;
+      const sameAsNext = parent !== "" && parentPath(files[index + 1]?.name) === parent;
+      const basename = file.name.slice(parent.length);
       const dot = basename.lastIndexOf(".");
       return <li className="file-review-row" key={file.key}>
+        {!sameAsPrevious && sameAsNext
+          ? <code className="file-review-parent file-review-folder" aria-hidden="true">{parent}</code> : null}
         <LinkButton variant="text" data-file-key={file.key} aria-label={`Open ${file.name}`} disabled={disabled}
           onClick={(event) => onOpen(file.key, event.currentTarget)}>
           <code className="file-review-name">
             {dot <= 0 ? basename : <>{basename.slice(0, dot)}<span>{basename.slice(dot)}</span></>}
           </code>
-          {slash < 0 ? null : <code className="file-review-parent" aria-hidden="true">{file.name.slice(0, slash + 1)}</code>}
+          {parent === "" || sameAsPrevious || sameAsNext
+            ? null : <code className="file-review-parent" aria-hidden="true">{parent}</code>}
         </LinkButton>
         {file.status === undefined ? null : <span className="file-review-kind">{file.status}</span>}
       </li>;
@@ -39,14 +44,28 @@ export function FileReviewRows({ label, files, disabled, onOpen }: {
 
 // FileReviewPager keeps navigation buttons mounted for any multi-page list,
 // even while a read leaves neither direction available.
-export function FileReviewPager({ range, navigation }: {
-  range: string;
+export function FileReviewPager({ offset, shown, total, matching = false, navigation }: {
+  offset: number;
+  shown: number;
+  total: number;
+  matching?: boolean;
   navigation?: {
     busy: boolean;
     onPrevious?: () => void;
     onNext?: () => void;
   };
 }) {
+  const first = (offset + 1).toLocaleString();
+  const last = (offset + shown).toLocaleString();
+  const count = total.toLocaleString();
+  const files = matching ? "matching files" : "files";
+  const oneFile = matching ? "matching file" : "file";
+  let range = `${count} ${total === 1 ? oneFile : files}`;
+  if (shown > 0 && shown < total) {
+    range = shown === 1
+      ? `${matching ? "Matching file" : "File"} ${first} of ${count}`
+      : `${matching ? "Matching files" : "Files"} ${first}–${last} of ${count}`;
+  }
   const previousDisabled = navigation?.busy === true || navigation?.onPrevious === undefined;
   const nextDisabled = navigation?.busy === true || navigation?.onNext === undefined;
   return <div className="file-review-pager">
@@ -78,4 +97,9 @@ export function FileReviewVersions({ detail, name }: { detail: FileChangeDetail;
       <FileVersion name={`After: ${name}`} version={detail.after} absent="This file is removed." />
     </Tabs.Content>
   </Tabs.Root>;
+}
+
+// parentPath keeps the complete display path of the file's containing folder.
+function parentPath(name = ""): string {
+  return name.slice(0, name.lastIndexOf("/") + 1);
 }

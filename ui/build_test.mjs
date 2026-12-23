@@ -8538,10 +8538,10 @@ test("adopted programs share one files pane that pages, opens a file, and return
   Object.assign(globalThis, runtime);
   try {
     const { ProposalAgreement } = bundleChannelModule("src/features/proposal/proposal-agreement.tsx", new Map(), runtime);
-    // The fixture serves ping's 74 committed files in two pages and pong's three on one page.
+    // The fixture serves ping's 51 committed files in two pages and pong's three on one page.
     const files = {
-      ping: Array.from({ length: 74 }, (_, index) => `cmd/ping/file_${String(index + 1).padStart(2, "0")}.go`),
-      pong: ["cmd/pong/main.go", "cmd/pong/pong.go", "cmd/pong/wire.go"],
+      ping: Array.from({ length: 51 }, (_, index) => `cmd/ping/file_${String(index + 1).padStart(2, "0")}.go`),
+      pong: ["cmd/pong/cache/run.go", "cmd/pong/cache/task.go", "cmd/pong/api/run.go"],
     };
     const reads = [];
     let failNextList = false;
@@ -8586,21 +8586,21 @@ test("adopted programs share one files pane that pages, opens a file, and return
     await React.act(async () => root.render(React.createElement(ProposalAgreement, agreement)));
     try {
       assert.equal(reads.length, 0, "the proposal reads no file names before Browse");
-      const browse = button("Browse 74 existing files");
+      const browse = button("Browse 51 existing files");
       await React.act(async () => browse.click());
       assert.equal(heading(), "Existing files in cmd/ping");
-      assert.equal(range(), "Files 1–50 of 74");
+      assert.equal(range(), "Files 1–50 of 51");
       assert.equal(rows().length, 50);
       assert.equal(rows()[0].textContent, "file_01.go", "a row leads with the file name; the heading names its folder");
       assert.equal(button("Previous files").getAttribute("aria-disabled"), "true");
       await React.act(async () => browse.click());
-      assert.equal(range(), "Files 1–50 of 74", "pressing Browse again keeps the open pane's page");
+      assert.equal(range(), "Files 1–50 of 51", "pressing Browse again keeps the open pane's page");
 
       const next = button("Next files");
       next.focus();
       releaseList = null;
       await React.act(async () => next.click());
-      assert.equal(range(), "Files 1–50 of 74", "the current page stays on screen while Next reads");
+      assert.equal(range(), "Files 1–50 of 51", "the current page stays on screen while Next reads");
       assert.equal(next.getAttribute("aria-disabled"), "true", "the pending read makes Next unavailable");
       assert.equal(button("Previous files").getAttribute("aria-disabled"), "true");
       assert.ok(document.activeElement === next, "Next keeps focus while the read is pending");
@@ -8608,13 +8608,13 @@ test("adopted programs share one files pane that pages, opens a file, and return
         next.click();
         releaseList();
       });
-      assert.equal(range(), "Files 51–74 of 74");
-      assert.equal(rows().length, 24);
+      assert.equal(range(), "File 51 of 51");
+      assert.equal(rows().length, 1);
       assert.ok(document.activeElement === next, "Next keeps focus after the page changes");
       assert.equal(next.getAttribute("aria-disabled"), "true", "the last page has no next page");
 
-      await React.act(async () => rows()[2].click());
-      assert.equal(heading(), "file_53.go");
+      await React.act(async () => rows()[0].click());
+      assert.equal(heading(), "file_51.go");
       assert.ok(document.activeElement === document.querySelector(".dp-back"), "an opened file starts at Back");
       assert.ok(document.querySelector('[aria-label="Existing command files"]').closest("[hidden]") !== null,
         "the file replaces the list in the same pane");
@@ -8622,14 +8622,14 @@ test("adopted programs share one files pane that pages, opens a file, and return
 
       await React.act(async () => document.querySelector(".dp-back").click());
       assert.equal(heading(), "Existing files in cmd/ping");
-      assert.equal(range(), "Files 51–74 of 74", "Back returns to the same page");
-      assert.ok(document.activeElement === rows()[2], "Back returns to the row that opened the file");
+      assert.equal(range(), "File 51 of 51", "Back returns to the same page");
+      assert.ok(document.activeElement === rows()[0], "Back returns to the row that opened the file");
 
       const back = button("Previous files");
       back.focus();
       releaseList = null;
       await React.act(async () => back.click());
-      assert.equal(range(), "Files 51–74 of 74", "the last page stays on screen while Previous reads");
+      assert.equal(range(), "File 51 of 51", "the last page stays on screen while Previous reads");
       assert.equal(button("Previous files"), back, "the focused button remains mounted while neither direction is available");
       assert.equal(back.getAttribute("aria-disabled"), "true");
       assert.equal(next.getAttribute("aria-disabled"), "true");
@@ -8638,15 +8638,15 @@ test("adopted programs share one files pane that pages, opens a file, and return
         back.click();
         releaseList();
       });
-      assert.equal(range(), "Files 1–50 of 74");
+      assert.equal(range(), "Files 1–50 of 51");
       assert.ok(document.activeElement === back, "Previous keeps focus after the page changes");
 
       failNextList = true;
       await React.act(async () => button("Next files").click());
       assert.equal(document.querySelector(".dp [role=alert]")?.textContent, "The committed command directory could not be listed.");
-      assert.equal(range(), "Files 1–50 of 74", "a failed page read keeps the page on screen");
+      assert.equal(range(), "Files 1–50 of 51", "a failed page read keeps the page on screen");
       await React.act(async () => button("Try again").click());
-      assert.equal(range(), "Files 51–74 of 74");
+      assert.equal(range(), "File 51 of 51");
       assert.equal(document.querySelector(".dp [role=alert]"), null);
 
       // Opening the other program replaces the pane and stops ping's read.
@@ -8657,6 +8657,10 @@ test("adopted programs share one files pane that pages, opens a file, and return
       assert.equal(document.querySelectorAll(".dp").length, 1, "one pane for the proposal");
       assert.equal(heading(), "Existing files in cmd/pong");
       assert.equal(range(), "3 files");
+      assert.deepEqual(rows().map((row) => row.getAttribute("aria-label")),
+        ["Open cache/run.go", "Open cache/task.go", "Open api/run.go"]);
+      assert.deepEqual([...document.querySelectorAll(".file-review-folder")].map((folder) => folder.textContent),
+        ["cache/"], "one visual label covers consecutive files in the same folder");
       assert.equal(button("Previous files"), undefined, "one page needs no paging controls");
       assert.equal(button("Next files"), undefined);
       const pongHeading = document.querySelector(".dp h2");
@@ -8683,7 +8687,7 @@ test("adopted programs share one files pane that pages, opens a file, and return
       assert.deepEqual(reads, [
         "list_proposal_command_files ping first",
         "list_proposal_command_files ping 50",
-        "get_proposal_command_file ping cmd/ping/file_53.go",
+        "get_proposal_command_file ping cmd/ping/file_51.go",
         "list_proposal_command_files ping first",
         "list_proposal_command_files ping 50",
         "list_proposal_command_files ping 50",

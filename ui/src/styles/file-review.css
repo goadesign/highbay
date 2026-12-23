@@ -24,6 +24,10 @@
   border-block-end: 1px solid var(--border);
 }
 
+.file-review-folder {
+  grid-column: 1 / -1;
+}
+
 .file-review-row:has(.file-review-kind) {
   grid-template-columns: minmax(0, 1fr) auto;
 }

@@ -146,8 +146,7 @@ export function ProgramAdoptionReview({
       }}>
       <div className="file-review-list" hidden={selected !== undefined} aria-busy={list.loading}>
         {shown === undefined ? null : <FileReviewPager
-          range={shown.paths.length === fileCount ? `${fileCount} ${fileCount === 1 ? "file" : "files"}`
-            : `Files ${list.start + 1}–${list.start + shown.paths.length} of ${fileCount}`}
+          offset={list.start} shown={shown.paths.length} total={fileCount}
           navigation={shown.paths.length === fileCount ? undefined : {
             busy: list.loading,
             onPrevious: previousPage === undefined ? undefined : () =>
