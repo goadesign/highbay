@@ -1855,6 +1855,23 @@ async function runDiagramExportScenario(dt, input, facts) {
     document.activeElement?.getAttribute("aria-label") === "Maximize diagram"`)).timed_out) {
     throw new Error("Escape did not restore maximized diagram and return focus to Maximize");
   }
+  await setViewport(tab, 390, 667, true);
+  await navigate(tab, input.origin + "/views?view=architecture");
+  const zoomTargets = await until(tab, `(() => {
+    const shelf = document.querySelector(".workspace-activity-panel .activity-panel-line");
+    const buttons = [...document.querySelectorAll('main[data-section="architecture"] .mdl-zoom button')];
+    if (!shelf || buttons.length !== 3) return null;
+    return buttons.filter(button => {
+      const box = button.getBoundingClientRect();
+      return ![[box.left + 3, box.top + 3], [box.right - 3, box.bottom - 3],
+        [box.x + box.width / 2, box.y + box.height / 2]].every(([x, y]) =>
+        button.contains(document.elementFromPoint(x, y)));
+    }).map(button => button.getAttribute("aria-label"));
+  })()`);
+  if (zoomTargets.timed_out) throw new Error("Phone Architecture did not show the zoom controls and active Agents box");
+  if (zoomTargets.value.length > 0) {
+    throw new Error("Phone Architecture had blocked zoom targets with the Agents box visible: " + zoomTargets.value.join(", "));
+  }
   await setViewport(tab, 390, 844, true);
   await evaluate(tab, `(${maxBtn}).click(), true`);
   if ((await until(tab, `document.querySelector('figure[data-maximized="true"]') !== null`)).timed_out) {

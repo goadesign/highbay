@@ -72,6 +72,14 @@
   block-size: max(380px, calc(100dvh - var(--topbar-h) - 310px));
 }
 
+/* The Agents box shares the lower edge of the page with Architecture.
+   Anchor the diagram's zoom controls above it, within the diagram frame. */
+main[data-section="architecture"] .ui-design-diagram:not([data-maximized="true"])
+  .ui-design-diagram-stage[data-diagram-full="true"] [class~="mdl-zoom"] {
+  inset-block-start: var(--s3) !important;
+  inset-block-end: auto !important;
+}
+
 .ui-diagram-scroll {
   inline-size: 100%;
   block-size: 100%;
