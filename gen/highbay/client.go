@@ -1158,7 +1158,7 @@ func (c *Client) RerunBaselineCheck(ctx context.Context, p *RerunBaselineCheckPa
 // ConfirmCheckStopped calls the "confirm_check_stopped" endpoint of the
 // "highbay" service.
 // ConfirmCheckStopped may return the following errors:
-//   - "conflict" (type *goa.ServiceError): No check with this operation ID waits for confirmation, or a check helper still holds its files. Read get_workspace for the current step.
+//   - "conflict" (type *goa.ServiceError): No check with this operation ID waits for confirmation, a check helper still holds its files, or the restarted server has not read the saved check yet. Read get_workspace for the current step.
 //   - "unprocessable" (type *goa.ServiceError): The project folder no longer matches the folder this server opened.
 //   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.

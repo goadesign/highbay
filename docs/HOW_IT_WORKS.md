@@ -106,7 +106,10 @@ observed repository class, module path, commit, and any readiness findings:
   You can reopen the request while Highbay checks the commit's Goa
   dependencies and runs or joins its baseline tests. If Highbay cannot
   resolve the dependencies, open the saved request and select **Retry
-  dependency check**. Highbay checks service boundaries using the committed list
+  dependency check**. If the server restarted while that check's Go commands
+  may still have been running, Discover asks you to check that they ended and
+  select **Confirm commands stopped** before any other repository check
+  starts. Highbay checks service boundaries using the committed list
   of services and allowed imports (`gen/highbay_imports.json`). If an existing
   Goa system design has no such list, starting design authorizes Highbay to
   run that commit's design code **on your computer with your file and network

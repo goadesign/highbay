@@ -421,7 +421,7 @@ func adoptionMethods() {
 			})
 			Required("op_id")
 		})
-		Error("conflict", ErrorResult, "No check with this operation ID waits for confirmation, or a check helper still holds its files. Read get_workspace for the current step.")
+		Error("conflict", ErrorResult, "No check with this operation ID waits for confirmation, a check helper still holds its files, or the restarted server has not read the saved check yet. Read get_workspace for the current step.")
 		Error("unprocessable", ErrorResult, "The project folder no longer matches the folder this server opened.")
 		Error("unavailable", ErrorResult, "The project server is shutting down.")
 		HTTP(func() {

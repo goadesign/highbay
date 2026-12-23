@@ -8488,7 +8488,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: No check with this operation ID waits for confirmation, or a check helper still holds its files. Read get_workspace for the current step.'
+                    description: 'conflict: No check with this operation ID waits for confirmation, a check helper still holds its files, or the restarted server has not read the saved check yet. Read get_workspace for the current step.'
                     schema:
                         $ref: '#/definitions/HighbayConfirmCheckStoppedConflictResponseBody'
                     examples:
