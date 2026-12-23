@@ -191,7 +191,7 @@ setSearch.call(searchField, "not-a-changed-file");
 searchField.dispatchEvent(new page.win.Event("input", {bubbles: true}));
 findButton(page, "Search").click();
 const clear = await until(() => findButton(page, "Clear search"), "the empty search did not offer to clear its query");
-expect(page.text(".merge-review-list").includes("No changed files match this search.") && !path.isConnected,
+expect(page.text(".file-review-list").includes("No changed files match this search.") && !path.isConnected,
   "the empty search kept showing paths from the earlier page");
 clear.focus();
 clear.click();
@@ -201,7 +201,7 @@ restoredPath.focus();
 restoredPath.click();
 await until(() => page.text(".merge-review-file").includes("Apply the refund limit."), "the file diff did not show proposed text");
 findButton(page, "Before").focus();
-await until(() => page.text('[role="tabpanel"]:not([hidden])').includes("This file is added by the merge."), "Before did not show absence");
+await until(() => page.text('[role="tabpanel"]:not([hidden])').includes("This file is added."), "Before did not show absence");
 findButton(page, "After").focus();
 await until(() => page.text('[role="tabpanel"]:not([hidden])').includes("Apply the refund limit."), "After did not show the proposed file");
 page.$('button[aria-label="Back to files"]').click();

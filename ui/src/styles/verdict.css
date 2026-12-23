@@ -481,12 +481,6 @@
   opacity: 0.72;
 }
 
-/* The merge review keeps path labels and their change beside one another. */
-.merge-review-list:not([hidden]) {
-  display: grid;
-  gap: var(--s3);
-}
-
 .merge-review-search > input {
   flex: 1 1 10rem;
 }

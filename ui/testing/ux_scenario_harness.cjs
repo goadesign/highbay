@@ -6881,6 +6881,11 @@ async function checkMergeReviewLayout(tab, stage) {
         failures.push(control.getAttribute('aria-label') ?? control.textContent.trim());
       }
     }
+    for (const disabled of body.querySelectorAll('.file-review-pager button[aria-disabled="true"]')) {
+      if (disabled.getBoundingClientRect().width > 0 && getComputedStyle(disabled).cursor !== 'not-allowed') {
+        failures.push(disabled.textContent.trim() + ' appears available');
+      }
+    }
     for (const row of body.querySelectorAll('.file-review-row')) {
       const name = row.querySelector('.file-review-name').getBoundingClientRect();
       if (name.width === 0) continue;

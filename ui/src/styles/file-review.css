@@ -1,3 +1,8 @@
+.file-review-list:not([hidden]) {
+  display: grid;
+  gap: var(--s3);
+}
+
 .file-review-rows {
   display: grid;
   gap: var(--s1);
@@ -17,6 +22,7 @@
 
 .file-review-row > .ui-link-button {
   display: grid;
+  justify-items: start;
   justify-self: start;
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -25,7 +31,19 @@
 
 .file-review-name,
 .file-review-parent {
+  padding: 0;
+  background: transparent;
   overflow-wrap: anywhere;
+}
+
+.file-review-name {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.file-review-row > .ui-link-button:hover:not(:disabled) .file-review-name {
+  text-decoration-color: currentColor;
 }
 
 .file-review-name > span {
@@ -45,6 +63,15 @@
   flex-wrap: wrap;
   gap: var(--s2);
   align-items: center;
+}
+
+.file-review-pager .ui-button[aria-disabled="true"] {
+  background-color: var(--surface-2);
+  border-color: var(--border);
+  color: var(--muted);
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
 }
 
 .file-review-version-tabs {

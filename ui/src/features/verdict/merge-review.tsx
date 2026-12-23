@@ -211,7 +211,7 @@ export function MergeReviewPane({
         </>
       )}
       {review === undefined ? null : (
-        <div className="merge-review-list" hidden={selected !== undefined}>
+        <div className="file-review-list" hidden={selected !== undefined}>
           <h3 ref={listHeading} tabIndex={-1}>Changed files</h3>
           <form className="workspace-actions merge-review-search" onSubmit={(event) => {
             event.preventDefault();

@@ -2470,6 +2470,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
 }
 
 @layer primitives {
+  .file-review-list:not([hidden]) {
+    display: grid;
+    gap: var(--s3);
+  }
   .file-review-rows {
     display: grid;
     gap: var(--s1);
@@ -2487,6 +2491,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .file-review-row > .ui-link-button {
     display: grid;
+    justify-items: start;
     justify-self: start;
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -2494,7 +2499,17 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .file-review-name,
   .file-review-parent {
+    padding: 0;
+    background: transparent;
     overflow-wrap: anywhere;
+  }
+  .file-review-name {
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 3px;
+  }
+  .file-review-row > .ui-link-button:hover:not(:disabled) .file-review-name {
+    text-decoration-color: currentColor;
   }
   .file-review-name > span {
     display: inline-block;
@@ -2511,6 +2526,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex-wrap: wrap;
     gap: var(--s2);
     align-items: center;
+  }
+  .file-review-pager .ui-button[aria-disabled=true] {
+    background-color: var(--surface-2);
+    border-color: var(--border);
+    color: var(--muted);
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
   }
   .file-review-version-tabs {
     margin-block: var(--s3);
@@ -10823,10 +10846,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .trial-model-body input::placeholder {
     color: var(--faint);
     opacity: .72;
-  }
-  .merge-review-list:not([hidden]) {
-    display: grid;
-    gap: var(--s3);
   }
   .merge-review-search > input {
     flex: 1 1 10rem;
@@ -94358,6 +94377,7 @@ file2.status === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("
 }) });
 }
 function FileReviewPager({ range, busy, onPrevious, onNext }) {
+let previousDisabled = busy || onPrevious === void 0, nextDisabled = busy || onNext === void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "file-review-pager", children: [
 /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("p", { role: "status", children: range }),
 onPrevious === void 0 && onNext === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "workspace-actions", children: [
@@ -94365,9 +94385,10 @@ onPrevious === void 0 && onNext === void 0 ? null : /* @__PURE__ */ (0, import_j
 Button,
 {
 variant: "secondary",
-"aria-disabled": busy || onPrevious === void 0,
+"aria-disabled": previousDisabled,
+tabIndex: previousDisabled ? -1 : void 0,
 onClick: () => {
-busy || onPrevious?.();
+previousDisabled || onPrevious?.();
 },
 children: "Previous files"
 }
@@ -94376,9 +94397,10 @@ children: "Previous files"
 Button,
 {
 variant: "secondary",
-"aria-disabled": busy || onNext === void 0,
+"aria-disabled": nextDisabled,
+tabIndex: nextDisabled ? -1 : void 0,
 onClick: () => {
-busy || onNext?.();
+nextDisabled || onNext?.();
 },
 children: "Next files"
 }
@@ -94394,8 +94416,8 @@ return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(dist_exports9.Root, { defa
 /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.Trigger, { value: "after", className: "ui-button", "data-variant": "secondary", children: "After" })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.Content, { value: "diff", className: "file-review-version", children: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(FileComparison, { label: "Proposed change", patch: detail.patch }) }),
-/* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.Content, { value: "before", className: "file-review-version", children: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(FileVersion, { name: "Before merge: ".concat(name), version: detail.before, absent: "This file is added by the merge." }) }),
-/* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.Content, { value: "after", className: "file-review-version", children: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(FileVersion, { name: "After merge: ".concat(name), version: detail.after, absent: "This file is removed by the merge." }) })
+/* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.Content, { value: "before", className: "file-review-version", children: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(FileVersion, { name: "Before: ".concat(name), version: detail.before, absent: "This file is added." }) }),
+/* @__PURE__ */ (0, import_jsx_runtime48.jsx)(dist_exports9.Content, { value: "after", className: "file-review-version", children: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(FileVersion, { name: "After: ".concat(name), version: detail.after, absent: "This file is removed." }) })
 ] });
 }
 
@@ -136861,7 +136883,7 @@ message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)(impo
 /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { role: "status", ref: preparationStatus, tabIndex: -1, children: message }),
 /* @__PURE__ */ (0, import_jsx_runtime108.jsx)(Button, { variant: "secondary", onClick: onRefresh, children: "Refresh comparison" })
 ] }),
-review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)("div", { className: "merge-review-list", hidden: selected !== void 0, children: [
+review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)("div", { className: "file-review-list", hidden: selected !== void 0, children: [
 /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("h3", { ref: listHeading, tabIndex: -1, children: "Changed files" }),
 /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)("form", { className: "workspace-actions merge-review-search", onSubmit: (event) => {
 event.preventDefault(), readPage(queryDraft, 0, page);

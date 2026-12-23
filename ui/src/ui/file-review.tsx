@@ -44,13 +44,15 @@ export function FileReviewPager({ range, busy, onPrevious, onNext }: {
   onPrevious?: () => void;
   onNext?: () => void;
 }) {
+  const previousDisabled = busy || onPrevious === undefined;
+  const nextDisabled = busy || onNext === undefined;
   return <div className="file-review-pager">
     <p role="status">{range}</p>
     {onPrevious === undefined && onNext === undefined ? null : <div className="workspace-actions">
-      <Button variant="secondary" aria-disabled={busy || onPrevious === undefined}
-        onClick={() => { if (!busy) onPrevious?.(); }}>Previous files</Button>
-      <Button variant="secondary" aria-disabled={busy || onNext === undefined}
-        onClick={() => { if (!busy) onNext?.(); }}>Next files</Button>
+      <Button variant="secondary" aria-disabled={previousDisabled} tabIndex={previousDisabled ? -1 : undefined}
+        onClick={() => { if (!previousDisabled) onPrevious?.(); }}>Previous files</Button>
+      <Button variant="secondary" aria-disabled={nextDisabled} tabIndex={nextDisabled ? -1 : undefined}
+        onClick={() => { if (!nextDisabled) onNext?.(); }}>Next files</Button>
     </div>}
   </div>;
 }
@@ -67,10 +69,10 @@ export function FileReviewVersions({ detail, name }: { detail: FileChangeDetail;
       <FileComparison label="Proposed change" patch={detail.patch} />
     </Tabs.Content>
     <Tabs.Content value="before" className="file-review-version">
-      <FileVersion name={`Before merge: ${name}`} version={detail.before} absent="This file is added by the merge." />
+      <FileVersion name={`Before: ${name}`} version={detail.before} absent="This file is added." />
     </Tabs.Content>
     <Tabs.Content value="after" className="file-review-version">
-      <FileVersion name={`After merge: ${name}`} version={detail.after} absent="This file is removed by the merge." />
+      <FileVersion name={`After: ${name}`} version={detail.after} absent="This file is removed." />
     </Tabs.Content>
   </Tabs.Root>;
 }
