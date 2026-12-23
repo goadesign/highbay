@@ -14,7 +14,8 @@ const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : us
 const dockHeightKey = "highbay.agents.dock-height";
 const openingHeight = "--dock-opening-height";
 // channelHeight is the height Project channel needs below the stage for its
-// reading room and composer (team.css).
+// reading room and composer (team.css). It raises the panel's normal height
+// (dock.css) for every tab until the panel closes.
 const channelHeight = "--dock-channel-height";
 
 // workspaceStage identifies the reading surface above an open Agents panel.
@@ -63,6 +64,26 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
     awaitingFit.add(dock);
     dockHeight = dock.offsetHeight;
   }
+  // Below the stage, the panel's normal height (dock.css) shows Project
+  // channel's composer under the conversation's reading room: the channel's
+  // rows need this much beyond the channel's own box, which keeps the panel's
+  // padding. Measuring before the opening height is recorded lets the other
+  // tabs of the same opening keep that height. data-fitting holds the reading
+  // room while the height is measured, even if the person is writing
+  // (team.css), so focus never changes the height. A height the person chose
+  // still wins, and a phone keeps its sheet's opening height.
+  if (place === "sheet") dock.style.removeProperty(channelHeight);
+  else if (normalPanel && dock.dataset.tab === "channel" && dock.style.getPropertyValue("--dock-preferred-height") === "") {
+    const channel = dock.querySelector<HTMLElement>(".ui-dock-content:not([hidden]) .workspace-channel");
+    if (channel !== null) {
+      dock.style.removeProperty(channelHeight);
+      dock.setAttribute("data-fitting", "");
+      const needed = dock.offsetHeight + channel.scrollHeight - channel.clientHeight;
+      dock.removeAttribute("data-fitting");
+      dock.style.setProperty(channelHeight, `${needed}px`);
+      dockHeight = dock.offsetHeight;
+    }
+  }
   // Fit Activity to its cards when it opens. Other tabs may display a
   // taller minimum, so keep the chosen height before applying that floor.
   const fitsActivity = dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal");
@@ -82,25 +103,6 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
     dock.style.setProperty(openingHeight, initialHeight);
     fittedIn.set(dock, place);
     dockHeight = dock.offsetHeight;
-  }
-  // Below the stage, Project channel is tall enough to show its composer
-  // under the conversation's reading room: the panel grows by whatever the
-  // channel's rows need beyond the channel's own box, which keeps the panel's
-  // padding. data-fitting holds that room while the height is measured, even
-  // if the person is writing (team.css), so focus never changes the height.
-  // A height the person chose still wins, and a phone keeps its sheet's
-  // opening height.
-  if (place === "sheet") dock.style.removeProperty(channelHeight);
-  else if (normalPanel && dock.dataset.tab === "channel" && dock.style.getPropertyValue("--dock-preferred-height") === "") {
-    const channel = dock.querySelector<HTMLElement>(".ui-dock-content:not([hidden]) .workspace-channel");
-    if (channel !== null) {
-      dock.style.removeProperty(channelHeight);
-      dock.setAttribute("data-fitting", "");
-      const needed = dock.offsetHeight + channel.scrollHeight - channel.clientHeight;
-      dock.removeAttribute("data-fitting");
-      dock.style.setProperty(channelHeight, `${needed}px`);
-      dockHeight = dock.offsetHeight;
-    }
   }
   host.style.setProperty("--workspace-dock-h", `${dockHeight}px`);
   if (!normalPanel) return;

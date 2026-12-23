@@ -3476,35 +3476,62 @@ async function verifyDockTabs(tab, viewports, theme, liveTerminal, captureDir) {
     await setViewportAndTheme(tab, vp, theme);
     await openProjectChannel(tab);
     await until(tab, `document.querySelector("#highbay-agents")?.getAnimations().length === 0`);
+    // Activity follows Project channel's height while it shows one agent;
+    // its list of agents keeps the opening's height, so it is measured too.
     const results = await evaluate(tab, `(async () => {
       const dock = document.querySelector("#highbay-agents");
       const results = [];
-      for (const [id, label] of [["channel", "Project channel"], ["activity", "Activity"]]) {
-        const button = Array.from(dock.querySelectorAll("[role='tab']"))
-          .find((entry) => entry.textContent.trim().startsWith(label));
-        button.focus();
-        button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      for (const [id, label] of [["channel", "Project channel"], ["activity", "Activity"], ["activity", "All activity"]]) {
+        if (label === "All activity") {
+          const back = dock.querySelector(".activity-panel-selected [data-activity-back]");
+          if (back === null) continue;
+          back.click();
+        } else {
+          const button = Array.from(dock.querySelectorAll("[role='tab']"))
+            .find((entry) => entry.textContent.trim().startsWith(label));
+          button.focus();
+          button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        }
         await new Promise(requestAnimationFrame);
         await new Promise(requestAnimationFrame);
         if (dock.dataset.tab !== id) throw new Error("Could not select " + label);
+        if (label === "All activity" && dock.querySelector(".activity-panel-selected") !== null) {
+          throw new Error("All activity did not return to the list of agents");
+        }
         const grip = dock.querySelector("[role='separator']");
+        const content = dock.querySelector(".ui-dock-content:not([hidden])");
+        const stage = content.querySelector(".workspace-transcript-stage");
         results.push({
           label, top: dock.getBoundingClientRect().top, height: dock.offsetHeight,
           value: Number(grip.getAttribute("aria-valuenow")),
           right: getComputedStyle(dock).getPropertyValue("--dock-place").trim() === "right",
+          unreachable: content.scrollHeight - content.clientHeight,
+          reading: stage === null ? null : stage.getBoundingClientRect().height,
+          line: stage === null ? null : Number.parseFloat(getComputedStyle(stage).lineHeight),
         });
       }
       return results;
     })()`);
     const [initial] = results;
+    const defaultHeight = Math.min(300, Math.round(vp.height * 0.6));
     // From 1360 px the panel sits at the stage's right and runs the window's
-    // height below the top bar; below the stage it opens at its normal height,
-    // and a phone's sheet opens Project channel at 72% of the screen, as tall
-    // as Activity's, so the conversation shows above the composer.
+    // height below the top bar, and a phone's sheet opens Project channel at
+    // 72% of the screen, as tall as Activity's, so the conversation shows
+    // above the composer. Below the stage the panel opens at its default
+    // height, or taller by exactly what four and a half lines of conversation
+    // and the composer need: never with the composer out of reach, and never
+    // taller than that.
     if (initial.right !== vp.width >= 1360) throw new Error(`${vp.name}: the Agents panel is at the ${initial.right ? "right" : "bottom"}`);
-    const normalHeight = initial.right ? vp.height - initial.top
-      : vp.width <= 600 ? Math.floor(vp.height * 0.72) : Math.min(300, Math.round(vp.height * 0.6));
-    if (initial.height !== normalHeight) throw new Error(`${vp.name}: Project channel opened at ${initial.height}px instead of ${normalHeight}px`);
+    if (initial.right || vp.width <= 600) {
+      const normalHeight = initial.right ? vp.height - initial.top : Math.floor(vp.height * 0.72);
+      if (initial.height !== normalHeight) throw new Error(`${vp.name}: Project channel opened at ${initial.height}px instead of ${normalHeight}px`);
+    } else {
+      const fitted = Math.abs(initial.reading - 4.5 * initial.line) <= 1;
+      if (initial.unreachable > 0 || initial.height < defaultHeight || (initial.height > defaultHeight && !fitted)) {
+        throw new Error(`${vp.name}: Project channel opened at ${initial.height}px; expected ${defaultHeight}px, or taller only to show ` +
+          `4.5 lines above its composer (${JSON.stringify({ reading: initial.reading, line: initial.line, unreachable: initial.unreachable })})`);
+      }
+    }
     for (const result of results) {
       if (result.top !== initial.top || result.height !== initial.height) {
         throw new Error(`${vp.name}: selecting ${result.label} moved the panel from ${initial.height}px to ${result.height}px`);
@@ -3572,14 +3599,18 @@ async function verifyDockTabs(tab, viewports, theme, liveTerminal, captureDir) {
         throw new Error(`${vp.name}: switching to Project channel must hide the mounted terminal before the first frame (${JSON.stringify(switched)})`);
       }
       // Activity fits its height to a short list. A terminal opened from
-      // there still gets the normal height and shows the agent's output.
+      // there in a new opening of the panel still gets the normal height:
+      // the default below the stage, since Project channel has not shown in
+      // this opening, or the window's height at the right. It shows the
+      // agent's output.
       await closeAgentsDock(tab);
       await openActivityWithPointer(tab);
       await openActivityTerminal(tab);
+      const terminalHeight = initial.right ? initial.height : defaultHeight;
       const fitted = await until(tab, `(() => {
         const dock = document.querySelector("#highbay-agents");
         const host = dock?.querySelector(".workspace-terminal .highbay-terminal-host");
-        return dock?.offsetHeight === ${initial.height} && host?.clientHeight > 0 &&
+        return dock?.offsetHeight === ${terminalHeight} && host?.clientHeight > 0 &&
           dock.querySelector(".workspace-terminal .xterm-rows")?.textContent.includes("Highbay scripted agent");
       })()`);
       if (captureDir) {
@@ -3590,8 +3621,12 @@ async function verifyDockTabs(tab, viewports, theme, liveTerminal, captureDir) {
       if (fitted.timed_out) {
         const actual = await evaluate(tab, `(() => {
           const dock = document.querySelector("#highbay-agents");
-          return { dock: dock?.offsetHeight, host: dock?.querySelector(".highbay-terminal-host")?.clientHeight };
+          return { dock: dock?.offsetHeight, host: dock?.querySelector(".highbay-terminal-host")?.clientHeight,
+            output: Boolean(dock?.querySelector(".workspace-terminal .xterm-rows")?.textContent.includes("Highbay scripted agent")) };
         })()`);
+        if (actual.dock !== terminalHeight) {
+          throw new Error(`${vp.name}: a terminal opened from Activity's fitted height opened at ${actual.dock}px instead of ${terminalHeight}px`);
+        }
         throw new Error(`${vp.name}: a terminal opened from Activity's fitted height showed no output (${JSON.stringify(actual)})`);
       }
     }

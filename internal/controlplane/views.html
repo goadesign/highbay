@@ -710,6 +710,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --dock-preferred-height: initial;
     --dock-opening-height: initial;
     --dock-channel-height: initial;
+    --dock-normal-height: initial;
     --dock-resize-minimum: 180px;
     --dock-terminal-minimum: 252px;
     --dock-maximum: min(75dvh, calc(100dvh - var(--topbar-h) - 48px));
@@ -2036,7 +2037,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex: 0 1 auto;
     display: flex;
     flex-direction: column;
-    block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-default-height)));
+    --dock-normal-height: max(var(--dock-default-height), var(--dock-channel-height, 0px));
+    block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-normal-height)));
     min-block-size: 0;
     max-block-size: var(--dock-maximum);
     border-block-start: 1px solid var(--border-strong);
@@ -2049,12 +2051,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   @media (width < 1360px) {
     .ui-dock[data-state=open]:is([data-tab=channel], [data-tab=activity]:has(.activity-panel-selected)):not([data-terminal], [data-expanded=true], [data-dragging]) {
-      block-size: max(var(--dock-opening-height, 0px), var(--dock-preferred-height, max(var(--dock-default-height), var(--dock-channel-height, 0px))), var(--dock-resize-minimum));
+      block-size: max(var(--dock-opening-height, 0px), var(--dock-preferred-height, var(--dock-normal-height)), var(--dock-resize-minimum));
     }
   }
   .ui-dock[data-terminal] {
     --dock-resize-minimum: var(--dock-terminal-minimum);
-    block-size: var(--dock-preferred-height, var(--dock-default-height));
+    block-size: var(--dock-preferred-height, var(--dock-normal-height));
     min-block-size: min(var(--dock-resize-minimum), var(--dock-maximum));
   }
   .ui-dock[data-expanded=true] {
@@ -45960,7 +45962,15 @@ dock.hidden && host.style.removeProperty("--workspace-dock-h");
 return;
 }
 let normalPanel = dock.dataset.state === "open" && dock.dataset.expanded !== "true" && style.position !== "fixed", fitted = fittedIn.get(dock);
-normalPanel && fitted !== void 0 && fitted !== place && (dock.style.removeProperty(openingHeight), fittedIn.delete(dock), awaitingFit.add(dock), dockHeight = dock.offsetHeight);
+if (normalPanel && fitted !== void 0 && fitted !== place && (dock.style.removeProperty(openingHeight), fittedIn.delete(dock), awaitingFit.add(dock), dockHeight = dock.offsetHeight), place === "sheet") dock.style.removeProperty(channelHeight);
+else if (normalPanel && dock.dataset.tab === "channel" && dock.style.getPropertyValue("--dock-preferred-height") === "") {
+let channel = dock.querySelector(".ui-dock-content:not([hidden]) .workspace-channel");
+if (channel !== null) {
+dock.style.removeProperty(channelHeight), dock.setAttribute("data-fitting", "");
+let needed = dock.offsetHeight + channel.scrollHeight - channel.clientHeight;
+dock.removeAttribute("data-fitting"), dock.style.setProperty(channelHeight, "".concat(needed, "px")), dockHeight = dock.offsetHeight;
+}
+}
 let fitsActivity = dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal");
 if (normalPanel && dock.style.getPropertyValue(openingHeight) === "" && (fitsActivity || !awaitingFit.has(dock))) {
 awaitingFit.delete(dock);
@@ -45974,15 +45984,6 @@ initialHeight = "".concat(Math.min(dockHeight, naturalHeight), "px");
 }
 }
 dock.style.setProperty(openingHeight, initialHeight), fittedIn.set(dock, place), dockHeight = dock.offsetHeight;
-}
-if (place === "sheet") dock.style.removeProperty(channelHeight);
-else if (normalPanel && dock.dataset.tab === "channel" && dock.style.getPropertyValue("--dock-preferred-height") === "") {
-let channel = dock.querySelector(".ui-dock-content:not([hidden]) .workspace-channel");
-if (channel !== null) {
-dock.style.removeProperty(channelHeight), dock.setAttribute("data-fitting", "");
-let needed = dock.offsetHeight + channel.scrollHeight - channel.clientHeight;
-dock.removeAttribute("data-fitting"), dock.style.setProperty(channelHeight, "".concat(needed, "px")), dockHeight = dock.offsetHeight;
-}
 }
 if (host.style.setProperty("--workspace-dock-h", "".concat(dockHeight, "px")), !normalPanel) return;
 let minimum = Math.min(dockHeight, Number.parseFloat(style.getPropertyValue("--dock-resize-minimum"))), maximum = Number.parseFloat(style.maxBlockSize), stage = host.querySelector(":scope > main");

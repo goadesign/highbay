@@ -12,7 +12,11 @@
   flex: 0 1 auto;
   display: flex;
   flex-direction: column;
-  block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-default-height)));
+  /* Every tab and a terminal share one normal height: the default, or the
+     height Project channel needs below the stage (dock.tsx) when that is
+     taller, so switching tabs never moves the panel. */
+  --dock-normal-height: max(var(--dock-default-height), var(--dock-channel-height, 0px));
+  block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-normal-height)));
   min-block-size: 0;
   max-block-size: var(--dock-maximum);
   border-block-start: 1px solid var(--border-strong);
@@ -25,27 +29,26 @@
 
 /* Below the stage, a short Activity list leaves room to read and write in the
    channel or an agent's question. The list keeps its opening height when the
-   person returns. Project channel opens tall enough to show its composer
-   (dock.tsx) unless the person chose a height. At the right the panel always
-   runs the window's height. */
+   person returns. At the right the panel always runs the window's height. */
 @media (width < 1360px) {
   .ui-dock[data-state="open"]:is([data-tab="channel"], [data-tab="activity"]:has(.activity-panel-selected)):not([data-terminal], [data-expanded="true"], [data-dragging]) {
     block-size: max(
       var(--dock-opening-height, 0px),
-      var(--dock-preferred-height, max(var(--dock-default-height), var(--dock-channel-height, 0px))),
+      var(--dock-preferred-height, var(--dock-normal-height)),
       var(--dock-resize-minimum)
     );
   }
 }
 
 /* A terminal needs room for its live output. It uses the person's chosen
-   height or the default, not the height fitted to a short Activity list.
+   height or the normal height, not the height fitted to a short Activity
+   list.
    It never shows fewer rows than it asks the agent's screen for, so its
    minimum, which the resize control also reads, fits 5 rows beside a
    waiting or view-only notice. */
 .ui-dock[data-terminal] {
   --dock-resize-minimum: var(--dock-terminal-minimum);
-  block-size: var(--dock-preferred-height, var(--dock-default-height));
+  block-size: var(--dock-preferred-height, var(--dock-normal-height));
   min-block-size: min(var(--dock-resize-minimum), var(--dock-maximum));
 }
 

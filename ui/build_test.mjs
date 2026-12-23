@@ -15198,8 +15198,9 @@ test("Project channel and live workspace rows preserve reading and focus", async
   assert.ok(/\.ui-dock\{[^}]*border-block-start:1px solid var\(--border-strong\)/.test(css),
     "dock uses strong top border for clear dark-mode separation");
   assert.ok(/--dock-default-height:\s*min\(300px,\s*60dvh\)/.test(css) &&
-    /\.ui-dock\{[^}]*block-size:var\(--dock-opening-height,\s*var\(--dock-preferred-height,\s*var\(--dock-default-height\)\)\)/.test(css),
-    "the dock holds its opening height and uses the preferred or 300 px default height when it opens");
+    /\.ui-dock\{[^}]*--dock-normal-height:max\(var\(--dock-default-height\),var\(--dock-channel-height,0px\)\)/.test(css) &&
+    /\.ui-dock\{[^}]*block-size:var\(--dock-opening-height,\s*var\(--dock-preferred-height,\s*var\(--dock-normal-height\)\)\)/.test(css),
+    "the dock holds its opening height and otherwise uses the preferred height or its normal height: the 300 px default, or Project channel's need when taller");
   assert.ok(/\.ui-dock\[data-tab=(?:"channel"|channel)\] \.ui-dock-content\{padding-block:var\(--s1\) var\(--s3\)\}/.test(css),
     "channel dock content overrides padding-block only so mobile <=520px keeps 12px inline padding");
   assert.ok(/\.workspace-channel-compose\{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(css) &&
