@@ -131,7 +131,22 @@ func (c *ControlPlane) finishDesignImports(
 	defer func() { endCheckRequestSpan(span, retErr) }()
 	dir := filepath.Join(c.checkWorkDir, opID)
 	scan, message, failure := c.generateDesignImports(ctx, insp, target, dir)
+	return c.settleDesignImports(ctx, target, opID, dir, scan, message, failure)
+}
 
+// settleDesignImports saves what the check of opID found, under ctx, the
+// check's own context: its report, or its failure with the step's message.
+// It releases the check's slot. The saved baseline must still be opID's on
+// target, so a replacement is never overwritten. A report or an ordinary
+// failure also needs the checkout and an owner request naming target, read
+// now: during shutdown that read fails and nothing is saved, so the next
+// server runs the check again. A failure whose Go commands may still run is
+// saved without that read, so no server starts the check on its own again
+// while they may still use its files; only an owner's retry clears it.
+func (c *ControlPlane) settleDesignImports(
+	ctx context.Context, target adoptionTarget, opID, dir string,
+	scan serviceImportScan, message string, failure error,
+) error {
 	// A different checkout or a request whose owner chose a new scope
 	// cannot inherit either a report or permission to start design.
 	c.workspaceMu.RLock()
@@ -146,8 +161,10 @@ func (c *ControlPlane) finishDesignImports(
 	if !c.sameAdoptionTarget(current.BaselineTarget, target) || current.Baseline == nil || current.Baseline.OpID != opID {
 		return adoptionNotReady()
 	}
-	if err := c.requireDesignStart(c.serverCtx, target); err != nil {
-		return err
+	if _, unconfirmed := stopUnconfirmed(failure, "service check"); !unconfirmed {
+		if err := c.requireDesignStart(c.serverCtx, target); err != nil {
+			return err
+		}
 	}
 	if failure == nil {
 		failure = scan.publish(dir)

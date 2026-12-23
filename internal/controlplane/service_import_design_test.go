@@ -230,3 +230,83 @@ func TestServiceCheckFailureNamesGoCommandsThatMayStillRun(t *testing.T) {
 		})
 	}
 }
+
+// TestServiceCheckKeepsItsStopAcrossShutdown settles a service check while
+// the server stops, as the check's own work does after shutdown cancels it.
+// Only a check whose Go commands may still run saves its failure then, and
+// the next server keeps that failure instead of starting the check again.
+// A report, an ordinary stop, or a replaced check's result saves nothing.
+func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
+	newFakeCheckGo(t)
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, studioTwoServiceModule(t))
+	require.NoError(t, initCommittedFixtureGit(repo))
+	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	team := testTeamBinding()
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
+	}
+	cp := newControlPlane(t, opts)
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, CallerID: "guide", Kind: CallerGuide})
+	check, err := cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add health reports."})
+	require.NoError(t, err)
+	_, target, err := cp.inspectAdoption(user)
+	require.NoError(t, err)
+	// The owner's saved request names this checkout, so its design may run.
+	cp.mu.Lock()
+	stored, found, err := cp.cards.loadBrief(brief.ChangeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	stored.Delivery = queuedRepositoryDelivery(commit, genhighbay.AdoptionService{})
+	stored.Delivery.DesignTarget = &target
+	require.NoError(t, cp.cards.replaceBriefManifest(stored))
+	before, err := cp.cards.loadAdoption()
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	require.True(t, before.needsDesignCheck())
+	require.Nil(t, before.ImportCheckFailure)
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+
+	cp.cancelServer()
+	stopped, cancel := context.WithCancel(t.Context())
+	cancel()
+	dir := filepath.Join(cp.checkWorkDir, check.OpID)
+	stuck := fmt.Errorf("evaluating the design: %w", &procgroup.StopError{PGID: 4242, Err: errors.New("the group did not empty")})
+	for _, tc := range []struct {
+		name    string
+		opID    string
+		scan    serviceImportScan
+		failure error
+	}{
+		{name: "a replaced check's stop", opID: newOperationID(), failure: stuck},
+		{name: "a report", opID: check.OpID, scan: serviceImportScan{Outcome: importsChecked}},
+		{name: "an ordinary stop", opID: check.OpID, failure: context.Canceled},
+	} {
+		assert.Error(t, cp.settleDesignImports(stopped, target, tc.opID, dir, tc.scan, "", tc.failure), tc.name)
+		cp.mu.RLock()
+		after, err := cp.cards.loadAdoption()
+		cp.mu.RUnlock()
+		require.NoError(t, err)
+		assert.Equal(t, before, after, "%s saves nothing while the server stops", tc.name)
+	}
+
+	err = cp.settleDesignImports(stopped, target, check.OpID, dir, serviceImportScan{}, "", stuck)
+	assert.ErrorIs(t, err, stuck)
+	const kept = "Highbay could not confirm that the service check's Go commands stopped, so it kept their files. " +
+		"Make sure none of them is still running, then retry the service check."
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, opts)
+	cp.work.wait(checkWork)
+	reopened, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("retry_service_imports"), reopened.Adoption.NextAction)
+	require.NotNil(t, reopened.Adoption.ImportCheckFailure)
+	assert.Equal(t, kept, reopened.Adoption.ImportCheckFailure.Message, "the next server did not run the check again")
+	assert.Equal(t, view.Adoption.Baseline, reopened.Adoption.Baseline)
+}
