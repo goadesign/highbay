@@ -326,6 +326,72 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(calls.at(-1).operation, "start_repository_brief");
   assert.equal(calls.at(-1).payload.strategy, "migrate_first", "the saved request carries the choice the owner saw");
 
+  // While an earlier check waits for the owner's confirmation, the server
+  // says whether this checkout accepts a request to wait for it. Save keeps
+  // the commit and choices; otherwise the draft stays editable and unsent,
+  // and a submission already on its way can still be checked.
+  const lostCheck = (accepts) => ({
+    op_id: "7".repeat(32), commit: "e".repeat(40), module_path: "example.com/orders",
+    started_at: "2026-12-21T14:02:00Z", accepts_requests: accepts,
+  });
+  const paused = (repository, accepts) => () => ({
+    repository, next_action: "confirm_check_stopped", unconfirmed_check: lostCheck(accepts),
+  });
+  const blockedHint = "You can send this draft once the project checks allow it.";
+  for (const [name, repository] of [
+    ["a checkout without a commit", { class: "go", source: "working_tree", dirty: true, main_packages: [] }],
+    ["a committed module whose setup refuses requests", { ...adoption.repository, class: "goa_off_path" }],
+  ]) {
+    host.getAdoption = paused(repository, false);
+    composer().onWords("Add an order search while the check is paused.");
+    assert.equal(composer().disabled, true, name);
+    assert.equal(composer().submitHint, blockedHint, name);
+    assert.equal(composer().strategySelector, undefined, name);
+    const count = calls.length;
+    await submit();
+    assert.equal(calls.length, count, `${name}: nothing is sent`);
+    assert.equal(composer().draft.words, "Add an order search while the check is paused.", `${name}: the draft stays`);
+  }
+  const refusing = host.request;
+  host.getAdoption = paused({ ...adoption.repository, class: "goa_off_path" }, true);
+  assert.notEqual(composer().strategySelector, undefined, "the paused step still asks how to treat a custom layout");
+  composer().strategySelector.props.onChange("migrate_first");
+  assert.equal(composer().disabled, false);
+  assert.equal(composer().submitLabel, "Save request", "migrating first still only saves");
+  assert.equal(composer().submittingLabel, "Saving…");
+  assert.equal(composer().submitHint, "Your request will wait for confirmation.");
+  assert.equal(composer().startNotice, undefined);
+  host.request = async (operation, payload) => {
+    calls.push({ operation, payload });
+    return { ok: false, kind: "server", status: 503, message: "Highbay is unavailable." };
+  };
+  await submit();
+  assert.equal(calls.at(-1).operation, "start_repository_brief");
+  assert.equal(calls.at(-1).payload.commit, adoption.repository.commit);
+  assert.equal(calls.at(-1).payload.strategy, "migrate_first");
+  host.getAdoption = paused({ ...adoption.repository, class: "goa_off_path" }, false);
+  assert.equal(composer().disabled, false, "a submission whose answer was lost can still be checked");
+  assert.equal(composer().submitHint, undefined);
+  await submit();
+  assert.equal(calls.at(-1).operation, "recover_brief_submission");
+  const announced = [];
+  Object.assign(host, {
+    announceStatus: (text) => announced.push(text),
+    onBriefAccepted: () => {},
+    request: async (operation, payload) => {
+      calls.push({ operation, payload });
+      return operation === "recover_brief_submission"
+        ? { ok: true, result: { submission: { type: "unsubmitted", value: {} } } }
+        : { ok: true, result: { change_id: "change-1", delivery: { state: "queued", commit: adoption.repository.commit } } };
+    },
+  });
+  await submit();
+  host.getAdoption = paused({ ...adoption.repository, class: "goa_off_path" }, true);
+  await submit();
+  assert.equal(calls.at(-1).operation, "start_repository_brief");
+  assert.deepEqual(announced, ["Request saved. It will wait for confirmation."]);
+  host.request = refusing;
+
   host.getAdoption = () => undefined;
 
   // While a blocker takes the place of the request form, the words typed
@@ -4101,6 +4167,50 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(dependencyRetry, /checks the committed Go dependencies\. It runs any needed repository tests and Goa design checks locally\.[\s\S]*>Retry dependency check</);
   assert.doesNotMatch(dependencyRetry, />Test this commit</);
 
+  // A check Highbay lost track of is the one repository step on the saved
+  // request, in Discover and beside a migration, on any commit. A saved
+  // request's action is none meanwhile. The notice names the check from its
+  // typed fields only and offers How to check before a separate, unfocused
+  // confirmation. The saved request's heading names the step once.
+  const lostCheck = {
+    op_id: "77777777777777777777777777777777", commit: cleanupCommitB,
+    module_path: "example.com/orders/services/a-very-long-module-path-that-has-to-wrap/inside-the-card",
+    started_at: "2026-12-21T14:02:00Z", accepts_requests: true,
+  };
+  const unconfirmed = {
+    ...checkedCommit.workspaceAdoption, baseline: undefined,
+    next_action: "confirm_check_stopped", unconfirmed_check: lostCheck,
+  };
+  const heldBrief = { ...checkedCommit.brief, action: "none" };
+  const savedRequest = (migration) => renderToStaticMarkup(WorkspaceBriefStage({
+    ...checkedCommit, brief: heldBrief, workspaceAdoption: unconfirmed, migration,
+  }));
+  const notices = {
+    "saved request": savedRequest(undefined),
+    "saved request held by a migration": savedRequest(queuedMigration),
+    Discover: renderToStaticMarkup(WorkspaceAdoptionCards({ ...homeHeldProps, workspaceAdoption: unconfirmed, migration: undefined })),
+    "Discover beside a migration": renderToStaticMarkup(WorkspaceAdoptionCards({ ...homeHeldProps, workspaceAdoption: unconfirmed })),
+  };
+  for (const [place, html] of Object.entries(notices)) {
+    const onRequest = place.startsWith("saved request");
+    assert.equal(html.match(/Check whether the earlier commands stopped/g)?.length, 1, place);
+    assert.match(html, onRequest ? /<h1>Check whether the earlier commands stopped<\/h1>/
+      : /<h2 id="unconfirmed-check-7{32}">Check whether the earlier commands stopped<\/h2>/, place);
+    assert.match(html, new RegExp(
+      `Dependency check</span><code>${lostCheck.module_path}</code><span>Commit <code>${cleanupCommitB.slice(0, 7)}</code></span>` +
+      `<span>Started <time dateTime="${lostCheck.started_at}">`), place);
+    assert.match(html, /Highbay couldn’t verify that all commands ended\.[\s\S]*id="unconfirmed-check-effect-7{32}"[^>]*>\s*Confirm only if the commands have ended\. Highbay will remove this check’s temporary files and resume queued work\./, place);
+    assertAppearsBefore(html, ">How to check<", ">Confirm commands stopped<", place);
+    assert.match(html, /<button[^>]*aria-describedby="unconfirmed-check-effect-7{32}"[^>]*>Confirm commands stopped</, place);
+    assert.doesNotMatch(html,
+      /autofocus|Retry dependency check|Test this commit|Repository readiness|Start designing|Start migration|Waiting for the repository checks/i, place);
+    if (onRequest) assert.match(html, /Your request is saved\./, place);
+  }
+  for (const migration of [undefined, queuedMigration]) {
+    assert.equal(deliveryRowLabel({ ...heldBrief, state: "brief_saved" }, unconfirmed, undefined, migration),
+      "Check whether the earlier commands stopped", migration === undefined ? "Work row" : "Work row held by a migration");
+  }
+
   const projectDesignDetail = "Highbay did not find a project design in design/.";
   const serviceDesignDetail = "Highbay did not find a service design in services/<service>/design/.";
   const missingProjectDesign = {
@@ -5077,6 +5187,103 @@ function bundleChannelModule(entry, stored = new Map(), runtime = {}) {
   });
   return module.exports;
 }
+
+test("a check Highbay lost track of names its start time and confirms only the check the page still shows", async () => {
+  const bundle = (entry) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)], bundle: true, format: "cjs", platform: "node", write: false,
+    });
+    const module = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, { module, exports: module.exports, Intl, Date });
+    return module.exports;
+  };
+  const { checkStartedLabel } = bundle("src/domain/adoption.ts");
+  const { createAdoptionController } = bundle("src/workspace-adoption-controller.ts");
+
+  // The start time alone on the day the check started, the date first on a
+  // later day, and the year once it is no longer the current one.
+  const now = new Date(2026, 11, 23, 9, 30);
+  const time = (value) => value.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const today = new Date(2026, 11, 23, 8, 5);
+  const earlier = new Date(2026, 11, 21, 14, 2);
+  const lastYear = new Date(2025, 11, 30, 14, 2);
+  assert.equal(checkStartedLabel(today.toISOString(), now), time(today));
+  assert.equal(checkStartedLabel(earlier.toISOString(), now),
+    `${earlier.toLocaleDateString([], { month: "short", day: "numeric" })}, ${time(earlier)}`);
+  assert.equal(checkStartedLabel(lastYear.toISOString(), now),
+    `${lastYear.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}, ${time(lastYear)}`);
+
+  // Each reply has one meaning: removed, refused for the check still shown,
+  // or a check another tab or the server changed first.
+  const opID = "77777777777777777777777777777777";
+  const conflict = { ok: false, kind: "server", status: 409, message: "The check's helper still holds its folder." };
+  for (const { name, reply, shownAfter, error, announced } of [
+    { name: "confirmed", reply: { ok: true, result: undefined }, shownAfter: undefined, error: null,
+      announced: "Highbay removed the check’s temporary files." },
+    { name: "refused for the shown check", reply: conflict, shownAfter: opID, error: conflict.message, announced: undefined },
+    { name: "stale tab", reply: conflict, shownAfter: undefined, error: null,
+      announced: "This check changed. Discover shows its current state." },
+    { name: "a newer check", reply: conflict, shownAfter: "88888888888888888888888888888888", error: null,
+      announced: "This check changed. Discover shows its current state." },
+  ]) {
+    const calls = [];
+    const statuses = [];
+    let shown = opID;
+    const controller = createAdoptionController({
+      closeReference: () => {},
+      getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
+      getUnconfirmedCheck: () => shown === undefined ? undefined : { op_id: shown },
+      request: async (op, payload) => { calls.push({ op, payload }); return reply; },
+      refresh: async () => { shown = shownAfter; return true; },
+      render: () => {},
+      canAct: () => true,
+      announceStatus: (text) => statuses.push(text),
+    });
+    const confirming = controller.confirmCheckStopped(opID);
+    assert.equal(controller.state.unconfirmed.pending, "confirm", name);
+    controller.confirmCheckStopped(opID);
+    await confirming;
+    assert.equal(JSON.stringify(calls), JSON.stringify([{ op: "confirm_check_stopped", payload: { op_id: opID } }]),
+      `${name}: one request per click`);
+    assert.equal(controller.state.unconfirmed.pending, null, name);
+    assert.equal(controller.state.unconfirmed.error, error, name);
+    assert.deepEqual(statuses, announced === undefined ? [] : [announced], name);
+    assert.equal(controller.state.baseline.error, null, `${name}: the baseline section shows no confirm error`);
+  }
+
+  // How to check stays open only while the workspace shows its check. A
+  // check confirmed or replaced elsewhere closes it with an announcement;
+  // leaving the page or confirming here closes it silently.
+  const withCheck = (op) => ({ next_action: "confirm_check_stopped", unconfirmed_check: { op_id: op } });
+  for (const { name, next, announced } of [
+    { name: "the same check", next: (c) => c.reconcileWorkspace(withCheck(opID), undefined, undefined), open: true },
+    { name: "confirmed elsewhere", next: (c) => c.reconcileWorkspace({ next_action: "run_baseline" }, undefined, undefined),
+      announced: "This check changed. Discover shows its current state." },
+    { name: "replaced by another check",
+      next: (c) => c.reconcileWorkspace(withCheck("88888888888888888888888888888888"), undefined, undefined),
+      announced: "This check changed. Discover shows its current state." },
+    { name: "another page", next: (c) => c.followAddress("discover", "work") },
+    { name: "confirmed here", next: (c) => c.confirmCheckStopped(opID), announced: "Highbay removed the check’s temporary files." },
+  ]) {
+    const statuses = [];
+    let shown = opID;
+    const controller = createAdoptionController({
+      closeReference: () => {},
+      getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
+      getUnconfirmedCheck: () => shown === undefined ? undefined : { op_id: shown },
+      request: async () => ({ ok: true, result: undefined }),
+      refresh: async () => { shown = undefined; controller.reconcileWorkspace({ next_action: "run_baseline" }, undefined, undefined); return true; },
+      render: () => {},
+      canAct: () => true,
+      announceStatus: (text) => statuses.push(text),
+    });
+    controller.openCheckGuide(opID);
+    assert.equal(controller.isCheckGuideOpen(opID), true, name);
+    await next(controller);
+    assert.equal(controller.isCheckGuideOpen(opID), name === "the same check", name);
+    assert.deepEqual(statuses, announced === undefined ? [] : [announced], name);
+  }
+});
 
 test("silent dismissal calls dismiss_person_question without posting to Chorus and reloads missing request context", async () => {
   const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts");

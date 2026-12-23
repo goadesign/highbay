@@ -90,6 +90,7 @@ export function createBriefController(host: BriefControllerHost) {
     const adoption = host.getAdoption();
     host.announceStatus(
       adoption?.next_action === "fix_tests" ? "Request saved."
+        : adoption?.next_action === "confirm_check_stopped" ? "Request saved. It will wait for confirmation."
         : brief.delivery?.strategy === "migrate_first"
         ? "Request saved — Highbay will migrate existing behavior to the Golden Path first."
         : brief.delivery?.state === "queued" && !hasServiceCheck(adoption)
@@ -275,7 +276,10 @@ export function createBriefController(host: BriefControllerHost) {
       ? currentServiceImports(adoption) : undefined;
     const strategyRepository = firstRequestStrategyRepository(adoption);
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
-    const saveOnly = adoption?.next_action === "fix_tests";
+    // While an earlier check waits for the owner's confirmation, a request
+    // is saved with this commit and waits, where the server accepts one.
+    const confirmPending = adoption?.next_action === "confirm_check_stopped";
+    const saveOnly = adoption?.next_action === "fix_tests" || confirmPending;
     const selectedStrategy = strategyRepository === undefined ? undefined : resolveStrategySelection(state.draft.strategy);
     const startNotice = state.draft.attempted
       ? undefined
@@ -283,7 +287,13 @@ export function createBriefController(host: BriefControllerHost) {
     const unavailableChoice = !state.draft.attempted && launch.unavailableRole !== undefined && launch.agents.length > 0
       ? `Choose an installed client for the ${ROLE_TITLES[launch.unavailableRole]} in Design agents.`
       : undefined;
-    const submitHint = blocked
+    // A submission already on its way is checked, not sent again, so the
+    // paused step adds no hint to it.
+    const submitHint = confirmPending
+      ? state.draft.attempted ? undefined
+        : blocked ? "You can send this draft once the project checks allow it."
+        : unavailableChoice ?? "Your request will wait for confirmation."
+      : blocked
       ? undefined
       : unavailableChoice ?? (saveOnly
         ? savingForRepair

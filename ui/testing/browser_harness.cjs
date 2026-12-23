@@ -1305,6 +1305,169 @@ async function runMilestonesScenario(dt, input, facts) {
   await captureBriefScreens(tab, input.capture_directory, "milestones-verification-running", expandPanel);
 }
 
+// UNCONFIRMED_CHECK_LABELS are the visible words of the notice for a check
+// Highbay lost track of.
+const UNCONFIRMED_CHECK_LABELS = {
+  heading: "Check whether the earlier commands stopped",
+  guide: "How to check",
+  guideTitle: "How to check that the earlier commands stopped",
+  confirm: "Confirm commands stopped",
+  stale: "This check changed. Discover shows its current state.",
+  request: "Let staff look up an order by its number.",
+  save: "Save request",
+  wait: "Your request will wait for confirmation.",
+  saved: "Your request is saved.",
+};
+
+// runUnconfirmedCheckScenario opens Discover on a check Highbay lost track
+// of. The confirmation is never focused on its own and the notice shows no
+// folder or command. Keyboard users open How to check and return to it with
+// Escape. Another tab confirming the check while the guide is open closes the
+// guide with an announcement. A confirmation that reaches the server after
+// another tab confirmed first is refused and announced the same way. A request
+// saved while a check waits opens, and reopens, as the saved request that the
+// paused step names.
+async function runUnconfirmedCheckScenario(dt, input, facts) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views#link=" + input.link);
+  const act = async (key) => {
+    const response = await fetch(input.origin + "/__test/act", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
+    });
+    if (!response.ok) throw new Error("The unconfirmed-check action " + key + " failed with " + response.status);
+  };
+  const control = (label) => `Array.from(document.querySelectorAll('button'))
+    .find((item) => item.textContent.trim() === ${JSON.stringify(label)})`;
+  const notice = `Array.from(document.querySelectorAll('section.adoption-card'))
+    .find((item) => item.querySelector('h2')?.textContent.trim() === ${JSON.stringify(UNCONFIRMED_CHECK_LABELS.heading)})`;
+  const guide = `document.querySelector('.adoption-check-guide')`;
+  const status = `document.getElementById('highbay-workspace-status')`;
+  const startedLabel = `(${notice})?.querySelector('time')?.textContent ?? ''`;
+  const read = () => evaluate(tab, `(() => ({
+    notice: (${notice})?.innerText ?? '',
+    guide: Boolean(${guide}),
+    focused: document.activeElement === document.body ? 'body' : document.activeElement?.id === 'highbay-workspace-view'
+      ? 'stage' : document.activeElement?.textContent.trim().slice(0, 80) ?? '',
+    status: ${status}?.textContent ?? '',
+    main: document.querySelector('main')?.innerText.slice(0, 600) ?? '',
+  }))()`);
+  const fits = async () => {
+    const overflow = await evaluate(tab, "document.documentElement.scrollWidth - innerWidth");
+    if (overflow > 0) throw new Error("The page overflows by " + overflow + "px");
+  };
+  const capture = async (name) => {
+    await captureBriefScreens(tab, input.capture_directory, name, fits);
+    await setViewport(tab, 1440, 900);
+    await tab.dt.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-color-scheme", value: "light" }],
+    }, tab.sessionId);
+  };
+  // Enter carries its text so that it activates the focused button.
+  const press = async (key, code, windowsVirtualKeyCode) => {
+    const text = key === "Enter" ? { text: "\r", unmodifiedText: "\r" } : {};
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode, ...text }, tab.sessionId);
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode }, tab.sessionId);
+  };
+  const openGuide = async () => {
+    await evaluate(tab, `(${control(UNCONFIRMED_CHECK_LABELS.guide)}).focus(), true`);
+    await press("Enter", "Enter", 13);
+    const pane = await until(tab, `document.activeElement?.textContent.trim() === ${JSON.stringify(UNCONFIRMED_CHECK_LABELS.guideTitle)}`);
+    if (pane.timed_out) throw new Error("How to check did not open its pane: " + JSON.stringify(await read()));
+  };
+  // A notice that leaves the page hands focus to the page stage.
+  const changed = `${status}?.textContent === ${JSON.stringify(UNCONFIRMED_CHECK_LABELS.stale)} && !(${notice}) && !(${guide})
+    && document.activeElement?.id === 'highbay-workspace-view'`;
+
+  // The notice names the check and nothing from its folder or commands, and
+  // a check from an earlier day shows its date.
+  if ((await until(tab, `Boolean(${notice})`)).timed_out) {
+    throw new Error("Discover did not show the unconfirmed check: " + JSON.stringify(await read()));
+  }
+  facts.unconfirmed_check = { opened: await read() };
+  if (facts.unconfirmed_check.opened.focused === UNCONFIRMED_CHECK_LABELS.confirm) {
+    throw new Error("The confirmation took focus on its own");
+  }
+  const page = await evaluate(tab, "document.body.innerText");
+  for (const text of input.forbidden_text) {
+    if (page.includes(text)) throw new Error("The page shows " + JSON.stringify(text));
+  }
+  facts.unconfirmed_check.started_earlier = await evaluate(tab, startedLabel);
+  if (!facts.unconfirmed_check.started_earlier.includes(",")) {
+    throw new Error("A check from an earlier day did not show its date: " + facts.unconfirmed_check.started_earlier);
+  }
+  await capture("unconfirmed-check-earlier");
+
+  // How to check opens the Detail pane; Escape returns to the link.
+  await openGuide();
+  facts.unconfirmed_check.guide = await evaluate(tab, `${guide}?.innerText ?? ''`);
+  await capture("unconfirmed-check-guide");
+  await press("Escape", "Escape", 27);
+  if ((await until(tab, `document.activeElement === (${control(UNCONFIRMED_CHECK_LABELS.guide)})`)).timed_out) {
+    throw new Error("Escape did not return focus to How to check: " + JSON.stringify(await read()));
+  }
+
+  // Another tab confirms the check while this tab reads the guide.
+  await openGuide();
+  await act("confirm-elsewhere");
+  if ((await until(tab, changed)).timed_out) {
+    throw new Error("The guide outlived its check: " + JSON.stringify(await read()));
+  }
+  facts.unconfirmed_check.replaced = await read();
+  await capture("unconfirmed-check-replaced");
+
+  // A check that started today shows its time alone.
+  await evaluate(tab, `${status}.textContent = '', true`);
+  await act("lose-check-today");
+  if ((await until(tab, `Boolean(${notice}) && !(${startedLabel}).includes(',')`)).timed_out) {
+    throw new Error("Discover did not show today's start time: " + JSON.stringify(await read()));
+  }
+  facts.unconfirmed_check.started_today = await evaluate(tab, startedLabel);
+  await capture("unconfirmed-check-today");
+
+  // Another tab confirms while this tab's confirmation is on its way.
+  await act("hold-confirm");
+  await evaluate(tab, `(${control(UNCONFIRMED_CHECK_LABELS.confirm)}).click(), true`);
+  await act("wait-confirm-held");
+  await act("confirm-elsewhere");
+  await act("release-confirm");
+  if ((await until(tab, changed)).timed_out) {
+    throw new Error("The late confirmation was not announced: " + JSON.stringify(await read()));
+  }
+  facts.unconfirmed_check.stale = await read();
+  await capture("unconfirmed-check-after");
+
+  // While a third check waits, typed words are saved to wait for it.
+  await evaluate(tab, `${status}.textContent = '', true`);
+  await act("lose-check-again");
+  if ((await until(tab, `Boolean(${notice})`)).timed_out) {
+    throw new Error("Discover did not show the third check: " + JSON.stringify(await read()));
+  }
+  await evaluate(tab, `document.querySelector('form[data-brief-form] textarea').focus(), true`);
+  await tab.dt.send("Input.insertText", { text: UNCONFIRMED_CHECK_LABELS.request }, tab.sessionId);
+  const save = control(UNCONFIRMED_CHECK_LABELS.save);
+  if ((await until(tab, `(${save})?.disabled === false &&
+    document.body.innerText.includes(${JSON.stringify(UNCONFIRMED_CHECK_LABELS.wait)})`)).timed_out) {
+    throw new Error("Save request was not offered: " + JSON.stringify(await read()));
+  }
+  await capture("unconfirmed-check-save");
+  await evaluate(tab, `(${save}).click(), true`);
+  const savedRequest = `Array.from(document.querySelectorAll('h1'))
+    .some((item) => item.textContent.trim() === ${JSON.stringify(UNCONFIRMED_CHECK_LABELS.heading)}) &&
+    document.body.innerText.includes(${JSON.stringify(UNCONFIRMED_CHECK_LABELS.saved)})`;
+  if ((await until(tab, savedRequest)).timed_out) {
+    throw new Error("The saved request did not open: " + JSON.stringify(await read()));
+  }
+  await act("check-saved-request");
+  await reload(tab);
+  if ((await until(tab, savedRequest)).timed_out) {
+    throw new Error("The saved request did not reopen: " + JSON.stringify(await read()));
+  }
+  await act("check-saved-request");
+  facts.unconfirmed_check.saved = await read();
+  await capture("unconfirmed-check-saved");
+}
+
 async function main() {
   const input = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
   const dt = await DevTools.connect(input.devtools);
@@ -1326,6 +1489,7 @@ async function main() {
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
     else if (input.dependency_update) await runDesignUpdateScenario(dt, input);
     else if (input.adoption_guide) await runRepositoryAdoptionScenario(dt, input, facts);
+    else if (input.unconfirmed_check) await runUnconfirmedCheckScenario(dt, input, facts);
     else if (input.brief_guide) await runFirstBriefScenario(dt, input, facts);
     else if (input.obligations) await runObligationsScenario(dt, input, facts);
     else await runSessionAndSecurityScenario(dt, input, facts);

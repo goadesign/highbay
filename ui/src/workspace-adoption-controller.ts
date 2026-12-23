@@ -7,7 +7,8 @@ import type { CheckedFileSourceRead, RepairDiffState, RepairFileState, ReviewedF
 import type { Outcome } from "./transport";
 import type {
   BaselineTestFailure, CheckedFileSource, GetLegacyCleanupFileSourceRequest, GetRepositoryFindingFileRequest,
-  GetTestRepairFileRequest, LegacyCleanup, Operations, RepositoryFindingFile, TestRepair, WorkspaceAdoption, WorkspaceOverview,
+  GetTestRepairFileRequest, LegacyCleanup, Operations, RepositoryFindingFile, TestRepair, UnconfirmedCheck, WorkspaceAdoption,
+  WorkspaceOverview,
 } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
 
@@ -22,6 +23,9 @@ export interface AdoptionControllerHost {
   // with check output and review files; only one of them is open at a time.
   closeReference: () => void;
   getCheckedReviews: () => { repair: TestRepair | undefined; cleanup: LegacyCleanup | undefined };
+  // getUnconfirmedCheck reads the check the loaded workspace says awaits
+  // confirmation, if any.
+  getUnconfirmedCheck: () => UnconfirmedCheck | undefined;
 }
 
 // workspaceAfterDiscard applies the saved response to the matching attempt.
@@ -64,7 +68,13 @@ export type Evidence =
   | { kind: "import_file"; opID: string; path: string }
   | { kind: "repair_file"; file: RepairFileState; source?: CheckedFileSourceRead }
   | { kind: "cleanup_source"; selected: GetLegacyCleanupFileSourceRequest; baseCommit: string; source: CheckedFileSourceRead }
-  | { kind: "working_copy"; review: WorkingCopySelection };
+  | { kind: "working_copy"; review: WorkingCopySelection }
+  // check_guide is How to check for the unconfirmed check opID.
+  | { kind: "check_guide"; opID: string };
+
+// changedCheckStatus announces that the unconfirmed check the page showed was
+// confirmed or replaced elsewhere first, so Discover now shows another step.
+const changedCheckStatus = "This check changed. Discover shows its current state.";
 
 // checkedSourceRead keeps a stale selection distinct from a Git read failure.
 function checkedSourceRead(result: Outcome<CheckedFileSource>): CheckedFileSourceRead {
@@ -150,6 +160,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   let sourceRead: AbortController | undefined;
   const state = {
     baseline: actionState<"start">(),
+    unconfirmed: actionState<"confirm">(),
     repair: actionState<"start" | "approve" | "discard">(),
     confirmedRepairKey: null as string | null,
     cleanup: actionState<"start" | "skip" | "approve" | "discard">(),
@@ -165,6 +176,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     reportSeq += 1;
     clearEvidence();
     state.baseline = actionState();
+    state.unconfirmed = actionState();
     state.repair = actionState();
     state.confirmedRepairKey = null;
     state.cleanup = actionState();
@@ -256,6 +268,39 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   function rerunBaseline(opID: string) {
     return runAction("baseline", "start", () => host.request("rerun_baseline_check", { op_id: opID }),
       () => "Baseline check started.");
+  }
+
+  // Confirm that the commands of the check Highbay lost track of ended. A
+  // refusal shows on the notice only while the refreshed workspace still
+  // shows that same check. Otherwise another tab or the server changed the
+  // check first, and the page announces that Discover shows its current state.
+  async function confirmCheckStopped(opID: string) {
+    const action = state.unconfirmed;
+    if (action.pending !== null || !host.canAct()) return;
+    // The guide's subject ends with this confirmation, so it closes first.
+    if (isCheckGuideOpen(opID)) clearEvidence();
+    action.pending = "confirm";
+    action.error = null;
+    host.render();
+    const result = await host.request("confirm_check_stopped", { op_id: opID });
+    if (state.unconfirmed !== action) return;
+    await host.refresh();
+    if (state.unconfirmed !== action) return;
+    action.pending = null;
+    if (result.ok) host.announceStatus("Highbay removed the check’s temporary files.");
+    else if (host.getUnconfirmedCheck()?.op_id === opID) action.error = result.message;
+    else host.announceStatus(changedCheckStatus);
+    host.render();
+  }
+
+  // How to check opens in the side place it shares with check output and
+  // Reference. It stays open only while the workspace still shows its check.
+  function openCheckGuide(opID: string) {
+    showEvidence({ kind: "check_guide", opID });
+  }
+
+  function isCheckGuideOpen(opID: string): boolean {
+    return state.evidence?.kind === "check_guide" && state.evidence.opID === opID;
   }
 
   // Admit the view and its requested output together. Only the admitted
@@ -522,6 +567,11 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     const output = shownOutput();
     if (output?.failures !== undefined && baselineEvidenceForOperation(output.opID, adoption, repair) === undefined) {
       clearEvidence();
+    }
+    const guide = state.evidence;
+    if (guide?.kind === "check_guide" && adoption?.unconfirmed_check?.op_id !== guide.opID) {
+      clearEvidence();
+      host.announceStatus(changedCheckStatus);
     }
     reconcileRepositoryFindings(adoption);
     reconcileRepairReview(repair);
@@ -820,6 +870,9 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     followAddress,
     runBaseline,
     rerunBaseline,
+    confirmCheckStopped,
+    openCheckGuide,
+    isCheckGuideOpen,
     openOutput,
     openBaselineOutput,
     returnToBaselineFailures,

@@ -147,6 +147,20 @@
   gap: var(--s2);
 }
 
+/* The Detail pane text on checking that a check's commands ended. */
+.adoption-check-guide {
+  display: grid;
+  gap: var(--s3);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.adoption-check-guide code {
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
 .adoption-policies {
   color: var(--accent);
   font-size: 14px;

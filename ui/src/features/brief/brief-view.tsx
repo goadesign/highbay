@@ -213,8 +213,12 @@ export function BriefView({
   const settledRepair = !hasDesign && waitingOnAdoption
     ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : undefined;
   // The current setup owns the heading while it holds this request. A finished
-  // repair remains historical evidence even when a new check fails.
-  const setupHeading = underway !== undefined ? "Highbay is fixing the failing tests"
+  // repair remains historical evidence even when a new check fails. A check
+  // that waits for the owner's confirmation holds every request, migrations
+  // included, so its step names the request first.
+  const confirmHeld = !hasDesign && adoption?.next_action === "confirm_check_stopped";
+  const setupHeading = confirmHeld ? repositoryHeading
+    : underway !== undefined ? "Highbay is fixing the failing tests"
     : check !== undefined ? adoptionReadinessBadge(check).label
     : heldByMigration && (activeRepair === undefined || migration.state !== "waiting_for_baseline")
       ? (migration.state === "waiting_for_baseline" ? incompleteCheck?.title : undefined) ??
@@ -247,7 +251,7 @@ export function BriefView({
     </p>
   ) : null;
   const startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline";
-  const showSavedStatus = check !== undefined || heldImportReview ||
+  const showSavedStatus = check !== undefined || heldImportReview || confirmHeld ||
     (canStartSaved && (startingBaseline || notice !== undefined));
   const commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === undefined &&
     (showSavedStatus || (canStartSaved && !hasArchitectProgress));

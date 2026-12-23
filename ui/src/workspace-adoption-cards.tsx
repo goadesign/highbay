@@ -5,6 +5,7 @@ import { BriefView } from "./features/brief/brief-view";
 import { AdoptionPanel, ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
 import { RepositoryFindingFiles } from "./features/project/repository-finding-files";
 import { RepositoryMigrationPanel } from "./features/project/migration-panel";
+import { UnconfirmedCheckNotice } from "./features/project/unconfirmed-check";
 import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
   adoptionReadinessBadge, currentBaselineRecovery, currentServiceImports, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
@@ -120,7 +121,11 @@ export function WorkspaceAdoptionCards({
   const discardedNotice = discardedRepairNotice(testRepair);
   const underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== undefined;
   const migrationCheckAction = migration === undefined ? undefined : serviceCheckStep(workspaceAdoption, migration);
-  const showAdoptionPanel = !underway && workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption) &&
+  // A check Highbay lost track of is the one repository step on every commit,
+  // so its notice takes the place of the readiness panel.
+  const unconfirmedCheck = workspaceAdoption?.unconfirmed_check;
+  const showAdoptionPanel = unconfirmedCheck === undefined && !underway && workspaceAdoption !== undefined &&
+    !isUnblockedNewWorkspace(workspaceAdoption) &&
     !(migration !== undefined && migrationCheckAction === undefined && hasServiceCheck(workspaceAdoption)) &&
     !(activeRepair !== undefined && activeRepair.reason.type !== "failed_baseline" &&
       workspaceAdoption.next_action === "prepare_dependency_update");
@@ -128,7 +133,7 @@ export function WorkspaceAdoptionCards({
   const showMigrationPanel = migration !== undefined &&
     !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== undefined ||
       migrationOffersImportReview(migration) || (migration.state === "ready" && migration.migration_commit === undefined)));
-  if (!showAdoptionPanel && activeRepair === undefined && !showMigrationPanel &&
+  if (unconfirmedCheck === undefined && !showAdoptionPanel && activeRepair === undefined && !showMigrationPanel &&
       discardedNotice === undefined && !showEarlierOutput) return null;
   const repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal);
   const evidence = adoption.state.evidence;
@@ -229,6 +234,21 @@ export function WorkspaceAdoptionCards({
           onRetryArchitect={onRetryArchitect}
           onNavigate={onNavigate}
           onRefresh={onRefresh}
+        />
+      )}
+      {unconfirmedCheck === undefined ? null : (
+        <UnconfirmedCheckNotice
+          key={unconfirmedCheck.op_id}
+          check={unconfirmedCheck}
+          disabled={disabled}
+          confirming={adoption.state.unconfirmed.pending === "confirm"}
+          error={adoption.state.unconfirmed.error}
+          placement={options?.placement}
+          namedByStage={options?.inFeatureBrief}
+          guideOpen={adoption.isCheckGuideOpen(unconfirmedCheck.op_id)}
+          onOpenGuide={() => adoption.openCheckGuide(unconfirmedCheck.op_id)}
+          onCloseGuide={adoption.closeEvidence}
+          onConfirm={(opID) => void adoption.confirmCheckStopped(opID)}
         />
       )}
       {showAdoptionPanel ? (
