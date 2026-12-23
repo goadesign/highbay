@@ -358,11 +358,14 @@ func (c *ControlPlane) admitRepositoryBrief(
 	if err != nil {
 		return nil, err
 	}
-	adoption := c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline)
+	// The strategy answers the checkout's own readiness, which a check
+	// waiting for the owner's confirmation only covers.
+	adoption := c.designReadiness(insp, target, saved, c.activeAdoptionBaseline)
 	requiresFreshReview := saved.Rerun && c.sameAdoptionTarget(saved.BaselineTarget, target)
 	if err := c.admitRepositoryStrategy(ctx, insp, target, adoption, delivery, importCheck, requiresFreshReview); err != nil {
 		return nil, err
 	}
+	c.presentUnconfirmedCheck(adoption, saved)
 	if !c.adoptionAllowsBriefStart(adoption) {
 		return nil, adoptionNotReady()
 	}
@@ -377,14 +380,18 @@ func (c *ControlPlane) admitRepositoryBrief(
 
 // adoptionAllowsBriefStart reports whether repository observations permit
 // accepting a new request now. A failed baseline still permits saving its
-// words and scope. Starting an existing request also requires briefNextAction.
+// words and scope, and a check waiting for the owner's confirmation permits it
+// where the checkout's own step does. Starting an existing request also
+// requires briefNextAction.
 func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAdoption) bool {
 	switch adoption.NextAction {
 	case "run_baseline":
 		return adoption.Baseline == nil || adoption.Baseline.State != "running"
+	case "confirm_check_stopped":
+		return adoption.UnconfirmedCheck.AcceptsRequests
 	case "wait_for_baseline", "send_request", "fix_tests", "review_service_imports",
 		"check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies",
-		"confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports":
+		"prepare_service_imports", "checking_service_imports", "retry_service_imports":
 		return true
 	default:
 		return false
@@ -538,7 +545,10 @@ func (c *ControlPlane) requireProposalAdoption(ctx context.Context, brief briefR
 
 // resumeRepositoryBriefs starts recovery after the card store has been locked
 // and the team configured. An interrupted post may already have succeeded, so
-// only a person's explicit retry can send that brief again.
+// only a person's explicit retry can send that brief again. When the saved
+// adoption cannot be read, no request takes a turn here: the pass that first
+// reads it gives the current checkout's requests their turn (see
+// settleSavedDependencyCheck).
 func (c *ControlPlane) resumeRepositoryBriefs() {
 	c.mu.Lock()
 	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
@@ -548,7 +558,8 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 		return
 	}
 	saved, err := c.cards.loadAdoption()
-	if err != nil {
+	unread := err != nil
+	if unread {
 		otel.Handle(err)
 	}
 	resumeDesignCheck := saved.needsDesignCheck() && saved.ImportCheckFailure == nil
@@ -612,7 +623,7 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 	for _, brief := range released {
 		c.work.start(checkWork, func() { c.resumeMigratedFeature(c.serverCtx, brief) })
 	}
-	if len(queued) == 0 {
+	if len(queued) == 0 || unread {
 		return
 	}
 	// One HEAD read picks the checked-out commit; requests saved on other

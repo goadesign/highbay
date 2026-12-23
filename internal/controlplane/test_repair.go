@@ -162,6 +162,12 @@ func (c *ControlPlane) admitTestRepair(
 	if c.repositoryWork != nil {
 		return testRepairRecord{}, genhighbay.MakeConflict(errors.New("wait for the active isolated repository operation"))
 	}
+	// The dependency probe runs Go, so it waits for every first-use check,
+	// including one whose Go commands may still run. The exclusive workspace
+	// lock keeps a new check from taking the slot until the repair is saved.
+	if c.activeAdoptionBaseline != "" {
+		return testRepairRecord{}, genhighbay.MakeConflict(errors.New("wait for the repository check shown in Discover before starting a repair"))
+	}
 	// Resolve the committed graph without holding the card lock. The workspace
 	// lock prevents another admission or approval while these inputs are read.
 	c.mu.Unlock()

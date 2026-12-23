@@ -358,12 +358,44 @@ func checkSlotTarget(saved savedAdoption, op string) (adoptionTarget, bool) {
 }
 
 // adoptionForDesign projects the current commit's saved dependency and import
-// checks without running Go. Baseline tests use workspaceAdoption directly.
+// checks without running Go, then presents a saved check that waits for the
+// owner's confirmation; see presentUnconfirmedCheck. Baseline tests use
+// workspaceAdoption with the same presentation.
 func (c *ControlPlane) adoptionForDesign(
 	insp repoclass.Inspection, target adoptionTarget, saved savedAdoption, active string,
 ) *genhighbay.WorkspaceAdoption {
+	state := c.designReadiness(insp, target, saved, active)
+	c.presentUnconfirmedCheck(state, saved)
+	return state
+}
+
+// presentUnconfirmedCheck makes the owner's confirmation the next step on
+// every checkout while the saved dependency check waits for it. state is the
+// checkout's own readiness, which it keeps apart from next_action: the check
+// records whether that readiness admits a new request to wait for the
+// confirmation (see adoptionAllowsBriefStart), never one that would answer a
+// pending service import review.
+func (c *ControlPlane) presentUnconfirmedCheck(state *genhighbay.WorkspaceAdoption, saved savedAdoption) {
+	check := saved.Dependencies
+	if check == nil || check.State != "cleanup_failed" {
+		return
+	}
+	state.UnconfirmedCheck = &genhighbay.UnconfirmedCheck{
+		OpID: check.OpID, Commit: check.Target.Commit, ModulePath: check.Target.Module,
+		StartedAt:       check.StartedAt.Format(time.RFC3339),
+		AcceptsRequests: c.adoptionAllowsBriefStart(state) && state.NextAction != "review_service_imports",
+	}
+	state.NextAction = "confirm_check_stopped"
+}
+
+// designReadiness is the checkout's own first-use step for design: the
+// workspace readiness with the current commit's saved dependency and import
+// checks. adoptionForDesign presents it.
+func (c *ControlPlane) designReadiness(
+	insp repoclass.Inspection, target adoptionTarget, saved savedAdoption, active string,
+) *genhighbay.WorkspaceAdoption {
 	state := c.workspaceAdoption(insp, target, saved, active)
-	if !insp.Class.IsGoa() || state.NextAction == "resolve_findings" || state.NextAction == "confirm_check_stopped" {
+	if !insp.Class.IsGoa() || state.NextAction == "resolve_findings" {
 		return state
 	}
 	result := c.adoptionDependencyResult(saved, target)
@@ -548,15 +580,6 @@ func (c *ControlPlane) workspaceAdoption(
 			state.NextAction = "review_service_imports"
 		}
 	}
-	if check := saved.Dependencies; check != nil && check.State == "cleanup_failed" {
-		// The check holds the slot for every commit until the owner
-		// confirms, so this is the one step whatever is checked out.
-		state.UnconfirmedCheck = &genhighbay.UnconfirmedCheck{
-			OpID: check.OpID, Commit: check.Target.Commit, ModulePath: check.Target.Module,
-			StartedAt: check.StartedAt.Format(time.RFC3339),
-		}
-		state.NextAction = "confirm_check_stopped"
-	}
 	return state
 }
 
@@ -663,16 +686,21 @@ func adoptionPackages(insp repoclass.Inspection) []string {
 
 // loadAdoption reads one current state while the caller holds the card lock.
 func (s *cardStore) loadAdoption() (savedAdoption, error) {
-	raw, err := readCardRegularFileNoFollow(filepath.Join(s.dir, adoptionFile))
+	path := filepath.Join(s.dir, adoptionFile)
+	raw, err := readCardRegularFileNoFollow(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return savedAdoption{}, nil
 	}
+	if errors.Is(err, fs.ErrPermission) {
+		return savedAdoption{}, fmt.Errorf(
+			"read workspace adoption: the user running Highbay cannot read %s; restore that user's access to it: %w", path, err)
+	}
 	if err != nil {
-		return savedAdoption{}, fmt.Errorf("read workspace adoption: %w", err)
+		return savedAdoption{}, fmt.Errorf("read workspace adoption %s: %w", path, err)
 	}
 	var saved savedAdoption
 	if err := decodeObject(raw, &saved); err != nil {
-		return savedAdoption{}, fmt.Errorf("decode workspace adoption: %w", err)
+		return savedAdoption{}, fmt.Errorf("decode workspace adoption: %s does not hold a valid saved repository setup: %w", path, err)
 	}
 	for _, baseline := range []*genhighbay.BaselineCheck{saved.Baseline, saved.PreviousBaseline} {
 		if baseline != nil && !validBaselineFailureReason(baseline.State, baseline.FailureReason) {

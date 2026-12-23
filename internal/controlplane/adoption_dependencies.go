@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -55,11 +56,19 @@ type (
 // by a check helper from its previous run looks again.
 const heldCheckPollInterval = 250 * time.Millisecond
 
+// savedCheckUnread holds the check slot while the saved adoption cannot be
+// read, so no repository check starts before Highbay knows whether a saved
+// check's Go commands may still run. It is not an operation ID, which is 32
+// hexadecimal digits, so no saved record, folder, view or confirmation ever
+// matches it.
+const savedCheckUnread = "saved dependency check unread"
+
 // ConfirmCheckStopped records the project owner's confirmation that the
 // commands of the unconfirmed dependency check named by op_id ended. It holds
 // the workspace read lock and the card lock throughout. Before removing
-// anything it refuses a check that is not the saved cleanup_failed one holding
-// the slot, as from a stale page, one from another workspace, and one whose
+// anything it refuses a check that is not the saved cleanup_failed one, as
+// from a stale page, one from another workspace, one that does not hold the
+// slot yet because Highbay has not read it since a restart, and one whose
 // folder a check helper holds. It then removes that check's active marker and
 // scratch, saves the check as failed so its commit offers the owner's retry,
 // and frees the slot. A crash between those two steps leaves the check
@@ -84,11 +93,19 @@ func (c *ControlPlane) ConfirmCheckStopped(ctx context.Context, p *genhighbay.Co
 	if err != nil {
 		return err
 	}
+	// The requested check must be the saved one, have read this project
+	// folder, and hold the slot.
 	check := saved.Dependencies
-	if check == nil || check.OpID != p.OpID || check.State != "cleanup_failed" ||
-		c.activeAdoptionBaseline != p.OpID || !c.sameAdoptionWorkspace(check.Target, target) {
+	if check == nil || check.State != "cleanup_failed" || check.OpID != p.OpID ||
+		!c.sameAdoptionWorkspace(check.Target, target) {
 		return genhighbay.MakeConflict(errors.New(
 			"no check with this operation ID waits for confirmation; reload Discover for the current step"))
+	}
+	if c.activeAdoptionBaseline != check.OpID {
+		// Only savedCheckUnread holds the slot instead, until the next pass
+		// reads the saved check.
+		return genhighbay.MakeConflict(errors.New(
+			"Highbay is still reading this check's saved state after a restart; confirm again in a minute"))
 	}
 	if err := clearConfirmedCheck(filepath.Join(c.checkWorkDir, check.OpID)); err != nil {
 		return err
@@ -237,6 +254,11 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 		return c.serverCtx.Err()
 	}
 	if err := c.saveAdoptionDependencyResult(ctx, check); err != nil {
+		if check.State == "cleanup_failed" {
+			// The check keeps the slot; saving it is retried until the
+			// owner can be asked to confirm.
+			c.work.start(checkWork, func() { c.awaitSavedDependencyCheck(true) })
+		}
 		return err
 	}
 	if check.State == "passed" {
@@ -292,112 +314,158 @@ func (c *ControlPlane) saveAdoptionDependencyResult(ctx context.Context, check a
 	return nil
 }
 
-// resumeDependencyCheck reads the dependency check an earlier run of the
+// resumeDependencyCheck settles the dependency check an earlier run of the
 // server saved, before this run admits any repository check, so a check whose
-// Go commands may still run keeps every other check waiting. A cleanup_failed
-// check holds the slot until the owner confirms its commands ended. A check
-// saved as checking holds it while a helper from the earlier run still holds
-// its folder, and becomes cleanup_failed when that folder keeps its active
-// marker. An idle folder leaves the check to its saved requests. Every saved
-// record is read, whatever commit it checked.
+// Go commands may still run keeps every other check waiting; see
+// settleSavedDependencyCheck. When that first pass leaves the check
+// unsettled, the one wait loop takes over.
 func (c *ControlPlane) resumeDependencyCheck() {
 	if c.checkWorkDir == "" {
 		return
 	}
-	c.workspaceMu.RLock()
-	defer c.workspaceMu.RUnlock()
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	saved, err := c.cards.loadAdoption()
+	settled, err := c.settleSavedDependencyCheck()
 	if err != nil {
 		otel.Handle(err)
-		return
 	}
-	check := saved.Dependencies
-	switch {
-	case check == nil:
-	case check.State == "cleanup_failed":
-		c.activeAdoptionBaseline = check.OpID
-	case check.State == "checking":
-		state, err := readCheckOperation(filepath.Join(c.checkWorkDir, check.OpID))
-		switch state {
-		case checkOperationHeld:
-			c.activeAdoptionBaseline = check.OpID
-			pending := *check
-			c.work.start(checkWork, func() { c.awaitHeldDependencyCheck(pending) })
-		case checkOperationUnconfirmed:
-			// The error names the marker, which the saved state now reports.
-			err = c.saveUnconfirmedDependencyCheck(saved)
+	if !settled {
+		failed := err != nil
+		c.work.start(checkWork, func() { c.awaitSavedDependencyCheck(failed) })
+	}
+}
+
+// awaitSavedDependencyCheck repeats settleSavedDependencyCheck, the one owner
+// of the saved check's recovery, until the check is settled or the server
+// stops. It waits heldCheckPollInterval while a helper holds the check's
+// folder and checkRecoveryRetry after a failed read or save; failed says how
+// the pass before the loop ended. Every failure is reported. The wait only
+// observes the folder and never signals the helper, and no lock is held
+// between passes.
+func (c *ControlPlane) awaitSavedDependencyCheck(failed bool) {
+	for {
+		wait := heldCheckPollInterval
+		if failed {
+			wait = c.checkRecoveryRetry()
 		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-c.serverCtx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+		settled, err := c.settleSavedDependencyCheck()
 		if err != nil {
 			otel.Handle(err)
 		}
+		if settled {
+			return
+		}
+		failed = err != nil
 	}
 }
 
-// awaitHeldDependencyCheck keeps the check slot for check, whose folder a
-// check helper from an earlier run of the server still holds, until that
-// helper exits. The wait only observes the lock; it ends with the server and
-// never signals the helper. No lock is held between observations.
-func (c *ControlPlane) awaitHeldDependencyCheck(check adoptionDependencies) {
-	ticker := time.NewTicker(heldCheckPollInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-c.serverCtx.Done():
-			return
-		case <-ticker.C:
-		}
-		if c.settleHeldDependencyCheck(check) {
-			return
-		}
-	}
-}
-
-// settleHeldDependencyCheck reads check's folder again under the workspace
-// read lock and the card lock, and reports false while its helper still holds
-// it. A folder that keeps its active marker saves cleanup_failed and keeps the
-// slot. An idle folder gives the slot to the next step on the check's commit,
-// which starts the check afresh for its saved request, and then to the
-// requests saved on the current checkout if that is another commit.
-func (c *ControlPlane) settleHeldDependencyCheck(check adoptionDependencies) bool {
+// settleSavedDependencyCheck reads the saved dependency check, whatever commit
+// it checked, and settles the check slot for it under the workspace read lock
+// and the card lock. It reports false, keeping the slot, while that check is
+// not settled:
+//   - The saved adoption cannot be read: a free slot gets savedCheckUnread,
+//     so no check starts beside the saved one's commands.
+//   - A helper still holds a check saved as checking: the slot is its op.
+//   - Saving a check as cleanup_failed failed: the slot is its op.
+//
+// Otherwise it reports true:
+//   - A cleanup_failed check holds the slot until the owner confirms.
+//   - A check saved as checking whose folder keeps its active marker or
+//     cannot be read is saved as cleanup_failed and holds the slot.
+//   - A check saved as checking whose folder is idle is left to its saved
+//     requests. At startup they take their turn as startup resumes them; a
+//     later pass hands the slot to the next step on the check's commit, which
+//     starts the check afresh, and then to the requests on the current
+//     checkout if that is another commit.
+//   - With no check to wait for, a later pass frees the slot and the requests
+//     on the current checkout take their turn.
+//
+// When startup could not read the saved adoption, the pass that first reads
+// it also resumes the deferred import scan, once. err joins every failure it
+// met, including a folder read's failure or the marker's description when the
+// save succeeded, for the caller to report.
+func (c *ControlPlane) settleSavedDependencyCheck() (settled bool, err error) {
 	c.workspaceMu.RLock()
 	c.mu.Lock()
-	state, err := readCheckOperation(filepath.Join(c.checkWorkDir, check.OpID))
-	if state == checkOperationUnconfirmed {
-		saved, loadErr := c.cards.loadAdoption()
-		if loadErr == nil {
-			// The held slot kept the record from being replaced.
-			loadErr = c.saveUnconfirmedDependencyCheck(saved)
+	before := c.activeAdoptionBaseline
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		if before == "" {
+			c.activeAdoptionBaseline = savedCheckUnread
 		}
-		err = loadErr
+		c.mu.Unlock()
+		c.workspaceMu.RUnlock()
+		return false, fmt.Errorf("read the saved dependency check: %w", err)
+	}
+	var idle *adoptionDependencies
+	freed := false
+	check := saved.Dependencies
+	switch {
+	case check != nil && check.State == "cleanup_failed":
+		c.activeAdoptionBaseline = check.OpID
+		settled = true
+	case check != nil && check.State == "checking":
+		var state checkOperationState
+		state, err = readCheckOperation(filepath.Join(c.checkWorkDir, check.OpID))
+		switch state {
+		case checkOperationHeld:
+			c.activeAdoptionBaseline = check.OpID
+		case checkOperationUnconfirmed:
+			saveErr := c.saveUnconfirmedDependencyCheck(saved, *check)
+			settled, err = saveErr == nil, errors.Join(err, saveErr)
+		default:
+			// The error, if any, says only that scratch remains.
+			settled = true
+			if before != "" {
+				// The slot passes to the check's next step, which frees it.
+				c.activeAdoptionBaseline = check.OpID
+				idle = check
+			}
+		}
+	default:
+		settled = true
+		if before != "" {
+			c.activeAdoptionBaseline, freed = "", true
+		}
 	}
 	c.mu.Unlock()
 	c.workspaceMu.RUnlock()
-	if err != nil {
-		otel.Handle(err)
+	if before == savedCheckUnread {
+		if importsErr := c.resumeAdoptionImports(); importsErr != nil && !expectedRequestRefusal(importsErr) {
+			err = errors.Join(err, importsErr)
+		}
 	}
-	switch state {
-	case checkOperationHeld:
-		return false
-	case checkOperationUnconfirmed:
-		return true
+	switch {
+	case idle != nil:
+		c.advanceRepositoryBriefs(c.serverCtx, idle.Target.Commit, idle.OpID)
+		c.advanceBriefsAfterCheckoutChange(idle.Target.Commit)
+	case freed:
+		c.advanceBriefsAfterCheckoutChange("")
 	}
-	c.advanceRepositoryBriefs(c.serverCtx, check.Target.Commit, check.OpID)
-	c.advanceBriefsAfterCheckoutChange(check.Target.Commit)
-	return true
+	return settled, err
 }
 
-// saveUnconfirmedDependencyCheck saves the check saved as checking in saved
-// as cleanup_failed, and keeps the slot for it even when the save fails. The
-// caller holds the card lock and found the check's folder keeping its active
-// marker with no helper holding it.
-func (c *ControlPlane) saveUnconfirmedDependencyCheck(saved savedAdoption) error {
-	stuck := *saved.Dependencies
-	stuck.State = "cleanup_failed"
-	saved.Dependencies = &stuck
-	c.activeAdoptionBaseline = stuck.OpID
+// saveUnconfirmedDependencyCheck saves check, the one saved as checking in
+// saved, as cleanup_failed, and keeps the slot for it even when the save
+// fails. The caller holds the card lock and found the check's folder keeping
+// its active marker, or unreadable, with no helper holding it.
+func (c *ControlPlane) saveUnconfirmedDependencyCheck(saved savedAdoption, check adoptionDependencies) error {
+	check.State = "cleanup_failed"
+	saved.Dependencies = &check
+	c.activeAdoptionBaseline = check.OpID
 	return c.cards.saveAdoption(saved)
+}
+
+// checkRecoveryRetry is how long a saved check that keeps the slot waits
+// before reading again after a failed read or save: retryAfterFailure, or
+// the shorter dependencyRecoveryRetry a test sets.
+func (c *ControlPlane) checkRecoveryRetry() time.Duration {
+	return cmp.Or(c.dependencyRecoveryRetry, retryAfterFailure)
 }
 
 // runModuleFloorsHelper runs check in a check helper, in the operation folder

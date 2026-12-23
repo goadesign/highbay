@@ -138,6 +138,10 @@ type (
 		CheckHelper CheckHelper
 		// CheckTimeout bounds the entire check and must be positive when enabled.
 		CheckTimeout time.Duration
+		// checkRecoveryRetry overrides retryAfterFailure for a saved
+		// dependency check's recovery in tests when positive. Tests set it
+		// here because the recovery can start while New runs.
+		checkRecoveryRetry time.Duration
 		// Evaluator evaluates Goa design snapshots for refresh_story and
 		// diff. When nil, New constructs a default designeval.Evaluator (using
 		// <CardsDir>/designeval as its protected temporary parent). A host-supplied
@@ -508,6 +512,8 @@ type (
 		// assignmentWait and assignmentPoll override defaultAssignmentWait
 		// and defaultAssignmentPoll in tests when positive.
 		assignmentWait, assignmentPoll time.Duration
+		// dependencyRecoveryRetry is Options.checkRecoveryRetry.
+		dependencyRecoveryRetry time.Duration
 		// initPhase is the sentence naming what the admitted init_project is
 		// doing, for the change list; nil when none is admitted.
 		initPhase atomic.Pointer[string]
@@ -775,6 +781,7 @@ func newWithWorkspaceGitTimeout(
 		initStageDir:             initStageDir,
 		checkHelper:              opts.CheckHelper,
 		checkTimeout:             opts.CheckTimeout,
+		dependencyRecoveryRetry:  opts.checkRecoveryRetry,
 		newGenerator:             opts.NewGenerator,
 		resolveProtobuf:          opts.ResolveProtobuf,
 		initRunner:               opts.InitRunner,

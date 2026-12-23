@@ -142,8 +142,9 @@ const (
 	checkOperationIdle checkOperationState = iota
 	// checkOperationHeld: a helper still holds the folder's lock.
 	checkOperationHeld
-	// checkOperationUnconfirmed: the folder's active marker remains, so the
-	// check's Go commands were never confirmed stopped.
+	// checkOperationUnconfirmed: the folder's active marker remains, or the
+	// folder or its marker could not be read, so the check's Go commands
+	// were never confirmed stopped.
 	checkOperationUnconfirmed
 )
 
@@ -183,16 +184,20 @@ func recoverIdleCheck(dir string) (bool, error) {
 
 // readCheckOperation reads the operation folder dir without waiting for its
 // lock, and while it holds the lock removes scratch a stopped check left. A
-// missing folder is idle: no helper ever started there. An unconfirmed folder
-// that still records its scratch comes with the error naming the marker the
-// person clears once they verified the commands exited.
+// missing folder is idle: no helper ever started there. A folder that cannot
+// be opened or locked is unconfirmed, with the error that kept Highbay from
+// reading it. An unconfirmed folder that still records its scratch comes with
+// the error naming the marker the person clears once they verified the
+// commands exited. An idle folder's error says only that its scratch remains.
 func readCheckOperation(dir string) (checkOperationState, error) {
 	lock, held, err := lockCheckOperation(dir)
 	switch {
 	case held:
 		return checkOperationHeld, err
+	case lock == nil && err == nil:
+		return checkOperationIdle, nil
 	case lock == nil:
-		return checkOperationIdle, err
+		return checkOperationUnconfirmed, err
 	}
 	inUse, err := recoverHeldCheck(lock)
 	err = errors.Join(err, releaseCheckLock(lock))
@@ -244,10 +249,12 @@ func lockCheckOperation(dir string) (lock *os.File, held bool, err error) {
 }
 
 // recoverHeldCheck uses the original operation directory held by the server
-// or acquired by recovery. An active marker keeps its cleanup out of scope.
+// or acquired by recovery, and reports whether the check's Go commands may
+// still be running. An active marker keeps its cleanup out of scope, and so
+// does a folder whose name or marker cannot be read.
 func recoverHeldCheck(lock *os.File) (bool, error) {
 	if err := verifyCheckEvidenceName(lock); err != nil {
-		return false, err
+		return true, err
 	}
 	fd := int(lock.Fd())
 	var entryStat unix.Stat_t
@@ -259,7 +266,7 @@ func recoverHeldCheck(lock *os.File) (bool, error) {
 				"check %s did not confirm its Go commands stopped; verify they have exited before clearing %s and retrying cleanup",
 				filepath.Base(lock.Name()), filepath.Join(lock.Name(), activeCheckFile))
 		}
-		return activeErr == nil, activeErr
+		return true, activeErr
 	}
 	if receiptErr == nil {
 		return false, removeOperationScratch(lock)

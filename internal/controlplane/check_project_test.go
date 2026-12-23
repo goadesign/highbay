@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -467,7 +468,8 @@ func TestCheckAdmissionIsOrderedWithClose(t *testing.T) {
 	assert.Len(t, entries, 1, "no new operation directory")
 }
 
-// TestCheckOperationsInUse protects a project with commands still using it.
+// TestCheckOperationsInUse protects a project with commands still using it,
+// including a folder or marker Highbay cannot read.
 func TestCheckOperationsInUse(t *testing.T) {
 	cards := realTempDir(t)
 	work := filepath.Join(cards, checkWorkFolder)
@@ -485,6 +487,15 @@ func TestCheckOperationsInUse(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, inUse, "an abruptly stopped supervisor can leave a running command")
 	require.NoError(t, os.Remove(active))
+	for _, mode := range []os.FileMode{0, 0o400} {
+		// Mode 0 keeps the folder from opening; 0o400 opens it but keeps
+		// its marker from being read.
+		require.NoError(t, os.Chmod(dir, mode))
+		inUse, err = CheckOperationsInUse(cards)
+		require.NoError(t, os.Chmod(dir, 0o700))
+		assert.ErrorIs(t, err, fs.ErrPermission, "mode %o", mode)
+		assert.True(t, inUse, "mode %o: an unreadable folder may still hold running commands", mode)
+	}
 	inUse, err = CheckOperationsInUse(cards)
 	require.NoError(t, err)
 	assert.False(t, inUse)

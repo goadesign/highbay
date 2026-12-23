@@ -97,7 +97,9 @@ const (
 	// card or a build could not be read at all. A build left reported then
 	// has no check running, and without a later report nothing else would
 	// wake the checker. A minute lets a passing cause, such as a full disk
-	// freed by the user, clear without judging in a tight loop.
+	// freed by the user, clear without judging in a tight loop. A saved
+	// dependency check that keeps the slot waits as long before reading its
+	// folder or saving it again after a failure.
 	retryAfterFailure = time.Minute
 	// maxRetriesAfterFailure bounds those retries, for one report's last
 	// step and for reads: the checker retries after each of the first three

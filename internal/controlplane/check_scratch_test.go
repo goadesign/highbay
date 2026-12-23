@@ -63,8 +63,9 @@ func TestCheckCleanupPreservesReplacedEvidence(t *testing.T) {
 	assert.FileExists(t, filepath.Join(moved, outputMetaFile))
 	assert.DirExists(t, filepath.Join(moved, "src"))
 	require.NoError(t, root.Remove(activeCheckFile))
-	_, err = recoverHeldCheck(lock)
+	inUse, err := recoverHeldCheck(lock)
 	require.ErrorContains(t, err, "check evidence directory")
+	assert.True(t, inUse, "a folder whose name moved may still hold running commands")
 	for name, want := range replacement {
 		got, err := os.ReadFile(filepath.Join(dir, name))
 		require.NoError(t, err)

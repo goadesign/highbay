@@ -107,6 +107,7 @@ func (c *ControlPlane) admitBaselineCheck(
 		return nil, err
 	}
 	state := c.workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
+	c.presentUnconfirmedCheck(state, saved)
 	if c.sameAdoptionTarget(saved.BaselineTarget, target) && state.Baseline != nil {
 		if saved.Rerun && !ownerAction {
 			return state.Baseline, nil

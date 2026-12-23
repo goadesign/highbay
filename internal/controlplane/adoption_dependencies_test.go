@@ -5,9 +5,11 @@ package controlplane
 
 import (
 	"context"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -130,8 +132,10 @@ func TestSavedDependencyCheckResumesOnlyWhenItsGoCommandsStopped(t *testing.T) {
 		overview, err := s.cp.GetWorkspace(s.user)
 		require.NoError(t, err)
 		assert.EqualValues(t, "confirm_check_stopped", overview.Adoption.NextAction)
+		// The later commit's own step, its dependency check, admits a request.
 		assert.Equal(t, &genhighbay.UnconfirmedCheck{
 			OpID: s.pending.OpID, Commit: s.target.Commit, ModulePath: s.target.Module, StartedAt: "2026-12-21T14:02:00Z",
+			AcceptsRequests: true,
 		}, overview.Adoption.UnconfirmedCheck)
 		// Saving or retrying a request never clears it, on either commit.
 		s.cp.mu.Lock()
@@ -175,6 +179,94 @@ func TestDependencyCheckWhoseGoCommandsMayStillRunWaitsForThePerson(t *testing.T
 	}
 }
 
+// TestUnconfirmedDependencyCheckIsSavedOnceStorageRecovers covers a check
+// whose cleanup_failed save fails: it keeps the slot and reads as running,
+// and once the card store accepts writes again the running server saves it
+// and asks for the owner's confirmation, without a restart.
+func TestUnconfirmedDependencyCheckIsSavedOnceStorageRecovers(t *testing.T) {
+	s := newCrashedDependencyCheck(t)
+	require.NoError(t, os.Chmod(s.opts.CardsDir, 0o500))
+	t.Cleanup(func() { assert.NoError(t, os.Chmod(s.opts.CardsDir, 0o700)) })
+
+	err := s.cp.finishAdoptionDependencyCheck(s.user, s.insp, s.pending)
+	require.ErrorIs(t, err, fs.ErrPermission)
+	saved := s.load(t)
+	assert.Equal(t, s.pending, *saved.Dependencies, "the check still reads as checking")
+	assert.Equal(t, s.pending.OpID, s.slot())
+	assert.EqualValues(t, "checking_design_dependencies",
+		s.cp.adoptionForDesign(s.insp, s.target, saved, s.slot()).NextAction)
+
+	// The storage fault clears.
+	require.NoError(t, os.Chmod(s.opts.CardsDir, 0o700))
+	s.cp.work.wait(checkWork)
+	stuck := s.pending
+	stuck.State = "cleanup_failed"
+	assert.Equal(t, stuck, *s.load(t).Dependencies)
+	assert.Equal(t, s.pending.OpID, s.slot())
+	overview, err := s.cp.GetWorkspace(s.user)
+	require.NoError(t, err)
+	assert.EqualValues(t, "confirm_check_stopped", overview.Adoption.NextAction)
+}
+
+// TestServerWaitsUntilItReadsItsSavedDependencyCheck covers a saved adoption
+// the server cannot read at startup. The server starts and saving the owner's
+// words stays available, but no repository check starts until a later read
+// settles the saved check. That read keeps a check whose Go commands may still
+// run waiting for the owner, and with no such check resumes the deferred work
+// once: the import scan of the passed baseline and the queued request.
+func TestServerWaitsUntilItReadsItsSavedDependencyCheck(t *testing.T) {
+	t.Run("a check whose Go commands may still run waits for the owner", func(t *testing.T) {
+		s := newSavedDependencyCheck(t, func() *exec.Cmd {
+			t.Error("a check started before the owner confirmed the saved one ended")
+			return exec.Command("false")
+		})
+		markOperationActive(t, s.dir)
+		saved := s.unreadableRestart(t)
+		_, err := s.cp.SubmitBrief(s.user, &genhighbay.SubmitBriefPayload{
+			SubmissionKey: "6c1f5b0e-8a43-4c1e-9d3a-2b7f0c9e4d11", Brief: "Add an order lookup.",
+			Attachments: []*genhighbay.TeamMessageAttachment{},
+		})
+		require.NoError(t, err, "saving the owner's words does not read the saved check")
+		err = s.cp.ConfirmCheckStopped(s.user, &genhighbay.ConfirmCheckStoppedPayload{OpID: s.pending.OpID})
+		require.ErrorIs(t, err, fs.ErrPermission, "no confirmation before the check is read")
+
+		require.NoError(t, os.Chmod(saved, 0o600))
+		s.cp.work.wait(checkWork)
+		assert.Equal(t, "cleanup_failed", s.load(t).Dependencies.State)
+		assert.Equal(t, s.pending.OpID, s.slot())
+		overview, err := s.cp.GetWorkspace(s.user)
+		require.NoError(t, err)
+		assert.EqualValues(t, "confirm_check_stopped", overview.Adoption.NextAction)
+	})
+	t.Run("with no check to wait for, the deferred work resumes once", func(t *testing.T) {
+		var started atomic.Int32
+		s := newSavedDependencyCheck(t, func() *exec.Cmd {
+			started.Add(1)
+			return exec.Command("false")
+		})
+		baseline := genhighbay.BaselineCheck{
+			OpID: newOperationID(), State: "passed", Commit: s.target.Commit, ModulePath: s.target.Module,
+		}
+		adoption := s.load(t)
+		adoption.Dependencies, adoption.Baseline, adoption.BaselineTarget = nil, &baseline, s.target
+		require.NoError(t, s.cp.cards.saveAdoption(adoption))
+		require.True(t, adoption.needsImportScan())
+		require.NoError(t, os.Mkdir(filepath.Join(s.cp.checkWorkDir, baseline.OpID), 0o700))
+		// Another check holds the slot, so the request waits for its turn.
+		s.cp.mu.Lock()
+		s.cp.activeAdoptionBaseline = newOperationID()
+		s.cp.mu.Unlock()
+		s.saveRequest(t, s.target.Commit, "8d2e6c1f-9b54-4d2f-8e4b-3c8a1d0f5e22")
+
+		saved := s.unreadableRestart(t)
+		assert.Zero(t, started.Load(), "no check starts before the saved adoption is read")
+		require.NoError(t, os.Chmod(saved, 0o600))
+		s.cp.work.wait(checkWork)
+		assert.NotEqual(t, importScanOutcome(""), s.load(t).ImportScan, "the deferred import scan ran")
+		assert.Equal(t, int32(1), started.Load(), "the queued request started its check once")
+	})
+}
+
 // TestConfirmCheckStoppedReleasesOnlyThatCheck follows the owner from a plain
 // Go commit checked out after the dependency check whose Go commands were never
 // confirmed stopped. Discover asks for the confirmation there, and only the
@@ -184,6 +276,16 @@ func TestConfirmCheckStoppedReleasesOnlyThatCheck(t *testing.T) {
 	s := newCrashedDependencyCheck(t)
 	require.NoError(t, s.cp.finishAdoptionDependencyCheck(s.user, s.insp, s.pending))
 	require.FileExists(t, filepath.Join(s.dir, checkScratchFile), "the helper left the check's scratch")
+	t.Run("a test repair, whose dependency probe runs Go, waits too", func(t *testing.T) {
+		bin := realTempDir(t)
+		ran := filepath.Join(bin, "ran")
+		require.NoError(t, os.WriteFile(filepath.Join(bin, "go"),
+			[]byte("#!/bin/sh\n: > "+shellQuoteForTest(ran)+"\nexit 1\n"), 0o700))
+		t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+		_, err := s.cp.StartTestRepair(s.user, &genhighbay.StartTestRepairPayload{Commit: s.target.Commit})
+		assertRefusalSays(t, err, "conflict", "wait for the repository check shown in Discover")
+		assert.NoFileExists(t, ran, "a refused repair runs no Go command")
+	})
 	adoptionTestGit(t, s.repo, "rm", "-q", "-r", "design")
 	writeWorkspaceFiles(t, s.repo, map[string]string{"main.go": "package main\n\nfunc main() {}\n"})
 	adoptionTestGit(t, s.repo, "add", "main.go")
@@ -232,6 +334,40 @@ func TestConfirmCheckStoppedReleasesOnlyThatCheck(t *testing.T) {
 	assertRefusalSays(t, confirm(s.user, s.pending.OpID), "conflict", "no check with this operation ID")
 }
 
+// TestUnconfirmedCheckAcceptsRequestsWhereTheCheckoutDoes covers the request
+// start Discover offers beside the owner's confirmation: exactly where the
+// checkout's own step admits a new request, never one that would answer a
+// pending service import review.
+func TestUnconfirmedCheckAcceptsRequestsWhereTheCheckoutDoes(t *testing.T) {
+	unconfirmed := savedAdoption{Dependencies: &adoptionDependencies{
+		OpID: newOperationID(), State: "cleanup_failed", StartedAt: dependencyCheckStart,
+	}}
+	for _, tc := range []struct {
+		name, next string
+		baseline   *genhighbay.BaselineCheck
+		accepts    bool
+	}{
+		{name: "the checkout can send a request", next: "send_request", accepts: true},
+		{name: "the check's own commit", next: "checking_design_dependencies", accepts: true},
+		{name: "an untested commit", next: "run_baseline", accepts: true},
+		{name: "a baseline saved as running", next: "run_baseline", baseline: &genhighbay.BaselineCheck{State: "running"}},
+		{name: "repository blockers", next: "resolve_findings"},
+		{name: "a new repository", next: "write_request"},
+		{name: "a dependency update", next: "prepare_dependency_update"},
+		{name: "a pending service import review", next: "review_service_imports"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cp := &ControlPlane{}
+			state := &genhighbay.WorkspaceAdoption{NextAction: genhighbay.WorkspaceNextAction(tc.next), Baseline: tc.baseline}
+			cp.presentUnconfirmedCheck(state, unconfirmed)
+			assert.EqualValues(t, "confirm_check_stopped", state.NextAction)
+			require.NotNil(t, state.UnconfirmedCheck)
+			assert.Equal(t, tc.accepts, state.UnconfirmedCheck.AcceptsRequests)
+			assert.Equal(t, tc.accepts, cp.adoptionAllowsBriefStart(state))
+		})
+	}
+}
+
 // TestConfirmCheckStoppedRefusesAReplacedFolderOrShutdown covers the remaining
 // refusals, each leaving the check unconfirmed with its files: a project
 // folder replaced since the server opened it, a saved check of another
@@ -269,6 +405,42 @@ func TestConfirmCheckStoppedRefusesAReplacedFolderOrShutdown(t *testing.T) {
 		assert.Equal(t, "cleanup_failed", s.load(t).Dependencies.State)
 		assert.FileExists(t, filepath.Join(s.dir, activeCheckFile))
 	})
+	t.Run("the server has not read the check since it started", func(t *testing.T) {
+		s := newUnconfirmedDependencyCheck(t)
+		// As between restoring access to the saved adoption and the next read.
+		s.cp.mu.Lock()
+		s.cp.activeAdoptionBaseline = savedCheckUnread
+		s.cp.mu.Unlock()
+		err := s.cp.ConfirmCheckStopped(s.user, &genhighbay.ConfirmCheckStoppedPayload{OpID: s.pending.OpID})
+		assertRefusalSays(t, err, "conflict", "still reading this check's saved state")
+		assert.Equal(t, "cleanup_failed", s.load(t).Dependencies.State)
+		assert.FileExists(t, filepath.Join(s.dir, activeCheckFile))
+	})
+}
+
+// TestSavedAdoptionReadErrorsNameTheirCause covers the two ways a saved
+// adoption can fail to load once its file exists: only a file Highbay may not
+// read asks the owner to restore access, and a file that does not decode says
+// so instead. A missing file is no saved setup at all.
+func TestSavedAdoptionReadErrorsNameTheirCause(t *testing.T) {
+	cp := newControlPlane(t, Options{})
+	path := filepath.Join(cp.cards.dir, adoptionFile)
+	cp.mu.Lock()
+	defer cp.mu.Unlock()
+	saved, err := cp.cards.loadAdoption()
+	require.NoError(t, err, "a missing file is no saved setup")
+	assert.Equal(t, savedAdoption{}, saved)
+
+	require.NoError(t, os.WriteFile(path, []byte("{"), 0o600))
+	_, err = cp.cards.loadAdoption()
+	assert.ErrorContains(t, err, path+" does not hold a valid saved repository setup")
+	assert.NotContains(t, err.Error(), "access")
+
+	require.NoError(t, os.Chmod(path, 0))
+	t.Cleanup(func() { assert.NoError(t, os.Chmod(path, 0o600)) })
+	_, err = cp.cards.loadAdoption()
+	require.ErrorIs(t, err, fs.ErrPermission)
+	assert.ErrorContains(t, err, "cannot read "+path+"; restore that user's access to it")
 }
 
 // TestConfirmedCheckStaysUnconfirmedUntilSaved covers a server that stops
@@ -316,7 +488,7 @@ func newSavedDependencyCheck(t *testing.T, helper CheckHelper) savedDependencyCh
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: helper, CheckTimeout: time.Minute,
+		CheckHelper: helper, CheckTimeout: time.Minute, checkRecoveryRetry: 10 * time.Millisecond,
 	}
 	cp := newControlPlane(t, opts)
 	insp, target, err := cp.inspectAdoption(user)
@@ -390,6 +562,24 @@ func (s *savedDependencyCheck) restart(t *testing.T) {
 	t.Helper()
 	require.NoError(t, s.cp.Close())
 	s.cp = newControlPlane(t, s.opts)
+}
+
+// unreadableRestart closes the server, makes the saved adoption unreadable and
+// starts another server, which waits to read the saved check: the check slot
+// keeps savedCheckUnread and Discover names the file and the fix. It returns
+// the file's path, for the test to restore access.
+func (s *savedDependencyCheck) unreadableRestart(t *testing.T) string {
+	t.Helper()
+	require.NoError(t, s.cp.Close())
+	saved := filepath.Join(s.cp.cards.dir, adoptionFile)
+	require.NoError(t, os.Chmod(saved, 0))
+	t.Cleanup(func() { assert.NoError(t, os.Chmod(saved, 0o600)) })
+	s.cp = newControlPlane(t, s.opts)
+	assert.Equal(t, savedCheckUnread, s.slot())
+	_, err := s.cp.GetWorkspace(s.user)
+	require.ErrorIs(t, err, fs.ErrPermission)
+	assert.ErrorContains(t, err, "cannot read "+saved+"; restore that user's access to it")
+	return saved
 }
 
 // advance commits an empty change, so the checkout moves to a later commit
