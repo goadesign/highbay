@@ -464,7 +464,7 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 	assert.Equal(t, 1, added.Added)
 	// A proposal may have read the brief before the new observation was saved.
 	cp.mu.Lock()
-	err = cp.checkProposalBrief(beforeRead, nil, map[string]string{document: lateLocator}, &covered.Revision)
+	err = cp.checkProposalBrief(beforeRead, refreshedSnapshot{}, map[string]string{document: lateLocator}, &covered.Revision)
 	cp.mu.Unlock()
 	assertServiceError(t, err, "unprocessable")
 	require.ErrorContains(t, err, document+" includes a private source reference")

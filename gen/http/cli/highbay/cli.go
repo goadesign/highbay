@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -504,6 +504,18 @@ func ParseEndpoint(
 		highbayGetRevisionRepositoryDocumentExpectedCommitFlag  = new(cliStringFlag)
 		highbayGetRevisionRepositoryDocumentPathFlag            = new(cliStringFlag)
 
+		highbayListProposalCommandFilesFlags               = flag.NewFlagSet("list-proposal-command-files", flag.ExitOnError)
+		highbayListProposalCommandFilesChangeIDFlag        = new(cliStringFlag)
+		highbayListProposalCommandFilesRequestRevisionFlag = new(cliStringFlag)
+		highbayListProposalCommandFilesServiceKeyFlag      = new(cliStringFlag)
+		highbayListProposalCommandFilesCursorFlag          = new(cliStringFlag)
+
+		highbayGetProposalCommandFileFlags               = flag.NewFlagSet("get-proposal-command-file", flag.ExitOnError)
+		highbayGetProposalCommandFileChangeIDFlag        = new(cliStringFlag)
+		highbayGetProposalCommandFileRequestRevisionFlag = new(cliStringFlag)
+		highbayGetProposalCommandFileServiceKeyFlag      = new(cliStringFlag)
+		highbayGetProposalCommandFilePathFlag            = new(cliStringFlag)
+
 		highbayGetStudioSnapshotFlags               = flag.NewFlagSet("get-studio-snapshot", flag.ExitOnError)
 		highbayGetStudioSnapshotChangeIDFlag        = new(cliStringFlag)
 		highbayGetStudioSnapshotRequestRevisionFlag = new(cliStringFlag)
@@ -743,6 +755,14 @@ func ParseEndpoint(
 	highbayGetRevisionRepositoryDocumentFlags.Var(highbayGetRevisionRepositoryDocumentRequestRevisionFlag, "request-revision", "")
 	highbayGetRevisionRepositoryDocumentFlags.Var(highbayGetRevisionRepositoryDocumentExpectedCommitFlag, "expected-commit", "")
 	highbayGetRevisionRepositoryDocumentFlags.Var(highbayGetRevisionRepositoryDocumentPathFlag, "path", "")
+	highbayListProposalCommandFilesFlags.Var(highbayListProposalCommandFilesChangeIDFlag, "change-id", "The owner's Change Card identifier.")
+	highbayListProposalCommandFilesFlags.Var(highbayListProposalCommandFilesRequestRevisionFlag, "request-revision", "Exact saved proposal revision before Agreement.")
+	highbayListProposalCommandFilesFlags.Var(highbayListProposalCommandFilesServiceKeyFlag, "service-key", "")
+	highbayListProposalCommandFilesFlags.Var(highbayListProposalCommandFilesCursorFlag, "cursor", "")
+	highbayGetProposalCommandFileFlags.Var(highbayGetProposalCommandFileChangeIDFlag, "change-id", "The owner's Change Card identifier.")
+	highbayGetProposalCommandFileFlags.Var(highbayGetProposalCommandFileRequestRevisionFlag, "request-revision", "Exact saved proposal revision before Agreement.")
+	highbayGetProposalCommandFileFlags.Var(highbayGetProposalCommandFileServiceKeyFlag, "service-key", "")
+	highbayGetProposalCommandFileFlags.Var(highbayGetProposalCommandFilePathFlag, "path", "")
 	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotChangeIDFlag, "change-id", "")
 	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotRequestRevisionFlag, "request-revision", "")
 	highbayGetStudioSourceIndexFlags.Var(highbayGetStudioSourceIndexBodyFlag, "body", "")
@@ -913,6 +933,8 @@ func ParseEndpoint(
 	highbayReviewVerificationFlags.Usage = highbayReviewVerificationUsage
 	highbayGetRepositoryDocumentFlags.Usage = highbayGetRepositoryDocumentUsage
 	highbayGetRevisionRepositoryDocumentFlags.Usage = highbayGetRevisionRepositoryDocumentUsage
+	highbayListProposalCommandFilesFlags.Usage = highbayListProposalCommandFilesUsage
+	highbayGetProposalCommandFileFlags.Usage = highbayGetProposalCommandFileUsage
 	highbayGetStudioSnapshotFlags.Usage = highbayGetStudioSnapshotUsage
 	highbayGetStudioSourceIndexFlags.Usage = highbayGetStudioSourceIndexUsage
 	highbayAnswerDecisionsFlags.Usage = highbayAnswerDecisionsUsage
@@ -1366,6 +1388,12 @@ func ParseEndpoint(
 			case "get-revision-repository-document":
 				epf = highbayGetRevisionRepositoryDocumentFlags
 
+			case "list-proposal-command-files":
+				epf = highbayListProposalCommandFilesFlags
+
+			case "get-proposal-command-file":
+				epf = highbayGetProposalCommandFileFlags
+
 			case "get-studio-snapshot":
 				epf = highbayGetStudioSnapshotFlags
 
@@ -1816,6 +1844,12 @@ func ParseEndpoint(
 			case "get-revision-repository-document":
 				endpoint = c.GetRevisionRepositoryDocument()
 				data, err = highbayc.BuildGetRevisionRepositoryDocumentPayload(highbayGetRevisionRepositoryDocumentChangeIDFlag.value, highbayGetRevisionRepositoryDocumentRequestRevisionFlag.value, highbayGetRevisionRepositoryDocumentExpectedCommitFlag.value, highbayGetRevisionRepositoryDocumentPathFlag.value)
+			case "list-proposal-command-files":
+				endpoint = c.ListProposalCommandFiles()
+				data, err = highbayc.BuildListProposalCommandFilesPayload(highbayListProposalCommandFilesChangeIDFlag.value, highbayListProposalCommandFilesRequestRevisionFlag.value, highbayListProposalCommandFilesServiceKeyFlag.value, highbayListProposalCommandFilesCursorFlag.value)
+			case "get-proposal-command-file":
+				endpoint = c.GetProposalCommandFile()
+				data, err = highbayc.BuildGetProposalCommandFilePayload(highbayGetProposalCommandFileChangeIDFlag.value, highbayGetProposalCommandFileRequestRevisionFlag.value, highbayGetProposalCommandFileServiceKeyFlag.value, highbayGetProposalCommandFilePathFlag.value)
 			case "get-studio-snapshot":
 				endpoint = c.GetStudioSnapshot()
 				data, err = highbayc.BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeIDFlag.value, highbayGetStudioSnapshotRequestRevisionFlag.value)
@@ -2210,6 +2244,8 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    review-verification: Read one saved run for the authenticated user before approval: its existing builder-safe result, the Story recorded at acceptance and exact required-test mapping when known, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.`)
 	fmt.Fprintln(os.Stderr, `    get-repository-document: Read one repository Markdown reference shown in Current design. The browser supplies the displayed commit and the selected path relative to the project folder. Highbay reads only that regular file from the commit, within the 1 MiB document read limit.`)
 	fmt.Fprintln(os.Stderr, `    get-revision-repository-document: Read one regular Markdown reference from an owned design revision's saved repository baseline. The browser sends the baseline commit it saw so Highbay can refuse a read if the saved baseline changed.`)
+	fmt.Fprintln(os.Stderr, `    list-proposal-command-files: List the committed files in the existing command the selected service adopts in the current proposal. Only the project owner can read the list.`)
+	fmt.Fprintln(os.Stderr, `    get-proposal-command-file: Read one regular file from the selected service's adopted command at the current proposal's inspected commit. Only the project owner can read the file.`)
 	fmt.Fprintln(os.Stderr, `    get-studio-snapshot: Return the evaluated design for repository HEAD or an exact saved revision of a change, including previously applied Design updates.`)
 	fmt.Fprintln(os.Stderr, `    get-studio-source-index: Read definitions and references in the authored Go files of the exact design already open in the browser.`)
 	fmt.Fprintln(os.Stderr, `    answer-decisions: Save answers to Story Decisions or responses to changes to earlier Change Card answers on the exact revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.`)
@@ -4485,6 +4521,54 @@ func highbayGetRevisionRepositoryDocumentUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-revision-repository-document --change-id \"l\" --request-revision \"3c8afea088615a4ecc6a69e3707aaee1eb0a582ed7ee303966c0c0e791c98052\" --expected-commit \"5ffb84ce1913c5adb7a2b5c487688f053cc7d39384cc3d143d9f949e89c984d8\" --path \"ha\"")
+}
+
+func highbayListProposalCommandFilesUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay list-proposal-command-files", os.Args[0])
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -request-revision STRING")
+	fmt.Fprint(os.Stderr, " -service-key STRING")
+	fmt.Fprint(os.Stderr, " -cursor STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `List the committed files in the existing command the selected service adopts in the current proposal. Only the project owner can read the list.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: The owner's Change Card identifier.`)
+	fmt.Fprintln(os.Stderr, `    -request-revision STRING: Exact saved proposal revision before Agreement.`)
+	fmt.Fprintln(os.Stderr, `    -service-key STRING: `)
+	fmt.Fprintln(os.Stderr, `    -cursor STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-proposal-command-files --change-id \"63\" --request-revision \"1\" --service-key \"xz\" --cursor \"p0u\"")
+}
+
+func highbayGetProposalCommandFileUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-proposal-command-file", os.Args[0])
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -request-revision STRING")
+	fmt.Fprint(os.Stderr, " -service-key STRING")
+	fmt.Fprint(os.Stderr, " -path STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Read one regular file from the selected service's adopted command at the current proposal's inspected commit. Only the project owner can read the file.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: The owner's Change Card identifier.`)
+	fmt.Fprintln(os.Stderr, `    -request-revision STRING: Exact saved proposal revision before Agreement.`)
+	fmt.Fprintln(os.Stderr, `    -service-key STRING: `)
+	fmt.Fprintln(os.Stderr, `    -path STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-proposal-command-file --change-id \"cej\" --request-revision \"yu\" --service-key \"rg\" --path \"ztr\"")
 }
 
 func highbayGetStudioSnapshotUsage() {

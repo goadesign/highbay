@@ -127,7 +127,7 @@ var ArchitectBrief = Type("ArchitectBrief", func() {
 	Attribute("attachments", ArrayOf(ArchitectBriefFile), "The local files submitted with the brief, in attachment order.")
 	Attribute("adoption", WorkspaceAdoption, "Current repository facts and the permitted next step during first-use repository setup.")
 	Attribute("next_action", BriefNextActionOutcome, "Who acts next on this brief and the exact step, derived from its pending corrections and repository setup. Available to the Architect when the brief has a next step. The Skeptic's read does not return it.")
-	Attribute("repository_scope", RepositoryScope, "The repository commit and any service the owner selected for this request.")
+	Attribute("repository_scope", RepositoryScope, "The repository commit and any service the owner selected for this request. For a selected plain Go program, name its package_dir as commandPackage in the service's Model container and name a free implementationPackage for the new service.")
 	Attribute("repository_documents", RepositoryDocumentWindow, "Committed Markdown references for the Architect, using the authorized repository scope when present.")
 	Attribute("outcomes", BriefOutcomes, "The saved design direction, returned to the Architect after they report it.")
 	Required("change_id", "brief", "attachments")

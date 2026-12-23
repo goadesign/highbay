@@ -95,6 +95,8 @@ const PAGE_OPERATIONS = [
   "highbay#get_studio_source_index",
   "highbay#get_repository_document",
   "highbay#get_revision_repository_document",
+  "highbay#list_proposal_command_files",
+  "highbay#get_proposal_command_file",
   "highbay#export_agreed_design_view",
   "highbay#save_diagram_layout",
   "highbay#write_baseline_layout",

@@ -190,6 +190,12 @@ func (c *ControlPlane) earlierRequestState(
 	if !found || record.owner != owner {
 		return genhighbay.NewEarlierRequestStateUnavailable(&genhighbay.UnavailableEarlierRequest{}), nil
 	}
+	return record.earlierRequestState(reference)
+}
+
+// earlierRequestState compares the exact referenced proposal with the
+// current agreement or the proposal that still awaits the person.
+func (record storedChangeCard) earlierRequestState(reference changeRevision) (genhighbay.EarlierRequestState, error) {
 	if revision := record.agreedRevision(); revision != "" {
 		matching, err := sameDesignCommitments(record, reference.RequestRevision, revision)
 		if err != nil {

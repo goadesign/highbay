@@ -24,7 +24,7 @@ export function FileReviewRows({ label, files, disabled, onOpen }: {
       const basename = file.name.slice(slash + 1);
       const dot = basename.lastIndexOf(".");
       return <li className="file-review-row" key={file.key}>
-        <LinkButton variant="text" aria-label={`Open ${file.name}`} disabled={disabled}
+        <LinkButton variant="text" data-file-key={file.key} aria-label={`Open ${file.name}`} disabled={disabled}
           onClick={(event) => onOpen(file.key, event.currentTarget)}>
           <code className="file-review-name">
             {dot <= 0 ? basename : <>{basename.slice(0, dot)}<span>{basename.slice(dot)}</span></>}
@@ -37,22 +37,25 @@ export function FileReviewRows({ label, files, disabled, onOpen }: {
   </ul>;
 }
 
-// FileReviewPager keeps the caller's page range and navigation in one row.
-export function FileReviewPager({ range, busy, onPrevious, onNext }: {
+// FileReviewPager keeps navigation buttons mounted for any multi-page list,
+// even while a read leaves neither direction available.
+export function FileReviewPager({ range, navigation }: {
   range: string;
-  busy: boolean;
-  onPrevious?: () => void;
-  onNext?: () => void;
+  navigation?: {
+    busy: boolean;
+    onPrevious?: () => void;
+    onNext?: () => void;
+  };
 }) {
-  const previousDisabled = busy || onPrevious === undefined;
-  const nextDisabled = busy || onNext === undefined;
+  const previousDisabled = navigation?.busy === true || navigation?.onPrevious === undefined;
+  const nextDisabled = navigation?.busy === true || navigation?.onNext === undefined;
   return <div className="file-review-pager">
     <p role="status">{range}</p>
-    {onPrevious === undefined && onNext === undefined ? null : <div className="workspace-actions">
+    {navigation === undefined ? null : <div className="workspace-actions">
       <Button variant="secondary" aria-disabled={previousDisabled} tabIndex={previousDisabled ? -1 : undefined}
-        onClick={() => { if (!previousDisabled) onPrevious?.(); }}>Previous files</Button>
+        onClick={() => { if (!previousDisabled) navigation.onPrevious?.(); }}>Previous files</Button>
       <Button variant="secondary" aria-disabled={nextDisabled} tabIndex={nextDisabled ? -1 : undefined}
-        onClick={() => { if (!nextDisabled) onNext?.(); }}>Next files</Button>
+        onClick={() => { if (!nextDisabled) navigation.onNext?.(); }}>Next files</Button>
     </div>}
   </div>;
 }

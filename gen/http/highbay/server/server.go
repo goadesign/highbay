@@ -139,6 +139,8 @@ type Server struct {
 	ReviewVerification            http.Handler
 	GetRepositoryDocument         http.Handler
 	GetRevisionRepositoryDocument http.Handler
+	ListProposalCommandFiles      http.Handler
+	GetProposalCommandFile        http.Handler
 	GetStudioSnapshot             http.Handler
 	GetStudioSourceIndex          http.Handler
 	AnswerDecisions               http.Handler
@@ -312,6 +314,8 @@ func New(
 			{"ReviewVerification", "GET", "/verifications/{run_id}/review"},
 			{"GetRepositoryDocument", "GET", "/studio/repository-document"},
 			{"GetRevisionRepositoryDocument", "GET", "/changes/{change_id}/studio/repository-document"},
+			{"ListProposalCommandFiles", "GET", "/changes/{change_id}/revisions/{request_revision}/command-files"},
+			{"GetProposalCommandFile", "GET", "/changes/{change_id}/revisions/{request_revision}/command-file"},
 			{"GetStudioSnapshot", "GET", "/studio/snapshot"},
 			{"GetStudioSourceIndex", "POST", "/studio/source-index"},
 			{"AnswerDecisions", "POST", "/changes/{change_id}/decisions/answers"},
@@ -452,6 +456,8 @@ func New(
 		ReviewVerification:            NewReviewVerificationHandler(e.ReviewVerification, mux, decoder, encoder, errhandler, formatter),
 		GetRepositoryDocument:         NewGetRepositoryDocumentHandler(e.GetRepositoryDocument, mux, decoder, encoder, errhandler, formatter),
 		GetRevisionRepositoryDocument: NewGetRevisionRepositoryDocumentHandler(e.GetRevisionRepositoryDocument, mux, decoder, encoder, errhandler, formatter),
+		ListProposalCommandFiles:      NewListProposalCommandFilesHandler(e.ListProposalCommandFiles, mux, decoder, encoder, errhandler, formatter),
+		GetProposalCommandFile:        NewGetProposalCommandFileHandler(e.GetProposalCommandFile, mux, decoder, encoder, errhandler, formatter),
 		GetStudioSnapshot:             NewGetStudioSnapshotHandler(e.GetStudioSnapshot, mux, decoder, encoder, errhandler, formatter),
 		GetStudioSourceIndex:          NewGetStudioSourceIndexHandler(e.GetStudioSourceIndex, mux, decoder, encoder, errhandler, formatter),
 		AnswerDecisions:               NewAnswerDecisionsHandler(e.AnswerDecisions, mux, decoder, encoder, errhandler, formatter),
@@ -599,6 +605,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ReviewVerification = m(s.ReviewVerification)
 	s.GetRepositoryDocument = m(s.GetRepositoryDocument)
 	s.GetRevisionRepositoryDocument = m(s.GetRevisionRepositoryDocument)
+	s.ListProposalCommandFiles = m(s.ListProposalCommandFiles)
+	s.GetProposalCommandFile = m(s.GetProposalCommandFile)
 	s.GetStudioSnapshot = m(s.GetStudioSnapshot)
 	s.GetStudioSourceIndex = m(s.GetStudioSourceIndex)
 	s.AnswerDecisions = m(s.AnswerDecisions)
@@ -745,6 +753,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountReviewVerificationHandler(mux, h.ReviewVerification)
 	MountGetRepositoryDocumentHandler(mux, h.GetRepositoryDocument)
 	MountGetRevisionRepositoryDocumentHandler(mux, h.GetRevisionRepositoryDocument)
+	MountListProposalCommandFilesHandler(mux, h.ListProposalCommandFiles)
+	MountGetProposalCommandFileHandler(mux, h.GetProposalCommandFile)
 	MountGetStudioSnapshotHandler(mux, h.GetStudioSnapshot)
 	MountGetStudioSourceIndexHandler(mux, h.GetStudioSourceIndex)
 	MountAnswerDecisionsHandler(mux, h.AnswerDecisions)
@@ -6991,6 +7001,113 @@ func NewGetRevisionRepositoryDocumentHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get_revision_repository_document")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountListProposalCommandFilesHandler configures the mux to serve the
+// "highbay" service "list_proposal_command_files" endpoint.
+func MountListProposalCommandFilesHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/changes/{change_id}/revisions/{request_revision}/command-files", f)
+}
+
+// NewListProposalCommandFilesHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "list_proposal_command_files"
+// endpoint.
+func NewListProposalCommandFilesHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeListProposalCommandFilesRequest(mux, decoder)
+		encodeResponse = EncodeListProposalCommandFilesResponse(encoder)
+		encodeError    = EncodeListProposalCommandFilesError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list_proposal_command_files")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetProposalCommandFileHandler configures the mux to serve the "highbay"
+// service "get_proposal_command_file" endpoint.
+func MountGetProposalCommandFileHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/changes/{change_id}/revisions/{request_revision}/command-file", f)
+}
+
+// NewGetProposalCommandFileHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "get_proposal_command_file" endpoint.
+func NewGetProposalCommandFileHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetProposalCommandFileRequest(mux, decoder)
+		encodeResponse = EncodeGetProposalCommandFileResponse(encoder)
+		encodeError    = EncodeGetProposalCommandFileError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_proposal_command_file")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

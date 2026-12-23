@@ -848,6 +848,8 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 			switch name {
 			case "{submission_key}":
 				return "056b336d-1e0f-41ad-bb39-093d3cbe960d"
+			case "{request_revision}":
+				return card.RequestRevision
 			case "{target_id}":
 				return buildRecord.newestAcceptedTarget().ID
 			case "{run_id}", "{repair_id}", "{cleanup_id}", "{op_id}", "{review_id}":
@@ -868,6 +870,11 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 			query.Set("request_revision", card.RequestRevision)
 			query.Set("expected_commit", strings.Repeat("a", 40))
 			query.Set("path", "README.md")
+		case "list_proposal_command_files":
+			query.Set("service_key", "shop")
+		case "get_proposal_command_file":
+			query.Set("service_key", "shop")
+			query.Set("path", "cmd/shop/run.go")
 		case "get_baseline_test_source":
 			query.Set("package", "example.com/shop")
 			query.Set("test", "TestTotal")

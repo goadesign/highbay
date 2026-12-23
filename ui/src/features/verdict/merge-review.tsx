@@ -239,9 +239,11 @@ export function MergeReviewPane({
           </> : <>
             <FileReviewPager
               range={`${page.offset + 1}–${page.offset + page.result.files.length} of ${page.total.toLocaleString()} ${page.query === "" ? "files" : "matches"}`}
-              busy={current?.loading === true}
-              onPrevious={previousOffset === undefined ? undefined : () => void readPage(page.query, previousOffset, page)}
-              onNext={nextOffset === undefined ? undefined : () => void readPage(page.query, nextOffset, page)} />
+              navigation={page.result.files.length === page.total ? undefined : {
+                busy: current?.loading === true,
+                onPrevious: previousOffset === undefined ? undefined : () => void readPage(page.query, previousOffset, page),
+                onNext: nextOffset === undefined ? undefined : () => void readPage(page.query, nextOffset, page),
+              }} />
             <FileReviewRows label="Changed files" disabled={current?.loading === true}
               files={page.result.files.map((file) => ({ key: file.file, name: file.name, status: fileChanges[file.change] }))}
               onOpen={openFile} />

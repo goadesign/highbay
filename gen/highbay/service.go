@@ -853,6 +853,13 @@ type Service interface {
 	// repository baseline. The browser sends the baseline commit it saw so Highbay
 	// can refuse a read if the saved baseline changed.
 	GetRevisionRepositoryDocument(context.Context, *GetRevisionRepositoryDocumentPayload) (res *GetRevisionRepositoryDocumentResult, err error)
+	// List the committed files in the existing command the selected service adopts
+	// in the current proposal. Only the project owner can read the list.
+	ListProposalCommandFiles(context.Context, *ListProposalCommandFilesPayload) (res *ProposalCommandFiles, err error)
+	// Read one regular file from the selected service's adopted command at the
+	// current proposal's inspected commit. Only the project owner can read the
+	// file.
+	GetProposalCommandFile(context.Context, *GetProposalCommandFilePayload) (res *CheckedFileSource, err error)
 	// Return the evaluated design for repository HEAD or an exact saved revision
 	// of a change, including previously applied Design updates.
 	GetStudioSnapshot(context.Context, *GetStudioSnapshotPayload) (res *StudioSnapshot, err error)
@@ -963,7 +970,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [142]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [144]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -1269,6 +1276,9 @@ type ArchitectBrief struct {
 	// has a next step. The Skeptic's read does not return it.
 	NextAction *BriefNextActionOutcome
 	// The repository commit and any service the owner selected for this request.
+	// For a selected plain Go program, name its package_dir as commandPackage in
+	// the service's Model container and name a free implementationPackage for the
+	// new service.
 	RepositoryScope *RepositoryScope
 	// Committed Markdown references for the Architect, using the authorized
 	// repository scope when present.
@@ -2636,7 +2646,7 @@ type CheckProjectResult struct {
 type CheckedFileSource struct {
 	// Commit containing the selected version of the file.
 	Commit RepositoryCommit
-	// Module-relative path the owner selected in the review.
+	// Module-relative path the owner selected.
 	Path string
 	// Complete source text or a reason Highbay cannot show it.
 	Content CheckedFileText
@@ -3897,6 +3907,19 @@ type GetMergeReviewFilePayload struct {
 	File MergeReviewFileKey
 }
 
+// GetProposalCommandFilePayload is the payload type of the highbay service
+// get_proposal_command_file method.
+type GetProposalCommandFilePayload struct {
+	// The owner's Change Card identifier.
+	ChangeID string
+	// Exact saved proposal revision before Agreement.
+	RequestRevision string
+	// The selected service from the proposal's service placements.
+	ServiceKey string
+	// A module-relative path in this service's command file list.
+	Path string
+}
+
 // GetRepositoryDocumentPayload is the payload type of the highbay service
 // get_repository_document method.
 type GetRepositoryDocumentPayload struct {
@@ -4277,6 +4300,20 @@ type ListMergeReviewFilesPayload struct {
 	// Case-insensitive substring of a path or its printable label. Omit it to list
 	// every changed path.
 	Query *string
+}
+
+// ListProposalCommandFilesPayload is the payload type of the highbay service
+// list_proposal_command_files method.
+type ListProposalCommandFilesPayload struct {
+	// The owner's Change Card identifier.
+	ChangeID string
+	// Exact saved proposal revision before Agreement.
+	RequestRevision string
+	// The selected service from the proposal's service placements.
+	ServiceKey string
+	// The next cursor from this service's command file list at the same proposal
+	// revision.
+	Cursor *string
 }
 
 // ListRepositoryFindingFilesPayload is the payload type of the highbay service
@@ -4960,6 +4997,19 @@ type PromotionApproval struct {
 	// Where the verification tests came from: evaluator when using the operator's
 	// stored evaluator, or written_tests with their commit and a notice.
 	TestSource VerificationTestSource
+}
+
+// ProposalCommandFiles is the result type of the highbay service
+// list_proposal_command_files method.
+type ProposalCommandFiles struct {
+	// The project commit the proposal inspected.
+	Commit RepositoryCommit
+	// Module-relative paths within the selected command's writable scope, in path
+	// order.
+	Paths []string
+	// Selects the next page for this service at this proposal revision. Omitted at
+	// the end of the list.
+	NextCursor *string
 }
 
 // A saved choice to review a proposal later. The proposal stays available in
@@ -6287,6 +6337,10 @@ type ServicePlacement struct {
 	// Whether the evaluated design uses existing code or reserves the location for
 	// new code.
 	Code string
+	// Committed files in the writable scope of the existing command the proposal
+	// would use with a new implementation. Omitted for ordinary new or already
+	// linked commands.
+	AdoptedCommandFileCount *int
 }
 
 // The approved setup matches this target and verification can use it when the
@@ -7232,6 +7286,8 @@ type StudioDesignDiagnostic struct {
 	TargetKey *string
 	// Structured naming failure; present exactly when code is client_package_name.
 	ClientPackage *ClientPackageNaming
+	// Module-relative command directory when code is missing_program_entrypoint.
+	CommandDir *string
 	// Plain-English explanation and fix guidance. A refresh_error names the failed
 	// action and any known remedy without including compiler or Git output.
 	Message string
@@ -10931,6 +10987,9 @@ type jsonArchitectBriefTransport struct {
 	// has a next step. The Skeptic's read does not return it.
 	NextAction *jsonBriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 	// The repository commit and any service the owner selected for this request.
+	// For a selected plain Go program, name its package_dir as commandPackage in
+	// the service's Model container and name a free implementationPackage for the
+	// new service.
 	RepositoryScope *jsonRepositoryScopeTransport `json:"repository_scope,omitempty"`
 	// Committed Markdown references for the Architect, using the authorized
 	// repository scope when present.
@@ -14886,7 +14945,7 @@ func validatejsonCheckProjectResultTransport(value *jsonCheckProjectResultTransp
 type jsonCheckedFileSourceTransport struct {
 	// Commit containing the selected version of the file.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
-	// Module-relative path the owner selected in the review.
+	// Module-relative path the owner selected.
 	Path *string `json:"path"`
 	// Complete source text or a reason Highbay cannot show it.
 	Content *jsonCheckedFileTextTransport `json:"content"`
@@ -21255,6 +21314,35 @@ func validatejsonPromotionApprovalTransport(value *jsonPromotionApprovalTranspor
 	return err
 }
 
+// jsonProposalCommandFilesTransport stores JSON fields until they have been validated.
+type jsonProposalCommandFilesTransport struct {
+	// The project commit the proposal inspected.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
+	// Module-relative paths within the selected command's writable scope, in path
+	// order.
+	Paths []string `json:"paths"`
+	// Selects the next page for this service at this proposal revision. Omitted at
+	// the end of the list.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// validatejsonProposalCommandFilesTransport checks decoded JSON before it becomes a service value.
+func validatejsonProposalCommandFilesTransport(value *jsonProposalCommandFilesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // jsonProposalDeferralTransport stores JSON fields until they have been validated.
 type jsonProposalDeferralTransport struct {
 	// Decision keys and ambiguity IDs still available to answer on this proposal.
@@ -24839,6 +24927,10 @@ type jsonServicePlacementTransport struct {
 	// Whether the evaluated design uses existing code or reserves the location for
 	// new code.
 	Code *string `json:"code"`
+	// Committed files in the writable scope of the existing command the proposal
+	// would use with a new implementation. Omitted for ordinary new or already
+	// linked commands.
+	AdoptedCommandFileCount *servicePlacementIntTransport `json:"adopted_command_file_count,omitempty"`
 }
 
 // validatejsonServicePlacementTransport checks decoded JSON before it becomes a service value.
@@ -24873,6 +24965,11 @@ func validatejsonServicePlacementTransport(value *jsonServicePlacementTransport)
 	if value.Code != nil {
 		if !(*value.Code == "existing" || *value.Code == "new") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"existing", "new"}))
+		}
+	}
+	if value.AdoptedCommandFileCount != nil {
+		if int(*value.AdoptedCommandFileCount) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.adopted_command_file_count", int(*value.AdoptedCommandFileCount), 1, true))
 		}
 	}
 	return err
@@ -27325,6 +27422,8 @@ type jsonStudioDesignDiagnosticTransport struct {
 	TargetKey *string `json:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
 	ClientPackage *jsonClientPackageNamingTransport `json:"client_package,omitempty"`
+	// Module-relative command directory when code is missing_program_entrypoint.
+	CommandDir *string `json:"command_dir,omitempty"`
 	// Plain-English explanation and fix guidance. A refresh_error names the failed
 	// action and any known remedy without including compiler or Git output.
 	Message *string `json:"message"`
@@ -27342,8 +27441,8 @@ func validatejsonStudioDesignDiagnosticTransport(value *jsonStudioDesignDiagnost
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "refresh_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*value.Code == "compile_error" || *value.Code == "refresh_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location" || *value.Code == "missing_program_entrypoint") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location", "missing_program_entrypoint"}))
 		}
 	}
 	if value.Line != nil {
@@ -27359,6 +27458,11 @@ func validatejsonStudioDesignDiagnosticTransport(value *jsonStudioDesignDiagnost
 	if value.ClientPackage != nil {
 		if err2 := validatejsonClientPackageNamingTransport(value.ClientPackage); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.CommandDir != nil {
+		if utf8.RuneCountInString(*value.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command_dir", *value.CommandDir, utf8.RuneCountInString(*value.CommandDir), 1, true))
 		}
 	}
 	if value.Message != nil {
@@ -34949,6 +35053,26 @@ func ValidateserviceImportFileGroupIntTransport(value serviceImportFileGroupIntT
 	return err
 }
 
+// servicePlacementIntTransport stores JSON fields until they have been validated.
+type servicePlacementIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *servicePlacementIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode servicePlacementIntTransport integer: %w", err)
+	}
+	*value = servicePlacementIntTransport(number)
+	return nil
+}
+
+// ValidateservicePlacementIntTransport checks decoded JSON before it becomes a service value.
+func ValidateservicePlacementIntTransport(value servicePlacementIntTransport) (err error) {
+
+	return err
+}
+
 // skepticAssignmentOutcomeIntTransport stores JSON fields until they have been validated.
 type skepticAssignmentOutcomeIntTransport int
 
@@ -41524,6 +41648,15 @@ func validateProjectTeamRoleOriginal(value *ProjectTeamRole) (err error) {
 	return err
 }
 
+// validateProposalCommandFilesOriginal checks the original typed value before JSON conversion.
+func validateProposalCommandFilesOriginal(value *ProposalCommandFiles) (err error) {
+	if value.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "value"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
 // validateProposalDeferralOriginal checks the original typed value before JSON conversion.
 func validateProposalDeferralOriginal(value *ProposalDeferral) (err error) {
 	if value.QuestionKeys == nil {
@@ -42472,6 +42605,11 @@ func validateServicePlacementOriginal(value *ServicePlacement) (err error) {
 	if !(value.Code == "existing" || value.Code == "new") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.code", value.Code, []any{"existing", "new"}))
 	}
+	if value.AdoptedCommandFileCount != nil {
+		if *value.AdoptedCommandFileCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("value.adopted_command_file_count", *value.AdoptedCommandFileCount, 1, true))
+		}
+	}
 	return err
 }
 
@@ -42763,8 +42901,8 @@ func validateStoryRefreshOriginal(value *StoryRefresh) (err error) {
 
 // validateStudioDesignDiagnosticOriginal checks the original typed value before JSON conversion.
 func validateStudioDesignDiagnosticOriginal(value *StudioDesignDiagnostic) (err error) {
-	if !(value.Code == "compile_error" || value.Code == "refresh_error" || value.Code == "unresolved_key" || value.Code == "missing_c4_edge" || value.Code == "incomplete_c4_notation" || value.Code == "option_mismatch" || value.Code == "missing_doc_anchor" || value.Code == "missing_service_doc" || value.Code == "client_package_name" || value.Code == "service_location") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.code", value.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+	if !(value.Code == "compile_error" || value.Code == "refresh_error" || value.Code == "unresolved_key" || value.Code == "missing_c4_edge" || value.Code == "incomplete_c4_notation" || value.Code == "option_mismatch" || value.Code == "missing_doc_anchor" || value.Code == "missing_service_doc" || value.Code == "client_package_name" || value.Code == "service_location" || value.Code == "missing_program_entrypoint") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.code", value.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location", "missing_program_entrypoint"}))
 	}
 	if value.Line != nil {
 		if *value.Line < 1 {
@@ -42779,6 +42917,11 @@ func validateStudioDesignDiagnosticOriginal(value *StudioDesignDiagnostic) (err 
 	if value.ClientPackage != nil {
 		if err2 := validateClientPackageNamingOriginal(value.ClientPackage); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.CommandDir != nil {
+		if utf8.RuneCountInString(*value.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.command_dir", *value.CommandDir, utf8.RuneCountInString(*value.CommandDir), 1, true))
 		}
 	}
 	if utf8.RuneCountInString(value.Message) < 1 {
@@ -89267,6 +89410,106 @@ func DecodePromotionApproval(data []byte) (out *PromotionApproval, err error) {
 	return out, nil
 }
 
+// EncodeProposalCommandFiles turns a service value into JSON using the field names in the Goa design.
+func EncodeProposalCommandFiles(in *ProposalCommandFiles) ([]byte, error) {
+	if err := checkProposalCommandFilesValue(in); err != nil {
+		return nil, fmt.Errorf("encode ProposalCommandFiles JSON: %w", err)
+	}
+	if err := validateProposalCommandFilesOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ProposalCommandFiles value: %w", err)
+	}
+	var body *jsonProposalCommandFilesTransport
+	{
+		body = &jsonProposalCommandFilesTransport{
+			NextCursor: in.NextCursor,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		body.Paths = make([]string, len(in.Paths))
+		for i, val := range in.Paths {
+			body.Paths[i] = val
+		}
+	}
+	if err := validatejsonProposalCommandFilesTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ProposalCommandFiles JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ProposalCommandFiles JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateProposalCommandFilesValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateProposalCommandFilesValue(in *ProposalCommandFiles) error {
+	if err := checkProposalCommandFilesValue(in); err != nil {
+		return fmt.Errorf("validate ProposalCommandFiles value: %w", err)
+	}
+	if err := validateProposalCommandFilesOriginal(in); err != nil {
+		return fmt.Errorf("validate ProposalCommandFiles value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ProposalCommandFiles")
+	}
+
+	var body *jsonProposalCommandFilesTransport
+	{
+		body = &jsonProposalCommandFilesTransport{
+			NextCursor: in.NextCursor,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		body.Paths = make([]string, len(in.Paths))
+		for i, val := range in.Paths {
+			body.Paths[i] = val
+		}
+	}
+	if err := validatejsonProposalCommandFilesTransport(body); err != nil {
+		return fmt.Errorf("validate ProposalCommandFiles value: %w", err)
+	}
+	return nil
+}
+
+// DecodeProposalCommandFiles checks JSON field names from the Goa design and returns a service value.
+func DecodeProposalCommandFiles(data []byte) (out *ProposalCommandFiles, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ProposalCommandFiles JSON: %w", err)
+	}
+	if err := validateProposalCommandFilesJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ProposalCommandFiles JSON: %w", err)
+	}
+	var body *jsonProposalCommandFilesTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ProposalCommandFiles JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ProposalCommandFiles JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ProposalCommandFiles JSON after first value: %w", err)
+	}
+	if err := validatejsonProposalCommandFilesTransport(body); err != nil {
+		return out, fmt.Errorf("validate ProposalCommandFiles JSON: %w", err)
+	}
+	{
+		out = &ProposalCommandFiles{
+			Commit:     RepositoryCommit(*body.Commit),
+			NextCursor: body.NextCursor,
+		}
+		out.Paths = make([]string, len(body.Paths))
+		for i, val := range body.Paths {
+			out.Paths[i] = val
+		}
+	}
+	return out, nil
+}
+
 // EncodeProposalDeferral turns a service value into JSON using the field names in the Goa design.
 func EncodeProposalDeferral(in *ProposalDeferral) ([]byte, error) {
 	if err := checkProposalDeferralValue(in); err != nil {
@@ -98408,6 +98651,10 @@ func EncodeServicePlacement(in *ServicePlacement) ([]byte, error) {
 			CommandDir:        in.CommandDir,
 			Code:              &in.Code,
 		}
+		if in.AdoptedCommandFileCount != nil {
+			adoptedCommandFileCount := servicePlacementIntTransport(*in.AdoptedCommandFileCount)
+			body.AdoptedCommandFileCount = &adoptedCommandFileCount
+		}
 	}
 	if err := validatejsonServicePlacementTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ServicePlacement JSON: %w", err)
@@ -98441,6 +98688,10 @@ func ValidateServicePlacementValue(in *ServicePlacement) error {
 			ImplementationDir: &in.ImplementationDir,
 			CommandDir:        in.CommandDir,
 			Code:              &in.Code,
+		}
+		if in.AdoptedCommandFileCount != nil {
+			adoptedCommandFileCount := servicePlacementIntTransport(*in.AdoptedCommandFileCount)
+			body.AdoptedCommandFileCount = &adoptedCommandFileCount
 		}
 	}
 	if err := validatejsonServicePlacementTransport(body); err != nil {
@@ -98479,6 +98730,10 @@ func DecodeServicePlacement(data []byte) (out *ServicePlacement, err error) {
 			ImplementationDir: *body.ImplementationDir,
 			CommandDir:        body.CommandDir,
 			Code:              *body.Code,
+		}
+		if body.AdoptedCommandFileCount != nil {
+			adoptedCommandFileCount := int(*body.AdoptedCommandFileCount)
+			out.AdoptedCommandFileCount = &adoptedCommandFileCount
 		}
 	}
 	return out, nil
@@ -105019,11 +105274,12 @@ func EncodeStudioDesignDiagnostic(in *StudioDesignDiagnostic) ([]byte, error) {
 	var body *jsonStudioDesignDiagnosticTransport
 	{
 		body = &jsonStudioDesignDiagnosticTransport{
-			Code:      &in.Code,
-			File:      in.File,
-			FlowKey:   in.FlowKey,
-			TargetKey: in.TargetKey,
-			Message:   &in.Message,
+			Code:       &in.Code,
+			File:       in.File,
+			FlowKey:    in.FlowKey,
+			TargetKey:  in.TargetKey,
+			CommandDir: in.CommandDir,
+			Message:    &in.Message,
 		}
 		if in.Line != nil {
 			line := storyRefreshIntTransport(*in.Line)
@@ -105061,11 +105317,12 @@ func ValidateStudioDesignDiagnosticValue(in *StudioDesignDiagnostic) error {
 	var body *jsonStudioDesignDiagnosticTransport
 	{
 		body = &jsonStudioDesignDiagnosticTransport{
-			Code:      &in.Code,
-			File:      in.File,
-			FlowKey:   in.FlowKey,
-			TargetKey: in.TargetKey,
-			Message:   &in.Message,
+			Code:       &in.Code,
+			File:       in.File,
+			FlowKey:    in.FlowKey,
+			TargetKey:  in.TargetKey,
+			CommandDir: in.CommandDir,
+			Message:    &in.Message,
 		}
 		if in.Line != nil {
 			line := storyRefreshIntTransport(*in.Line)
@@ -105107,11 +105364,12 @@ func DecodeStudioDesignDiagnostic(data []byte) (out *StudioDesignDiagnostic, err
 	}
 	{
 		out = &StudioDesignDiagnostic{
-			Code:      *body.Code,
-			File:      body.File,
-			FlowKey:   body.FlowKey,
-			TargetKey: body.TargetKey,
-			Message:   *body.Message,
+			Code:       *body.Code,
+			File:       body.File,
+			FlowKey:    body.FlowKey,
+			TargetKey:  body.TargetKey,
+			CommandDir: body.CommandDir,
+			Message:    *body.Message,
 		}
 		if body.Line != nil {
 			line := int(*body.Line)
@@ -127522,6 +127780,10 @@ func decodeServicePlacementTransportToServicePlacement(v *jsonServicePlacementTr
 		CommandDir:        v.CommandDir,
 		Code:              *v.Code,
 	}
+	if v.AdoptedCommandFileCount != nil {
+		adoptedCommandFileCount := int(*v.AdoptedCommandFileCount)
+		res.AdoptedCommandFileCount = &adoptedCommandFileCount
+	}
 
 	return res
 }
@@ -128391,11 +128653,12 @@ func decodeStudioDecisionTransportToStudioDecision(v *jsonStudioDecisionTranspor
 
 func decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(v *jsonStudioDesignDiagnosticTransport) *StudioDesignDiagnostic {
 	res := &StudioDesignDiagnostic{
-		Code:      *v.Code,
-		File:      v.File,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   *v.Message,
+		Code:       *v.Code,
+		File:       v.File,
+		FlowKey:    v.FlowKey,
+		TargetKey:  v.TargetKey,
+		CommandDir: v.CommandDir,
+		Message:    *v.Message,
 	}
 	if v.Line != nil {
 		line := int(*v.Line)
@@ -136878,6 +137141,10 @@ func encodeServicePlacementToServicePlacementTransport(v *ServicePlacement) *jso
 		CommandDir:        v.CommandDir,
 		Code:              &v.Code,
 	}
+	if v.AdoptedCommandFileCount != nil {
+		adoptedCommandFileCount := servicePlacementIntTransport(*v.AdoptedCommandFileCount)
+		res.AdoptedCommandFileCount = &adoptedCommandFileCount
+	}
 
 	return res
 }
@@ -138762,11 +139029,12 @@ func encodeStudioDecisionToStudioDecisionTransport(v *StudioDecision) *jsonStudi
 
 func encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(v *StudioDesignDiagnostic) *jsonStudioDesignDiagnosticTransport {
 	res := &jsonStudioDesignDiagnosticTransport{
-		Code:      &v.Code,
-		File:      v.File,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   &v.Message,
+		Code:       &v.Code,
+		File:       v.File,
+		FlowKey:    v.FlowKey,
+		TargetKey:  v.TargetKey,
+		CommandDir: v.CommandDir,
+		Message:    &v.Message,
 	}
 	if v.Line != nil {
 		line := storyRefreshIntTransport(*v.Line)
@@ -142816,7 +143084,7 @@ func validateArchitectBriefJSONValue(path string, value any, description string)
 		case "repository_scope":
 			if err := validateArchitectBriefJSONValue54(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The repository commit and any service the owner selected for this request.",
+				typed[key], "The repository commit and any service the owner selected for this request. For a selected plain Go program, name its package_dir as commandPackage in the service's Model container and name a free implementationPackage for the new service.",
 			); err != nil {
 				return err
 			}
@@ -159600,7 +159868,7 @@ func validateCheckedFileSourceJSONValue(path string, value any, description stri
 		case "path":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Module-relative path the owner selected in the review.",
+				typed[key], "Module-relative path the owner selected.",
 			); err != nil {
 				return err
 			}
@@ -167080,6 +167348,82 @@ func validateProjectTeamJSONValue3(path string, value any, description string) e
 	return nil
 }
 
+// validateProposalCommandFilesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposalCommandFilesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The project commit the proposal inspected.",
+			); err != nil {
+				return err
+			}
+		case "next_cursor":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Selects the next page for this service at this proposal revision. Omitted at the end of the list.",
+			); err != nil {
+				return err
+			}
+		case "paths":
+			if err := validateProposalCommandFilesJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Module-relative paths within the selected command's writable scope, in path order.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+				"next_cursor",
+				"paths",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposalCommandFilesJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposalCommandFilesJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateProposalDeferralJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateProposalDeferralJSONValue(path string, value any, description string) error {
 	field := path
@@ -170451,6 +170795,13 @@ func validateServicePlacementJSONValue(path string, value any, description strin
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "adopted_command_file_count":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Committed files in the writable scope of the existing command the proposal would use with a new implementation. Omitted for ordinary new or already linked commands.",
+			); err != nil {
+				return err
+			}
 		case "code":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -170481,6 +170832,7 @@ func validateServicePlacementJSONValue(path string, value any, description strin
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"adopted_command_file_count",
 				"code",
 				"command_dir",
 				"implementation_dir",
@@ -171450,6 +171802,13 @@ func validateStoryRefreshJSONValue5(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "command_dir":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Module-relative command directory when code is missing_program_entrypoint.",
+			); err != nil {
+				return err
+			}
 		case "file":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -171489,6 +171848,7 @@ func validateStoryRefreshJSONValue5(path string, value any, description string) 
 			return unknownJSONFieldError(path, key, []string{
 				"client_package",
 				"code",
+				"command_dir",
 				"file",
 				"flow_key",
 				"line",
@@ -196874,6 +197234,48 @@ func checkPromotionApprovalValue(in *PromotionApproval) error {
 	return nil
 }
 
+// checkProposalCommandFilesValue checks text and cycles before conversion.
+func checkProposalCommandFilesValue(in *ProposalCommandFiles) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkProposalCommandFilesProposalCommandFilesValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkProposalCommandFilesProposalCommandFilesValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkProposalCommandFilesProposalCommandFilesValue(in *ProposalCommandFiles, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
+			return generatedJSONChildPath("", "commit", false) + suffix, err
+		}
+		for index1, item1 := range in.Paths {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return generatedJSONChildPath(generatedJSONChildPath("", "paths", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if in.NextCursor != nil {
+			if !utf8.ValidString(string(*in.NextCursor)) {
+				return generatedJSONChildPath("", "next_cursor", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+	}
+	return "", nil
+}
+
 // checkProposalDeferralValue checks text and cycles before conversion.
 func checkProposalDeferralValue(in *ProposalDeferral) error {
 	if in == nil {
@@ -200198,6 +200600,11 @@ func checkStoryRefreshStudioDesignDiagnosticValue(in *StudioDesignDiagnostic, ac
 		}
 		if suffix, err := checkClientPackageNamingClientPackageNamingValue(in.ClientPackage, active); err != nil {
 			return generatedJSONChildPath("", "client_package", false) + suffix, err
+		}
+		if in.CommandDir != nil {
+			if !utf8.ValidString(string(*in.CommandDir)) {
+				return generatedJSONChildPath("", "command_dir", false), fmt.Errorf("invalid UTF-8")
+			}
 		}
 		if !utf8.ValidString(string(in.Message)) {
 			return generatedJSONChildPath("", "message", false), fmt.Errorf("invalid UTF-8")

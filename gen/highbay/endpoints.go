@@ -135,6 +135,8 @@ type Endpoints struct {
 	ReviewVerification            goa.Endpoint
 	GetRepositoryDocument         goa.Endpoint
 	GetRevisionRepositoryDocument goa.Endpoint
+	ListProposalCommandFiles      goa.Endpoint
+	GetProposalCommandFile        goa.Endpoint
 	GetStudioSnapshot             goa.Endpoint
 	GetStudioSourceIndex          goa.Endpoint
 	AnswerDecisions               goa.Endpoint
@@ -292,6 +294,8 @@ func NewEndpoints(s Service) *Endpoints {
 		ReviewVerification:            NewReviewVerificationEndpoint(s),
 		GetRepositoryDocument:         NewGetRepositoryDocumentEndpoint(s),
 		GetRevisionRepositoryDocument: NewGetRevisionRepositoryDocumentEndpoint(s),
+		ListProposalCommandFiles:      NewListProposalCommandFilesEndpoint(s),
+		GetProposalCommandFile:        NewGetProposalCommandFileEndpoint(s),
 		GetStudioSnapshot:             NewGetStudioSnapshotEndpoint(s),
 		GetStudioSourceIndex:          NewGetStudioSourceIndexEndpoint(s),
 		AnswerDecisions:               NewAnswerDecisionsEndpoint(s),
@@ -439,6 +443,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ReviewVerification = m(e.ReviewVerification)
 	e.GetRepositoryDocument = m(e.GetRepositoryDocument)
 	e.GetRevisionRepositoryDocument = m(e.GetRevisionRepositoryDocument)
+	e.ListProposalCommandFiles = m(e.ListProposalCommandFiles)
+	e.GetProposalCommandFile = m(e.GetProposalCommandFile)
 	e.GetStudioSnapshot = m(e.GetStudioSnapshot)
 	e.GetStudioSourceIndex = m(e.GetStudioSourceIndex)
 	e.AnswerDecisions = m(e.AnswerDecisions)
@@ -1518,6 +1524,24 @@ func NewGetRevisionRepositoryDocumentEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*GetRevisionRepositoryDocumentPayload)
 		return s.GetRevisionRepositoryDocument(ctx, p)
+	}
+}
+
+// NewListProposalCommandFilesEndpoint returns an endpoint function that calls
+// the method "list_proposal_command_files" of service "highbay".
+func NewListProposalCommandFilesEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListProposalCommandFilesPayload)
+		return s.ListProposalCommandFiles(ctx, p)
+	}
+}
+
+// NewGetProposalCommandFileEndpoint returns an endpoint function that calls
+// the method "get_proposal_command_file" of service "highbay".
+func NewGetProposalCommandFileEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetProposalCommandFilePayload)
+		return s.GetProposalCommandFile(ctx, p)
 	}
 }
 

@@ -3,6 +3,10 @@
   gap: var(--s3);
 }
 
+.file-review-list > .ui-button {
+  justify-self: start;
+}
+
 .file-review-rows {
   display: grid;
   gap: var(--s1);
@@ -13,11 +17,15 @@
 
 .file-review-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--s2);
   padding: var(--s2) 0;
   border-block-end: 1px solid var(--border);
+}
+
+.file-review-row:has(.file-review-kind) {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .file-review-row > .ui-link-button {

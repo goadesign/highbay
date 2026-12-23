@@ -316,7 +316,7 @@ func isSliceWriteScope(location importguard.ServiceLocation, rel string) bool {
 		return false
 	}
 	sub, owned := strings.CutPrefix(rel, location.Implementation+"/")
-	if !owned && !isProjectCommandFile(location, rel) {
+	if !owned && !ProjectCommandFile(location, rel) {
 		return false
 	}
 	if owned && (sub == "" || strings.HasPrefix(sub, "design/") || sub == "design") {
@@ -330,7 +330,7 @@ func isSliceWriteScope(location importguard.ServiceLocation, rel string) bool {
 	return true
 }
 
-// isProjectCommandFile reports whether rel sits directly in the command
+// ProjectCommandFile reports whether rel sits directly in the command
 // package a project-owned service location names. A command at the module
 // root shares its folder with files such as README.md, AGENTS.md and
 // Dockerfile, which say how agents and people work in the repository and
@@ -339,7 +339,7 @@ func isSliceWriteScope(location importguard.ServiceLocation, rel string) bool {
 // and .syso objects. go/build classifies the name; packageSourceNames reads
 // no file, so a committed, uncommitted or deleted file gets the same answer
 // on every machine.
-func isProjectCommandFile(location importguard.ServiceLocation, rel string) bool {
+func ProjectCommandFile(location importguard.ServiceLocation, rel string) bool {
 	if location.Composition != importguard.ProjectComposition || path.Dir(rel) != location.Command {
 		return false
 	}
