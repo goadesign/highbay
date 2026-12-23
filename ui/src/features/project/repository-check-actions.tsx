@@ -4,20 +4,21 @@ import React, { useId } from "react";
 import { Button } from "../../ui";
 import type { WorkspaceAdoption } from "../../types";
 import {
-  designStartNotice, heldDesign, restartableCheck, stopHoldsDesign, stoppableCheck, type RepositoryCheck,
+  designStartNotice, heldDesign, restartableCheck, stopHoldsDesign, stoppableCheck, type CheckAction,
+  type RepositoryCheck,
 } from "../../domain/adoption";
 
 // RepositoryCheckControls carry the owner's stop or restart to the server.
-// pending is the request still in flight and error its refusal for a check the
-// page still shows. A handler is absent where another panel presents the
-// check, as Discover's migration panel does for its dependency check.
+// changeFor gives a check its own Stop or Restart still in flight, or its
+// refusal, and nothing for another check. A handler is absent where another
+// panel presents the check, as Discover's migration panel does for its
+// dependency check.
 // takeRestartFocus reports, once, that this page stopped the check with this
 // operation ID, so its Restart takes the focus Stop dropped. Discover can
 // place the stopped check's panel elsewhere than the running one, so the page,
 // not the panel, remembers the stop.
 export interface RepositoryCheckControls {
-  pending: "stop" | "restart" | null;
-  error: string | null;
+  changeFor: (opID: string) => CheckAction<"stop" | "restart"> | undefined;
   onStop?: (check: RepositoryCheck) => void;
   onRestart?: (check: RepositoryCheck) => void;
   takeRestartFocus: (opID: string) => boolean;
@@ -39,17 +40,19 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, desc
   disabled: boolean;
   describedBy?: string;
 }) {
-  const { pending, onStop, onRestart, takeRestartFocus } = controls;
+  const { changeFor, onStop, onRestart, takeRestartFocus } = controls;
+  const stopping = stop === undefined ? undefined : changeFor(stop.opID)?.pending;
+  const restarting = restart === undefined ? undefined : changeFor(restart.opID)?.pending;
   return (
     <>
       {stop === undefined || onStop === undefined ? null : (
         <Button
           variant="secondary"
-          disabled={disabled || pending !== null}
+          disabled={disabled || (stopping ?? null) !== null}
           aria-describedby={describedBy}
           onClick={() => onStop(stop)}
         >
-          {pending === "stop" ? "Stopping…" : checkActionLabels[stop.check].stop}
+          {stopping === "stop" ? "Stopping…" : checkActionLabels[stop.check].stop}
         </Button>
       )}
       {restart === undefined || onRestart === undefined ? null : (
@@ -60,11 +63,11 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, desc
             }
           }}
           variant="primary"
-          disabled={disabled || pending !== null}
+          disabled={disabled || (restarting ?? null) !== null}
           aria-describedby={describedBy}
           onClick={() => onRestart(restart)}
         >
-          {pending === "restart" ? "Restarting…" : checkActionLabels[restart.check].restart}
+          {restarting === "restart" ? "Restarting…" : checkActionLabels[restart.check].restart}
         </Button>
       )}
     </>
@@ -89,12 +92,14 @@ export function DependencyCheckSection({ adoption, inFeatureBrief, controls, dis
   const running = adoption.next_action === "checking_design_dependencies" && controls.onStop !== undefined;
   if (!running && restart === undefined) return null;
   const held = restart !== undefined || adoption.dependency_check?.state === "stopping";
+  const shown = stop ?? restart;
+  const error = shown === undefined ? null : controls.changeFor(shown.opID)?.error ?? null;
   const notice = held ? heldDesign("dependencies", inFeatureBrief)
     : [designStartNotice(adoption), stop === undefined ? undefined : stopHoldsDesign("dependencies")].filter(Boolean).join(" ");
   return (
     <div className="adoption-baseline" aria-label="Design dependency check">
       <p className="adoption-baseline-copy" id={noticeID} role="status">{notice}</p>
-      {controls.error === null ? null : <p className="workspace-error" role="alert">{controls.error}</p>}
+      {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
       {stop === undefined && restart === undefined ? null : (
         <div className="adoption-actions">
           <RepositoryCheckButtons

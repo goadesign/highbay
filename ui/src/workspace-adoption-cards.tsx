@@ -169,6 +169,7 @@ export function WorkspaceAdoptionCards({
   // dependency check in Discover, with its Stop.
   const migrationPresentsCheck = showMigrationPanel && migrationCheck !== undefined && !options?.inFeatureBrief;
   const migrationStop = migrationPresentsCheck ? stoppableCheck(migrationCheck) : undefined;
+  const migrationStopChange = migrationStop === undefined ? undefined : adoption.checkChangeFor(migrationStop.opID);
   const homeServiceAction = !options?.inFeatureBrief && migration === undefined &&
     (workspaceAdoption?.next_action === "retry_service_imports" || workspaceAdoption?.next_action === "retry_design_dependencies")
     ? {
@@ -227,8 +228,8 @@ export function WorkspaceAdoptionCards({
               retryError: startSavedBriefMessage,
               onRetry: onRetryServiceCheck,
               onStop: migrationStop === undefined ? undefined : () => void adoption.stopCheck(migrationStop),
-              stopping: adoption.state.check.pending === "stop",
-              stopError: migrationStop === undefined ? null : adoption.state.check.error,
+              stopping: migrationStopChange?.pending === "stop",
+              stopError: migrationStopChange?.error ?? null,
             }}
           inFeatureBrief={options?.inFeatureBrief}
           placement={options?.placement}
@@ -269,10 +270,9 @@ export function WorkspaceAdoptionCards({
           startingBaseline={adoption.state.baseline.pending === "start"}
           baselineError={adoption.state.baseline.error}
           checkControls={{
-            pending: adoption.state.check.pending,
+            changeFor: adoption.checkChangeFor,
             // While a migration holds the request, its panel presents the
             // running dependency check, its Stop and that Stop's refusal.
-            error: migrationPresentsCheck ? null : adoption.state.check.error,
             onStop: migrationPresentsCheck ? undefined : (check) => void adoption.stopCheck(check),
             onRestart: (check) => void adoption.restartCheck(check),
             takeRestartFocus: adoption.takeRestartFocus,

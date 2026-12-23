@@ -185,6 +185,8 @@ export function AdoptionPanel({
   const restartable = checkControls?.onRestart === undefined ? undefined : restartableCheck(adoption);
   const stopBaseline = stoppable?.check === "baseline" ? stoppable : undefined;
   const restartBaseline = restartable?.check === "baseline" ? restartable : undefined;
+  const shownBaseline = stopBaseline ?? restartBaseline;
+  const baselineChangeError = shownBaseline === undefined ? null : checkControls?.changeFor(shownBaseline.opID)?.error ?? null;
   const firstCommitTest = canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction;
   const continuesRequest = baselineContinuesRequest
     ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
@@ -377,9 +379,8 @@ export function AdoptionPanel({
             </>
           )}
           {baselineError === null ? null : <p className="workspace-error" role="alert">{baselineError}</p>}
-          {checkControls === undefined || checkControls.error === null ||
-            (stopBaseline === undefined && restartBaseline === undefined) ? null : (
-            <p className="workspace-error" role="alert">{checkControls.error}</p>
+          {baselineChangeError === null ? null : (
+            <p className="workspace-error" role="alert">{baselineChangeError}</p>
           )}
           {canStartRepair && repairError !== null ? <p className="workspace-error" role="alert">{repairError}</p> : null}
           <div className="adoption-actions">

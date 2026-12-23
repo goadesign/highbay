@@ -2,7 +2,7 @@
 // test repair, and migrate-first legacy cleanup orchestration for Discover.
 import {
   baselineEvidenceForOperation, restartableCheck, stoppableCheck,
-  type BaselineLogSelection, type BaselineOutputState, type CheckDetails, type RepositoryCheck,
+  type BaselineLogSelection, type BaselineOutputState, type CheckAction, type CheckDetails, type RepositoryCheck,
 } from "./domain/adoption";
 import { appendCheckOutput } from "./domain/check-log";
 import type { CleanupStoryReportState } from "./domain/migration";
@@ -47,7 +47,10 @@ export function workspaceAfterDiscard(
 type ActionState<Step> = { pending: Step | null; error: string | null };
 
 // CheckConfirmation belongs to the operation the owner saw when confirming.
-type CheckConfirmation = ActionState<"confirm"> & { opID: string };
+type CheckConfirmation = CheckAction<"confirm">;
+
+// CheckChange is the owner's Stop or Restart, bound to the check it acts on.
+type CheckChange = CheckAction<"stop" | "restart">;
 
 function actionState<Step>(): ActionState<Step> {
   return { pending: null, error: null };
@@ -168,9 +171,11 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   // restartFocus names the check the owner stopped from this page, whose
   // Restart takes the focus once when it appears; see takeRestartFocus.
   let restartFocus: string | undefined;
+  // checkChange is the owner's latest Stop or Restart, bound to its check;
+  // see checkChangeFor.
+  let checkChange: CheckChange | undefined;
   const state = {
     baseline: actionState<"start">(),
-    check: actionState<"stop" | "restart">(),
     repair: actionState<"start" | "approve" | "discard">(),
     confirmedRepairKey: null as string | null,
     cleanup: actionState<"start" | "skip" | "approve" | "discard">(),
@@ -187,7 +192,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     clearEvidence();
     state.baseline = actionState();
     confirmation = undefined;
-    state.check = actionState();
+    checkChange = undefined;
     restartFocus = undefined;
     state.repair = actionState();
     state.confirmedRepairKey = null;
@@ -312,32 +317,39 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     host.render();
   }
 
+  // checkChangeFor gives a check only the Stop or Restart of its own
+  // operation, so another check's request in flight or refusal never disables
+  // or labels it.
+  function checkChangeFor(opID: string): CheckChange | undefined {
+    return checkChange?.opID === opID ? checkChange : undefined;
+  }
+
   // Stop the running check, or restart the stopped one, that the owner sees.
   // A refusal shows beside the check only while the refreshed workspace still
   // offers the same action on that check. Otherwise another tab, or the check
   // itself, changed it first, and the page announces that Discover shows its
-  // current state.
+  // current state. A change to another check while this one is on its way
+  // replaces it, and this reply then changes nothing on the page.
   async function changeCheck(step: "stop" | "restart", check: RepositoryCheck) {
-    const action = state.check;
-    if (action.pending !== null || !host.canAct()) return;
-    action.pending = step;
-    action.error = null;
+    if ((checkChangeFor(check.opID)?.pending ?? null) !== null || !host.canAct()) return;
+    const action: CheckChange = { opID: check.opID, pending: step, error: null };
+    checkChange = action;
     if (step === "stop") restartFocus = check.opID;
     host.render();
     const payload = { op_id: check.opID };
     const result = step === "stop"
       ? await host.request("stop_repository_check", payload)
       : await host.request("retry_repository_check", payload);
-    if (state.check !== action) return;
+    if (checkChange !== action) return;
     await host.refresh();
-    if (state.check !== action) return;
-    action.pending = null;
+    if (checkChange !== action) return;
+    checkChange = undefined;
     const adoption = host.getAdoption();
     const offered = step === "stop" ? stoppableCheck(adoption) : restartableCheck(adoption);
     const subject = check.check === "dependencies" ? "dependency check" : "tests";
     if (step === "stop" && !result.ok && restartFocus === check.opID) restartFocus = undefined;
     if (result.ok) host.announceStatus(step === "stop" ? `Stopping the ${subject}.` : `Restarted the ${subject}.`);
-    else if (offered?.opID === check.opID) action.error = result.message;
+    else if (offered?.opID === check.opID) checkChange = { ...action, pending: null, error: result.message };
     else host.announceStatus(changedCheckStatus);
     host.render();
   }
@@ -625,6 +637,10 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   ) {
     const checkOpID = adoption?.unconfirmed_check?.op_id;
     if (confirmation?.pending === null && confirmation.opID !== checkOpID) confirmation = undefined;
+    // A refusal belongs to its check while the workspace offers that check
+    // the same Stop or Restart; a later offer is a new chance.
+    if (checkChange?.pending === null &&
+      ![stoppableCheck(adoption)?.opID, restartableCheck(adoption)?.opID].includes(checkChange.opID)) checkChange = undefined;
     const output = shownOutput();
     if (output?.failures !== undefined && baselineEvidenceForOperation(output.opID, adoption, repair) === undefined) {
       clearEvidence();
@@ -936,6 +952,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     stopCheck: (check: RepositoryCheck) => changeCheck("stop", check),
     restartCheck: (check: RepositoryCheck) => changeCheck("restart", check),
     takeRestartFocus,
+    checkChangeFor,
     openCheckGuide,
     isCheckGuideOpen,
     openOutput,

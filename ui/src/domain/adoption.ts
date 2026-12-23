@@ -303,6 +303,16 @@ export interface RepositoryCheck {
   check: "dependencies" | "baseline";
 }
 
+// CheckAction is the owner's action on the first-use check with opID, such as
+// a Stop, a Restart or a confirmation that its commands ended: the request
+// still in flight, or the refusal shown beside that check alone. Another
+// check never shows it.
+export interface CheckAction<Step> {
+  opID: string;
+  pending: Step | null;
+  error: string | null;
+}
+
 // stoppableCheck returns the check the owner can stop now, while Highbay
 // still runs it. Every view that offers Stop asks this function, so the button
 // appears only beside the running check and never outlives the server's stop

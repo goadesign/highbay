@@ -2321,7 +2321,6 @@ test("Discover views derive manual actions strictly from server brief.action and
     adoption: {
       state: {
         baseline: { pending: null, error: null },
-        check: { pending: null, error: null },
         repair: { pending: null, error: null },
         confirmedRepairKey: null,
         cleanup: { pending: null, error: null },
@@ -2330,6 +2329,7 @@ test("Discover views derive manual actions strictly from server brief.action and
         diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, fileNames: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
         storyReport: { open: false, runID: null, loading: false, run: null, error: null },
       },
+      checkChangeFor: () => undefined,
       runBaseline: noop,
       openOutput: noop,
       closeEvidence: noop,
@@ -4400,6 +4400,38 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ...homeHeldProps, workspaceAdoption: stopAdoption("checking_design_dependencies", dependencyCheck("running")),
   }));
   assert.equal(migrationStop.match(/>Stop dependency check</g)?.length, 1);
+  // Each surface shows only its own check's Stop or Restart in flight or
+  // refused: another check's change neither labels, disables nor explains it.
+  const otherOp = "3".repeat(32);
+  for (const [pending, error] of [["stop", null], ["restart", null], [null, "This check is no longer running."]]) {
+    const otherChange = { opID: otherOp, pending, error };
+    const ownChange = { ...otherChange, opID: stopOp };
+    for (const [surface, props, button] of [
+      ["the tests", { migration: undefined, workspaceAdoption: stopAdoption("wait_for_baseline", testsCheck({ state: "running" })) },
+        "Stop tests"],
+      ["stopped tests", { migration: undefined, workspaceAdoption: stopAdoption("restart_check",
+        testsCheck({ state: "interrupted", failure_reason: "stopped" })) }, "Restart tests"],
+      ["the dependency check", { migration: undefined,
+        workspaceAdoption: stopAdoption("checking_design_dependencies", dependencyCheck("running")) }, "Stop dependency check"],
+      ["the migration's dependency check", {
+        workspaceAdoption: stopAdoption("checking_design_dependencies", dependencyCheck("running")) }, "Stop dependency check"],
+    ]) {
+      const render = (change) => renderToStaticMarkup(WorkspaceAdoptionCards({
+        ...homeHeldProps, ...props,
+        adoption: { ...homeHeldProps.adoption, checkChangeFor: (opID) => opID === change.opID ? change : undefined },
+      }));
+      const place = `${surface} with another check ${pending ?? "refused"}`;
+      const other = render(otherChange);
+      assert.match(other, new RegExp(`<button(?![^>]*disabled)[^>]*>${button}<`), place);
+      assert.doesNotMatch(other, /Stopping…|Restarting…|role="alert">This check is no longer running/, place);
+      // The same change on the shown check does show.
+      const own = render(ownChange);
+      const shownPending = pending === "stop" && button.startsWith("Stop") ? "Stopping…"
+        : pending === "restart" && button.startsWith("Restart") ? "Restarting…" : undefined;
+      if (shownPending !== undefined) assert.match(own, new RegExp(`<button[^>]*disabled[^>]*>${shownPending}<`), `${surface}: own`);
+      if (error !== null) assert.match(own, /role="alert">This check is no longer running\.</, `${surface}: own refusal`);
+    }
+  }
   // A request that waits only on a check of its own commit is simply saved:
   // one heading, and the check's card owns the state, in one sentence beside
   // its one action. The request names the commit, so the card leaves it out.
@@ -5595,19 +5627,74 @@ test("Stop and Restart act only on the check the page still offers them for", as
       announceStatus: (text) => statuses.push(text),
     });
     const acting = step === "stop" ? controller.stopCheck({ opID, check }) : controller.restartCheck({ opID, check });
-    assert.equal(controller.state.check.pending, step, name);
+    assert.equal(controller.checkChangeFor(opID)?.pending, step, name);
+    assert.equal(controller.checkChangeFor(newer), undefined, `${name}: another check shows nothing in flight`);
     controller.stopCheck({ opID, check });
     controller.restartCheck({ opID, check });
     await acting;
     assert.equal(JSON.stringify(calls), JSON.stringify([{ operation: op, payload: { op_id: opID } }]), `${name}: one request per click`);
-    assert.equal(controller.state.check.pending, null, name);
-    assert.equal(controller.state.check.error, error, name);
+    assert.equal(controller.checkChangeFor(opID)?.pending ?? null, null, name);
+    assert.equal(controller.checkChangeFor(opID)?.error ?? null, error, name);
+    assert.equal(controller.checkChangeFor(newer), undefined, `${name}: another check shows no refusal`);
     assert.deepEqual(statuses, announced === undefined ? [] : [announced], name);
     assert.equal(controller.state.baseline.error, null, `${name}: the baseline start shows no stop or restart error`);
     // Only this page's accepted Stop hands the stopped check's Restart the
     // focus, and only once.
     assert.equal(controller.takeRestartFocus(opID), step === "stop" && reply.ok === true, `${name}: Restart takes the focus`);
     assert.equal(controller.takeRestartFocus(opID), false, `${name}: Restart takes the focus once`);
+  }
+
+  // A Stop or Restart belongs to its check. A refusal stays beside that check
+  // only while the workspace offers it the same action, and a change to
+  // another check while one is on its way makes the earlier reply change
+  // nothing on the page.
+  {
+    let shown = running(opID);
+    const replies = new Map();
+    const statuses = [];
+    const controller = createAdoptionController({
+      closeReference: () => {},
+      getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
+      getAdoption: () => shown,
+      request: (operation, payload) => new Promise((resolve) => replies.set(payload.op_id, resolve)),
+      refresh: async () => true,
+      render: () => {},
+      canAct: () => true,
+      announceStatus: (text) => statuses.push(text),
+    });
+    const refusedA = controller.stopCheck({ opID, check: "dependencies" });
+    replies.get(opID)(conflict);
+    await refusedA;
+    assert.equal(controller.checkChangeFor(opID)?.error, conflict.message);
+    // The checkout moves: another commit's tests run, and A's refusal is
+    // neither shown beside them nor kept for A's later return.
+    shown = stoppedTests(newer);
+    assert.equal(controller.checkChangeFor(newer), undefined);
+    controller.reconcileWorkspace(shown, undefined, undefined);
+    assert.equal(controller.checkChangeFor(opID), undefined, "a refusal leaves with its check's offer");
+    shown = running(opID);
+    controller.reconcileWorkspace(shown, undefined, undefined);
+    assert.equal(controller.checkChangeFor(opID), undefined, "a returning check starts with no old refusal");
+    // A refusal the workspace still offers stays.
+    const refusedAgain = controller.stopCheck({ opID, check: "dependencies" });
+    replies.get(opID)(conflict);
+    await refusedAgain;
+    controller.reconcileWorkspace(shown, undefined, undefined);
+    assert.equal(controller.checkChangeFor(opID)?.error, conflict.message, "a refusal stays while its check is offered");
+    // Stop A is on its way when B's Restart is chosen; A's late reply changes nothing.
+    const stopA = controller.stopCheck({ opID, check: "dependencies" });
+    shown = stoppedTests(newer);
+    const restartB = controller.restartCheck({ opID: newer, check: "baseline" });
+    assert.equal(controller.checkChangeFor(newer)?.pending, "restart", "A's Stop in flight never blocks B");
+    assert.equal(controller.checkChangeFor(opID), undefined);
+    replies.get(opID)({ ok: true });
+    await stopA;
+    assert.equal(controller.checkChangeFor(newer)?.pending, "restart", "A's late reply keeps B in flight");
+    assert.deepEqual(statuses, [], "A's late reply announces nothing");
+    shown = { next_action: "wait_for_baseline", baseline: { op_id: "4".repeat(32), state: "running" } };
+    replies.get(newer)({ ok: true });
+    await restartB;
+    assert.deepEqual(statuses, ["Restarted the tests."]);
   }
 });
 
@@ -10734,13 +10821,14 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     composer: null,
     adoption: {
       state: {
-        baseline: { pending: null, error: null }, check: { pending: null, error: null },
+        baseline: { pending: null, error: null },
         repair: { pending: null, error: null }, confirmedRepairKey: null,
         cleanup: { pending: null, error: null }, confirmedCleanupKey: null,
         evidence: null,
         diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, fileNames: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
         storyReport: { open: false, runID: null, loading: false, run: null, error: null },
       },
+      checkChangeFor: () => undefined,
       runBaseline: noop, openOutput: noop, closeEvidence: noop, loadMoreOutput: noop,
       isOutputOpen: () => false, openImportFile: noop, openImportPath: () => undefined,
       startTestRepair: noop, approveTestRepair: noop, discardTestRepair: noop, setRepairConfirmed: noop,
@@ -13002,7 +13090,8 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   // WorkspaceAdoptionCards stays quiet when the worker's status is unavailable.
   const { WorkspaceAdoptionCards } = bundleModule("src/workspace-adoption-cards.tsx");
   const adoptionStub = {
-    state: { repair: { pending: null, error: null }, check: { pending: null, error: null } },
+    state: { repair: { pending: null, error: null } },
+    checkChangeFor: () => undefined,
     runBaseline: async () => {},
     startTestRepair: async () => {},
     stopTestRepair: async () => {},
