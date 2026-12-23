@@ -705,7 +705,7 @@ const search = "?" + new URLSearchParams({ change: input.change, revision: input
 const page = await openPage(origin, { link: input.link, search });
 const history = () => page.$$("main button").find((button) => button.textContent.startsWith("History"));
 await until(() => history(), "the current design did not offer its edit history");
-page.$$(".workspace-nav button").find((button) => button.textContent === "Agents").click();
+page.$("#highbay-agents-toggle").click();
 const draft = await until(() => page.$(".workspace-channel textarea"), "the channel composer did not open");
 const words = "Notify only after the customer has opted in.";
 page.type(draft, words);

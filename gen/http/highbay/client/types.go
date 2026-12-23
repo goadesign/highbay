@@ -1970,6 +1970,12 @@ type SendTeamMessageResponseBody struct {
 	Recipient *MessageRecipientResponseBody `form:"recipient,omitempty" json:"recipient,omitempty" xml:"recipient,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs *int64 `form:"sent_at_ms,omitempty" json:"sent_at_ms,omitempty" xml:"sent_at_ms,omitempty"`
+	// Chorus stream generation, included on retained posts by someone other than
+	// the person while Highbay's Chorus observation is connected. Service and
+	// system notices are excluded. The target, generation, and sequence identify
+	// what the person can mark seen after displaying this message. Absence cannot
+	// advance that position.
+	IncomingGeneration *string `form:"incoming_generation,omitempty" json:"incoming_generation,omitempty" xml:"incoming_generation,omitempty"`
 }
 
 // StartTeamAgentsResponseBody is the type of the "highbay" service
@@ -2254,6 +2260,10 @@ type GetWorkspaceResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
+	ConversationActivity *ConversationActivityResponseBody `form:"conversation_activity,omitempty" json:"conversation_activity,omitempty" xml:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
@@ -3083,6 +3093,10 @@ type DeferProposalResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
+	ConversationActivity *ConversationActivityResponseBody `form:"conversation_activity,omitempty" json:"conversation_activity,omitempty" xml:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
@@ -3386,6 +3400,10 @@ type SetAsideChangeResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
+	ConversationActivity *ConversationActivityResponseBody `form:"conversation_activity,omitempty" json:"conversation_activity,omitempty" xml:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
@@ -3454,6 +3472,10 @@ type RestoreSetAsideChangeResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
+	ConversationActivity *ConversationActivityResponseBody `form:"conversation_activity,omitempty" json:"conversation_activity,omitempty" xml:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
@@ -15949,6 +15971,12 @@ type TeamMessageResponseBody struct {
 	Recipient *MessageRecipientResponseBody `form:"recipient,omitempty" json:"recipient,omitempty" xml:"recipient,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs *int64 `form:"sent_at_ms,omitempty" json:"sent_at_ms,omitempty" xml:"sent_at_ms,omitempty"`
+	// Chorus stream generation, included on retained posts by someone other than
+	// the person while Highbay's Chorus observation is connected. Service and
+	// system notices are excluded. The target, generation, and sequence identify
+	// what the person can mark seen after displaying this message. Absence cannot
+	// advance that position.
+	IncomingGeneration *string `form:"incoming_generation,omitempty" json:"incoming_generation,omitempty" xml:"incoming_generation,omitempty"`
 }
 
 // TeamMessageMentionResponseBody is used to define fields on response body
@@ -16238,6 +16266,31 @@ type TeamSnapshotResponseBody struct {
 	DismissedNotices []string `form:"dismissed_notices,omitempty" json:"dismissed_notices,omitempty" xml:"dismissed_notices,omitempty"`
 	// Whether Highbay's local Chorus connection is healthy.
 	ChorusStatus *string `form:"chorus_status,omitempty" json:"chorus_status,omitempty" xml:"chorus_status,omitempty"`
+}
+
+// ConversationActivityResponseBody is used to define fields on response body
+// types.
+type ConversationActivityResponseBody struct {
+	// Project channel and its latest retained, readable incoming position.
+	Channel *ConversationPositionResponseBody `form:"channel,omitempty" json:"channel,omitempty" xml:"channel,omitempty"`
+	// The Chorus target holding messages sent directly to the person, and its
+	// latest retained, readable incoming position.
+	Inbox *ConversationPositionResponseBody `form:"inbox,omitempty" json:"inbox,omitempty" xml:"inbox,omitempty"`
+}
+
+// ConversationPositionResponseBody is used to define fields on response body
+// types.
+type ConversationPositionResponseBody struct {
+	// Exact Chorus #channel or @handle address.
+	Target *string `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+	// Chorus stream generation, required whenever latest_incoming_seq is positive.
+	// Absent when the current view does not identify the stream, which gives no
+	// evidence of a replacement.
+	Generation *string `form:"generation,omitempty" json:"generation,omitempty" xml:"generation,omitempty"`
+	// Sequence of the latest retained, readable post by someone other than the
+	// person, excluding service and system notices. Zero when the observed target
+	// has no such post.
+	LatestIncomingSeq *int `form:"latest_incoming_seq,omitempty" json:"latest_incoming_seq,omitempty" xml:"latest_incoming_seq,omitempty"`
 }
 
 // WorkspaceActivityResponseBody is used to define fields on response body
@@ -43137,15 +43190,16 @@ func NewGetTeamConversationForbidden(body *GetTeamConversationForbiddenResponseB
 // "send_team_message" endpoint result from a HTTP "Created" response.
 func NewSendTeamMessageTeamMessageCreated(body *SendTeamMessageResponseBody) *highbay.TeamMessage {
 	v := &highbay.TeamMessage{
-		ID:         *body.ID,
-		Target:     *body.Target,
-		Seq:        *body.Seq,
-		Sender:     *body.Sender,
-		SenderRole: *body.SenderRole,
-		Model:      body.Model,
-		Text:       *body.Text,
-		ReplyTo:    body.ReplyTo,
-		SentAtMs:   *body.SentAtMs,
+		ID:                 *body.ID,
+		Target:             *body.Target,
+		Seq:                *body.Seq,
+		Sender:             *body.Sender,
+		SenderRole:         *body.SenderRole,
+		Model:              body.Model,
+		Text:               *body.Text,
+		ReplyTo:            body.ReplyTo,
+		SentAtMs:           *body.SentAtMs,
+		IncomingGeneration: body.IncomingGeneration,
 	}
 	v.Mentions = make([]*highbay.TeamMessageMention, len(body.Mentions))
 	for i, val := range body.Mentions {
@@ -45299,6 +45353,9 @@ func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay
 		InitializingPhase:  body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
+	if body.ConversationActivity != nil {
+		v.ConversationActivity = unmarshalConversationActivityResponseBodyToHighbayConversationActivity(body.ConversationActivity)
+	}
 	v.Activity = make([]*highbay.WorkspaceActivity, len(body.Activity))
 	for i, val := range body.Activity {
 		if val == nil {
@@ -48890,6 +48947,9 @@ func NewDeferProposalWorkspaceOverviewOK(body *DeferProposalResponseBody) *highb
 		InitializingPhase:  body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
+	if body.ConversationActivity != nil {
+		v.ConversationActivity = unmarshalConversationActivityResponseBodyToHighbayConversationActivity(body.ConversationActivity)
+	}
 	v.Activity = make([]*highbay.WorkspaceActivity, len(body.Activity))
 	for i, val := range body.Activity {
 		if val == nil {
@@ -50107,6 +50167,9 @@ func NewSetAsideChangeWorkspaceOverviewOK(body *SetAsideChangeResponseBody) *hig
 		InitializingPhase:  body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
+	if body.ConversationActivity != nil {
+		v.ConversationActivity = unmarshalConversationActivityResponseBodyToHighbayConversationActivity(body.ConversationActivity)
+	}
 	v.Activity = make([]*highbay.WorkspaceActivity, len(body.Activity))
 	for i, val := range body.Activity {
 		if val == nil {
@@ -50308,6 +50371,9 @@ func NewRestoreSetAsideChangeWorkspaceOverviewOK(body *RestoreSetAsideChangeResp
 		InitializingPhase:  body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
+	if body.ConversationActivity != nil {
+		v.ConversationActivity = unmarshalConversationActivityResponseBodyToHighbayConversationActivity(body.ConversationActivity)
+	}
 	v.Activity = make([]*highbay.WorkspaceActivity, len(body.Activity))
 	for i, val := range body.Activity {
 		if val == nil {
@@ -56159,6 +56225,14 @@ func ValidateSendTeamMessageResponseBody(body *SendTeamMessageResponseBody) (err
 		}
 
 	}
+	if body.IncomingGeneration != nil {
+		if utf8.RuneCountInString(*body.IncomingGeneration) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.incoming_generation", *body.IncomingGeneration, utf8.RuneCountInString(*body.IncomingGeneration), 1, true))
+		}
+		if utf8.RuneCountInString(*body.IncomingGeneration) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.incoming_generation", *body.IncomingGeneration, utf8.RuneCountInString(*body.IncomingGeneration), 128, false))
+		}
+	}
 	return
 }
 
@@ -56926,6 +57000,11 @@ func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error
 	}
 	if body.Team != nil {
 		if err2 := validateTeamSnapshotResponseBody(body.Team, "body.team"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ConversationActivity != nil {
+		if err2 := validateConversationActivityResponseBody(body.ConversationActivity, "body.conversation_activity"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -59024,6 +59103,11 @@ func ValidateDeferProposalResponseBody(body *DeferProposalResponseBody) (err err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.ConversationActivity != nil {
+		if err2 := validateConversationActivityResponseBody(body.ConversationActivity, "body.conversation_activity"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	for _, e := range body.Activity {
 		if e != nil {
 			if err2 := validateWorkspaceActivityResponseBody(e, "body.activity[*]"); err2 != nil {
@@ -59751,6 +59835,11 @@ func ValidateSetAsideChangeResponseBody(body *SetAsideChangeResponseBody) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.ConversationActivity != nil {
+		if err2 := validateConversationActivityResponseBody(body.ConversationActivity, "body.conversation_activity"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	for _, e := range body.Activity {
 		if e != nil {
 			if err2 := validateWorkspaceActivityResponseBody(e, "body.activity[*]"); err2 != nil {
@@ -59917,6 +60006,11 @@ func ValidateRestoreSetAsideChangeResponseBody(body *RestoreSetAsideChangeRespon
 	}
 	if body.Team != nil {
 		if err2 := validateTeamSnapshotResponseBody(body.Team, "body.team"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ConversationActivity != nil {
+		if err2 := validateConversationActivityResponseBody(body.ConversationActivity, "body.conversation_activity"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -81565,6 +81659,14 @@ func ValidateTeamMessageResponseBody(body *TeamMessageResponseBody) (err error) 
 		}
 
 	}
+	if body.IncomingGeneration != nil {
+		if utf8.RuneCountInString(*body.IncomingGeneration) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.incoming_generation", *body.IncomingGeneration, utf8.RuneCountInString(*body.IncomingGeneration), 1, true))
+		}
+		if utf8.RuneCountInString(*body.IncomingGeneration) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.incoming_generation", *body.IncomingGeneration, utf8.RuneCountInString(*body.IncomingGeneration), 128, false))
+		}
+	}
 	return
 }
 
@@ -81634,6 +81736,14 @@ func validateTeamMessageResponseBody(body *TeamMessageResponseBody, path string)
 			}
 		}
 
+	}
+	if body.IncomingGeneration != nil {
+		if utf8.RuneCountInString(*body.IncomingGeneration) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".incoming_generation", *body.IncomingGeneration, utf8.RuneCountInString(*body.IncomingGeneration), 1, true))
+		}
+		if utf8.RuneCountInString(*body.IncomingGeneration) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".incoming_generation", *body.IncomingGeneration, utf8.RuneCountInString(*body.IncomingGeneration), 128, false))
+		}
 	}
 	return
 }
@@ -82836,6 +82946,106 @@ func validateTeamSnapshotResponseBody(body *TeamSnapshotResponseBody, path strin
 	if body.ChorusStatus != nil {
 		if !(*body.ChorusStatus == "connected" || *body.ChorusStatus == "unavailable") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".chorus_status", *body.ChorusStatus, []any{"connected", "unavailable"}))
+		}
+	}
+	return
+}
+
+// ValidateConversationActivityResponseBody runs the validations defined on
+// ConversationActivity
+func ValidateConversationActivityResponseBody(body *ConversationActivityResponseBody) (err error) {
+	if body.Channel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel", "body"))
+	}
+	if body.Inbox == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inbox", "body"))
+	}
+	if body.Channel != nil {
+		if err2 := validateConversationPositionResponseBody(body.Channel, "body.channel"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Inbox != nil {
+		if err2 := validateConversationPositionResponseBody(body.Inbox, "body.inbox"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateConversationActivityResponseBody checks ConversationActivity and
+// reports errors using the path supplied by its caller
+func validateConversationActivityResponseBody(body *ConversationActivityResponseBody, path string) (err error) {
+	if body.Channel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel", path))
+	}
+	if body.Inbox == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inbox", path))
+	}
+	if body.Channel != nil {
+		if err2 := validateConversationPositionResponseBody(body.Channel, path+".channel"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Inbox != nil {
+		if err2 := validateConversationPositionResponseBody(body.Inbox, path+".inbox"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateConversationPositionResponseBody runs the validations defined on
+// ConversationPosition
+func ValidateConversationPositionResponseBody(body *ConversationPositionResponseBody) (err error) {
+	if body.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if body.LatestIncomingSeq == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("latest_incoming_seq", "body"))
+	}
+	if body.Target != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target", *body.Target, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+	}
+	if body.Generation != nil {
+		if utf8.RuneCountInString(*body.Generation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.generation", *body.Generation, utf8.RuneCountInString(*body.Generation), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Generation) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.generation", *body.Generation, utf8.RuneCountInString(*body.Generation), 128, false))
+		}
+	}
+	if body.LatestIncomingSeq != nil {
+		if *body.LatestIncomingSeq < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.latest_incoming_seq", *body.LatestIncomingSeq, 0, true))
+		}
+	}
+	return
+}
+
+// validateConversationPositionResponseBody checks ConversationPosition and
+// reports errors using the path supplied by its caller
+func validateConversationPositionResponseBody(body *ConversationPositionResponseBody, path string) (err error) {
+	if body.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", path))
+	}
+	if body.LatestIncomingSeq == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("latest_incoming_seq", path))
+	}
+	if body.Target != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target", *body.Target, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+	}
+	if body.Generation != nil {
+		if utf8.RuneCountInString(*body.Generation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".generation", *body.Generation, utf8.RuneCountInString(*body.Generation), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Generation) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".generation", *body.Generation, utf8.RuneCountInString(*body.Generation), 128, false))
+		}
+	}
+	if body.LatestIncomingSeq != nil {
+		if *body.LatestIncomingSeq < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".latest_incoming_seq", *body.LatestIncomingSeq, 0, true))
 		}
 	}
 	return

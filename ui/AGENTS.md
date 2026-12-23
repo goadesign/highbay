@@ -249,7 +249,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `useOpenListOrder` | Keep visible rows in place while a list is open, append new rows, and start from the current order when it opens again. |
 | `DropdownMenu`, `DropdownItem` | Open a set of actions with keyboard navigation and focus return. |
 | `Dock`, `DockTabActive` | Open the Agents panel below the stage (resizable) or at its right on a wide window, with accessible tabs and portaled menus that close when their anchor becomes inactive. |
-| `claimAgentsSlot`, `agentsWaiting`, `useAgentsWaiting` | Give the place at the stage's right back to the Agents panel when the person asks to see it, and tell whether the open panel waits behind a detail pane, so the Agents button shows it instead of closing it. A side or overlay `DetailPane` takes that place when it opens; the other pane waits hidden with its state, and the Agents panel names a waiting detail so the person can bring it back. |
+| `claimAgentsSlot`, `agentsWaiting`, `useAgentsWaiting` | Give the place at the stage's right back to the Agents panel when the person asks to see it, and tell whether the open panel waits behind a detail pane, so the Agents box shows it instead of closing it. A side or overlay `DetailPane` takes that place when it opens; the other pane waits hidden with its state, and the Agents panel names a waiting detail so the person can bring it back. |
 | `Popover` | Open a small set of choices beside their action. |
 | `EditorSuggestions` | Position suggestions beside an editor outside scrollable panes and keep focus in the editor. |
 | `AgentChoiceFields`, `LaunchChoicesBox` | Show installed agent capabilities and the choices for a role's next launch. |
@@ -285,7 +285,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `resetWorkspaceScroll` | Return the page and stage to the top when navigation opens a new reading scope, and clear the position kept by Agents. |
 | `NeedsYouTray`, `NeedsYouTrayProps`, `ArrivalToast`, `ArrivalToastProps` | Render the top-bar `Needs you` anchored popover tray and 7 s auto-tucking arrival toast for inbound attention with silent server-owned `Dismiss` and pre-bound `Reply` without shifting layout. |
 | `usePresence`, `PresenceState`, `isNarrowEditableFocused` | Keep animated floating overlays mounted through their CSS exit transitions before unmounting (`{ mounted: boolean; state: "open" \| "closing" }`), unmounting immediately when `prefers-reduced-motion` reduces animations to `0ms`, and detect phone-width editable focus so floating toasts never occlude active drafting. |
-| `ActivitySummary`, `ActivityDetails`, `ActivityPanelAction`, `ActivityPanelCard`, `ActivityPanelRole`, `ActivityPanelRow` | Show observed work in the collapsed Agents row and the Activity tab, with recovery actions and links to Project channel. |
+| `AgentsBox`, `AgentsBeacon`, `ActivityDetails`, `ActivityPanelAction`, `ActivityPanelCard`, `ActivityPanelRole`, `ActivityPanelRow` | Show observed work in the Agents box, the one entry to the closed Agents panel, and in the Activity tab, with recovery actions and links to Project channel. |
 | `useCheckSettling` | Animate a mounted check once when it first becomes complete. |
 | `motionDuration` | Read a computed CSS duration token in milliseconds for Web Animations. |
 | `animateLiveLayout`, `finishLiveLayout` | Move existing rows together and reveal a new item after its space clears. Settle the movement before focusing a row. |

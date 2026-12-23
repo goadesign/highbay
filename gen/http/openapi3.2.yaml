@@ -675,6 +675,15 @@ paths:
                                       id: 592dfbd056af2253afdd30b581624d0a
                                       project_branch: o
                                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                                conversation_activity:
+                                    channel:
+                                        generation: k
+                                        latest_incoming_seq: 2011449857174065311
+                                        target: '#q'
+                                    inbox:
+                                        generation: k
+                                        latest_incoming_seq: 2011449857174065311
+                                        target: '#q'
                                 current_design_source:
                                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     layout_version: Magnam qui libero.
@@ -1061,6 +1070,7 @@ paths:
                                     max_parallel_builders: 3
                                     recent_messages:
                                         - id: Maiores ut modi.
+                                          incoming_generation: hxv
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -1086,6 +1096,7 @@ paths:
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
                                         - id: Maiores ut modi.
+                                          incoming_generation: hxv
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -1111,6 +1122,7 @@ paths:
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
                                         - id: Maiores ut modi.
+                                          incoming_generation: hxv
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -1703,6 +1715,15 @@ paths:
                                       id: 592dfbd056af2253afdd30b581624d0a
                                       project_branch: o
                                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                                conversation_activity:
+                                    channel:
+                                        generation: k
+                                        latest_incoming_seq: 2011449857174065311
+                                        target: '#q'
+                                    inbox:
+                                        generation: k
+                                        latest_incoming_seq: 2011449857174065311
+                                        target: '#q'
                                 current_design_source:
                                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     layout_version: Magnam qui libero.
@@ -2036,6 +2057,7 @@ paths:
                                     max_parallel_builders: 3
                                     recent_messages:
                                         - id: Maiores ut modi.
+                                          incoming_generation: hxv
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -2061,6 +2083,7 @@ paths:
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
                                         - id: Maiores ut modi.
+                                          incoming_generation: hxv
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -2086,6 +2109,7 @@ paths:
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
                                         - id: Maiores ut modi.
+                                          incoming_generation: hxv
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -9083,6 +9107,15 @@ paths:
                                       id: 592dfbd056af2253afdd30b581624d0a
                                       project_branch: o
                                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                                conversation_activity:
+                                    channel:
+                                        generation: k
+                                        latest_incoming_seq: 2011449857174065311
+                                        target: '#q'
+                                    inbox:
+                                        generation: k
+                                        latest_incoming_seq: 2011449857174065311
+                                        target: '#q'
                                 current_design_source:
                                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     layout_version: Magnam qui libero.
@@ -9401,6 +9434,7 @@ paths:
                                     max_parallel_builders: 3
                                     recent_messages:
                                         - id: Maiores ut modi.
+                                          incoming_generation: hxv
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -9426,6 +9460,7 @@ paths:
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
                                         - id: Maiores ut modi.
+                                          incoming_generation: hxv
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -9451,6 +9486,7 @@ paths:
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
                                         - id: Maiores ut modi.
+                                          incoming_generation: hxv
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -26891,6 +26927,7 @@ paths:
                                 max_parallel_builders: 3
                                 recent_messages:
                                     - id: Maiores ut modi.
+                                      incoming_generation: hxv
                                       mentions:
                                         - handle: hf7
                                           role: test_writer
@@ -26916,6 +26953,7 @@ paths:
                                       target: Rerum vel aspernatur corrupti.
                                       text: Occaecati ut quia laborum.
                                     - id: Maiores ut modi.
+                                      incoming_generation: hxv
                                       mentions:
                                         - handle: hf7
                                           role: test_writer
@@ -26941,6 +26979,7 @@ paths:
                                       target: Rerum vel aspernatur corrupti.
                                       text: Occaecati ut quia laborum.
                                     - id: Maiores ut modi.
+                                      incoming_generation: hxv
                                       mentions:
                                         - handle: hf7
                                           role: test_writer
@@ -27510,6 +27549,7 @@ paths:
                                 chorus_status: unavailable
                                 messages:
                                     - id: Maiores ut modi.
+                                      incoming_generation: hxv
                                       mentions:
                                         - handle: hf7
                                           role: test_writer
@@ -27535,6 +27575,7 @@ paths:
                                       target: Rerum vel aspernatur corrupti.
                                       text: Occaecati ut quia laborum.
                                     - id: Maiores ut modi.
+                                      incoming_generation: hxv
                                       mentions:
                                         - handle: hf7
                                           role: test_writer
@@ -27561,6 +27602,7 @@ paths:
                                       text: Occaecati ut quia laborum.
                                 pin:
                                     id: Maiores ut modi.
+                                    incoming_generation: hxv
                                     mentions:
                                         - handle: hf7
                                           role: test_writer
@@ -27709,6 +27751,7 @@ paths:
                                 $ref: '#/components/schemas/TeamMessage'
                             example:
                                 id: Architecto odit et iure veritatis sequi.
+                                incoming_generation: e
                                 mentions:
                                     - handle: hf7
                                       role: test_writer
@@ -27796,6 +27839,7 @@ paths:
                                 name: Pariatur aspernatur.
                                 posted_message:
                                     id: Maiores ut modi.
+                                    incoming_generation: hxv
                                     mentions:
                                         - handle: hf7
                                           role: test_writer
@@ -33216,6 +33260,15 @@ paths:
                                       id: 592dfbd056af2253afdd30b581624d0a
                                       project_branch: o
                                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                                conversation_activity:
+                                    channel:
+                                        generation: k
+                                        latest_incoming_seq: 2011449857174065311
+                                        target: '#q'
+                                    inbox:
+                                        generation: k
+                                        latest_incoming_seq: 2011449857174065311
+                                        target: '#q'
                                 current_design_source:
                                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     layout_version: Magnam qui libero.
@@ -33540,6 +33593,7 @@ paths:
                                     max_parallel_builders: 3
                                     recent_messages:
                                         - id: Maiores ut modi.
+                                          incoming_generation: hxv
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -33565,6 +33619,7 @@ paths:
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
                                         - id: Maiores ut modi.
+                                          incoming_generation: hxv
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -33590,6 +33645,7 @@ paths:
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
                                         - id: Maiores ut modi.
+                                          incoming_generation: hxv
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -44751,6 +44807,54 @@ components:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             required:
                 - commit
+        ConversationActivity:
+            type: object
+            properties:
+                channel:
+                    $ref: '#/components/schemas/ConversationPosition'
+                inbox:
+                    $ref: '#/components/schemas/ConversationPosition'
+            description: The project's channel and the messages sent directly to the person, as observed together in Chorus. A page compares each position with what the person has seen in that target and stream generation.
+            example:
+                channel:
+                    generation: k
+                    latest_incoming_seq: 2011449857174065311
+                    target: '#q'
+                inbox:
+                    generation: k
+                    latest_incoming_seq: 2011449857174065311
+                    target: '#q'
+            required:
+                - channel
+                - inbox
+        ConversationPosition:
+            type: object
+            properties:
+                generation:
+                    type: string
+                    description: Chorus stream generation, required whenever latest_incoming_seq is positive. Absent when the current view does not identify the stream, which gives no evidence of a replacement.
+                    example: k
+                    minLength: 1
+                    maxLength: 128
+                latest_incoming_seq:
+                    type: integer
+                    description: Sequence of the latest retained, readable post by someone other than the person, excluding service and system notices. Zero when the observed target has no such post.
+                    example: 2011449857174065311
+                    format: int64
+                    minimum: 0
+                target:
+                    type: string
+                    description: 'Exact Chorus #channel or @handle address.'
+                    example: '#q'
+                    pattern: ^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$
+            description: The newest readable incoming message in a Chorus target. Zero means the current view has no such message.
+            example:
+                generation: k
+                latest_incoming_seq: 2011449857174065311
+                target: '#q'
+            required:
+                - target
+                - latest_incoming_seq
         CopyOffBranch:
             type: object
             properties:
@@ -71971,6 +72075,7 @@ components:
                     description: 'Chronological messages across the project''s #channel and @you direct messages.'
                     example:
                         - id: Maiores ut modi.
+                          incoming_generation: hxv
                           mentions:
                             - handle: hf7
                               role: test_writer
@@ -71996,6 +72101,7 @@ components:
                           target: Rerum vel aspernatur corrupti.
                           text: Occaecati ut quia laborum.
                         - id: Maiores ut modi.
+                          incoming_generation: hxv
                           mentions:
                             - handle: hf7
                               role: test_writer
@@ -72032,6 +72138,7 @@ components:
                 chorus_status: unavailable
                 messages:
                     - id: Maiores ut modi.
+                      incoming_generation: hxv
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -72057,6 +72164,7 @@ components:
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
                     - id: Maiores ut modi.
+                      incoming_generation: hxv
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -72083,6 +72191,7 @@ components:
                       text: Occaecati ut quia laborum.
                 pin:
                     id: Maiores ut modi.
+                    incoming_generation: hxv
                     mentions:
                         - handle: hf7
                           role: test_writer
@@ -72120,6 +72229,12 @@ components:
                     type: string
                     description: 'Unique message key combining target and sequence (for example #ops-8f3a1c902b4e:12).'
                     example: Maiores ut modi.
+                incoming_generation:
+                    type: string
+                    description: Chorus stream generation, included on retained posts by someone other than the person while Highbay's Chorus observation is connected. Service and system notices are excluded. The target, generation, and sequence identify what the person can mark seen after displaying this message. Absence cannot advance that position.
+                    example: hxv
+                    minLength: 1
+                    maxLength: 128
                 mentions:
                     type: array
                     items:
@@ -72228,6 +72343,7 @@ components:
             description: One message in the project's Chorus channel or direct-message thread.
             example:
                 id: Maiores ut modi.
+                incoming_generation: hxv
                 mentions:
                     - handle: hf7
                       role: test_writer
@@ -72729,6 +72845,7 @@ components:
                     description: Up to five newest messages in the project's primary Chorus channel, oldest first. Empty before any channel message.
                     example:
                         - id: Maiores ut modi.
+                          incoming_generation: hxv
                           mentions:
                             - handle: hf7
                               role: test_writer
@@ -72754,6 +72871,7 @@ components:
                           target: Rerum vel aspernatur corrupti.
                           text: Occaecati ut quia laborum.
                         - id: Maiores ut modi.
+                          incoming_generation: hxv
                           mentions:
                             - handle: hf7
                               role: test_writer
@@ -72779,6 +72897,7 @@ components:
                           target: Rerum vel aspernatur corrupti.
                           text: Occaecati ut quia laborum.
                         - id: Maiores ut modi.
+                          incoming_generation: hxv
                           mentions:
                             - handle: hf7
                               role: test_writer
@@ -73123,6 +73242,7 @@ components:
                 max_parallel_builders: 3
                 recent_messages:
                     - id: Maiores ut modi.
+                      incoming_generation: hxv
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -73148,6 +73268,7 @@ components:
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
                     - id: Maiores ut modi.
+                      incoming_generation: hxv
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -73173,6 +73294,7 @@ components:
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
                     - id: Maiores ut modi.
+                      incoming_generation: hxv
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -77308,6 +77430,7 @@ components:
                 name: Pariatur aspernatur.
                 posted_message:
                     id: Maiores ut modi.
+                    incoming_generation: hxv
                     mentions:
                         - handle: hf7
                           role: test_writer
@@ -81605,6 +81728,8 @@ components:
                           id: 592dfbd056af2253afdd30b581624d0a
                           project_branch: o
                           project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                conversation_activity:
+                    $ref: '#/components/schemas/ConversationActivity'
                 current_design_source:
                     $ref: '#/components/schemas/CurrentDesignSource'
                 designing:
@@ -81977,6 +82102,15 @@ components:
                       id: 592dfbd056af2253afdd30b581624d0a
                       project_branch: o
                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                conversation_activity:
+                    channel:
+                        generation: k
+                        latest_incoming_seq: 2011449857174065311
+                        target: '#q'
+                    inbox:
+                        generation: k
+                        latest_incoming_seq: 2011449857174065311
+                        target: '#q'
                 current_design_source:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     layout_version: Magnam qui libero.
@@ -82301,6 +82435,7 @@ components:
                     max_parallel_builders: 3
                     recent_messages:
                         - id: Maiores ut modi.
+                          incoming_generation: hxv
                           mentions:
                             - handle: hf7
                               role: test_writer
@@ -82326,6 +82461,7 @@ components:
                           target: Rerum vel aspernatur corrupti.
                           text: Occaecati ut quia laborum.
                         - id: Maiores ut modi.
+                          incoming_generation: hxv
                           mentions:
                             - handle: hf7
                               role: test_writer
@@ -82351,6 +82487,7 @@ components:
                           target: Rerum vel aspernatur corrupti.
                           text: Occaecati ut quia laborum.
                         - id: Maiores ut modi.
+                          incoming_generation: hxv
                           mentions:
                             - handle: hf7
                               role: test_writer

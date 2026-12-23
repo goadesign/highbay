@@ -699,8 +699,11 @@ in **Project channel** when that post is still available.
 
 ## Workspace reference
 
-Open **Agents** to see work happening outside the stage you are reading.
-**Activity** and **Project channel** share the panel below the stage. Choose
+Open **Agents** at the bottom right, or in the bar at the bottom of a phone,
+to see work happening outside the stage you are reading. While it is
+closed, it names the most urgent unfinished work, and **New messages**
+opens **Project channel** at the first post you haven't read in this
+browser. **Activity** and **Project channel** share the panel below the stage. Choose
 an agent's name to see its work and open questions for that request. In
 Build, choose a Builder or the Tester to see their work on that Build.
 Choose **All activity** to return to the activity list. Activity opens at

@@ -104,6 +104,7 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
 
 	input := map[string]any{
 		"origin": vp.state.Origin(), "first": link(), "guide": string(guide),
+		"readMarks": "highbay." + vp.server.Load().sessionResult("").DraftScope + ".read-marks",
 	}
 	runViewsPageScript(t, node, input, `
   const expectRecovery = (page, selector) => {
@@ -135,7 +136,13 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
   expect(exchange.length === 1 && exchange[0].body.link === input.first && !exchange[0].headers.Authorization, "the link was not exchanged exactly once");
   const reads = page.requests.filter((r) => r.method === "GET");
   expect(reads.length > 0 && reads.every((r) => !("Origin" in r.headers) && r.headers.Authorization === reads[0].headers.Authorization), "reads did not carry the session without stating the page's address");
-  expect(page.win.localStorage.length === 1 && page.win.localStorage.getItem("highbay.session") !== null && page.win.sessionStorage.length === 0 && page.doc.cookie === "", "the session was not stored solely in origin-scoped localStorage");
+  // Beside the session the page keeps only this project's Project channel
+  // read positions.
+  const storedKeys = Array.from({ length: page.win.localStorage.length }, (_, index) => page.win.localStorage.key(index));
+  expect(storedKeys.includes("highbay.session") &&
+    storedKeys.every((key) => key === "highbay.session" || key === input.readMarks) &&
+    page.win.sessionStorage.length === 0 && page.doc.cookie === "",
+    "the session was not stored solely in origin-scoped localStorage beside read positions: " + JSON.stringify(storedKeys));
   const session = reads[0].headers.Authorization;
 
   // The server refuses the session from another page or from a program.
