@@ -450,6 +450,105 @@ func TestUnconfirmedBaselineWaitsForTheOwner(t *testing.T) {
 	}
 }
 
+// TestKilledBaselineHelperWaitsForTheOwner kills the helper of the
+// baseline the owner started while go test runs, so the Go command outlives
+// it. The baseline is saved as interrupted with cleanup_failed and keeps its
+// files and the check slot: Discover asks the owner to confirm that its
+// commands ended, on its commit, on a later commit and after a restart, and
+// no check starts meanwhile. The owner's confirmation removes the files and
+// offers the tests again.
+func TestKilledBaselineHelperWaitsForTheOwner(t *testing.T) {
+	repo := realTempDir(t)
+	writeTree(t, repo, map[string]string{
+		"go.mod":  "module example.com/shop\n\ngo 1.27\n",
+		"main.go": "package main\n\nfunc main() {}\n",
+	})
+	require.NoError(t, initCommittedFixtureGit(repo))
+	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	checkGo := newFakeCheckGo(t)
+	team := testTeamBinding()
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+	}
+	cp := newControlPlane(t, opts)
+	killed := killCheckHelperDuringGo(t, cp, checkGo, "test")
+	owner := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	slot := func(cp *ControlPlane) string {
+		cp.mu.Lock()
+		defer cp.mu.Unlock()
+		return cp.activeAdoptionBaseline
+	}
+	testRuns := func() int {
+		runs := 0
+		for _, command := range checkGo.recorded() {
+			if command.Args[0] == "test" {
+				runs++
+			}
+		}
+		return runs
+	}
+
+	accepted, err := cp.RunBaselineCheck(owner, &genhighbay.RunBaselineCheckPayload{Commit: commit})
+	require.NoError(t, err)
+	select {
+	case <-killed:
+	case <-time.After(time.Minute):
+		require.FailNow(t, "the baseline's go test never started")
+	}
+	settleChecks(t, cp)
+	saved, err := cp.cards.loadAdoption()
+	require.NoError(t, err)
+	message, _ := stopUnconfirmed(errCheckCommandsMayRun, "baseline check")
+	assert.Equal(t, &genhighbay.BaselineCheck{
+		OpID: accepted.OpID, Commit: commit, ModulePath: "example.com/shop", State: "interrupted",
+		FailureReason: new(genhighbay.BaselineFailureReason("cleanup_failed")), Message: &message,
+	}, saved.Baseline)
+	marker := filepath.Join(cp.checkWorkDir, accepted.OpID, activeCheckFile)
+	for _, phase := range []string{"this server", "a later commit", "a restarted server"} {
+		switch phase {
+		case "a later commit":
+			writeTree(t, repo, map[string]string{"status.go": "package main\n"})
+			adoptionTestGit(t, repo, "add", "status.go")
+			adoptionTestGit(t, repo, "commit", "-m", "Add a status file")
+		case "a restarted server":
+			require.NoError(t, cp.Close())
+			cp = newControlPlane(t, opts)
+			settleChecks(t, cp)
+		}
+		shown, err := cp.readWorkspaceAdoption(owner)
+		require.NoError(t, err)
+		assert.EqualValues(t, "confirm_check_stopped", shown.NextAction, phase)
+		if assert.NotNil(t, shown.UnconfirmedCheck, phase) {
+			assert.Equal(t, &genhighbay.UnconfirmedCheck{
+				OpID: accepted.OpID, Check: stoppedBaseline, Commit: commit, ModulePath: "example.com/shop",
+				StartedAt: saved.BaselineStartedAt.Format(time.RFC3339), AcceptsRequests: true,
+			}, shown.UnconfirmedCheck, phase)
+		}
+		assert.Equal(t, accepted.OpID, slot(cp), "%s: the baseline keeps the slot", phase)
+		assert.FileExists(t, marker, phase)
+		current := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+		_, err = cp.RunBaselineCheck(owner, &genhighbay.RunBaselineCheckPayload{Commit: current})
+		assertRefusalSays(t, err, "unprocessable",
+			"resolve the repository setup shown in Discover before running the baseline check")
+	}
+	assert.Equal(t, 1, testRuns(), "no tests ran beside the Go command that may still run")
+
+	require.NoError(t, cp.ConfirmCheckStopped(owner, &genhighbay.ConfirmCheckStoppedPayload{OpID: accepted.OpID}))
+	settleChecks(t, cp)
+	assert.Empty(t, slot(cp))
+	assert.NoFileExists(t, marker)
+	shown, err := cp.readWorkspaceAdoption(owner)
+	require.NoError(t, err)
+	assert.Nil(t, shown.UnconfirmedCheck)
+	assert.EqualValues(t, "run_baseline", shown.NextAction)
+	saved, err = cp.cards.loadAdoption()
+	require.NoError(t, err)
+	assert.Nil(t, saved.Baseline.FailureReason)
+	assert.Equal(t, "The baseline check did not finish. Run the tests again to check the same commit.",
+		*saved.Baseline.Message)
+}
+
 // holdGoCommands installs the controlled Go as the Go a design evaluator
 // runs, holding each command named verb.
 func holdGoCommands(t *testing.T, verb string) *heldGo {
