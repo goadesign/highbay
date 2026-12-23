@@ -3,6 +3,9 @@
 package designeval
 
 import (
+	"fmt"
+	"io"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +17,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/testmodule"
 	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/sumdb/dirhash"
 )
 
 // TestSystemModuleFloorsUseSelectedVersionsForDeclaredDependencies covers a
@@ -40,6 +44,150 @@ func TestSystemModuleFloorsUseSelectedVersionsForDeclaredDependencies(t *testing
 		Module: harnessGoaAIModule, ResolvedVersion: olderGoaAI,
 		UpdateVersion: testmodule.HighbayVersion(t, harnessGoaAIModule),
 	}}, blocks)
+}
+
+// TestInspectModuleFloorsScopesMetadata uses a file-only Go proxy. Go still
+// selects the entire graph and checks its manifests and sums before Highbay
+// compares the versions of the declared floor modules.
+func TestInspectModuleFloorsScopesMetadata(t *testing.T) {
+	const (
+		olderGoa     = "v3.35.0"
+		newerGoa     = "v3.36.0"
+		support      = "example.test/support"
+		forcesRaise  = "example.test/forces-raise"
+		missing      = "example.test/missing"
+		nested       = harnessGoaModule + "/plugin"
+		fixtureV1    = "v1.0.0"
+		olderRequire = harnessGoaModule + " " + olderGoa
+		newerRequire = harnessGoaModule + " " + newerGoa
+	)
+	proxy := t.TempDir()
+	t.Setenv("GOPROXY", (&url.URL{Scheme: "file", Path: filepath.ToSlash(proxy)}).String())
+	t.Setenv("GONOPROXY", "none")
+	t.Setenv("GOSUMDB", "off")
+
+	var sums strings.Builder
+	for _, fixture := range []struct {
+		path, version, requires string
+		info                    bool
+	}{
+		{path: harnessGoaModule, version: olderGoa, info: true},
+		{path: harnessGoaModule, version: newerGoa, info: true},
+		{path: support, version: fixtureV1},
+		{path: forcesRaise, version: fixtureV1, requires: newerRequire, info: true},
+		{path: nested, version: fixtureV1},
+		{path: missing, version: fixtureV1, info: true},
+	} {
+		dir := filepath.Join(proxy, filepath.FromSlash(fixture.path), "@v")
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+		manifest := "module " + fixture.path + "\n\ngo 1.24.0\n"
+		if fixture.requires != "" {
+			manifest += "\nrequire " + fixture.requires + "\n"
+		}
+		if fixture.path != missing {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, fixture.version+".mod"), []byte(manifest), 0o600))
+		}
+		checksum, err := dirhash.Hash1([]string{"go.mod"}, func(string) (io.ReadCloser, error) {
+			return io.NopCloser(strings.NewReader(manifest)), nil
+		})
+		require.NoError(t, err)
+		fmt.Fprintf(&sums, "%s %s/go.mod %s\n", fixture.path, fixture.version, checksum)
+		if fixture.info {
+			info := fmt.Sprintf(`{"Version":%q,"Time":"2024-01-01T00:00:00Z"}`, fixture.version)
+			require.NoError(t, os.WriteFile(filepath.Join(dir, fixture.version+".info"), []byte(info), 0o600))
+		}
+	}
+	local := filepath.Join(proxy, "local-goa")
+	require.NoError(t, os.MkdirAll(local, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(local, "go.mod"),
+		[]byte("module "+harnessGoaModule+"\n\ngo 1.24.0\n"), 0o600))
+	root, err := os.OpenRoot(proxy)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+	source := SourceFromRoot(root)
+
+	for _, tc := range []struct {
+		name      string
+		requires  []string
+		replace   string
+		omitSums  bool
+		wantError string
+		wantFloor string
+	}{
+		{
+			name:      "an unrelated module needs no information lookup",
+			requires:  []string{olderRequire, support + " " + fixtureV1},
+			wantFloor: olderGoa,
+		},
+		{
+			name:      "a declared floor child remains in the Go pattern",
+			requires:  []string{olderRequire, nested + " " + fixtureV1},
+			wantError: fixtureV1 + ".info",
+		},
+		{
+			name:      "a required manifest outside the floor still blocks",
+			requires:  []string{olderRequire, missing + " " + fixtureV1},
+			wantError: fixtureV1 + ".mod",
+		},
+		{
+			name:      "readonly selection refuses a required sum that was not committed",
+			requires:  []string{olderRequire, support + " " + fixtureV1},
+			omitSums:  true,
+			wantError: "go.sum",
+		},
+		{
+			name:      "a dependency can raise a declared version and require readonly reconciliation",
+			requires:  []string{olderRequire, forcesRaise + " " + fixtureV1},
+			wantError: "updates to go.mod needed",
+		},
+		{
+			name:     "the reconciled graph selects the raised version",
+			requires: []string{newerRequire, forcesRaise + " " + fixtureV1, support + " " + fixtureV1},
+		},
+		{
+			name:      "the selected versioned replacement determines the floor",
+			requires:  []string{newerRequire, support + " " + fixtureV1},
+			replace:   harnessGoaModule + " => " + olderRequire,
+			wantFloor: olderGoa,
+		},
+		{
+			name:     "a local replacement has no floor version",
+			requires: []string{olderRequire, support + " " + fixtureV1},
+			replace:  harnessGoaModule + " => ./local-goa",
+		},
+		{
+			name:      "without declared floors the full module list is still checked",
+			requires:  []string{support + " " + fixtureV1},
+			wantError: fixtureV1 + ".info",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("GOMODCACHE", t.TempDir())
+			sum := sums.String()
+			if tc.omitSums {
+				sum = ""
+			}
+			manifest := "module example.test/root\n\ngo 1.24.0\n\nrequire (\n" + strings.Join(tc.requires, "\n") + "\n)\n"
+			if tc.replace != "" {
+				manifest += "\nreplace " + tc.replace + "\n"
+			}
+			manifests := map[string]string{"go.mod": manifest, "go.sum": sum}
+			blocks, err := testEvaluator.InspectModuleFloors(t.Context(), manifests, source)
+			if tc.wantError != "" {
+				require.ErrorContains(t, err, tc.wantError)
+				assert.Empty(t, blocks)
+				return
+			}
+			require.NoError(t, err)
+			if tc.wantFloor == "" {
+				assert.Empty(t, blocks)
+				return
+			}
+			require.Len(t, blocks, 1)
+			assert.Equal(t, harnessGoaModule, blocks[0].Module)
+			assert.Equal(t, tc.wantFloor, blocks[0].ResolvedVersion)
+		})
+	}
 }
 
 // TestEvaluateSystemEnforcesMinimumModuleMatrixBeforeRunningDSL verifies that
@@ -160,7 +308,7 @@ func TestCheckSystemModuleCompatibilityProbesLocalReplacedGoaGenerator(t *testin
 	))
 
 	gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go")}
-	resolved, err := gocmd.listModules(t.Context(), probeDir, filepath.Join(logDir, "mods.log"), "-mod=readonly")
+	resolved, err := gocmd.listModules(t.Context(), probeDir, filepath.Join(logDir, "mods.log"), "all")
 	require.NoError(t, err)
 
 	err = CheckSystemModuleCompatibility(t.Context(), gocmd, probeDir, logDir, harnessMod, harnessMod, resolved)

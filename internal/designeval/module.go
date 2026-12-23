@@ -66,7 +66,7 @@ type (
 		modelPlugin bool
 	}
 
-	// listedModule is one module of `go list -m -json all`.
+	// listedModule is one module from Go's module listing.
 	listedModule struct {
 		// Path is the module path.
 		Path string
@@ -192,7 +192,7 @@ func prepareHarnessModule(
 			return preparedHarness{}, fmt.Errorf("write evaluator %s: %w", name, err)
 		}
 	}
-	targetModules, err := gocmd.listModules(ctx, targetDir, filepath.Join(logDir, "target-modules.log"), "-mod=readonly")
+	targetModules, err := gocmd.listModules(ctx, targetDir, filepath.Join(logDir, "target-modules.log"), "all")
 	if err != nil {
 		return preparedHarness{}, fmt.Errorf("list target modules: %w", err)
 	}
@@ -295,7 +295,7 @@ func prepareHarnessModule(
 	if err := gocmd.run(ctx, buildDir, filepath.Join(logDir, "harness-load.log"), "list", "-mod=mod", "-deps", "."); err != nil {
 		return preparedHarness{}, fmt.Errorf("resolve evaluator dependencies: %w", err)
 	}
-	harnessModules, err := gocmd.listModules(ctx, buildDir, filepath.Join(logDir, "harness-modules.log"), "-mod=readonly")
+	harnessModules, err := gocmd.listModules(ctx, buildDir, filepath.Join(logDir, "harness-modules.log"), "all")
 	if err != nil {
 		return preparedHarness{}, fmt.Errorf("list evaluator modules: %w", err)
 	}
@@ -404,10 +404,14 @@ func sameReplacement(a, b listedModule) bool {
 	return replacement(a) == replacement(b)
 }
 
-// listModules returns `go list -m -json all` for the module in dir.
-func (g goCommand) listModules(ctx context.Context, dir, logPath, modFlag string) (map[string]listedModule, error) {
+// listModules returns Go's selected modules for the requested paths or
+// patterns without allowing changes to the module requirements.
+func (g goCommand) listModules(
+	ctx context.Context, dir, logPath, query string, additionalQueries ...string,
+) (map[string]listedModule, error) {
 	out := logPath + ".json"
-	if err := g.runTo(ctx, dir, logPath, out, "list", modFlag, "-m", "-json", "all"); err != nil {
+	args := append([]string{"list", "-mod=readonly", "-m", "-json", query}, additionalQueries...)
+	if err := g.runTo(ctx, dir, logPath, out, args...); err != nil {
 		return nil, err
 	}
 	f, err := os.Open(out)
