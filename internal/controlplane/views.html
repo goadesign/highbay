@@ -45892,13 +45892,15 @@ stage !== null && (stage.scrollTop = 0), view.dispatchEvent(new Event(workspaceS
 function isNarrowViewport() {
 return typeof window < "u" && typeof window.matchMedia == "function" ? window.matchMedia(NARROW_VIEWPORT_QUERY).matches : !1;
 }
-function useNarrowViewport() {
+function useNarrowViewport(beforeChange) {
 let [narrow, setNarrow] = (0, import_react8.useState)(isNarrowViewport);
 return (0, import_react8.useEffect)(() => {
 if (typeof window > "u" || typeof window.matchMedia != "function") return;
-let mq = window.matchMedia(NARROW_VIEWPORT_QUERY), update = () => setNarrow(mq.matches);
+let mq = window.matchMedia(NARROW_VIEWPORT_QUERY), update = () => {
+beforeChange?.(mq.matches), setNarrow(mq.matches);
+};
 return update(), mq.addEventListener("change", update), () => mq.removeEventListener("change", update);
-}, []), narrow;
+}, [beforeChange]), narrow;
 }
 function WorkspaceStage({
 layout = "solo",
@@ -93319,6 +93321,7 @@ options,
 answer,
 answerNotice,
 channelNotify,
+answerField,
 draft,
 draftSaveFailed,
 disabled,
@@ -93393,6 +93396,7 @@ impactSummary,
 /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(
 Textarea,
 {
+ref: answerField,
 "aria-label": "Your answer",
 placeholder: "Answer in your own words",
 rows: 1,
@@ -134293,6 +134297,7 @@ questionIdentity,
 activeKey,
 draft,
 draftSource,
+answerField,
 disabled,
 previewOption,
 onPreview,
@@ -134512,6 +134517,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("section", { className: "de
 QuestionCard,
 {
 question: active.text,
+answerField,
 explanation: decision?.architect_view ?? active.ambiguity?.explanation,
 options,
 progress: localQuestions.length > 1 ? { position: localQuestions.indexOf(active) + 1, count: localQuestions.length } : void 0,
@@ -134544,13 +134550,14 @@ snapshot,
 decision,
 option,
 questionFlow,
+narrow,
 previewOpen,
 onClosePreview,
 designAddress,
 onNavigate,
 fallback
 }) {
-let narrow = useNarrowViewport(), preview = (0, import_react71.useMemo)(
+let preview = (0, import_react71.useMemo)(
 () => decision === void 0 ? void 0 : buildDecisionDiagramPreview(snapshot, decision, option),
 [snapshot, decision, option]
 ), closeRef = (0, import_react71.useRef)(null), canShowPreview = previewOpen && preview !== void 0 && preview.viewKey !== void 0;
@@ -135742,7 +135749,10 @@ let [declining, setDeclining] = (0, import_react76.useState)(!1), [detail, setDe
 reviewOpen && onToggleReview(), setDetail((current) => current === kind ? void 0 : kind);
 }, toggleReview = (event) => {
 reviewOpen || (reviewOpener.current = event.currentTarget, setDetail(void 0)), onToggleReview();
-}, [inlineDrafts, setInlineDrafts] = (0, import_react76.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react76.useState)(), [preview, setPreview] = (0, import_react76.useState)(), previewTriggerRef = (0, import_react76.useRef)(null), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), canAgree = snapshot.agreement?.state === "ready", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), reviewAction = findings.length === 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime104.jsxs)(LinkButton, { variant: "text", "aria-pressed": reviewOpen, onClick: toggleReview, children: [
+}, [inlineDrafts, setInlineDrafts] = (0, import_react76.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react76.useState)(), [preview, setPreview] = (0, import_react76.useState)(), previewTriggerRef = (0, import_react76.useRef)(null), answerField = (0, import_react76.useRef)(null), keepEditingOnNarrow = (0, import_react76.useCallback)((narrow2) => {
+let editor = answerField.current;
+narrow2 && editor !== null && editor.ownerDocument.activeElement === editor && setPreview(void 0);
+}, []), narrow = useNarrowViewport(keepEditingOnNarrow), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), canAgree = snapshot.agreement?.state === "ready", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), reviewAction = findings.length === 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime104.jsxs)(LinkButton, { variant: "text", "aria-pressed": reviewOpen, onClick: toggleReview, children: [
 findings.length,
 " review ",
 findings.length === 1 ? "finding" : "findings"
@@ -135888,6 +135898,7 @@ draftSource: carriedDraft === void 0 ? void 0 : { changeId: changeID, revision: 
 disabled,
 previewOption,
 onPreview: openPreview,
+answerField,
 reviewLater,
 onDraft: (nextDraft) => {
 let earlier2 = carriedDraft ?? exactDraft.earlier;
@@ -136108,6 +136119,7 @@ snapshot,
 decision: activeQuestion?.decision,
 option: previewOption,
 questionFlow: focusedFlow,
+narrow,
 previewOpen,
 onClosePreview: closePreview,
 designAddress,
@@ -136257,6 +136269,7 @@ snapshot,
 decision: activeQuestion?.decision,
 option: previewOption,
 questionFlow,
+narrow,
 previewOpen,
 onClosePreview: closePreview,
 designAddress,

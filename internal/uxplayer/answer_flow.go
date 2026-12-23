@@ -154,7 +154,10 @@ func reservationExpiryFlow(service string) string {
 	})
 	Decision("expiry_notice", "Who should receive an expired reservation notice?", func() {
 		DraftOption("The library member")
-		DraftOption("The pickup desk")
+		Option("The pickup desk", func() {
+			Commitment("The pickup desk gets a notice when a reservation expires.")
+			ChangesContainer("%[1]s", "Notifies the pickup desk when a reservation expires.")
+		})
 	})
 	Trigger("%[1]s_flow_2_request", "%[1]s_member", "The member looks up a reservation nobody picked up", func() { InArea("%[1]s_area"); Calls("%[1]s", "status") })
 	Happens("%[1]s_flow_2_shown", "The member sees the hold expired and the book is available again", func() { After("%[1]s_flow_2_request"); InArea("%[1]s_area"); AsOutcome() })

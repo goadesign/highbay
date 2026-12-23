@@ -250,6 +250,8 @@ interface QuestionCardProps {
   // Send. Cards whose answers are saved on the proposal without posting
   // leave it out.
   channelNotify?: string;
+  // answerField lets the caller identify the active answer editor.
+  answerField: React.Ref<HTMLTextAreaElement>;
   draft: QuestionDraft;
   draftSaveFailed: boolean;
   disabled: boolean;
@@ -269,7 +271,8 @@ export interface QuestionDraft {
 // QuestionCard sends an option on activation and keeps impact preview beside it.
 // A card that posts its answers says so before its options.
 export function QuestionCard({
-  question, explanation, progress, headerAction, options, answer, answerNotice, channelNotify, draft, draftSaveFailed, disabled,
+  question, explanation, progress, headerAction, options, answer, answerNotice, channelNotify, answerField,
+  draft, draftSaveFailed, disabled,
   impactSummary, onDraft, onAnswer, onSkip, onBack,
 }: QuestionCardProps) {
   const id = useId();
@@ -342,7 +345,7 @@ export function QuestionCard({
         </div>
         {impactSummary}
         <div className="ui-question-foot">
-          <Textarea aria-label="Your answer" placeholder="Answer in your own words" rows={1}
+          <Textarea ref={answerField} aria-label="Your answer" placeholder="Answer in your own words" rows={1}
             aria-describedby={[audienceID, draftSaveFailed ? `${id}-save-warning` : undefined]
               .filter((value) => value !== undefined).join(" ") || undefined}
             value={draft.words} readOnly={disabled}
