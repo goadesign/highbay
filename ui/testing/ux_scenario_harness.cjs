@@ -85,8 +85,8 @@ const BOOTSTRAP_COLLECTORS =
     };
     if (typeof PerformanceObserver === "function") {
       try {
-        const observer = new PerformanceObserver((list) => {
-          for (const entry of list.getEntries()) {
+        const recordShifts = (entries) => {
+          for (const entry of entries) {
             if (!entry.hadRecentInput) {
               const sources = entry.sources || [];
               const page = sources.filter(({ node }) =>
@@ -120,8 +120,12 @@ const BOOTSTRAP_COLLECTORS =
               });
             }
           }
-        });
+        };
+        const observer = new PerformanceObserver((list) => recordShifts(list.getEntries()));
         observer.observe({ type: "layout-shift", buffered: true });
+        Object.defineProperty(window, "__highbayDrainLayoutShifts", {
+          value: () => recordShifts(observer.takeRecords()),
+        });
       } catch {
         // LayoutShift entry type unavailable in this browser build.
       }
@@ -489,7 +493,7 @@ async function advanceStep(origin, contextLabel, timeoutMs = 15000) {
 
 // collectMetrics inspects the live rendered DOM in Chromium and returns objective
 // geometry, per-worker checklist, failure, stopwatch, plumbing, diagram, and CSP facts.
-async function collectMetrics(tab) {
+async function collectMetrics(tab, shiftSince = null) {
   const cspNow = await drainCSPViolations(tab);
   const measured = await evaluate(
     tab,
@@ -876,7 +880,14 @@ async function collectMetrics(tab) {
         .filter(visible)
         .filter((el) => /open diagram/i.test(clean(el.textContent))).length;
 
-      const shifts = (window.__highbayLayoutShifts || []).slice();
+      const shiftSince = ${JSON.stringify(shiftSince)};
+      const shiftSampleAt = performance.timeOrigin + performance.now();
+      // A shift belongs to the frame that moved, even when its observer
+      // delivers the entry during the next operation.
+      if (shiftSince !== null) window.__highbayDrainLayoutShifts?.();
+      const layoutShifts = window.__highbayLayoutShifts ?? [];
+      const shifts = shiftSince === null ? layoutShifts : layoutShifts.filter((shift) =>
+        performance.timeOrigin + shift.start_time > shiftSince);
       const clsTotal = Math.round(shifts.reduce((acc, s) => acc + (s.value || 0), 0) * 10000) / 10000;
       const stageCLS = shifts.reduce((sum, shift) => sum + shift.stage_value, 0);
 
@@ -889,6 +900,8 @@ async function collectMetrics(tab) {
         overflow_px: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
         cls_total: clsTotal,
         cls_stage: Math.round(stageCLS * 10000) / 10000,
+        shift_sample_at: shiftSampleAt,
+        shift_since: shiftSince,
         layout_shift_count: shifts.length,
         anchors,
         checklist_count: checklistSteps.length,
@@ -933,6 +946,38 @@ async function collectMetrics(tab) {
   );
   measured.csp_violations = cspNow;
   return measured;
+}
+
+// requestHeaderCenter measures the request stepper in the space beside Agents.
+// The global bar still fills the viewport when the request header gets narrower.
+async function requestHeaderCenter(tab) {
+  const layout = await evaluate(tab, `(() => {
+    const workspace = document.getElementById("highbay-workspace-view")?.getBoundingClientRect();
+    const bar = document.querySelector(".workspace-bar")?.getBoundingClientRect();
+    const header = document.querySelector(".change-header")?.getBoundingClientRect();
+    const stepper = document.querySelector(".change-header .workspace-journey")?.getBoundingClientRect();
+    if (!workspace || !bar || !header || !stepper) return null;
+    const dock = document.querySelector('#highbay-agents[data-state="open"]:not([hidden])');
+    const right = dock !== null && getComputedStyle(dock).getPropertyValue("--dock-place").trim() === "right";
+    const reserve = right ? dock.offsetWidth : 0;
+    return {
+      // The workspace spans the page's scrollport after it reserves the scrollbar gutter.
+      workspace: [workspace.left, workspace.right],
+      bar: [bar.left, bar.right],
+      header: [header.left, header.right],
+      reserve,
+      center: (header.left + header.right) / 2,
+      stepperCenter: (stepper.left + stepper.right) / 2,
+    };
+  })()`);
+  if (layout === null || Math.abs(layout.bar[0] - layout.workspace[0]) > 1 ||
+    Math.abs(layout.bar[1] - layout.workspace[1]) > 1 ||
+    Math.abs(layout.header[0] - layout.bar[0]) > 1 || Math.abs(layout.header[1] + layout.reserve - layout.bar[1]) > 1 ||
+    Math.abs(layout.center - layout.stepperCenter) > 1) {
+    throw new Error("The request stepper must stay centered beside Agents under the full-width global bar: " +
+      JSON.stringify(layout));
+  }
+  return layout.center;
 }
 
 // diffAnchors compares visible anchor rects before and after an unchanged-route
@@ -7943,12 +7988,14 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   let reducedBuildReader = null;
   let validateAction = null;
 
-  // recordStep reports one server update. A step that a composite check
-  // advanced and measured itself passes measured: false, since the page has
-  // already moved on and per-viewport captures would show a later state.
-  const recordStep = async (currentState, phaseLabel, beforeSnapshot, beforeCapture, afterCapture, liveMetrics, measured = true) => {
+  // recordStep reports one transition. A composite check or deliberate click
+  // can supply its own metrics without running the viewport loop.
+  const recordStep = async (
+    currentState, phaseLabel, beforeSnapshot, beforeCapture, afterCapture, liveMetrics,
+    { measureViewports = true, expectedStepperDeltaX } = {},
+  ) => {
     const metrics = liveMetrics ?? await collectMetrics(tab);
-    const { viewportMetrics, captures } = !measured ? { viewportMetrics: {}, captures: [] } : await measureAndCaptureViewports(
+    const { viewportMetrics, captures } = !measureViewports ? { viewportMetrics: {}, captures: [] } : await measureAndCaptureViewports(
       tab,
       captureDir,
       scenarioName,
@@ -7968,10 +8015,16 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
 
     const routeChanged = Boolean(beforeSnapshot && beforeSnapshot.route !== metrics.route);
     const anchorDeltas = beforeSnapshot && !routeChanged ? diffAnchors(beforeSnapshot.anchors, metrics.anchors) : [];
-    const clsDelta =
-      beforeSnapshot && !routeChanged ? Math.round((metrics.cls_total - beforeSnapshot.cls_total) * 10000) / 10000 : 0;
-    const stageCLSDelta =
-      beforeSnapshot && !routeChanged ? Math.round((metrics.cls_stage - beforeSnapshot.cls_stage) * 10000) / 10000 : 0;
+    if (expectedStepperDeltaX !== undefined) {
+      const stepper = anchorDeltas.find((delta) => delta.anchor === "stage_stepper");
+      if (stepper !== undefined) stepper.expected_delta_x = expectedStepperDeltaX;
+      else if (Math.abs(expectedStepperDeltaX) > 1) throw new Error("The request stepper did not move with its header");
+    }
+    const scopedShifts = metrics.shift_since === beforeSnapshot?.shift_sample_at && beforeSnapshot !== null;
+    const clsDelta = beforeSnapshot && !routeChanged
+      ? Math.round((metrics.cls_total - (scopedShifts ? 0 : beforeSnapshot.cls_total)) * 10000) / 10000 : 0;
+    const stageCLSDelta = beforeSnapshot && !routeChanged
+      ? Math.round((metrics.cls_stage - (scopedShifts ? 0 : beforeSnapshot.cls_stage)) * 10000) / 10000 : 0;
 
     const vanishedWorkers = routeChanged
       ? []
@@ -8308,8 +8361,44 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       }
     }
 
-    // 2. Capture the exact pre-step snapshot and frame immediately before POST /__ux/step.
     await setViewportAndTheme(tab, primaryVP, primaryTheme);
+    if (scenarioName === "answer-receipt" && state.step_name === "proposal-with-choices") {
+      // The two terminal actions each change how much room Agents takes.
+      // Measure them before starting the background design check.
+      const terminal = `Array.from(document.querySelectorAll("main .architect-work button"))
+        .find(button => /^(Open|Close) terminal$/.test(button.textContent.trim()))`;
+      const headerBefore = await requestHeaderCenter(tab);
+      const beforeOpen = await collectMetrics(tab);
+      await evaluate(tab, `(${terminal})?.click()`);
+      const opened = await until(tab, `document.querySelector('#highbay-agents[data-state=open] .workspace-terminal[aria-label="Architect terminal"]') !== null &&
+        (${terminal})?.textContent.trim() === "Close terminal"`);
+      if (opened.timed_out) throw new Error("Design did not open its Architect terminal");
+      await waitForPaint(tab);
+      const headerOpen = await requestHeaderCenter(tab);
+      const openMetrics = await collectMetrics(tab, beforeOpen.shift_sample_at);
+      if (openMetrics.activity_panel?.reserved !== true || openMetrics.panel_toggles - beforeOpen.panel_toggles !== 1) {
+        throw new Error("Opening the Architect terminal must reserve space for Agents once");
+      }
+      await recordStep({ ...state, step_name: "architect-terminal-opened" }, "transition", beforeOpen, "", "", openMetrics, {
+        measureViewports: false, expectedStepperDeltaX: headerOpen - headerBefore,
+      });
+
+      await evaluate(tab, `(${terminal})?.click()`);
+      const closed = await until(tab, `document.getElementById("highbay-agents") === null &&
+        document.activeElement === (${terminal}) && document.activeElement.textContent.trim() === "Open terminal"`);
+      if (closed.timed_out) throw new Error("Design did not close its terminal on a second click and return focus");
+      await waitForPaint(tab);
+      const headerClosed = await requestHeaderCenter(tab);
+      const closeMetrics = await collectMetrics(tab, openMetrics.shift_sample_at);
+      if (closeMetrics.activity_panel?.reserved || closeMetrics.panel_toggles - openMetrics.panel_toggles !== 1) {
+        throw new Error("Closing the Architect terminal must release the space for Agents once");
+      }
+      await recordStep({ ...state, step_name: "architect-terminal-closed" }, "transition", openMetrics, "", "", closeMetrics, {
+        measureViewports: false, expectedStepperDeltaX: headerClosed - headerOpen,
+      });
+    }
+
+    // 2. Capture the exact pre-step snapshot and frame immediately before POST /__ux/step.
     let beforeSnapshot = await collectMetrics(tab);
     let liveMetrics;
     let beforeCapture = "";
@@ -8439,16 +8528,6 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       ({ nextState: state, beforeSnapshot, beforeCapture, afterCapture, liveMetrics } =
         await checkLiveRosterMembership(tab, origin, viewports, primaryTheme, captureDir));
     } else if (scenarioName === "answer-receipt" && state.step_name === "proposal-with-choices") {
-      const terminal = `Array.from(document.querySelectorAll("main .architect-work button"))
-        .find(button => /^(Open|Close) terminal$/.test(button.textContent.trim()))`;
-      await evaluate(tab, `(${terminal})?.click()`);
-      const opened = await until(tab, `document.querySelector('.workspace-terminal[aria-label="Architect terminal"]') !== null &&
-        (${terminal})?.textContent.trim() === "Close terminal"`);
-      if (opened.timed_out) throw new Error("Design did not open its Architect terminal");
-      await evaluate(tab, `(${terminal})?.click()`);
-      const closed = await until(tab, `document.querySelector('#highbay-agents[data-state=open] .workspace-terminal') === null &&
-        document.activeElement === (${terminal}) && document.activeElement.textContent.trim() === "Open terminal"`);
-      if (closed.timed_out) throw new Error("Design did not close its terminal on a second click and return focus");
       await holdProposalOverviews(tab, state.change_id);
       const [stepped, evaluating] = await Promise.all([
         advanceStep(origin, "answer-receipt/architect-evaluated-draft"),
@@ -8588,7 +8667,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       let joins;
       ({ nextState: state, beforeMetrics: beforeSnapshot, joins } =
         await checkActivityOverflow(tab, dt, origin, scenarioName, state, viewports, themes, captureDir));
-      await recordStep(joins.state, "transition", joins.beforeSnapshot, "", "", joins.liveMetrics, false);
+      await recordStep(joins.state, "transition", joins.beforeSnapshot, "", "", joins.liveMetrics, { measureViewports: false });
     } else if (scenarioName === "build-activity-recovery" && state.step_name === "tester-reports-first") {
       ({ nextState: state, beforeMetrics: beforeSnapshot } = await checkActivityRecovery(tab, origin, captureDir, primaryTheme));
     } else if (scenarioName === "build-activity-recovery" && state.step_name === "tester-and-architect-working") {
@@ -8730,8 +8809,6 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
 
     if (scenarioName === "answer-receipt" && ["architect-evaluated-draft", "answers-taken"].includes(state.step_name)) {
       if (state.step_name === "architect-evaluated-draft") {
-        await setViewportAndTheme(tab, primaryVP, primaryTheme);
-        await setQuestionActivity(tab, false);
         // Each condition fails on its own, so a report names the one that broke.
         const labeled = await until(tab, `(() => {
           const summary = document.getElementById("highbay-agents-toggle");
@@ -8749,6 +8826,11 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         const clear = await until(tab, `${stageActivityGeometry("main .architect-work, main .ui-question-card")}.clear`);
         if (clear.timed_out) throw new Error("The collapsed Activity row must leave the Architect and question cards uncovered at 1440×900");
         if (tab.terminalLineRequests !== 0) throw new Error("Design requested an inline terminal line");
+        await waitForPaint(tab);
+        liveMetrics = await collectMetrics(tab, beforeSnapshot.shift_sample_at);
+        if (liveMetrics.panel_toggles !== beforeSnapshot.panel_toggles || liveMetrics.activity_panel?.reserved) {
+          throw new Error("Starting the design check changed whether Agents reserves space");
+        }
       }
       const phone = viewports.find(({ width }) => width === 390);
       await setViewportAndTheme(tab, phone, primaryTheme);
