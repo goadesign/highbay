@@ -5332,6 +5332,7 @@ async function checkRepositoryFindingInDiscover(tab, input) {
   await evaluate(tab, 'document.querySelector(\'.dp button[aria-label="Back to affected files"]\').click(), true');
   const returned = await until(tab, `document.activeElement === ${fileButton} && !document.querySelector('.source-code')`);
   if (returned.timed_out) throw new Error("Back did not return to the selected finding row");
+  await captureBriefScreens(tab, input.capture_directory, "adoption-workspace-file-returned");
   await tab.dt.send("Input.dispatchKeyEvent", {
     type: "keyDown", code: "Escape", key: "Escape", windowsVirtualKeyCode: 27,
   }, tab.sessionId);
@@ -5339,12 +5340,17 @@ async function checkRepositoryFindingInDiscover(tab, input) {
   if (closed.timed_out) throw new Error("closing the finding did not return focus to Discover");
 
   const checkedCommit = "document.querySelector('.adoption-blockers .adoption-meta span code')?.textContent";
+  const checkedExample = "document.querySelector('.adoption-blockers .adoption-path-only code')?.textContent";
   const oldCommit = await evaluate(tab, checkedCommit);
   const fixed = await fetch(input.origin + "/__test/untrack-workspace-file", { method: "POST" });
   if (!fixed.ok) throw new Error("could not untrack the regular Go workspace file: " + await fixed.text());
   await evaluate(tab, `(${recheck}).click(), true`);
-  const rechecked = await until(tab, `(${checkedCommit}) !== ${JSON.stringify(oldCommit)} && (${openPaths})`);
-  if (rechecked.timed_out) throw new Error("the repository did not return the newly checked finding");
+  const rechecked = await until(tab, `Boolean(${openPaths}) && (${checkedCommit}) !== ${JSON.stringify(oldCommit)} &&
+    (${checkedExample}) === 'link-1/go.work'`);
+  if (rechecked.timed_out) {
+    const current = await evaluate(tab, `({ commit: ${checkedCommit}, example: ${checkedExample}, review: Boolean(${openPaths}) })`);
+    throw new Error("the repository did not return the newly checked finding: " + JSON.stringify(current));
+  }
   await showPaths();
   const onlyLinks = await until(tab, `(() => {
     const list = document.querySelector('.dp .file-review-rows');
