@@ -43,30 +43,6 @@ type (
 	}
 )
 
-// page lists the next paths between the two selected versions. The caller
-// binds offset to this comparison and sets limit to its response's page size.
-func (c committedFileComparison) page(ctx context.Context, offset, limit int) (
-	files []committedFileChange, more bool, err error,
-) {
-	files = []committedFileChange{}
-	err = c.visitPaths(ctx, func(change committedFileChange) bool {
-		if offset > 0 {
-			offset--
-			return true
-		}
-		if len(files) == limit {
-			more = true
-			return false
-		}
-		files = append(files, change)
-		return true
-	})
-	if err != nil {
-		return nil, false, err
-	}
-	return files, more, nil
-}
-
 // visitPaths reads changed paths once in Git's path order. Each visit can
 // consume the path immediately. Returning false ends the read early.
 func (c committedFileComparison) visitPaths(

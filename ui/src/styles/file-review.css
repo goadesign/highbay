@@ -1,0 +1,61 @@
+.file-review-rows {
+  display: grid;
+  gap: var(--s1);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.file-review-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--s2);
+  padding: var(--s2) 0;
+  border-block-end: 1px solid var(--border);
+}
+
+.file-review-row > .ui-link-button {
+  display: grid;
+  justify-self: start;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  text-decoration: none;
+}
+
+.file-review-name,
+.file-review-parent {
+  overflow-wrap: anywhere;
+}
+
+.file-review-name > span {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
+.file-review-parent,
+.file-review-kind {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.file-review-pager,
+.file-review-version-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+}
+
+.file-review-version-tabs {
+  margin-block: var(--s3);
+}
+
+.file-review-version-tabs > .ui-button[data-state="active"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.file-review-version {
+  min-inline-size: 0;
+}

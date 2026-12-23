@@ -102,6 +102,8 @@
   --r-xl: 20px;
   --r-pill: 9999px;
   --topbar-h: 56px;
+  /* ChangeHeader publishes its measured height for supporting side panes. */
+  --change-header-block-size: 40px;
   --sticky-top: var(--topbar-h);
   /* Detail pane geometry: --dp-rest-top is recorded inline by the rail
      pane (its resting top below the stage header stack) and defaults to

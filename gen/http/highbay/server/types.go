@@ -2107,9 +2107,6 @@ type PrepareMergeReviewResponseBody struct {
 	ID string `form:"id" json:"id" xml:"id"`
 	// Local checked-out branch and tip the comparison starts from.
 	Destination *BranchCommitResponseBody `form:"destination" json:"destination" xml:"destination"`
-	// First page of changed repository paths, including generated review and
-	// layout files.
-	Paths *MergeReviewFilesResponseBody `form:"paths" json:"paths" xml:"paths"`
 }
 
 // ListMergeReviewFilesResponseBody is the type of the "highbay" service
@@ -2117,7 +2114,12 @@ type PrepareMergeReviewResponseBody struct {
 type ListMergeReviewFilesResponseBody struct {
 	// Changed paths in this page.
 	Files []*MergeReviewFileResponseBody `form:"files" json:"files" xml:"files"`
-	// Offset for the next page, omitted when every changed path has been listed.
+	// Exact number of matching paths, present on the first page only so later
+	// reads can stop after their page.
+	TotalCount *int `form:"total_count,omitempty" json:"total_count,omitempty" xml:"total_count,omitempty"`
+	// Offset for the preceding page, omitted on the first page.
+	PreviousOffset *int `form:"previous_offset,omitempty" json:"previous_offset,omitempty" xml:"previous_offset,omitempty"`
+	// Offset for the next page, omitted at the end of this search.
 	NextOffset *int `form:"next_offset,omitempty" json:"next_offset,omitempty" xml:"next_offset,omitempty"`
 }
 
@@ -16279,14 +16281,6 @@ type PersonQuestionAnswerResponseBody struct {
 	Answer string `form:"answer" json:"answer" xml:"answer"`
 	// When the person sent the answer.
 	AnsweredAt string `form:"answered_at" json:"answered_at" xml:"answered_at"`
-}
-
-// MergeReviewFilesResponseBody is used to define fields on response body types.
-type MergeReviewFilesResponseBody struct {
-	// Changed paths in this page.
-	Files []*MergeReviewFileResponseBody `form:"files" json:"files" xml:"files"`
-	// Offset for the next page, omitted when every changed path has been listed.
-	NextOffset *int `form:"next_offset,omitempty" json:"next_offset,omitempty" xml:"next_offset,omitempty"`
 }
 
 // MergeReviewFileResponseBody is used to define fields on response body types.
@@ -41008,9 +41002,6 @@ func NewPrepareMergeReviewResponseBody(res *highbay.MergeReview) *PrepareMergeRe
 	if res.Destination != nil {
 		body.Destination = marshalHighbayBranchCommitToBranchCommitResponseBody(res.Destination)
 	}
-	if res.Paths != nil {
-		body.Paths = marshalHighbayMergeReviewFilesToMergeReviewFilesResponseBody(res.Paths)
-	}
 	return body
 }
 
@@ -41018,7 +41009,9 @@ func NewPrepareMergeReviewResponseBody(res *highbay.MergeReview) *PrepareMergeRe
 // result of the "list_merge_review_files" endpoint of the "highbay" service.
 func NewListMergeReviewFilesResponseBody(res *highbay.MergeReviewFiles) *ListMergeReviewFilesResponseBody {
 	body := &ListMergeReviewFilesResponseBody{
-		NextOffset: res.NextOffset,
+		TotalCount:     res.TotalCount,
+		PreviousOffset: res.PreviousOffset,
+		NextOffset:     res.NextOffset,
 	}
 	if res.Files != nil {
 		body.Files = make([]*MergeReviewFileResponseBody, len(res.Files))
@@ -54881,11 +54874,12 @@ func NewPrepareMergeReviewPayload(runID string) *highbay.PrepareMergeReviewPaylo
 
 // NewListMergeReviewFilesPayload builds a highbay service
 // list_merge_review_files endpoint payload.
-func NewListMergeReviewFilesPayload(runID string, reviewID string, offset int) *highbay.ListMergeReviewFilesPayload {
+func NewListMergeReviewFilesPayload(runID string, reviewID string, offset int, query *string) *highbay.ListMergeReviewFilesPayload {
 	v := &highbay.ListMergeReviewFilesPayload{}
 	v.RunID = runID
 	v.ReviewID = highbay.MergeReviewID(reviewID)
 	v.Offset = offset
+	v.Query = query
 
 	return v
 }

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -82,22 +81,19 @@ func TestPrepareMergeComparisonMatchesNativeMerge(t *testing.T) {
 
 	assert.Equal(t, "docs/design/index.md", comparison.designPath)
 	files := comparison.files()
-	first, more, err := files.page(f.ctx, 0, 2)
-	require.NoError(t, err)
-	require.Len(t, first, 2)
-	require.True(t, more)
-	last, more, err := files.page(f.ctx, len(first), 2)
-	require.NoError(t, err)
-	require.Len(t, last, 2)
-	assert.False(t, more)
+	var changes []committedFileChange
+	require.NoError(t, files.visitPaths(f.ctx, func(change committedFileChange) bool {
+		changes = append(changes, change)
+		return true
+	}))
 	assert.Equal(t, []committedFileChange{
 		{path: "candidate.txt", status: 'A'},
 		{path: diagramLayoutPath, status: 'M'},
 		{path: comparison.designPath, status: 'M'},
 		{path: "tests.txt", status: 'A'},
-	}, slices.Concat(first, last))
+	}, changes)
 	previewText := make(map[string]string)
-	for _, file := range slices.Concat(first, last) {
+	for _, file := range changes {
 		detail, found, err := files.file(f.ctx, file.path)
 		require.NoError(t, err)
 		require.True(t, found)

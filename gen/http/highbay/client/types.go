@@ -2107,9 +2107,6 @@ type PrepareMergeReviewResponseBody struct {
 	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
 	// Local checked-out branch and tip the comparison starts from.
 	Destination *BranchCommitResponseBody `form:"destination,omitempty" json:"destination,omitempty" xml:"destination,omitempty"`
-	// First page of changed repository paths, including generated review and
-	// layout files.
-	Paths *MergeReviewFilesResponseBody `form:"paths,omitempty" json:"paths,omitempty" xml:"paths,omitempty"`
 }
 
 // ListMergeReviewFilesResponseBody is the type of the "highbay" service
@@ -2117,7 +2114,12 @@ type PrepareMergeReviewResponseBody struct {
 type ListMergeReviewFilesResponseBody struct {
 	// Changed paths in this page.
 	Files []*MergeReviewFileResponseBody `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
-	// Offset for the next page, omitted when every changed path has been listed.
+	// Exact number of matching paths, present on the first page only so later
+	// reads can stop after their page.
+	TotalCount *int `form:"total_count,omitempty" json:"total_count,omitempty" xml:"total_count,omitempty"`
+	// Offset for the preceding page, omitted on the first page.
+	PreviousOffset *int `form:"previous_offset,omitempty" json:"previous_offset,omitempty" xml:"previous_offset,omitempty"`
+	// Offset for the next page, omitted at the end of this search.
 	NextOffset *int `form:"next_offset,omitempty" json:"next_offset,omitempty" xml:"next_offset,omitempty"`
 }
 
@@ -16279,14 +16281,6 @@ type PersonQuestionAnswerResponseBody struct {
 	Answer *string `form:"answer,omitempty" json:"answer,omitempty" xml:"answer,omitempty"`
 	// When the person sent the answer.
 	AnsweredAt *string `form:"answered_at,omitempty" json:"answered_at,omitempty" xml:"answered_at,omitempty"`
-}
-
-// MergeReviewFilesResponseBody is used to define fields on response body types.
-type MergeReviewFilesResponseBody struct {
-	// Changed paths in this page.
-	Files []*MergeReviewFileResponseBody `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
-	// Offset for the next page, omitted when every changed path has been listed.
-	NextOffset *int `form:"next_offset,omitempty" json:"next_offset,omitempty" xml:"next_offset,omitempty"`
 }
 
 // MergeReviewFileResponseBody is used to define fields on response body types.
@@ -45019,7 +45013,6 @@ func NewPrepareMergeReviewMergeReviewOK(body *PrepareMergeReviewResponseBody) *h
 		ID: highbay.MergeReviewID(*body.ID),
 	}
 	v.Destination = unmarshalBranchCommitResponseBodyToHighbayBranchCommit(body.Destination)
-	v.Paths = unmarshalMergeReviewFilesResponseBodyToHighbayMergeReviewFiles(body.Paths)
 
 	return v
 }
@@ -45133,7 +45126,9 @@ func NewPrepareMergeReviewUnavailable(body *PrepareMergeReviewUnavailableRespons
 // "list_merge_review_files" endpoint result from a HTTP "OK" response.
 func NewListMergeReviewFilesMergeReviewFilesOK(body *ListMergeReviewFilesResponseBody) *highbay.MergeReviewFiles {
 	v := &highbay.MergeReviewFiles{
-		NextOffset: body.NextOffset,
+		TotalCount:     body.TotalCount,
+		PreviousOffset: body.PreviousOffset,
+		NextOffset:     body.NextOffset,
 	}
 	v.Files = make([]*highbay.MergeReviewFile, len(body.Files))
 	for i, val := range body.Files {
@@ -57124,19 +57119,11 @@ func ValidatePrepareMergeReviewResponseBody(body *PrepareMergeReviewResponseBody
 	if body.Destination == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("destination", "body"))
 	}
-	if body.Paths == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
-	}
 	if body.ID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", *body.ID, "^[0-9a-f]{64}$"))
 	}
 	if body.Destination != nil {
 		if err2 := validateBranchCommitResponseBody(body.Destination, "body.destination"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.Paths != nil {
-		if err2 := validateMergeReviewFilesResponseBody(body.Paths, "body.paths"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -57154,6 +57141,16 @@ func ValidateListMergeReviewFilesResponseBody(body *ListMergeReviewFilesResponse
 			if err2 := validateMergeReviewFileResponseBody(e, "body.files[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.TotalCount != nil {
+		if *body.TotalCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total_count", *body.TotalCount, 0, true))
+		}
+	}
+	if body.PreviousOffset != nil {
+		if *body.PreviousOffset < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.previous_offset", *body.PreviousOffset, 0, true))
 		}
 	}
 	if body.NextOffset != nil {
@@ -83069,48 +83066,6 @@ func validatePersonQuestionAnswerResponseBody(body *PersonQuestionAnswerResponse
 	}
 	if body.AnsweredAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".answered_at", *body.AnsweredAt, goa.FormatDateTime))
-	}
-	return
-}
-
-// ValidateMergeReviewFilesResponseBody runs the validations defined on
-// MergeReviewFiles
-func ValidateMergeReviewFilesResponseBody(body *MergeReviewFilesResponseBody) (err error) {
-	if body.Files == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
-	}
-	for _, e := range body.Files {
-		if e != nil {
-			if err2 := validateMergeReviewFileResponseBody(e, "body.files[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if body.NextOffset != nil {
-		if *body.NextOffset < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.next_offset", *body.NextOffset, 1, true))
-		}
-	}
-	return
-}
-
-// validateMergeReviewFilesResponseBody checks MergeReviewFiles and reports
-// errors using the path supplied by its caller
-func validateMergeReviewFilesResponseBody(body *MergeReviewFilesResponseBody, path string) (err error) {
-	if body.Files == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("files", path))
-	}
-	for _, e := range body.Files {
-		if e != nil {
-			if err2 := validateMergeReviewFileResponseBody(e, path+".files[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if body.NextOffset != nil {
-		if *body.NextOffset < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".next_offset", *body.NextOffset, 1, true))
-		}
 	}
 	return
 }

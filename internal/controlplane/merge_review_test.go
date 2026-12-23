@@ -2,9 +2,11 @@ package controlplane
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -26,14 +28,19 @@ func TestMergeReviewOwnerReadsExactOffer(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, f.branch, review.Destination.Branch)
 	assert.Equal(t, f.payload.ExpectedHeadCommit, review.Destination.HeadCommit)
-	require.Len(t, review.Paths.Files, 2)
-	assert.Equal(t, "candidate.txt", review.Paths.Files[0].Name)
-	assert.Equal(t, "tests.txt", review.Paths.Files[1].Name)
+	list := &genhighbay.ListMergeReviewFilesPayload{RunID: p.RunID, ReviewID: review.ID, Query: new("TESTS")}
+	page, err := f.cp.ListMergeReviewFiles(f.ctx, list)
+	require.NoError(t, err)
+	assert.Equal(t, new(1), page.TotalCount)
+	require.Len(t, page.Files, 1)
+	assert.Equal(t, "tests.txt", page.Files[0].Name)
+	_, err = f.cp.ListMergeReviewFiles(agent, list)
+	requireMergeRefusal(t, err, "forbidden", "project owner")
 	again, err := f.cp.PrepareMergeReview(f.ctx, p)
 	require.NoError(t, err)
 	assert.Equal(t, review, again)
 
-	read := &genhighbay.GetMergeReviewFilePayload{RunID: p.RunID, ReviewID: review.ID, File: review.Paths.Files[1].File}
+	read := &genhighbay.GetMergeReviewFilePayload{RunID: p.RunID, ReviewID: review.ID, File: page.Files[0].File}
 	detail, err := f.cp.GetMergeReviewFile(f.ctx, read)
 	require.NoError(t, err)
 	_, absent := detail.Before.Content.AsAbsent()
@@ -60,12 +67,81 @@ func TestMergeReviewOwnerReadsExactOffer(t *testing.T) {
 	require.NoError(t, err)
 	_, err = f.cp.GetMergeReviewFile(f.ctx, read)
 	requireMergeRefusal(t, err, "stale_merge_review", "Reopen Review changes")
+	_, err = f.cp.ListMergeReviewFiles(f.ctx, list)
+	requireMergeRefusal(t, err, "stale_merge_review", "Reopen Review changes")
 	revised, err := f.cp.PrepareMergeReview(f.ctx, p)
 	require.NoError(t, err)
 	assert.NotEqual(t, review.ID, revised.ID)
 	assert.Equal(t, f.payload.ExpectedHeadCommit, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
 	assert.NoFileExists(t, filepath.Join(f.repo, diagramLayoutPath))
 	assert.NoFileExists(t, filepath.Join(f.repo, "tests.txt"))
+}
+
+// TestMergeReviewPagesSearchTheWholeComparison checks bounded responses and
+// an exact count from the first page, including matches far past that page.
+func TestMergeReviewPagesSearchTheWholeComparison(t *testing.T) {
+	t.Parallel()
+	f := newMergeFixture(t, "written", "")
+	base := productionBuildGit(t, f.repo, "rev-parse", "HEAD")
+	require.NoError(t, os.Mkdir(filepath.Join(f.repo, "changes"), 0o700))
+	require.NoError(t, os.Mkdir(filepath.Join(f.repo, "tail"), 0o700))
+	for i := range 203 {
+		f.write(t, fmt.Sprintf("changes/file-%03d.txt", i), "Changed\n")
+	}
+	f.write(t, "tail/file[1].txt", "Only in the last directory\n")
+	productionBuildGit(t, f.repo, "add", "--", "changes", "tail")
+	productionBuildGit(t, f.repo, "commit", "-m", "Add the changed paths")
+	comparison := committedFileComparison{
+		repo: f.repo, scratch: t.TempDir(), before: base,
+		after: productionBuildGit(t, f.repo, "rev-parse", "HEAD^{tree}"),
+	}
+	started := time.Now()
+	first, err := mergeReviewFilePage(f.ctx, comparison, 0, nil)
+	require.NoError(t, err)
+	t.Logf("first page and full count: %s", time.Since(started))
+	assert.Equal(t, new(204), first.TotalCount)
+	assert.Nil(t, first.PreviousOffset)
+	require.Len(t, first.Files, mergeReviewPageSize)
+	require.NotNil(t, first.NextOffset)
+	assert.Equal(t, mergeReviewPageSize, *first.NextOffset)
+
+	seen := map[genhighbay.MergeReviewFileKey]bool{}
+	page, offset := first, 0
+	for {
+		assert.LessOrEqual(t, len(page.Files), mergeReviewPageSize)
+		for _, file := range page.Files {
+			assert.False(t, seen[file.File], file.Name)
+			seen[file.File] = true
+		}
+		if page.NextOffset == nil {
+			break
+		}
+		previous := offset
+		offset = *page.NextOffset
+		page, err = mergeReviewFilePage(f.ctx, comparison, offset, nil)
+		require.NoError(t, err)
+		assert.Nil(t, page.TotalCount)
+		assert.Equal(t, &previous, page.PreviousOffset)
+	}
+	assert.Len(t, seen, 204)
+	assert.Len(t, page.Files, 9)
+
+	started = time.Now()
+	page, err = mergeReviewFilePage(f.ctx, comparison, 0, nil)
+	require.NoError(t, err)
+	t.Logf("return to first page and recount: %s", time.Since(started))
+	assert.Equal(t, first.TotalCount, page.TotalCount)
+	assert.Equal(t, first.Files, page.Files)
+	page, err = mergeReviewFilePage(f.ctx, comparison, 0, new("TAIL/file[1]"))
+	require.NoError(t, err)
+	assert.Equal(t, new(1), page.TotalCount)
+	assert.Nil(t, page.NextOffset)
+	require.Len(t, page.Files, 1)
+	assert.Equal(t, "tail/file[1].txt", page.Files[0].Name)
+	page, err = mergeReviewFilePage(f.ctx, comparison, 0, new("no such file"))
+	require.NoError(t, err)
+	assert.Equal(t, new(0), page.TotalCount)
+	assert.Empty(t, page.Files)
 }
 
 // TestApproveAndMergeUsesTheReviewedTree refuses the old comparison before

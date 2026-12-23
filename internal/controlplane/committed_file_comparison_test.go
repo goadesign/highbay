@@ -41,21 +41,6 @@ func TestCommittedFileComparisonDistinguishesNonTextChanges(t *testing.T) {
 	assert.Equal(t, map[string]byte{
 		"binary.txt": 'A', "large.txt": 'A', filename: 'M', "reference": 'A', "removed.txt": 'D',
 	}, visited)
-	first, more, err := comparison.page(f.ctx, 0, 3)
-	require.NoError(t, err)
-	require.True(t, more)
-	assert.Equal(t, []committedFileChange{
-		{path: "binary.txt", status: 'A'},
-		{path: "large.txt", status: 'A'},
-		{path: filename, status: 'M'},
-	}, first)
-	last, more, err := comparison.page(f.ctx, len(first), 3)
-	require.NoError(t, err)
-	assert.False(t, more)
-	assert.Equal(t, []committedFileChange{
-		{path: "reference", status: 'A'},
-		{path: "removed.txt", status: 'D'},
-	}, last)
 	mode, found, err := comparison.file(f.ctx, filename)
 	require.NoError(t, err)
 	require.True(t, found)

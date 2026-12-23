@@ -1582,7 +1582,7 @@ func BuildPrepareMergeReviewPayload(highbayPrepareMergeReviewRunID *string) (*hi
 
 // BuildListMergeReviewFilesPayload builds the payload for the highbay
 // list_merge_review_files endpoint from CLI flags.
-func BuildListMergeReviewFilesPayload(highbayListMergeReviewFilesRunID *string, highbayListMergeReviewFilesReviewID *string, highbayListMergeReviewFilesOffset *string) (*highbay.ListMergeReviewFilesPayload, error) {
+func BuildListMergeReviewFilesPayload(highbayListMergeReviewFilesRunID *string, highbayListMergeReviewFilesReviewID *string, highbayListMergeReviewFilesOffset *string, highbayListMergeReviewFilesQuery *string) (*highbay.ListMergeReviewFilesPayload, error) {
 	var err error
 	var runID string
 	{
@@ -1619,17 +1619,30 @@ func BuildListMergeReviewFilesPayload(highbayListMergeReviewFilesRunID *string, 
 		if err != nil {
 			return nil, fmt.Errorf("invalid value for offset, must be INT")
 		}
-		if offset < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("offset", offset, 1, true))
+		if offset < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("offset", offset, 0, true))
 		}
 		if err != nil {
 			return nil, err
+		}
+	}
+	var query *string
+	{
+		if highbayListMergeReviewFilesQuery != nil {
+			query = highbayListMergeReviewFilesQuery
+			if utf8.RuneCountInString(*highbayListMergeReviewFilesQuery) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *highbayListMergeReviewFilesQuery, utf8.RuneCountInString(*highbayListMergeReviewFilesQuery), 512, false))
+			}
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 	v := &highbay.ListMergeReviewFilesPayload{}
 	v.RunID = runID
 	v.ReviewID = highbay.MergeReviewID(reviewID)
 	v.Offset = offset
+	v.Query = query
 
 	return v, nil
 }

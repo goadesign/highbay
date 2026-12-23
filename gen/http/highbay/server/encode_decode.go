@@ -5568,6 +5568,7 @@ func DecodeListMergeReviewFilesRequest(mux goahttp.Muxer, decoder func(*http.Req
 			runID    string
 			reviewID string
 			offset   int
+			query    *string
 			err      error
 
 			params = mux.Vars(r)
@@ -5578,8 +5579,9 @@ func DecodeListMergeReviewFilesRequest(mux goahttp.Muxer, decoder func(*http.Req
 		}
 		reviewID = params["review_id"]
 		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^[0-9a-f]{64}$"))
+		qp := r.URL.Query()
 		{
-			offsetRaw := r.URL.Query().Get("offset")
+			offsetRaw := qp.Get("offset")
 			if offsetRaw == "" {
 				err = goa.MergeErrors(err, goa.MissingFieldError("offset", "query string"))
 			}
@@ -5589,13 +5591,22 @@ func DecodeListMergeReviewFilesRequest(mux goahttp.Muxer, decoder func(*http.Req
 			}
 			offset = int(v)
 		}
-		if offset < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("offset", offset, 1, true))
+		if offset < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("offset", offset, 0, true))
+		}
+		queryRaw := qp.Get("query")
+		if queryRaw != "" {
+			query = &queryRaw
+		}
+		if query != nil {
+			if utf8.RuneCountInString(*query) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *query, utf8.RuneCountInString(*query), 512, false))
+			}
 		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewListMergeReviewFilesPayload(runID, reviewID, offset)
+		payload = NewListMergeReviewFilesPayload(runID, reviewID, offset, query)
 
 		return payload, nil
 	}
@@ -18353,29 +18364,6 @@ func marshalHighbayPersonQuestionAnswerToPersonQuestionAnswerResponseBody(v *hig
 		Question:   v.Question,
 		Answer:     v.Answer,
 		AnsweredAt: v.AnsweredAt,
-	}
-
-	return res
-}
-
-// marshalHighbayMergeReviewFilesToMergeReviewFilesResponseBody builds a value
-// of type *MergeReviewFilesResponseBody from a value of type
-// *highbay.MergeReviewFiles.
-func marshalHighbayMergeReviewFilesToMergeReviewFilesResponseBody(v *highbay.MergeReviewFiles) *MergeReviewFilesResponseBody {
-	res := &MergeReviewFilesResponseBody{
-		NextOffset: v.NextOffset,
-	}
-	if v.Files != nil {
-		res.Files = make([]*MergeReviewFileResponseBody, len(v.Files))
-		for i, val := range v.Files {
-			if val == nil {
-				res.Files[i] = nil
-				continue
-			}
-			res.Files[i] = marshalHighbayMergeReviewFileToMergeReviewFileResponseBody(val)
-		}
-	} else {
-		res.Files = []*MergeReviewFileResponseBody{}
 	}
 
 	return res

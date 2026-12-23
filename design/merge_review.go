@@ -31,19 +31,20 @@ var MergeReviewFile = Type("MergeReviewFile", func() {
 
 // MergeReviewFiles is a window of paths within a single prepared comparison.
 var MergeReviewFiles = Type("MergeReviewFiles", func() {
-	Description("A bounded page of changed paths in repository order. A continuation stays on the same prepared comparison.")
+	Description("A bounded page of matching changed paths in repository order. Navigation uses the same prepared comparison and path search.")
 	Attribute("files", ArrayOf(MergeReviewFile), "Changed paths in this page.")
-	Attribute("next_offset", Int, "Offset for the next page, omitted when every changed path has been listed.", func() { Minimum(1) })
+	Attribute("total_count", Int, "Exact number of matching paths, present on the first page only so later reads can stop after their page.", func() { Minimum(0) })
+	Attribute("previous_offset", Int, "Offset for the preceding page, omitted on the first page.", func() { Minimum(0) })
+	Attribute("next_offset", Int, "Offset for the next page, omitted at the end of this search.", func() { Minimum(1) })
 	Required("files")
 })
 
 // MergeReview names exactly what the owner can read and subsequently merge.
 var MergeReview = Type("MergeReview", func() {
-	Description("The complete comparison prepared for one eligible verification. The first file page is included, and later reads use the same immutable tree.")
+	Description("The complete comparison prepared for one eligible verification. The owner can list its changed paths on demand from the same immutable trees.")
 	Attribute("id", MergeReviewID, "Use this comparison to read its files or apply the exact reviewed result.")
 	Attribute("destination", BranchCommit, "Local checked-out branch and tip the comparison starts from.")
-	Attribute("paths", MergeReviewFiles, "First page of changed repository paths, including generated review and layout files.")
-	Required("id", "destination", "paths")
+	Required("id", "destination")
 })
 
 // mergeReviewMethods exposes the comparison only to the project owner's browser.
@@ -69,11 +70,12 @@ func mergeReviewMethods() {
 		})
 	})
 	Method("list_merge_review_files", func() {
-		Description("Continue the path list for the selected prepared integration. The server refuses a comparison whose run, destination or other inputs changed.")
+		Description("List changed paths in the selected prepared integration, including generated review and layout files. The server refuses a comparison whose run, destination or other inputs changed.")
 		Payload(func() {
 			Attribute("run_id", String, "Verification run selected in Validate.", func() { MinLength(1) })
 			Attribute("review_id", MergeReviewID, "Identity of the comparison already opened.")
-			Attribute("offset", Int, "Next offset from the preceding page.", func() { Minimum(1) })
+			Attribute("offset", Int, "Zero reads the first page and counts matches. Use a returned offset to navigate.", func() { Minimum(0) })
+			Attribute("query", String, "Case-insensitive substring of a path or its printable label. Omit it to list every changed path.", func() { MaxLength(512) })
 			Required("run_id", "review_id", "offset")
 		})
 		Result(MergeReviewFiles)
@@ -81,6 +83,7 @@ func mergeReviewMethods() {
 		HTTP(func() {
 			GET("/verifications/{run_id}/merge-reviews/{review_id}/files")
 			Param("offset")
+			Param("query")
 			Response(StatusOK)
 			mergeReviewResponses()
 		})

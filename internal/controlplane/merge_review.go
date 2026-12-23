@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -26,7 +27,7 @@ const (
 	// mergeReviewDirectory contains private objects for the open build's reviews.
 	mergeReviewDirectory = "merge-reviews"
 	// mergeReviewPageSize bounds the path list returned to the browser.
-	mergeReviewPageSize = 50
+	mergeReviewPageSize = 15
 )
 
 // PrepareMergeReview prepares an eligible verification for the checkout the
@@ -64,11 +65,7 @@ func (c *ControlPlane) PrepareMergeReview(
 	if err := os.MkdirAll(slot, 0o700); err != nil {
 		return nil, mergeReviewReadError(ctx, err)
 	}
-	prepared, comparison, err := prepareMergeReview(work, slot, inputs)
-	if err != nil {
-		return nil, mergeReviewReadError(ctx, err)
-	}
-	paths, err := mergeReviewFilePage(work, comparison.files(), 0)
+	prepared, _, err := prepareMergeReview(work, slot, inputs)
 	if err != nil {
 		return nil, mergeReviewReadError(ctx, err)
 	}
@@ -78,19 +75,18 @@ func (c *ControlPlane) PrepareMergeReview(
 	return &genhighbay.MergeReview{
 		ID:          genhighbay.MergeReviewID(prepared.ID),
 		Destination: &genhighbay.BranchCommit{Branch: inputs.branch, HeadCommit: inputs.base},
-		Paths:       paths,
 	}, nil
 }
 
-// ListMergeReviewFiles continues the same prepared comparison. The read checks
-// the current offer but does not recreate or publish a prepared store.
+// ListMergeReviewFiles pages the same prepared comparison. Only the first
+// page counts all matches. No read recreates or publishes a prepared store.
 func (c *ControlPlane) ListMergeReviewFiles(
 	ctx context.Context, p *genhighbay.ListMergeReviewFilesPayload,
 ) (*genhighbay.MergeReviewFiles, error) {
 	var page *genhighbay.MergeReviewFiles
 	err := c.readMergeReview(ctx, p.RunID, p.ReviewID, func(work context.Context, comparison mergeComparison) error {
 		var err error
-		page, err = mergeReviewFilePage(work, comparison.files(), p.Offset)
+		page, err = mergeReviewFilePage(work, comparison.files(), p.Offset, p.Query)
 		return err
 	})
 	return page, err
@@ -318,36 +314,68 @@ func (s *cardStore) recoverClosedMergeReviews() (retErr error) {
 	return nil
 }
 
-// mergeReviewFilePage preserves the path label and byte-exact selection in a
-// bounded page. The continuation applies only to this comparison identity.
+// mergeReviewFilePage streams the selected comparison's matching paths. A
+// first page counts to the end; later pages stop after finding the next match.
 func mergeReviewFilePage(
-	ctx context.Context, comparison committedFileComparison, offset int,
+	ctx context.Context, comparison committedFileComparison, offset int, query *string,
 ) (*genhighbay.MergeReviewFiles, error) {
-	files, more, err := comparison.page(ctx, offset, mergeReviewPageSize)
-	if err != nil {
-		return nil, err
+	search := ""
+	if query != nil {
+		search = strings.ToLower(*query)
 	}
-	result := &genhighbay.MergeReviewFiles{Files: make([]*genhighbay.MergeReviewFile, 0, len(files))}
-	for _, path := range files {
-		change := "modified"
-		switch path.status {
-		case 'A':
-			change = "added"
-		case 'D':
-			change = "deleted"
-		case 'T':
-			change = "type_changed"
+	result := &genhighbay.MergeReviewFiles{Files: make([]*genhighbay.MergeReviewFile, 0, mergeReviewPageSize)}
+	matches := 0
+	err := comparison.visitPaths(ctx, func(path committedFileChange) bool {
+		var label string
+		if search != "" {
+			label = workingCopyDisplayName(path.path)
+			if !strings.Contains(strings.ToLower(label), search) &&
+				!(utf8.ValidString(path.path) && strings.Contains(strings.ToLower(path.path), search)) {
+				return true
+			}
+		}
+		matches++
+		if matches <= offset {
+			return true
+		}
+		if len(result.Files) == mergeReviewPageSize {
+			return offset == 0
+		}
+		if search == "" {
+			label = workingCopyDisplayName(path.path)
 		}
 		result.Files = append(result.Files, &genhighbay.MergeReviewFile{
 			File: genhighbay.MergeReviewFileKey(workingCopyFileKey(path.path)),
-			Name: workingCopyDisplayName(path.path), Change: change,
+			Name: label, Change: mergeReviewFileChange(path.status),
 		})
+		return true
+	})
+	if err != nil {
+		return nil, err
 	}
-	if more {
-		next := offset + len(files)
-		result.NextOffset = &next
+	if offset == 0 {
+		result.TotalCount = new(matches)
+	} else {
+		result.PreviousOffset = new(max(0, offset-mergeReviewPageSize))
+	}
+	if next := offset + len(result.Files); next < matches {
+		result.NextOffset = new(next)
 	}
 	return result, nil
+}
+
+// mergeReviewFileChange describes the name-status code from the exact trees.
+func mergeReviewFileChange(status byte) string {
+	switch status {
+	case 'A':
+		return "added"
+	case 'D':
+		return "deleted"
+	case 'T':
+		return "type_changed"
+	default:
+		return "modified"
+	}
 }
 
 // staleMergeReview tells the owner to reopen the only review for the decision.

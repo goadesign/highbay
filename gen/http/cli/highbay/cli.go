@@ -260,6 +260,7 @@ func ParseEndpoint(
 		highbayListMergeReviewFilesRunIDFlag    = new(cliStringFlag)
 		highbayListMergeReviewFilesReviewIDFlag = new(cliStringFlag)
 		highbayListMergeReviewFilesOffsetFlag   = new(cliStringFlag)
+		highbayListMergeReviewFilesQueryFlag    = new(cliStringFlag)
 
 		highbayGetMergeReviewFileFlags        = flag.NewFlagSet("get-merge-review-file", flag.ExitOnError)
 		highbayGetMergeReviewFileRunIDFlag    = new(cliStringFlag)
@@ -635,6 +636,7 @@ func ParseEndpoint(
 	highbayListMergeReviewFilesFlags.Var(highbayListMergeReviewFilesRunIDFlag, "run-id", "Verification run selected in Validate.")
 	highbayListMergeReviewFilesFlags.Var(highbayListMergeReviewFilesReviewIDFlag, "review-id", "Identity of the comparison already opened.")
 	highbayListMergeReviewFilesFlags.Var(highbayListMergeReviewFilesOffsetFlag, "offset", "")
+	highbayListMergeReviewFilesFlags.Var(highbayListMergeReviewFilesQueryFlag, "query", "")
 	highbayGetMergeReviewFileFlags.Var(highbayGetMergeReviewFileRunIDFlag, "run-id", "Verification run selected in Validate.")
 	highbayGetMergeReviewFileFlags.Var(highbayGetMergeReviewFileReviewIDFlag, "review-id", "Identity of the comparison already opened.")
 	highbayGetMergeReviewFileFlags.Var(highbayGetMergeReviewFileFileFlag, "file", "")
@@ -1617,7 +1619,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildPrepareMergeReviewPayload(highbayPrepareMergeReviewRunIDFlag.value)
 			case "list-merge-review-files":
 				endpoint = c.ListMergeReviewFiles()
-				data, err = highbayc.BuildListMergeReviewFilesPayload(highbayListMergeReviewFilesRunIDFlag.value, highbayListMergeReviewFilesReviewIDFlag.value, highbayListMergeReviewFilesOffsetFlag.value)
+				data, err = highbayc.BuildListMergeReviewFilesPayload(highbayListMergeReviewFilesRunIDFlag.value, highbayListMergeReviewFilesReviewIDFlag.value, highbayListMergeReviewFilesOffsetFlag.value, highbayListMergeReviewFilesQueryFlag.value)
 			case "get-merge-review-file":
 				endpoint = c.GetMergeReviewFile()
 				data, err = highbayc.BuildGetMergeReviewFilePayload(highbayGetMergeReviewFileRunIDFlag.value, highbayGetMergeReviewFileReviewIDFlag.value, highbayGetMergeReviewFileFileFlag.value)
@@ -2139,7 +2141,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    merge-change: Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch the page showed. The page calls it to retry after approve_and_merge saved the approval but the merge was refused. Rechecks approval, report and build identity, and that the destination and complete tree still match the comparison, before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers and prepares waiting agreements against the new project commit. Repeating the exact already-taken approval is safe.`)
 	fmt.Fprintln(os.Stderr, `    approve-and-merge: The user's one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into the destination of the selected comparison exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge's refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build's workers stop, and Highbay prepares waiting agreements against the new project commit.`)
 	fmt.Fprintln(os.Stderr, `    prepare-merge-review: Prepare the exact result of an eligible passing run for the project owner's checked-out branch. Opening unchanged inputs reuses the same comparison. Preparation runs no hooks and changes no approval, branch, index or working files.`)
-	fmt.Fprintln(os.Stderr, `    list-merge-review-files: Continue the path list for the selected prepared integration. The server refuses a comparison whose run, destination or other inputs changed.`)
+	fmt.Fprintln(os.Stderr, `    list-merge-review-files: List changed paths in the selected prepared integration, including generated review and layout files. The server refuses a comparison whose run, destination or other inputs changed.`)
 	fmt.Fprintln(os.Stderr, `    get-merge-review-file: Read the exact before and proposed after text and patch of one changed path in the selected comparison. The server never reads an unchanged path or a working-tree file.`)
 	fmt.Fprintln(os.Stderr, `    run-baseline-check: Start or rejoin a baseline check for the selected module and observed commit. The server runs the committed module’s Go tests and reads any committed service inventory without evaluating the design. Read the workspace for progress and the outcome, even after disconnecting.`)
 	fmt.Fprintln(os.Stderr, `    rerun-baseline-check: Rerun the project owner's displayed test failure against the same committed Go module. An accepted action starts a new server-owned operation and keeps the previous check's output and source. Read get_workspace for progress and the new result.`)
@@ -3167,20 +3169,22 @@ func highbayListMergeReviewFilesUsage() {
 	fmt.Fprint(os.Stderr, " -run-id STRING")
 	fmt.Fprint(os.Stderr, " -review-id STRING")
 	fmt.Fprint(os.Stderr, " -offset INT")
+	fmt.Fprint(os.Stderr, " -query STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Continue the path list for the selected prepared integration. The server refuses a comparison whose run, destination or other inputs changed.`)
+	fmt.Fprintln(os.Stderr, `List changed paths in the selected prepared integration, including generated review and layout files. The server refuses a comparison whose run, destination or other inputs changed.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -run-id STRING: Verification run selected in Validate.`)
 	fmt.Fprintln(os.Stderr, `    -review-id STRING: Identity of the comparison already opened.`)
 	fmt.Fprintln(os.Stderr, `    -offset INT: `)
+	fmt.Fprintln(os.Stderr, `    -query STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-merge-review-files --run-id \"h8\" --review-id \"60cf4dd992c942e99e32e3af69940dbdca4d6d873ce8c769a2c2ea3333b18e23\" --offset 577945162636474821")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-merge-review-files --run-id \"h8\" --review-id \"60cf4dd992c942e99e32e3af69940dbdca4d6d873ce8c769a2c2ea3333b18e23\" --offset 577945162636474820 --query \"ldh\"")
 }
 
 func highbayGetMergeReviewFileUsage() {

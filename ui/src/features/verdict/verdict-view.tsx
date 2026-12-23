@@ -1,6 +1,6 @@
 // Validate organizes the verified result into three inline tabs — Overview,
 // Try it live, and Evidence & runs — keeping Approve and merge clear above the fold.
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { changeRevisionKey, type VerdictAddress, type VerdictTab, type WorkspaceAddress } from "../../domain/journey";
 import type {
@@ -82,16 +82,28 @@ export function VerdictView({
 }: VerdictViewProps) {
   const [confirmPrevious, setConfirmPrevious] = useState<PreviousVerifiedResult>();
   const [reviewPane, setReviewPane] = useState<{runID: string; opener: HTMLElement}>();
+  const destination = useRef<HTMLParagraphElement>(null);
+  const reviewAction = useRef<HTMLButtonElement>(null);
   const reviewRunID = onMerge !== undefined ? result.run_id : previous?.runID;
   const offer = merged !== undefined || reviewRunID === undefined || branch === undefined || branchCommit === undefined
     ? undefined : { runID: reviewRunID, branch, head: branchCommit };
   const reviewOpener = reviewPane?.runID === offer?.runID ? reviewPane?.opener : undefined;
   const preparation = useMergeReview(request, offer, offline);
   const review = preparation.review;
+  const preparingDestination = preparation.loading && reviewOpener === undefined;
   const destinationStatus = offline ? "Reconnect to check the merge destination."
-    : preparation.loading ? "Preparing the merge comparison…"
-      : preparation.message ?? "The merge destination is unavailable.";
+    : preparation.message ?? "The merge destination is unavailable.";
   const previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : undefined;
+
+  // During preparation the opener may disappear, so return to the destination text.
+  function closeReview() {
+    setReviewPane(undefined);
+    if (preparation.loading) window.requestAnimationFrame(() => {
+      if (document.activeElement === document.body) {
+        (reviewAction.current ?? destination.current)?.focus({ preventScroll: true });
+      }
+    });
+  }
 
   async function applyReview(merge: ((prepared: MergeReview) => Promise<"stale" | "settled">) | undefined) {
     if (merge === undefined || review === undefined) return;
@@ -511,8 +523,12 @@ export function VerdictView({
             data-primary-decision={onMerge !== undefined || previous !== undefined || undefined}
             aria-label="Decision"
           >
-            <p className="verification-destination">
-              {review === undefined ? (
+            <p className="verification-destination" ref={destination} tabIndex={-1}>
+              {preparation.loading ? (
+                <span role={reviewOpener === undefined ? "status" : undefined}>
+                  Preparing the merge comparison…
+                </span>
+              ) : review === undefined ? (
                 <span role={reviewOpener === undefined ? "status" : undefined}>{destinationStatus}</span>
               ) : (
                 <>
@@ -520,18 +536,19 @@ export function VerdictView({
                   <code>{review.destination.branch}</code> at <code>{review.destination.head_commit.slice(0, 8)}</code>.
                 </>
               )}
-              {offer === undefined ? null : (
+              {offer === undefined || preparingDestination ? null : (
                 <>
                   {" "}
-                  <LinkButton variant="text" disabled={offline} aria-expanded={reviewOpener !== undefined} onClick={(event) => {
-                    if (reviewOpener !== undefined) {
-                      setReviewPane(undefined);
-                      return;
-                    }
-                    setReviewPane({ runID: offer.runID, opener: event.currentTarget });
-                    preparation.refresh();
-                  }}>
-                    Review changes
+                  <LinkButton ref={reviewAction} variant="text" disabled={offline} aria-expanded={reviewOpener !== undefined}
+                    onClick={(event) => {
+                      if (reviewOpener !== undefined) {
+                        closeReview();
+                        return;
+                      }
+                      setReviewPane({ runID: offer.runID, opener: event.currentTarget });
+                      if (review === undefined) preparation.refresh();
+                    }}>
+                    {reviewOpener === undefined && preparation.message !== undefined ? "Retry comparison" : "Review changes"}
                   </LinkButton>
                 </>
               )}
@@ -594,7 +611,7 @@ export function VerdictView({
       {offer === undefined || reviewOpener === undefined ? null : (
         <MergeReviewPane runID={offer.runID} earlier={onMerge === undefined} review={review} request={request}
           loading={preparation.loading} message={preparation.message} opener={reviewOpener}
-          onClose={() => setReviewPane(undefined)} onRefresh={preparation.refresh} onStale={preparation.invalidate} />
+          onClose={closeReview} onRefresh={preparation.refresh} onStale={preparation.invalidate} />
       )}
       <ModalDialog
         id="verification-merge-earlier"

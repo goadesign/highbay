@@ -7677,6 +7677,9 @@ func EncodeListMergeReviewFilesRequest(encoder func(*http.Request) goahttp.Encod
 		}
 		values := req.URL.Query()
 		values.Add("offset", strconv.Itoa(p.Offset))
+		if p.Query != nil {
+			values.Add("query", *p.Query)
+		}
 		req.URL.RawQuery = values.Encode()
 		return nil
 	}
@@ -24331,25 +24334,6 @@ func unmarshalPersonQuestionAnswerResponseBodyToHighbayPersonQuestionAnswer(v *P
 		Question:   *v.Question,
 		Answer:     *v.Answer,
 		AnsweredAt: *v.AnsweredAt,
-	}
-
-	return res
-}
-
-// unmarshalMergeReviewFilesResponseBodyToHighbayMergeReviewFiles builds a
-// value of type *highbay.MergeReviewFiles from a value of type
-// *MergeReviewFilesResponseBody.
-func unmarshalMergeReviewFilesResponseBodyToHighbayMergeReviewFiles(v *MergeReviewFilesResponseBody) *highbay.MergeReviewFiles {
-	res := &highbay.MergeReviewFiles{
-		NextOffset: v.NextOffset,
-	}
-	res.Files = make([]*highbay.MergeReviewFile, len(v.Files))
-	for i, val := range v.Files {
-		if val == nil {
-			res.Files[i] = nil
-			continue
-		}
-		res.Files[i] = unmarshalMergeReviewFileResponseBodyToHighbayMergeReviewFile(val)
 	}
 
 	return res

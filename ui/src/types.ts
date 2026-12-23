@@ -761,7 +761,6 @@ export interface MergeChangePayload {
 export interface MergeReview {
   destination: BranchCommit;
   id: string;
-  paths: MergeReviewFiles;
 }
 
 export interface MergeReviewFile {
@@ -773,6 +772,8 @@ export interface MergeReviewFile {
 export interface MergeReviewFiles {
   files: MergeReviewFile[];
   next_offset?: number;
+  previous_offset?: number;
+  total_count?: number;
 }
 
 export interface MergedBranch {
@@ -2624,6 +2625,7 @@ export interface PrepareMergeReviewRequest {
 
 export interface ListMergeReviewFilesRequest {
   "offset": number;
+  "query"?: string;
   "run_id": string;
   "review_id": string;
 }
@@ -3202,6 +3204,9 @@ function encodePrepareMergeReview(request: PrepareMergeReviewRequest): EncodedRe
 function encodeListMergeReviewFiles(request: ListMergeReviewFilesRequest): EncodedRequest {
   const query = new URLSearchParams();
   query.set("offset", String(request.offset));
+  if (request.query !== undefined) {
+    query.set("query", String(request.query));
+  }
   const search = query.toString();
   return { path: "/verifications/" + encodeURIComponent(String(request.run_id)) + "/merge-reviews/" + encodeURIComponent(String(request.review_id)) + "/files" + (search === "" ? "" : "?" + search), body: undefined };
 }
@@ -9100,8 +9105,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "id",
-      "destination",
-      "paths"
+      "destination"
     ],
     "properties": {
       "destination": {
@@ -9109,9 +9113,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "id": {
         "type": "string"
-      },
-      "paths": {
-        "$ref": "#/$defs/MergeReviewFiles"
       }
     },
     "additionalProperties": false
@@ -9157,6 +9158,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "next_offset": {
         "type": "integer",
         "minimum": 1
+      },
+      "previous_offset": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "total_count": {
+        "type": "integer",
+        "minimum": 0
       }
     },
     "additionalProperties": false

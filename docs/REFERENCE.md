@@ -4411,16 +4411,20 @@ deployment changes.
 
 `POST /verifications/{run_id}/merge-review` prepares the selected eligible
 run for the checked-out branch. The project owner receives the comparison's
-`id`, the exact branch and tip, and its first page of changed paths.
-Reopening equivalent inputs returns the same comparison. Preparation changes
+`id` and the exact branch and tip. Opening **Review changes** reads the paths
+separately. Equivalent inputs return the same comparison. Preparation changes
 no approval, Git branch, checkout, or index and runs no hooks.
 
 #### `list_merge_review_files`
 
-`GET /verifications/{run_id}/merge-reviews/{review_id}/files?offset=…`
-continues that exact comparison from the preceding page's `next_offset`.
-The server includes every changed repository path, including generated records.
-It lists a rename as the old path's deletion and the new path's addition.
+`GET /verifications/{run_id}/merge-reviews/{review_id}/files?offset=0` lists changed
+paths from that exact comparison. With `query`, the server matches a
+case-insensitive substring of the path or its printable label. The first page
+includes `total_count`. To navigate, pass a returned `previous_offset` or
+`next_offset` as `offset`, with the same `query`. A nonzero offset returns a
+bounded page without counting the matches again. The unfiltered list includes every
+changed repository path, including generated records. A rename appears as
+the old path's deletion and the new path's addition.
 
 #### `get_merge_review_file`
 

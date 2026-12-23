@@ -128,6 +128,17 @@
    phone every pane is the sheet, which covers the stage, so the stage
    keeps its width. */
 @media (min-width: 601px) {
+  /* Keep the whole request stepper visible above a supporting side pane. */
+  #highbay-workspace-view:has(.dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) > .change-header {
+    position: sticky;
+    inset-block-start: var(--topbar-h);
+    z-index: 19;
+  }
+
+  #highbay-workspace-view:has(> .change-header) .dp[data-place="side"] {
+    top: calc(var(--topbar-h) + var(--change-header-block-size));
+  }
+
   #highbay-workspace-view:has(.dp[data-place="side"]:not([data-baseline-output] .dp, :root[data-right-slot="agents"] .dp)) >
     main:not([data-view="build"]:has(.startup-review [data-detail-pane]:not(:root[data-right-slot="agents"] *))),
   #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) >

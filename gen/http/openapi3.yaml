@@ -28922,18 +28922,6 @@ paths:
                                     branch: 9n
                                     head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
                                 id: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
-                                paths:
-                                    files:
-                                        - change: added
-                                          file: cl7
-                                          name: cp
-                                        - change: added
-                                          file: cl7
-                                          name: cp
-                                        - change: added
-                                          file: cl7
-                                          name: cp
-                                    next_offset: 3577500243508343337
                 "403":
                     description: 'forbidden: Only the project owner may prepare and read this comparison.'
                     content:
@@ -29149,21 +29137,31 @@ paths:
             tags:
                 - highbay
             summary: list_merge_review_files highbay
-            description: Continue the path list for the selected prepared integration. The server refuses a comparison whose run, destination or other inputs changed.
+            description: List changed paths in the selected prepared integration, including generated review and layout files. The server refuses a comparison whose run, destination or other inputs changed.
             operationId: highbay#list_merge_review_files
             parameters:
                 - name: offset
                   in: query
-                  description: Next offset from the preceding page.
+                  description: Zero reads the first page and counts matches. Use a returned offset to navigate.
                   allowEmptyValue: true
                   required: true
                   schema:
                     type: integer
-                    description: Next offset from the preceding page.
-                    example: 577945162636474821
+                    description: Zero reads the first page and counts matches. Use a returned offset to navigate.
+                    example: 577945162636474820
                     format: int64
-                    minimum: 1
-                  example: 577945162636474821
+                    minimum: 0
+                  example: 577945162636474820
+                - name: query
+                  in: query
+                  description: Case-insensitive substring of a path or its printable label. Omit it to list every changed path.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Case-insensitive substring of a path or its printable label. Omit it to list every changed path.
+                    example: ldh
+                    maxLength: 512
+                  example: ldh
                 - name: run_id
                   in: path
                   description: Verification run selected in Validate.
@@ -29203,6 +29201,8 @@ paths:
                                       file: cl7
                                       name: cp
                                 next_offset: 660431720327600941
+                                previous_offset: 485876671759956327
+                                total_count: 1416338570747257726
                 "403":
                     description: 'forbidden: Only the project owner may prepare and read this comparison.'
                     content:
@@ -49478,30 +49478,15 @@ components:
                     description: Use this comparison to read its files or apply the exact reviewed result.
                     example: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
                     pattern: ^[0-9a-f]{64}$
-                paths:
-                    $ref: '#/components/schemas/MergeReviewFiles'
-            description: The complete comparison prepared for one eligible verification. The first file page is included, and later reads use the same immutable tree.
+            description: The complete comparison prepared for one eligible verification. The owner can list its changed paths on demand from the same immutable trees.
             example:
                 destination:
                     branch: 9n
                     head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
                 id: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
-                paths:
-                    files:
-                        - change: added
-                          file: cl7
-                          name: cp
-                        - change: added
-                          file: cl7
-                          name: cp
-                        - change: added
-                          file: cl7
-                          name: cp
-                    next_offset: 3577500243508343337
             required:
                 - id
                 - destination
-                - paths
         MergeReviewFile:
             type: object
             properties:
@@ -49554,11 +49539,23 @@ components:
                           name: cp
                 next_offset:
                     type: integer
-                    description: Offset for the next page, omitted when every changed path has been listed.
-                    example: 3577500243508343337
+                    description: Offset for the next page, omitted at the end of this search.
+                    example: 660431720327600941
                     format: int64
                     minimum: 1
-            description: A bounded page of changed paths in repository order. A continuation stays on the same prepared comparison.
+                previous_offset:
+                    type: integer
+                    description: Offset for the preceding page, omitted on the first page.
+                    example: 485876671759956327
+                    format: int64
+                    minimum: 0
+                total_count:
+                    type: integer
+                    description: Exact number of matching paths, present on the first page only so later reads can stop after their page.
+                    example: 1416338570747257726
+                    format: int64
+                    minimum: 0
+            description: A bounded page of matching changed paths in repository order. Navigation uses the same prepared comparison and path search.
             example:
                 files:
                     - change: added
@@ -49570,7 +49567,9 @@ components:
                     - change: added
                       file: cl7
                       name: cp
-                next_offset: 3577500243508343337
+                next_offset: 660431720327600941
+                previous_offset: 485876671759956327
+                total_count: 1416338570747257726
             required:
                 - files
         MergedBranch:
