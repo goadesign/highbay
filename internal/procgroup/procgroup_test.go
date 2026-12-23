@@ -43,15 +43,21 @@ func TestRunEndsEveryChildOnCancel(t *testing.T) {
 // TERM ends the wait as soon as the group is empty.
 func TestRunGivesTheGroupOneGraceAfterCancel(t *testing.T) {
 	const grace = time.Second
-	const exitsAtOnce, ignoresTERM = `sh "$1" "$2" "$3" & wait`, `sh "$1" "$2" "$3" & trap '' TERM; wait`
+	// Each leader starts the child before it changes its own TERM handling, so
+	// the child can still trap TERM, and reports ready only after that change.
+	const exitsAtOnce = `sh "$1" "$2" "$3" & echo $$ > "$4"; wait`
+	const ignoresTERM = `sh "$1" "$2" "$3" & trap '' TERM; echo $$ > "$4"; wait`
 	cases := []struct {
 		name, leader, onTERM string
 		// stops says the child exits on TERM, so the group empties early.
 		stops bool
+		// leaderEnd is the signal that ended the leader: TERM, or KILL once
+		// grace ended for a leader that ignores TERM.
+		leaderEnd syscall.Signal
 	}{
-		{"the shell exits at once", exitsAtOnce, "", false},
-		{"the shell ignores TERM", ignoresTERM, "", false},
-		{"the group stops on TERM", exitsAtOnce, "; exit 0", true},
+		{"the shell exits at once", exitsAtOnce, "", false, syscall.SIGTERM},
+		{"the shell ignores TERM", ignoresTERM, "", false, syscall.SIGKILL},
+		{"the group stops on TERM", exitsAtOnce, "; exit 0", true, syscall.SIGTERM},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -70,16 +76,18 @@ func TestRunGivesTheGroupOneGraceAfterCancel(t *testing.T) {
 while :; do wait $!; sleep 300 & done
 `), 0o600))
 			ready, stopped := filepath.Join(dir, "ready"), filepath.Join(dir, "stopped")
+			leaderReady := filepath.Join(dir, "leader-ready")
 			require.NoError(t, syscall.Mkfifo(ready, 0o600))
+			require.NoError(t, syscall.Mkfifo(leaderReady, 0o600))
 			ctx, cancel := context.WithCancel(t.Context())
-			cmd := exec.CommandContext(ctx, "sh", "-c", tc.leader, "sh", child, ready, stopped)
+			cmd := exec.CommandContext(ctx, "sh", "-c", tc.leader, "sh", child, ready, stopped, leaderReady)
 			type result struct{ runErr, stopErr error }
 			done := make(chan result, 1)
 			go func() {
 				runErr, stopErr := Run(cmd, syscall.SIGTERM, grace, 5*time.Second)
 				done <- result{runErr, stopErr}
 			}()
-			pid := readFIFOPID(t, ready)
+			pid, leader := readFIFOPID(t, ready), readFIFOPID(t, leaderReady)
 			canceled := time.Now()
 			cancel()
 			res := <-done
@@ -87,6 +95,10 @@ while :; do wait $!; sleep 300 & done
 
 			assert.Error(t, res.runErr, "the canceled command reports how it ended")
 			require.NoError(t, res.stopErr)
+			assert.Equal(t, cmd.Process.Pid, leader, "the leader reported ready")
+			status, ok := cmd.ProcessState.Sys().(syscall.WaitStatus)
+			require.True(t, ok, "the leader's wait status is a Unix status")
+			assert.Equal(t, tc.leaderEnd, status.Signal(), "the signal that ended the leader")
 			if tc.stops {
 				assert.Less(t, waited, grace, "the wait ended once the group was empty")
 			} else {
