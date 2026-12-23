@@ -6001,8 +6001,9 @@ with the same system ABI to share it. Go does not detect arbitrary external
 C-library changes; adding such a dependency requires reviewing its native
 profile and archive key before sharing compiled inputs across image builds.
 
-Jobs that restore the Go archives report module and build archive hits
-separately in their summaries. The producer records lookups in its job log.
+Jobs using the Go archives report module and build archive hits separately in
+their summaries. A producer that skips both downloads reports both exact
+lookups there. A producer that restores archives reports the restore results.
 Cache key changes, expiry or eviction can cause a cold or partial restore.
 Job timings report those durations separately.
 Every scheduled check runs even when an archive restores successfully. Both
