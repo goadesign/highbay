@@ -250,17 +250,19 @@ type (
 
 	// uxAnchorDelta measures layout drift or disappearance on one structural page anchor.
 	uxAnchorDelta struct {
-		Anchor       string `json:"anchor"`
-		Disappeared  bool   `json:"disappeared"`
-		BeforeTop    int    `json:"before_top"`
-		AfterTop     int    `json:"after_top"`
-		DeltaY       int    `json:"delta_y"`
-		BeforeLeft   int    `json:"before_left"`
-		AfterLeft    int    `json:"after_left"`
-		DeltaX       int    `json:"delta_x"`
-		BeforeHeight int    `json:"before_height"`
-		AfterHeight  int    `json:"after_height"`
-		DeltaHeight  int    `json:"delta_height"`
+		Anchor      string `json:"anchor"`
+		Disappeared bool   `json:"disappeared"`
+		BeforeTop   int    `json:"before_top"`
+		AfterTop    int    `json:"after_top"`
+		DeltaY      int    `json:"delta_y"`
+		BeforeLeft  int    `json:"before_left"`
+		AfterLeft   int    `json:"after_left"`
+		DeltaX      int    `json:"delta_x"`
+		// ExpectedDeltaX is the request header's motion during an explicit side-dock toggle.
+		ExpectedDeltaX *float64 `json:"expected_delta_x,omitempty"`
+		BeforeHeight   int      `json:"before_height"`
+		AfterHeight    int      `json:"after_height"`
+		DeltaHeight    int      `json:"delta_height"`
 	}
 
 	// uxTabReport records metrics and captures for one explored Design/Validate/Project view.
@@ -775,6 +777,11 @@ func assertStableWorkspaceTransition(t *testing.T, scenario string, step uxStepR
 		}
 		assert.False(t, delta.Disappeared, "%s/%s anchor %s disappeared", scenario, step.StepName, delta.Anchor)
 		assert.LessOrEqual(t, absInt(delta.DeltaY+step.StageScrollDelta+step.DocumentScrollDelta+step.BodyScrollDelta), 4, "%s/%s anchor %s jumped vertically %dpx (top %d->%d, stage scroll %d->%d, document scroll %d->%d, body scroll %d->%d, dock=%v journey=%v overflow=%s main=%q->%q walk=%v->%v scrolldiag=%s->%s)", scenario, step.StepName, delta.Anchor, delta.DeltaY, delta.BeforeTop, delta.AfterTop, step.Metrics.StageScrollTop-step.StageScrollDelta, step.Metrics.StageScrollTop, step.Metrics.DocumentScrollTop-step.DocumentScrollDelta, step.Metrics.DocumentScrollTop, step.Metrics.BodyScrollTop-step.BodyScrollDelta, step.Metrics.BodyScrollTop, step.Metrics.DockPresent, step.Metrics.JourneyPresent, step.Metrics.MainOverflowY, step.MainClassBefore, step.Metrics.MainClass, step.WalkReadyBefore, step.Metrics.WalkReady, step.ScrollDiagBefore, step.Metrics.ScrollDiag)
+		if delta.ExpectedDeltaX != nil {
+			assert.InDelta(t, *delta.ExpectedDeltaX, delta.DeltaX, 1, "%s/%s request stepper must move with its header", scenario, step.StepName)
+			assert.Zero(t, delta.DeltaY, "%s/%s request stepper moved vertically", scenario, step.StepName)
+			continue
+		}
 		horizontalBudget := 4
 		switch delta.Anchor {
 		case "project_name", "needs_you", "stage_stepper":
