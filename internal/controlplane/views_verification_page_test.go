@@ -29,6 +29,9 @@ type verificationPageFixture struct {
 	live     genhighbay.LiveTargetLifecycle
 	model    *genhighbay.ModelConnection
 	roles    []*genhighbay.TeamRoleState
+
+	// prepareUnavailable makes the first preparation fail before the destination is confirmed.
+	prepareUnavailable bool
 }
 
 // TestViewsPageKeepsApprovalOnTheExactRun selects an earlier report, then
@@ -36,6 +39,7 @@ type verificationPageFixture struct {
 func TestViewsPageKeepsApprovalOnTheExactRun(t *testing.T) {
 	t.Parallel()
 	fixture := newVerificationPageFixture(t)
+	fixture.prepareUnavailable = true
 	user := asCaller(pageOwner, CallerUser)
 	guide := asCaller(pageOwner, CallerGuide)
 	agreed, err := fixture.GetChange(user, &genhighbay.GetChangePayload{ChangeID: fixture.current.ChangeID})
@@ -81,7 +85,21 @@ const findButton = (page, text) => page.$$("button").find(button => button.textC
 const link = (page, text) => page.$$("main a").find(item => item.textContent.trim() === text);
 const search = "?change=" + input.change + "&verdict=" + input.run;
 let page = await openPage(origin, {link: input.link, search});
+await until(() => page.text(".verification-destination").includes("Could not check the merge destination."),
+  "the decision area did not explain the missing destination");
+const recoverReview = findButton(page, "Review changes");
+expect(recoverReview && recoverReview.closest(".verification-destination") && !findButton(page, "Approve and merge"),
+  "the unprepared decision lost its inline review action or offered approval");
+recoverReview.focus();
+recoverReview.click();
+await until(() => page.$('button[aria-label="Open refund.txt"]'), "Review changes did not retry preparation");
+page.$('button[aria-label="Close Review changes"]').click();
+await until(() => page.doc.activeElement === recoverReview,
+  "closing the recovered comparison lost the original review button");
 const approve = await until(() => findButton(page, "Approve and merge"), "the exact current passed result was not actionable");
+expect(page.$(".verification-destination code").textContent === "main" &&
+  approve.closest('[aria-label="Decision"]').querySelector("button") === recoverReview,
+  "the current destination and review must come before the merge action");
 expect(page.text("main h1") === "1 scenario passed", "the verdict did not show the current result");
 link(page, "Evidence & runs").click();
 const picker = await until(() => page.$('main[data-view="verdict"] .verification-evidence [role="combobox"]'), "the run picker did not open");
@@ -169,6 +187,9 @@ await until(() => dialog(page) && page.text("main").includes("Your approval is s
 await until(() => page.text("[data-detail-pane] .dp-sub").includes(input.newTip.slice(0, 8)) && page.$('button[aria-label="Open refund.txt"]'),
   "the open comparison did not show the new destination");
 expect(!page.$(".merge-review-file"), "the new comparison carried over the old file selection");
+expect(findButton(page, "Review changes") === open, "changing the destination replaced the review button");
+page.$('button[aria-label="Close Review changes"]').click();
+await until(() => page.doc.activeElement === open, "closing after the destination changed lost keyboard focus");
 expect(!findButton(page, "Approve and merge"), "the saved approval offered to approve again");
 page.close();
 
@@ -576,7 +597,11 @@ func TestViewsPageMergesTheExplicitEarlierResult(t *testing.T) {
 const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
 const find = (text, root = "") => page.$$(root + " button").find(button => button.textContent === text && !button.disabled);
 const previous = await until(() => find("Merge last verified result", "main"), "the eligible earlier verification was unavailable");
-find("Review changes", "main").click();
+const review = find("Review changes", "main");
+expect(review && review.closest(".verification-destination")?.textContent.includes("Merges the earlier verified result into main") &&
+  previous.closest('[aria-label="Decision"]').querySelector("button") === review,
+  "the earlier result's destination and review must come before the merge action");
+review.click();
 await until(() => page.text(".dp-sub").includes("Last verified result"), "the comparison did not identify the earlier verified result");
 expect(page.sent("POST", "/verifications/" + input.earlier + "/merge-review").length > 0 &&
   page.sent("POST", "/verifications/" + input.run + "/merge-review").length === 0,
@@ -762,12 +787,16 @@ func (fixture *verificationPageFixture) VerifyBuildTarget(
 }
 
 // PrepareMergeReview supplies the same deterministic browser fixture for the
-// selected run and tip, including one continuation page.
+// selected run and tip, including one continuation page and an optional first refusal.
 func (fixture *verificationPageFixture) PrepareMergeReview(
 	_ context.Context, payload *genhighbay.PrepareMergeReviewPayload,
 ) (*genhighbay.MergeReview, error) {
 	fixture.mu.Lock()
 	defer fixture.mu.Unlock()
+	if fixture.prepareUnavailable {
+		fixture.prepareUnavailable = false
+		return nil, genhighbay.MakeUnavailable(errors.New("Could not check the merge destination."))
+	}
 	return &genhighbay.MergeReview{
 		ID:          genhighbay.MergeReviewID(mergeReviewID(payload.RunID, fixture.tip)),
 		Destination: &genhighbay.BranchCommit{Branch: "main", HeadCommit: fixture.tip},

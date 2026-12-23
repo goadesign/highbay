@@ -137174,7 +137174,7 @@ offline,
 pending,
 error: error62
 }) {
-let [confirmPrevious, setConfirmPrevious] = (0, import_react80.useState)(), [reviewPane, setReviewPane] = (0, import_react80.useState)(), reviewRunID = onMerge !== void 0 ? result.run_id : previous?.runID, offer = merged !== void 0 || reviewRunID === void 0 || branch === void 0 || branchCommit === void 0 ? void 0 : { runID: reviewRunID, branch, head: branchCommit }, reviewOpener = reviewPane?.runID === offer?.runID ? reviewPane?.opener : void 0, preparation = useMergeReview(request, offer, offline), review = preparation.review, previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : void 0;
+let [confirmPrevious, setConfirmPrevious] = (0, import_react80.useState)(), [reviewPane, setReviewPane] = (0, import_react80.useState)(), reviewRunID = onMerge !== void 0 ? result.run_id : previous?.runID, offer = merged !== void 0 || reviewRunID === void 0 || branch === void 0 || branchCommit === void 0 ? void 0 : { runID: reviewRunID, branch, head: branchCommit }, reviewOpener = reviewPane?.runID === offer?.runID ? reviewPane?.opener : void 0, preparation = useMergeReview(request, offer, offline), review = preparation.review, destinationStatus = offline ? "Reconnect to check the merge destination." : preparation.loading ? "Preparing the merge comparison\u2026" : preparation.message ?? "The merge destination is unavailable.", previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : void 0;
 async function applyReview(merge2) {
 merge2 === void 0 || review === void 0 || await merge2(review) === "stale" && preparation.invalidate();
 }
@@ -137455,10 +137455,17 @@ className: "verdict-decide surface-card",
 "data-primary-decision": onMerge !== void 0 || previous !== void 0 || void 0,
 "aria-label": "Decision",
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime111.jsxs)("div", { className: "verdict-decide-actions", children: [
-onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime111.jsx)(Button, { variant: "primary", disabled: pending || review === void 0, onClick: () => void applyReview(onMerge), children: pending ? "Merging\u2026" : approvalSaved ? "Merge" : "Approve and merge" }),
-previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime111.jsx)(Button, { variant: "secondary", disabled: pending || review === void 0, onClick: () => setConfirmPrevious(previous), children: "Merge last verified result" }),
-offer === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime111.jsx)(LinkButton, { variant: "text", disabled: offline, onClick: (event) => {
+/* @__PURE__ */ (0, import_jsx_runtime111.jsxs)("p", { className: "verification-destination", children: [
+review === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime111.jsx)("span", { role: reviewOpener === void 0 ? "status" : void 0, children: destinationStatus }) : /* @__PURE__ */ (0, import_jsx_runtime111.jsxs)(import_jsx_runtime111.Fragment, { children: [
+onMerge === void 0 ? "Merges the earlier verified result into " : "Merges this result into ",
+/* @__PURE__ */ (0, import_jsx_runtime111.jsx)("code", { children: review.destination.branch }),
+" at ",
+/* @__PURE__ */ (0, import_jsx_runtime111.jsx)("code", { children: review.destination.head_commit.slice(0, 8) }),
+"."
+] }),
+offer === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime111.jsxs)(import_jsx_runtime111.Fragment, { children: [
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime111.jsx)(LinkButton, { variant: "text", disabled: offline, "aria-expanded": reviewOpener !== void 0, onClick: (event) => {
 if (reviewOpener !== void 0) {
 setReviewPane(void 0);
 return;
@@ -137466,15 +137473,12 @@ return;
 setReviewPane({ runID: offer.runID, opener: event.currentTarget }), preparation.refresh();
 }, children: "Review changes" })
 ] }),
-review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime111.jsxs)("p", { className: "verification-destination", children: [
-onMerge === void 0 ? "Merges the earlier verified result into " : "Merges this result into ",
-/* @__PURE__ */ (0, import_jsx_runtime111.jsx)("code", { children: review.destination.branch }),
-" at ",
-/* @__PURE__ */ (0, import_jsx_runtime111.jsx)("code", { children: review.destination.head_commit.slice(0, 8) }),
-".",
-/* @__PURE__ */ (0, import_jsx_runtime111.jsx)("small", { children: "Merging deploys nothing." })
+review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime111.jsx)("small", { children: "Merging deploys nothing." })
 ] }),
-reviewOpener !== void 0 ? null : preparation.loading ? /* @__PURE__ */ (0, import_jsx_runtime111.jsx)("p", { role: "status", children: "Preparing the merge comparison\u2026" }) : preparation.message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime111.jsx)("p", { role: "status", children: preparation.message })
+/* @__PURE__ */ (0, import_jsx_runtime111.jsxs)("div", { className: "verdict-decide-actions", children: [
+onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime111.jsx)(Button, { variant: "primary", disabled: pending || review === void 0, onClick: () => void applyReview(onMerge), children: pending ? "Merging\u2026" : approvalSaved ? "Merge" : "Approve and merge" }),
+previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime111.jsx)(Button, { variant: "secondary", disabled: pending || review === void 0, onClick: () => setConfirmPrevious(previous), children: "Merge last verified result" })
+] })
 ]
 }
 ),

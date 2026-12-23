@@ -88,6 +88,9 @@ export function VerdictView({
   const reviewOpener = reviewPane?.runID === offer?.runID ? reviewPane?.opener : undefined;
   const preparation = useMergeReview(request, offer, offline);
   const review = preparation.review;
+  const destinationStatus = offline ? "Reconnect to check the merge destination."
+    : preparation.loading ? "Preparing the merge comparison…"
+      : preparation.message ?? "The merge destination is unavailable.";
   const previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : undefined;
 
   async function applyReview(merge: ((prepared: MergeReview) => Promise<"stale" | "settled">) | undefined) {
@@ -508,6 +511,32 @@ export function VerdictView({
             data-primary-decision={onMerge !== undefined || previous !== undefined || undefined}
             aria-label="Decision"
           >
+            <p className="verification-destination">
+              {review === undefined ? (
+                <span role={reviewOpener === undefined ? "status" : undefined}>{destinationStatus}</span>
+              ) : (
+                <>
+                  {onMerge === undefined ? "Merges the earlier verified result into " : "Merges this result into "}
+                  <code>{review.destination.branch}</code> at <code>{review.destination.head_commit.slice(0, 8)}</code>.
+                </>
+              )}
+              {offer === undefined ? null : (
+                <>
+                  {" "}
+                  <LinkButton variant="text" disabled={offline} aria-expanded={reviewOpener !== undefined} onClick={(event) => {
+                    if (reviewOpener !== undefined) {
+                      setReviewPane(undefined);
+                      return;
+                    }
+                    setReviewPane({ runID: offer.runID, opener: event.currentTarget });
+                    preparation.refresh();
+                  }}>
+                    Review changes
+                  </LinkButton>
+                </>
+              )}
+              {review === undefined ? null : <small>Merging deploys nothing.</small>}
+            </p>
             <div className="verdict-decide-actions">
               {onMerge === undefined ? null : (
                 <Button variant="primary" disabled={pending || review === undefined} onClick={() => void applyReview(onMerge)}>
@@ -519,29 +548,7 @@ export function VerdictView({
                   Merge last verified result
                 </Button>
               )}
-              {offer === undefined ? null : (
-                <LinkButton variant="text" disabled={offline} onClick={(event) => {
-                  if (reviewOpener !== undefined) {
-                    setReviewPane(undefined);
-                    return;
-                  }
-                  setReviewPane({ runID: offer.runID, opener: event.currentTarget });
-                  preparation.refresh();
-                }}>
-                  Review changes
-                </LinkButton>
-              )}
             </div>
-            {review === undefined ? null : (
-              <p className="verification-destination">
-                {onMerge === undefined ? "Merges the earlier verified result into " : "Merges this result into "}
-                <code>{review.destination.branch}</code> at <code>{review.destination.head_commit.slice(0, 8)}</code>.
-                <small>Merging deploys nothing.</small>
-              </p>
-            )}
-            {reviewOpener !== undefined ? null : preparation.loading ? (
-              <p role="status">Preparing the merge comparison…</p>
-            ) : preparation.message === undefined ? null : <p role="status">{preparation.message}</p>}
           </section>
         )}
         <div className="section-heading">
