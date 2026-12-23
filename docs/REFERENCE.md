@@ -3966,6 +3966,10 @@ slice that no longer passes returns to the queue with a finding.
 If Highbay cannot confirm that the Go commands validating new manifests
 stopped, it keeps the current base and returns a
 [server fault that requires an operator check](#unconfirmed-studio-go-commands).
+The same holds when Highbay cannot confirm that the Go commands rechecking a
+replayed slice stopped. That slice keeps its earlier check, and Highbay saves
+the base transition as stopped with that reason, even while the server is
+stopping, so a restart does not recheck the slice again.
 While a saved base transition has stopped, the project owner must address the
 reason and finish setup before a Builder can continue updating dependencies.
 
@@ -4841,7 +4845,8 @@ Highbay leaves that work stopped. After addressing the reason, use
 
 If Highbay could not confirm that its Go commands stopped, it keeps their
 files. The person running Highbay checks that the commands have ended before
-choosing **Retry build setup**.
+choosing **Retry build setup**. This includes rechecking a checked slice
+carried onto the new target; the slice keeps its earlier check.
 
 ### `defer_proposal`
 

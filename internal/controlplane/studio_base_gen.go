@@ -21,6 +21,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -474,9 +475,27 @@ func (c *ControlPlane) completePendingBaseGeneration(
 	nextGen := pending.Generation
 	step := "prepare_base"
 	defer func() {
-		if err != nil && pending.Target != nil && c.serverCtx.Err() == nil {
-			err = errors.Join(err, c.stopDependencyTarget(pending.Target.ID, step, err))
+		if err == nil || pending.Target == nil {
+			return
 		}
+		// Go commands that may still run outrank a shutdown: the saved stop
+		// keeps the next server from replaying the recheck beside them, and
+		// its reason names no folder.
+		span := trace.SpanFromContext(ctx)
+		fault, stopped := unconfirmedStopFault(span, err, "Build setup")
+		if stopped {
+			err = fault
+		} else if c.serverCtx.Err() != nil {
+			return
+		}
+		saveErr := c.stopDependencyTarget(pending.Target.ID, step, err)
+		if stopped {
+			if saveErr != nil {
+				span.RecordError(saveErr)
+			}
+			return
+		}
+		err = errors.Join(err, saveErr)
 	}()
 
 	nextBaseCommit, err = c.publishPendingStudioBase(ctx, repo, prefix, current.AttemptID, nextGen)
@@ -498,9 +517,13 @@ func (c *ControlPlane) completePendingBaseGeneration(
 			return "", false, err
 		}
 		if sl.State == "checked" {
-			transplanted[sl.ServiceKey] = c.transplantAndRecheckSlice(
+			outcome, stopped := c.transplantAndRecheckSlice(
 				ctx, repo, prefix, next, nextGen, prevBaseCommit, sl, current.DesignDeps,
 			)
+			if stopped != nil {
+				return "", false, stopped
+			}
+			transplanted[sl.ServiceKey] = outcome
 		}
 	}
 

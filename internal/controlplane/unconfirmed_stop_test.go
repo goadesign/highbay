@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -141,6 +143,27 @@ func TestRepairCheckSavesTheStop(t *testing.T) {
 	assert.NoError(t, stoppedErr)
 	assert.Equal(t, "Highbay could not evaluate the updated design.", design.Message)
 	assert.NotNil(t, output)
+}
+
+// TestRepairCheckReadsAKeptMarker runs a repair check through the real helper
+// boundary. A helper that keeps its marker and reports an interrupted test,
+// as one does after a stop it could not confirm, gives a setup failure that
+// says the Go commands may still run, not an interrupted check to retry.
+func TestRepairCheckReadsAKeptMarker(t *testing.T) {
+	cp := newControlPlane(t, Options{
+		CardsDir: filepath.Join(realTempDir(t), "cards"), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+	})
+	interrupted := repairSetupFailure(newOperationID(), "The check was canceled before it finished.")
+	interrupted.State = "interrupted"
+	standInCheckHelper(t, cp, checkHelperResult{Repair: interrupted})
+	check := cp.runRepairModuleCheck(t.Context(), newOperationID(), checkToolRepair,
+		func(_ context.Context, source string, _ *os.Root) (string, error) {
+			return "", os.WriteFile(filepath.Join(source, "go.mod"), []byte("module example.test/source\n"), 0o600)
+		})
+	require.NotNil(t, check)
+	assert.Equal(t, "setup_failed", check.State)
+	assert.Equal(t, new("Highbay could not confirm that the repair check's Go commands stopped, so it kept their "+
+		"files. Make sure none of them is still running, then retry the repair check."), check.Message)
 }
 
 // TestRepositoryHeadSnapshotNamesTheStop checks the Studio snapshot of the

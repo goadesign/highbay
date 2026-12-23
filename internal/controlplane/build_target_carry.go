@@ -210,9 +210,13 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 		if err := c.saveGeneratedTarget(next); err != nil {
 			return err
 		}
-		carry[slice.ServiceKey] = c.transplantAndRecheckSlice(
+		outcome, err := c.transplantAndRecheckSlice(
 			ctx, repo, prefix, next, generation, saved.CurrentBaseCommit(), slice, revision.designDeps,
 		)
+		if err != nil {
+			return err
+		}
+		carry[slice.ServiceKey] = outcome
 	}
 	if next.RecheckingService != "" {
 		next.RecheckingService = ""

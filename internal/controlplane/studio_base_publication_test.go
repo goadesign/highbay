@@ -39,9 +39,10 @@ func TestStudioSliceCarriedOntoANewBaseNamesItsDisallowedPaths(t *testing.T) {
 		"gen/orders/service.go": "package orders\n",
 	})
 
-	outcome := (&ControlPlane{}).transplantAndRecheckSlice(t.Context(), repo, "",
+	outcome, err := (&ControlPlane{}).transplantAndRecheckSlice(t.Context(), repo, "",
 		buildTargetTransition{BaseCommit: next}, 1, base,
 		sliceAssignment{ServiceKey: "orders", SliceCommit: slice}, nil)
+	require.NoError(t, err)
 
 	assert.False(t, outcome.passed)
 	assert.Empty(t, outcome.sliceCommit)
@@ -49,6 +50,6 @@ func TestStudioSliceCarriedOntoANewBaseNamesItsDisallowedPaths(t *testing.T) {
 		"The checked work must contain only allowed changes under services/orders/ and in the files Go builds "+
 		"into the project's command package at the module root. Preserve the existing work and run check_project "+
 		"again. Disallowed modified paths: AGENTS.md, README.md.", outcome.finding)
-	_, err := os.Stat(filepath.Join(repo, "AGENTS.md"))
+	_, err = os.Stat(filepath.Join(repo, "AGENTS.md"))
 	assert.ErrorIs(t, err, os.ErrNotExist, "the recheck reads Git objects and leaves the checkout alone")
 }
