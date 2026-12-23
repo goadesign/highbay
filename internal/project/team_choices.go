@@ -3,6 +3,7 @@ package project
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -19,10 +20,26 @@ type (
 	// roleChoice is the project's saved model and permission preference for
 	// one role. project.json stores it in the SavedAgentChoice shape the team
 	// snapshot returns, written by the generated encoder. Reading it ignores
-	// keys the shape does not name, so validateTeamPreferences, not the
-	// decoder, refuses a saved choice without a valid permission, and the
-	// record still reserves its port (see otherProjects).
+	// keys the shape does not name and reads an absent or damaged permission
+	// as none, so validateTeamPreferences, not the decoder, refuses that
+	// choice by role, and the record still reserves its port (see
+	// otherProjects).
 	roleChoice genhighbay.SavedAgentChoice
+	// damagedSavedChoice is a saved choice in project.json that Highbay
+	// refuses to start a role from. It names the role and what is unusable,
+	// so the person repairs that one choice. Deleting it would also drop the
+	// role's permission, and the role would then start with the project
+	// default, which runs unattended.
+	damagedSavedChoice struct {
+		// role is the choice's key in saved_choices.
+		role string
+		// reason says what is unusable, as a predicate of the choice.
+		reason string
+		// permissionOnly is true when the choice is valid except for its
+		// absent or damaged permission, so setting permission prompts on
+		// repairs it and keeps its model.
+		permissionOnly bool
+	}
 	// agentPreferences is the saved launch input for one resolution. Previous
 	// programs are keyed by role because one resolution launches at most one
 	// permission configuration per role.
@@ -519,6 +536,44 @@ func (choice roleChoice) MarshalJSON() ([]byte, error) {
 	return genhighbay.EncodeSavedAgentChoice((*genhighbay.SavedAgentChoice)(&choice))
 }
 
+// UnmarshalJSON reads a saved choice as project.json stores it. A permission
+// that is absent or does not decode reads as none, which checkSavedChoice
+// refuses by role; Highbay never assumes a permission for it.
+func (choice *roleChoice) UnmarshalJSON(data []byte) error {
+	var model genhighbay.RoleAgentModel
+	if err := json.Unmarshal(data, &model); err != nil {
+		return err
+	}
+	var stored struct {
+		Permission json.RawMessage `json:"permission"`
+	}
+	if err := json.Unmarshal(data, &stored); err != nil {
+		return err
+	}
+	*choice = roleChoice{Client: model.Client, Program: model.Program, Model: model.Model, Thinking: model.Thinking}
+	var permission genhighbay.RolePermission
+	if len(stored.Permission) > 0 && json.Unmarshal(stored.Permission, &permission) == nil {
+		choice.Permission = permission
+	}
+	return nil
+}
+
+// Error names the role's saved choice and what is unusable.
+func (damaged damagedSavedChoice) Error() string {
+	return fmt.Sprintf("saved choice %q %s", damaged.role, damaged.reason)
+}
+
+// repair is the step, after restoring a good copy, that keeps the role's
+// model without starting it unattended, or empty when no edit of the
+// permission alone repairs the choice.
+func (damaged damagedSavedChoice) repair() string {
+	if !damaged.permissionOnly {
+		return ""
+	}
+	return fmt.Sprintf(`. Without such a copy, set "permission" in saved_choices.%q to {"type":"checks_on","value":{}}: `+
+		"the role keeps its model and starts with permission prompts on", damaged.role)
+}
+
 // modelChoice supplies the saved model fields for installed-client selection.
 func (choice roleChoice) modelChoice() *genhighbay.RoleAgentChoice {
 	return &genhighbay.RoleAgentChoice{
@@ -678,11 +733,8 @@ func validateTeamPreferences(record Record) error {
 		return errors.New("invalid saved parallel Builder limit")
 	}
 	for _, role := range slices.Sorted(maps.Keys(record.SavedChoices)) {
-		if !choiceRole(role) || !validSavedChoice(record.SavedChoices[role]) {
-			return fmt.Errorf(
-				"saved choice %q has no valid model and permission; delete %q from saved_choices to use the default for that role",
-				role, role,
-			)
+		if err := checkSavedChoice(role, record.SavedChoices[role]); err != nil {
+			return err
 		}
 	}
 	notices := map[string]bool{}
@@ -698,6 +750,23 @@ func validateTeamPreferences(record Record) error {
 			return errors.New("invalid saved person question")
 		}
 		questionIDs[question.ID] = true
+	}
+	return nil
+}
+
+// checkSavedChoice refuses a saved choice Highbay could not start its role
+// from as saved. It tests the model fields with permission prompts on, so the
+// refusal says whether setting prompts on would repair the choice.
+func checkSavedChoice(role string, choice roleChoice) error {
+	withPrompts := choice
+	withPrompts.Permission = genhighbay.NewRolePermissionChecksOn(&genhighbay.PermissionPrompts{})
+	switch {
+	case !choiceRole(role):
+		return damagedSavedChoice{role: role, reason: "names no Highbay role"}
+	case !validSavedChoice(withPrompts):
+		return damagedSavedChoice{role: role, reason: "has no valid model"}
+	case !validSavedChoice(choice):
+		return damagedSavedChoice{role: role, reason: "has no valid permission", permissionOnly: true}
 	}
 	return nil
 }

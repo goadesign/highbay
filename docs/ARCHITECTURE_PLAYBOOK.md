@@ -538,9 +538,11 @@ The project record owns the preferences saved in **Models**. Each saved
 choice in `project.json` has the same generated shape `GET /team` returns:
 the executable, model and effort, and a required permission
 (`project_default`, `checks_on`, or `unattended` for one exact executable).
-Opening the project refuses a saved choice without a valid permission and
-names the role to delete; the record still decodes, so other projects keep
-its port reserved. A Discover or Build request carries the chosen
+Opening the project refuses a saved choice whose permission is absent or
+does not decode, and names the role to restore from a good copy or to give
+permission prompts. It never reads that choice as `project_default`, which
+would start the role unattended. The record still decodes, so other projects
+keep its port reserved. A Discover or Build request carries the chosen
 executable, model, and effort. The project server saves those fields under
 the same lock that protects explicit permission edits, so a draft cannot
 replace the current permission choice. A permission edit and a managed start

@@ -699,8 +699,9 @@ func recordReadError(dir, project string, err error) error {
 
 // stateFileError names the record of the project folder project, kept in its private
 // state folder dir, and the step that repairs it: a record this account cannot read
-// gets its permissions back, and a damaged one is restored, or its folder set aside so
-// the project folder starts again as a new, empty project. Discovery walks up through
+// gets its permissions back, a saved choice Highbay refuses is restored or given
+// permission prompts, never deleted, and a damaged record is restored, or its folder
+// set aside so the project folder starts again as a new, empty project. Discovery walks up through
 // parent folders, so project can be a parent of the folder where Highbay starts; the step
 // names project as the folder to start Highbay in, since a start in a subfolder would
 // create a new project for that subfolder instead.
@@ -708,6 +709,10 @@ func stateFileError(dir, project string, err error) error {
 	path := filepath.Join(dir, "project.json")
 	if errors.Is(err, errNotPrivateFile) || errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.ELOOP) {
 		return fmt.Errorf("the record of the Highbay project in %s cannot be read: %s: %w; make it a regular file of this account that only this account can read and write (chmod 600 %s, and chown it to this account if another account owns it), then try again", project, path, err, path)
+	}
+	var choice damagedSavedChoice
+	if errors.As(err, &choice) {
+		return fmt.Errorf("the record of the Highbay project in %s has a saved choice Highbay can't start a role from: %s: %w; restore %s from a copy where that choice is intact, then try again%s", project, path, err, path, choice.repair())
 	}
 	return fmt.Errorf("the record of the Highbay project in %s is damaged: %s: %w; restore it from a backup and try again, or move the folder %s out of %s, then start Highbay in %s again to make that project folder a new, empty Highbay project", project, path, err, dir, filepath.Dir(dir), project)
 }
