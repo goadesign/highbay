@@ -549,7 +549,7 @@ func answersContext(
 		if answer.Implemented {
 			kept.WriteString("\n\n" + quote)
 		} else {
-			waiting.WriteString("\n\nQuestion `" + answer.QuestionID + "`" + label + ":\n\n" + quote)
+			waiting.WriteString("\n\nQuestion " + literalMessageIdentifier(answer.QuestionID) + label + ":\n\n" + quote)
 		}
 	}
 	where := " (change `" + requested.ChangeID + "`, request revision `" + requested.RequestRevision + "`)"

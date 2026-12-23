@@ -41,7 +41,7 @@ func literalMessageMarkdown(text, linePrefix string) string {
 		case indent && char == '\t':
 			literal.WriteString("&#9;")
 		default:
-			if strings.ContainsRune("\\`*_{}[]<>=#+-.!~|^:", char) {
+			if strings.ContainsRune("\\`*_){}[]<>=#+-.!~|^:", char) {
 				literal.WriteByte('\\')
 			}
 			literal.WriteRune(char)

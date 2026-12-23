@@ -286,9 +286,9 @@ func TestMessageContextIsLiteral(t *testing.T) {
 		{
 			name: "story", to: "guide",
 			context: genhighbay.NewTeamMessageSubjectStoryFlow(&genhighbay.StoryFlowRef{
-				Story: "Notify @reviewer", FlowKey: new("@reviewer"), ChangeID: new("@reviewer"),
+				Story: "Notify @reviewer\n1) Keep this line", FlowKey: new("@reviewer"), ChangeID: new("@reviewer"),
 			}),
-			want: "Notify &#64;reviewer, flow &#64;reviewer, change &#64;reviewer",
+			want: "Notify &#64;reviewer  \n1\\) Keep this line, flow &#64;reviewer, change &#64;reviewer",
 		},
 		{
 			name: "revision", to: "guide",
@@ -721,20 +721,20 @@ func TestSendMessageBroadcastStartsRegisteredDesignRoles(t *testing.T) {
 func TestSendMessageQuotesSavedAnswers(t *testing.T) {
 	question := "Should we notify @all members when a hold expires?"
 	for _, test := range []struct {
-		name, text, answer string
-		option             bool
+		name, text, answer, questionID string
+		option                         bool
 		// context is the quoted question, with the option the person chose.
 		context string
 		// started lists the design roles the send starts, in order.
 		started []string
 	}{
 		{
-			name: "a chosen option", text: "I chose this option.", answer: "Email @all waitlisted patrons", option: true,
-			context: "Question `q1`:\n\n> Should we notify &#64;all members when a hold expires?  \n> → Email &#64;all waitlisted patrons\n\n",
+			name: "a chosen option", questionID: "@reviewer", text: "I chose this option.", answer: "Email @all waitlisted patrons", option: true,
+			context: "Question &#64;reviewer:\n\n> Should we notify &#64;all members when a hold expires?  \n> → Email &#64;all waitlisted patrons\n\n",
 			started: []string{"guide"},
 		},
 		{
-			name: "the person's own words", text: "Ask @Skeptic first.", answer: "Ask @Skeptic first.",
+			name: "the person's own words", questionID: "q1", text: "Ask @Skeptic first.", answer: "Ask @Skeptic first.",
 			context: "Question `q1`, answered by my message above:\n\n> Should we notify &#64;all members when a hold expires?\n\n",
 			started: []string{"guide", "skeptic"},
 		},
@@ -748,9 +748,9 @@ func TestSendMessageQuotesSavedAnswers(t *testing.T) {
 
 			message, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
 				To: "guide", Text: test.text, Context: genhighbay.NewTeamMessageSubjectReviseAnswers(&genhighbay.DraftAmbiguityAnswers{
-					ChangeID: "holds", RequestRevision: "rev-4", Answers: map[string]string{"q1": test.answer},
+					ChangeID: "holds", RequestRevision: "rev-4", Answers: map[string]string{test.questionID: test.answer},
 				}),
-			}, []controlplane.RequestedAnswer{{QuestionID: "q1", Question: question, Answer: test.answer, Option: test.option}})
+			}, []controlplane.RequestedAnswer{{QuestionID: test.questionID, Question: question, Answer: test.answer, Option: test.option}})
 			require.NoError(t, err)
 
 			posts := fakes.chorus.posted()
