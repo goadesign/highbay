@@ -123,12 +123,12 @@ func (c *ControlPlane) ConfirmCheckStopped(ctx context.Context, p *genhighbay.Co
 	}
 	if dependencies {
 		confirmed := *check
-		confirmed.State, confirmed.Message = "failed", "The dependency check did not finish. Retry it on this commit."
+		confirmed.State, confirmed.Message = "failed", "The dependency check did not finish on this commit."
 		saved.Dependencies = &confirmed
 	} else {
 		confirmed := *saved.Baseline
 		confirmed.FailureReason = new(genhighbay.BaselineFailureReason("cleanup_confirmed"))
-		confirmed.Message = new("The baseline check did not finish. Run the tests again to check the same commit.")
+		confirmed.Message = new("The baseline tests did not finish on this commit.")
 		saved.Baseline = &confirmed
 	}
 	err = c.cards.saveAdoption(saved)
@@ -272,7 +272,7 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 		check.State = "cleanup_failed"
 	case err != nil:
 		check.State = "failed"
-		check.Message = "Highbay could not run the dependency check. Retry it on this commit."
+		check.Message = "Highbay could not run the dependency check on this commit."
 	case found.State == "missing_manifest":
 		check.State = "missing_manifest"
 		check.Message = "Commit go.mod and go.sum for the selected module, then reopen the saved request in Discover."

@@ -217,7 +217,7 @@ while :; do sleep 1; done
 	unflushed := view.Adoption.Baseline
 	assert.NotEqual(t, accepted.OpID, unflushed.OpID)
 	assert.Equal(t, "interrupted", unflushed.State)
-	assert.Equal(t, new("Highbay has no result for this check. Run the baseline tests again."), unflushed.Message)
+	assert.Equal(t, new("Highbay has no result for this check."), unflushed.Message)
 	assert.NoDirExists(t, filepath.Join(cp.checkWorkDir, unflushed.OpID), "no helper ran")
 	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), view.Adoption.NextAction)
 

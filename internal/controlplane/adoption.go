@@ -579,7 +579,7 @@ func (c *ControlPlane) workspaceAdoption(
 	case baseline != nil && baseline.State == "running" && baseline.OpID != active:
 		interrupted := *baseline
 		interrupted.State = "interrupted"
-		interrupted.Message = new("Highbay has no result for this check. Run the baseline tests again.")
+		interrupted.Message = new("Highbay has no result for this check.")
 		baseline = &interrupted
 	}
 	readiness := "resolve_findings"
