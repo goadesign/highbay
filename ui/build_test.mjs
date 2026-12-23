@@ -5350,6 +5350,10 @@ test("Project channel read marks count only unread incoming posts and land New m
       { name: "a reader who stays lands on the first unread post", landsOn: "#team:2" },
       { name: "a reader who focuses another control keeps it", moveOn: (page) => { page.activeElement = control(); } },
       { name: "a reader who opens Activity stays there", moveOn: (page, ctrl) => ctrl.selectTab("activity") },
+      { name: "a reader who returns from Activity keeps their place", moveOn: (page, ctrl) => {
+        ctrl.selectTab("activity");
+        ctrl.selectTab("channel");
+      } },
     ];
     for (const scenario of cases) await t.test(scenario.name, async () => {
       const page = { activeElement: editor, visibilityState: "visible" };
@@ -5377,6 +5381,37 @@ test("Project channel read marks count only unread incoming posts and land New m
       assert.equal(ctrl.unreadIn(messages), scenario.landsOn === undefined ? 0 : 2,
         "posts shown while the landing waited are read only when it lands nowhere");
     });
+  });
+
+  // An otherwise empty project shows the Agents box for the person's inbox.
+  // While Chorus is offline, the transcript already loaded keeps it.
+  await t.test("a loaded inbox post keeps the Agents box while Chorus is offline", async () => {
+    const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", new Map(), {
+      document: { activeElement: null, visibilityState: "visible" },
+    });
+    const direct = { ...post(1, "peer"), id: "@you:1", target: "@you", sender_role: "peer", incoming_generation: "i1" };
+    const team = { team: "team", channel: "#team", chorus_status: "connected", roles: [], recent_messages: [],
+      conversation_version: "v1" };
+    const signal = new AbortController().signal;
+    let view = activity({ generation, latest_incoming_seq: 0 });
+    let refreshing;
+    const ctrl = createAgentsController({
+      draftScope: "project-a",
+      request: async () => ({ ok: true, result: { team: "team", channel: "#team", chorus_status: "connected", messages: [direct] } }),
+      refresh: () => (refreshing = ctrl.refreshConversationIfNeeded(team, [], signal, view)),
+      render: () => {}, canAct: () => true, isSessionActive: () => true,
+    });
+    await ctrl.refreshConversationIfNeeded(team, [], signal, view);
+    view = activity({ generation, latest_incoming_seq: 0 }, { target: "@you", generation: "i1", latest_incoming_seq: 1 });
+    ctrl.openNewMessages({});
+    await refreshing;
+    ctrl.collapse();
+    await ctrl.refreshConversationIfNeeded(team, [], signal, undefined);
+    assert.equal(ctrl.state.newMessages, false, "an offline refresh claims nothing unread");
+    assert.equal(ctrl.state.inboxHasPost, true, "the loaded inbox post keeps the Agents box");
+    ctrl.state.conversation = { ...ctrl.state.conversation, messages: [{ ...direct, sender: "you", sender_role: "you" },
+      post(2, "architect")] };
+    assert.equal(ctrl.state.inboxHasPost, false, "the person's own posts and channel posts are not the inbox");
   });
 });
 

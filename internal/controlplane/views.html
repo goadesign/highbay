@@ -121688,9 +121688,11 @@ get newMessages() {
 return activity !== void 0 && hasUnread(readMarks.marks, activity);
 },
 // inboxHasPost says someone else posted to the person's inbox, read or
-// not. The workspace's channel preview leaves the inbox out.
-get inboxHasPost() {
-return activity !== void 0 && activity.inbox.latest_incoming_seq > 0;
+// not, which the workspace's channel preview leaves out. While Chorus
+// supplies no view, the transcript Project channel last loaded answers,
+// since its posts stay readable then.
+inboxHasPost(loaded) {
+return activity !== void 0 ? activity.inbox.latest_incoming_seq > 0 : loaded.some((message) => message.target.startsWith("@") && message.sender_role !== "you");
 },
 // holding says a landing holds reading.
 get holding() {
@@ -121965,7 +121967,7 @@ get newMessages() {
 return reading.newMessages;
 },
 get inboxHasPost() {
-return reading.inboxHasPost;
+return reading.inboxHasPost(this.conversation?.messages ?? []);
 },
 quickMessageOpen: !1,
 quickMessageOpener: null,
@@ -122121,7 +122123,7 @@ landingFocus = document.activeElement, reading.hold(), reveal("channel", trigger
 }
 function landOnFirstUnread() {
 if (!reading.holding) return;
-let stayed = state.open && state.tab === "channel" && stillOwnsFocus(landingFocus), first = reading.release(stayed ? state.conversation?.messages : void 0);
+let first = reading.release(stillOwnsFocus(landingFocus) ? state.conversation?.messages : void 0);
 first !== void 0 && (state.focusMessageID = first.id, state.focusMessageSeq++);
 }
 function storageChanged(key) {
@@ -122138,7 +122140,7 @@ function reveal(tab, opener) {
 claimAgentsSlot(), show(tab, opener);
 }
 function show(tab, opener) {
-state.open || (tab === "channel" && (state.terminal = null), state.opener = opener ?? (typeof document < "u" && document.activeElement instanceof HTMLElement ? document.activeElement : null)), tab === "channel" && (state.quickMessageOpen = !1, state.quickMessageOpener = null, state.arrivalToastKey = null, cancelQuickMessageRestore()), state.open = !0, state.tab = tab, host.render(), host.refresh();
+state.open || (tab === "channel" && (state.terminal = null), state.opener = opener ?? (typeof document < "u" && document.activeElement instanceof HTMLElement ? document.activeElement : null)), tab === "channel" && (state.quickMessageOpen = !1, state.quickMessageOpener = null, state.arrivalToastKey = null, cancelQuickMessageRestore()), tab !== "channel" && reading.release(), state.open = !0, state.tab = tab, host.render(), host.refresh();
 }
 function openChannel() {
 reveal("channel");

@@ -35,9 +35,12 @@ export function createChannelReading(scope: string, render: () => void) {
       return activity !== undefined && hasUnread(readMarks.marks, activity);
     },
     // inboxHasPost says someone else posted to the person's inbox, read or
-    // not. The workspace's channel preview leaves the inbox out.
-    get inboxHasPost(): boolean {
-      return activity !== undefined && activity.inbox.latest_incoming_seq > 0;
+    // not, which the workspace's channel preview leaves out. While Chorus
+    // supplies no view, the transcript Project channel last loaded answers,
+    // since its posts stay readable then.
+    inboxHasPost(loaded: readonly TeamMessage[]): boolean {
+      if (activity !== undefined) return activity.inbox.latest_incoming_seq > 0;
+      return loaded.some((message) => message.target.startsWith("@") && message.sender_role !== "you");
     },
     // holding says a landing holds reading.
     get holding(): boolean {

@@ -129,7 +129,7 @@ export function createAgentsController(host: AgentsControllerHost) {
       return reading.newMessages;
     },
     get inboxHasPost(): boolean {
-      return reading.inboxHasPost;
+      return reading.inboxHasPost(this.conversation?.messages ?? []);
     },
     quickMessageOpen: false,
     quickMessageOpener: null as HTMLElement | null,
@@ -448,13 +448,13 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   // landOnFirstUnread focuses the first unread post in the current
   // transcript, through the same request an explicit message link uses. It
-  // lands only while Project channel still shows and the person has not
-  // moved focus since opening it. Without an unread post in it, as when
-  // another tab read them, Project channel stays where the reader left it.
+  // lands only if the person has not moved focus since opening it; closing
+  // the panel or leaving Project channel already ended the landing. Without
+  // an unread post in it, as when another tab read them, Project channel
+  // stays where the reader left it.
   function landOnFirstUnread() {
     if (!reading.holding) return;
-    const stayed = state.open && state.tab === "channel" && stillOwnsFocus(landingFocus);
-    const first = reading.release(stayed ? state.conversation?.messages : undefined);
+    const first = reading.release(stillOwnsFocus(landingFocus) ? state.conversation?.messages : undefined);
     if (first === undefined) return;
     state.focusMessageID = first.id;
     state.focusMessageSeq++;
@@ -504,6 +504,9 @@ export function createAgentsController(host: AgentsControllerHost) {
       state.arrivalToastKey = null;
       cancelQuickMessageRestore();
     }
+    // Leaving Project channel ends a "New messages" landing still waiting
+    // for its transcript, so coming back cannot revive it.
+    if (tab !== "channel") reading.release();
     state.open = true;
     state.tab = tab;
     host.render();
