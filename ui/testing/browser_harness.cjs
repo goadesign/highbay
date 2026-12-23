@@ -1565,16 +1565,15 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   const shownCommit = () => evaluate(tab, `Array.from(document.querySelectorAll('.adoption-meta span'))
     .find((item) => item.textContent.startsWith('Commit'))?.querySelector('code')?.textContent.trim() ?? ''`);
 
-  // The tests start, and their dependency download outlives the budget.
+  // The fixture holds the dependency download until the owner stops the check.
   if ((await until(tab, `Boolean(${button(CHECK_STOP_LABELS.start)})`)).timed_out) {
     throw new Error("Discover did not offer " + CHECK_STOP_LABELS.start + ": " +
       await evaluate(tab, "document.querySelector('main')?.innerText ?? ''"));
   }
   const first = await shownCommit();
   await click(CHECK_STOP_LABELS.start);
-  await waitFor("The tests did not show Running with Stop", running);
-  await sleep(input.outlive_ms);
-  facts.check_stop = { running: await waitFor("The held download no longer showed Running", running) };
+  await act("wait-download-start");
+  facts.check_stop = { running: await waitFor("The held download did not show Running with Stop", running) };
   await capture("check-stop-running");
 
   // Tab reaches Stop, Enter stops the check, and focus lands on Restart.

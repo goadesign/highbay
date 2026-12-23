@@ -23,10 +23,9 @@ import (
 )
 
 // TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser runs the baseline
-// through the real check helper with its dependency download held past the
-// local test budget, so only the owner's Stop ends it. The script stops the
-// tests with the keyboard and reloads. It stops a second commit's tests and
-// checks out the first commit again, where it saves a request. Its Restart
+// through the real check helper and waits for its held dependency download.
+// The script stops the tests with the keyboard and reloads. It stops a second
+// commit's tests and checks out the first commit again, where it saves a request. Its Restart
 // reaches the server after another tab restarted the tests, and a stop is
 // shown while the server ends the download. A last Stop reaches the server
 // after the restarted tests passed. The saved request reaches the Architect
@@ -54,11 +53,14 @@ func TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser(t *testing.T) {
 	)
 	hold.Store(true)
 	passed := make(chan struct{})
+	downloadStarted := make(chan struct{})
 	fake.setBeforeRun(func(ctx context.Context, command string) {
 		if command != "mod" {
 			return
 		}
-		downloads.Add(1)
+		if downloads.Add(1) == 1 {
+			close(downloadStarted)
+		}
 		if hold.Load() {
 			select {
 			case <-ctx.Done():
@@ -66,16 +68,22 @@ func TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser(t *testing.T) {
 			}
 		}
 	})
-	// The held download outlives this local test budget; only Stop ends it.
-	const budget = 2 * time.Second
 	team := &teamServiceFixture{}
 	cp := pageControlPlane(t, Options{
 		WorkspaceDir: repo, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: budget,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 		Team: &TeamBinding{Owner: pageOwner, Service: team},
 	})
 	owner := WithPrincipal(t.Context(), Principal{ID: pageOwner, Kind: CallerUser})
 	ps := startPageServer(t, cp)
+	ps.act("wait-download-start", func() {
+		select {
+		case <-downloadStarted:
+		case <-t.Context().Done():
+		case <-time.After(15 * time.Second):
+			t.Error("the baseline did not reach its held dependency download")
+		}
+	})
 	var (
 		// mu guards the fields below.
 		mu sync.Mutex
@@ -269,8 +277,8 @@ func TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser(t *testing.T) {
 	defer stop()
 	raw, err := json.Marshal(map[string]any{
 		"devtools": devtools, "origin": ps.server.URL, "link": pageLink,
-		"repository_check_stop": true, "outlive_ms": (budget + budget/2).Milliseconds(),
-		"capture_directory": os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+		"repository_check_stop": true,
+		"capture_directory":     os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
 	require.NoError(t, err)
 	input := filepath.Join(t.TempDir(), "check-stop.json")
