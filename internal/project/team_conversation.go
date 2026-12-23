@@ -461,7 +461,8 @@ func messageText(
 // messageContext says, in Markdown the recipient can act on, what on the page
 // the user's message is about. It is empty when the message carries no
 // context. message is the person's text, and answers are the recorded answers
-// of a revise_answers context.
+// of a revise_answers context. Supplied labels and references appear as text
+// without addressing Chorus members.
 func messageContext(
 	context genhighbay.TeamMessageSubject,
 	message string,
@@ -472,25 +473,27 @@ func messageContext(
 	}
 	var text strings.Builder
 	if refine, ok := context.AsRefineChange(); ok {
-		text.WriteString("\n\n**Revise this Change Card** (change `" + refine.ChangeID +
-			"`, latest request revision `" + refine.RequestRevision + "`): Update the draft for this request and submit a revised Change Card with revise_change.")
+		text.WriteString("\n\n**Revise this Change Card** (change " + literalMessageIdentifier(refine.ChangeID) +
+			", latest request revision " + literalMessageIdentifier(refine.RequestRevision) +
+			"): Update the draft for this request and submit a revised Change Card with revise_change.")
 	}
 	if requested, ok := context.AsReviseAnswers(); ok {
 		text.WriteString(answersContext(requested, answers, strings.TrimSpace(message)))
 	}
 	if element, ok := context.AsArchitectureElement(); ok {
-		text.WriteString("\n\n**About this architecture element:** " + element.ElementName + " (`" + element.ElementID + "`)")
+		text.WriteString("\n\n**About this architecture element:** " + literalMessageMarkdown(element.ElementName, "") +
+			" (" + literalMessageIdentifier(element.ElementID) + ")")
 		if element.ChangeID != nil {
-			text.WriteString(", change `" + *element.ChangeID + "`")
+			text.WriteString(", change " + literalMessageIdentifier(*element.ChangeID))
 		}
 	}
 	if flow, ok := context.AsStoryFlow(); ok {
-		text.WriteString("\n\n**About this Story:** " + flow.Story)
+		text.WriteString("\n\n**About this Story:** " + literalMessageMarkdown(flow.Story, ""))
 		if flow.FlowKey != nil {
-			text.WriteString(", flow `" + *flow.FlowKey + "`")
+			text.WriteString(", flow " + literalMessageIdentifier(*flow.FlowKey))
 		}
 		if flow.ChangeID != nil {
-			text.WriteString(", change `" + *flow.ChangeID + "`")
+			text.WriteString(", change " + literalMessageIdentifier(*flow.ChangeID))
 		}
 	}
 	if trial, ok := context.AsLiveTarget(); ok {
@@ -499,7 +502,7 @@ func messageContext(
 			text.WriteString(" from build target `" + string(*trial.TargetID) + "`")
 		}
 		if trial.ServiceKey != nil {
-			text.WriteString(", service `" + *trial.ServiceKey + "`")
+			text.WriteString(", service " + literalMessageIdentifier(*trial.ServiceKey))
 		}
 		text.WriteString(". Read get_live_target to see whether this candidate is running before exercising it.")
 	}
@@ -514,37 +517,6 @@ func formatDesignNoteReference(reference *genhighbay.DesignNoteReference) string
 		context += "\n" + reference.Quotation
 	}
 	return "\n\nDesign reference:\n\n" + literalMessageQuote(context)
-}
-
-// literalMessageQuote renders saved words as inert text in both Chorus's raw
-// mention scan and the browser's Markdown renderer.
-func literalMessageQuote(text string) string {
-	var quote strings.Builder
-	quote.WriteString("> ")
-	indent := true
-	for _, char := range text {
-		switch {
-		case char == '&':
-			quote.WriteString("&amp;")
-		case char == '@':
-			quote.WriteString("&#64;")
-		case char == '\n':
-			quote.WriteString("  \n> ")
-		case indent && char == ' ':
-			quote.WriteString("&#32;")
-		case indent && char == '\t':
-			quote.WriteString("&#9;")
-		default:
-			if strings.ContainsRune("\\`*_{}[]<>=#+-.!~|^:", char) {
-				quote.WriteByte('\\')
-			}
-			quote.WriteRune(char)
-		}
-		// Indentation in a quote can turn its text into a code block, where
-		// Markdown renderers no longer decode entities or backslash escapes.
-		indent = char == '\n' || (indent && (char == ' ' || char == '\t'))
-	}
-	return quote.String()
 }
 
 // answersContext tells the guide which answers the user chose on the page.
@@ -577,7 +549,7 @@ func answersContext(
 		if answer.Implemented {
 			kept.WriteString("\n\n" + quote)
 		} else {
-			waiting.WriteString("\n\nQuestion `" + answer.QuestionID + "`" + label + ":\n\n" + quote)
+			waiting.WriteString("\n\nQuestion " + literalMessageIdentifier(answer.QuestionID) + label + ":\n\n" + quote)
 		}
 	}
 	where := " (change `" + requested.ChangeID + "`, request revision `" + requested.RequestRevision + "`)"

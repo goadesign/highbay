@@ -614,7 +614,7 @@ func (c *ControlPlane) readStartedBuildAt(
 		}
 		project = strings.TrimSpace(string(projectBytes))
 	}
-	merged, err := buildRunTaken(work, repo, project, passed)
+	merged, err := buildRunTaken(work, repo, project, held.file, passed)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -69,6 +69,9 @@ type Server struct {
 	OpenViews                     http.Handler
 	MergeChange                   http.Handler
 	ApproveAndMerge               http.Handler
+	PrepareMergeReview            http.Handler
+	ListMergeReviewFiles          http.Handler
+	GetMergeReviewFile            http.Handler
 	RunBaselineCheck              http.Handler
 	RerunBaselineCheck            http.Handler
 	ConfirmCheckStopped           http.Handler
@@ -242,6 +245,9 @@ func New(
 			{"OpenViews", "POST", "/views/open"},
 			{"MergeChange", "POST", "/changes/{change_id}/merge"},
 			{"ApproveAndMerge", "POST", "/changes/{change_id}/approve-and-merge"},
+			{"PrepareMergeReview", "POST", "/verifications/{run_id}/merge-review"},
+			{"ListMergeReviewFiles", "GET", "/verifications/{run_id}/merge-reviews/{review_id}/files"},
+			{"GetMergeReviewFile", "GET", "/verifications/{run_id}/merge-reviews/{review_id}/file"},
 			{"RunBaselineCheck", "POST", "/workspace/adoption/baseline"},
 			{"RerunBaselineCheck", "POST", "/workspace/adoption/baseline/rerun"},
 			{"ConfirmCheckStopped", "POST", "/workspace/adoption/checks/{op_id}/confirm-stopped"},
@@ -382,6 +388,9 @@ func New(
 		OpenViews:                     NewOpenViewsHandler(e.OpenViews, mux, decoder, encoder, errhandler, formatter),
 		MergeChange:                   NewMergeChangeHandler(e.MergeChange, mux, decoder, encoder, errhandler, formatter),
 		ApproveAndMerge:               NewApproveAndMergeHandler(e.ApproveAndMerge, mux, decoder, encoder, errhandler, formatter),
+		PrepareMergeReview:            NewPrepareMergeReviewHandler(e.PrepareMergeReview, mux, decoder, encoder, errhandler, formatter),
+		ListMergeReviewFiles:          NewListMergeReviewFilesHandler(e.ListMergeReviewFiles, mux, decoder, encoder, errhandler, formatter),
+		GetMergeReviewFile:            NewGetMergeReviewFileHandler(e.GetMergeReviewFile, mux, decoder, encoder, errhandler, formatter),
 		RunBaselineCheck:              NewRunBaselineCheckHandler(e.RunBaselineCheck, mux, decoder, encoder, errhandler, formatter),
 		RerunBaselineCheck:            NewRerunBaselineCheckHandler(e.RerunBaselineCheck, mux, decoder, encoder, errhandler, formatter),
 		ConfirmCheckStopped:           NewConfirmCheckStoppedHandler(e.ConfirmCheckStopped, mux, decoder, encoder, errhandler, formatter),
@@ -529,6 +538,9 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.OpenViews = m(s.OpenViews)
 	s.MergeChange = m(s.MergeChange)
 	s.ApproveAndMerge = m(s.ApproveAndMerge)
+	s.PrepareMergeReview = m(s.PrepareMergeReview)
+	s.ListMergeReviewFiles = m(s.ListMergeReviewFiles)
+	s.GetMergeReviewFile = m(s.GetMergeReviewFile)
 	s.RunBaselineCheck = m(s.RunBaselineCheck)
 	s.RerunBaselineCheck = m(s.RerunBaselineCheck)
 	s.ConfirmCheckStopped = m(s.ConfirmCheckStopped)
@@ -675,6 +687,9 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountOpenViewsHandler(mux, h.OpenViews)
 	MountMergeChangeHandler(mux, h.MergeChange)
 	MountApproveAndMergeHandler(mux, h.ApproveAndMerge)
+	MountPrepareMergeReviewHandler(mux, h.PrepareMergeReview)
+	MountListMergeReviewFilesHandler(mux, h.ListMergeReviewFiles)
+	MountGetMergeReviewFileHandler(mux, h.GetMergeReviewFile)
 	MountRunBaselineCheckHandler(mux, h.RunBaselineCheck)
 	MountRerunBaselineCheckHandler(mux, h.RerunBaselineCheck)
 	MountConfirmCheckStoppedHandler(mux, h.ConfirmCheckStopped)
@@ -3323,6 +3338,165 @@ func NewApproveAndMergeHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "approve_and_merge")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountPrepareMergeReviewHandler configures the mux to serve the "highbay"
+// service "prepare_merge_review" endpoint.
+func MountPrepareMergeReviewHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/verifications/{run_id}/merge-review", f)
+}
+
+// NewPrepareMergeReviewHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "prepare_merge_review" endpoint.
+func NewPrepareMergeReviewHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodePrepareMergeReviewRequest(mux, decoder)
+		encodeResponse = EncodePrepareMergeReviewResponse(encoder)
+		encodeError    = EncodePrepareMergeReviewError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "prepare_merge_review")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountListMergeReviewFilesHandler configures the mux to serve the "highbay"
+// service "list_merge_review_files" endpoint.
+func MountListMergeReviewFilesHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/verifications/{run_id}/merge-reviews/{review_id}/files", f)
+}
+
+// NewListMergeReviewFilesHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "list_merge_review_files" endpoint.
+func NewListMergeReviewFilesHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeListMergeReviewFilesRequest(mux, decoder)
+		encodeResponse = EncodeListMergeReviewFilesResponse(encoder)
+		encodeError    = EncodeListMergeReviewFilesError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list_merge_review_files")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetMergeReviewFileHandler configures the mux to serve the "highbay"
+// service "get_merge_review_file" endpoint.
+func MountGetMergeReviewFileHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/verifications/{run_id}/merge-reviews/{review_id}/file", f)
+}
+
+// NewGetMergeReviewFileHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "get_merge_review_file" endpoint.
+func NewGetMergeReviewFileHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetMergeReviewFileRequest(mux, decoder)
+		encodeResponse = EncodeGetMergeReviewFileResponse(encoder)
+		encodeError    = EncodeGetMergeReviewFileError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_merge_review_file")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

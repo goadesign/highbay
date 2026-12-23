@@ -415,10 +415,12 @@ func (j *wholeJourney) verifyAndMergeStudioJourney(t *testing.T, testsCommit, sc
 	// keeps the binary digests returned by the supervised evaluator.
 	studioJourneyArtifacts(t, filepath.Join(j.state.Dir, "reports"), completed.Report.ReportDigest)
 
-	merged, err := j.user.ApproveAndMerge(stepContext(t, journeyStepWait), &genhighbay.ApproveAndMergePayload{
-		ChangeID: j.changeID, RequestRevision: j.confirmed, CandidateCommit: candidate,
-		ReportDigest: completed.Report.ReportDigest, TargetID: review.TargetID, RunID: run.RunID,
-		TargetBranch: "main", ExpectedHeadCommit: journeyBranchTip(t, j.dir, "main"),
+	mergeContext := stepContext(t, journeyStepWait)
+	comparison, err := j.user.PrepareMergeReview(mergeContext, &genhighbay.PrepareMergeReviewPayload{RunID: run.RunID})
+	require.NoError(t, err)
+	assert.Equal(t, &genhighbay.BranchCommit{Branch: "main", HeadCommit: journeyBranchTip(t, j.dir, "main")}, comparison.Destination)
+	merged, err := j.user.ApproveAndMerge(mergeContext, &genhighbay.ApproveAndMergePayload{
+		ChangeID: j.changeID, RunID: run.RunID, ReviewID: comparison.ID,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, review.TargetID, merged.TargetID)

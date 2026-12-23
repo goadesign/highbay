@@ -831,6 +831,12 @@ func newWithWorkspaceGitTimeout(
 		span.SetStatus(codes.Error, "recover design update inputs")
 		span.End()
 	}
+	if err := cp.cards.recoverClosedMergeReviews(); err != nil {
+		_, span := cp.tracer("highbay/controlplane").Start(cp.serverCtx, "highbay.controlplane.recover_merge_reviews")
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "recover merge reviews")
+		span.End()
+	}
 	cp.startTeamSupervisor()
 	cp.startReportChecker()
 	if err := cp.resumeSavedBuildSetup(); err != nil {

@@ -6,7 +6,7 @@
 
 import { z } from "zod";
 
-export type AbsentWorkingCopyFile = Record<string, never>;
+export type AbsentFile = Record<string, never>;
 
 export interface AcceptanceExample {
   expected_outcome: string;
@@ -83,13 +83,8 @@ export interface ApplyUpdateResult {
 }
 
 export interface ApproveAndMergePayload {
-  candidate_commit: string;
-  expected_head_commit: string;
-  report_digest: string;
-  request_revision: string;
+  review_id: string;
   run_id: string;
-  target_branch: string;
-  target_id: string;
 }
 
 export interface ApproveLegacyCleanupRequestBody {
@@ -618,6 +613,22 @@ export interface ExportAgreedDesignViewResponseBody {
   svg: string;
 }
 
+export interface FileChangeDetail {
+  after: FileText;
+  before: FileText;
+  patch: FilePatch;
+}
+
+export type FileMetadataChange = Record<string, never>;
+
+export interface FilePatch {
+  content: ({ "type": "patch"; "value": string } | { "type": "unchanged"; "value": UnchangedFile } | { "type": "metadata_only"; "value": FileMetadataChange } | { "type": "omitted"; "value": "non_regular" | "non_text" | "too_large" });
+}
+
+export interface FileText {
+  content: ({ "type": "text"; "value": string } | { "type": "absent"; "value": AbsentFile } | { "type": "omitted"; "value": "non_regular" | "non_text" | "too_large" });
+}
+
 export interface GetRepositoryDocumentResponseBody {
   markdown: string;
 }
@@ -759,13 +770,26 @@ export interface ManagedAgentLaunch {
 }
 
 export interface MergeChangePayload {
-  candidate_commit: string;
-  expected_head_commit: string;
-  report_digest: string;
-  request_revision: string;
+  review_id: string;
   run_id: string;
-  target_branch: string;
-  target_id: string;
+}
+
+export interface MergeReview {
+  destination: BranchCommit;
+  id: string;
+}
+
+export interface MergeReviewFile {
+  change: "added" | "modified" | "deleted" | "type_changed";
+  file: string;
+  name: string;
+}
+
+export interface MergeReviewFiles {
+  files: MergeReviewFile[];
+  next_offset?: number;
+  previous_offset?: number;
+  total_count?: number;
 }
 
 export interface MergedBranch {
@@ -1100,6 +1124,11 @@ export interface RerunBaselineCheckRequestBody {
 
 export interface ResolveDesignUpdateRequestBody {
   resolution: "use_user_edit" | "keep_architect_version";
+}
+
+export interface ResolvedWorkingCopyIndex {
+  staged: FilePatch;
+  unstaged: FilePatch;
 }
 
 export interface RestoreDesignRevisionRequestBody {
@@ -2061,7 +2090,7 @@ export interface TraceTick {
   tick_index: number;
 }
 
-export type UnchangedWorkingCopyFile = Record<string, never>;
+export type UnchangedFile = Record<string, never>;
 
 export interface UnconfirmedCheck {
   accepts_requests: boolean;
@@ -2090,6 +2119,8 @@ export interface UnrecordedPersonAnswer {
   name: string;
   posted_message: TeamMessage;
 }
+
+export type UnresolvedWorkingCopyIndex = Record<string, never>;
 
 export type UnsubmittedBrief = Record<string, never>;
 
@@ -2261,11 +2292,10 @@ export interface WorkingCopyFile {
 }
 
 export interface WorkingCopyFileDetail {
-  current: ({ "type": "text"; "value": string } | { "type": "absent"; "value": AbsentWorkingCopyFile } | { "type": "omitted"; "value": "non_regular" | "non_text" | "too_large" | "conflict" | "metadata_only" });
+  current: FileText;
   file: WorkingCopyFile;
   head: string;
-  staged: WorkingCopyPatch;
-  unstaged: WorkingCopyPatch;
+  index: ({ "type": "resolved"; "value": ResolvedWorkingCopyIndex } | { "type": "unresolved"; "value": UnresolvedWorkingCopyIndex });
 }
 
 export interface WorkingCopyFiles {
@@ -2274,10 +2304,6 @@ export interface WorkingCopyFiles {
   next_cursor?: string;
   revision: string;
   total: number;
-}
-
-export interface WorkingCopyPatch {
-  content: ({ "type": "patch"; "value": string } | { "type": "unchanged"; "value": UnchangedWorkingCopyFile } | { "type": "omitted"; "value": "non_regular" | "non_text" | "too_large" | "conflict" | "metadata_only" });
 }
 
 export interface WorkingCopyPathMatch {
@@ -2636,6 +2662,23 @@ export interface ReviewVerificationRequest {
   "run_id": string;
 }
 
+export interface PrepareMergeReviewRequest {
+  "run_id": string;
+}
+
+export interface ListMergeReviewFilesRequest {
+  "offset": number;
+  "query"?: string;
+  "run_id": string;
+  "review_id": string;
+}
+
+export interface GetMergeReviewFileRequest {
+  "file": string;
+  "run_id": string;
+  "review_id": string;
+}
+
 export type ApproveAndMergeRequest = ApproveAndMergePayload & { "change_id": string };
 
 export type MergeChangeRequest = MergeChangePayload & { "change_id": string };
@@ -2815,6 +2858,9 @@ export interface Operations {
   list_target_verifications: { request: ListTargetVerificationsRequest; result: BuildVerificationList; failure: ServerError };
   get_verification: { request: GetVerificationRequest; result: VerificationRun; failure: ServerError };
   review_verification: { request: ReviewVerificationRequest; result: VerificationReviewResult; failure: ServerError };
+  prepare_merge_review: { request: PrepareMergeReviewRequest; result: MergeReview; failure: ServerError };
+  list_merge_review_files: { request: ListMergeReviewFilesRequest; result: MergeReviewFiles; failure: ServerError };
+  get_merge_review_file: { request: GetMergeReviewFileRequest; result: FileChangeDetail; failure: ServerError };
   approve_and_merge: { request: ApproveAndMergeRequest; result: MergedBranch; failure: ServerError };
   merge_change: { request: MergeChangeRequest; result: MergedBranch; failure: ServerError };
   get_live_target: { request: GetLiveTargetRequest; result: LiveTargetStatus; failure: ServerError };
@@ -3213,6 +3259,27 @@ function encodeGetVerification(request: GetVerificationRequest): EncodedRequest 
 
 function encodeReviewVerification(request: ReviewVerificationRequest): EncodedRequest {
   return { path: "/verifications/" + encodeURIComponent(String(request.run_id)) + "/review", body: undefined };
+}
+
+function encodePrepareMergeReview(request: PrepareMergeReviewRequest): EncodedRequest {
+  return { path: "/verifications/" + encodeURIComponent(String(request.run_id)) + "/merge-review", body: undefined };
+}
+
+function encodeListMergeReviewFiles(request: ListMergeReviewFilesRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("offset", String(request.offset));
+  if (request.query !== undefined) {
+    query.set("query", String(request.query));
+  }
+  const search = query.toString();
+  return { path: "/verifications/" + encodeURIComponent(String(request.run_id)) + "/merge-reviews/" + encodeURIComponent(String(request.review_id)) + "/files" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeGetMergeReviewFile(request: GetMergeReviewFileRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("file", String(request.file));
+  const search = query.toString();
+  return { path: "/verifications/" + encodeURIComponent(String(request.run_id)) + "/merge-reviews/" + encodeURIComponent(String(request.review_id)) + "/file" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeApproveAndMerge(request: ApproveAndMergeRequest): EncodedRequest {
@@ -3692,6 +3759,18 @@ function decodeReviewVerificationFailure(_status: number, value: unknown): value
   return isServerError(value);
 }
 
+function decodePrepareMergeReviewFailure(_status: number, value: unknown): value is Operations["prepare_merge_review"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeListMergeReviewFilesFailure(_status: number, value: unknown): value is Operations["list_merge_review_files"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetMergeReviewFileFailure(_status: number, value: unknown): value is Operations["get_merge_review_file"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeApproveAndMergeFailure(_status: number, value: unknown): value is Operations["approve_and_merge"]["failure"] {
   return isServerError(value);
 }
@@ -3912,6 +3991,9 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   list_target_verifications: { method: "GET", success: 200, encode: encodeListTargetVerifications, decode: isBuildVerificationList, decodeFailure: decodeListTargetVerificationsFailure },
   get_verification: { method: "GET", success: 200, encode: encodeGetVerification, decode: isVerificationRun, decodeFailure: decodeGetVerificationFailure },
   review_verification: { method: "GET", success: 200, encode: encodeReviewVerification, decode: isVerificationReviewResult, decodeFailure: decodeReviewVerificationFailure },
+  prepare_merge_review: { method: "POST", success: 200, encode: encodePrepareMergeReview, decode: isMergeReview, decodeFailure: decodePrepareMergeReviewFailure },
+  list_merge_review_files: { method: "GET", success: 200, encode: encodeListMergeReviewFiles, decode: isMergeReviewFiles, decodeFailure: decodeListMergeReviewFilesFailure },
+  get_merge_review_file: { method: "GET", success: 200, encode: encodeGetMergeReviewFile, decode: isFileChangeDetail, decodeFailure: decodeGetMergeReviewFileFailure },
   approve_and_merge: { method: "POST", success: 200, encode: encodeApproveAndMerge, decode: isMergedBranch, decodeFailure: decodeApproveAndMergeFailure },
   merge_change: { method: "POST", success: 200, encode: encodeMergeChange, decode: isMergedBranch, decodeFailure: decodeMergeChangeFailure },
   get_live_target: { method: "GET", success: 200, encode: encodeGetLiveTarget, decode: isLiveTargetStatus, decodeFailure: decodeGetLiveTargetFailure },
@@ -3971,7 +4053,7 @@ interface JSONSchemaNode {
 }
 
 const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
-  "AbsentWorkingCopyFile": {
+  "AbsentFile": {
     "type": "object",
     "additionalProperties": false
   },
@@ -4360,34 +4442,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "ApproveAndMergePayload": {
     "type": "object",
     "required": [
-      "request_revision",
-      "candidate_commit",
-      "report_digest",
-      "target_id",
       "run_id",
-      "target_branch",
-      "expected_head_commit"
+      "review_id"
     ],
     "properties": {
-      "candidate_commit": {
-        "type": "string"
-      },
-      "expected_head_commit": {
-        "type": "string"
-      },
-      "report_digest": {
-        "type": "string"
-      },
-      "request_revision": {
+      "review_id": {
         "type": "string"
       },
       "run_id": {
-        "type": "string"
-      },
-      "target_branch": {
-        "type": "string"
-      },
-      "target_id": {
         "type": "string"
       }
     },
@@ -8203,6 +8265,201 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "FileChangeDetail": {
+    "type": "object",
+    "required": [
+      "before",
+      "after",
+      "patch"
+    ],
+    "properties": {
+      "after": {
+        "$ref": "#/$defs/FileText"
+      },
+      "before": {
+        "$ref": "#/$defs/FileText"
+      },
+      "patch": {
+        "$ref": "#/$defs/FilePatch"
+      }
+    },
+    "additionalProperties": false
+  },
+  "FileMetadataChange": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "FilePatch": {
+    "type": "object",
+    "required": [
+      "content"
+    ],
+    "properties": {
+      "content": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "patch"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unchanged"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/UnchangedFile"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "metadata_only"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/FileMetadataChange"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "omitted"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "non_regular",
+                  "non_text",
+                  "too_large"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "FileText": {
+    "type": "object",
+    "required": [
+      "content"
+    ],
+    "properties": {
+      "content": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "absent"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AbsentFile"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "omitted"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "non_regular",
+                  "non_text",
+                  "too_large"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "GetRepositoryDocumentResponseBody": {
     "type": "object",
     "required": [
@@ -8987,35 +9244,84 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "MergeChangePayload": {
     "type": "object",
     "required": [
-      "request_revision",
-      "candidate_commit",
-      "report_digest",
-      "target_id",
       "run_id",
-      "target_branch",
-      "expected_head_commit"
+      "review_id"
     ],
     "properties": {
-      "candidate_commit": {
-        "type": "string"
-      },
-      "expected_head_commit": {
-        "type": "string"
-      },
-      "report_digest": {
-        "type": "string"
-      },
-      "request_revision": {
+      "review_id": {
         "type": "string"
       },
       "run_id": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "MergeReview": {
+    "type": "object",
+    "required": [
+      "id",
+      "destination"
+    ],
+    "properties": {
+      "destination": {
+        "$ref": "#/$defs/BranchCommit"
       },
-      "target_branch": {
+      "id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "MergeReviewFile": {
+    "type": "object",
+    "required": [
+      "file",
+      "name",
+      "change"
+    ],
+    "properties": {
+      "change": {
+        "type": "string",
+        "enum": [
+          "added",
+          "modified",
+          "deleted",
+          "type_changed"
+        ]
+      },
+      "file": {
         "type": "string"
       },
-      "target_id": {
+      "name": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "MergeReviewFiles": {
+    "type": "object",
+    "required": [
+      "files"
+    ],
+    "properties": {
+      "files": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/MergeReviewFile"
+        }
+      },
+      "next_offset": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "previous_offset": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "total_count": {
+        "type": "integer",
+        "minimum": 0
       }
     },
     "additionalProperties": false
@@ -10657,6 +10963,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "use_user_edit",
           "keep_architect_version"
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "ResolvedWorkingCopyIndex": {
+    "type": "object",
+    "required": [
+      "staged",
+      "unstaged"
+    ],
+    "properties": {
+      "staged": {
+        "$ref": "#/$defs/FilePatch"
+      },
+      "unstaged": {
+        "$ref": "#/$defs/FilePatch"
       }
     },
     "additionalProperties": false
@@ -15795,7 +16117,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "UnchangedWorkingCopyFile": {
+  "UnchangedFile": {
     "type": "object",
     "additionalProperties": false
   },
@@ -15886,6 +16208,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "$ref": "#/$defs/TeamMessage"
       }
     },
+    "additionalProperties": false
+  },
+  "UnresolvedWorkingCopyIndex": {
+    "type": "object",
     "additionalProperties": false
   },
   "UnsubmittedBrief": {
@@ -17165,11 +17491,19 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "file",
       "head",
       "current",
-      "staged",
-      "unstaged"
+      "index"
     ],
     "properties": {
       "current": {
+        "$ref": "#/$defs/FileText"
+      },
+      "file": {
+        "$ref": "#/$defs/WorkingCopyFile"
+      },
+      "head": {
+        "type": "string"
+      },
+      "index": {
         "type": "object",
         "anyOf": [
           {
@@ -17182,11 +17516,11 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "type": {
                 "type": "string",
                 "enum": [
-                  "text"
+                  "resolved"
                 ]
               },
               "value": {
-                "type": "string"
+                "$ref": "#/$defs/ResolvedWorkingCopyIndex"
               }
             },
             "additionalProperties": false
@@ -17201,54 +17535,16 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "type": {
                 "type": "string",
                 "enum": [
-                  "absent"
+                  "unresolved"
                 ]
               },
               "value": {
-                "$ref": "#/$defs/AbsentWorkingCopyFile"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "omitted"
-                ]
-              },
-              "value": {
-                "type": "string",
-                "enum": [
-                  "non_regular",
-                  "non_text",
-                  "too_large",
-                  "conflict",
-                  "metadata_only"
-                ]
+                "$ref": "#/$defs/UnresolvedWorkingCopyIndex"
               }
             },
             "additionalProperties": false
           }
         ]
-      },
-      "file": {
-        "$ref": "#/$defs/WorkingCopyFile"
-      },
-      "head": {
-        "type": "string"
-      },
-      "staged": {
-        "$ref": "#/$defs/WorkingCopyPatch"
-      },
-      "unstaged": {
-        "$ref": "#/$defs/WorkingCopyPatch"
       }
     },
     "additionalProperties": false
@@ -17283,84 +17579,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "total": {
         "type": "integer",
         "minimum": 0
-      }
-    },
-    "additionalProperties": false
-  },
-  "WorkingCopyPatch": {
-    "type": "object",
-    "required": [
-      "content"
-    ],
-    "properties": {
-      "content": {
-        "type": "object",
-        "anyOf": [
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "patch"
-                ]
-              },
-              "value": {
-                "type": "string"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "unchanged"
-                ]
-              },
-              "value": {
-                "$ref": "#/$defs/UnchangedWorkingCopyFile"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "omitted"
-                ]
-              },
-              "value": {
-                "type": "string",
-                "enum": [
-                  "non_regular",
-                  "non_text",
-                  "too_large",
-                  "conflict",
-                  "metadata_only"
-                ]
-              }
-            },
-            "additionalProperties": false
-          }
-        ]
       }
     },
     "additionalProperties": false
@@ -18497,6 +18715,11 @@ export function isExportAgreedDesignViewResponseBody(value: unknown): value is E
   return matchesSchema(value, { $ref: "#/$defs/ExportAgreedDesignViewResponseBody" });
 }
 
+// isFileChangeDetail validates a parsed answer against the generated FileChangeDetail schema.
+export function isFileChangeDetail(value: unknown): value is FileChangeDetail {
+  return matchesSchema(value, { $ref: "#/$defs/FileChangeDetail" });
+}
+
 // isGetRepositoryDocumentResponseBody validates a parsed answer against the generated GetRepositoryDocumentResponseBody schema.
 export function isGetRepositoryDocumentResponseBody(value: unknown): value is GetRepositoryDocumentResponseBody {
   return matchesSchema(value, { $ref: "#/$defs/GetRepositoryDocumentResponseBody" });
@@ -18520,6 +18743,16 @@ export function isListTeamInstalledAgentsResponseBody(value: unknown): value is 
 // isLiveTargetStatus validates a parsed answer against the generated LiveTargetStatus schema.
 export function isLiveTargetStatus(value: unknown): value is LiveTargetStatus {
   return matchesSchema(value, { $ref: "#/$defs/LiveTargetStatus" });
+}
+
+// isMergeReview validates a parsed answer against the generated MergeReview schema.
+export function isMergeReview(value: unknown): value is MergeReview {
+  return matchesSchema(value, { $ref: "#/$defs/MergeReview" });
+}
+
+// isMergeReviewFiles validates a parsed answer against the generated MergeReviewFiles schema.
+export function isMergeReviewFiles(value: unknown): value is MergeReviewFiles {
+  return matchesSchema(value, { $ref: "#/$defs/MergeReviewFiles" });
 }
 
 // isMergedBranch validates a parsed answer against the generated MergedBranch schema.

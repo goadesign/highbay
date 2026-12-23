@@ -4989,7 +4989,7 @@ func EncodeMergeChangeError(encoder func(context.Context, http.ResponseWriter) g
 			return encodeError(ctx, w, v)
 		}
 		switch en.GoaErrorName() {
-		case "not_found":
+		case "stale_merge_review":
 			var res *goa.ServiceError
 			errors.As(v, &res)
 			enc := encoder(ctx, w)
@@ -4997,10 +4997,10 @@ func EncodeMergeChangeError(encoder func(context.Context, http.ResponseWriter) g
 			if formatter != nil {
 				body = formatter(ctx, res)
 			} else {
-				body = NewMergeChangeNotFoundResponseBody(res)
+				body = NewMergeChangeStaleMergeReviewResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusNotFound)
+			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
 		case "not_approved":
 			var res *goa.ServiceError
@@ -5079,6 +5079,32 @@ func EncodeMergeChangeError(encoder func(context.Context, http.ResponseWriter) g
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewMergeChangeUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewMergeChangeNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
 			return enc.Encode(body)
 		case "forbidden":
 			var res *goa.ServiceError
@@ -5164,7 +5190,7 @@ func EncodeApproveAndMergeError(encoder func(context.Context, http.ResponseWrite
 			return encodeError(ctx, w, v)
 		}
 		switch en.GoaErrorName() {
-		case "not_found":
+		case "stale_merge_review":
 			var res *goa.ServiceError
 			errors.As(v, &res)
 			enc := encoder(ctx, w)
@@ -5172,10 +5198,10 @@ func EncodeApproveAndMergeError(encoder func(context.Context, http.ResponseWrite
 			if formatter != nil {
 				body = formatter(ctx, res)
 			} else {
-				body = NewApproveAndMergeNotFoundResponseBody(res)
+				body = NewApproveAndMergeStaleMergeReviewResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusNotFound)
+			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
 		case "conflict":
 			var res *goa.ServiceError
@@ -5307,6 +5333,32 @@ func EncodeApproveAndMergeError(encoder func(context.Context, http.ResponseWrite
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewApproveAndMergeUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewApproveAndMergeNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -5345,6 +5397,424 @@ func EncodeApproveAndMergeError(encoder func(context.Context, http.ResponseWrite
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodePrepareMergeReviewResponse returns an encoder for responses returned
+// by the highbay prepare_merge_review endpoint.
+func EncodePrepareMergeReviewResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.MergeReview)
+		enc := encoder(ctx, w)
+		body := NewPrepareMergeReviewResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodePrepareMergeReviewRequest returns a decoder for requests sent to the
+// highbay prepare_merge_review endpoint.
+func DecodePrepareMergeReviewRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.PrepareMergeReviewPayload, error) {
+	return func(r *http.Request) (*highbay.PrepareMergeReviewPayload, error) {
+		var payload *highbay.PrepareMergeReviewPayload
+		var (
+			runID string
+			err   error
+
+			params = mux.Vars(r)
+		)
+		runID = params["run_id"]
+		if utf8.RuneCountInString(runID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("run_id", runID, utf8.RuneCountInString(runID), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewPrepareMergeReviewPayload(runID)
+
+		return payload, nil
+	}
+}
+
+// EncodePrepareMergeReviewError returns an encoder for errors returned by the
+// prepare_merge_review highbay endpoint.
+func EncodePrepareMergeReviewError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_approved":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPrepareMergeReviewNotApprovedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "merge_already_recorded":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPrepareMergeReviewMergeAlreadyRecordedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "merge_conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPrepareMergeReviewMergeConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "detached_head":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPrepareMergeReviewDetachedHeadResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "stale_merge_review":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPrepareMergeReviewStaleMergeReviewResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPrepareMergeReviewNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPrepareMergeReviewForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPrepareMergeReviewUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeListMergeReviewFilesResponse returns an encoder for responses returned
+// by the highbay list_merge_review_files endpoint.
+func EncodeListMergeReviewFilesResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.MergeReviewFiles)
+		enc := encoder(ctx, w)
+		body := NewListMergeReviewFilesResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeListMergeReviewFilesRequest returns a decoder for requests sent to the
+// highbay list_merge_review_files endpoint.
+func DecodeListMergeReviewFilesRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.ListMergeReviewFilesPayload, error) {
+	return func(r *http.Request) (*highbay.ListMergeReviewFilesPayload, error) {
+		var payload *highbay.ListMergeReviewFilesPayload
+		var (
+			runID    string
+			reviewID string
+			offset   int
+			query    *string
+			err      error
+
+			params = mux.Vars(r)
+		)
+		runID = params["run_id"]
+		if utf8.RuneCountInString(runID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("run_id", runID, utf8.RuneCountInString(runID), 1, true))
+		}
+		reviewID = params["review_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^[0-9a-f]{64}$"))
+		qp := r.URL.Query()
+		{
+			offsetRaw := qp.Get("offset")
+			if offsetRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("offset", "query string"))
+			}
+			v, err2 := strconv.ParseInt(offsetRaw, 10, strconv.IntSize)
+			if err2 != nil {
+				err = goa.MergeErrors(err, goa.InvalidFieldTypeError("offset", offsetRaw, "integer"))
+			}
+			offset = int(v)
+		}
+		if offset < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("offset", offset, 0, true))
+		}
+		queryRaw := qp.Get("query")
+		if queryRaw != "" {
+			query = &queryRaw
+		}
+		if query != nil {
+			if utf8.RuneCountInString(*query) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *query, utf8.RuneCountInString(*query), 512, false))
+			}
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewListMergeReviewFilesPayload(runID, reviewID, offset, query)
+
+		return payload, nil
+	}
+}
+
+// EncodeListMergeReviewFilesError returns an encoder for errors returned by
+// the list_merge_review_files highbay endpoint.
+func EncodeListMergeReviewFilesError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListMergeReviewFilesNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListMergeReviewFilesForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		case "stale_merge_review":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListMergeReviewFilesStaleMergeReviewResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListMergeReviewFilesUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeGetMergeReviewFileResponse returns an encoder for responses returned
+// by the highbay get_merge_review_file endpoint.
+func EncodeGetMergeReviewFileResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.FileChangeDetail)
+		enc := encoder(ctx, w)
+		body := NewGetMergeReviewFileResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetMergeReviewFileRequest returns a decoder for requests sent to the
+// highbay get_merge_review_file endpoint.
+func DecodeGetMergeReviewFileRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetMergeReviewFilePayload, error) {
+	return func(r *http.Request) (*highbay.GetMergeReviewFilePayload, error) {
+		var payload *highbay.GetMergeReviewFilePayload
+		var (
+			runID    string
+			reviewID string
+			file     string
+			err      error
+
+			params = mux.Vars(r)
+		)
+		runID = params["run_id"]
+		if utf8.RuneCountInString(runID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("run_id", runID, utf8.RuneCountInString(runID), 1, true))
+		}
+		reviewID = params["review_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^[0-9a-f]{64}$"))
+		file = r.URL.Query().Get("file")
+		if file == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("file", "query string"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("file", file, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(file) > 8192 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("file", file, utf8.RuneCountInString(file), 8192, false))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetMergeReviewFilePayload(runID, reviewID, file)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetMergeReviewFileError returns an encoder for errors returned by the
+// get_merge_review_file highbay endpoint.
+func EncodeGetMergeReviewFileError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetMergeReviewFileUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetMergeReviewFileNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetMergeReviewFileForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		case "stale_merge_review":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetMergeReviewFileStaleMergeReviewResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetMergeReviewFileUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
 			return enc.Encode(body)
 		default:
 			return encodeError(ctx, w, v)
@@ -18357,6 +18827,123 @@ func marshalHighbayPersonQuestionAnswerToPersonQuestionAnswerResponseBody(v *hig
 	return res
 }
 
+// marshalHighbayMergeReviewFileToMergeReviewFileResponseBody builds a value of
+// type *MergeReviewFileResponseBody from a value of type
+// *highbay.MergeReviewFile.
+func marshalHighbayMergeReviewFileToMergeReviewFileResponseBody(v *highbay.MergeReviewFile) *MergeReviewFileResponseBody {
+	res := &MergeReviewFileResponseBody{
+		File:   string(v.File),
+		Name:   v.Name,
+		Change: v.Change,
+	}
+
+	return res
+}
+
+// marshalHighbayFileTextToFileTextResponseBody builds a value of type
+// *FileTextResponseBody from a value of type *highbay.FileText.
+func marshalHighbayFileTextToFileTextResponseBody(v *highbay.FileText) *FileTextResponseBody {
+	res := &FileTextResponseBody{}
+	if v.Content.Kind() != "" {
+		switch string(v.Content.Kind()) {
+		case "text":
+			actual, _ := v.Content.AsText()
+			obj := string(actual)
+
+			u := res.Content
+			u.SetText((string)(obj))
+			res.Content = u
+		case "absent":
+			actual, _ := v.Content.AsAbsent()
+			var obj *AbsentFileResponseBody
+			if actual != nil {
+				obj = marshalHighbayAbsentFileToAbsentFileResponseBody(actual)
+			}
+			u := res.Content
+			u.SetAbsent((*AbsentFileResponseBody)(obj))
+			res.Content = u
+		case "omitted":
+			actual, _ := v.Content.AsOmitted()
+			obj := string(actual)
+
+			u := res.Content
+			u.SetOmitted((string)(obj))
+			res.Content = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayAbsentFileToAbsentFileResponseBody builds a value of type
+// *AbsentFileResponseBody from a value of type *highbay.AbsentFile.
+func marshalHighbayAbsentFileToAbsentFileResponseBody(v *highbay.AbsentFile) *AbsentFileResponseBody {
+	res := &AbsentFileResponseBody{}
+
+	return res
+}
+
+// marshalHighbayFilePatchToFilePatchResponseBody builds a value of type
+// *FilePatchResponseBody from a value of type *highbay.FilePatch.
+func marshalHighbayFilePatchToFilePatchResponseBody(v *highbay.FilePatch) *FilePatchResponseBody {
+	res := &FilePatchResponseBody{}
+	if v.Content.Kind() != "" {
+		switch string(v.Content.Kind()) {
+		case "patch":
+			actual, _ := v.Content.AsPatch()
+			obj := string(actual)
+
+			u := res.Content
+			u.SetPatch((string)(obj))
+			res.Content = u
+		case "unchanged":
+			actual, _ := v.Content.AsUnchanged()
+			var obj *UnchangedFileResponseBody
+			if actual != nil {
+				obj = marshalHighbayUnchangedFileToUnchangedFileResponseBody(actual)
+			}
+			u := res.Content
+			u.SetUnchanged((*UnchangedFileResponseBody)(obj))
+			res.Content = u
+		case "metadata_only":
+			actual, _ := v.Content.AsMetadataOnly()
+			var obj *FileMetadataChangeResponseBody
+			if actual != nil {
+				obj = marshalHighbayFileMetadataChangeToFileMetadataChangeResponseBody(actual)
+			}
+			u := res.Content
+			u.SetMetadataOnly((*FileMetadataChangeResponseBody)(obj))
+			res.Content = u
+		case "omitted":
+			actual, _ := v.Content.AsOmitted()
+			obj := string(actual)
+
+			u := res.Content
+			u.SetOmitted((string)(obj))
+			res.Content = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayUnchangedFileToUnchangedFileResponseBody builds a value of
+// type *UnchangedFileResponseBody from a value of type *highbay.UnchangedFile.
+func marshalHighbayUnchangedFileToUnchangedFileResponseBody(v *highbay.UnchangedFile) *UnchangedFileResponseBody {
+	res := &UnchangedFileResponseBody{}
+
+	return res
+}
+
+// marshalHighbayFileMetadataChangeToFileMetadataChangeResponseBody builds a
+// value of type *FileMetadataChangeResponseBody from a value of type
+// *highbay.FileMetadataChange.
+func marshalHighbayFileMetadataChangeToFileMetadataChangeResponseBody(v *highbay.FileMetadataChange) *FileMetadataChangeResponseBody {
+	res := &FileMetadataChangeResponseBody{}
+
+	return res
+}
+
 // marshalHighbayBaselineTestFailureToBaselineTestFailureResponseBody builds a
 // value of type *BaselineTestFailureResponseBody from a value of type
 // *highbay.BaselineTestFailure.
@@ -22771,56 +23358,26 @@ func marshalHighbayWorkingCopyPathMatchToWorkingCopyPathMatchResponseBody(v *hig
 	return res
 }
 
-// marshalHighbayAbsentWorkingCopyFileToAbsentWorkingCopyFileResponseBody
-// builds a value of type *AbsentWorkingCopyFileResponseBody from a value of
-// type *highbay.AbsentWorkingCopyFile.
-func marshalHighbayAbsentWorkingCopyFileToAbsentWorkingCopyFileResponseBody(v *highbay.AbsentWorkingCopyFile) *AbsentWorkingCopyFileResponseBody {
-	res := &AbsentWorkingCopyFileResponseBody{}
-
-	return res
-}
-
-// marshalHighbayWorkingCopyPatchToWorkingCopyPatchResponseBody builds a value
-// of type *WorkingCopyPatchResponseBody from a value of type
-// *highbay.WorkingCopyPatch.
-func marshalHighbayWorkingCopyPatchToWorkingCopyPatchResponseBody(v *highbay.WorkingCopyPatch) *WorkingCopyPatchResponseBody {
-	res := &WorkingCopyPatchResponseBody{}
-	if v.Content.Kind() != "" {
-		switch string(v.Content.Kind()) {
-		case "patch":
-			actual, _ := v.Content.AsPatch()
-			obj := string(actual)
-
-			u := res.Content
-			u.SetPatch((string)(obj))
-			res.Content = u
-		case "unchanged":
-			actual, _ := v.Content.AsUnchanged()
-			var obj *UnchangedWorkingCopyFileResponseBody
-			if actual != nil {
-				obj = marshalHighbayUnchangedWorkingCopyFileToUnchangedWorkingCopyFileResponseBody(actual)
-			}
-			u := res.Content
-			u.SetUnchanged((*UnchangedWorkingCopyFileResponseBody)(obj))
-			res.Content = u
-		case "omitted":
-			actual, _ := v.Content.AsOmitted()
-			obj := string(actual)
-
-			u := res.Content
-			u.SetOmitted((string)(obj))
-			res.Content = u
-		}
+// marshalHighbayResolvedWorkingCopyIndexToResolvedWorkingCopyIndexResponseBody
+// builds a value of type *ResolvedWorkingCopyIndexResponseBody from a value of
+// type *highbay.ResolvedWorkingCopyIndex.
+func marshalHighbayResolvedWorkingCopyIndexToResolvedWorkingCopyIndexResponseBody(v *highbay.ResolvedWorkingCopyIndex) *ResolvedWorkingCopyIndexResponseBody {
+	res := &ResolvedWorkingCopyIndexResponseBody{}
+	if v.Staged != nil {
+		res.Staged = marshalHighbayFilePatchToFilePatchResponseBody(v.Staged)
+	}
+	if v.Unstaged != nil {
+		res.Unstaged = marshalHighbayFilePatchToFilePatchResponseBody(v.Unstaged)
 	}
 
 	return res
 }
 
-// marshalHighbayUnchangedWorkingCopyFileToUnchangedWorkingCopyFileResponseBody
-// builds a value of type *UnchangedWorkingCopyFileResponseBody from a value of
-// type *highbay.UnchangedWorkingCopyFile.
-func marshalHighbayUnchangedWorkingCopyFileToUnchangedWorkingCopyFileResponseBody(v *highbay.UnchangedWorkingCopyFile) *UnchangedWorkingCopyFileResponseBody {
-	res := &UnchangedWorkingCopyFileResponseBody{}
+// marshalHighbayUnresolvedWorkingCopyIndexToUnresolvedWorkingCopyIndexResponseBody
+// builds a value of type *UnresolvedWorkingCopyIndexResponseBody from a value
+// of type *highbay.UnresolvedWorkingCopyIndex.
+func marshalHighbayUnresolvedWorkingCopyIndexToUnresolvedWorkingCopyIndexResponseBody(v *highbay.UnresolvedWorkingCopyIndex) *UnresolvedWorkingCopyIndexResponseBody {
+	res := &UnresolvedWorkingCopyIndexResponseBody{}
 
 	return res
 }

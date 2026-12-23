@@ -65,6 +65,9 @@ type Endpoints struct {
 	OpenViews                     goa.Endpoint
 	MergeChange                   goa.Endpoint
 	ApproveAndMerge               goa.Endpoint
+	PrepareMergeReview            goa.Endpoint
+	ListMergeReviewFiles          goa.Endpoint
+	GetMergeReviewFile            goa.Endpoint
 	RunBaselineCheck              goa.Endpoint
 	RerunBaselineCheck            goa.Endpoint
 	ConfirmCheckStopped           goa.Endpoint
@@ -222,6 +225,9 @@ func NewEndpoints(s Service) *Endpoints {
 		OpenViews:                     NewOpenViewsEndpoint(s),
 		MergeChange:                   NewMergeChangeEndpoint(s),
 		ApproveAndMerge:               NewApproveAndMergeEndpoint(s),
+		PrepareMergeReview:            NewPrepareMergeReviewEndpoint(s),
+		ListMergeReviewFiles:          NewListMergeReviewFilesEndpoint(s),
+		GetMergeReviewFile:            NewGetMergeReviewFileEndpoint(s),
 		RunBaselineCheck:              NewRunBaselineCheckEndpoint(s),
 		RerunBaselineCheck:            NewRerunBaselineCheckEndpoint(s),
 		ConfirmCheckStopped:           NewConfirmCheckStoppedEndpoint(s),
@@ -369,6 +375,9 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.OpenViews = m(e.OpenViews)
 	e.MergeChange = m(e.MergeChange)
 	e.ApproveAndMerge = m(e.ApproveAndMerge)
+	e.PrepareMergeReview = m(e.PrepareMergeReview)
+	e.ListMergeReviewFiles = m(e.ListMergeReviewFiles)
+	e.GetMergeReviewFile = m(e.GetMergeReviewFile)
 	e.RunBaselineCheck = m(e.RunBaselineCheck)
 	e.RerunBaselineCheck = m(e.RerunBaselineCheck)
 	e.ConfirmCheckStopped = m(e.ConfirmCheckStopped)
@@ -896,6 +905,33 @@ func NewApproveAndMergeEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*ApproveAndMergePayload)
 		return s.ApproveAndMerge(ctx, p)
+	}
+}
+
+// NewPrepareMergeReviewEndpoint returns an endpoint function that calls the
+// method "prepare_merge_review" of service "highbay".
+func NewPrepareMergeReviewEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*PrepareMergeReviewPayload)
+		return s.PrepareMergeReview(ctx, p)
+	}
+}
+
+// NewListMergeReviewFilesEndpoint returns an endpoint function that calls the
+// method "list_merge_review_files" of service "highbay".
+func NewListMergeReviewFilesEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListMergeReviewFilesPayload)
+		return s.ListMergeReviewFiles(ctx, p)
+	}
+}
+
+// NewGetMergeReviewFileEndpoint returns an endpoint function that calls the
+// method "get_merge_review_file" of service "highbay".
+func NewGetMergeReviewFileEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetMergeReviewFilePayload)
+		return s.GetMergeReviewFile(ctx, p)
 	}
 }
 
