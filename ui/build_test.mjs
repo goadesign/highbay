@@ -9465,12 +9465,12 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     "an earlier proposal title that ends in a period needs only one sentence ending");
 
   // 4b. On narrow viewports (<=900px), DecisionImpactRail renders the active preview in a native top-layer sheet.
-  narrowViewport = true;
   const mobilePreviewHtml = renderToStaticMarkup(React.createElement(stepperMod.DecisionImpactRail, {
     snapshot: snap,
     decision: snap.decisions[0],
     option: snap.decisions[0].options[1],
     questionFlow: snap.flows[0],
+    narrow: true,
     previewOpen: true,
     onClosePreview: () => {},
     designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
@@ -9483,7 +9483,6 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     mobilePreviewHtml.includes("Back to flow"),
     "DecisionImpactRail opens Architecture impact in a top-layer sheet on phone viewports",
   );
-  narrowViewport = false;
 
   // 5. ProposalView uses the shared overview frame with lifted DesignStudioHeader and calm Independent review modal action.
   const reviewProps = {

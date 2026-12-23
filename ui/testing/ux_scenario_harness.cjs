@@ -7663,6 +7663,9 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
       await checkQuestionArrival(reader, `same-question refresh at ${viewport.height}px`, true);
       const refreshed = await evaluate(reader, 'document.querySelector("[data-activity-question]")?.dataset.activityQuestion');
       if (refreshed !== exactQuestion) throw new Error("answer-receipt: the refresh changed the question identity");
+      if (viewport.height === 844) {
+        await checkDecisionPreviewResize(reader, viewports[0], viewport, themes[0], captureDir);
+      }
     }
     if (desktopFailure !== undefined) throw desktopFailure;
     return proposal;
@@ -7672,6 +7675,73 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
       await dt.send("Target.disposeBrowserContext", { browserContextId });
     }
     await activate(tab);
+  }
+}
+
+// checkDecisionPreviewResize follows the same preview and unsent answer
+// across the breakpoint in the reader's isolated browser context.
+async function checkDecisionPreviewResize(tab, wide, narrow, theme, captureDir) {
+  const trigger = 'document.querySelector(\'button[aria-label="See what changes with The pickup desk"]\')';
+  const rail = 'document.querySelector(\'[aria-label="Architecture impact preview"]\')';
+  const sheet = 'document.querySelector("dialog#workspace-decision-preview:modal")';
+  const editor = 'document.querySelector(\'textarea[aria-label="Your answer"]\')';
+  const previewFocused = (pane) =>
+    `(${pane})?.contains(document.activeElement) && (${pane}).querySelector("svg g.zoom") !== null`;
+  const editing = (words, caret) => `(() => {
+    const field = ${editor};
+    return field === document.activeElement && field.value === ${JSON.stringify(words)} &&
+      field.selectionStart === ${caret} && field.selectionEnd === ${caret} && ${sheet} === null;
+  })()`;
+  const shot = async (name) => {
+    if (!captureDir) return;
+    await waitForFiniteAnimations(tab, "document.getAnimations().filter(a => a.timeline instanceof DocumentTimeline)", name);
+    await capturePNG(tab, path.join(captureDir, "answer-receipt", `${name}-${theme}.png`));
+  };
+  await closeAgentsDock(tab);
+  await setViewportAndTheme(tab, wide, theme);
+  const skipped = await evaluate(tab, `(() => {
+    const button = [...document.querySelectorAll(".ui-question-card button")]
+      .find(action => action.textContent.trim() === "Skip for now");
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+  if (!skipped) throw new Error("answer-receipt: the first question did not offer Skip for now");
+  if ((await until(tab, `${trigger} !== null`)).timed_out) {
+    throw new Error("answer-receipt: the structural option did not offer its diagram preview");
+  }
+  await evaluate(tab, `(${trigger}).focus(); (${trigger}).click()`);
+  if ((await until(tab, previewFocused(rail))).timed_out) {
+    throw new Error("answer-receipt: the wide preview did not receive focus");
+  }
+  await setViewportAndTheme(tab, narrow, theme);
+  if ((await until(tab, previewFocused(sheet))).timed_out) {
+    throw new Error("answer-receipt: narrowing did not transfer the preview reader to the sheet");
+  }
+  await shot("preview-reader-narrow");
+  await setViewportAndTheme(tab, wide, theme);
+  if ((await until(tab, previewFocused(rail))).timed_out) {
+    throw new Error("answer-receipt: widening did not return the preview reader to the rail");
+  }
+  const draft = "Notify the pickup desk when the hold expires.";
+  await typeAnswerDraft(tab, draft);
+  await evaluate(tab, `(${editor}).focus(); (${editor}).setSelectionRange(6, 6)`);
+  if (!await evaluate(tab, `${editing(draft, 6)} && ${rail} !== null`)) {
+    throw new Error("answer-receipt: the wide layout did not keep the preview beside the answer editor");
+  }
+  await setViewportAndTheme(tab, narrow, theme);
+  if (!await evaluate(tab, editing(draft, 6))) {
+    throw new Error("answer-receipt: narrowing interrupted the answer or moved its caret");
+  }
+  await tab.dt.send("Input.insertText", { text: "X" }, tab.sessionId);
+  const typed = "NotifyX the pickup desk when the hold expires.";
+  if ((await until(tab, editing(typed, 7))).timed_out) {
+    throw new Error("answer-receipt: the next keystroke did not reach the answer");
+  }
+  await shot("answer-editor-after-resize");
+  await setViewportAndTheme(tab, wide, theme);
+  if (!await evaluate(tab, `${editing(typed, 7)} && ${rail} === null`)) {
+    throw new Error("answer-receipt: widening moved the editor or reopened its preview");
   }
 }
 

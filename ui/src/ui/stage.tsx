@@ -30,17 +30,21 @@ export function isNarrowViewport(): boolean {
 }
 
 // useNarrowViewport reports whether the browser matches the workspace's
-// single-column mobile breakpoint (max-width: 900px), updating on resize.
-export function useNarrowViewport(): boolean {
+// single-column mobile breakpoint (max-width: 900px). beforeChange lets a
+// caller update its own view together with the new layout.
+export function useNarrowViewport(beforeChange?: (narrow: boolean) => void): boolean {
   const [narrow, setNarrow] = useState(isNarrowViewport);
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const mq = window.matchMedia(NARROW_VIEWPORT_QUERY);
-    const update = () => setNarrow(mq.matches);
+    const update = () => {
+      beforeChange?.(mq.matches);
+      setNarrow(mq.matches);
+    };
     update();
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
-  }, []);
+  }, [beforeChange]);
   return narrow;
 }
 

@@ -23,6 +23,12 @@
   color: var(--muted);
 }
 
+@media (min-width: 601px) {
+  .ui-diagram-head:not(:has(> figcaption)) > .workspace-actions {
+    margin-inline-start: auto;
+  }
+}
+
 .ui-diagram-canvas {
   position: relative;
   min-inline-size: 0;
@@ -70,6 +76,14 @@
 
 .ui-design-diagram-stage[data-diagram-full="true"] {
   block-size: max(380px, calc(100dvh - var(--topbar-h) - 310px));
+}
+
+/* The Agents box shares the lower edge of the page with Architecture.
+   Anchor the diagram's zoom controls above it, within the diagram frame. */
+main[data-section="architecture"] .ui-design-diagram:not([data-maximized="true"])
+  .ui-design-diagram-stage[data-diagram-full="true"] [class~="mdl-zoom"] {
+  inset-block-start: var(--s3) !important;
+  inset-block-end: auto !important;
 }
 
 .ui-diagram-scroll {
