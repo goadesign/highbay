@@ -51,18 +51,23 @@ func TestRunGivesTheGroupOneGraceAfterCancel(t *testing.T) {
 	}{
 		{"the shell exits at once", exitsAtOnce, "", false},
 		{"the shell ignores TERM", ignoresTERM, "", false},
-		// The trap also ends the sleep, which may have started after TERM.
-		{"the group stops on TERM", exitsAtOnce, "; kill $! 2>/dev/null; exit 0", true},
+		{"the group stops on TERM", exitsAtOnce, "; exit 0", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			child := filepath.Join(dir, "child.sh")
-			// wait, unlike a foreground sleep, returns as soon as a trapped
-			// signal arrives, so the trap runs at once wherever the TERM lands.
+			// A background job reports the child ready, then becomes sleep. A
+			// forked shell catches TERM with the trap it inherited, and loses
+			// it, until it clears its traps, which it does before running
+			// anything. So once the job reports, TERM ends it whether or not
+			// it has become sleep yet. wait, unlike a foreground sleep,
+			// returns as soon as a trapped signal arrives, so the trap runs at
+			// once wherever the TERM lands; a child that keeps running starts
+			// its next sleep only after that.
 			require.NoError(t, os.WriteFile(child, []byte(`trap 'echo TERM > "$2"`+tc.onTERM+`' TERM
-echo $$ > "$1"
-while :; do sleep 300 & wait $!; done
+{ echo $$ > "$1"; exec sleep 300; } &
+while :; do wait $!; sleep 300 & done
 `), 0o600))
 			ready, stopped := filepath.Join(dir, "ready"), filepath.Join(dir, "stopped")
 			require.NoError(t, syscall.Mkfifo(ready, 0o600))
