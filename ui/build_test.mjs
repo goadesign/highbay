@@ -1919,7 +1919,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     onRunBaseline: () => {}, onOpenOutput: () => {}, onRefresh: () => {}, renderFindingFiles: () => null, ...extra,
   }));
   const goWork = {
-    code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present",
+    code: "go_work_present", severity: "blocker", title: "Go workspace files",
     detail: "Highbay tests this module on its own. Stop tracking these files in Git, then commit. You can keep local copies.",
     files: { type: "listed", value: { selection: "go-work-selection", total: 1, preview: [{ path: "go.work", regular: true }] } },
   };
@@ -4663,7 +4663,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       class: "go", source: "committed_tree", commit: "c".repeat(40), dirty: false,
       module_path: "example.com/orders", main_packages: ["cmd/orders"],
       findings: [{
-        code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present",
+        code: "go_work_present", severity: "blocker", title: "Go workspace files",
         detail: "Highbay tests this module on its own.",
         files: { type: "listed", value: { selection: "selected-commit", preview: [{ path: "go.work", regular: true }], total: 1 } },
       }],
@@ -20357,7 +20357,7 @@ test("Check again on a blocked commit says so once its own read still finds the 
       repository: {
         class: "go", source: "committed_tree", commit, dirty: false, module_path: "example.com/orders",
         main_packages: [],
-        findings: [{ code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present", detail: "Found go.work.", files: noFindingFiles }],
+        findings: [{ code: "go_work_present", severity: "blocker", title: "Go workspace files", detail: "Found go.work.", files: noFindingFiles }],
       },
       next_action: "resolve_findings",
     });
@@ -20432,7 +20432,7 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
   try {
     const document = dom.window.document;
     const paths = Array.from({ length: 82 }, (_, index) => `gen/orders/hand-${String(index).padStart(2, "0")}.go`);
-    const entries = paths.map((path) => ({ path, regular: true }));
+    const entries = paths.map((path, index) => ({ path, regular: index !== 28 && index !== 29 }));
     const requests = [];
     let failNext = true;
     let rechecked = false;
@@ -20468,12 +20468,20 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     const fileRows = () => Array.from(document.querySelectorAll(".file-review-rows button"));
     const button = (text) => Array.from(document.querySelectorAll("button")).find((item) => item.textContent === text);
     const pagePaths = () => fileRows().map((item) => item.dataset.fileKey);
+    const availabilityNotes = () => Array.from(document.querySelectorAll(".file-review-list p"), (note) => note.textContent)
+      .filter((note) => note === "Highbay can show text from regular files only.");
     assert.deepEqual(pagePaths(), paths.slice(0, 15));
+    assert.deepEqual(availabilityNotes(), [], "an openable page needs no availability note");
     await React.act(async () => button("Next paths").click());
     assert.deepEqual(pagePaths(), paths.slice(0, 15), "a failed page read keeps the last usable list");
     assert.match(document.querySelector('[role="alert"]').textContent, /next page/);
     await React.act(async () => button("Try again").click());
-    assert.deepEqual(pagePaths(), paths.slice(15, 30), "next replaces the page");
+    const openablePaths = paths.slice(15, 28);
+    const unavailable = Array.from(document.querySelectorAll("[data-non-regular]"));
+    assert.deepEqual(unavailable.map((path) => path.textContent), paths.slice(28, 30));
+    assert.deepEqual(unavailable.map((path) => path.nextElementSibling.textContent), ["Unavailable", "Unavailable"]);
+    assert.equal(availabilityNotes().length, 1, "the mixed page explains all unavailable paths once");
+    assert.deepEqual(pagePaths(), openablePaths, "only the regular paths open");
     const row = fileRows()[5];
     const body = document.querySelector(".dp-body");
     body.scrollTop = 147;
@@ -20485,10 +20493,11 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     await React.act(async () => document.querySelector('button[aria-label="Back to affected files"]').click());
     assert.equal(document.activeElement === row, true, "Back focuses the original row");
     assert.equal(body.scrollTop, 147);
-    assert.deepEqual(pagePaths(), paths.slice(15, 30));
+    assert.deepEqual(pagePaths(), openablePaths);
     assert.equal(requests.filter(({ operation }) => operation === "list_repository_finding_files").length, 3);
     await React.act(async () => button("Previous paths").click());
     assert.deepEqual(pagePaths(), paths.slice(0, 15));
+    assert.deepEqual(availabilityNotes(), [], "the reason leaves with the unavailable paths");
     await React.act(async () => button("Next paths").click());
     await React.act(async () => button("Next paths").click());
     assert.match(document.querySelector('[role="alert"]').textContent, /finding changed/);
@@ -20649,6 +20658,16 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     assert.deepEqual(texts(document, ".adoption-file-group code"), [trailingLabel]);
     assert.equal(document.querySelector(".dp-head h2")?.textContent, trailingLabel);
     assert.equal(document.querySelector(".source-code").getAttribute("aria-label"), trailingLabel);
+
+    const unavailableExample = JSDOM.fragment(renderToStaticMarkup(React.createElement(labels.RepositoryFindingFiles, {
+      files: { selection: "warn-gen", preview: [{ path: trailing, regular: false }], total: 1 },
+      disabled: false, onOpen: () => {},
+    })));
+    assert.deepEqual(texts(unavailableExample, ".adoption-file-group code"), [trailingLabel]);
+    assert.deepEqual(texts(unavailableExample, ".adoption-baseline-copy"), [
+      "Unavailable", "Highbay can show text from regular files only.",
+    ]);
+    assert.equal(unavailableExample.querySelector("button"), null, "a lone unavailable example has no list or source action");
 
     await React.act(async () => root.render(React.createElement(labels.AffectedFilesPane, {
       ...fileProps, key: "service", selection: { kind: "imports", opID: "op-1", commit: "c".repeat(40),

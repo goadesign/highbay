@@ -127565,7 +127565,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(SourceCode, { label: "Diff 
 
 var import_react48 = __toESM(require_react());
 
-var import_jsx_runtime74 = __toESM(require_jsx_runtime());
+var import_jsx_runtime74 = __toESM(require_jsx_runtime()), unavailableFindingSource = "Highbay can show text from regular files only.";
 function RepositoryFindingFiles({ files, disabled, onOpen }) {
 let { path, regular } = files.preview[0];
 return /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)("div", { className: "adoption-file-group", children: [
@@ -127579,8 +127579,9 @@ children: /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("code", { children: disp
 }
 ) : /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)("div", { className: "adoption-path-only", children: [
 /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("code", { children: displayFilePath(path) }),
-/* @__PURE__ */ (0, import_jsx_runtime74.jsx)("span", { className: "adoption-baseline-copy", children: "Non-regular file" })
+/* @__PURE__ */ (0, import_jsx_runtime74.jsx)("span", { className: "adoption-baseline-copy", children: "Unavailable" })
 ] }),
+!regular && files.total === 1 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "adoption-baseline-copy", children: unavailableFindingSource }) : null,
 files.total > 1 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
 Button,
 {
@@ -127759,6 +127760,7 @@ onNext: visible.value.next_cursor === void 0 ? void 0 : () => setSearch({ ...vis
 }
 }
 ),
+visible.value.files.some((file3) => file3.nonRegular) ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { className: "adoption-baseline-copy", children: unavailableFindingSource }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
 FileReviewRows,
 {
@@ -127821,7 +127823,7 @@ files: result2.result.files.map(({ path, regular }) => ({
 key: path,
 name: displayFilePath(path),
 nonRegular: !regular,
-status: regular ? void 0 : "Non-regular file"
+status: regular ? void 0 : "Unavailable"
 }))
 }
 } : result2;

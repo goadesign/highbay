@@ -5293,6 +5293,13 @@ async function checkRepositoryFindingInDiscover(tab, input) {
     .find((button) => button.textContent.trim() === 'Check again')`;
   const closePane = () => evaluate(tab, "document.querySelector('.dp-close')?.click(), true");
   const showPaths = () => evaluate(tab, `(${openPaths}).focus(), (${openPaths}).click(), true`);
+  const unavailablePaths = `(() => {
+    const pane = document.querySelector('.dp');
+    const reason = 'Highbay can show text from regular files only.';
+    return pane?.querySelector('h2').textContent === 'Go workspace files' &&
+      [...pane.querySelectorAll('.file-review-list > p')].filter((note) => note.textContent === reason).length === 1 &&
+      [...pane.querySelectorAll('[data-non-regular]')].every((path) => path.nextElementSibling?.textContent === 'Unavailable');
+  })()`;
   await showPaths();
   const paths = await until(tab, `(() => {
     const list = document.querySelector('.dp .file-review-rows');
@@ -5300,6 +5307,7 @@ async function checkRepositoryFindingInDiscover(tab, input) {
       Array.from(list.querySelectorAll('[data-non-regular]')).some((path) => path.textContent === 'link-6/go.work');
   })()`);
   if (paths.timed_out) throw new Error("the finding pane did not include the regular file and six non-regular paths");
+  if (!await evaluate(tab, unavailablePaths)) throw new Error("the mixed list did not name the unavailable paths and explain them once");
   await captureBriefScreens(tab, input.capture_directory, "adoption-workspace-file-expanded");
 
   await evaluate(tab, 'document.querySelector(\'input[aria-label="Find a path"]\').focus(), true');
@@ -5358,6 +5366,7 @@ async function checkRepositoryFindingInDiscover(tab, input) {
       list.textContent.includes('link-1/go.work') && !document.querySelector('textarea[name=brief]');
   })()`);
   if (onlyLinks.timed_out) throw new Error("non-regular paths did not stay visible after the regular file was untracked");
+  if (!await evaluate(tab, unavailablePaths)) throw new Error("the unavailable-only list did not keep the names and shared reason");
   await captureBriefScreens(tab, input.capture_directory, "adoption-workspace-file-only-links");
   await closePane();
   const untracked = await fetch(input.origin + "/__test/untrack-workspace-file?only=links", { method: "POST" });

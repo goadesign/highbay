@@ -6,6 +6,9 @@ import { displayFilePath } from "../../domain/file-paths";
 import type { RepositoryFindingFile, RepositoryFindingFileSummary } from "../../types";
 import type { AffectedFileOpening } from "./affected-files-pane";
 
+// unavailableFindingSource explains why a path reported without regular file contents cannot open.
+export const unavailableFindingSource = "Highbay can show text from regular files only.";
+
 // RepositoryFindingFiles retains the first path the finding names, opening a
 // regular example directly or the whole finding when it names several paths.
 export function RepositoryFindingFiles({ files, disabled, onOpen }: {
@@ -23,9 +26,10 @@ export function RepositoryFindingFiles({ files, disabled, onOpen }: {
     ) : (
       <div className="adoption-path-only">
         <code>{displayFilePath(path)}</code>
-        <span className="adoption-baseline-copy">Non-regular file</span>
+        <span className="adoption-baseline-copy">Unavailable</span>
       </div>
     )}
+    {!regular && files.total === 1 ? <p className="adoption-baseline-copy">{unavailableFindingSource}</p> : null}
     {files.total > 1 ? <div className="adoption-actions">
       <Button variant="secondary" disabled={disabled}
         onClick={(event) => onOpen({ kind: "list" }, event.currentTarget)}>Review affected paths</Button>

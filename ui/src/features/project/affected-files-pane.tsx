@@ -4,7 +4,7 @@ import { Button, DetailPane, FileReviewPager, FileReviewRows, Select, TextInput,
 import { displayFilePath } from "../../domain/file-paths";
 import type { Failure, Outcome, Transport } from "../../transport";
 import type { RepositoryFindingFile, ServiceImportFile, ServiceImportRule } from "../../types";
-import { RepositoryFindingSource } from "./repository-finding-files";
+import { RepositoryFindingSource, unavailableFindingSource } from "./repository-finding-files";
 import { ServiceImportSource } from "./service-import-files";
 
 // AffectedFileOpening records whether the owner opened the list or a concrete example.
@@ -177,6 +177,9 @@ export function AffectedFilesPane({ selection, request, disabled, onClose, onRec
             onNext: visible.value.next_cursor === undefined ? undefined
               : () => setSearch({ ...visible.applied, cursor: visible.value.next_cursor }),
           }} />
+        {visible.value.files.some((file) => file.nonRegular) ? (
+          <p className="adoption-baseline-copy">{unavailableFindingSource}</p>
+        ) : null}
         <FileReviewRows label={selection.kind === "finding" ? "Affected paths" : "Affected files"}
           files={visible.value.files} disabled={loading || disabled} onOpen={openFile} />
       </>}
@@ -237,7 +240,7 @@ async function readPage(request: Transport, selection: AffectedFilesSelection, s
       result: {
         ...result.result, rules: [],
         files: result.result.files.map(({ path, regular }) => ({
-          key: path, name: displayFilePath(path), nonRegular: !regular, status: regular ? undefined : "Non-regular file",
+          key: path, name: displayFilePath(path), nonRegular: !regular, status: regular ? undefined : "Unavailable",
         })),
       },
     } : result;
