@@ -58,16 +58,37 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Check for both exact Go archives
+        id: compiler-lookup
+        uses: ./.github/actions/go-cache
+        # A lookup error leaves the normal restore and preparation in charge.
+        continue-on-error: true
+        with:
+          go-version: ${{ steps.go.outputs.go-version }}
+          lookup-only: 'true'
       - uses: ./.github/actions/go-cache
         id: compiler-cache
+        if: >-
+          steps.compiler-lookup.outcome != 'success' ||
+          steps.compiler-lookup.outputs.modules-hit != 'true' ||
+          steps.compiler-lookup.outputs.build-hit != 'true'
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           # On a changed key, macOS starts from the previous compatible
           # compiled archive to fit the runner budget. Linux compiles from an
           # empty cache so the new archive contains only the current closure.
           reuse-compatible: ${{ runner.os == 'macOS' && 'build' || 'false' }}
+      - name: Report exact Go archive hits without restores
+        if: steps.compiler-cache.outcome == 'skipped'
+        run: |
+          exec </dev/null
+          printf '%s\n' \
+            'Both exact Go compiler archives are available. This producer skipped both downloads.' \
+            'Exact build archive hit: true. Exact module archive hit: true.' >> "$GITHUB_STEP_SUMMARY"
       - name: Prepare the complete native compiler closure when an archive is missing
-        if: steps.compiler-cache.outputs.build-hit != 'true' || steps.compiler-cache.outputs.modules-hit != 'true'
+        if: >-
+          steps.compiler-cache.outcome == 'success' &&
+          (steps.compiler-cache.outputs.build-hit != 'true' || steps.compiler-cache.outputs.modules-hit != 'true')
         run: |
           # Tests that replace Highbay with this checkout build generated
           # evaluators with candidate build flags (designeval.GoEnv). Those
@@ -100,13 +121,13 @@ jobs:
           # The scheduled acceptance owner adds files under its e2e tag.
           go -C examples/incidents/eval test -race -count=1 -run '^$' -tags=e2e ./acceptance </dev/null
       - name: Save the prepared module archive
-        if: steps.compiler-cache.outputs.modules-hit != 'true'
+        if: steps.compiler-cache.outcome == 'success' && steps.compiler-cache.outputs.modules-hit != 'true'
         uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: ${{ steps.compiler-cache.outputs.modules-dir }}
           key: ${{ steps.compiler-cache.outputs.modules-key }}
       - name: Save the prepared compiler archive
-        if: steps.compiler-cache.outputs.build-hit != 'true'
+        if: steps.compiler-cache.outcome == 'success' && steps.compiler-cache.outputs.build-hit != 'true'
         uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: ${{ steps.compiler-cache.outputs.build-dir }}

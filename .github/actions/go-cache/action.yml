@@ -7,6 +7,9 @@ inputs:
   cold:
     description: Give this job empty Go caches and skip both archive restores.
     default: 'false'
+  lookup-only:
+    description: Check for both exact archives without downloading either.
+    default: 'false'
   restore-compiled-packages:
     description: Restore the shared archive of compiled packages for this job.
     default: 'true'
@@ -18,10 +21,10 @@ inputs:
     default: 'false'
 outputs:
   modules-hit:
-    description: Whether the exact module archive was restored.
+    description: Whether the module archive matched its exact key.
     value: ${{ steps.module-reader.outputs.cache-hit }}
   build-hit:
-    description: Whether the complete compiler archive was restored.
+    description: Whether the compiler archive matched its exact key.
     value: ${{ steps.build-reader.outputs.cache-hit }}
   modules-dir:
     description: Module input directory selected for restoration and publication.
@@ -88,16 +91,21 @@ runs:
       with:
         path: ${{ steps.paths.outputs.modules }}
         key: ${{ steps.paths.outputs.modules-prefix }}${{ hashFiles('**/go.mod', '**/go.sum') }}-${{ steps.paths.outputs.versions }}
-        restore-keys: ${{ inputs.reuse-compatible == 'true' && steps.paths.outputs.modules-prefix || '' }}
+        restore-keys: ${{ inputs.lookup-only != 'true' && inputs.reuse-compatible == 'true' && steps.paths.outputs.modules-prefix || '' }}
+        lookup-only: ${{ inputs.lookup-only }}
     - name: Restore compiled packages
       id: build-reader
-      if: inputs.cold != 'true' && inputs.restore-compiled-packages == 'true'
+      if: >-
+        inputs.cold != 'true' && inputs.restore-compiled-packages == 'true' &&
+        (inputs.lookup-only != 'true' || steps.module-reader.outputs.cache-hit == 'true')
       uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
       with:
         path: ${{ steps.paths.outputs.build }}
         key: ${{ steps.paths.outputs.build-prefix }}${{ hashFiles('**/go.mod', '**/go.sum', '.github/race-packages.txt') }}-${{ steps.paths.outputs.versions }}
-        restore-keys: ${{ inputs.reuse-compatible != 'false' && steps.paths.outputs.build-prefix || '' }}
+        restore-keys: ${{ inputs.lookup-only != 'true' && inputs.reuse-compatible != 'false' && steps.paths.outputs.build-prefix || '' }}
+        lookup-only: ${{ inputs.lookup-only }}
     - name: Report compiler cache state
+      if: inputs.lookup-only != 'true'
       shell: bash
       working-directory: ${{ github.workspace }}
       env:
