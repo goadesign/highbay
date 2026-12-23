@@ -29,6 +29,7 @@ const view = `
     handle: "architect", role: "guide", availability: "stopped", state: "error",
     attention: "none", has_terminal: false, terminal_managed: false, assignment: "unread",
   };
+  const alternateRole = { ...role, handle: "skeptic", role: "skeptic" };
   const idle = () => {};
   export let selectedDecision;
   let modelsButtonVisible = true;
@@ -76,11 +77,15 @@ const view = `
         tabs={[{ id: "channel", label: "Project channel", content: <p>Project channel</p> },
           { id: "activity", label: "Activity", content: state.terminal !== null
           ? <section className="workspace-terminal">
-            <TerminalPane role="guide" roleState={state.terminal} working={false}
+            <TerminalPane key={state.terminal.handle} role={state.terminal.role} roleState={state.terminal} working={false}
               changes={[]} autoFocus={false} restartSeq={0} disabled={false}
               restarting={false} showPaneLabel labelledByTab={false}
               dockControls={{
-                navigation: <button id="highbay-terminal-back" onClick={agents.returnToAgents}>All agents</button>,
+                navigation: <>
+                  <button id="highbay-terminal-back" onClick={agents.returnToAgents}>All agents</button>
+                  <button id="fixture-switch-terminal"
+                    onClick={(event) => agents.openTerminal(alternateRole, event.currentTarget)}>Switch terminal</button>
+                </>,
                 resize: null,
               }}
               onConsumeAutoFocus={idle} onCreateTicket={agents.createTerminalTicket}
@@ -128,7 +133,7 @@ async function testAgentsFocus(t) {
       action: "[data-activity-back]", destination: tab },
     { name: "close Models", setup: [agents, "#models-opener"], action: "#fixture-models-close",
       destination: "#models-opener" },
-    { name: "open terminal recovery", setup: [agents], action: terminal, destination: "#highbay-terminal-back" },
+    { name: "open terminal recovery", deferredOpener: agents, action: terminal, destination: "#highbay-terminal-back" },
     { name: "return from a terminal", setup: [agents, terminal], action: "#highbay-terminal-back",
       destination: tab },
   ];
@@ -151,10 +156,23 @@ async function testAgentsFocus(t) {
       withView(outputFiles[0].text, async ({ win, fixture, find }) => {
         const runFocus = await interleaveAgentsAction(win, fixture, find, scenario);
         await fixture.act(runFocus);
-        assert.ok(win.document.activeElement === find(scenario.destination),
-          "focus should reach the destination of the action");
+        const active = win.document.activeElement;
+        assert.ok(active === find(scenario.destination),
+          `focus should reach the destination of the action (focused ${active?.id || active?.getAttribute("role") || active?.tagName})`);
       }));
   }
+  await t.test("switching terminal before recovery focus leaves the new terminal in control", () =>
+    withView(outputFiles[0].text, async ({ win, fixture, find }) => {
+      const runRecovery = await interleaveAgentsAction(win, fixture, find, { deferredOpener: agents, action: terminal });
+      await fixture.act(async () => activate(find("#fixture-switch-terminal")));
+      find('.workspace-terminal [data-role="skeptic"]');
+      const switcher = find("#fixture-switch-terminal");
+      switcher.focus();
+      await fixture.act(runRecovery);
+      assert.ok(win.document.activeElement === switcher, "older focus callbacks should leave the new terminal alone");
+      await fixture.act(await interleaveAgentsAction(win, fixture, find, { action: "#highbay-terminal-back" }));
+      assert.ok(win.document.activeElement === find(tab), "Back from the switched terminal should return to Activity");
+    }));
   for (const [description, makeOpenerUnavailable, expected] of [
     ["its opener unmounts", "hideModelsOpener", tab],
     ["Agents collapses", "collapseAgents", agents],
@@ -203,7 +221,7 @@ async function testAgentsFocus(t) {
 }
 
 // Hold only the controller's frame while the real React and Radix effects run.
-async function interleaveAgentsAction(win, fixture, find, { setup = [], action }) {
+async function interleaveAgentsAction(win, fixture, find, { setup = [], deferredOpener, action }) {
   for (const selector of setup) {
     if (selector === ".activity-panel-actions button") {
       await fixture.act(await interleaveAgentsAction(win, fixture, find, { action: selector }));
@@ -211,6 +229,10 @@ async function interleaveAgentsAction(win, fixture, find, { setup = [], action }
       await fixture.act(async () => activate(find(selector)));
     }
   }
+  // Hold the opener's earlier transfer through the next render. Then run
+  // both callbacks in the order the browser queued them for the frame.
+  const runOpenerFocus = deferredOpener === undefined ? undefined
+    : await interleaveAgentsAction(win, fixture, find, { action: deferredOpener });
   const control = find(action);
   const callbacks = [];
   await fixture.act(async () => {
@@ -227,7 +249,10 @@ async function interleaveAgentsAction(win, fixture, find, { setup = [], action }
   if (action !== "#fixture-models-close") assert.equal(callbacks.length, 1);
   // jsdom does not blur a newly inert node as browsers do.
   if (control.closest("[inert]") !== null && control === win.document.activeElement) control.blur();
-  return () => callbacks[0]?.(win.performance.now());
+  return () => {
+    runOpenerFocus?.();
+    callbacks[0]?.(win.performance.now());
+  };
 }
 
 // Give programmatic activation the focus a keyboard user would already have.
