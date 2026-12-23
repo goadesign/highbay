@@ -578,3 +578,90 @@ func TestRepositoryCheckRestartRefusals(t *testing.T) {
 		assertRefusalSays(t, err, "unavailable", "shutting down")
 	})
 }
+
+// TestStoppedCheckRefusesATestRepair sends a Repair from a page that still
+// offers it after the owner stopped the commit's dependency check or tests.
+// The tests' stop shows the restart. The dependency check's stop is also
+// hidden by the blocker an uncommitted draft edit raises once that commit's
+// tests passed. Highbay refuses the repair with the step Discover shows first,
+// before any Go command starts, saves no repair, and keeps the stop and the
+// request that waits for the restart.
+func TestStoppedCheckRefusesATestRepair(t *testing.T) {
+	for _, tc := range []struct {
+		name, check, refusal string
+		draftEdit            bool
+	}{
+		{
+			name: "a stopped dependency check", check: stoppedDependencies,
+			refusal: "restart the dependency check in Discover before starting a test repair",
+		},
+		{
+			name: "a stopped dependency check behind a blocker", check: stoppedDependencies, draftEdit: true,
+			refusal: "resolve the repository setup shown in Discover, then restart the dependency check before " +
+				"starting a test repair",
+		},
+		{
+			name: "stopped tests", check: stoppedBaseline,
+			refusal: "restart the tests in Discover before starting a test repair",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSavedDependencyCheck(t, func() *exec.Cmd {
+				t.Error("a refused repair started a check")
+				return exec.Command("false")
+			})
+			s.cp.mu.Lock()
+			saved, err := s.cp.cards.loadAdoption()
+			require.NoError(t, err)
+			stop := stoppedCheck{Target: s.target, Check: tc.check, OpID: s.pending.OpID}
+			saved.Dependencies.State, saved.BaselineTarget = "stopped", s.target
+			switch {
+			case tc.check == stoppedBaseline:
+				stop.OpID, saved.Dependencies.State = newOperationID(), "passed"
+				saved.Baseline = &genhighbay.BaselineCheck{
+					OpID: stop.OpID, Commit: s.target.Commit, ModulePath: s.target.Module, State: "interrupted",
+					FailureReason: new(genhighbay.BaselineFailureReason("stopped")), Message: new(baselineStoppedMessage),
+				}
+			case tc.draftEdit:
+				saved.ImportScan = importsChecked
+				saved.Baseline = &genhighbay.BaselineCheck{
+					OpID: newOperationID(), Commit: s.target.Commit, ModulePath: s.target.Module, State: "passed",
+				}
+			}
+			saved.Stopped = []stoppedCheck{stop}
+			require.NoError(t, s.cp.cards.saveAdoption(saved))
+			s.cp.mu.Unlock()
+			request := s.saveRequest(t, s.target.Commit, "3c9e8f1a-2b4d-4c6e-8a0b-1d3f5e7a9c2b")
+			evaluatorGo, bin := newFakeEvaluatorGo(t)
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			step := func(t *testing.T) genhighbay.WorkspaceNextAction {
+				t.Helper()
+				shown, err := s.cp.readWorkspaceAdoption(s.user)
+				require.NoError(t, err)
+				return shown.NextAction
+			}
+			require.EqualValues(t, "restart_check", step(t))
+			design := filepath.Join(s.repo, "design", "design.go")
+			committed, err := os.ReadFile(design)
+			require.NoError(t, err)
+			if tc.draftEdit {
+				require.NoError(t, os.WriteFile(design, append(committed, "// A draft edit.\n"...), 0o600))
+				require.EqualValues(t, "resolve_findings", step(t))
+			}
+
+			_, err = s.cp.StartTestRepair(s.user, &genhighbay.StartTestRepairPayload{Commit: s.target.Commit})
+			assertRefusalSays(t, err, "unprocessable", tc.refusal)
+			assert.Empty(t, evaluatorGo.recorded(), "a refused repair starts no Go command")
+			_, found, err := s.cp.cards.loadTestRepair()
+			require.NoError(t, err)
+			assert.False(t, found, "a refused repair saves no repair")
+			assert.Equal(t, saved.Stopped, s.load(t).Stopped, "a refused repair keeps the stop")
+			require.NoError(t, os.WriteFile(design, committed, 0o600))
+			assert.EqualValues(t, "restart_check", step(t), "Discover offers the restart")
+			stored, found, err := s.cp.cards.loadBrief(request.ChangeID)
+			require.NoError(t, err)
+			require.True(t, found)
+			assert.Equal(t, "queued", stored.Delivery.State, "the request waits for the restart")
+		})
+	}
+}

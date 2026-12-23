@@ -154,6 +154,23 @@ func validateStoppedChecks(entries []stoppedCheck) error {
 	return nil
 }
 
+// repairRefusal refuses a test repair on the stopped checkout before any Go
+// command starts: the repair would resolve the commit's dependencies, the work
+// the stop ended. next is the step Discover shows the owner: restart_check, or
+// resolve_findings while a project blocker hides the restart. A check that
+// still holds the slot refuses the repair before this.
+func (entry stoppedCheck) repairRefusal(next genhighbay.WorkspaceNextAction) error {
+	check := "the dependency check"
+	if entry.Check == stoppedBaseline {
+		check = "the tests"
+	}
+	if next == "restart_check" {
+		return genhighbay.MakeUnprocessable(fmt.Errorf("restart %s in Discover before starting a test repair", check))
+	}
+	return genhighbay.MakeUnprocessable(fmt.Errorf(
+		"resolve the repository setup shown in Discover, then restart %s before starting a test repair", check))
+}
+
 // stoppedCheckOf returns the owner's saved stop for the checkout target.
 func (c *ControlPlane) stoppedCheckOf(saved savedAdoption, target adoptionTarget) (stoppedCheck, bool) {
 	i := slices.IndexFunc(saved.Stopped, func(entry stoppedCheck) bool {

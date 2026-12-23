@@ -1732,7 +1732,10 @@ from the checked commit, it returns `unavailable` (`503`).
 committed `commit`. On a checkout Highbay has not adopted, the reason is the
 repair Discover offers from the saved checks at that commit: the dependency
 update the saved dependency check found, which Discover shows before a failed
-baseline, or the saved failing baseline. Where Discover offers neither, as
+baseline, or the saved failing baseline. After the owner
+[stops](#stop_repository_check) a check at that commit, the call returns
+`unprocessable` without running Go until the owner restarts the check; its
+message names the step Discover shows first. Where Discover offers neither, as
 for the Design stage's dependency update, the server reads the Go-selected
 dependency versions again and refuses the repair if it cannot confirm that
 those Go commands stopped. It binds

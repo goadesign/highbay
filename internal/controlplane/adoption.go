@@ -39,6 +39,10 @@ type (
 	adoptionReading struct {
 		adoption *genhighbay.WorkspaceAdoption
 		slot     string
+		// stop is the owner's stop of a check on the reading's checkout, from
+		// the same saved state, or nil. Discover shows a project blocker in
+		// place of its restart, so the next action alone can hide it.
+		stop *stoppedCheck
 	}
 
 	// adoptionTarget is the immutable module a baseline check applies to.
@@ -328,8 +332,11 @@ func (c *ControlPlane) inspectedWorkspaceAdoption(
 	if err != nil {
 		return adoptionReading{}, err
 	}
-	state := c.adoptionForDesign(insp, target, saved, active)
-	return adoptionReading{adoption: state, slot: active}, nil
+	reading := adoptionReading{adoption: c.adoptionForDesign(insp, target, saved, active), slot: active}
+	if entry, stopped := c.stoppedCheckOf(saved, target); stopped {
+		reading.stop = &entry
+	}
+	return reading, nil
 }
 
 // current reports whether the first-use check slot is unchanged since the

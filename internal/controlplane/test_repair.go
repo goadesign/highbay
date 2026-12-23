@@ -206,11 +206,13 @@ func (c *ControlPlane) admitTestRepair(
 // with its repository, module, target and reason. A checkout Highbay has not
 // adopted gets the repair Discover offers, from its saved checks: the
 // dependency update the saved dependency check found, which Discover shows
-// before any failed baseline, or the tests the saved baseline failed. Only
-// where Discover offers neither, as when the Design stage shows the dependency
-// update its evaluation found, does Highbay resolve the committed graph
-// again; a probe whose Go commands may still run refuses the repair with that
-// message. The caller holds the exclusive workspace lock, not the card lock.
+// before any failed baseline, or the tests the saved baseline failed. A
+// checkout whose check the owner stopped gets no repair, and no Go command,
+// until the owner restarts that check. Only where Discover offers neither, as
+// when the Design stage shows the dependency update its evaluation found, does
+// Highbay resolve the committed graph again; a probe whose Go commands may
+// still run refuses the repair with that message. The caller holds the
+// exclusive workspace lock, not the card lock.
 func (c *ControlPlane) testRepairReason(
 	ctx context.Context, commit genhighbay.RepositoryCommit, established bool,
 ) (testRepairRecord, error) {
@@ -228,6 +230,9 @@ func (c *ControlPlane) testRepairReason(
 		reading, err := c.inspectedWorkspaceAdoption(insp, target)
 		if err != nil {
 			return testRepairRecord{}, err
+		}
+		if reading.stop != nil {
+			return testRepairRecord{}, reading.stop.repairRefusal(reading.adoption.NextAction)
 		}
 		switch reading.adoption.NextAction {
 		case "prepare_dependency_update":
