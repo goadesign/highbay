@@ -155,6 +155,10 @@ page.$('button[aria-label="Close Review changes"]').click();
 await until(() => page.doc.activeElement === open, "closing the comparison did not return to its opener");
 expect(page.sent("POST", "/changes/" + input.change + "/approve-and-merge").length === 0,
   "reading the comparison posted an approval");
+open.click();
+const openFile = await until(() => page.$('button[aria-label="Open refund.txt"]'), "the comparison did not reopen");
+openFile.click();
+await until(() => page.text(".merge-review-file").includes("Apply the refund limit."), "the comparison file did not reopen");
 restored.click();
 const initial = await until(() => page.sent("POST", "/changes/" + input.change + "/approve-and-merge")[0],
   "the current passed run was not sent for approval");
@@ -162,6 +166,9 @@ expect(initial.body.run_id === input.run && initial.body.review_id === input.rev
   "approval did not name the exact run and reviewed comparison");
 await until(() => dialog(page) && page.text("main").includes("Your approval is saved.") &&
   page.text("main").includes("The branch moved"), "the refused merge did not retain the approval or explain the refusal");
+await until(() => page.text("[data-detail-pane] .dp-sub").includes(input.newTip.slice(0, 8)) && page.$('button[aria-label="Open refund.txt"]'),
+  "the open comparison did not show the new destination");
+expect(!page.$(".merge-review-file"), "the new comparison carried over the old file selection");
 expect(!findButton(page, "Approve and merge"), "the saved approval offered to approve again");
 page.close();
 

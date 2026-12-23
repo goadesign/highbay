@@ -78,7 +78,9 @@ export function MergeReviewPane({
   const [page, setPage] = useState<MergeReviewFiles>();
   const shownPage = page ?? firstPage;
   const nextOffset = shownPage?.next_offset;
-  const [selected, setSelected] = useState<MergeReviewFile>();
+  // A replacement comparison can change which paths are available to open.
+  const [selection, setSelection] = useState<{ reviewID: MergeReview["id"]; file: MergeReviewFile }>();
+  const selected = selection !== undefined && selection.reviewID === reviewID ? selection.file : undefined;
   const [detail, setDetail] = useState<FileChangeDetail>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -120,12 +122,14 @@ export function MergeReviewPane({
       back.current?.focus({ preventScroll: true });
       if (body.current !== null) body.current.scrollTop = 0;
     } else if (fileOpener.current !== null) {
-      const restore = fileOpener.current.isConnected ? fileOpener.current : listHeading.current;
-      restore?.focus({ preventScroll: true });
-      if (body.current !== null) body.current.scrollTop = listPosition.current;
+      const sameList = fileOpener.current.isConnected;
+      const restore = sameList ? fileOpener.current : listHeading.current;
+      if (restore === null) return;
+      if (sameList || document.activeElement === document.body) restore.focus({ preventScroll: true });
+      if (body.current !== null) body.current.scrollTop = sameList ? listPosition.current : 0;
       fileOpener.current = null;
     }
-  }, [selected]);
+  }, [reviewID, selected]);
 
   async function loadMore(offset: number) {
     if (reviewID === undefined) return;
@@ -157,7 +161,7 @@ export function MergeReviewPane({
       back={selected === undefined ? undefined : { ref: back, onClick: () => {
         setFailure(undefined);
         setBusy(false);
-        setSelected(undefined);
+        setSelection(undefined);
       } }}>
       {loading ? <p role="status">Preparing the merge comparison…</p> : null}
       {message === undefined ? null : (
@@ -183,7 +187,7 @@ export function MergeReviewPane({
                           listPosition.current = body.current?.scrollTop ?? 0;
                           setFailure(undefined);
                           setShowVersions(false);
-                          setSelected(entry);
+                          setSelection({ reviewID: review.id, file: entry });
                         }}>
                         <code>{grouped ? entry.name.slice(directory.length) : entry.name}</code>
                       </LinkButton>

@@ -136293,7 +136293,7 @@ onRefresh,
 onStale,
 opener
 }) {
-let reviewID = review?.id, firstPage = review?.paths, [page, setPage] = (0, import_react76.useState)(), shownPage = page ?? firstPage, nextOffset = shownPage?.next_offset, [selected, setSelected] = (0, import_react76.useState)(), [detail, setDetail] = (0, import_react76.useState)(), [busy, setBusy] = (0, import_react76.useState)(!1), [failure2, setFailure] = (0, import_react76.useState)(), [showVersions, setShowVersions] = (0, import_react76.useState)(!1), reading = (0, import_react76.useRef)(null), body = (0, import_react76.useRef)(null), back = (0, import_react76.useRef)(null), listHeading = (0, import_react76.useRef)(null), fileOpener = (0, import_react76.useRef)(null), listPosition = (0, import_react76.useRef)(0), stale = (0, import_react76.useRef)(onStale);
+let reviewID = review?.id, firstPage = review?.paths, [page, setPage] = (0, import_react76.useState)(), shownPage = page ?? firstPage, nextOffset = shownPage?.next_offset, [selection, setSelection] = (0, import_react76.useState)(), selected = selection !== void 0 && selection.reviewID === reviewID ? selection.file : void 0, [detail, setDetail] = (0, import_react76.useState)(), [busy, setBusy] = (0, import_react76.useState)(!1), [failure2, setFailure] = (0, import_react76.useState)(), [showVersions, setShowVersions] = (0, import_react76.useState)(!1), reading = (0, import_react76.useRef)(null), body = (0, import_react76.useRef)(null), back = (0, import_react76.useRef)(null), listHeading = (0, import_react76.useRef)(null), fileOpener = (0, import_react76.useRef)(null), listPosition = (0, import_react76.useRef)(0), stale = (0, import_react76.useRef)(onStale);
 stale.current = onStale, (0, import_react76.useEffect)(() => (setPage(void 0), setBusy(!1), setFailure(void 0), () => reading.current?.abort()), [runID, reviewID]), (0, import_react76.useEffect)(() => {
 if (setDetail(void 0), reviewID === void 0 || selected === void 0) return;
 let controller = new AbortController();
@@ -136301,8 +136301,14 @@ return setBusy(!0), request("get_merge_review_file", { run_id: runID, review_id:
 controller.signal.aborted || (setBusy(!1), response.ok ? setDetail(response.result) : response.body?.name === "stale_merge_review" ? stale.current() : setFailure(response.message));
 }), () => controller.abort();
 }, [request, reviewID, runID, selected]), (0, import_react76.useLayoutEffect)(() => {
-selected !== void 0 ? (back.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = 0)) : fileOpener.current !== null && ((fileOpener.current.isConnected ? fileOpener.current : listHeading.current)?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = listPosition.current), fileOpener.current = null);
-}, [selected]);
+if (selected !== void 0)
+back.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = 0);
+else if (fileOpener.current !== null) {
+let sameList = fileOpener.current.isConnected, restore = sameList ? fileOpener.current : listHeading.current;
+if (restore === null) return;
+(sameList || document.activeElement === document.body) && restore.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = sameList ? listPosition.current : 0), fileOpener.current = null;
+}
+}, [reviewID, selected]);
 async function loadMore(offset4) {
 if (reviewID === void 0) return;
 let controller = new AbortController();
@@ -136333,7 +136339,7 @@ earlier ? "Last verified result into " : "Changes into ",
 /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("code", { children: review.destination.head_commit.slice(0, 8) })
 ] }),
 back: selected === void 0 ? void 0 : { ref: back, onClick: () => {
-setFailure(void 0), setBusy(!1), setSelected(void 0);
+setFailure(void 0), setBusy(!1), setSelection(void 0);
 } },
 children: [
 loading ? /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("p", { role: "status", children: "Preparing the merge comparison\u2026" }) : null,
@@ -136355,7 +136361,7 @@ variant: "text",
 "aria-label": "Open ".concat(entry.name),
 disabled: busy,
 onClick: (event) => {
-fileOpener.current = event.currentTarget, listPosition.current = body.current?.scrollTop ?? 0, setFailure(void 0), setShowVersions(!1), setSelected(entry);
+fileOpener.current = event.currentTarget, listPosition.current = body.current?.scrollTop ?? 0, setFailure(void 0), setShowVersions(!1), setSelection({ reviewID: review.id, file: entry });
 },
 children: /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("code", { children: grouped ? entry.name.slice(directory.length) : entry.name })
 }
