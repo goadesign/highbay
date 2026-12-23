@@ -221,6 +221,7 @@ func (s *cardStore) readEvaluation(
 	}
 	eval.Outcome, eval.Flows, eval.Decisions, eval.Diagnostics = workflow.Outcome, workflow.Flows, workflow.Decisions, workflow.Diagnostics
 	eval.NewServiceCode, eval.ServiceLocations = workflow.Services.NewServiceCode, workflow.Services.Locations
+	eval.AdoptedPrograms = workflow.Services.AdoptedPrograms
 	eval.Structural = *workflow.Structural
 	if isCompleteStudioDraft(eval) != ref.Reviewable || (len(eval.ServiceContracts) > 0) != ref.HasServiceContracts {
 		return nil, errors.New("saved design evaluation does not match its workflow reference")

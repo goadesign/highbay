@@ -5,9 +5,9 @@ import . "goa.design/goa/v3/dsl"
 
 // CheckedFileSource shows one file as its recorded commit holds it.
 var CheckedFileSource = Type("CheckedFileSource", func() {
-	Description("Complete text from the selected checked version, or the reason it cannot be displayed.")
+	Description("Complete text from a file at the selected commit, or the reason it cannot be displayed.")
 	Attribute("commit", RepositoryCommit, "Commit containing the selected version of the file.")
-	Attribute("path", String, "Module-relative path the owner selected in the review.", checkedFilePathLimits)
+	Attribute("path", String, "Module-relative path the owner selected.", checkedFilePathLimits)
 	OneOf("content", "Complete source text or a reason Highbay cannot show it.", func() {
 		TypeName("CheckedFileText")
 		Attribute("text", String, "The regular file's exact UTF-8 text, including its final newline if present.")

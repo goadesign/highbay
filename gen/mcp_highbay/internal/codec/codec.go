@@ -14748,6 +14748,9 @@ type GetBriefResultTransport struct {
 	// has a next step. The Skeptic's read does not return it.
 	NextAction *GetBriefResultBriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 	// The repository commit and any service the owner selected for this request.
+	// For a selected plain Go program, name its package_dir as commandPackage in
+	// the service's Model container and name a free implementationPackage for the
+	// new service.
 	RepositoryScope *GetBriefResultRepositoryScopeTransport `json:"repository_scope,omitempty"`
 	// Committed Markdown references for the Architect, using the authorized
 	// repository scope when present.
@@ -23119,6 +23122,10 @@ type GetStoryRefreshResultServicePlacementTransport struct {
 	// Whether the evaluated design uses existing code or reserves the location for
 	// new code.
 	Code *string `json:"code"`
+	// Committed files in the writable scope of the existing command the proposal
+	// would use with a new implementation. Omitted for ordinary new or already
+	// linked commands.
+	AdoptedCommandFileCount *int `json:"adopted_command_file_count,omitempty"`
 }
 
 // ValidateGetStoryRefreshResultServicePlacementTransport checks decoded JSON before it becomes a service value.
@@ -23153,6 +23160,11 @@ func ValidateGetStoryRefreshResultServicePlacementTransport(value *GetStoryRefre
 	if value.Code != nil {
 		if !(*value.Code == "existing" || *value.Code == "new") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"existing", "new"}))
+		}
+	}
+	if value.AdoptedCommandFileCount != nil {
+		if *value.AdoptedCommandFileCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.adopted_command_file_count", *value.AdoptedCommandFileCount, 1, true))
 		}
 	}
 	return err
@@ -23322,6 +23334,8 @@ type GetStoryRefreshResultStudioDesignDiagnosticTransport struct {
 	TargetKey *string `json:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
 	ClientPackage *GetStoryRefreshResultClientPackageNamingTransport `json:"client_package,omitempty"`
+	// Module-relative command directory when code is missing_program_entrypoint.
+	CommandDir *string `json:"command_dir,omitempty"`
 	// Plain-English explanation and fix guidance. A refresh_error names the failed
 	// action and any known remedy without including compiler or Git output.
 	Message *string `json:"message"`
@@ -23339,8 +23353,8 @@ func ValidateGetStoryRefreshResultStudioDesignDiagnosticTransport(value *GetStor
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "refresh_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*value.Code == "compile_error" || *value.Code == "refresh_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location" || *value.Code == "missing_program_entrypoint") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location", "missing_program_entrypoint"}))
 		}
 	}
 	if value.Line != nil {
@@ -23356,6 +23370,11 @@ func ValidateGetStoryRefreshResultStudioDesignDiagnosticTransport(value *GetStor
 	if value.ClientPackage != nil {
 		if err2 := ValidateGetStoryRefreshResultClientPackageNamingTransport(value.ClientPackage); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.CommandDir != nil {
+		if utf8.RuneCountInString(*value.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command_dir", *value.CommandDir, utf8.RuneCountInString(*value.CommandDir), 1, true))
 		}
 	}
 	if value.Message != nil {
@@ -32920,6 +32939,10 @@ type RefreshDesignUpdateResultServicePlacementTransport struct {
 	// Whether the evaluated design uses existing code or reserves the location for
 	// new code.
 	Code *string `json:"code"`
+	// Committed files in the writable scope of the existing command the proposal
+	// would use with a new implementation. Omitted for ordinary new or already
+	// linked commands.
+	AdoptedCommandFileCount *int `json:"adopted_command_file_count,omitempty"`
 }
 
 // ValidateRefreshDesignUpdateResultServicePlacementTransport checks decoded JSON before it becomes a service value.
@@ -32954,6 +32977,11 @@ func ValidateRefreshDesignUpdateResultServicePlacementTransport(value *RefreshDe
 	if value.Code != nil {
 		if !(*value.Code == "existing" || *value.Code == "new") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"existing", "new"}))
+		}
+	}
+	if value.AdoptedCommandFileCount != nil {
+		if *value.AdoptedCommandFileCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.adopted_command_file_count", *value.AdoptedCommandFileCount, 1, true))
 		}
 	}
 	return err
@@ -33123,6 +33151,8 @@ type RefreshDesignUpdateResultStudioDesignDiagnosticTransport struct {
 	TargetKey *string `json:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
 	ClientPackage *RefreshDesignUpdateResultClientPackageNamingTransport `json:"client_package,omitempty"`
+	// Module-relative command directory when code is missing_program_entrypoint.
+	CommandDir *string `json:"command_dir,omitempty"`
 	// Plain-English explanation and fix guidance. A refresh_error names the failed
 	// action and any known remedy without including compiler or Git output.
 	Message *string `json:"message"`
@@ -33140,8 +33170,8 @@ func ValidateRefreshDesignUpdateResultStudioDesignDiagnosticTransport(value *Ref
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "refresh_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*value.Code == "compile_error" || *value.Code == "refresh_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location" || *value.Code == "missing_program_entrypoint") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location", "missing_program_entrypoint"}))
 		}
 	}
 	if value.Line != nil {
@@ -33157,6 +33187,11 @@ func ValidateRefreshDesignUpdateResultStudioDesignDiagnosticTransport(value *Ref
 	if value.ClientPackage != nil {
 		if err2 := ValidateRefreshDesignUpdateResultClientPackageNamingTransport(value.ClientPackage); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.CommandDir != nil {
+		if utf8.RuneCountInString(*value.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command_dir", *value.CommandDir, utf8.RuneCountInString(*value.CommandDir), 1, true))
 		}
 	}
 	if value.Message != nil {
@@ -33595,6 +33630,10 @@ type RefreshStoryResultServicePlacementTransport struct {
 	// Whether the evaluated design uses existing code or reserves the location for
 	// new code.
 	Code *string `json:"code"`
+	// Committed files in the writable scope of the existing command the proposal
+	// would use with a new implementation. Omitted for ordinary new or already
+	// linked commands.
+	AdoptedCommandFileCount *int `json:"adopted_command_file_count,omitempty"`
 }
 
 // ValidateRefreshStoryResultServicePlacementTransport checks decoded JSON before it becomes a service value.
@@ -33629,6 +33668,11 @@ func ValidateRefreshStoryResultServicePlacementTransport(value *RefreshStoryResu
 	if value.Code != nil {
 		if !(*value.Code == "existing" || *value.Code == "new") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"existing", "new"}))
+		}
+	}
+	if value.AdoptedCommandFileCount != nil {
+		if *value.AdoptedCommandFileCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.adopted_command_file_count", *value.AdoptedCommandFileCount, 1, true))
 		}
 	}
 	return err
@@ -33798,6 +33842,8 @@ type RefreshStoryResultStudioDesignDiagnosticTransport struct {
 	TargetKey *string `json:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
 	ClientPackage *RefreshStoryResultClientPackageNamingTransport `json:"client_package,omitempty"`
+	// Module-relative command directory when code is missing_program_entrypoint.
+	CommandDir *string `json:"command_dir,omitempty"`
 	// Plain-English explanation and fix guidance. A refresh_error names the failed
 	// action and any known remedy without including compiler or Git output.
 	Message *string `json:"message"`
@@ -33815,8 +33861,8 @@ func ValidateRefreshStoryResultStudioDesignDiagnosticTransport(value *RefreshSto
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "refresh_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*value.Code == "compile_error" || *value.Code == "refresh_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location" || *value.Code == "missing_program_entrypoint") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location", "missing_program_entrypoint"}))
 		}
 	}
 	if value.Line != nil {
@@ -33832,6 +33878,11 @@ func ValidateRefreshStoryResultStudioDesignDiagnosticTransport(value *RefreshSto
 	if value.ClientPackage != nil {
 		if err2 := ValidateRefreshStoryResultClientPackageNamingTransport(value.ClientPackage); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.CommandDir != nil {
+		if utf8.RuneCountInString(*value.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command_dir", *value.CommandDir, utf8.RuneCountInString(*value.CommandDir), 1, true))
 		}
 	}
 	if value.Message != nil {
@@ -85553,10 +85604,11 @@ func encodeServiceLaunchToGetBuildResultServiceLaunchTransport4(v *highbay.Servi
 
 func encodeServicePlacementToGetStoryRefreshResultServicePlacementTransport(v *highbay.ServicePlacement) *GetStoryRefreshResultServicePlacementTransport {
 	res := &GetStoryRefreshResultServicePlacementTransport{
-		ServiceKey:        &v.ServiceKey,
-		ImplementationDir: &v.ImplementationDir,
-		CommandDir:        v.CommandDir,
-		Code:              &v.Code,
+		ServiceKey:              &v.ServiceKey,
+		ImplementationDir:       &v.ImplementationDir,
+		CommandDir:              v.CommandDir,
+		Code:                    &v.Code,
+		AdoptedCommandFileCount: v.AdoptedCommandFileCount,
 	}
 
 	return res
@@ -85564,10 +85616,11 @@ func encodeServicePlacementToGetStoryRefreshResultServicePlacementTransport(v *h
 
 func encodeServicePlacementToRefreshDesignUpdateResultServicePlacementTransport(v *highbay.ServicePlacement) *RefreshDesignUpdateResultServicePlacementTransport {
 	res := &RefreshDesignUpdateResultServicePlacementTransport{
-		ServiceKey:        &v.ServiceKey,
-		ImplementationDir: &v.ImplementationDir,
-		CommandDir:        v.CommandDir,
-		Code:              &v.Code,
+		ServiceKey:              &v.ServiceKey,
+		ImplementationDir:       &v.ImplementationDir,
+		CommandDir:              v.CommandDir,
+		Code:                    &v.Code,
+		AdoptedCommandFileCount: v.AdoptedCommandFileCount,
 	}
 
 	return res
@@ -85575,10 +85628,11 @@ func encodeServicePlacementToRefreshDesignUpdateResultServicePlacementTransport(
 
 func encodeServicePlacementToRefreshStoryResultServicePlacementTransport(v *highbay.ServicePlacement) *RefreshStoryResultServicePlacementTransport {
 	res := &RefreshStoryResultServicePlacementTransport{
-		ServiceKey:        &v.ServiceKey,
-		ImplementationDir: &v.ImplementationDir,
-		CommandDir:        v.CommandDir,
-		Code:              &v.Code,
+		ServiceKey:              &v.ServiceKey,
+		ImplementationDir:       &v.ImplementationDir,
+		CommandDir:              v.CommandDir,
+		Code:                    &v.Code,
+		AdoptedCommandFileCount: v.AdoptedCommandFileCount,
 	}
 
 	return res
@@ -90029,12 +90083,13 @@ func encodeStudioChangeToReviseChangeResultStudioChangeTransport(v *highbay.Stud
 
 func encodeStudioDesignDiagnosticToGetStoryRefreshResultStudioDesignDiagnosticTransport(v *highbay.StudioDesignDiagnostic) *GetStoryRefreshResultStudioDesignDiagnosticTransport {
 	res := &GetStoryRefreshResultStudioDesignDiagnosticTransport{
-		Code:      &v.Code,
-		File:      v.File,
-		Line:      v.Line,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   &v.Message,
+		Code:       &v.Code,
+		File:       v.File,
+		Line:       v.Line,
+		FlowKey:    v.FlowKey,
+		TargetKey:  v.TargetKey,
+		CommandDir: v.CommandDir,
+		Message:    &v.Message,
 	}
 	if v.ClientPackage != nil {
 		res.ClientPackage = encodeClientPackageNamingToGetStoryRefreshResultClientPackageNamingTransport(v.ClientPackage)
@@ -90045,12 +90100,13 @@ func encodeStudioDesignDiagnosticToGetStoryRefreshResultStudioDesignDiagnosticTr
 
 func encodeStudioDesignDiagnosticToRefreshDesignUpdateResultStudioDesignDiagnosticTransport(v *highbay.StudioDesignDiagnostic) *RefreshDesignUpdateResultStudioDesignDiagnosticTransport {
 	res := &RefreshDesignUpdateResultStudioDesignDiagnosticTransport{
-		Code:      &v.Code,
-		File:      v.File,
-		Line:      v.Line,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   &v.Message,
+		Code:       &v.Code,
+		File:       v.File,
+		Line:       v.Line,
+		FlowKey:    v.FlowKey,
+		TargetKey:  v.TargetKey,
+		CommandDir: v.CommandDir,
+		Message:    &v.Message,
 	}
 	if v.ClientPackage != nil {
 		res.ClientPackage = encodeClientPackageNamingToRefreshDesignUpdateResultClientPackageNamingTransport(v.ClientPackage)
@@ -90061,12 +90117,13 @@ func encodeStudioDesignDiagnosticToRefreshDesignUpdateResultStudioDesignDiagnost
 
 func encodeStudioDesignDiagnosticToRefreshStoryResultStudioDesignDiagnosticTransport(v *highbay.StudioDesignDiagnostic) *RefreshStoryResultStudioDesignDiagnosticTransport {
 	res := &RefreshStoryResultStudioDesignDiagnosticTransport{
-		Code:      &v.Code,
-		File:      v.File,
-		Line:      v.Line,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   &v.Message,
+		Code:       &v.Code,
+		File:       v.File,
+		Line:       v.Line,
+		FlowKey:    v.FlowKey,
+		TargetKey:  v.TargetKey,
+		CommandDir: v.CommandDir,
+		Message:    &v.Message,
 	}
 	if v.ClientPackage != nil {
 		res.ClientPackage = encodeClientPackageNamingToRefreshStoryResultClientPackageNamingTransport(v.ClientPackage)

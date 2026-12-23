@@ -96,38 +96,49 @@ func (c *ControlPlane) GetRevisionRepositoryDocument(
 	if commit != string(p.ExpectedCommit) {
 		return nil, genhighbay.MakeConflict(errors.New("this design now uses a different version of the repository. Reopen the design"))
 	}
-
-	dir, dev, ino := c.currentWorkspaceTarget()
-	physical, observedDev, observedIno, volume, err := openWorkspaceRootAndStat(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, genhighbay.MakeNotFound(errors.New("this design's repository folder is unavailable"))
-	}
+	repo, prefix, err := c.resolveRevisionRepository(ctx, target, commit)
 	if err != nil {
 		return nil, err
-	}
-	if physical != dir || observedDev != dev || observedIno != ino ||
-		(target != nil && !target.matchesWorkspace(physical, observedDev, observedIno, volume)) {
-		return nil, genhighbay.MakeNotFound(errors.New("this design's repository folder is unavailable"))
-	}
-	repo, prefix, err := resolveStarterRepo(ctx, physical)
-	if errors.Is(err, errNoRepository) {
-		return nil, genhighbay.MakeNotFound(errors.New("this design's repository is unavailable"))
-	}
-	if err != nil {
-		return nil, err
-	}
-	exists, err := commitExists(ctx, repo, commit)
-	if err != nil {
-		return nil, err
-	}
-	if !exists {
-		return nil, genhighbay.MakeNotFound(errors.New("this design's committed repository documents are unavailable"))
 	}
 	markdown, err := readRepositoryMarkdown(ctx, repo, commit, prefix+p.Path)
 	if err != nil {
 		return nil, err
 	}
 	return &genhighbay.GetRevisionRepositoryDocumentResult{Markdown: markdown}, nil
+}
+
+// resolveRevisionRepository verifies the saved revision's module directory and
+// commit before a reader opens any Git source. The caller keeps initGate read-locked.
+func (c *ControlPlane) resolveRevisionRepository(
+	ctx context.Context, target *adoptionTarget, commit string,
+) (repo, prefix string, err error) {
+	dir, dev, ino := c.currentWorkspaceTarget()
+	physical, observedDev, observedIno, volume, err := openWorkspaceRootAndStat(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", "", genhighbay.MakeNotFound(errors.New("this design's repository folder is unavailable"))
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if physical != dir || observedDev != dev || observedIno != ino ||
+		(target != nil && !target.matchesWorkspace(physical, observedDev, observedIno, volume)) {
+		return "", "", genhighbay.MakeNotFound(errors.New("this design's repository folder is unavailable"))
+	}
+	repo, prefix, err = resolveStarterRepo(ctx, physical)
+	if errors.Is(err, errNoRepository) {
+		return "", "", genhighbay.MakeNotFound(errors.New("this design's repository is unavailable"))
+	}
+	if err != nil {
+		return "", "", err
+	}
+	exists, err := commitExists(ctx, repo, commit)
+	if err != nil {
+		return "", "", err
+	}
+	if !exists {
+		return "", "", genhighbay.MakeNotFound(errors.New("this design's repository commit is unavailable"))
+	}
+	return repo, prefix, nil
 }
 
 // repositoryDocumentReader admits the owner and eligible project-relative

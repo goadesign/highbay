@@ -28,8 +28,8 @@ type (
 		Directory string
 		Name      string
 		Imports   []string
-		// SourceFiles lists the selected application source files for packages
-		// a main imports, relative to the project module.
+		// SourceFiles lists selected Go files for commands and their direct
+		// imports, relative to the project module.
 		SourceFiles []string
 	}
 
@@ -39,6 +39,10 @@ type (
 		Packages   []ProjectPackage
 		Managed    map[string]bool
 		Selections map[string]ProjectServiceSelection
+		// ProgramAdoptions names the exact existing commands under proposal
+		// evaluation or rechecked from an Agreement. Independent generation
+		// relies on ordinary package links and leaves these unset.
+		ProgramAdoptions map[string]string
 		// WorkerAgentPackages supplies generated roots for authored zero-method services.
 		WorkerAgentPackages map[string][]string
 		// WorkerCode reads implementation evidence from the same tree as Packages.
@@ -61,6 +65,16 @@ type (
 	}
 )
 
+// MainPackage finds the command at directory in the pinned module.
+func (project ProjectServiceLayout) MainPackage(directory string) (ProjectPackage, bool) {
+	for _, pkg := range project.Packages {
+		if pkg.Name == "main" && pkg.Directory == directory {
+			return pkg, true
+		}
+	}
+	return ProjectPackage{}, false
+}
+
 // ResolveProjectServiceLocations binds declared paths to the pinned project.
 // The returned new-code keys identify placements that still need a Builder.
 func ResolveProjectServiceLocations(
@@ -72,15 +86,19 @@ func ResolveProjectServiceLocations(
 	var unresolved, newCode []string
 	projectCommands := false
 	for key, location := range project.Published {
-		if !project.Managed[key] && slices.ContainsFunc(project.Packages, func(pkg ProjectPackage) bool {
-			return pkg.Name == "main" && pkg.Directory == location.Command
-		}) {
+		if _, exists := project.MainPackage(location.Command); !project.Managed[key] && exists {
 			projectCommands = true
 			break
 		}
 	}
 	for _, key := range keys {
 		selection := project.Selections[key]
+		if command, adopting := project.ProgramAdoptions[key]; adopting {
+			if _, exists := project.MainPackage(command); selection.Command != command || !exists {
+				issues[key] = fmt.Errorf("service %q needs the selected main package at %s", key, command)
+				continue
+			}
+		}
 		if project.Managed[key] {
 			location := importguard.HighbayServiceLocation(key)
 			if !selectionMatches(selection, location) {
@@ -123,7 +141,8 @@ func ResolveProjectServiceLocations(
 	neighbors := placementExamples(keys, locations)
 	highbayCommands := !projectCommands && (len(project.Managed) > 0 || project.UnpublishedDesignOnly)
 	for _, key := range unresolved {
-		location, err := newServiceLocation(key, project, highbayCommands, neighbors)
+		_, adopting := project.ProgramAdoptions[key]
+		location, err := newServiceLocation(key, project, highbayCommands && !adopting, neighbors)
 		if err != nil {
 			issues[key] = err
 			continue
@@ -177,7 +196,7 @@ func newServiceLocation(
 			ErrServiceImplementationMissing, key, neighbors,
 		)
 	}
-	if err := checkNewServicePaths(key, location, project.Occupied); err != nil {
+	if err := checkNewServicePaths(key, location, project); err != nil {
 		return importguard.ServiceLocation{}, err
 	}
 	return location, nil
@@ -186,13 +205,17 @@ func newServiceLocation(
 // checkNewServicePaths protects the files that an exclusive Builder assignment
 // would make writable. A service's own regular design files remain read-only.
 func checkNewServicePaths(
-	key string, location importguard.ServiceLocation,
-	readOccupied func(importguard.ServiceLocation) (map[string]bool, error),
+	key string, location importguard.ServiceLocation, project ProjectServiceLayout,
 ) error {
 	if location.Implementation == location.Command {
 		return fmt.Errorf("service %q needs separate implementation and command packages", key)
 	}
+	command, adoptsProgram := project.ProgramAdoptions[key]
+	adoptsProgram = adoptsProgram && command == location.Command && location.Composition == importguard.ProjectComposition
 	for _, dir := range []string{location.Implementation, location.Command} {
+		if dir == "." && adoptsProgram && dir == location.Command {
+			continue
+		}
 		first, _, _ := strings.Cut(dir, "/")
 		parts := strings.Split(dir, "/")
 		if dir == "." || !fs.ValidPath(dir) || module.CheckImportPath(dir) != nil ||
@@ -202,10 +225,10 @@ func checkNewServicePaths(
 			return fmt.Errorf("invalid directory %q for service %q", dir, key)
 		}
 	}
-	if readOccupied == nil {
+	if project.Occupied == nil {
 		return nil
 	}
-	occupied, err := readOccupied(location)
+	occupied, err := project.Occupied(location)
 	if err != nil {
 		return fmt.Errorf("check directories for service %q: %w", key, err)
 	}
@@ -223,7 +246,7 @@ func checkNewServicePaths(
 	obstruction := ""
 	for file, regular := range occupied {
 		withinImplementation := strings.HasPrefix(file, location.Implementation+"/")
-		withinCommand := path.Dir(file) == location.Command || strings.HasPrefix(file, location.Command+"/")
+		withinCommand := !adoptsProgram && (path.Dir(file) == location.Command || strings.HasPrefix(file, location.Command+"/"))
 		if withinImplementation || withinCommand {
 			if regular && strings.HasPrefix(file, design) && !withinCommand {
 				continue

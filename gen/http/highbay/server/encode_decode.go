@@ -12639,6 +12639,289 @@ func EncodeGetRevisionRepositoryDocumentError(encoder func(context.Context, http
 	}
 }
 
+// EncodeListProposalCommandFilesResponse returns an encoder for responses
+// returned by the highbay list_proposal_command_files endpoint.
+func EncodeListProposalCommandFilesResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.ProposalCommandFiles)
+		enc := encoder(ctx, w)
+		body := NewListProposalCommandFilesResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeListProposalCommandFilesRequest returns a decoder for requests sent to
+// the highbay list_proposal_command_files endpoint.
+func DecodeListProposalCommandFilesRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.ListProposalCommandFilesPayload, error) {
+	return func(r *http.Request) (*highbay.ListProposalCommandFilesPayload, error) {
+		var payload *highbay.ListProposalCommandFilesPayload
+		var (
+			changeID        string
+			requestRevision string
+			serviceKey      string
+			cursor          *string
+			err             error
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		requestRevision = params["request_revision"]
+		if utf8.RuneCountInString(requestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("request_revision", requestRevision, utf8.RuneCountInString(requestRevision), 1, true))
+		}
+		qp := r.URL.Query()
+		serviceKey = qp.Get("service_key")
+		if serviceKey == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "query string"))
+		}
+		if utf8.RuneCountInString(serviceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 1, true))
+		}
+		cursorRaw := qp.Get("cursor")
+		if cursorRaw != "" {
+			cursor = &cursorRaw
+		}
+		if cursor != nil {
+			if utf8.RuneCountInString(*cursor) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *cursor, utf8.RuneCountInString(*cursor), 512, false))
+			}
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewListProposalCommandFilesPayload(changeID, requestRevision, serviceKey, cursor)
+
+		return payload, nil
+	}
+}
+
+// EncodeListProposalCommandFilesError returns an encoder for errors returned
+// by the list_proposal_command_files highbay endpoint.
+func EncodeListProposalCommandFilesError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListProposalCommandFilesNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListProposalCommandFilesConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListProposalCommandFilesUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListProposalCommandFilesUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListProposalCommandFilesForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeGetProposalCommandFileResponse returns an encoder for responses
+// returned by the highbay get_proposal_command_file endpoint.
+func EncodeGetProposalCommandFileResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.CheckedFileSource)
+		enc := encoder(ctx, w)
+		body := NewGetProposalCommandFileResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetProposalCommandFileRequest returns a decoder for requests sent to
+// the highbay get_proposal_command_file endpoint.
+func DecodeGetProposalCommandFileRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetProposalCommandFilePayload, error) {
+	return func(r *http.Request) (*highbay.GetProposalCommandFilePayload, error) {
+		var payload *highbay.GetProposalCommandFilePayload
+		var (
+			changeID        string
+			requestRevision string
+			serviceKey      string
+			path            string
+			err             error
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		requestRevision = params["request_revision"]
+		if utf8.RuneCountInString(requestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("request_revision", requestRevision, utf8.RuneCountInString(requestRevision), 1, true))
+		}
+		qp := r.URL.Query()
+		serviceKey = qp.Get("service_key")
+		if serviceKey == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "query string"))
+		}
+		if utf8.RuneCountInString(serviceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 1, true))
+		}
+		path = qp.Get("path")
+		if path == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("path", "query string"))
+		}
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if utf8.RuneCountInString(path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 4096, false))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetProposalCommandFilePayload(changeID, requestRevision, serviceKey, path)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetProposalCommandFileError returns an encoder for errors returned by
+// the get_proposal_command_file highbay endpoint.
+func EncodeGetProposalCommandFileError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetProposalCommandFileNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetProposalCommandFileConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetProposalCommandFileUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetProposalCommandFileUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetProposalCommandFileForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeGetStudioSnapshotResponse returns an encoder for responses returned by
 // the highbay get_studio_snapshot endpoint.
 func EncodeGetStudioSnapshotResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -17030,12 +17313,13 @@ func marshalHighbayTraceSpanToTraceSpanResponseBody(v *highbay.TraceSpan) *Trace
 // type *highbay.StudioDesignDiagnostic.
 func marshalHighbayStudioDesignDiagnosticToStudioDesignDiagnosticResponseBody(v *highbay.StudioDesignDiagnostic) *StudioDesignDiagnosticResponseBody {
 	res := &StudioDesignDiagnosticResponseBody{
-		Code:      v.Code,
-		File:      v.File,
-		Line:      v.Line,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   v.Message,
+		Code:       v.Code,
+		File:       v.File,
+		Line:       v.Line,
+		FlowKey:    v.FlowKey,
+		TargetKey:  v.TargetKey,
+		CommandDir: v.CommandDir,
+		Message:    v.Message,
 	}
 	if v.ClientPackage != nil {
 		res.ClientPackage = marshalHighbayClientPackageNamingToClientPackageNamingResponseBody(v.ClientPackage)
@@ -17076,10 +17360,11 @@ func marshalHighbayClientPackageNamingToClientPackageNamingResponseBody(v *highb
 // *highbay.ServicePlacement.
 func marshalHighbayServicePlacementToServicePlacementResponseBody(v *highbay.ServicePlacement) *ServicePlacementResponseBody {
 	res := &ServicePlacementResponseBody{
-		ServiceKey:        v.ServiceKey,
-		ImplementationDir: v.ImplementationDir,
-		CommandDir:        v.CommandDir,
-		Code:              v.Code,
+		ServiceKey:              v.ServiceKey,
+		ImplementationDir:       v.ImplementationDir,
+		CommandDir:              v.CommandDir,
+		Code:                    v.Code,
+		AdoptedCommandFileCount: v.AdoptedCommandFileCount,
 	}
 
 	return res

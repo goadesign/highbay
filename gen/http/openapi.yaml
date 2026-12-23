@@ -3271,6 +3271,212 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /changes/{change_id}/revisions/{request_revision}/command-file:
+        get:
+            tags:
+                - highbay
+            summary: get_proposal_command_file highbay
+            description: Read one regular file from the selected service's adopted command at the current proposal's inspected commit. Only the project owner can read the file.
+            operationId: highbay#get_proposal_command_file
+            parameters:
+                - name: service_key
+                  in: query
+                  description: The selected service from the proposal's service placements.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: path
+                  in: query
+                  description: A module-relative path in this service's command file list.
+                  required: true
+                  type: string
+                  maxLength: 4096
+                  minLength: 1
+                - name: change_id
+                  in: path
+                  description: The owner's Change Card identifier.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: request_revision
+                  in: path
+                  description: Exact saved proposal revision before Agreement.
+                  required: true
+                  type: string
+                  minLength: 1
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/CheckedFileSource'
+                        required:
+                            - commit
+                            - path
+                            - content
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetProposalCommandFileForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The service has no existing command in the proposal, or the path is outside its committed command files.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetProposalCommandFileNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The current proposal, its saved program selection, or its repository module changed.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetProposalCommandFileConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The path is not a valid module-relative file path.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetProposalCommandFileUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The committed file could not be read.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetProposalCommandFileUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /changes/{change_id}/revisions/{request_revision}/command-files:
+        get:
+            tags:
+                - highbay
+            summary: list_proposal_command_files highbay
+            description: List the committed files in the existing command the selected service adopts in the current proposal. Only the project owner can read the list.
+            operationId: highbay#list_proposal_command_files
+            parameters:
+                - name: service_key
+                  in: query
+                  description: The selected service from the proposal's service placements.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: cursor
+                  in: query
+                  description: The next cursor from this service's command file list at the same proposal revision.
+                  required: false
+                  type: string
+                  maxLength: 512
+                - name: change_id
+                  in: path
+                  description: The owner's Change Card identifier.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: request_revision
+                  in: path
+                  description: Exact saved proposal revision before Agreement.
+                  required: true
+                  type: string
+                  minLength: 1
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/ProposalCommandFiles'
+                        required:
+                            - commit
+                            - paths
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayListProposalCommandFilesForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The service has no existing command in the proposal or its repository is unavailable.'
+                    schema:
+                        $ref: '#/definitions/HighbayListProposalCommandFilesNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The current proposal, its saved program selection, or its repository module changed.'
+                    schema:
+                        $ref: '#/definitions/HighbayListProposalCommandFilesConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The cursor is invalid or belongs to another service or proposal revision.'
+                    schema:
+                        $ref: '#/definitions/HighbayListProposalCommandFilesUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The committed directory could not be listed.'
+                    schema:
+                        $ref: '#/definitions/HighbayListProposalCommandFilesUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /changes/{change_id}/studio/repository-document:
         get:
             tags:
@@ -19163,11 +19369,11 @@ definitions:
                         - value
             path:
                 type: string
-                description: Module-relative path the owner selected in the review.
+                description: Module-relative path the owner selected.
                 example: a8
                 minLength: 1
                 maxLength: 4096
-        description: Complete text from the selected checked version, or the reason it cannot be displayed.
+        description: Complete text from a file at the selected commit, or the reason it cannot be displayed.
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             content:
@@ -30577,6 +30783,221 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayGetProposalCommandFileConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetProposalCommandFileForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetProposalCommandFileNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetProposalCommandFileUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetProposalCommandFileUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayGetRepositoryDocumentConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -33646,6 +34067,221 @@ definitions:
             message: parameter 'p' must be an integer
             name: bad_request
             temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListProposalCommandFilesConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListProposalCommandFilesForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListProposalCommandFilesNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListProposalCommandFilesUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListProposalCommandFilesUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
             timeout: false
         required:
             - name
@@ -51217,6 +51853,40 @@ definitions:
             - target_id
             - run_id
             - agreements
+    ProposalCommandFiles:
+        title: ProposalCommandFiles
+        type: object
+        properties:
+            commit:
+                type: string
+                description: The project commit the proposal inspected.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            next_cursor:
+                type: string
+                description: Selects the next page for this service at this proposal revision. Omitted at the end of the list.
+                example: Ex at tempore repellendus tempora.
+            paths:
+                type: array
+                items:
+                    type: string
+                    example: Et commodi.
+                description: Module-relative paths within the selected command's writable scope, in path order.
+                example:
+                    - Et commodi.
+                    - Unde atque quis ut dolorem qui.
+                    - Consequatur vero.
+        description: A page of the selected service's committed command files the owner can open before agreeing to the proposal.
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            next_cursor: Ex at tempore repellendus tempora.
+            paths:
+                - Et commodi.
+                - Unde atque quis ut dolorem qui.
+                - Consequatur vero.
+        required:
+            - commit
+            - paths
     ProposalDeferral:
         title: ProposalDeferral
         type: object
@@ -55668,6 +56338,12 @@ definitions:
         title: ServicePlacement
         type: object
         properties:
+            adopted_command_file_count:
+                type: integer
+                description: Committed files in the writable scope of the existing command the proposal would use with a new implementation. Omitted for ordinary new or already linked commands.
+                example: 1825694379096978260
+                format: int64
+                minimum: 1
             code:
                 type: string
                 description: Whether the evaluated design uses existing code or reserves the location for new code.
@@ -55692,6 +56368,7 @@ definitions:
                 minLength: 1
         description: A service's resolved implementation and command in the project module. Existing code has a package link, and new code has a location reserved for the Builder.
         example:
+            adopted_command_file_count: 1825694379096978260
             code: new
             command_dir: nt
             implementation_dir: "4"
@@ -57835,7 +58512,8 @@ definitions:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_c4_edge
+                      command_dir: "139"
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -57851,7 +58529,8 @@ definitions:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_c4_edge
+                      command_dir: "139"
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -57883,15 +58562,18 @@ definitions:
                     $ref: '#/definitions/ServicePlacement'
                 description: Existing packages selected and locations reserved for new code, in service key order. Empty until the draft has resolved service locations.
                 example:
-                    - code: new
+                    - adopted_command_file_count: 1825694379096978260
+                      code: new
                       command_dir: nt
                       implementation_dir: "4"
                       service_key: gja
-                    - code: new
+                    - adopted_command_file_count: 1825694379096978260
+                      code: new
                       command_dir: nt
                       implementation_dir: "4"
                       service_key: gja
-                    - code: new
+                    - adopted_command_file_count: 1825694379096978260
+                      code: new
                       command_dir: nt
                       implementation_dir: "4"
                       service_key: gja
@@ -58228,7 +58910,8 @@ definitions:
                         - Eveniet omnis explicabo repudiandae non ea vero.
                         - Quidem dicta nemo.
                         - Exercitationem velit aliquid.
-                  code: incomplete_c4_notation
+                  code: missing_c4_edge
+                  command_dir: "139"
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
@@ -58244,7 +58927,8 @@ definitions:
                         - Eveniet omnis explicabo repudiandae non ea vero.
                         - Quidem dicta nemo.
                         - Exercitationem velit aliquid.
-                  code: incomplete_c4_notation
+                  code: missing_c4_edge
+                  command_dir: "139"
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
@@ -58255,15 +58939,18 @@ definitions:
             message: Et suscipit soluta repellat.
             op_id: Minus voluptas qui dicta molestiae omnis reprehenderit.
             service_placements:
-                - code: new
+                - adopted_command_file_count: 1825694379096978260
+                  code: new
                   command_dir: nt
                   implementation_dir: "4"
                   service_key: gja
-                - code: new
+                - adopted_command_file_count: 1825694379096978260
+                  code: new
                   command_dir: nt
                   implementation_dir: "4"
                   service_key: gja
-                - code: new
+                - adopted_command_file_count: 1825694379096978260
+                  code: new
                   command_dir: nt
                   implementation_dir: "4"
                   service_key: gja
@@ -59698,7 +60385,7 @@ definitions:
             code:
                 type: string
                 description: Diagnostic category.
-                example: incomplete_c4_notation
+                example: missing_c4_edge
                 enum:
                     - compile_error
                     - refresh_error
@@ -59710,6 +60397,12 @@ definitions:
                     - missing_service_doc
                     - client_package_name
                     - service_location
+                    - missing_program_entrypoint
+            command_dir:
+                type: string
+                description: Module-relative command directory when code is missing_program_entrypoint.
+                example: "139"
+                minLength: 1
             file:
                 type: string
                 description: Repository-relative file path when known.
@@ -59746,7 +60439,8 @@ definitions:
                     - Eveniet omnis explicabo repudiandae non ea vero.
                     - Quidem dicta nemo.
                     - Exercitationem velit aliquid.
-            code: incomplete_c4_notation
+            code: missing_c4_edge
+            command_dir: "139"
             file: Quo rerum repudiandae.
             flow_key: ddh
             line: 8700192173967439402
@@ -63711,7 +64405,8 @@ definitions:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_c4_edge
+                      command_dir: "139"
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -63727,7 +64422,8 @@ definitions:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_c4_edge
+                      command_dir: "139"
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -63743,7 +64439,8 @@ definitions:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_c4_edge
+                      command_dir: "139"
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -63759,7 +64456,8 @@ definitions:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_c4_edge
+                      command_dir: "139"
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -65214,19 +65912,23 @@ definitions:
                     $ref: '#/definitions/ServicePlacement'
                 description: Locations the proposed design reserves for the Builder to write new service code. Empty when the proposal reserves none or the snapshot describes the current or agreed design.
                 example:
-                    - code: new
+                    - adopted_command_file_count: 1825694379096978260
+                      code: new
                       command_dir: nt
                       implementation_dir: "4"
                       service_key: gja
-                    - code: new
+                    - adopted_command_file_count: 1825694379096978260
+                      code: new
                       command_dir: nt
                       implementation_dir: "4"
                       service_key: gja
-                    - code: new
+                    - adopted_command_file_count: 1825694379096978260
+                      code: new
                       command_dir: nt
                       implementation_dir: "4"
                       service_key: gja
-                    - code: new
+                    - adopted_command_file_count: 1825694379096978260
+                      code: new
                       command_dir: nt
                       implementation_dir: "4"
                       service_key: gja
@@ -67079,7 +67781,8 @@ definitions:
                         - Eveniet omnis explicabo repudiandae non ea vero.
                         - Quidem dicta nemo.
                         - Exercitationem velit aliquid.
-                  code: incomplete_c4_notation
+                  code: missing_c4_edge
+                  command_dir: "139"
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
@@ -67095,7 +67798,8 @@ definitions:
                         - Eveniet omnis explicabo repudiandae non ea vero.
                         - Quidem dicta nemo.
                         - Exercitationem velit aliquid.
-                  code: incomplete_c4_notation
+                  code: missing_c4_edge
+                  command_dir: "139"
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
@@ -67111,7 +67815,8 @@ definitions:
                         - Eveniet omnis explicabo repudiandae non ea vero.
                         - Quidem dicta nemo.
                         - Exercitationem velit aliquid.
-                  code: incomplete_c4_notation
+                  code: missing_c4_edge
+                  command_dir: "139"
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
@@ -67127,7 +67832,8 @@ definitions:
                         - Eveniet omnis explicabo repudiandae non ea vero.
                         - Quidem dicta nemo.
                         - Exercitationem velit aliquid.
-                  code: incomplete_c4_notation
+                  code: missing_c4_edge
+                  command_dir: "139"
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
@@ -68576,19 +69282,23 @@ definitions:
             layout_json: Aspernatur suscipit suscipit.
             model_json: Ut commodi vitae itaque.
             new_service_code:
-                - code: new
+                - adopted_command_file_count: 1825694379096978260
+                  code: new
                   command_dir: nt
                   implementation_dir: "4"
                   service_key: gja
-                - code: new
+                - adopted_command_file_count: 1825694379096978260
+                  code: new
                   command_dir: nt
                   implementation_dir: "4"
                   service_key: gja
-                - code: new
+                - adopted_command_file_count: 1825694379096978260
+                  code: new
                   command_dir: nt
                   implementation_dir: "4"
                   service_key: gja
-                - code: new
+                - adopted_command_file_count: 1825694379096978260
+                  code: new
                   command_dir: nt
                   implementation_dir: "4"
                   service_key: gja

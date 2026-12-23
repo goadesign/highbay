@@ -19247,7 +19247,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope")},
 		JSONType:    "object",
-		Description: "The repository commit and any service the owner selected for this request.",
+		Description: "The repository commit and any service the owner selected for this request. For a selected plain Go program, name its package_dir as commandPackage in the service's Model container and name a free implementationPackage for the new service.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("commit")},
@@ -35470,6 +35470,11 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 		Description: "Derived or attempted Go package name; absent when naming was never attempted because a clientPackage override was empty.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("command_dir")},
+		JSONType:    "string",
+		Description: "Module-relative command directory when code is missing_program_entrypoint.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Plain-English explanation and fix guidance. A refresh_error names the failed action and any known remedy without including compiler or Git output.",
@@ -35503,6 +35508,11 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("code")},
 		JSONType:    "string",
 		Description: "Whether the evaluated design uses existing code or reserves the location for new code.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("adopted_command_file_count")},
+		JSONType:    "integer",
+		Description: "Committed files in the writable scope of the existing command the proposal would use with a new implementation. Omitted for ordinary new or already linked commands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostic")},
@@ -47320,6 +47330,11 @@ var refreshDesignUpdateResultFields = []tools.FieldMetadata{
 		Description: "Derived or attempted Go package name; absent when naming was never attempted because a clientPackage override was empty.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("command_dir")},
+		JSONType:    "string",
+		Description: "Module-relative command directory when code is missing_program_entrypoint.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Plain-English explanation and fix guidance. A refresh_error names the failed action and any known remedy without including compiler or Git output.",
@@ -47353,6 +47368,11 @@ var refreshDesignUpdateResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("code")},
 		JSONType:    "string",
 		Description: "Whether the evaluated design uses existing code or reserves the location for new code.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("adopted_command_file_count")},
+		JSONType:    "integer",
+		Description: "Committed files in the writable scope of the existing command the proposal would use with a new implementation. Omitted for ordinary new or already linked commands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostic")},
@@ -48306,6 +48326,11 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 		Description: "Derived or attempted Go package name; absent when naming was never attempted because a clientPackage override was empty.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("command_dir")},
+		JSONType:    "string",
+		Description: "Module-relative command directory when code is missing_program_entrypoint.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Plain-English explanation and fix guidance. A refresh_error names the failed action and any known remedy without including compiler or Git output.",
@@ -48339,6 +48364,11 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("code")},
 		JSONType:    "string",
 		Description: "Whether the evaluated design uses existing code or reserves the location for new code.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("adopted_command_file_count")},
+		JSONType:    "integer",
+		Description: "Committed files in the writable scope of the existing command the proposal would use with a new implementation. Omitted for ordinary new or already linked commands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostic")},
@@ -82308,6 +82338,13 @@ func validateRefreshStoryResultStudioDesignDiagnosticTransportJSONValue(path str
 			); err != nil {
 				return err
 			}
+		case "command_dir":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Module-relative command directory when code is missing_program_entrypoint.",
+			); err != nil {
+				return err
+			}
 		case "file":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -82347,6 +82384,7 @@ func validateRefreshStoryResultStudioDesignDiagnosticTransportJSONValue(path str
 			return unknownJSONFieldError(path, key, []string{
 				"client_package",
 				"code",
+				"command_dir",
 				"file",
 				"flow_key",
 				"line",
@@ -82454,6 +82492,13 @@ func validateRefreshStoryResultServicePlacementTransportJSONValue(path string, v
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "adopted_command_file_count":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Committed files in the writable scope of the existing command the proposal would use with a new implementation. Omitted for ordinary new or already linked commands.",
+			); err != nil {
+				return err
+			}
 		case "code":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -82484,6 +82529,7 @@ func validateRefreshStoryResultServicePlacementTransportJSONValue(path string, v
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"adopted_command_file_count",
 				"code",
 				"command_dir",
 				"implementation_dir",
@@ -85899,7 +85945,7 @@ func validateGetBriefResultJSONValue(path string, value any, description string)
 		case "repository_scope":
 			if err := validateGetBriefResultRepositoryScopeTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The repository commit and any service the owner selected for this request.",
+				typed[key], "The repository commit and any service the owner selected for this request. For a selected plain Go program, name its package_dir as commandPackage in the service's Model container and name a free implementationPackage for the new service.",
 			); err != nil {
 				return err
 			}
@@ -101499,12 +101545,13 @@ func encodeSkepticNoWorkToSkepticNoWorkTransport(v *SkepticNoWork) *toolhttp.Ske
 }
 func decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(v *toolhttp.StudioDesignDiagnosticTransport) *StudioDesignDiagnostic {
 	res := &StudioDesignDiagnostic{
-		Code:      *v.Code,
-		File:      v.File,
-		Line:      v.Line,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   *v.Message,
+		Code:       *v.Code,
+		File:       v.File,
+		Line:       v.Line,
+		FlowKey:    v.FlowKey,
+		TargetKey:  v.TargetKey,
+		CommandDir: v.CommandDir,
+		Message:    *v.Message,
 	}
 	if v.ClientPackage != nil {
 		res.ClientPackage = decodeClientPackageNamingTransportToClientPackageNaming(v.ClientPackage)
@@ -101529,10 +101576,11 @@ func decodeClientPackageNamingTransportToClientPackageNaming(v *toolhttp.ClientP
 }
 func decodeServicePlacementTransportToServicePlacement(v *toolhttp.ServicePlacementTransport) *ServicePlacement {
 	res := &ServicePlacement{
-		ServiceKey:        *v.ServiceKey,
-		ImplementationDir: *v.ImplementationDir,
-		CommandDir:        v.CommandDir,
-		Code:              *v.Code,
+		ServiceKey:              *v.ServiceKey,
+		ImplementationDir:       *v.ImplementationDir,
+		CommandDir:              v.CommandDir,
+		Code:                    *v.Code,
+		AdoptedCommandFileCount: v.AdoptedCommandFileCount,
 	}
 
 	return res
@@ -101636,12 +101684,13 @@ func decodeDecisionRemovalTransportToDecisionRemoval(v *toolhttp.DecisionRemoval
 }
 func encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(v *StudioDesignDiagnostic) *toolhttp.StudioDesignDiagnosticTransport {
 	res := &toolhttp.StudioDesignDiagnosticTransport{
-		Code:      &v.Code,
-		File:      v.File,
-		Line:      v.Line,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   &v.Message,
+		Code:       &v.Code,
+		File:       v.File,
+		Line:       v.Line,
+		FlowKey:    v.FlowKey,
+		TargetKey:  v.TargetKey,
+		CommandDir: v.CommandDir,
+		Message:    &v.Message,
 	}
 	if v.ClientPackage != nil {
 		res.ClientPackage = encodeClientPackageNamingToClientPackageNamingTransport(v.ClientPackage)
@@ -101666,10 +101715,11 @@ func encodeClientPackageNamingToClientPackageNamingTransport(v *ClientPackageNam
 }
 func encodeServicePlacementToServicePlacementTransport(v *ServicePlacement) *toolhttp.ServicePlacementTransport {
 	res := &toolhttp.ServicePlacementTransport{
-		ServiceKey:        &v.ServiceKey,
-		ImplementationDir: &v.ImplementationDir,
-		CommandDir:        v.CommandDir,
-		Code:              &v.Code,
+		ServiceKey:              &v.ServiceKey,
+		ImplementationDir:       &v.ImplementationDir,
+		CommandDir:              v.CommandDir,
+		Code:                    &v.Code,
+		AdoptedCommandFileCount: v.AdoptedCommandFileCount,
 	}
 
 	return res

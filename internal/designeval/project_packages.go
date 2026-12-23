@@ -202,17 +202,16 @@ func ReadProjectPackages(ctx context.Context, moduleDir string) ([]ProjectPackag
 			for _, imported := range pkg.Imports {
 				mainImports[imported] = true
 			}
-		} else {
-			for _, name := range slices.Concat(pkg.GoFiles, pkg.CgoFiles) {
-				if relative := path.Join(rel, name); isApplicationGoPath(relative) {
-					listed.SourceFiles = append(listed.SourceFiles, relative)
-				}
+		}
+		for _, name := range slices.Concat(pkg.GoFiles, pkg.CgoFiles) {
+			if relative := path.Join(rel, name); isApplicationGoPath(relative) {
+				listed.SourceFiles = append(listed.SourceFiles, relative)
 			}
 		}
 		packages = append(packages, listed)
 	}
 	for i := range packages {
-		if !mainImports[packages[i].Path] {
+		if packages[i].Name != "main" && !mainImports[packages[i].Path] {
 			packages[i].SourceFiles = nil
 		}
 	}

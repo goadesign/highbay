@@ -784,19 +784,20 @@ await until(() => page.win.location.search.includes("view=document") && page.$("
 page.win.history.back();
 await until(() => designDoc() && page.win.document.activeElement === designDoc(),
   "Back did not restore focus to the Design doc link on the decision");
-const early = await until(() => page.$$("main button").find((button) => button.textContent === "Agree before the review finishes"),
+const early = await until(() => page.$$("main button").find((button) => button.textContent === "Agree while the Skeptic reviews"),
   "the proposal did not offer early agreement");
 early.click();
 const dialog = () => page.$('#workspace-agree-early[open]');
 const wait = await until(() => dialog()?.querySelector('.highbay-modal-footer [data-primary-action="true"]'),
   "the early agreement confirmation did not open");
-expect(wait.textContent === "Wait for the review", "the default action did not wait for review");
+expect(dialog().textContent.includes("Start the build before the Skeptic finishes?"), "the confirmation did not name the Skeptic and the build");
+expect(wait.textContent === "Wait for the Skeptic", "the default action did not wait for the Skeptic");
 wait.click();
 await until(() => !dialog(), "waiting left the dialog open");
 expect(page.sent("POST", "/changes/confirm").length === 0, "waiting agreed to the design");
 early.click();
 const form = await until(dialog, "the early agreement confirmation did not reopen");
-const agree = () => page.$$("#workspace-agree-early .highbay-modal-footer button").find((button) => button.textContent === "Agree now");
+const agree = () => page.$$("#workspace-agree-early .highbay-modal-footer button").find((button) => button.textContent === "Start build");
 const buildAgents = await until(() => Array.from(form.querySelectorAll("button")).find((button) => button.textContent.trim() === "Build agents"),
   "the Build agents settings did not load");
 const catalog = "/team/agent-options";

@@ -353,6 +353,63 @@ func TestNewServicePlacementRefusesExistingOwnership(t *testing.T) {
 	}
 }
 
+// TestSelectedProgramPlacementAllowsOnlyTheChosenMain checks the difference
+// between reusing a program and reserving a new, unoccupied command package.
+func TestSelectedProgramPlacementAllowsOnlyTheChosenMain(t *testing.T) {
+	const key = "orders"
+	const implementation = "services/orders"
+	const command = "cmd/orders"
+	contracts := map[string]string{key: "example.com/project/gen/orders"}
+	for _, test := range []struct {
+		name, directory, packageName, adopted, diagnostic string
+		occupied                                          map[string]bool
+		published                                         map[string]importguard.ServiceLocation
+	}{
+		{name: "selected command", directory: command, packageName: "main", adopted: command,
+			occupied: map[string]bool{command + "/run.go": true}},
+		{name: "module root", directory: ".", packageName: "main", adopted: ".",
+			occupied: map[string]bool{"run.go": true, "README.md": true}},
+		{name: "Model alone", directory: command, packageName: "main",
+			occupied: map[string]bool{command + "/run.go": true}, diagnostic: "would take over " + command + "/run.go"},
+		{name: "different selection", directory: command, packageName: "main", adopted: "cmd/report",
+			diagnostic: "needs the selected main package at cmd/report"},
+		{name: "main removed at new base", directory: command, adopted: command,
+			diagnostic: "needs the selected main package at " + command},
+		{name: "implementation occupied", directory: command, packageName: "main", adopted: command,
+			occupied: map[string]bool{implementation + "/old.go": true}, diagnostic: "would take over " + implementation + "/old.go"},
+		{name: "command owned by another service", directory: command, packageName: "main", adopted: command,
+			published: map[string]importguard.ServiceLocation{
+				"other": {Composition: importguard.ProjectComposition, Implementation: "services/other", Command: command},
+			}, diagnostic: "share command package " + command},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			project := ProjectServiceLayout{
+				Selections: map[string]ProjectServiceSelection{key: {Implementation: implementation, Command: test.directory}},
+				Published:  test.published,
+				Occupied:   func(importguard.ServiceLocation) (map[string]bool, error) { return test.occupied, nil },
+			}
+			if test.packageName != "" {
+				project.Packages = []ProjectPackage{{Name: test.packageName, Directory: test.directory}}
+			}
+			if test.adopted != "" {
+				project.ProgramAdoptions = map[string]string{key: test.adopted}
+			}
+			locations, pending, issues := ResolveProjectServiceLocations(contracts, project)
+			if test.diagnostic != "" {
+				assert.Empty(t, locations)
+				assert.Empty(t, pending)
+				assert.ErrorContains(t, issues[key], test.diagnostic)
+				return
+			}
+			assert.Empty(t, issues)
+			assert.Equal(t, []string{key}, pending)
+			assert.Equal(t, importguard.ServiceLocation{
+				Composition: importguard.ProjectComposition, Implementation: implementation, Command: test.directory,
+			}, locations[key])
+		})
+	}
+}
+
 // TestResolveProjectServiceLocationsDoesNotReplaceAPublishedCommand proves
 // that a prior Agreement cannot authorize regenerating a published service
 // once the package graph and command digests no longer establish ownership.
