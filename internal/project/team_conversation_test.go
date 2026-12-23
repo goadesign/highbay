@@ -264,6 +264,61 @@ func TestMessageText(t *testing.T) {
 	}
 }
 
+// TestMessageContextIsLiteral keeps the supplied label and identifiers out of
+// the stored post's mention syntax, while the person's text can address roles.
+func TestMessageContextIsLiteral(t *testing.T) {
+	guide := teamRole{Role: "guide", Handle: "guide-1"}
+	skeptic := teamRole{Role: "skeptic", Handle: "skeptic-1"}
+	builder := teamRole{Role: "builder", Handle: "builder-1", ServiceKey: "Orders @reviewer"}
+	roles := []teamRole{guide, skeptic, builder}
+	for _, test := range []struct {
+		name, to string
+		context  genhighbay.TeamMessageSubject
+		want     string
+	}{
+		{
+			name: "architecture", to: "guide",
+			context: genhighbay.NewTeamMessageSubjectArchitectureElement(&genhighbay.ArchitectureElementRef{
+				ElementID: "queue` @reviewer\n    next", ElementName: "Queue `@reviewer` & records", ChangeID: new("@reviewer"),
+			}),
+			want: "Queue \\`&#64;reviewer\\` &amp; records (queue\\` &#64;reviewer  \n&#32;&#32;&#32;&#32;next), change &#64;reviewer",
+		},
+		{
+			name: "story", to: "guide",
+			context: genhighbay.NewTeamMessageSubjectStoryFlow(&genhighbay.StoryFlowRef{
+				Story: "Notify @reviewer", FlowKey: new("@reviewer"), ChangeID: new("@reviewer"),
+			}),
+			want: "Notify &#64;reviewer, flow &#64;reviewer, change &#64;reviewer",
+		},
+		{
+			name: "revision", to: "guide",
+			context: genhighbay.NewTeamMessageSubjectRefineChange(&genhighbay.ChangeRevisionRef{
+				ChangeID: "@reviewer", RequestRevision: "@reviewer",
+			}),
+			want: "(change &#64;reviewer, latest request revision &#64;reviewer)",
+		},
+		{
+			name: "trial", to: "builder",
+			context: genhighbay.NewTeamMessageSubjectLiveTarget(&genhighbay.LiveTargetTrialRef{
+				CandidateCommit: strings.Repeat("a", 40), ServiceKey: &builder.ServiceKey,
+			}),
+			want: "service Orders &#64;reviewer.",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			payload := &genhighbay.SendTeamMessagePayload{To: test.to, Text: "@Skeptic Take a look.", Context: test.context}
+			if test.to == "builder" {
+				payload.ServiceKey = &builder.ServiceKey
+			}
+			got, _, err := messageText(payload, guide, skeptic, roles, "", false, nil, nil)
+			require.NoError(t, err)
+			assert.Contains(t, got, "@skeptic-1 Take a look.")
+			assert.NotContains(t, got, "@reviewer")
+			assert.Contains(t, got, test.want)
+		})
+	}
+}
+
 // TestDesignNoteMessage checks the complete note against the
 // pinned Chorus decoder and proves which mentions can wake a role.
 func TestDesignNoteMessage(t *testing.T) {
