@@ -35,6 +35,7 @@ interface DesignDiagramProps extends Pick<ModelViewerProps,
   scope: string;
   viewKey: string;
   embedded?: boolean;
+  header?: { caption: string | null; actionVariant: "ghost" | "secondary" };
   headerControls?: React.ReactNode;
   snapshot: DiagramSnapshot;
   exportAgreed?: AgreedDiagramExport;
@@ -108,7 +109,8 @@ export function DesignDiagram(props: DesignDiagramProps) {
 }
 
 function FittedDiagram({
-  scope, embedded = false, headerControls, snapshot, address, onNavigate, onAskSelection, selection, focusSelection, arrangement, exportAgreed, overlayOpen = false, ...props
+  scope, embedded = false, header, headerControls, snapshot, address, onNavigate,
+  onAskSelection, selection, focusSelection, arrangement, exportAgreed, overlayOpen = false, ...props
 }: DesignDiagramProps) {
   const figure = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement | null>(null);
@@ -183,6 +185,9 @@ function FittedDiagram({
   const pool = selectedKey === undefined ? undefined : snapshot.pulse_pools?.find((item) => item.key === selectedKey);
   const sequence = props.presentation === "sequence";
   const effectiveEmbedded = embedded && !maximized;
+  // The maximized view carries its own caption with the picker behind it.
+  const caption = header === undefined || maximized ? scope : header.caption;
+  const actionVariant = maximized ? "ghost" : header?.actionVariant ?? "ghost";
   const compact = !sequence && !arrangement?.editing && !fullDetails;
   const fullDiagram = !effectiveEmbedded && !sequence;
   const useArrangement = !sequence && !compact && arrangement !== undefined;
@@ -628,7 +633,7 @@ function FittedDiagram({
       >
         {effectiveEmbedded ? null : (
           <div className="ui-diagram-head">
-            <figcaption>{scope}</figcaption>
+            {caption === null ? null : <figcaption>{caption}</figcaption>}
             {smallLabels ? <LinkButton variant="text" data-diagram-read onClick={zoomToReadLabels}>
               Zoom to read labels
             </LinkButton> : null}
@@ -640,17 +645,17 @@ function FittedDiagram({
                 </Button>
               ) : null}
               {sequence || arrangement?.editing ? null : (
-                <Button variant="ghost" onClick={() => {
+                <Button variant={actionVariant} onClick={() => {
                   setReady(false);
                   setFullDetails(compact);
                 }}>{compact ? "Full details" : "Compact"}</Button>
               )}
-              <Button variant="ghost" disabled={!ready || exporting} onClick={() => void download()}>
+              <Button variant={actionVariant} disabled={!ready || exporting} onClick={() => void download()}>
                 {exporting ? "Preparing SVG…" : "Download SVG"}
               </Button>
               <Button
                 ref={maximizeButton}
-                variant="ghost"
+                variant={actionVariant}
                 aria-label={maximized ? "Restore diagram size" : "Maximize diagram"}
                 aria-pressed={maximized}
                 title={maximized ? "Restore size (Esc)" : "Maximize diagram"}

@@ -1782,6 +1782,8 @@ async function runDiagramExportScenario(dt, input, facts) {
   const download = "Array.from(document.querySelectorAll('figure button')).find(button => button.textContent.trim() === 'Download SVG')";
   const ready = await until(tab, "Boolean(document.querySelector('figure svg') && (" + download + ")?.matches(':enabled'))");
   if (ready.timed_out) throw new Error("the diagram did not render: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
+  const servicesCaption = await evaluate(tab, "document.querySelector('figure[aria-label=\"Whole system\"] figcaption')?.textContent");
+  if (servicesCaption !== "Whole system") throw new Error("The Services view lost its distinct Whole system caption");
   const width = await evaluate(tab, "document.querySelector('.ui-design-diagram-stage').getBoundingClientRect().width");
   await evaluate(tab, `(() => {
     window.originalDiagramURL = URL.createObjectURL;
@@ -1919,6 +1921,27 @@ async function runDiagramExportScenario(dt, input, facts) {
     throw new Error("Second Escape at 390px did not restore Maximize and return focus");
   }
   await checkArchitectRecoveryAndDiagramShelf(tab);
+  await navigate(tab, input.origin + "/views?view=architecture&diagram=context");
+  const contextHeader = await until(tab, `(() => {
+    const picker = document.querySelector('[aria-label="Architecture view"]');
+    const figure = document.querySelector('figure[aria-label="System context"]');
+    const actions = [...figure?.querySelectorAll(".ui-diagram-head .workspace-actions button") ?? []];
+    if (picker?.textContent.trim() !== "System context" || !figure?.querySelector("svg") ||
+        actions.length !== 3 || actions.some(button => button.disabled)) return null;
+    return { caption: figure.querySelector("figcaption")?.textContent ?? "", actions: actions.map(button => ({
+      label: button.textContent.trim(), outlined: getComputedStyle(button).borderTopColor !== "rgba(0, 0, 0, 0)",
+    })) };
+  })()`);
+  if (contextHeader.timed_out) throw new Error("System context did not render with a named figure and diagram actions");
+  if (contextHeader.value.caption !== "") throw new Error("System context repeated the selected Architecture picker label");
+  if (contextHeader.value.actions.some(action => !action.outlined)) {
+    throw new Error("System context diagram actions lacked a visible outline: " + JSON.stringify(contextHeader.value.actions));
+  }
+  await evaluate(tab, `(${maxBtn}).click(), true`);
+  if ((await until(tab, `document.querySelector('figure[role="dialog"][aria-label="System context"] figcaption')
+    ?.textContent === "System context"`)).timed_out) {
+    throw new Error("Maximized System context did not restore its own visible caption");
+  }
   await setViewport(tab, 960, 800);
 
   await navigate(tab, input.origin + "/views?view=document");

@@ -291,6 +291,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
   )[0] : undefined;
   const views = [...listedViews, ...(branchView?.view_key === undefined ? [] :
     [{ ...branchView, view_key: branchView.view_key }])];
+  const hasViewPicker = views.length > 1;
   const view = position.viewKey === undefined ? views[0] : views.find((item) => item.view_key === position.viewKey);
   const key = position.selection;
   const draft = view === undefined ? null : layout?.draft(view.view_key) ?? null;
@@ -313,9 +314,9 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
 
   return (
     <>
-      {embedded || (views.length < 2 && editor === undefined && selectableServices.length < 2) ? null : (
+      {embedded || (!hasViewPicker && editor === undefined && selectableServices.length < 2) ? null : (
         <div className="arch-toolbar">
-          {views.length < 2 ? null : (
+          {!hasViewPicker ? null : (
             <Select
               size="sm"
               aria-label="Architecture view"
@@ -412,6 +413,10 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
           viewKey={view.view_key}
           presentation={branchView?.view_key === view.view_key ? "sequence" : undefined}
           embedded={embedded}
+          header={embedded ? undefined : {
+            caption: hasViewPicker && view.title === view.scope ? null : view.scope,
+            actionVariant: "secondary",
+          }}
           showSource={!embedded && Object.keys(snapshot.design_docs.source_files).some((file) => file.endsWith(".go"))}
           address={address}
           onNavigate={onNavigate}

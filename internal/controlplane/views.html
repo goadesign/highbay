@@ -4713,6 +4713,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font: 600 13px/1.3 var(--font);
     color: var(--muted);
   }
+  @media (min-width: 601px) {
+    .ui-diagram-head:not(:has(> figcaption)) > .workspace-actions {
+      margin-inline-start: auto;
+    }
+  }
   .ui-diagram-canvas {
     position: relative;
     min-inline-size: 0;
@@ -92302,6 +92307,7 @@ JSON.stringify([props.snapshot.request_revision, props.viewKey, props.presentati
 function FittedDiagram({
 scope,
 embedded = !1,
+header,
 headerControls,
 snapshot,
 address,
@@ -92336,7 +92342,7 @@ return observer?.observe(stage), observer?.observe(pane), () => {
 window.removeEventListener("resize", measure), observer?.disconnect();
 };
 }, [overlayOpen]);
-let selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, record2 = selectedKey === void 0 ? void 0 : selectionRecord(snapshot.model_json, selectedKey, props.proposed), service = selectedKey === void 0 ? void 0 : snapshot.service_contracts.find((item) => item.container_key === selectedKey) ?? snapshot.service_contracts.find((item) => item.service_key === selectedKey), stream = selectedKey === void 0 ? void 0 : snapshot.pulse_streams?.find((item) => item.key === selectedKey), pool = selectedKey === void 0 ? void 0 : snapshot.pulse_pools?.find((item) => item.key === selectedKey), sequence = props.presentation === "sequence", effectiveEmbedded = embedded && !maximized, compact = !sequence && !arrangement?.editing && !fullDetails, fullDiagram = !effectiveEmbedded && !sequence, useArrangement = !sequence && !compact && arrangement !== void 0, captureArrangement = useArrangement ? arrangement.onChange : void 0, legend = (0, import_react18.useMemo)(
+let selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, record2 = selectedKey === void 0 ? void 0 : selectionRecord(snapshot.model_json, selectedKey, props.proposed), service = selectedKey === void 0 ? void 0 : snapshot.service_contracts.find((item) => item.container_key === selectedKey) ?? snapshot.service_contracts.find((item) => item.service_key === selectedKey), stream = selectedKey === void 0 ? void 0 : snapshot.pulse_streams?.find((item) => item.key === selectedKey), pool = selectedKey === void 0 ? void 0 : snapshot.pulse_pools?.find((item) => item.key === selectedKey), sequence = props.presentation === "sequence", effectiveEmbedded = embedded && !maximized, caption = header === void 0 || maximized ? scope : header.caption, actionVariant = maximized ? "ghost" : header?.actionVariant ?? "ghost", compact = !sequence && !arrangement?.editing && !fullDetails, fullDiagram = !effectiveEmbedded && !sequence, useArrangement = !sequence && !compact && arrangement !== void 0, captureArrangement = useArrangement ? arrangement.onChange : void 0, legend = (0, import_react18.useMemo)(
 () => sequence ? void 0 : diagramLegendData(snapshot.model_json, props.viewKey, props.diffMarks, props.proposed),
 [sequence, snapshot.model_json, props.viewKey, props.diffMarks, props.proposed]
 ), hasSelection = selectedKey !== void 0 && (record2 !== void 0 || service !== void 0 || stream !== void 0 || pool !== void 0), selectedDiffMark = selectedKey === void 0 ? void 0 : props.diffMarks?.[selectedKey], selectionPresence = usePresence2(hasSelection, cardSlot), cardDetails = hasSelection ? { itemKey: selectedKey, record: record2, service, stream, pool, diffMark: selectedDiffMark } : void 0, lastCardDetails = (0, import_react18.useRef)(cardDetails);
@@ -92582,20 +92588,20 @@ role: maximized ? "dialog" : void 0,
 "data-mobile-sheet-open": mobileSheetOpen ? "true" : void 0,
 children: [
 effectiveEmbedded ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("div", { className: "ui-diagram-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime37.jsx)("figcaption", { children: scope }),
+caption === null ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("figcaption", { children: caption }),
 smallLabels ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(LinkButton, { variant: "text", "data-diagram-read": !0, onClick: zoomToReadLabels, children: "Zoom to read labels" }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("div", { className: "workspace-actions", children: [
 headerControls,
 useArrangement && arrangement.editing ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Button, { variant: "ghost", disabled: !ready || resetting, onClick: () => void resetArrangement(), children: resetting ? "Resetting\u2026" : "Reset layout" }) : null,
-sequence || arrangement?.editing ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Button, { variant: "ghost", onClick: () => {
+sequence || arrangement?.editing ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Button, { variant: actionVariant, onClick: () => {
 setReady(!1), setFullDetails(compact);
 }, children: compact ? "Full details" : "Compact" }),
-/* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Button, { variant: "ghost", disabled: !ready || exporting, onClick: () => void download(), children: exporting ? "Preparing SVG\u2026" : "Download SVG" }),
+/* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Button, { variant: actionVariant, disabled: !ready || exporting, onClick: () => void download(), children: exporting ? "Preparing SVG\u2026" : "Download SVG" }),
 /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)(
 Button,
 {
 ref: maximizeButton,
-variant: "ghost",
+variant: actionVariant,
 "aria-label": maximized ? "Restore diagram size" : "Maximize diagram",
 "aria-pressed": maximized,
 title: maximized ? "Restore size (Esc)" : "Maximize diagram",
@@ -134022,10 +134028,10 @@ let listedViews = architectureViews(snapshot, embedded), architectureEmpty = pos
 let label = formatBranchLabel(branch.label);
 return { view_key: branch.diagram_view_key, title: flow.title + " \xB7 " + label, scope: label };
 })
-)[0] : void 0, views = [...listedViews, ...branchView?.view_key === void 0 ? [] : [{ ...branchView, view_key: branchView.view_key }]], view = position.viewKey === void 0 ? views[0] : views.find((item) => item.view_key === position.viewKey), key = position.selection, draft = view === void 0 ? null : layout?.draft(view.view_key) ?? null, editor = view !== void 0 && snapshot.subject_kind === "repository_head" && [...snapshot.services_views, ...snapshot.system_context_views].some((entry) => entry.view_key === view.view_key) ? layout : void 0, selectableServices = snapshot.service_contracts.filter((item) => item.container_key !== void 0), highlightedFlow = position.flowKey === void 0 ? void 0 : snapshot.flows.find((flow) => flow.key === position.flowKey), highlightedFlowPath = highlightedFlow === void 0 ? void 0 : designPath(highlightedFlow, snapshot.trace_ticks), candidateHighlighted = highlighted ?? (highlightedFlow === void 0 || highlightedFlowPath === void 0 ? void 0 : highlightedPath(highlightedFlow, highlightedFlowPath.ticks)), effectiveHighlighted = candidateHighlighted !== void 0 && candidateHighlighted.size > 0 ? candidateHighlighted : void 0;
+)[0] : void 0, views = [...listedViews, ...branchView?.view_key === void 0 ? [] : [{ ...branchView, view_key: branchView.view_key }]], hasViewPicker = views.length > 1, view = position.viewKey === void 0 ? views[0] : views.find((item) => item.view_key === position.viewKey), key = position.selection, draft = view === void 0 ? null : layout?.draft(view.view_key) ?? null, editor = view !== void 0 && snapshot.subject_kind === "repository_head" && [...snapshot.services_views, ...snapshot.system_context_views].some((entry) => entry.view_key === view.view_key) ? layout : void 0, selectableServices = snapshot.service_contracts.filter((item) => item.container_key !== void 0), highlightedFlow = position.flowKey === void 0 ? void 0 : snapshot.flows.find((flow) => flow.key === position.flowKey), highlightedFlowPath = highlightedFlow === void 0 ? void 0 : designPath(highlightedFlow, snapshot.trace_ticks), candidateHighlighted = highlighted ?? (highlightedFlow === void 0 || highlightedFlowPath === void 0 ? void 0 : highlightedPath(highlightedFlow, highlightedFlowPath.ticks)), effectiveHighlighted = candidateHighlighted !== void 0 && candidateHighlighted.size > 0 ? candidateHighlighted : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)(import_jsx_runtime97.Fragment, { children: [
-embedded || views.length < 2 && editor === void 0 && selectableServices.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)("div", { className: "arch-toolbar", children: [
-views.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
+embedded || !hasViewPicker && editor === void 0 && selectableServices.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)("div", { className: "arch-toolbar", children: [
+hasViewPicker ? /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
 Select2,
 {
 size: "sm",
@@ -134036,7 +134042,7 @@ onValueChange: (nextKey) => {
 nextKey !== "" && (returnFocusToFindRef.current = !1, setFocusSelectionToken(0), onNavigate(address({ kind: "architecture", viewKey: nextKey })));
 }
 }
-),
+) : null,
 selectableServices.length < 2 || view === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
 Select2,
 {
@@ -134085,6 +134091,10 @@ snapshot,
 viewKey: view.view_key,
 presentation: branchView?.view_key === view.view_key ? "sequence" : void 0,
 embedded,
+header: embedded ? void 0 : {
+caption: hasViewPicker && view.title === view.scope ? null : view.scope,
+actionVariant: "secondary"
+},
 showSource: !embedded && Object.keys(snapshot.design_docs.source_files).some((file2) => file2.endsWith(".go")),
 address,
 onNavigate,
