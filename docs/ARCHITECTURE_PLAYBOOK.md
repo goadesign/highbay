@@ -1214,6 +1214,17 @@ the same ownership checks on the common ancestor and accepted test commit
 
 The control plane runs one report checker per project: it starts when the server binds the team and drains before the stores close. The Builders' copy turns (one per slot) and the Tester's working-copy turn (`ControlPlane.workingCopyTurn`) guard the working copies. With the workspace lock as the outer gate, in-process locks are always taken in this order: the Builder copy turns, the working-copy turn, the report lock, the draft lock (`ControlPlane.draftMu`, which serializes the Architect's draft and its made-from list), the card lock. A build start takes the Builder copy turns and then the working-copy turn and releases them after registering the roles, without writing tests; the Tester's marking assignment read and each report check hold the working-copy turn and write the required tests, and either can take minutes. The report lock (`ControlPlane.reportMu`) makes a newly arriving report wait while the checker confirms the build is the one it checked, records the accepted tests and saves the verdict. Git and the commands that build and run the Tester's code never run under the card lock. When a Tester-only build's tests are accepted, the control plane starts its verification itself, after releasing these locks. [Story flows and the tests a build requires](STORY_TEST_DESIGN.md) describes [the copies](STORY_TEST_DESIGN.md#the-test-writers-working-copy) and [the check and its findings](STORY_TEST_DESIGN.md#how-highbay-judges-a-report).
 
+Before a report check prepares the tests, the control plane saves the admitted
+operation in the project build record and marks that operation active in
+check work. The report identity determines which report can receive the
+verdict. The active evidence protects the project's Tester copy even if the
+verdict write fails or another build or report replaces the checked one. A
+confirmed process stop clears the evidence and allows the same saved report
+to retry safely. When cleanup is unconfirmed, Project and Build derive the
+owner's recovery action from the operation evidence. An owner confirmation
+records the need for a fresh report before removing the active marker. A
+newer target and a replacement directory do not release the copy.
+
 When a Builder or Tester reads an assignment, the control plane prepares the
 reply, then reloads and validates the target under the card lock before it
 records delivery. It checks the original caller's context before publishing

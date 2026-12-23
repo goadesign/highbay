@@ -4,7 +4,7 @@
 // Highbay that they did.
 import React, { useLayoutEffect, useRef } from "react";
 import { checkStartedLabel, shortCommit } from "../../domain/adoption";
-import type { UnconfirmedCheck } from "../../types";
+import type { TesterCheckRecovery, UnconfirmedCheck } from "../../types";
 import { Button, DetailPane, LinkButton } from "../../ui";
 
 // UnconfirmedCheckNoticeProps configures the notice:
@@ -19,7 +19,7 @@ import { Button, DetailPane, LinkButton } from "../../ui";
 //   - onOpenGuide and onCloseGuide: open and close How to check.
 //   - onConfirm: sends confirm_check_stopped for the check's op_id.
 export interface UnconfirmedCheckNoticeProps {
-  check: UnconfirmedCheck;
+  check: UnconfirmedCheck | TesterCheckRecovery;
   disabled: boolean;
   confirming: boolean;
   error: string | null;
@@ -42,6 +42,11 @@ export function UnconfirmedCheckNotice({
   const headingID = `unconfirmed-check-${check.op_id}`;
   const effectID = `unconfirmed-check-effect-${check.op_id}`;
   const started = checkStartedLabel(check.started_at);
+  const tester = "report_number" in check ? check : undefined;
+  const repository = "check" in check ? check : undefined;
+  const operatorStart = tester === undefined ? undefined : new Date(tester.started_at).toLocaleString([], {
+    dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+  });
   const sectionRef = useRef<HTMLElement | null>(null);
   // Confirming, here or in another tab, removes this notice and its guide.
   // When focus was in either, or had already fallen to the page body, it
@@ -66,17 +71,24 @@ export function UnconfirmedCheckNotice({
         <div className="adoption-title">
           {namedByStage ? null : <h2 id={headingID}>Check whether the earlier commands stopped</h2>}
           <div className="adoption-meta">
-            <span>{check.check === "baseline" ? "Baseline tests" : "Dependency check"}</span>
-            <code>{check.module_path}</code>
-            <span>Commit <code>{shortCommit(check.commit)}</code></span>
+            {repository === undefined ? null : <>
+              <span>{repository.check === "baseline" ? "Baseline tests" : "Dependency check"}</span>
+              <code>{repository.module_path}</code>
+              <span>Commit <code>{shortCommit(repository.commit)}</code></span>
+            </>}
+            {tester === undefined ? null : <>
+              <span>Acceptance tests</span>
+              <span>Build {tester.build_number}, report {tester.report_number}</span>
+            </>}
             <span>Started <time dateTime={check.started_at}>{started}</time></span>
           </div>
         </div>
       </header>
       <p className="adoption-baseline-copy">Highbay couldn’t verify that all commands ended.</p>
       <p className="adoption-baseline-copy" id={effectID}>
-        Confirm only when the commands have ended. This removes temporary files and lets other checks run. It won’t stop
-        programs or restart checks you stopped.
+        {tester === undefined
+          ? "Confirm only when the commands have ended. This removes temporary files and lets other checks run. It won’t stop programs or restart checks you stopped."
+          : "Confirm only when the commands have ended. That lets the Tester use its working copy again. To check the tests again, ask the Tester in the Project channel for a new report. If there is no open Build, start a Build with a Tester first."}
       </p>
       {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
       <div className="adoption-actions">
@@ -93,8 +105,21 @@ export function UnconfirmedCheckNotice({
           onClose={onCloseGuide}>
           <ol className="adoption-check-guide">
             <li>If the computer running Highbay restarted after {started}, the commands have ended, and you can confirm.</li>
+            {tester === undefined ? null : (
+              <li>
+                If someone else runs that computer, ask them to check the commands below. Share Build {tester.build_number},
+                report {tester.report_number}, started <time dateTime={tester.started_at}>{operatorStart} UTC</time>,
+                and operation <code>{tester.op_id}</code>. Leave the check paused until they confirm the commands ended.
+              </li>
+            )}
             <li>Otherwise, open the list of running programs on that computer, for example Activity Monitor on a Mac.</li>
-            {check.check === "baseline" ? (
+            {tester !== undefined ? (
+              <li>
+                Look for <code>go</code>, the generated suite command running with <code>--describe</code>,
+                Git, download helpers, and any programs they started. If the server exports traces,
+                the operator can look up the operation ID under <code>highbay.check.op_id</code>.
+              </li>
+            ) : repository?.check === "baseline" ? (
               <li>
                 Look for programs this check could have started: <code>go</code>; the test programs it built, whose
                 names end in <code>.test</code>; anything those tests start, for example a database, a web server or a

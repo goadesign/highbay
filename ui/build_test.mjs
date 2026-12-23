@@ -5056,6 +5056,45 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     "ProjectHome must hide the composer while a repository migration is active");
   assert.ok(projectMigrationHtml.includes("Approve and apply cleanup"));
 
+  const testerCheck = {
+    op_id: "3".repeat(32), build_number: 4, report_number: 2, started_at: "2026-12-21T14:02:00Z",
+  };
+  let visibleTesterCheck = testerCheck;
+  const confirmations = [];
+  const testerAdoption = createAdoptionController({
+    getAdoption: () => undefined,
+    getTesterCheckRecovery: () => visibleTesterCheck,
+    canAct: () => true,
+    closeReference() {},
+    render() {},
+    announceStatus() {},
+    request: async (op, payload) => {
+      confirmations.push([op, payload]);
+      return { ok: true };
+    },
+    refresh: async () => { visibleTesterCheck = undefined; return true; },
+  });
+  const testerHome = () => renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    ...projectMigrationProps, adoption: testerAdoption, workspace: {
+      ...projectMigrationProps.workspace, migration: undefined, adoption: undefined,
+      open_build: undefined, tester_check_recovery: visibleTesterCheck,
+    },
+  }));
+  const pausedTestCheckHome = testerHome();
+  assert.match(pausedTestCheckHome, /Acceptance tests<\/span><span>Build 4, report 2/);
+  assert.match(pausedTestCheckHome, /If there is no open Build, start a Build with a Tester first\./);
+  assertAppearsBefore(pausedTestCheckHome, ">How to check<", ">Confirm commands stopped<", "Project without an open Build");
+  testerAdoption.openCheckGuide(testerCheck.op_id);
+  assert.match(testerHome(), /generated suite command running with <code>--describe<\/code>/);
+  assert.match(testerHome(), new RegExp(`operation <code>${testerCheck.op_id}</code>`));
+  assert.match(testerHome(), /If someone else runs that computer, ask them to check/);
+  assert.match(testerHome(), /UTC<\/time>/);
+  await testerAdoption.confirmCheckStopped(testerCheck.op_id);
+  assert.equal(confirmations.length, 1);
+  assert.equal(confirmations[0][0], "confirm_check_stopped");
+  assert.equal(confirmations[0][1].op_id, testerCheck.op_id);
+  assert.doesNotMatch(testerHome(), />Confirm commands stopped</);
+
   // A blocker takes the place of the request form, and the form returns once a
   // new check finds none. The controller keeps the words meanwhile.
   const blockedHomeAdoption = {

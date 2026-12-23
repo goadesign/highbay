@@ -2036,6 +2036,13 @@ export interface TestWriterProgress {
   tests: ({ "state": "not_used" } | { "state": "assigned" } | { "state": "reported" } | { "checked_at": string; "finding_count": number; "state": "needs_changes" } | { "checked_at": string; "commit": string; "not_judged": "Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert."; "state": "accepted" } | { "checked_at": string; "reason": string; "state": "could_not_run"; "step": string });
 }
 
+export interface TesterCheckRecovery {
+  build_number: number;
+  op_id: string;
+  report_number: number;
+  started_at: string;
+}
+
 export interface ToolContract {
   args_schema: string;
   bounded_result: boolean;
@@ -2411,6 +2418,7 @@ export interface WorkspaceOverview {
   target_branch_commit?: string;
   team: TeamSnapshot;
   test_repair?: TestRepair;
+  tester_check_recovery?: TesterCheckRecovery;
   unreadable: UnreadableWorkspaceChange[];
   version: string;
   waiting: WorkspaceAttention[];
@@ -15952,6 +15960,33 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "TesterCheckRecovery": {
+    "type": "object",
+    "required": [
+      "op_id",
+      "build_number",
+      "report_number",
+      "started_at"
+    ],
+    "properties": {
+      "build_number": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "op_id": {
+        "type": "string"
+      },
+      "report_number": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "started_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "additionalProperties": false
+  },
   "ToolContract": {
     "type": "object",
     "required": [
@@ -18454,6 +18489,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "test_repair": {
         "$ref": "#/$defs/TestRepair"
+      },
+      "tester_check_recovery": {
+        "$ref": "#/$defs/TesterCheckRecovery"
       },
       "unreadable": {
         "type": "array",

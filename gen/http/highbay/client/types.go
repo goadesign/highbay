@@ -2335,6 +2335,9 @@ type GetWorkspaceResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// The acceptance-test check awaiting the owner's confirmation. It can outlive
+	// the Build that started it.
+	TesterCheckRecovery *TesterCheckRecoveryResponseBody `form:"tester_check_recovery,omitempty" json:"tester_check_recovery,omitempty" xml:"tester_check_recovery,omitempty"`
 	// The migration holding a saved feature, including its cleanup decision when
 	// the migration lands.
 	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
@@ -3168,6 +3171,9 @@ type DeferProposalResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// The acceptance-test check awaiting the owner's confirmation. It can outlive
+	// the Build that started it.
+	TesterCheckRecovery *TesterCheckRecoveryResponseBody `form:"tester_check_recovery,omitempty" json:"tester_check_recovery,omitempty" xml:"tester_check_recovery,omitempty"`
 	// The migration holding a saved feature, including its cleanup decision when
 	// the migration lands.
 	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
@@ -3474,6 +3480,9 @@ type SetAsideChangeResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// The acceptance-test check awaiting the owner's confirmation. It can outlive
+	// the Build that started it.
+	TesterCheckRecovery *TesterCheckRecoveryResponseBody `form:"tester_check_recovery,omitempty" json:"tester_check_recovery,omitempty" xml:"tester_check_recovery,omitempty"`
 	// The migration holding a saved feature, including its cleanup decision when
 	// the migration lands.
 	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
@@ -3546,6 +3555,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// The acceptance-test check awaiting the owner's confirmation. It can outlive
+	// the Build that started it.
+	TesterCheckRecovery *TesterCheckRecoveryResponseBody `form:"tester_check_recovery,omitempty" json:"tester_check_recovery,omitempty" xml:"tester_check_recovery,omitempty"`
 	// The migration holding a saved feature, including its cleanup decision when
 	// the migration lands.
 	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
@@ -18073,6 +18085,19 @@ type RepairApprovalAvailableResponseBody struct {
 type RepairApprovalUnavailableResponseBody struct {
 	// What the owner can do before approving or starting a different repair.
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// TesterCheckRecoveryResponseBody is used to define fields on response body
+// types.
+type TesterCheckRecoveryResponseBody struct {
+	// The operation ID for confirm_check_stopped and for finding the server trace.
+	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
+	// The numbered Build whose Tester report was being checked.
+	BuildNumber *int `form:"build_number,omitempty" json:"build_number,omitempty" xml:"build_number,omitempty"`
+	// The Tester's report that started the check.
+	ReportNumber *int `form:"report_number,omitempty" json:"report_number,omitempty" xml:"report_number,omitempty"`
+	// When Highbay admitted the check, before starting its commands.
+	StartedAt *string `form:"started_at,omitempty" json:"started_at,omitempty" xml:"started_at,omitempty"`
 }
 
 // RepositoryMigrationResponseBody is used to define fields on response body
@@ -47131,6 +47156,9 @@ func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay
 	if body.TestRepair != nil {
 		v.TestRepair = unmarshalTestRepairResponseBodyToHighbayTestRepair(body.TestRepair)
 	}
+	if body.TesterCheckRecovery != nil {
+		v.TesterCheckRecovery = unmarshalTesterCheckRecoveryResponseBodyToHighbayTesterCheckRecovery(body.TesterCheckRecovery)
+	}
 	if body.Migration != nil {
 		v.Migration = unmarshalRepositoryMigrationResponseBodyToHighbayRepositoryMigration(body.Migration)
 	}
@@ -50725,6 +50753,9 @@ func NewDeferProposalWorkspaceOverviewOK(body *DeferProposalResponseBody) *highb
 	if body.TestRepair != nil {
 		v.TestRepair = unmarshalTestRepairResponseBodyToHighbayTestRepair(body.TestRepair)
 	}
+	if body.TesterCheckRecovery != nil {
+		v.TesterCheckRecovery = unmarshalTesterCheckRecoveryResponseBodyToHighbayTesterCheckRecovery(body.TesterCheckRecovery)
+	}
 	if body.Migration != nil {
 		v.Migration = unmarshalRepositoryMigrationResponseBodyToHighbayRepositoryMigration(body.Migration)
 	}
@@ -51939,6 +51970,9 @@ func NewSetAsideChangeWorkspaceOverviewOK(body *SetAsideChangeResponseBody) *hig
 	if body.TestRepair != nil {
 		v.TestRepair = unmarshalTestRepairResponseBodyToHighbayTestRepair(body.TestRepair)
 	}
+	if body.TesterCheckRecovery != nil {
+		v.TesterCheckRecovery = unmarshalTesterCheckRecoveryResponseBodyToHighbayTesterCheckRecovery(body.TesterCheckRecovery)
+	}
 	if body.Migration != nil {
 		v.Migration = unmarshalRepositoryMigrationResponseBodyToHighbayRepositoryMigration(body.Migration)
 	}
@@ -52142,6 +52176,9 @@ func NewRestoreSetAsideChangeWorkspaceOverviewOK(body *RestoreSetAsideChangeResp
 	}
 	if body.TestRepair != nil {
 		v.TestRepair = unmarshalTestRepairResponseBodyToHighbayTestRepair(body.TestRepair)
+	}
+	if body.TesterCheckRecovery != nil {
+		v.TesterCheckRecovery = unmarshalTesterCheckRecoveryResponseBodyToHighbayTesterCheckRecovery(body.TesterCheckRecovery)
 	}
 	if body.Migration != nil {
 		v.Migration = unmarshalRepositoryMigrationResponseBodyToHighbayRepositoryMigration(body.Migration)
@@ -58854,6 +58891,11 @@ func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.TesterCheckRecovery != nil {
+		if err2 := validateTesterCheckRecoveryResponseBody(body.TesterCheckRecovery, "body.tester_check_recovery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Migration != nil {
 		if err2 := validateRepositoryMigrationResponseBody(body.Migration, "body.migration"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -60954,6 +60996,11 @@ func ValidateDeferProposalResponseBody(body *DeferProposalResponseBody) (err err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.TesterCheckRecovery != nil {
+		if err2 := validateTesterCheckRecoveryResponseBody(body.TesterCheckRecovery, "body.tester_check_recovery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Migration != nil {
 		if err2 := validateRepositoryMigrationResponseBody(body.Migration, "body.migration"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -61680,6 +61727,11 @@ func ValidateSetAsideChangeResponseBody(body *SetAsideChangeResponseBody) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.TesterCheckRecovery != nil {
+		if err2 := validateTesterCheckRecoveryResponseBody(body.TesterCheckRecovery, "body.tester_check_recovery"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Migration != nil {
 		if err2 := validateRepositoryMigrationResponseBody(body.Migration, "body.migration"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -61851,6 +61903,11 @@ func ValidateRestoreSetAsideChangeResponseBody(body *RestoreSetAsideChangeRespon
 	}
 	if body.TestRepair != nil {
 		if err2 := validateTestRepairResponseBody(body.TestRepair, "body.test_repair"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.TesterCheckRecovery != nil {
+		if err2 := validateTesterCheckRecoveryResponseBody(body.TesterCheckRecovery, "body.tester_check_recovery"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -91050,6 +91107,74 @@ func ValidateRepairApprovalUnavailableResponseBody(body *RepairApprovalUnavailab
 func validateRepairApprovalUnavailableResponseBody(body *RepairApprovalUnavailableResponseBody, path string) (err error) {
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	return
+}
+
+// ValidateTesterCheckRecoveryResponseBody runs the validations defined on
+// TesterCheckRecovery
+func ValidateTesterCheckRecoveryResponseBody(body *TesterCheckRecoveryResponseBody) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.BuildNumber == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build_number", "body"))
+	}
+	if body.ReportNumber == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report_number", "body"))
+	}
+	if body.StartedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
+	}
+	if body.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *body.OpID, "^[0-9a-f]{32}$"))
+	}
+	if body.BuildNumber != nil {
+		if *body.BuildNumber < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.build_number", *body.BuildNumber, 1, true))
+		}
+	}
+	if body.ReportNumber != nil {
+		if *body.ReportNumber < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report_number", *body.ReportNumber, 1, true))
+		}
+	}
+	if body.StartedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *body.StartedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateTesterCheckRecoveryResponseBody checks TesterCheckRecovery and
+// reports errors using the path supplied by its caller
+func validateTesterCheckRecoveryResponseBody(body *TesterCheckRecoveryResponseBody, path string) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", path))
+	}
+	if body.BuildNumber == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build_number", path))
+	}
+	if body.ReportNumber == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report_number", path))
+	}
+	if body.StartedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", path))
+	}
+	if body.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".op_id", *body.OpID, "^[0-9a-f]{32}$"))
+	}
+	if body.BuildNumber != nil {
+		if *body.BuildNumber < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".build_number", *body.BuildNumber, 1, true))
+		}
+	}
+	if body.ReportNumber != nil {
+		if *body.ReportNumber < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".report_number", *body.ReportNumber, 1, true))
+		}
+	}
+	if body.StartedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".started_at", *body.StartedAt, goa.FormatDateTime))
 	}
 	return
 }

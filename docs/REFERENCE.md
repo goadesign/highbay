@@ -1553,6 +1553,18 @@ saved request, or `run_baseline` for the baseline tests. A check you had
 Requests saved on the current checkout then take their next step. The
 response is empty (`204 No Content`).
 
+For an acceptance-test check, Project and Build show the operation, build and
+report number from `tester_check_recovery` in `get_workspace`. Use **How to
+check** to identify the commands on the machine running Highbay. Confirm once
+they have ended. Highbay records the confirmation before releasing the Tester
+copy. If saving the confirmation or clearing the operation fails, confirm
+again for the same operation. Project and Build still show the confirmation
+while cleanup is pending. If someone else operates the computer running
+Highbay, share the build, report, start time, and operation ID from **How to
+check** and ask them to verify the commands ended. The Tester can send a
+fresh report after confirmation. If the earlier Build was closed, start a
+Build with a Tester before asking for a report.
+
 Anyone but the project owner gets `forbidden` (`403`). The call returns
 `conflict` (`409`) and removes nothing when no check with this `op_id` waits
 for confirmation (as from a stale page), when a check helper still holds the
@@ -4988,12 +5000,14 @@ against the build's saved Story:
    - `could_not_run`: a cause the Tester cannot fix, with the user's
      step.
 
-When Highbay cannot confirm that a report's Go commands stopped, it keeps the
-files they may still use and saves `could_not_run` for that report, even
-during shutdown. The person running Highbay checks that the commands ended
-before the Tester reports again. If saving the verdict also fails, the
-server trace records both failures. An already queued check or a server
-restart can still read the report as `reported` and check it again.
+When Highbay cannot confirm that a report's commands stopped, it keeps the
+files they may still use and tries to save `could_not_run` for that report,
+even during shutdown. The earlier operation still holds the Tester copy if
+the verdict could not be saved or another report or Build replaced it. An
+automatic retry can reuse the copy once Highbay has established that the
+earlier commands stopped. Otherwise the owner uses
+[Confirm commands stopped](#confirm_check_stopped), then asks the Tester for
+a fresh report.
 
 Highbay never shows the output of the dependency download, which may hold
 proxy settings, so it decides whose failure a failed download is from what it
@@ -5291,8 +5305,11 @@ independent of later revisions, builds or reports; old runs and configured
 evaluators without this evidence say **Not stated**. Existing test acceptance
 and approval requirements remain in force.
 
-Records `reported` from any state, raises `report` by one, clears an earlier
+Records `reported` for an accepted report, raises `report` by one, clears an earlier
 verdict, returns at once and wakes the report checker.
+If the server reports that it recorded a report but could not confirm disk
+durability, read the current Tester work before sending another report. The
+server can see the report and checks it once it can save its admission.
 
 | Refusal | When |
 | --- | --- |
@@ -5301,7 +5318,7 @@ verdict, returns at once and wakes the report checker.
 | `assignment_unread` (`409`) | The Tester has not read the open build's assignment; call `get_test_writer_assignment` first. |
 | `copy_off_branch` (`409`) | `.highbay-tests` is not on `highbay/tests-<n>` or has a Git operation in progress. |
 | `working_folder_missing` (`409`) | The Tester's working folder in `.highbay-tests` is missing or not a directory. |
-| `conflict` (`409`) | Another revision than the assignment's, or the project stores verification settings and uses no Tester. |
+| `conflict` (`409`) | The assignment is for another revision, the project uses stored verification settings, or an earlier Tester check still needs owner confirmation or cleanup. |
 | `not_found` (`404`) | No usable test assignment for this change. |
 
 ---

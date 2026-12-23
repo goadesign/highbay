@@ -21539,6 +21539,20 @@ func marshalHighbayRepairApprovalUnavailableToRepairApprovalUnavailableResponseB
 	return res
 }
 
+// marshalHighbayTesterCheckRecoveryToTesterCheckRecoveryResponseBody builds a
+// value of type *TesterCheckRecoveryResponseBody from a value of type
+// *highbay.TesterCheckRecovery.
+func marshalHighbayTesterCheckRecoveryToTesterCheckRecoveryResponseBody(v *highbay.TesterCheckRecovery) *TesterCheckRecoveryResponseBody {
+	res := &TesterCheckRecoveryResponseBody{
+		OpID:         v.OpID,
+		BuildNumber:  v.BuildNumber,
+		ReportNumber: v.ReportNumber,
+		StartedAt:    v.StartedAt,
+	}
+
+	return res
+}
+
 // marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody builds a
 // value of type *RepositoryMigrationResponseBody from a value of type
 // *highbay.RepositoryMigration.

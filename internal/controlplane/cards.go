@@ -85,6 +85,9 @@ type (
 		// a request still running when the lock is released cannot write to
 		// a directory another process may now hold.
 		lock *os.File
+		// syncBuildDir makes changes to the build record or Tester evidence
+		// durable. Tests can fail the sync after the change is visible.
+		syncBuildDir func(*os.File) error
 	}
 
 	// savedCard is the on-disk JSON representation of one Change Card. It
@@ -415,7 +418,9 @@ func cardStoreDir(dir string) (string, error) {
 // startCardStore serves the cards in physDir under lock, its held writer
 // lock, which the store owns from here on.
 func startCardStore(physDir string, lock *os.File) (*cardStore, error) {
-	store := &cardStore{dir: physDir, lock: lock, assignmentsChanged: make(chan struct{}, 1)}
+	store := &cardStore{
+		dir: physDir, lock: lock, assignmentsChanged: make(chan struct{}, 1), syncBuildDir: (*os.File).Sync,
+	}
 	if err := store.convertInlineEvaluations(); err != nil {
 		return nil, errors.Join(err, store.close())
 	}
@@ -430,6 +435,24 @@ func syncDir(dir string) error {
 	}
 	err = d.Sync()
 	return errors.Join(err, d.Close())
+}
+
+// unflushedSaveError reports a record that is visible after rename but whose
+// parent directory could not be synced.
+type unflushedSaveError struct {
+	err error
+}
+
+func (e *unflushedSaveError) Error() string {
+	return "the record was published but the directory could not be synced: " + e.err.Error()
+}
+
+func (e *unflushedSaveError) Unwrap() error { return e.err }
+
+// savePublished classifies the direct result of a record save.
+func savePublished(err error) bool {
+	_, unflushed := err.(*unflushedSaveError)
+	return err == nil || unflushed
 }
 
 // close releases the directory lock. Closing a closed store does nothing.

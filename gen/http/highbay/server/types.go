@@ -2335,6 +2335,9 @@ type GetWorkspaceResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// The acceptance-test check awaiting the owner's confirmation. It can outlive
+	// the Build that started it.
+	TesterCheckRecovery *TesterCheckRecoveryResponseBody `form:"tester_check_recovery,omitempty" json:"tester_check_recovery,omitempty" xml:"tester_check_recovery,omitempty"`
 	// The migration holding a saved feature, including its cleanup decision when
 	// the migration lands.
 	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
@@ -3168,6 +3171,9 @@ type DeferProposalResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// The acceptance-test check awaiting the owner's confirmation. It can outlive
+	// the Build that started it.
+	TesterCheckRecovery *TesterCheckRecoveryResponseBody `form:"tester_check_recovery,omitempty" json:"tester_check_recovery,omitempty" xml:"tester_check_recovery,omitempty"`
 	// The migration holding a saved feature, including its cleanup decision when
 	// the migration lands.
 	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
@@ -3474,6 +3480,9 @@ type SetAsideChangeResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// The acceptance-test check awaiting the owner's confirmation. It can outlive
+	// the Build that started it.
+	TesterCheckRecovery *TesterCheckRecoveryResponseBody `form:"tester_check_recovery,omitempty" json:"tester_check_recovery,omitempty" xml:"tester_check_recovery,omitempty"`
 	// The migration holding a saved feature, including its cleanup decision when
 	// the migration lands.
 	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
@@ -3546,6 +3555,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// The acceptance-test check awaiting the owner's confirmation. It can outlive
+	// the Build that started it.
+	TesterCheckRecovery *TesterCheckRecoveryResponseBody `form:"tester_check_recovery,omitempty" json:"tester_check_recovery,omitempty" xml:"tester_check_recovery,omitempty"`
 	// The migration holding a saved feature, including its cleanup decision when
 	// the migration lands.
 	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
@@ -18073,6 +18085,19 @@ type RepairApprovalAvailableResponseBody struct {
 type RepairApprovalUnavailableResponseBody struct {
 	// What the owner can do before approving or starting a different repair.
 	Reason string `form:"reason" json:"reason" xml:"reason"`
+}
+
+// TesterCheckRecoveryResponseBody is used to define fields on response body
+// types.
+type TesterCheckRecoveryResponseBody struct {
+	// The operation ID for confirm_check_stopped and for finding the server trace.
+	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
+	// The numbered Build whose Tester report was being checked.
+	BuildNumber int `form:"build_number" json:"build_number" xml:"build_number"`
+	// The Tester's report that started the check.
+	ReportNumber int `form:"report_number" json:"report_number" xml:"report_number"`
+	// When Highbay admitted the check, before starting its commands.
+	StartedAt string `form:"started_at" json:"started_at" xml:"started_at"`
 }
 
 // RepositoryMigrationResponseBody is used to define fields on response body
@@ -42237,6 +42262,9 @@ func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceRe
 	if res.TestRepair != nil {
 		body.TestRepair = marshalHighbayTestRepairToTestRepairResponseBody(res.TestRepair)
 	}
+	if res.TesterCheckRecovery != nil {
+		body.TesterCheckRecovery = marshalHighbayTesterCheckRecoveryToTesterCheckRecoveryResponseBody(res.TesterCheckRecovery)
+	}
 	if res.Migration != nil {
 		body.Migration = marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(res.Migration)
 	}
@@ -43884,6 +43912,9 @@ func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposal
 	if res.TestRepair != nil {
 		body.TestRepair = marshalHighbayTestRepairToTestRepairResponseBody(res.TestRepair)
 	}
+	if res.TesterCheckRecovery != nil {
+		body.TesterCheckRecovery = marshalHighbayTesterCheckRecoveryToTesterCheckRecoveryResponseBody(res.TesterCheckRecovery)
+	}
 	if res.Migration != nil {
 		body.Migration = marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(res.Migration)
 	}
@@ -44457,6 +44488,9 @@ func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChan
 	if res.TestRepair != nil {
 		body.TestRepair = marshalHighbayTestRepairToTestRepairResponseBody(res.TestRepair)
 	}
+	if res.TesterCheckRecovery != nil {
+		body.TesterCheckRecovery = marshalHighbayTesterCheckRecoveryToTesterCheckRecoveryResponseBody(res.TesterCheckRecovery)
+	}
 	if res.Migration != nil {
 		body.Migration = marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(res.Migration)
 	}
@@ -44637,6 +44671,9 @@ func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *Resto
 	}
 	if res.TestRepair != nil {
 		body.TestRepair = marshalHighbayTestRepairToTestRepairResponseBody(res.TestRepair)
+	}
+	if res.TesterCheckRecovery != nil {
+		body.TesterCheckRecovery = marshalHighbayTesterCheckRecoveryToTesterCheckRecoveryResponseBody(res.TesterCheckRecovery)
 	}
 	if res.Migration != nil {
 		body.Migration = marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(res.Migration)

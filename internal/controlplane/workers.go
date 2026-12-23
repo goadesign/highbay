@@ -16,6 +16,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
+	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/shquote"
@@ -146,6 +147,9 @@ func (c *ControlPlane) readTestWriterAssignment(
 			return nil, err
 		}
 		return &testWriterAssignmentRead{work: outcome}, nil
+	}
+	if err := c.requireTesterCopyAvailable(); err != nil {
+		return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errTesterCheckHeld), "check tester copy ownership")
 	}
 
 	// Read the immutable design for the copy this cycle is about to join.
@@ -457,13 +461,37 @@ func (c *ControlPlane) ReportTestsFinished(
 	if err := testwriter.ValidateCoverageReferences(p.CoverageStatements, candidates); err != nil {
 		return nil, genhighbay.MakeInvalidCoverage(err)
 	}
+	state, err := c.cards.loadProjectBuilds()
+	if err != nil {
+		return nil, recordBuildError(span, err, "read tester check admission")
+	}
+	if op := state.TesterCheck; op != nil {
+		if op.Confirmed {
+			if err := c.finishConfirmedTesterAdmission(op); err != nil {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "complete test check cleanup")
+				if errors.Is(err, errTesterCheckHeld) {
+					return nil, genhighbay.MakeConflict(errors.New("Highbay could not finish test check cleanup. Ask the project owner to check storage and confirm the earlier check again."))
+				}
+				return nil, genhighbay.MakeConflict(errors.New("Highbay could not make test check cleanup durable. Ask the project owner to check storage, then report again."))
+			}
+			state.TesterCheck = nil
+		} else if status, err := c.testerCheckState(op); status == checkOperationUnconfirmed {
+			if err != nil {
+				span.RecordError(err)
+			}
+			return nil, recordBuildError(span, genhighbay.MakeConflict(errTesterCheckHeld), "read tester check admission")
+		}
+	}
 	held.file.ReportNumber++
 	held.file.TestWriter = testWriterAssignment{
 		State:              testsReported,
 		Read:               held.file.TestWriter.Read,
 		CoverageStatements: cloneCoverageStatements(p.CoverageStatements),
 	}
-	if err := c.cards.saveOpenBuild(held.file); err != nil {
+	state.Current = &held.file
+	err = c.cards.saveProjectBuilds(state)
+	if !savePublished(err) {
 		return nil, recordBuildError(span, err, "save build")
 	}
 	select {
@@ -471,6 +499,11 @@ func (c *ControlPlane) ReportTestsFinished(
 	default: // A wake is already waiting; the checker reads every reported build.
 	}
 	span.SetAttributes(attribute.String("highbay.tests_state", held.file.TestWriter.State), attribute.Int("highbay.report_number", held.file.ReportNumber))
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "make reported tests durable")
+		return nil, goa.Fault("Highbay recorded report %d in this server but could not confirm it will survive a restart. Read the current Tester work before reporting again.", held.file.ReportNumber)
+	}
 	snap := testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindReported, cycle: cycleFromBuild(held.file)}
 	return snap.outcome(nil), nil
 }

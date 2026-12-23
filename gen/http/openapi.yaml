@@ -138,7 +138,7 @@ paths:
             tags:
                 - highbay
             summary: report_tests_finished highbay
-            description: The test writer reports that its tests for a change at the build's revision are finished. Every report raises the build's report number by one and makes the outcome reported, from any state, clearing an earlier verdict, and returns that outcome at once with its valid next calls and no assignment material. Highbay then checks the tests in the working folder against the build's Story; its verdict replaces the reported outcome, counts as unread news for this session, and is read with get_test_writer_assignment. A report for another revision, or in a project with stored verification settings, where no test writer is used, is refused and changes nothing.
+            description: The test writer reports that its tests for a change at the build's revision are finished. An accepted report raises the report number by one, clears the earlier verdict, and returns reported with its valid next calls and no assignment material. Highbay checks the tests against the saved Story and returns the verdict through get_test_writer_assignment. If an earlier test check is waiting for the project owner to confirm its commands stopped, the call refuses the report and saves nothing.
             operationId: highbay#report_tests_finished
             parameters:
                 - name: change_id
@@ -210,7 +210,7 @@ paths:
 
                         assignment_unread: A build started after your last read of your assignment: stop your current work, then call get_test_writer_assignment.
 
-                        conflict: request_revision is not the revision of your test assignment (read it again with get_test_writer_assignment), or no test writer is used because the project has stored verification settings. Nothing changed.
+                        conflict: The assignment is for another revision, the project uses stored verification settings, or the owner's confirmation or cleanup of an earlier test check is still pending. The message names the step. Nothing changed.
                     schema:
                         $ref: '#/definitions/HighbayReportTestsFinishedNoBuildResponseBody'
                     examples:
@@ -8748,12 +8748,12 @@ paths:
             tags:
                 - highbay
             summary: confirm_check_stopped highbay
-            description: Record the project owner's confirmation that the commands of the unconfirmed check Discover shows have ended. Highbay removes that check's temporary files and records the check as unfinished, so its commit offers a retry, then lets queued work on the current commit continue. It stops no process and keeps every saved request. Read get_workspace for the next action.
+            description: Record the project owner's confirmation that the commands of an earlier repository or Tester check ended. Discover names the repository check, and Project or Build names the Tester check. Highbay releases the operation's files when safe. A repository check follows its saved retry action. The Tester copy can accept a fresh report after confirmation. Confirmation stops no process. Read get_workspace for the next action.
             operationId: highbay#confirm_check_stopped
             parameters:
                 - name: op_id
                   in: path
-                  description: Operation ID of the unconfirmed_check Discover shows.
+                  description: Operation ID of the unconfirmed repository check or Tester check in get_workspace.
                   required: true
                   type: string
                   pattern: ^[0-9a-f]{32}$
@@ -77344,6 +77344,43 @@ definitions:
             - tests
             - read
             - report
+    TesterCheckRecovery:
+        title: TesterCheckRecovery
+        type: object
+        properties:
+            build_number:
+                type: integer
+                description: The numbered Build whose Tester report was being checked.
+                example: 6865815218575573408
+                format: int64
+                minimum: 1
+            op_id:
+                type: string
+                description: The operation ID for confirm_check_stopped and for finding the server trace.
+                example: b30c9fb725cdb4a9c255366a8a74dc54
+                pattern: ^[0-9a-f]{32}$
+            report_number:
+                type: integer
+                description: The Tester's report that started the check.
+                example: 3921742399200572675
+                format: int64
+                minimum: 1
+            started_at:
+                type: string
+                description: When Highbay admitted the check, before starting its commands.
+                example: "2009-04-03T04:59:47Z"
+                format: date-time
+        description: Highbay could not confirm that the commands of this test report ended. The owner checks the host that ran them, then confirms with confirm_check_stopped before Highbay can use the Tester copy again.
+        example:
+            build_number: 6865815218575573408
+            op_id: b30c9fb725cdb4a9c255366a8a74dc54
+            report_number: 3921742399200572675
+            started_at: "2009-04-03T04:59:47Z"
+        required:
+            - op_id
+            - build_number
+            - report_number
+            - started_at
     ToolContract:
         title: ToolContract
         type: object
@@ -81773,6 +81810,8 @@ definitions:
                 $ref: '#/definitions/TeamSnapshot'
             test_repair:
                 $ref: '#/definitions/TestRepair'
+            tester_check_recovery:
+                $ref: '#/definitions/TesterCheckRecovery'
             unreadable:
                 type: array
                 items:
@@ -82679,6 +82718,11 @@ definitions:
                 state: ready_for_approval
                 target_branch: Occaecati distinctio nihil quod.
                 worker_action: resume
+            tester_check_recovery:
+                build_number: 6865815218575573408
+                op_id: b30c9fb725cdb4a9c255366a8a74dc54
+                report_number: 3921742399200572675
+                started_at: "2009-04-03T04:59:47Z"
             unreadable:
                 - change_id: Voluptas vel quia perferendis provident.
                   summary: Iste provident pariatur.
