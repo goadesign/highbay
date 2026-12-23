@@ -6,10 +6,17 @@
 
 .ui-dock {
   position: relative;
-  flex: none;
+  /* The stage above shrinks first. In a window too short for the stage's
+     padding and the panel's height, the panel takes the height left rather
+     than running below the window. */
+  flex: 0 1 auto;
   display: flex;
   flex-direction: column;
-  block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-default-height)));
+  /* Every tab and a terminal share one normal height: the default, or the
+     height Project channel needs below the stage (dock.tsx) when that is
+     taller, so switching tabs never moves the panel. */
+  --dock-normal-height: max(var(--dock-default-height), var(--dock-channel-height, 0px));
+  block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-normal-height)));
   min-block-size: 0;
   max-block-size: var(--dock-maximum);
   border-block-start: 1px solid var(--border-strong);
@@ -27,20 +34,21 @@
   .ui-dock[data-state="open"]:is([data-tab="channel"], [data-tab="activity"]:has(.activity-panel-selected)):not([data-terminal], [data-expanded="true"], [data-dragging]) {
     block-size: max(
       var(--dock-opening-height, 0px),
-      var(--dock-preferred-height, var(--dock-default-height)),
+      var(--dock-preferred-height, var(--dock-normal-height)),
       var(--dock-resize-minimum)
     );
   }
 }
 
 /* A terminal needs room for its live output. It uses the person's chosen
-   height or the default, not the height fitted to a short Activity list.
+   height or the normal height, not the height fitted to a short Activity
+   list.
    It never shows fewer rows than it asks the agent's screen for, so its
    minimum, which the resize control also reads, fits 5 rows beside a
    waiting or view-only notice. */
 .ui-dock[data-terminal] {
   --dock-resize-minimum: var(--dock-terminal-minimum);
-  block-size: var(--dock-preferred-height, var(--dock-default-height));
+  block-size: var(--dock-preferred-height, var(--dock-normal-height));
   min-block-size: min(var(--dock-resize-minimum), var(--dock-maximum));
 }
 
@@ -268,19 +276,27 @@
   background: var(--hover);
 }
 
-/* Live counts follow the tabs as the panel's status, set apart by a quiet
-   rule so they never read as the last tab's; their length changes move
-   nothing else. */
+/* Live counts follow the tabs as the panel's status; their length changes
+   move nothing else. Each count shows whole or not at all: one that does not
+   fit wraps to a second line the row hides, behind a first line an empty
+   marker holds open. */
 .ui-dock-status {
   flex: 1 1 0;
   min-inline-size: 0;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.25em;
+  max-block-size: 1lh;
   margin: 0 var(--s2) 4px;
-  padding-inline-start: var(--s2);
-  border-inline-start: 1px solid var(--border);
   overflow: hidden;
   font-size: 13px;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ui-dock-status::before {
+  content: "";
+  block-size: 1lh;
+  margin-inline-end: -0.25em;
 }
 
 .ui-dock-extra {
@@ -354,9 +370,18 @@
      is fitted again when the panel moves below the stage. */
   .ui-dock { --dock-place: sheet; }
 
+  /* The sheet opens at most 72% of the screen: Activity fits its cards up
+     to that height, and Project channel opens that tall so a phone shows the
+     conversation above its composer, not two lines of it. Resizing Project
+     channel can raise the sheet until only the stage's padding shows under
+     the top bar, and Activity keeps a height chosen that way. Whole pixels
+     match the opening height the panel records, so switching tabs never
+     moves it. */
   .ui-dock[data-state="open"] {
-    max-block-size: 72dvh;
+    max-block-size: calc(100dvh - var(--topbar-h));
   }
+
+  .ui-dock[data-tab="channel"] { --dock-default-height: round(down, 72dvh, 1px); }
 
   .ui-dock[data-state="open"][data-tab="activity"]:not([data-terminal], [data-dragging]) {
     block-size: var(--dock-opening-height, var(--dock-preferred-height, 72dvh));
@@ -387,7 +412,10 @@
   .ui-dock-extra > .ui-link-button { padding-inline: var(--s1); }
 }
 
+/* The tabs keep their labels' width and wrap only when larger text makes
+   them wider than the row; a count after them takes the rest of the row
+   rather than running under a tab. */
 @media (max-width: 360px) {
-  .ui-dock-tab-list { flex: 1; flex-wrap: nowrap; gap: 0; justify-content: space-between; }
+  .ui-dock-tab-list { gap: 0; }
   .ui-dock-tab { padding-inline: 2px; font-size: 12px; }
 }

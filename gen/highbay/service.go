@@ -2729,6 +2729,32 @@ type ContinueDesign struct {
 	Commit RepositoryCommit
 }
 
+// The project's channel and the messages sent directly to the person, as
+// observed together in Chorus. A page compares each position with what the
+// person has seen in that target and stream generation.
+type ConversationActivity struct {
+	// Project channel and its latest retained, readable incoming position.
+	Channel *ConversationPosition
+	// The Chorus target holding messages sent directly to the person, and its
+	// latest retained, readable incoming position.
+	Inbox *ConversationPosition
+}
+
+// The newest readable incoming message in a Chorus target. Zero means the
+// current view has no such message.
+type ConversationPosition struct {
+	// Exact Chorus #channel or @handle address.
+	Target string
+	// Chorus stream generation, required whenever latest_incoming_seq is positive.
+	// Absent when the current view does not identify the stream, which gives no
+	// evidence of a replacement.
+	Generation *string
+	// Sequence of the latest retained, readable post by someone other than the
+	// person, excluding service and system notices. Zero when the observed target
+	// has no such post.
+	LatestIncomingSeq int
+}
+
 // Highbay cannot use the worker's copy because of its branch, uncommitted
 // work, or an ongoing Git operation. The message gives the observed facts and
 // says who can act. For a Builder's saved owner review, only the person can
@@ -7873,6 +7899,12 @@ type TeamMessage struct {
 	Recipient MessageRecipient
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs int64
+	// Chorus stream generation, included on retained posts by someone other than
+	// the person while Highbay's Chorus observation is connected. Service and
+	// system notices are excluded. The target, generation, and sequence identify
+	// what the person can mark seen after displaying this message. Absence cannot
+	// advance that position.
+	IncomingGeneration *string
 }
 
 // User-attached file or screenshot uploaded with a browser conversation
@@ -9375,6 +9407,10 @@ type WorkspaceOverview struct {
 	Version string
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshot
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
+	ConversationActivity *ConversationActivity
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
@@ -10164,6 +10200,26 @@ func (value *checkedSourceIntTransport) UnmarshalJSON(data []byte) error {
 
 // ValidatecheckedSourceIntTransport checks decoded JSON before it becomes a service value.
 func ValidatecheckedSourceIntTransport(value checkedSourceIntTransport) (err error) {
+
+	return err
+}
+
+// conversationActivityIntTransport stores JSON fields until they have been validated.
+type conversationActivityIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *conversationActivityIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode conversationActivityIntTransport integer: %w", err)
+	}
+	*value = conversationActivityIntTransport(number)
+	return nil
+}
+
+// ValidateconversationActivityIntTransport checks decoded JSON before it becomes a service value.
+func ValidateconversationActivityIntTransport(value conversationActivityIntTransport) (err error) {
 
 	return err
 }
@@ -15048,6 +15104,83 @@ func validatejsonContinueDesignTransport(value *jsonContinueDesignTransport) (er
 	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// jsonConversationActivityTransport stores JSON fields until they have been validated.
+type jsonConversationActivityTransport struct {
+	// Project channel and its latest retained, readable incoming position.
+	Channel *jsonConversationPositionTransport `json:"channel"`
+	// The Chorus target holding messages sent directly to the person, and its
+	// latest retained, readable incoming position.
+	Inbox *jsonConversationPositionTransport `json:"inbox"`
+}
+
+// validatejsonConversationActivityTransport checks decoded JSON before it becomes a service value.
+func validatejsonConversationActivityTransport(value *jsonConversationActivityTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Channel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel", "body"))
+	}
+	if value.Inbox == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inbox", "body"))
+	}
+	if value.Channel != nil {
+		if err2 := validatejsonConversationPositionTransport(value.Channel); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Inbox != nil {
+		if err2 := validatejsonConversationPositionTransport(value.Inbox); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// jsonConversationPositionTransport stores JSON fields until they have been validated.
+type jsonConversationPositionTransport struct {
+	// Exact Chorus #channel or @handle address.
+	Target *string `json:"target"`
+	// Chorus stream generation, required whenever latest_incoming_seq is positive.
+	// Absent when the current view does not identify the stream, which gives no
+	// evidence of a replacement.
+	Generation *string `json:"generation,omitempty"`
+	// Sequence of the latest retained, readable post by someone other than the
+	// person, excluding service and system notices. Zero when the observed target
+	// has no such post.
+	LatestIncomingSeq *conversationActivityIntTransport `json:"latest_incoming_seq"`
+}
+
+// validatejsonConversationPositionTransport checks decoded JSON before it becomes a service value.
+func validatejsonConversationPositionTransport(value *jsonConversationPositionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if value.LatestIncomingSeq == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("latest_incoming_seq", "body"))
+	}
+	if value.Target != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target", *value.Target, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+	}
+	if value.Generation != nil {
+		if utf8.RuneCountInString(*value.Generation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.generation", *value.Generation, utf8.RuneCountInString(*value.Generation), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Generation) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.generation", *value.Generation, utf8.RuneCountInString(*value.Generation), 128, false))
+		}
+	}
+	if value.LatestIncomingSeq != nil {
+		if int(*value.LatestIncomingSeq) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.latest_incoming_seq", int(*value.LatestIncomingSeq), 0, true))
+		}
 	}
 	return err
 }
@@ -29310,6 +29443,12 @@ type jsonTeamMessageTransport struct {
 	Recipient *jsonMessageRecipientTransport `json:"recipient"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs *teamConversationInt64Transport `json:"sent_at_ms"`
+	// Chorus stream generation, included on retained posts by someone other than
+	// the person while Highbay's Chorus observation is connected. Service and
+	// system notices are excluded. The target, generation, and sequence identify
+	// what the person can mark seen after displaying this message. Absence cannot
+	// advance that position.
+	IncomingGeneration *string `json:"incoming_generation,omitempty"`
 }
 
 // validatejsonTeamMessageTransport checks decoded JSON before it becomes a service value.
@@ -29380,6 +29519,14 @@ func validatejsonTeamMessageTransport(value *jsonTeamMessageTransport) (err erro
 			}
 		}
 
+	}
+	if value.IncomingGeneration != nil {
+		if utf8.RuneCountInString(*value.IncomingGeneration) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.incoming_generation", *value.IncomingGeneration, utf8.RuneCountInString(*value.IncomingGeneration), 1, true))
+		}
+		if utf8.RuneCountInString(*value.IncomingGeneration) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.incoming_generation", *value.IncomingGeneration, utf8.RuneCountInString(*value.IncomingGeneration), 128, false))
+		}
 	}
 	return err
 }
@@ -34109,6 +34256,10 @@ type jsonWorkspaceOverviewTransport struct {
 	Version *string `json:"version"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *jsonTeamSnapshotTransport `json:"team"`
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
+	ConversationActivity *jsonConversationActivityTransport `json:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
@@ -34225,6 +34376,11 @@ func validatejsonWorkspaceOverviewTransport(value *jsonWorkspaceOverviewTranspor
 	}
 	if value.Team != nil {
 		if err2 := validatejsonTeamSnapshotTransport(value.Team); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.ConversationActivity != nil {
+		if err2 := validatejsonConversationActivityTransport(value.ConversationActivity); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -39563,6 +39719,44 @@ func validateConfirmIntentPayloadOriginal(value *ConfirmIntentPayload) (err erro
 	return err
 }
 
+// validateConversationActivityOriginal checks the original typed value before JSON conversion.
+func validateConversationActivityOriginal(value *ConversationActivity) (err error) {
+	if value.Channel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel", "value"))
+	}
+	if value.Inbox == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inbox", "value"))
+	}
+	if value.Channel != nil {
+		if err2 := validateConversationPositionOriginal(value.Channel); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Inbox != nil {
+		if err2 := validateConversationPositionOriginal(value.Inbox); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateConversationPositionOriginal checks the original typed value before JSON conversion.
+func validateConversationPositionOriginal(value *ConversationPosition) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.target", value.Target, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+	if value.Generation != nil {
+		if utf8.RuneCountInString(*value.Generation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.generation", *value.Generation, utf8.RuneCountInString(*value.Generation), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Generation) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.generation", *value.Generation, utf8.RuneCountInString(*value.Generation), 128, false))
+		}
+	}
+	if value.LatestIncomingSeq < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.latest_incoming_seq", value.LatestIncomingSeq, 0, true))
+	}
+	return err
+}
+
 // validateCopyOffBranchOriginal checks the original typed value before JSON conversion.
 func validateCopyOffBranchOriginal(value *CopyOffBranch) (err error) {
 	if value.Uncommitted == nil {
@@ -43727,6 +43921,14 @@ func validateTeamMessageOriginal(value *TeamMessage) (err error) {
 		}
 	}
 
+	if value.IncomingGeneration != nil {
+		if utf8.RuneCountInString(*value.IncomingGeneration) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.incoming_generation", *value.IncomingGeneration, utf8.RuneCountInString(*value.IncomingGeneration), 1, true))
+		}
+		if utf8.RuneCountInString(*value.IncomingGeneration) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.incoming_generation", *value.IncomingGeneration, utf8.RuneCountInString(*value.IncomingGeneration), 128, false))
+		}
+	}
 	return err
 }
 
@@ -45217,6 +45419,11 @@ func validateWorkspaceOverviewOriginal(value *WorkspaceOverview) (err error) {
 	}
 	if value.Team != nil {
 		if err2 := validateTeamSnapshotOriginal(value.Team); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.ConversationActivity != nil {
+		if err2 := validateConversationActivityOriginal(value.ConversationActivity); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -72882,6 +73089,180 @@ func DecodeContinueDesign(data []byte) (out *ContinueDesign, err error) {
 	{
 		out = &ContinueDesign{
 			Commit: RepositoryCommit(*body.Commit),
+		}
+	}
+	return out, nil
+}
+
+// EncodeConversationActivity turns a service value into JSON using the field names in the Goa design.
+func EncodeConversationActivity(in *ConversationActivity) ([]byte, error) {
+	if err := checkConversationActivityValue(in); err != nil {
+		return nil, fmt.Errorf("encode ConversationActivity JSON: %w", err)
+	}
+	if err := validateConversationActivityOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ConversationActivity value: %w", err)
+	}
+	var body *jsonConversationActivityTransport
+	{
+		body = &jsonConversationActivityTransport{}
+		body.Channel = encodeConversationPositionToConversationPositionTransport(in.Channel)
+		body.Inbox = encodeConversationPositionToConversationPositionTransport2(in.Inbox)
+	}
+	if err := validatejsonConversationActivityTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ConversationActivity JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ConversationActivity JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateConversationActivityValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateConversationActivityValue(in *ConversationActivity) error {
+	if err := checkConversationActivityValue(in); err != nil {
+		return fmt.Errorf("validate ConversationActivity value: %w", err)
+	}
+	if err := validateConversationActivityOriginal(in); err != nil {
+		return fmt.Errorf("validate ConversationActivity value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ConversationActivity")
+	}
+
+	var body *jsonConversationActivityTransport
+	{
+		body = &jsonConversationActivityTransport{}
+		body.Channel = encodeConversationPositionToConversationPositionTransport(in.Channel)
+		body.Inbox = encodeConversationPositionToConversationPositionTransport2(in.Inbox)
+	}
+	if err := validatejsonConversationActivityTransport(body); err != nil {
+		return fmt.Errorf("validate ConversationActivity value: %w", err)
+	}
+	return nil
+}
+
+// DecodeConversationActivity checks JSON field names from the Goa design and returns a service value.
+func DecodeConversationActivity(data []byte) (out *ConversationActivity, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ConversationActivity JSON: %w", err)
+	}
+	if err := validateConversationActivityJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ConversationActivity JSON: %w", err)
+	}
+	var body *jsonConversationActivityTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ConversationActivity JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ConversationActivity JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ConversationActivity JSON after first value: %w", err)
+	}
+	if err := validatejsonConversationActivityTransport(body); err != nil {
+		return out, fmt.Errorf("validate ConversationActivity JSON: %w", err)
+	}
+	{
+		out = &ConversationActivity{}
+		out.Channel = decodeConversationPositionTransportToConversationPosition(body.Channel)
+		out.Inbox = decodeConversationPositionTransportToConversationPosition(body.Inbox)
+	}
+	return out, nil
+}
+
+// EncodeConversationPosition turns a service value into JSON using the field names in the Goa design.
+func EncodeConversationPosition(in *ConversationPosition) ([]byte, error) {
+	if err := checkConversationPositionValue(in); err != nil {
+		return nil, fmt.Errorf("encode ConversationPosition JSON: %w", err)
+	}
+	if err := validateConversationPositionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ConversationPosition value: %w", err)
+	}
+	var body *jsonConversationPositionTransport
+	{
+		body = &jsonConversationPositionTransport{
+			Target:     &in.Target,
+			Generation: in.Generation,
+		}
+		latestIncomingSeq := conversationActivityIntTransport(in.LatestIncomingSeq)
+		body.LatestIncomingSeq = &latestIncomingSeq
+	}
+	if err := validatejsonConversationPositionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ConversationPosition JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ConversationPosition JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateConversationPositionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateConversationPositionValue(in *ConversationPosition) error {
+	if err := checkConversationPositionValue(in); err != nil {
+		return fmt.Errorf("validate ConversationPosition value: %w", err)
+	}
+	if err := validateConversationPositionOriginal(in); err != nil {
+		return fmt.Errorf("validate ConversationPosition value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ConversationPosition")
+	}
+
+	var body *jsonConversationPositionTransport
+	{
+		body = &jsonConversationPositionTransport{
+			Target:     &in.Target,
+			Generation: in.Generation,
+		}
+		latestIncomingSeq := conversationActivityIntTransport(in.LatestIncomingSeq)
+		body.LatestIncomingSeq = &latestIncomingSeq
+	}
+	if err := validatejsonConversationPositionTransport(body); err != nil {
+		return fmt.Errorf("validate ConversationPosition value: %w", err)
+	}
+	return nil
+}
+
+// DecodeConversationPosition checks JSON field names from the Goa design and returns a service value.
+func DecodeConversationPosition(data []byte) (out *ConversationPosition, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ConversationPosition JSON: %w", err)
+	}
+	if err := validateConversationActivityJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ConversationPosition JSON: %w", err)
+	}
+	var body *jsonConversationPositionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ConversationPosition JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ConversationPosition JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ConversationPosition JSON after first value: %w", err)
+	}
+	if err := validatejsonConversationPositionTransport(body); err != nil {
+		return out, fmt.Errorf("validate ConversationPosition JSON: %w", err)
+	}
+	{
+		out = &ConversationPosition{
+			Target:            *body.Target,
+			Generation:        body.Generation,
+			LatestIncomingSeq: int(*body.LatestIncomingSeq),
 		}
 	}
 	return out, nil
@@ -108495,12 +108876,13 @@ func EncodeTeamMessage(in *TeamMessage) ([]byte, error) {
 	var body *jsonTeamMessageTransport
 	{
 		body = &jsonTeamMessageTransport{
-			ID:         &in.ID,
-			Target:     &in.Target,
-			Sender:     &in.Sender,
-			SenderRole: &in.SenderRole,
-			Model:      in.Model,
-			Text:       &in.Text,
+			ID:                 &in.ID,
+			Target:             &in.Target,
+			Sender:             &in.Sender,
+			SenderRole:         &in.SenderRole,
+			Model:              in.Model,
+			Text:               &in.Text,
+			IncomingGeneration: in.IncomingGeneration,
 		}
 		seq := teamConversationIntTransport(in.Seq)
 		body.Seq = &seq
@@ -108576,12 +108958,13 @@ func ValidateTeamMessageValue(in *TeamMessage) error {
 	var body *jsonTeamMessageTransport
 	{
 		body = &jsonTeamMessageTransport{
-			ID:         &in.ID,
-			Target:     &in.Target,
-			Sender:     &in.Sender,
-			SenderRole: &in.SenderRole,
-			Model:      in.Model,
-			Text:       &in.Text,
+			ID:                 &in.ID,
+			Target:             &in.Target,
+			Sender:             &in.Sender,
+			SenderRole:         &in.SenderRole,
+			Model:              in.Model,
+			Text:               &in.Text,
+			IncomingGeneration: in.IncomingGeneration,
 		}
 		seq := teamConversationIntTransport(in.Seq)
 		body.Seq = &seq
@@ -108661,14 +109044,15 @@ func DecodeTeamMessage(data []byte) (out *TeamMessage, err error) {
 	}
 	{
 		out = &TeamMessage{
-			ID:         *body.ID,
-			Target:     *body.Target,
-			Seq:        int(*body.Seq),
-			Sender:     *body.Sender,
-			SenderRole: *body.SenderRole,
-			Model:      body.Model,
-			Text:       *body.Text,
-			SentAtMs:   int64(*body.SentAtMs),
+			ID:                 *body.ID,
+			Target:             *body.Target,
+			Seq:                int(*body.Seq),
+			Sender:             *body.Sender,
+			SenderRole:         *body.SenderRole,
+			Model:              body.Model,
+			Text:               *body.Text,
+			SentAtMs:           int64(*body.SentAtMs),
+			IncomingGeneration: body.IncomingGeneration,
 		}
 		if body.ReplyTo != nil {
 			replyTo := int(*body.ReplyTo)
@@ -121347,6 +121731,9 @@ func EncodeWorkspaceOverview(in *WorkspaceOverview) ([]byte, error) {
 			InitializingPhase:  in.InitializingPhase,
 		}
 		body.Team = encodeTeamSnapshotToTeamSnapshotTransport(in.Team)
+		if in.ConversationActivity != nil {
+			body.ConversationActivity = encodeConversationActivityToConversationActivityTransport(in.ConversationActivity)
+		}
 		body.Activity = make([]*jsonWorkspaceActivityTransport, len(in.Activity))
 		for i, val := range in.Activity {
 			if val == nil {
@@ -121495,6 +121882,9 @@ func ValidateWorkspaceOverviewValue(in *WorkspaceOverview) error {
 			InitializingPhase:  in.InitializingPhase,
 		}
 		body.Team = encodeTeamSnapshotToTeamSnapshotTransport(in.Team)
+		if in.ConversationActivity != nil {
+			body.ConversationActivity = encodeConversationActivityToConversationActivityTransport(in.ConversationActivity)
+		}
 		body.Activity = make([]*jsonWorkspaceActivityTransport, len(in.Activity))
 		for i, val := range in.Activity {
 			if val == nil {
@@ -121647,6 +122037,9 @@ func DecodeWorkspaceOverview(data []byte) (out *WorkspaceOverview, err error) {
 			InitializingPhase:  body.InitializingPhase,
 		}
 		out.Team = decodeTeamSnapshotTransportToTeamSnapshot(body.Team)
+		if body.ConversationActivity != nil {
+			out.ConversationActivity = decodeConversationActivityTransportToConversationActivity(body.ConversationActivity)
+		}
 		out.Activity = make([]*WorkspaceActivity, len(body.Activity))
 		for i, val := range body.Activity {
 			if val == nil {
@@ -123564,6 +123957,24 @@ func decodeConfirmedAnswerTransportToConfirmedAnswer(v *jsonConfirmedAnswerTrans
 func decodeContinueDesignTransportToContinueDesign(v *jsonContinueDesignTransport) *ContinueDesign {
 	res := &ContinueDesign{
 		Commit: RepositoryCommit(*v.Commit),
+	}
+
+	return res
+}
+
+func decodeConversationActivityTransportToConversationActivity(v *jsonConversationActivityTransport) *ConversationActivity {
+	res := &ConversationActivity{}
+	res.Channel = decodeConversationPositionTransportToConversationPosition(v.Channel)
+	res.Inbox = decodeConversationPositionTransportToConversationPosition(v.Inbox)
+
+	return res
+}
+
+func decodeConversationPositionTransportToConversationPosition(v *jsonConversationPositionTransport) *ConversationPosition {
+	res := &ConversationPosition{
+		Target:            *v.Target,
+		Generation:        v.Generation,
+		LatestIncomingSeq: int(*v.LatestIncomingSeq),
 	}
 
 	return res
@@ -127937,14 +128348,15 @@ func decodeTeamMessageRefTransportToTeamMessageRef(v *jsonTeamMessageRefTranspor
 
 func decodeTeamMessageTransportToTeamMessage(v *jsonTeamMessageTransport) *TeamMessage {
 	res := &TeamMessage{
-		ID:         *v.ID,
-		Target:     *v.Target,
-		Seq:        int(*v.Seq),
-		Sender:     *v.Sender,
-		SenderRole: *v.SenderRole,
-		Model:      v.Model,
-		Text:       *v.Text,
-		SentAtMs:   int64(*v.SentAtMs),
+		ID:                 *v.ID,
+		Target:             *v.Target,
+		Seq:                int(*v.Seq),
+		Sender:             *v.Sender,
+		SenderRole:         *v.SenderRole,
+		Model:              v.Model,
+		Text:               *v.Text,
+		SentAtMs:           int64(*v.SentAtMs),
+		IncomingGeneration: v.IncomingGeneration,
 	}
 	if v.ReplyTo != nil {
 		replyTo := int(*v.ReplyTo)
@@ -131825,6 +132237,36 @@ func encodeContinueDesignToContinueDesignTransport(v *ContinueDesign) *jsonConti
 	res := &jsonContinueDesignTransport{}
 	commit := jsonRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+
+	return res
+}
+
+func encodeConversationActivityToConversationActivityTransport(v *ConversationActivity) *jsonConversationActivityTransport {
+	res := &jsonConversationActivityTransport{}
+	res.Channel = encodeConversationPositionToConversationPositionTransport(v.Channel)
+	res.Inbox = encodeConversationPositionToConversationPositionTransport2(v.Inbox)
+
+	return res
+}
+
+func encodeConversationPositionToConversationPositionTransport(v *ConversationPosition) *jsonConversationPositionTransport {
+	res := &jsonConversationPositionTransport{
+		Target:     &v.Target,
+		Generation: v.Generation,
+	}
+	latestIncomingSeq := conversationActivityIntTransport(v.LatestIncomingSeq)
+	res.LatestIncomingSeq = &latestIncomingSeq
+
+	return res
+}
+
+func encodeConversationPositionToConversationPositionTransport2(v *ConversationPosition) *jsonConversationPositionTransport {
+	res := &jsonConversationPositionTransport{
+		Target:     &v.Target,
+		Generation: v.Generation,
+	}
+	latestIncomingSeq := conversationActivityIntTransport(v.LatestIncomingSeq)
+	res.LatestIncomingSeq = &latestIncomingSeq
 
 	return res
 }
@@ -138214,12 +138656,13 @@ func encodeTeamMessageRefToTeamMessageRefTransport2(v *TeamMessageRef) *jsonTeam
 
 func encodeTeamMessageToTeamMessageTransport(v *TeamMessage) *jsonTeamMessageTransport {
 	res := &jsonTeamMessageTransport{
-		ID:         &v.ID,
-		Target:     &v.Target,
-		Sender:     &v.Sender,
-		SenderRole: &v.SenderRole,
-		Model:      v.Model,
-		Text:       &v.Text,
+		ID:                 &v.ID,
+		Target:             &v.Target,
+		Sender:             &v.Sender,
+		SenderRole:         &v.SenderRole,
+		Model:              v.Model,
+		Text:               &v.Text,
+		IncomingGeneration: v.IncomingGeneration,
 	}
 	seq := teamConversationIntTransport(v.Seq)
 	res.Seq = &seq
@@ -138272,12 +138715,13 @@ func encodeTeamMessageToTeamMessageTransport(v *TeamMessage) *jsonTeamMessageTra
 
 func encodeTeamMessageToTeamMessageTransport2(v *TeamMessage) *jsonTeamMessageTransport {
 	res := &jsonTeamMessageTransport{
-		ID:         &v.ID,
-		Target:     &v.Target,
-		Sender:     &v.Sender,
-		SenderRole: &v.SenderRole,
-		Model:      v.Model,
-		Text:       &v.Text,
+		ID:                 &v.ID,
+		Target:             &v.Target,
+		Sender:             &v.Sender,
+		SenderRole:         &v.SenderRole,
+		Model:              v.Model,
+		Text:               &v.Text,
+		IncomingGeneration: v.IncomingGeneration,
 	}
 	seq := teamConversationIntTransport(v.Seq)
 	res.Seq = &seq
@@ -138330,12 +138774,13 @@ func encodeTeamMessageToTeamMessageTransport2(v *TeamMessage) *jsonTeamMessageTr
 
 func encodeTeamMessageToTeamMessageTransport3(v *TeamMessage) *jsonTeamMessageTransport {
 	res := &jsonTeamMessageTransport{
-		ID:         &v.ID,
-		Target:     &v.Target,
-		Sender:     &v.Sender,
-		SenderRole: &v.SenderRole,
-		Model:      v.Model,
-		Text:       &v.Text,
+		ID:                 &v.ID,
+		Target:             &v.Target,
+		Sender:             &v.Sender,
+		SenderRole:         &v.SenderRole,
+		Model:              v.Model,
+		Text:               &v.Text,
+		IncomingGeneration: v.IncomingGeneration,
 	}
 	seq := teamConversationIntTransport(v.Seq)
 	res.Seq = &seq
@@ -158737,6 +159182,102 @@ func validateConfirmIntentPayloadJSONValue3(path string, value any, description 
 	return nil
 }
 
+// validateConversationActivityJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateConversationActivityJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "channel":
+			if err := validateConversationActivityJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Project channel and its latest retained, readable incoming position.",
+			); err != nil {
+				return err
+			}
+		case "inbox":
+			if err := validateConversationActivityJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Chorus target holding messages sent directly to the person, and its latest retained, readable incoming position.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"channel",
+				"inbox",
+			})
+		}
+	}
+	return nil
+}
+
+// validateConversationActivityJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateConversationActivityJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "generation":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Chorus stream generation, required whenever latest_incoming_seq is positive. Absent when the current view does not identify the stream, which gives no evidence of a replacement.",
+			); err != nil {
+				return err
+			}
+		case "latest_incoming_seq":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Sequence of the latest retained, readable post by someone other than the person, excluding service and system notices. Zero when the observed target has no such post.",
+			); err != nil {
+				return err
+			}
+		case "target":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Chorus #channel or @handle address.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"generation",
+				"latest_incoming_seq",
+				"target",
+			})
+		}
+	}
+	return nil
+}
+
 // validateCopyOffBranchJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateCopyOffBranchJSONValue(path string, value any, description string) error {
 	field := path
@@ -175637,6 +176178,13 @@ func validateTeamConversationJSONValue3(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "incoming_generation":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Chorus stream generation, included on retained posts by someone other than the person while Highbay's Chorus observation is connected. Service and system notices are excluded. The target, generation, and sequence identify what the person can mark seen after displaying this message. Absence cannot advance that position.",
+			); err != nil {
+				return err
+			}
 		case "mentions":
 			if err := validateTeamConversationJSONValue4(
 				generatedJSONChildPath(path, key, false),
@@ -175710,6 +176258,7 @@ func validateTeamConversationJSONValue3(path string, value any, description stri
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"id",
+				"incoming_generation",
 				"mentions",
 				"model",
 				"recipient",
@@ -180561,6 +181110,13 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "conversation_activity":
+			if err := validateConversationActivityJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The latest readable incoming positions, present when Highbay has a connected Chorus observation. Absent activity gives no evidence that either target is empty.",
+			); err != nil {
+				return err
+			}
 		case "current_design_source":
 			if err := validateCurrentDesignSourceJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -180707,6 +181263,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 				"adoption",
 				"agreement_summaries",
 				"checkable_merges",
+				"conversation_activity",
 				"current_design_source",
 				"designing",
 				"has_current_design",
@@ -190381,6 +190938,74 @@ func checkContinueDesignValue(in *ContinueDesign) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkArchitectBriefContinueDesignValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkConversationActivityValue checks text and cycles before conversion.
+func checkConversationActivityValue(in *ConversationActivity) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkConversationActivityConversationActivityValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkConversationActivityConversationActivityValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkConversationActivityConversationActivityValue(in *ConversationActivity, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkConversationActivityConversationPositionValue(in.Channel, active); err != nil {
+			return generatedJSONChildPath("", "channel", false) + suffix, err
+		}
+		if suffix, err := checkConversationActivityConversationPositionValue(in.Inbox, active); err != nil {
+			return generatedJSONChildPath("", "inbox", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkConversationActivityConversationPositionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkConversationActivityConversationPositionValue(in *ConversationPosition, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Target)) {
+			return generatedJSONChildPath("", "target", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.Generation != nil {
+			if !utf8.ValidString(string(*in.Generation)) {
+				return generatedJSONChildPath("", "generation", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkConversationPositionValue checks text and cycles before conversion.
+func checkConversationPositionValue(in *ConversationPosition) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkConversationActivityConversationPositionValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -201057,6 +201682,11 @@ func checkTeamConversationTeamMessageValue(in *TeamMessage, active map[any]bool)
 				return generatedJSONChildPath(generatedJSONChildPath("", "recipient", false), "value", false) + suffix, err
 			}
 		}
+		if in.IncomingGeneration != nil {
+			if !utf8.ValidString(string(*in.IncomingGeneration)) {
+				return generatedJSONChildPath("", "incoming_generation", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
 	}
 	return "", nil
 }
@@ -204414,6 +205044,9 @@ func checkWorkspaceOverviewWorkspaceOverviewValue(in *WorkspaceOverview, active 
 		}
 		if suffix, err := checkTeamSnapshotTeamSnapshotValue(in.Team, active); err != nil {
 			return generatedJSONChildPath("", "team", false) + suffix, err
+		}
+		if suffix, err := checkConversationActivityConversationActivityValue(in.ConversationActivity, active); err != nil {
+			return generatedJSONChildPath("", "conversation_activity", false) + suffix, err
 		}
 		for index1, item1 := range in.Activity {
 			_ = index1

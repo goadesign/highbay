@@ -422,6 +422,17 @@ export interface ConfirmedAnswer {
   question: string;
 }
 
+export interface ConversationActivity {
+  channel: ConversationPosition;
+  inbox: ConversationPosition;
+}
+
+export interface ConversationPosition {
+  generation?: string;
+  latest_incoming_seq: number;
+  target: string;
+}
+
 export interface CurrentAgentActivity {
   headline?: string;
   status: "starting" | "waiting_to_open" | "reading" | "working" | "between_steps" | "auth" | "permission" | "question" | "error" | "input" | "first_turn_without_tools";
@@ -1871,6 +1882,7 @@ export interface TeamConversation {
 
 export interface TeamMessage {
   id: string;
+  incoming_generation?: string;
   mentions: TeamMessageMention[];
   model?: string;
   recipient: ({ "type": "one"; "value": string } | { "type": "several"; "value": SeveralRecipients } | { "type": "none"; "value": NoRecipient });
@@ -2349,6 +2361,7 @@ export interface WorkspaceOverview {
   adoption?: WorkspaceAdoption;
   agreement_summaries: AgreedChangeSummary[];
   checkable_merges: BuildTarget[];
+  conversation_activity?: ConversationActivity;
   current_design_source?: CurrentDesignSource;
   designing: WorkspaceChange[];
   has_current_design: boolean;
@@ -6430,6 +6443,42 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "question": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ConversationActivity": {
+    "type": "object",
+    "required": [
+      "channel",
+      "inbox"
+    ],
+    "properties": {
+      "channel": {
+        "$ref": "#/$defs/ConversationPosition"
+      },
+      "inbox": {
+        "$ref": "#/$defs/ConversationPosition"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ConversationPosition": {
+    "type": "object",
+    "required": [
+      "target",
+      "latest_incoming_seq"
+    ],
+    "properties": {
+      "generation": {
+        "type": "string"
+      },
+      "latest_incoming_seq": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "target": {
         "type": "string"
       }
     },
@@ -14616,6 +14665,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "id": {
         "type": "string"
       },
+      "incoming_generation": {
+        "type": "string"
+      },
       "mentions": {
         "type": "array",
         "items": {
@@ -18020,6 +18072,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/BuildTarget"
         }
+      },
+      "conversation_activity": {
+        "$ref": "#/$defs/ConversationActivity"
       },
       "current_design_source": {
         "$ref": "#/$defs/CurrentDesignSource"

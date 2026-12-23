@@ -112,6 +112,9 @@ const (
 	// fixtureTeamChannel is the Chorus channel the fixture reports when a test
 	// names none.
 	fixtureTeamChannel = "#fixture-channel"
+	// fixtureChannelGeneration is the Chorus generation a test gives the
+	// fixture channel's incoming posts, the posts the person can have unread.
+	fixtureChannelGeneration = "fixture-channel-1"
 	// fixtureTerminalTicket is the ticket CreateTerminalTicket returns; it is
 	// longer than the 16 characters the design requires of a ticket.
 	fixtureTerminalTicket = "fixture-ticket-0001"

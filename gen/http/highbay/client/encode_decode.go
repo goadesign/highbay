@@ -23588,15 +23588,16 @@ func unmarshalProgressMilestoneResponseBodyToHighbayProgressMilestone(v *Progres
 // *highbay.TeamMessage from a value of type *TeamMessageResponseBody.
 func unmarshalTeamMessageResponseBodyToHighbayTeamMessage(v *TeamMessageResponseBody) *highbay.TeamMessage {
 	res := &highbay.TeamMessage{
-		ID:         *v.ID,
-		Target:     *v.Target,
-		Seq:        *v.Seq,
-		Sender:     *v.Sender,
-		SenderRole: *v.SenderRole,
-		Model:      v.Model,
-		Text:       *v.Text,
-		ReplyTo:    v.ReplyTo,
-		SentAtMs:   *v.SentAtMs,
+		ID:                 *v.ID,
+		Target:             *v.Target,
+		Seq:                *v.Seq,
+		Sender:             *v.Sender,
+		SenderRole:         *v.SenderRole,
+		Model:              v.Model,
+		Text:               *v.Text,
+		ReplyTo:            v.ReplyTo,
+		SentAtMs:           *v.SentAtMs,
+		IncomingGeneration: v.IncomingGeneration,
 	}
 	res.Mentions = make([]*highbay.TeamMessageMention, len(v.Mentions))
 	for i, val := range v.Mentions {
@@ -24638,6 +24639,30 @@ func unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(v *TeamSnapshotRespo
 	res.DismissedNotices = make([]string, len(v.DismissedNotices))
 	for i, val := range v.DismissedNotices {
 		res.DismissedNotices[i] = val
+	}
+
+	return res
+}
+
+// unmarshalConversationActivityResponseBodyToHighbayConversationActivity
+// builds a value of type *highbay.ConversationActivity from a value of type
+// *ConversationActivityResponseBody.
+func unmarshalConversationActivityResponseBodyToHighbayConversationActivity(v *ConversationActivityResponseBody) *highbay.ConversationActivity {
+	res := &highbay.ConversationActivity{}
+	res.Channel = unmarshalConversationPositionResponseBodyToHighbayConversationPosition(v.Channel)
+	res.Inbox = unmarshalConversationPositionResponseBodyToHighbayConversationPosition(v.Inbox)
+
+	return res
+}
+
+// unmarshalConversationPositionResponseBodyToHighbayConversationPosition
+// builds a value of type *highbay.ConversationPosition from a value of type
+// *ConversationPositionResponseBody.
+func unmarshalConversationPositionResponseBodyToHighbayConversationPosition(v *ConversationPositionResponseBody) *highbay.ConversationPosition {
+	res := &highbay.ConversationPosition{
+		Target:            *v.Target,
+		Generation:        v.Generation,
+		LatestIncomingSeq: *v.LatestIncomingSeq,
 	}
 
 	return res

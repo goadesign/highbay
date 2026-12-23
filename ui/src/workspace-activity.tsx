@@ -16,7 +16,7 @@ import type {
   WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
 } from "./types";
 import {
-  ActivityDetails, ActivitySummary, Button, Dock, isNarrowEditableFocused, LinkButton, ProjectChannelAudience,
+  ActivityDetails, AgentsBox, Button, Dock, isNarrowEditableFocused, LinkButton, ProjectChannelAudience,
   renderMessageMarkdown, Textarea, useAgentsWaiting, useOpenListOrder, WorkspaceLink,
   type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
 } from "./ui";
@@ -53,6 +53,15 @@ interface WorkspaceActivityProps {
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   agents: AgentsController;
+  // showAgents says whether the project has a change, a design, an agent or a
+  // channel post, so the closed panel shows the Agents box. A post in the
+  // person's inbox shows the box too.
+  showAgents: boolean;
+  // agentsAttention says an agent waits on the person; agentsWorking that a
+  // Highbay-managed agent does live work. The box's dot shows the first,
+  // else pulses for the second while the page is connected.
+  agentsAttention: boolean;
+  agentsWorking: boolean;
   disabled: boolean;
   disconnected: boolean;
   answerHandoff?: AnswerHandoff;
@@ -85,10 +94,11 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   useEffect(() => {
     function onStorage(event: StorageEvent) {
       if (event.key === openedResultKey || event.key === null) setOpenedResult(storedValue(openedResultKey));
+      props.agents.storageChanged(event.key);
     }
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, []);
+  }, [props.agents]);
 
   const { address, displayedChangeID, workspace, observed, delivery, onNavigate, agents } = props;
   const { open: expanded, tab } = agents.state;
@@ -409,22 +419,18 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     setOpenedResult(runID);
     saveStoredValue(openedResultKey, runID);
   }
-  const summaryRole = first?.role;
-  // The row names its subject except on the project page, and a project
-  // subject's card has no link to open it: a card that repeats the row adds
-  // nothing to open.
-  const titleShown = summaryRows[0]?.title === undefined ||
-    summaryRows[0].id === "project" && address.kind !== "project";
-  const summaryOnly = first !== undefined && summaryRows.length === 1 && titleShown &&
-    summaryRole !== undefined &&
-    summaryRole.title === first.row.title && (summaryRole.summary ?? "") === first.row.detail &&
-    !summaryRole.error && !summaryRole.steps?.length && !summaryRole.actions?.length;
+  // "New messages" follows the box's most urgent item, or "Agents" alone.
+  const newMessages = agents.state.newMessages;
+  const announcement = [row?.announcement, newMessages ? "New messages in Project channel." : undefined]
+    .filter(Boolean).join(" ");
 
   return <>
-    <span className="highbay-visually-hidden" role="status">{row?.announcement}</span>
+    <span className="highbay-visually-hidden" role="status">{announcement}</span>
     <span className="answer-handoff-dot" ref={handoffDot} aria-hidden="true" />
-    {expanded || keyboard || row === undefined ? null : (
-      <ActivitySummary row={row} details={!summaryOnly} onOpen={agents.openActivity} />
+    {(!props.showAgents && !agents.state.inboxHasPost) || (expanded && !waitingForSlot) || keyboard ? null : (
+      <AgentsBox row={row} onOpen={agents.openPanel}
+        beacon={props.agentsAttention ? "attention" : !props.disconnected && props.agentsWorking ? "working" : "idle"}
+        onNewMessages={newMessages ? agents.openNewMessages : undefined} />
     )}
     <Dock<AgentsTab>
       open={expanded}
@@ -801,13 +807,18 @@ function describeAgent(
       maxLength={3500 - (isConfigurableAgentRole(role.role) ? 0 : role.handle.length + 2)}
       send={() => agents.sendAgentMessage(role)} />,
   };
+  // The bar's Needs you lists an agent waiting for the person's input or a
+  // restart after its first turn, and a row's own action (Start, Restart,
+  // Open terminal) beside its status dot says what the person can do. The box
+  // then names only the agent; its announcement keeps the status.
+  const inNeedsYou = firstTurnRecovery || state.type === "current" && state.value.status === "input";
   return {
     row: {
       title: name,
-      detail: firstTurnRecovery ? needsYouLabel : receipt ?? (tone === "working" ? step?.title ?? detail : detail),
-      tone, count: step?.count, action: shelfAction,
+      detail: inNeedsYou || shelfAction !== undefined ? "" : receipt ?? (tone === "working" ? step?.title ?? detail : detail),
+      tone, action: shelfAction,
       announcement: tone === "working" ? `${name} has work in progress`
-        : detail === "" ? `${name}.` : `${name}. ${detail}`,
+        : inNeedsYou || detail === "" ? `${name}.` : `${name}. ${detail}`,
     },
     // A settled entry is the server's idle state (not working, surviving
     // only on derived completed rows); marking it keeps its later

@@ -194,7 +194,7 @@ await until(() => page.text("main h1") === "Cap refunds", "the selected proposal
 const historyLength = page.win.history.length;
 const previousRead = "GET /studio/snapshot";
 await control(origin, "answer-later", { key: previousRead });
-page.$$(".workspace-nav button").find((button) => button.textContent === "Agents").click();
+page.$("#highbay-agents-toggle").click();
 await control(origin, "wait-held", { key: previousRead });
 const note = await until(() => page.$(".workspace-channel textarea"), "the channel composer did not open");
 page.type(note, "Show how the refund limit applies.");
@@ -901,7 +901,9 @@ page.close();
 }
 
 // TestViewsPageKeepsPlaceInProjectChannel keeps the transcript at the reader's
-// position and requests a new transcript when the conversation changes.
+// position and requests a new transcript when the conversation changes. The
+// reader saw the first 240 posts at the bottom, so the one that arrives while
+// they read earlier posts is the one new post.
 func TestViewsPageKeepsPlaceInProjectChannel(t *testing.T) {
 	t.Parallel()
 	team := &teamServiceFixture{}
@@ -909,6 +911,7 @@ func TestViewsPageKeepsPlaceInProjectChannel(t *testing.T) {
 		message := fixtureTeamMessage(fmt.Sprintf("Architect update %d", seq))
 		message.ID, message.Seq = fmt.Sprintf("%s:%d", fixtureTeamChannel, seq), seq
 		message.Sender, message.SenderRole = "architect", "guide"
+		message.IncomingGeneration = new(fixtureChannelGeneration)
 		team.conversation.Messages = append(team.conversation.Messages, message)
 	}
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
@@ -934,11 +937,12 @@ func TestViewsPageKeepsPlaceInProjectChannel(t *testing.T) {
 			"- `policy.txt` (text/plain, 12 B) — saved at `/fixture/files/policy.txt`")
 		message.ID, message.Seq = fixtureTeamChannel+":241", 241
 		message.Sender, message.SenderRole = "skeptic", "skeptic"
+		message.IncomingGeneration = new(fixtureChannelGeneration)
 		team.conversation.Messages = append(team.conversation.Messages, message)
 	})
 	runPageScript(t, ps, nil, `
 const page = await openPage(origin, { link: input.link });
-const agents = await until(() => page.$$(".workspace-nav button").find((button) => button.textContent === "Agents"),
+const agents = await until(() => page.$("#highbay-agents-toggle"),
   "the project channel was unavailable");
 expect(page.sent("GET", "/team/conversation").length === 0, "the closed channel loaded its transcript");
 agents.click();
@@ -962,7 +966,8 @@ transcript.scrollTop = 160;
 transcript.dispatchEvent(new page.win.Event("scroll"));
 page.$("#highbay-dock-close").click();
 await until(() => !page.$("#highbay-agents"), "the Agents dock did not close");
-agents.click();
+// The Agents box comes back as a new element when the panel closes.
+page.$("#highbay-agents-toggle").click();
 await until(() => page.$('#highbay-agents [role="tab"][aria-controls*="channel"]'), "the channel tab did not open");
 page.$('#highbay-agents [role="tab"][aria-controls*="channel"]').dispatchEvent(
   new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
@@ -1711,8 +1716,8 @@ const page = await openPage(origin, {
 const needsBtn = await until(() => page.$("#highbay-needs-you-toggle"), "Needs you toggle did not appear");
 expect(page.$(".agent-you-callout") === null && page.$(".live-team-card") === null,
   "Proposal surface must not inject in-flow AgentMessageCallout or duplicate LiveTeamCard");
-expect(page.$("#highbay-agents-toggle")?.dataset.attention === "true",
-  "the Agents bar button did not show its attention indicator");
+expect(page.$("#highbay-agents-toggle .activity-panel-dot")?.dataset.beacon === "attention",
+  "the Agents box did not show its attention indicator");
 
 // Open anchored Needs you tray directly over the active Proposal.
 needsBtn.click();
@@ -1829,7 +1834,7 @@ await until(() => composer.value === "", "composer did not clear after departed 
 
 // 3. Close dock, open Needs you tray, click Reply to pre-bind reply_to=3, then submit;
 //    and verify silent Dismiss via the server-owned endpoint posts zero messages.
-page.$("#highbay-agents-toggle").click();
+page.$("#highbay-dock-close").click();
 await until(() => page.$(".workspace-channel textarea") === null, "Agents dock did not close");
 page.$("#highbay-needs-you-toggle").click();
 const trayForReply = await until(() => page.$("#highbay-needs-you-tray"), "Needs you tray did not reopen");
@@ -1878,7 +1883,8 @@ const unsent = await until(() => page.$("[data-activity-unsent]"), "dismissing t
 expect(unsent.querySelector(".activity-panel-unsent-words")?.textContent === unsentWords,
   "the closed question did not keep the exact unsent words");
 const reload = await openPage(origin, { search: page.win.location.search, storage: page.win.localStorage });
-await until(() => reload.$("#highbay-agents-toggle"), "the workspace did not reload");
+await until(() => reload.$("#highbay-agents-toggle") || reload.$('#highbay-agents[data-state="open"]'),
+  "the workspace did not reload");
 if (reload.$("#highbay-agents")?.dataset.state !== "open") reload.$("#highbay-agents-toggle").click();
 const restored = await until(() => reload.$("[data-activity-unsent]"), "Activity lost the draft after reloading without a selected role");
 expect(!reload.$(".activity-panel-selected") &&

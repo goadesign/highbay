@@ -130,6 +130,11 @@
   --dock-default-height: min(300px, 60dvh);
   --dock-preferred-height: initial;
   --dock-opening-height: initial;
+  /* The height Project channel needs below the stage to show its reading
+     room above its composer, measured by dock.tsx. */
+  --dock-channel-height: initial;
+  /* The panel's normal height, set on the panel (dock.css). */
+  --dock-normal-height: initial;
   --dock-resize-minimum: 180px;
   /* A live terminal asks the agent's screen for at least 5 rows. Fit them
      while a waiting or view-only notice shows, so the notice can come and go

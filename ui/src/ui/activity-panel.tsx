@@ -17,11 +17,14 @@ export interface ActivityPanelRow {
   title: string;
   updateID?: string;
   detail: string;
-  count?: string;
   tone: "working" | "queued" | "you" | "stopped" | "done" | "idle";
   announcement: string;
   action?: ActivityPanelAction & { compact?: { verb: string; subject: string } };
 }
+
+// AgentsBeacon is the Agents box's dot: attention while an agent waits on
+// the person, working while a Highbay-managed agent does live work.
+export type AgentsBeacon = "attention" | "working" | "idle";
 
 export interface ActivityPanelRole {
   handle: string;
@@ -53,6 +56,16 @@ export interface ActivityPanelCard {
   role: ActivityPanelRole;
   // Unset for a standalone card. The activity list can emphasize one card's action.
   emphasize?: boolean;
+}
+
+// rowOffsets records where each agent's row starts along the direction the
+// panel lists them: top to bottom in a narrow panel, side by side in a wide one.
+function rowOffsets(viewport: HTMLDivElement, vertical: boolean): Map<HTMLElement, number> {
+  const offsets = new Map<HTMLElement, number>();
+  for (const row of viewport.querySelectorAll<HTMLElement>("[data-activity-role]")) {
+    offsets.set(row, vertical ? row.offsetTop : row.offsetLeft);
+  }
+  return offsets;
 }
 
 // workingRowsBelow returns the working roles whose names are below the
@@ -114,18 +127,26 @@ function keepFocusedActionVisible(
   return addedAbove[0];
 }
 
-// ActivitySummary is the collapsed one-row entry to the same Agents panel.
-// The panel owns its height: it publishes the measured height as
+// AgentsBox is the one entry to the Agents panel while it is closed: a
+// permanent box at the bottom right, the bottom bar on a phone. Its main part
+// opens the panel; it reads "Agents" over the most urgent unfinished item, or
+// just "Agents" when nothing is unfinished. The item's action and "New messages"
+// (posts the person hasn't read in Project channel) follow it.
+// Its dot is the beacon: it pulses while managed agents work and turns to
+// attention while one waits on the person.
+// The box owns its height: it publishes the measured height as
 // --workspace-activity-h on the workspace root (updated on resize, removed
 // on unmount), the same way the Agents dock publishes --workspace-dock-h
-// (dock.tsx). Panes and stage scrolling read the published value; the
-// stylesheet's :has rule is only the pre-measurement fallback.
-export function ActivitySummary({
-  row, details, onOpen,
+// (dock.tsx). Panes and the stage's end margin read the published value; the
+// stylesheet's rest height on body is their pre-measurement fallback and
+// sets body's scroll padding, since body scrolls while the box shows.
+export function AgentsBox({
+  row, beacon, onOpen, onNewMessages,
 }: {
-  row: ActivityPanelRow;
-  details: boolean;
+  row: ActivityPanelRow | undefined;
+  beacon: AgentsBeacon;
   onOpen: (trigger: HTMLButtonElement) => void;
+  onNewMessages?: (trigger: HTMLButtonElement) => void;
 }) {
   const panelRef = useRef<HTMLElement | null>(null);
   useIsomorphicLayoutEffect(() => {
@@ -145,34 +166,52 @@ export function ActivitySummary({
       host.style.removeProperty("--workspace-activity-h");
     };
   }, []);
-  const compact = row.action?.compact;
-  const headline = <>
-    {row.tone === "idle" ? null : <span className="activity-panel-dot" aria-hidden="true" />}
-    <span className="activity-panel-line">
-      <strong>{row.title}</strong>
-      {row.detail === "" ? null : <>
-        {" "}<span className="activity-panel-separator">·</span>{" "}
-        {compact === undefined ? row.detail : <span>{row.detail}</span>}
-      </>}
-    </span>
-    {row.count === undefined ? null : <span className="activity-panel-count">{row.count}</span>}
-  </>;
+  const compact = row?.action?.compact;
   return (
-    <section ref={panelRef} className="workspace-activity-panel" aria-label="Activity" data-tone={row.tone}>
-      <div className="activity-panel-header" data-activity-update={row.updateID} data-compact-action={compact !== undefined || undefined}>
-        {details ? (
-          <Button id="highbay-activity-toggle" variant="ghost" aria-expanded={false} onClick={(event) => onOpen(event.currentTarget)}>
-            {headline}<Icon name="caret" />
-          </Button>
-        ) : <p className="activity-panel-summary">{headline}</p>}
-        {row.action === undefined ? null : (
+    <section ref={panelRef} className="workspace-activity-panel" aria-label="Agents" data-tone={row?.tone ?? "idle"}
+      data-quiet={row === undefined || undefined}>
+      <div className="activity-panel-header" data-activity-update={row?.updateID}
+        data-row-action={row?.action !== undefined || undefined}
+        data-compact-action={compact !== undefined || undefined}>
+        <Button id="highbay-agents-toggle" variant="ghost" aria-expanded={false}
+          aria-describedby={beacon === "idle" ? undefined : "highbay-agents-status"}
+          onClick={(event) => onOpen(event.currentTarget)}>
+          <span className="activity-panel-dot" aria-hidden="true" data-beacon={beacon === "idle" ? undefined : beacon} />
+          {row === undefined ? <span className="activity-panel-name">Agents</span> : (
+            <span className="activity-panel-text">
+              <span className="activity-panel-name">Agents</span>
+              <span className="activity-panel-line">
+                <strong id="highbay-agents-subject">{row.title}</strong>
+                {row.detail === "" ? null : <>
+                  {" "}<span className="activity-panel-separator">·</span>{" "}
+                  {compact === undefined ? row.detail : <span>{row.detail}</span>}
+                </>}
+              </span>
+            </span>
+          )}
+          <Icon name="caret" />
+        </Button>
+        {row?.action === undefined ? null : (
           <Button variant="secondary" disabled={row.action.disabled} onClick={row.action.onClick}
-            aria-label={compact === undefined ? undefined : row.action.label}>
+            aria-label={compact === undefined ? undefined : row.action.label}
+            aria-describedby={compact === undefined ? "highbay-agents-subject" : undefined}>
             {compact === undefined ? row.action.label : (
               <span className="activity-panel-compact-action" aria-hidden="true">
                 {compact.verb} <span>{compact.subject}</span>
               </span>
             )}
+          </Button>
+        )}
+        {beacon === "idle" ? null : (
+          <span id="highbay-agents-status" className="highbay-visually-hidden">
+            {beacon === "attention" ? "Needs attention" : "Agents are working"}
+          </span>
+        )}
+        {onNewMessages === undefined ? null : (
+          <Button id="highbay-news-toggle" variant="secondary" data-news
+            onClick={(event) => onNewMessages(event.currentTarget)}>
+            <Icon name="message" />
+            <span className="activity-panel-news-label">New messages</span>
           </Button>
         )}
       </div>
@@ -254,14 +293,11 @@ export function ActivityDetails({
     const viewport = list.current;
     if (!active || viewport === null || viewport.getClientRects().length === 0) return;
     const before = rowPositions.current;
-    const after = new Map<HTMLElement, number>();
-    rowPositions.current = after;
     // A narrow panel lists agents top to bottom (activity-panel.css); a wide
     // one lays them side by side, so rows move along that direction.
     const vertical = window.getComputedStyle(viewport).gridAutoFlow !== "column";
-    for (const row of viewport.querySelectorAll<HTMLElement>("[data-activity-role]")) {
-      after.set(row, vertical ? row.offsetTop : row.offsetLeft);
-    }
+    const after = rowOffsets(viewport, vertical);
+    rowPositions.current = after;
     const arrival = focusHandle ? undefined
       : keepFocusedActionVisible(viewport, before, after, vertical ? scroll.current.top : scroll.current.left, vertical);
     if (vertical && arrival !== undefined) arrivalAbove.current = arrival;
@@ -274,7 +310,15 @@ export function ActivityDetails({
     const viewport = list.current;
     if (!active || viewport === null) return;
     const measure = () => measureWorkingRows(viewport);
-    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    // Larger text or a resized window moves rows without an update. Record
+    // where they are now, so the next update slides only the rows it moved.
+    // A hidden panel keeps its last positions.
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => {
+      if (viewport.getClientRects().length > 0) {
+        rowPositions.current = rowOffsets(viewport, window.getComputedStyle(viewport).gridAutoFlow !== "column");
+      }
+      measure();
+    });
     observer?.observe(viewport);
     for (const group of viewport.children) observer?.observe(group);
     measure();
