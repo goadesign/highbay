@@ -74,7 +74,7 @@ func (c *ControlPlane) acceptDesignCheckRetry(delivery *briefDelivery) error {
 		return err
 	}
 	changed := false
-	if result := c.adoptionDependencyResult(saved, *delivery.DesignTarget); result != nil && result.State == "failed" {
+	if result := c.adoptionDependencyResult(saved, *delivery.DesignTarget); result != nil && result.retriedByPerson() {
 		saved.Dependencies = nil
 		changed = true
 	}

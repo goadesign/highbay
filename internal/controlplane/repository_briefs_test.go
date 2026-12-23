@@ -708,6 +708,7 @@ var _ = Service("orders", func() {})
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	cp := newControlPlane(t, Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 	})
 	saved, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
 		SubmissionKey: "91fd7b28-c86b-4b8e-9fff-5b8746fa8792", Commit: commit,

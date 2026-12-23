@@ -285,7 +285,7 @@ func (c *ControlPlane) applyTestRepair(
 	checkedDependencies := expected != commit && repair.DependencyFloor != nil
 	if checkedDependencies {
 		probe, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
-		block, err := c.committedModuleFloors(probe, repair.Repo, repair.Prefix, string(commit))
+		block, err := committedModuleFloors(probe, c.evaluator, repair.Repo, repair.Prefix, string(commit))
 		cancel()
 		if message, stuck := stopUnconfirmed(err, "dependency check"); stuck {
 			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New(message))

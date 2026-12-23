@@ -170,7 +170,7 @@ func (c *ControlPlane) admitTestRepair(
 	var floorErr error
 	if err == nil && insp.Class.IsGoa() && insp.ScanComplete && target.Commit == commit && commit != "" {
 		probe, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
-		floor, floorErr = c.committedModuleFloors(probe, insp.GitRoot, insp.ModulePrefix, string(commit))
+		floor, floorErr = committedModuleFloors(probe, c.evaluator, insp.GitRoot, insp.ModulePrefix, string(commit))
 		cancel()
 	}
 	c.mu.Lock()

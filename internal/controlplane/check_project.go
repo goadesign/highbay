@@ -117,6 +117,10 @@ type (
 		// start and end delimit the failing command's output in output.log.
 		start, end int64
 	}
+
+	// checkOperationState is what an operation folder says about the Go
+	// commands its check started.
+	checkOperationState int
 )
 
 const (
@@ -130,6 +134,17 @@ const (
 	outputFile = "output.log"
 	// outputMetaFile records captured and dropped byte counts.
 	outputMetaFile = "output.json"
+)
+
+const (
+	// checkOperationIdle: no helper holds the folder and no marker remains,
+	// so none of the check's Go commands can still be running.
+	checkOperationIdle checkOperationState = iota
+	// checkOperationHeld: a helper still holds the folder's lock.
+	checkOperationHeld
+	// checkOperationUnconfirmed: the folder's active marker remains, so the
+	// check's Go commands were never confirmed stopped.
+	checkOperationUnconfirmed
 )
 
 // CheckOperationsInUse recovers registered idle scratch and protects project
@@ -162,22 +177,36 @@ func CheckOperationsInUse(cardsDir string) (bool, error) {
 // recoverIdleCheck uses the operation lock to clean a registered directory
 // that a server or helper left before starting a Go command.
 func recoverIdleCheck(dir string) (bool, error) {
+	state, err := readCheckOperation(dir)
+	return state != checkOperationIdle, err
+}
+
+// readCheckOperation reads the operation folder dir without waiting for its
+// lock, and while it holds the lock removes scratch a stopped check left. A
+// missing folder is idle: no helper ever started there. An unconfirmed folder
+// that still records its scratch comes with the error naming the marker the
+// person clears once they verified the commands exited.
+func readCheckOperation(dir string) (checkOperationState, error) {
 	fd, err := unix.Open(dir, openDirFlags, 0)
 	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
+		return checkOperationIdle, nil
 	}
 	if err != nil {
-		return false, err
+		return checkOperationIdle, err
 	}
 	lock := os.NewFile(uintptr(fd), dir)
 	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
 		if errors.Is(err, unix.EWOULDBLOCK) {
-			return true, lock.Close()
+			return checkOperationHeld, lock.Close()
 		}
-		return false, errors.Join(err, lock.Close())
+		return checkOperationIdle, errors.Join(err, lock.Close())
 	}
 	inUse, err := recoverHeldCheck(lock)
-	return inUse, errors.Join(err, releaseCheckLock(lock))
+	err = errors.Join(err, releaseCheckLock(lock))
+	if inUse {
+		return checkOperationUnconfirmed, err
+	}
+	return checkOperationIdle, err
 }
 
 // recoverHeldCheck uses the original operation directory held by the server

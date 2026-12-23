@@ -374,7 +374,7 @@ func (c *ControlPlane) adoptionForDesign(
 		case result != nil && result.State == "update":
 			state.Repository.DependencyFloorBlock = result.Block
 			state.NextAction = "prepare_dependency_update"
-		case result != nil && result.State == "failed":
+		case result != nil && result.retriedByPerson():
 			state.DependencyCheckFailure = &result.Message
 			state.NextAction = "retry_design_dependencies"
 		case result != nil && result.State == "missing_manifest":
