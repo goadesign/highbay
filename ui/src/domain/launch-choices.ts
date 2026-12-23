@@ -1,9 +1,13 @@
 // Launch choices stay separate from each managed terminal's observed options.
-import type { InstalledAgentExecutable, InstalledAgentOption, RoleAgentChoice, RoleAgentModel, SavedAgentChoice, TeamRoleState } from "../types";
+import type {
+  AgentExecutable, InstalledAgentExecutable, InstalledAgentOption, RoleAgentChoice, RoleAgentModel, SavedAgentChoice,
+  TeamRoleState,
+} from "../types";
 import type { ConfigurableAgentRole } from "./roles";
 
-// AgentChoices holds an optional launch preference for each eligible role.
-export type AgentChoices = Partial<Record<ConfigurableAgentRole, RoleAgentChoice>>;
+// AgentModels holds an optional executable, model and effort for each
+// eligible role. A model choice carries no permission: the server keeps the
+// role's saved permission and resolves it for the next launch.
 export type AgentModels = Partial<Record<ConfigurableAgentRole, RoleAgentModel>>;
 
 // ModelAction identifies the control that submitted a launch or preference change.
@@ -65,16 +69,42 @@ export function installedClient<Agent extends InstalledAgentExecutable>(
   return agents.find((agent) => agent.client === choice?.client && agent.program === choice.program);
 }
 
-// modelForSave sends only the fields edited by a client, model, or effort pick.
-export function modelForSave({ client, program, model, thinking }: RoleAgentModel): RoleAgentModel {
+// shownAgentModel is the executable, model and effort a role row shows: the
+// saved choice, even when its executable is no longer installed, or else the
+// server's suggestion for the role.
+export function shownAgentModel(
+  saved: SavedAgentChoice | undefined, suggested: RoleAgentChoice | undefined,
+): RoleAgentModel | undefined {
+  const choice = saved ?? suggested;
+  if (choice === undefined) return undefined;
+  const { client, program, model, thinking } = choice;
   return { client, program, model, thinking };
 }
 
-// displayedAgentChoice shows a saved permission when present and the server's
-// suggested default when no decision has been made for the saved executable.
-export function displayedAgentChoice(saved: SavedAgentChoice | undefined, suggested: RoleAgentChoice | undefined) {
-  if (saved === undefined) return suggested;
-  return { ...saved, yolo: saved.yolo ?? (saved.client === suggested?.client && saved.program === suggested.program && suggested.yolo) };
+// skipsPermissionPrompts says whether the shown executable's next managed
+// start skips permission prompts. A saved explicit setting decides: checks_on
+// keeps prompts whatever the executable, and unattended skips them only for
+// the executable it names, even when a suggestion for another one says
+// otherwise. Without one, the server's suggestion for that executable decides.
+export function skipsPermissionPrompts(
+  saved: SavedAgentChoice | undefined, suggested: RoleAgentChoice | undefined, shown: RoleAgentModel,
+): boolean {
+  const permission = saved?.permission;
+  if (permission?.type === "checks_on") return false;
+  if (permission?.type === "unattended") return sameExecutable(permission.value, shown);
+  return suggested !== undefined && sameExecutable(suggested, shown) && suggested.yolo;
+}
+
+// keepsPromptsAnyway says that a client Highbay checked reports no mode
+// that skips permission prompts, so its next start keeps them whatever the
+// saved setting says. A client whose options are unknown is not refused here.
+export function keepsPromptsAnyway(agent: InstalledAgentOption | undefined): boolean {
+  return agent?.launch_options_status === "reported" && !agent.yolo_supported;
+}
+
+// sameExecutable compares the exact executable two choices name.
+function sameExecutable(left: AgentExecutable, right: AgentExecutable): boolean {
+  return left.client === right.client && left.program === right.program;
 }
 
 // describeClientAndModel formats "Client · Model" without effort for compact pickers and summaries.

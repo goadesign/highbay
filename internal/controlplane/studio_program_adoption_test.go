@@ -90,6 +90,7 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 		layout    *designeval.SystemEvaluation
 	}{
 		{"new service keeps the earlier program", addNew, added},
+		{"no current selection keeps the earlier program", genhighbay.AdoptionService{}, added},
 		{"another selection has its own service", betaSelection, both},
 		{"an explicit follow-up keeps the original service", alphaSelection, first},
 	} {
@@ -107,6 +108,13 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 			madeFrom: &madeFromSnapshot{Start: madeFromStart{ProjectCommit: string(commit)}}, systemEval: both,
 		}
 		assertRefusalSays(t, cp.checkProposedPrograms(brief, basis, snapshot), "unprocessable", "Name a free commandPackage")
+	})
+	t.Run("a serving repository with no selection gives an available next step", func(t *testing.T) {
+		brief := briefRecord{Owner: team.Owner, Delivery: queuedRepositoryDelivery(commit, genhighbay.AdoptionService{})}
+		snapshot := refreshedSnapshot{
+			madeFrom: &madeFromSnapshot{Start: madeFromStart{ProjectCommit: string(commit)}}, systemEval: both,
+		}
+		assertRefusalSays(t, cp.checkProposedPrograms(brief, basis, snapshot), "unprocessable", "Use an already linked service")
 	})
 	t.Run("an unavailable earlier revision supplies no selection", func(t *testing.T) {
 		brief := briefRecord{Owner: team.Owner, Delivery: queuedRepositoryDelivery(commit, addNew)}

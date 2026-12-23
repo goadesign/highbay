@@ -592,8 +592,8 @@ export function generateTypesModule(openApi) {
       ...operations.flatMap((op) => [...op.failureRefs].map(tsName)),
       ...wsOperations.flatMap((op) => [...op.failureRefs].map(tsName)),
       tsName(ERROR_SCHEMA),
-      // The saved browser drafts restore launch choices and exact edit bases.
-      "RoleAgentChoice",
+      // The saved browser drafts restore model choices and exact edit bases.
+      "RoleAgentModel",
       "DesignTextOrigin",
     ]),
   ].sort();

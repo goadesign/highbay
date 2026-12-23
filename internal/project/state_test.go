@@ -2,8 +2,10 @@
 package project
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
 )
 
@@ -163,30 +166,108 @@ func writeStateCopy(t *testing.T, dir string, record []byte) {
 
 // TestNewProjectAvoidsPortsOtherProjectsSaved keeps a new project off every port another
 // project of this account saved, whether or not that project's server is running, so two
-// projects never share an address. A free port the kernel offers is only a snapshot.
+// projects never share an address. A free port the kernel offers is only a snapshot. A
+// project that cannot open until its saved choice is repaired still keeps its port.
 func TestNewProjectAvoidsPortsOtherProjectsSaved(t *testing.T) {
-	root := physicalTempDir(t)
-	first := initializedState(t, root, t.TempDir())
-	other := first.Record.Port + 1
-	if other > 65535 {
-		other = first.Record.Port - 1
+	for _, refused := range []string{"", choiceWithoutPermission, choiceWithDamagedPermission} {
+		t.Run(fmt.Sprintf("other project's saved choice %s", refused), func(t *testing.T) {
+			root := physicalTempDir(t)
+			first := initializedState(t, root, t.TempDir())
+			if refused != "" {
+				saveGuideChoice(t, first, refused)
+			}
+			other := first.Record.Port + 1
+			if other > 65535 {
+				other = first.Record.Port - 1
+			}
+			second, err := Discover(root, t.TempDir())
+			require.NoError(t, err)
+			lock, err := second.StartLock(context.Background())
+			require.NoError(t, err)
+			offered := []int{first.Record.Port, other}
+			calls := 0
+			created, err := second.initialize("uid:test", func() (int, error) {
+				port := offered[min(calls, len(offered)-1)]
+				calls++
+				return port, nil
+			})
+			require.NoError(t, err)
+			require.NoError(t, lock.Close())
+			assert.True(t, created)
+			assert.Equal(t, other, second.Record.Port, "the port the first project saved is not taken again")
+			assert.Equal(t, 2, calls)
+		})
 	}
-	second, err := Discover(root, t.TempDir())
+}
+
+// Saved Architect choices a project must refuse by role instead of reading
+// as the project default, which starts the role unattended.
+const (
+	// choiceWithoutPermission has no permission at all.
+	choiceWithoutPermission = `{"client":"codex","program":"/bin/codex","yolo":false}`
+	// choiceWithDamagedPermission has a permission that does not decode.
+	choiceWithDamagedPermission = `{"client":"codex","program":"/bin/codex","permission":{"type":"checks_on"}}`
+	// choiceWithInvalidModel keeps prompts on for a client Highbay does not run.
+	choiceWithInvalidModel = `{"client":"other","program":"/bin/other","permission":{"type":"checks_on","value":{}}}`
+)
+
+// saveGuideChoice replaces state's saved choices in project.json with one
+// saved Architect choice, written as raw JSON.
+func saveGuideChoice(t *testing.T, state *State, choice string) {
+	t.Helper()
+	saveRoleChoice(t, state, "guide", choice)
+}
+
+// saveRoleChoice replaces state's saved choices in project.json with one
+// choice under the key role, written as raw JSON.
+func saveRoleChoice(t *testing.T, state *State, role, choice string) {
+	t.Helper()
+	key, err := json.Marshal(role)
 	require.NoError(t, err)
-	lock, err := second.StartLock(context.Background())
-	require.NoError(t, err)
-	offered := []int{first.Record.Port, other}
-	calls := 0
-	created, err := second.initialize("uid:test", func() (int, error) {
-		port := offered[min(calls, len(offered)-1)]
-		calls++
-		return port, nil
+	rewriteRecord(t, state, func(record map[string]json.RawMessage) {
+		record["saved_choices"] = json.RawMessage(`{` + string(key) + `:` + choice + `}`)
 	})
+}
+
+// editSavedChoices makes a person's hand edit to the fields of each saved
+// choice in project.json and leaves the rest of the record as it was.
+func editSavedChoices(t *testing.T, state *State, edit func(map[string]map[string]json.RawMessage)) {
+	t.Helper()
+	rewriteRecord(t, state, func(record map[string]json.RawMessage) {
+		var choices map[string]map[string]json.RawMessage
+		require.NoError(t, json.Unmarshal(record["saved_choices"], &choices))
+		edit(choices)
+		raw, err := json.Marshal(choices)
+		require.NoError(t, err)
+		record["saved_choices"] = raw
+	})
+}
+
+// rewriteRecord changes the top-level fields of state's project.json.
+func rewriteRecord(t *testing.T, state *State, change func(map[string]json.RawMessage)) {
+	t.Helper()
+	path := filepath.Join(state.Dir, "project.json")
+	raw, err := os.ReadFile(path)
 	require.NoError(t, err)
-	require.NoError(t, lock.Close())
-	assert.True(t, created)
-	assert.Equal(t, other, second.Record.Port, "the port the first project saved is not taken again")
-	assert.Equal(t, 2, calls)
+	var record map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(raw, &record))
+	change(record)
+	raw, err = json.Marshal(record)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, raw, 0o600))
+}
+
+// guideWithPrompts is the edit a refused permission names: permission
+// prompts on in the Architect's entry, nothing else changed.
+func guideWithPrompts(choices map[string]map[string]json.RawMessage) {
+	choices["guide"]["permission"] = json.RawMessage(`{"type":"checks_on","value":{}}`)
+}
+
+// archtectRenamed is the edit a key that names no role asks for when no
+// entry has the right key yet: the same entry moves to the Architect's key.
+func archtectRenamed(choices map[string]map[string]json.RawMessage) {
+	choices["guide"] = choices["archtect"]
+	delete(choices, "archtect")
 }
 
 // TestBrokenStateNamesPathAndStep reports a state folder or record that discovery or the
@@ -219,6 +300,11 @@ func TestBrokenStateNamesPathAndStep(t *testing.T) {
 		damage func(*testing.T, *State)
 		want   func(*State) []string
 		absent []string
+		// keepsRecord asks that the refused open leave project.json unchanged.
+		keepsRecord bool
+		// repair is the hand edit the message names. After it, the project
+		// opens with the Architect's model and permission prompts on.
+		repair func(choices map[string]map[string]json.RawMessage)
 	}{
 		{
 			name:   "record others can read",
@@ -261,6 +347,60 @@ func TestBrokenStateNamesPathAndStep(t *testing.T) {
 			},
 		},
 		{
+			name:   "record with a saved choice that has no permission",
+			damage: func(t *testing.T, state *State) { saveGuideChoice(t, state, choiceWithoutPermission) },
+			want: func(state *State) []string {
+				return []string{
+					"Highbay project in " + state.Record.Directory,
+					`saved choice "guide" has no valid permission; in ` + record(state) +
+						`, set "permission" in saved_choices."guide" to {"type":"checks_on","value":{}}, leaving the rest of the record as it is`,
+					"the role keeps its model and starts with permission prompts on, and Models can change its permission once the project opens",
+				}
+			},
+			absent: []string{"delete", "move the folder", "restore", "known-good"}, keepsRecord: true,
+			repair: guideWithPrompts,
+		},
+		{
+			name:   "record with a saved choice whose permission is damaged",
+			damage: func(t *testing.T, state *State) { saveGuideChoice(t, state, choiceWithDamagedPermission) },
+			want: func(state *State) []string {
+				return []string{
+					`saved choice "guide" has no valid permission; in ` + record(state) +
+						`, set "permission" in saved_choices."guide" to {"type":"checks_on","value":{}}, leaving the rest of the record as it is`,
+					"the role keeps its model and starts with permission prompts on, and Models can change its permission once the project opens",
+				}
+			},
+			absent: []string{"delete", "move the folder", "restore", "known-good"}, keepsRecord: true,
+			repair: guideWithPrompts,
+		},
+		{
+			name:   "record with a saved choice whose model is invalid",
+			damage: func(t *testing.T, state *State) { saveGuideChoice(t, state, choiceWithInvalidModel) },
+			want: func(state *State) []string {
+				return []string{
+					`saved choice "guide" has no valid model; in ` + record(state) +
+						`, copy saved_choices."guide" from a known-good copy of that file and set its "permission" to {"type":"checks_on","value":{}}, leaving the rest of the record as it is`,
+					"the role starts with permission prompts on, and Models can change its permission once the project opens",
+				}
+			},
+			absent: []string{"delete", "move the folder", "restore"}, keepsRecord: true,
+		},
+		{
+			name: "record with a saved choice under a key that names no role",
+			damage: func(t *testing.T, state *State) {
+				saveRoleChoice(t, state, "archtect", `{"client":"codex","program":"/bin/codex","permission":{"type":"checks_on","value":{}}}`)
+			},
+			want: func(state *State) []string {
+				return []string{
+					`saved choice "archtect" names no Highbay role; in ` + record(state) +
+						`, rename saved_choices."archtect" to the role key a known-good copy of that file uses for it, leaving the rest of the record as it is`,
+					`If saved_choices already has an entry under that key, keep that entry as it is and remove saved_choices."archtect" instead`,
+				}
+			},
+			absent: []string{"checks_on", "delete", "move the folder", "restore"}, keepsRecord: true,
+			repair: archtectRenamed,
+		},
+		{
 			name:   "folder others can open",
 			damage: func(t *testing.T, state *State) { require.NoError(t, os.Chmod(state.Dir, 0o755)) },
 			want:   func(state *State) []string { return []string{"chmod 700 " + state.Dir} },
@@ -291,6 +431,12 @@ func TestBrokenStateNamesPathAndStep(t *testing.T) {
 			project := physicalTempDir(t)
 			state := initializedState(t, root, project)
 			tc.damage(t, state)
+			var saved []byte
+			if tc.keepsRecord {
+				var err error
+				saved, err = os.ReadFile(record(state))
+				require.NoError(t, err)
+			}
 			// Discovery from a folder inside the project reads the same record.
 			inside := filepath.Join(project, "inside")
 			require.NoError(t, os.Mkdir(inside, 0o755))
@@ -305,6 +451,25 @@ func TestBrokenStateNamesPathAndStep(t *testing.T) {
 			for _, absent := range tc.absent {
 				assert.NotContains(t, err.Error(), absent)
 			}
+			if tc.keepsRecord {
+				after, err := os.ReadFile(record(state))
+				require.NoError(t, err)
+				assert.True(t, bytes.Equal(saved, after), "the refused open leaves project.json as it was")
+			}
+			if tc.repair == nil {
+				return
+			}
+			editSavedChoices(t, state, tc.repair)
+			repaired, err := Discover(root, inside)
+			require.NoError(t, err)
+			lock, err := repaired.StartLock(context.Background())
+			require.NoError(t, err)
+			require.NoError(t, lock.Close())
+			choice := repaired.Record.SavedChoices["guide"]
+			assert.Len(t, repaired.Record.SavedChoices, 1)
+			assert.Equal(t, "codex", choice.Client)
+			assert.Equal(t, "/bin/codex", choice.Program)
+			assert.Equal(t, genhighbay.RolePermissionKindChecksOn, choice.Permission.Kind())
 		})
 	}
 }

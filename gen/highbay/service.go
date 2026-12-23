@@ -1070,6 +1070,16 @@ type AgentBuildReportSubject struct {
 	Assignment string
 }
 
+// One coding-agent executable, named by its client family and exact program
+// path. As a permission, only this executable starts unattended; another
+// executable the role switches to starts with permission prompts.
+type AgentExecutable struct {
+	// Coding-agent client family.
+	Client string
+	// Exact installed executable.
+	Program string
+}
+
 // Evaluated Goa-AI cost, safety, history, and cache policy for a single agent.
 type AgentPolicy struct {
 	// Scoped agent container identifier.
@@ -4681,6 +4691,11 @@ type PendingBriefCorrection struct {
 	Subject *BriefCorrectionSubject
 }
 
+// The person kept permission prompts on: Highbay starts this role's agents
+// with the client's own permission settings, whatever executable the role uses.
+type PermissionPrompts struct {
+}
+
 // The person's answer to one agent question, carried in the asking agent's
 // next work-read, ask_person, or withdraw_question result.
 type PersonQuestionAnswer struct {
@@ -4789,6 +4804,12 @@ type ProjectCheckRunning struct {
 	Message string
 	// The operation that waits for this same check to finish.
 	NextActions []BuilderNextAction
+}
+
+// The person has not set this role's permission. Highbay starts its agents
+// unattended when the executable supports it, except after a session of this
+// role that kept permission prompts or that the person attached.
+type ProjectDefaultPermission struct {
 }
 
 // The whole project, used as the subject of a person question that is not
@@ -5886,7 +5907,10 @@ type RevisionOption struct {
 // Selected coding-agent CLI executable, optional model and effort, and
 // resolved unattended permission mode for one project role.
 type RoleAgentChoice struct {
-	// Whether to enable this client's advertised unattended permission mode.
+	// Whether this client's advertised unattended permission mode is on. In a
+	// suggested choice it is what the next managed start applies; a launch request
+	// saves it as the role's permission, unattended for this executable or
+	// checks_on.
 	Yolo bool
 	// Installed coding-agent client family.
 	Client string
@@ -6006,12 +6030,13 @@ type SaveDiagramLayoutResult struct {
 	BaselineLayoutDirty bool
 }
 
-// Saved executable, optional model and effort, and any explicit permission
-// choice for the saved executable.
+// Saved executable, optional model and effort, and the permission preference
+// Highbay applies when it starts this role's agents. project.json stores the
+// same shape.
 type SavedAgentChoice struct {
-	// Explicit permission choice for this executable. When absent, Highbay
-	// resolves the project's managed launch default.
-	Yolo *bool
+	// The role's permission preference. A model edit keeps it; a permission edit
+	// in Models replaces it.
+	Permission RolePermission
 	// Installed coding-agent client family.
 	Client string
 	// Installed executable selected from list_team_agent_options.
@@ -6329,8 +6354,10 @@ type SetTeamAgentChoicePayload struct {
 	// New model preference, or the executable selected when the permission control
 	// was edited.
 	Choice *RoleAgentModel
-	// Explicit permission edit in Models. Omit when changing the executable,
-	// model, or effort only.
+	// Explicit permission edit in Models: true saves unattended for the choice's
+	// executable, false saves checks_on, and the saved model stays. Omit when
+	// changing the executable, model, or effort only: the role keeps its saved
+	// permission, or project_default when it had none.
 	Unattended *bool
 }
 
@@ -7949,8 +7976,8 @@ type TeamRoleState struct {
 	// unknown when assignments could not be read. The guide has no assignments
 	// (no_work).
 	Assignment string
-	// Configured coding-agent CLI selection for this role when saved.
-	Choice *RoleAgentChoice
+	// The role's saved model and permission preference, when saved.
+	Choice *SavedAgentChoice
 	// Coding-agent client observed for a session the person attached, when known.
 	AttachedClient *string
 	// Options used to start this live managed terminal, when observed. Absent for
@@ -10390,6 +10417,38 @@ func validatejsonAgentBuildReportSubjectTransport(value *jsonAgentBuildReportSub
 	if value.Assignment != nil {
 		if !(*value.Assignment == "current" || *value.Assignment == "earlier" || *value.Assignment == "unknown") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.assignment", *value.Assignment, []any{"current", "earlier", "unknown"}))
+		}
+	}
+	return err
+}
+
+// jsonAgentExecutableTransport stores JSON fields until they have been validated.
+type jsonAgentExecutableTransport struct {
+	// Coding-agent client family.
+	Client *string `json:"client"`
+	// Exact installed executable.
+	Program *string `json:"program"`
+}
+
+// validatejsonAgentExecutableTransport checks decoded JSON before it becomes a service value.
+func validatejsonAgentExecutableTransport(value *jsonAgentExecutableTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
+	}
+	if value.Program == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
+	}
+	if value.Client != nil {
+		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	if value.Program != nil {
+		if utf8.RuneCountInString(*value.Program) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.program", *value.Program, utf8.RuneCountInString(*value.Program), 1, true))
 		}
 	}
 	return err
@@ -20360,6 +20419,19 @@ func validatejsonPendingBriefCorrectionTransport(value *jsonPendingBriefCorrecti
 	return err
 }
 
+// jsonPermissionPromptsTransport stores JSON fields until they have been validated.
+type jsonPermissionPromptsTransport struct {
+}
+
+// validatejsonPermissionPromptsTransport checks decoded JSON before it becomes a service value.
+func validatejsonPermissionPromptsTransport(value *jsonPermissionPromptsTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // jsonPersonQuestionAnswerTransport stores JSON fields until they have been validated.
 type jsonPersonQuestionAnswerTransport struct {
 	// Saved person question this answer settles.
@@ -20718,6 +20790,19 @@ func validatejsonProjectCheckRunningTransport(value *jsonProjectCheckRunningTran
 			}
 		}
 	}
+	return err
+}
+
+// jsonProjectDefaultPermissionTransport stores JSON fields until they have been validated.
+type jsonProjectDefaultPermissionTransport struct {
+}
+
+// validatejsonProjectDefaultPermissionTransport checks decoded JSON before it becomes a service value.
+func validatejsonProjectDefaultPermissionTransport(value *jsonProjectDefaultPermissionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -23523,7 +23608,10 @@ func validatejsonRevisionOptionTransport(value *jsonRevisionOptionTransport) (er
 
 // jsonRoleAgentChoiceTransport stores JSON fields until they have been validated.
 type jsonRoleAgentChoiceTransport struct {
-	// Whether to enable this client's advertised unattended permission mode.
+	// Whether this client's advertised unattended permission mode is on. In a
+	// suggested choice it is what the next managed start applies; a launch request
+	// saves it as the role's permission, unattended for this executable or
+	// checks_on.
 	Yolo *bool `json:"yolo"`
 	// Installed coding-agent client family.
 	Client *string `json:"client"`
@@ -23828,9 +23916,9 @@ func validatejsonSaveDiagramLayoutResultTransport(value *jsonSaveDiagramLayoutRe
 
 // jsonSavedAgentChoiceTransport stores JSON fields until they have been validated.
 type jsonSavedAgentChoiceTransport struct {
-	// Explicit permission choice for this executable. When absent, Highbay
-	// resolves the project's managed launch default.
-	Yolo *bool `json:"yolo,omitempty"`
+	// The role's permission preference. A model edit keeps it; a permission edit
+	// in Models replaces it.
+	Permission *jsonRolePermissionTransport `json:"permission"`
 	// Installed coding-agent client family.
 	Client *string `json:"client"`
 	// Installed executable selected from list_team_agent_options.
@@ -23846,11 +23934,31 @@ func validatejsonSavedAgentChoiceTransport(value *jsonSavedAgentChoiceTransport)
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
+	if value.Permission == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("permission", "body"))
+	}
 	if value.Client == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
 	}
 	if value.Program == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
+	}
+	if value.Permission != nil {
+
+		if err2 := value.Permission.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Permission.Kind()) {
+			case "unattended":
+				actual, _ := value.Permission.AsUnattended()
+				if actual != nil {
+					if err2 := validatejsonAgentExecutableTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	if value.Client != nil {
 		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
@@ -29430,8 +29538,8 @@ type jsonTeamRoleStateTransport struct {
 	// unknown when assignments could not be read. The guide has no assignments
 	// (no_work).
 	Assignment *string `json:"assignment"`
-	// Configured coding-agent CLI selection for this role when saved.
-	Choice *jsonRoleAgentChoiceTransport `json:"choice,omitempty"`
+	// The role's saved model and permission preference, when saved.
+	Choice *jsonSavedAgentChoiceTransport `json:"choice,omitempty"`
 	// Coding-agent client observed for a session the person attached, when known.
 	AttachedClient *string `json:"attached_client,omitempty"`
 	// Options used to start this live managed terminal, when observed. Absent for
@@ -29527,7 +29635,7 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 		}
 	}
 	if value.Choice != nil {
-		if err2 := validatejsonRoleAgentChoiceTransport(value.Choice); err2 != nil {
+		if err2 := validatejsonSavedAgentChoiceTransport(value.Choice); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -35088,6 +35196,17 @@ func validateAgentBuildReportSubjectOriginal(value *AgentBuildReportSubject) (er
 	}
 	if !(value.Assignment == "current" || value.Assignment == "earlier" || value.Assignment == "unknown") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.assignment", value.Assignment, []any{"current", "earlier", "unknown"}))
+	}
+	return err
+}
+
+// validateAgentExecutableOriginal checks the original typed value before JSON conversion.
+func validateAgentExecutableOriginal(value *AgentExecutable) (err error) {
+	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+	}
+	if utf8.RuneCountInString(value.Program) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.program", value.Program, utf8.RuneCountInString(value.Program), 1, true))
 	}
 	return err
 }
@@ -41739,6 +41858,24 @@ func validateSaveDiagramLayoutPayloadOriginal(value *SaveDiagramLayoutPayload) (
 
 // validateSavedAgentChoiceOriginal checks the original typed value before JSON conversion.
 func validateSavedAgentChoiceOriginal(value *SavedAgentChoice) (err error) {
+	if value.Permission.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("permission", "value"))
+	}
+
+	if err2 := value.Permission.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Permission.Kind()) {
+		case "unattended":
+			actual, _ := value.Permission.AsUnattended()
+			if actual != nil {
+				if err2 := validateAgentExecutableOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
 	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 	}
@@ -43712,7 +43849,7 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.assignment", value.Assignment, []any{"unread", "nothing_owed", "no_work", "unknown"}))
 	}
 	if value.Choice != nil {
-		if err2 := validateRoleAgentChoiceOriginal(value.Choice); err2 != nil {
+		if err2 := validateSavedAgentChoiceOriginal(value.Choice); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -54816,6 +54953,192 @@ func (u *jsonRepositoryFindingFilesTransport) UnmarshalJSON(data []byte) error {
 	return u.Validate()
 }
 
+// jsonRolePermissionTransport stores exactly one selected Goa OneOf branch.
+type jsonRolePermissionTransport struct {
+	kind           jsonRolePermissionTransportKind
+	ProjectDefault *jsonProjectDefaultPermissionTransport
+	ChecksOn       *jsonPermissionPromptsTransport
+	Unattended     *jsonAgentExecutableTransport
+}
+
+// jsonRolePermissionTransportKind identifies the selected branch of jsonRolePermissionTransport.
+type jsonRolePermissionTransportKind string
+
+const (
+	jsonRolePermissionTransportKindProjectDefault jsonRolePermissionTransportKind = "project_default"
+	jsonRolePermissionTransportKindChecksOn       jsonRolePermissionTransportKind = "checks_on"
+	jsonRolePermissionTransportKindUnattended     jsonRolePermissionTransportKind = "unattended"
+)
+
+// Kind returns the selected branch.
+func (u jsonRolePermissionTransport) Kind() jsonRolePermissionTransportKind {
+	return u.kind
+}
+
+// newjsonRolePermissionTransportProjectDefault creates jsonRolePermissionTransport with its project_default branch selected.
+func newjsonRolePermissionTransportProjectDefault(value *jsonProjectDefaultPermissionTransport) jsonRolePermissionTransport {
+	return jsonRolePermissionTransport{kind: jsonRolePermissionTransportKindProjectDefault, ProjectDefault: value}
+}
+
+// AsProjectDefault returns the project_default branch when it is selected.
+func (u jsonRolePermissionTransport) AsProjectDefault() (_ *jsonProjectDefaultPermissionTransport, ok bool) {
+	if u.kind != jsonRolePermissionTransportKindProjectDefault {
+		return
+	}
+	return u.ProjectDefault, true
+}
+
+// SetProjectDefault selects the project_default branch.
+func (u *jsonRolePermissionTransport) SetProjectDefault(value *jsonProjectDefaultPermissionTransport) {
+	u.kind = jsonRolePermissionTransportKindProjectDefault
+	u.ProjectDefault = value
+}
+
+// newjsonRolePermissionTransportChecksOn creates jsonRolePermissionTransport with its checks_on branch selected.
+func newjsonRolePermissionTransportChecksOn(value *jsonPermissionPromptsTransport) jsonRolePermissionTransport {
+	return jsonRolePermissionTransport{kind: jsonRolePermissionTransportKindChecksOn, ChecksOn: value}
+}
+
+// AsChecksOn returns the checks_on branch when it is selected.
+func (u jsonRolePermissionTransport) AsChecksOn() (_ *jsonPermissionPromptsTransport, ok bool) {
+	if u.kind != jsonRolePermissionTransportKindChecksOn {
+		return
+	}
+	return u.ChecksOn, true
+}
+
+// SetChecksOn selects the checks_on branch.
+func (u *jsonRolePermissionTransport) SetChecksOn(value *jsonPermissionPromptsTransport) {
+	u.kind = jsonRolePermissionTransportKindChecksOn
+	u.ChecksOn = value
+}
+
+// newjsonRolePermissionTransportUnattended creates jsonRolePermissionTransport with its unattended branch selected.
+func newjsonRolePermissionTransportUnattended(value *jsonAgentExecutableTransport) jsonRolePermissionTransport {
+	return jsonRolePermissionTransport{kind: jsonRolePermissionTransportKindUnattended, Unattended: value}
+}
+
+// AsUnattended returns the unattended branch when it is selected.
+func (u jsonRolePermissionTransport) AsUnattended() (_ *jsonAgentExecutableTransport, ok bool) {
+	if u.kind != jsonRolePermissionTransportKindUnattended {
+		return
+	}
+	return u.Unattended, true
+}
+
+// SetUnattended selects the unattended branch.
+func (u *jsonRolePermissionTransport) SetUnattended(value *jsonAgentExecutableTransport) {
+	u.kind = jsonRolePermissionTransportKindUnattended
+	u.Unattended = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonRolePermissionTransport) Validate() error {
+	switch u.kind {
+	case jsonRolePermissionTransportKindProjectDefault:
+		if u.ProjectDefault == nil {
+			return goa.MissingFieldError("value", "jsonRolePermissionTransport")
+		}
+		return nil
+	case jsonRolePermissionTransportKindChecksOn:
+		if u.ChecksOn == nil {
+			return goa.MissingFieldError("value", "jsonRolePermissionTransport")
+		}
+		return nil
+	case jsonRolePermissionTransportKindUnattended:
+		if u.Unattended == nil {
+			return goa.MissingFieldError("value", "jsonRolePermissionTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonRolePermissionTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonRolePermissionTransportKindProjectDefault), string(jsonRolePermissionTransportKindChecksOn), string(jsonRolePermissionTransportKindUnattended)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonRolePermissionTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonRolePermissionTransportKindProjectDefault:
+		value = u.ProjectDefault
+	case jsonRolePermissionTransportKindChecksOn:
+		value = u.ChecksOn
+	case jsonRolePermissionTransportKindUnattended:
+		value = u.Unattended
+	default:
+		return nil, fmt.Errorf("unexpected jsonRolePermissionTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonRolePermissionTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonRolePermissionTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonRolePermissionTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonRolePermissionTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonRolePermissionTransportKindProjectDefault):
+		var value *jsonProjectDefaultPermissionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRolePermissionTransportKindProjectDefault
+		u.ProjectDefault = value
+	case string(jsonRolePermissionTransportKindChecksOn):
+		var value *jsonPermissionPromptsTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRolePermissionTransportKindChecksOn
+		u.ChecksOn = value
+	case string(jsonRolePermissionTransportKindUnattended):
+		var value *jsonAgentExecutableTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRolePermissionTransportKindUnattended
+		u.Unattended = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonRolePermissionTransportKindProjectDefault), string(jsonRolePermissionTransportKindChecksOn), string(jsonRolePermissionTransportKindUnattended)})
+	}
+	return u.Validate()
+}
+
 // jsonRunApprovalObservationTransport stores exactly one selected Goa OneOf branch.
 type jsonRunApprovalObservationTransport struct {
 	kind       jsonRunApprovalObservationTransportKind
@@ -60459,6 +60782,92 @@ func DecodeAgentBuildReportSubject(data []byte) (out *AgentBuildReportSubject, e
 			TargetID:   BuildTargetID(*body.TargetID),
 			ServiceKey: body.ServiceKey,
 			Assignment: *body.Assignment,
+		}
+	}
+	return out, nil
+}
+
+// EncodeAgentExecutable turns a service value into JSON using the field names in the Goa design.
+func EncodeAgentExecutable(in *AgentExecutable) ([]byte, error) {
+	if err := checkAgentExecutableValue(in); err != nil {
+		return nil, fmt.Errorf("encode AgentExecutable JSON: %w", err)
+	}
+	if err := validateAgentExecutableOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate AgentExecutable value: %w", err)
+	}
+	var body *jsonAgentExecutableTransport
+	{
+		body = &jsonAgentExecutableTransport{
+			Client:  &in.Client,
+			Program: &in.Program,
+		}
+	}
+	if err := validatejsonAgentExecutableTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AgentExecutable JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AgentExecutable JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAgentExecutableValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAgentExecutableValue(in *AgentExecutable) error {
+	if err := checkAgentExecutableValue(in); err != nil {
+		return fmt.Errorf("validate AgentExecutable value: %w", err)
+	}
+	if err := validateAgentExecutableOriginal(in); err != nil {
+		return fmt.Errorf("validate AgentExecutable value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AgentExecutable")
+	}
+
+	var body *jsonAgentExecutableTransport
+	{
+		body = &jsonAgentExecutableTransport{
+			Client:  &in.Client,
+			Program: &in.Program,
+		}
+	}
+	if err := validatejsonAgentExecutableTransport(body); err != nil {
+		return fmt.Errorf("validate AgentExecutable value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAgentExecutable checks JSON field names from the Goa design and returns a service value.
+func DecodeAgentExecutable(data []byte) (out *AgentExecutable, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AgentExecutable JSON: %w", err)
+	}
+	if err := validateAgentExecutableJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AgentExecutable JSON: %w", err)
+	}
+	var body *jsonAgentExecutableTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AgentExecutable JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AgentExecutable JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AgentExecutable JSON after first value: %w", err)
+	}
+	if err := validatejsonAgentExecutableTransport(body); err != nil {
+		return out, fmt.Errorf("validate AgentExecutable JSON: %w", err)
+	}
+	{
+		out = &AgentExecutable{
+			Client:  *body.Client,
+			Program: *body.Program,
 		}
 	}
 	return out, nil
@@ -85902,6 +86311,77 @@ func DecodePendingBriefCorrection(data []byte) (out *PendingBriefCorrection, err
 	return out, nil
 }
 
+// EncodePermissionPrompts turns a service value into JSON using the field names in the Goa design.
+func EncodePermissionPrompts(in *PermissionPrompts) ([]byte, error) {
+	if err := checkPermissionPromptsValue(in); err != nil {
+		return nil, fmt.Errorf("encode PermissionPrompts JSON: %w", err)
+	}
+	var body *jsonPermissionPromptsTransport
+	{
+		body = &jsonPermissionPromptsTransport{}
+	}
+	if err := validatejsonPermissionPromptsTransport(body); err != nil {
+		return nil, fmt.Errorf("validate PermissionPrompts JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode PermissionPrompts JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidatePermissionPromptsValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidatePermissionPromptsValue(in *PermissionPrompts) error {
+	if err := checkPermissionPromptsValue(in); err != nil {
+		return fmt.Errorf("validate PermissionPrompts value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "PermissionPrompts")
+	}
+
+	var body *jsonPermissionPromptsTransport
+	{
+		body = &jsonPermissionPromptsTransport{}
+	}
+	if err := validatejsonPermissionPromptsTransport(body); err != nil {
+		return fmt.Errorf("validate PermissionPrompts value: %w", err)
+	}
+	return nil
+}
+
+// DecodePermissionPrompts checks JSON field names from the Goa design and returns a service value.
+func DecodePermissionPrompts(data []byte) (out *PermissionPrompts, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode PermissionPrompts JSON: %w", err)
+	}
+	if err := validatePermissionPromptsJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode PermissionPrompts JSON: %w", err)
+	}
+	var body *jsonPermissionPromptsTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode PermissionPrompts JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode PermissionPrompts JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode PermissionPrompts JSON after first value: %w", err)
+	}
+	if err := validatejsonPermissionPromptsTransport(body); err != nil {
+		return out, fmt.Errorf("validate PermissionPrompts JSON: %w", err)
+	}
+	{
+		out = &PermissionPrompts{}
+	}
+	return out, nil
+}
+
 // EncodePersonQuestionAnswer turns a service value into JSON using the field names in the Goa design.
 func EncodePersonQuestionAnswer(in *PersonQuestionAnswer) ([]byte, error) {
 	if err := checkPersonQuestionAnswerValue(in); err != nil {
@@ -86765,6 +87245,77 @@ func DecodeProjectCheckRunning(data []byte) (out *ProjectCheckRunning, err error
 		for i, val := range body.NextActions {
 			out.NextActions[i] = BuilderNextAction(*val)
 		}
+	}
+	return out, nil
+}
+
+// EncodeProjectDefaultPermission turns a service value into JSON using the field names in the Goa design.
+func EncodeProjectDefaultPermission(in *ProjectDefaultPermission) ([]byte, error) {
+	if err := checkProjectDefaultPermissionValue(in); err != nil {
+		return nil, fmt.Errorf("encode ProjectDefaultPermission JSON: %w", err)
+	}
+	var body *jsonProjectDefaultPermissionTransport
+	{
+		body = &jsonProjectDefaultPermissionTransport{}
+	}
+	if err := validatejsonProjectDefaultPermissionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ProjectDefaultPermission JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ProjectDefaultPermission JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateProjectDefaultPermissionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateProjectDefaultPermissionValue(in *ProjectDefaultPermission) error {
+	if err := checkProjectDefaultPermissionValue(in); err != nil {
+		return fmt.Errorf("validate ProjectDefaultPermission value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ProjectDefaultPermission")
+	}
+
+	var body *jsonProjectDefaultPermissionTransport
+	{
+		body = &jsonProjectDefaultPermissionTransport{}
+	}
+	if err := validatejsonProjectDefaultPermissionTransport(body); err != nil {
+		return fmt.Errorf("validate ProjectDefaultPermission value: %w", err)
+	}
+	return nil
+}
+
+// DecodeProjectDefaultPermission checks JSON field names from the Goa design and returns a service value.
+func DecodeProjectDefaultPermission(data []byte) (out *ProjectDefaultPermission, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ProjectDefaultPermission JSON: %w", err)
+	}
+	if err := validateProjectDefaultPermissionJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ProjectDefaultPermission JSON: %w", err)
+	}
+	var body *jsonProjectDefaultPermissionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ProjectDefaultPermission JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ProjectDefaultPermission JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ProjectDefaultPermission JSON after first value: %w", err)
+	}
+	if err := validatejsonProjectDefaultPermissionTransport(body); err != nil {
+		return out, fmt.Errorf("validate ProjectDefaultPermission JSON: %w", err)
+	}
+	{
+		out = &ProjectDefaultPermission{}
 	}
 	return out, nil
 }
@@ -94582,12 +95133,42 @@ func EncodeSavedAgentChoice(in *SavedAgentChoice) ([]byte, error) {
 	var body *jsonSavedAgentChoiceTransport
 	{
 		body = &jsonSavedAgentChoiceTransport{
-			Yolo:     in.Yolo,
 			Client:   &in.Client,
 			Program:  &in.Program,
 			Model:    in.Model,
 			Thinking: in.Thinking,
 		}
+		var permissionValue jsonRolePermissionTransport
+		switch string(in.Permission.Kind()) {
+		case "project_default":
+			actual, _ := in.Permission.AsProjectDefault()
+			var obj *jsonProjectDefaultPermissionTransport
+			if actual != nil {
+				obj = encodeProjectDefaultPermissionToProjectDefaultPermissionTransport(actual)
+			}
+			u := permissionValue
+			u.SetProjectDefault((*jsonProjectDefaultPermissionTransport)(obj))
+			permissionValue = u
+		case "checks_on":
+			actual, _ := in.Permission.AsChecksOn()
+			var obj *jsonPermissionPromptsTransport
+			if actual != nil {
+				obj = encodePermissionPromptsToPermissionPromptsTransport(actual)
+			}
+			u := permissionValue
+			u.SetChecksOn((*jsonPermissionPromptsTransport)(obj))
+			permissionValue = u
+		case "unattended":
+			actual, _ := in.Permission.AsUnattended()
+			var obj *jsonAgentExecutableTransport
+			if actual != nil {
+				obj = encodeAgentExecutableToAgentExecutableTransport(actual)
+			}
+			u := permissionValue
+			u.SetUnattended((*jsonAgentExecutableTransport)(obj))
+			permissionValue = u
+		}
+		body.Permission = &permissionValue
 	}
 	if err := validatejsonSavedAgentChoiceTransport(body); err != nil {
 		return nil, fmt.Errorf("validate SavedAgentChoice JSON: %w", err)
@@ -94617,12 +95198,42 @@ func ValidateSavedAgentChoiceValue(in *SavedAgentChoice) error {
 	var body *jsonSavedAgentChoiceTransport
 	{
 		body = &jsonSavedAgentChoiceTransport{
-			Yolo:     in.Yolo,
 			Client:   &in.Client,
 			Program:  &in.Program,
 			Model:    in.Model,
 			Thinking: in.Thinking,
 		}
+		var permissionValue jsonRolePermissionTransport
+		switch string(in.Permission.Kind()) {
+		case "project_default":
+			actual, _ := in.Permission.AsProjectDefault()
+			var obj *jsonProjectDefaultPermissionTransport
+			if actual != nil {
+				obj = encodeProjectDefaultPermissionToProjectDefaultPermissionTransport(actual)
+			}
+			u := permissionValue
+			u.SetProjectDefault((*jsonProjectDefaultPermissionTransport)(obj))
+			permissionValue = u
+		case "checks_on":
+			actual, _ := in.Permission.AsChecksOn()
+			var obj *jsonPermissionPromptsTransport
+			if actual != nil {
+				obj = encodePermissionPromptsToPermissionPromptsTransport(actual)
+			}
+			u := permissionValue
+			u.SetChecksOn((*jsonPermissionPromptsTransport)(obj))
+			permissionValue = u
+		case "unattended":
+			actual, _ := in.Permission.AsUnattended()
+			var obj *jsonAgentExecutableTransport
+			if actual != nil {
+				obj = encodeAgentExecutableToAgentExecutableTransport(actual)
+			}
+			u := permissionValue
+			u.SetUnattended((*jsonAgentExecutableTransport)(obj))
+			permissionValue = u
+		}
+		body.Permission = &permissionValue
 	}
 	if err := validatejsonSavedAgentChoiceTransport(body); err != nil {
 		return fmt.Errorf("validate SavedAgentChoice value: %w", err)
@@ -94656,11 +95267,39 @@ func DecodeSavedAgentChoice(data []byte) (out *SavedAgentChoice, err error) {
 	}
 	{
 		out = &SavedAgentChoice{
-			Yolo:     body.Yolo,
 			Client:   *body.Client,
 			Program:  *body.Program,
 			Model:    body.Model,
 			Thinking: body.Thinking,
+		}
+		switch string(body.Permission.Kind()) {
+		case "project_default":
+			actual, _ := body.Permission.AsProjectDefault()
+			var obj *ProjectDefaultPermission
+			if actual != nil {
+				obj = decodeProjectDefaultPermissionTransportToProjectDefaultPermission(actual)
+			}
+			u := out.Permission
+			u.SetProjectDefault((*ProjectDefaultPermission)(obj))
+			out.Permission = u
+		case "checks_on":
+			actual, _ := body.Permission.AsChecksOn()
+			var obj *PermissionPrompts
+			if actual != nil {
+				obj = decodePermissionPromptsTransportToPermissionPrompts(actual)
+			}
+			u := out.Permission
+			u.SetChecksOn((*PermissionPrompts)(obj))
+			out.Permission = u
+		case "unattended":
+			actual, _ := body.Permission.AsUnattended()
+			var obj *AgentExecutable
+			if actual != nil {
+				obj = decodeAgentExecutableTransportToAgentExecutable(actual)
+			}
+			u := out.Permission
+			u.SetUnattended((*AgentExecutable)(obj))
+			out.Permission = u
 		}
 	}
 	return out, nil
@@ -108135,7 +108774,7 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 			body.ChannelReadSeq = &channelReadSeq
 		}
 		if in.Choice != nil {
-			body.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport2(in.Choice)
+			body.Choice = encodeSavedAgentChoiceToSavedAgentChoiceTransport(in.Choice)
 		}
 		if in.Launched != nil {
 			body.Launched = encodeManagedAgentLaunchToManagedAgentLaunchTransport(in.Launched)
@@ -108205,7 +108844,7 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 			body.ChannelReadSeq = &channelReadSeq
 		}
 		if in.Choice != nil {
-			body.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport2(in.Choice)
+			body.Choice = encodeSavedAgentChoiceToSavedAgentChoiceTransport(in.Choice)
 		}
 		if in.Launched != nil {
 			body.Launched = encodeManagedAgentLaunchToManagedAgentLaunchTransport(in.Launched)
@@ -108278,7 +108917,7 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 			out.ChannelReadSeq = &channelReadSeq
 		}
 		if body.Choice != nil {
-			out.Choice = decodeRoleAgentChoiceTransportToRoleAgentChoice(body.Choice)
+			out.Choice = decodeSavedAgentChoiceTransportToSavedAgentChoice(body.Choice)
 		}
 		if body.Launched != nil {
 			out.Launched = decodeManagedAgentLaunchTransportToManagedAgentLaunch(body.Launched)
@@ -108341,7 +108980,7 @@ func EncodeTeamSnapshot(in *TeamSnapshot) ([]byte, error) {
 				body.SavedChoices[tk] = nil
 				continue
 			}
-			body.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport(val)
+			body.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport2(val)
 		}
 		body.DismissedNotices = make([]string, len(in.DismissedNotices))
 		for i, val := range in.DismissedNotices {
@@ -108406,7 +109045,7 @@ func ValidateTeamSnapshotValue(in *TeamSnapshot) error {
 				body.SavedChoices[tk] = nil
 				continue
 			}
-			body.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport(val)
+			body.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport2(val)
 		}
 		body.DismissedNotices = make([]string, len(in.DismissedNotices))
 		for i, val := range in.DismissedNotices {
@@ -121417,6 +122056,15 @@ func decodeAgentBuildReportSubjectTransportToAgentBuildReportSubject(v *jsonAgen
 	return res
 }
 
+func decodeAgentExecutableTransportToAgentExecutable(v *jsonAgentExecutableTransport) *AgentExecutable {
+	res := &AgentExecutable{
+		Client:  *v.Client,
+		Program: *v.Program,
+	}
+
+	return res
+}
+
 func decodeAgentPolicyTransportToAgentPolicy(v *jsonAgentPolicyTransport) *AgentPolicy {
 	res := &AgentPolicy{
 		AgentID:             *v.AgentID,
@@ -124273,6 +124921,12 @@ func decodePendingBriefCorrectionTransportToPendingBriefCorrection(v *jsonPendin
 	return res
 }
 
+func decodePermissionPromptsTransportToPermissionPrompts(v *jsonPermissionPromptsTransport) *PermissionPrompts {
+	res := &PermissionPrompts{}
+
+	return res
+}
+
 func decodePersonQuestionAnswerTransportToPersonQuestionAnswer(v *jsonPersonQuestionAnswerTransport) *PersonQuestionAnswer {
 	res := &PersonQuestionAnswer{
 		QuestionID: *v.QuestionID,
@@ -124372,6 +125026,12 @@ func decodeProjectCheckRunningTransportToProjectCheckRunning(v *jsonProjectCheck
 	for i, val := range v.NextActions {
 		res.NextActions[i] = BuilderNextAction(*val)
 	}
+
+	return res
+}
+
+func decodeProjectDefaultPermissionTransportToProjectDefaultPermission(v *jsonProjectDefaultPermissionTransport) *ProjectDefaultPermission {
+	res := &ProjectDefaultPermission{}
 
 	return res
 }
@@ -125324,11 +125984,39 @@ func decodeRunningLiveTargetTransportToRunningLiveTarget(v *jsonRunningLiveTarge
 
 func decodeSavedAgentChoiceTransportToSavedAgentChoice(v *jsonSavedAgentChoiceTransport) *SavedAgentChoice {
 	res := &SavedAgentChoice{
-		Yolo:     v.Yolo,
 		Client:   *v.Client,
 		Program:  *v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
+	}
+	switch string(v.Permission.Kind()) {
+	case "project_default":
+		actual, _ := v.Permission.AsProjectDefault()
+		var obj *ProjectDefaultPermission
+		if actual != nil {
+			obj = decodeProjectDefaultPermissionTransportToProjectDefaultPermission(actual)
+		}
+		u := res.Permission
+		u.SetProjectDefault((*ProjectDefaultPermission)(obj))
+		res.Permission = u
+	case "checks_on":
+		actual, _ := v.Permission.AsChecksOn()
+		var obj *PermissionPrompts
+		if actual != nil {
+			obj = decodePermissionPromptsTransportToPermissionPrompts(actual)
+		}
+		u := res.Permission
+		u.SetChecksOn((*PermissionPrompts)(obj))
+		res.Permission = u
+	case "unattended":
+		actual, _ := v.Permission.AsUnattended()
+		var obj *AgentExecutable
+		if actual != nil {
+			obj = decodeAgentExecutableTransportToAgentExecutable(actual)
+		}
+		u := res.Permission
+		u.SetUnattended((*AgentExecutable)(obj))
+		res.Permission = u
 	}
 
 	return res
@@ -127121,7 +127809,7 @@ func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) 
 		res.ChannelReadSeq = &channelReadSeq
 	}
 	if v.Choice != nil {
-		res.Choice = decodeRoleAgentChoiceTransportToRoleAgentChoice(v.Choice)
+		res.Choice = decodeSavedAgentChoiceTransportToSavedAgentChoice(v.Choice)
 	}
 	if v.Launched != nil {
 		res.Launched = decodeManagedAgentLaunchTransportToManagedAgentLaunch(v.Launched)
@@ -128708,6 +129396,15 @@ func encodeAgentBuildReportSubjectToAgentBuildReportSubjectTransport(v *AgentBui
 	}
 	targetID := jsonBuildTargetIDTransport(v.TargetID)
 	res.TargetID = &targetID
+
+	return res
+}
+
+func encodeAgentExecutableToAgentExecutableTransport(v *AgentExecutable) *jsonAgentExecutableTransport {
+	res := &jsonAgentExecutableTransport{
+		Client:  &v.Client,
+		Program: &v.Program,
+	}
 
 	return res
 }
@@ -132884,6 +133581,12 @@ func encodePendingBriefCorrectionToPendingBriefCorrectionTransport(v *PendingBri
 	return res
 }
 
+func encodePermissionPromptsToPermissionPromptsTransport(v *PermissionPrompts) *jsonPermissionPromptsTransport {
+	res := &jsonPermissionPromptsTransport{}
+
+	return res
+}
+
 func encodePersonQuestionAnswerToPersonQuestionAnswerTransport(v *PersonQuestionAnswer) *jsonPersonQuestionAnswerTransport {
 	res := &jsonPersonQuestionAnswerTransport{
 		QuestionID: &v.QuestionID,
@@ -133041,6 +133744,12 @@ func encodeProjectCheckRunningToProjectCheckRunningTransport(v *ProjectCheckRunn
 		transformed = jsonBuilderNextActionTransport(val)
 		res.NextActions[i] = &transformed
 	}
+
+	return res
+}
+
+func encodeProjectDefaultPermissionToProjectDefaultPermissionTransport(v *ProjectDefaultPermission) *jsonProjectDefaultPermissionTransport {
+	res := &jsonProjectDefaultPermissionTransport{}
 
 	return res
 }
@@ -134271,18 +134980,6 @@ func encodeRoleAgentChoiceToRoleAgentChoiceTransport(v *RoleAgentChoice) *jsonRo
 	return res
 }
 
-func encodeRoleAgentChoiceToRoleAgentChoiceTransport2(v *RoleAgentChoice) *jsonRoleAgentChoiceTransport {
-	res := &jsonRoleAgentChoiceTransport{
-		Yolo:     &v.Yolo,
-		Client:   &v.Client,
-		Program:  &v.Program,
-		Model:    v.Model,
-		Thinking: v.Thinking,
-	}
-
-	return res
-}
-
 func encodeRunApprovalAvailableToRunApprovalAvailableTransport(v *RunApprovalAvailable) *jsonRunApprovalAvailableTransport {
 	res := &jsonRunApprovalAvailableTransport{}
 
@@ -134359,12 +135056,84 @@ func encodeRunningLiveTargetToRunningLiveTargetTransport(v *RunningLiveTarget) *
 
 func encodeSavedAgentChoiceToSavedAgentChoiceTransport(v *SavedAgentChoice) *jsonSavedAgentChoiceTransport {
 	res := &jsonSavedAgentChoiceTransport{
-		Yolo:     v.Yolo,
 		Client:   &v.Client,
 		Program:  &v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
 	}
+	var permissionValue jsonRolePermissionTransport
+	switch string(v.Permission.Kind()) {
+	case "project_default":
+		actual, _ := v.Permission.AsProjectDefault()
+		var obj *jsonProjectDefaultPermissionTransport
+		if actual != nil {
+			obj = encodeProjectDefaultPermissionToProjectDefaultPermissionTransport(actual)
+		}
+		u := permissionValue
+		u.SetProjectDefault((*jsonProjectDefaultPermissionTransport)(obj))
+		permissionValue = u
+	case "checks_on":
+		actual, _ := v.Permission.AsChecksOn()
+		var obj *jsonPermissionPromptsTransport
+		if actual != nil {
+			obj = encodePermissionPromptsToPermissionPromptsTransport(actual)
+		}
+		u := permissionValue
+		u.SetChecksOn((*jsonPermissionPromptsTransport)(obj))
+		permissionValue = u
+	case "unattended":
+		actual, _ := v.Permission.AsUnattended()
+		var obj *jsonAgentExecutableTransport
+		if actual != nil {
+			obj = encodeAgentExecutableToAgentExecutableTransport(actual)
+		}
+		u := permissionValue
+		u.SetUnattended((*jsonAgentExecutableTransport)(obj))
+		permissionValue = u
+	}
+	res.Permission = &permissionValue
+
+	return res
+}
+
+func encodeSavedAgentChoiceToSavedAgentChoiceTransport2(v *SavedAgentChoice) *jsonSavedAgentChoiceTransport {
+	res := &jsonSavedAgentChoiceTransport{
+		Client:   &v.Client,
+		Program:  &v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
+	}
+	var permissionValue jsonRolePermissionTransport
+	switch string(v.Permission.Kind()) {
+	case "project_default":
+		actual, _ := v.Permission.AsProjectDefault()
+		var obj *jsonProjectDefaultPermissionTransport
+		if actual != nil {
+			obj = encodeProjectDefaultPermissionToProjectDefaultPermissionTransport(actual)
+		}
+		u := permissionValue
+		u.SetProjectDefault((*jsonProjectDefaultPermissionTransport)(obj))
+		permissionValue = u
+	case "checks_on":
+		actual, _ := v.Permission.AsChecksOn()
+		var obj *jsonPermissionPromptsTransport
+		if actual != nil {
+			obj = encodePermissionPromptsToPermissionPromptsTransport(actual)
+		}
+		u := permissionValue
+		u.SetChecksOn((*jsonPermissionPromptsTransport)(obj))
+		permissionValue = u
+	case "unattended":
+		actual, _ := v.Permission.AsUnattended()
+		var obj *jsonAgentExecutableTransport
+		if actual != nil {
+			obj = encodeAgentExecutableToAgentExecutableTransport(actual)
+		}
+		u := permissionValue
+		u.SetUnattended((*jsonAgentExecutableTransport)(obj))
+		permissionValue = u
+	}
+	res.Permission = &permissionValue
 
 	return res
 }
@@ -137323,7 +138092,7 @@ func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRole
 		res.ChannelReadSeq = &channelReadSeq
 	}
 	if v.Choice != nil {
-		res.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport2(v.Choice)
+		res.Choice = encodeSavedAgentChoiceToSavedAgentChoiceTransport(v.Choice)
 	}
 	if v.Launched != nil {
 		res.Launched = encodeManagedAgentLaunchToManagedAgentLaunchTransport(v.Launched)
@@ -137377,7 +138146,7 @@ func encodeTeamSnapshotToTeamSnapshotTransport(v *TeamSnapshot) *jsonTeamSnapsho
 			res.SavedChoices[tk] = nil
 			continue
 		}
-		res.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport(val)
+		res.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport2(val)
 	}
 	res.DismissedNotices = make([]string, len(v.DismissedNotices))
 	for i, val := range v.DismissedNotices {
@@ -139463,6 +140232,50 @@ func validateAgentBuildReportSubjectJSONValue(path string, value any, descriptio
 				"assignment",
 				"service_key",
 				"target_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateAgentExecutableJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAgentExecutableJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "client":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Coding-agent client family.",
+			); err != nil {
+				return err
+			}
+		case "program":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact installed executable.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"client",
+				"program",
 			})
 		}
 	}
@@ -163998,6 +164811,33 @@ func validateOriginalBriefJSONValue3(path string, value any, description string)
 	return nil
 }
 
+// validatePermissionPromptsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validatePermissionPromptsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
 // validatePersonQuestionRequestJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validatePersonQuestionRequestJSONValue(path string, value any, description string) error {
 	field := path
@@ -164197,6 +165037,33 @@ func validateProgressMilestoneJSONValue(path string, value any, description stri
 				"status",
 				"title",
 			})
+		}
+	}
+	return nil
+}
+
+// validateProjectDefaultPermissionJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProjectDefaultPermissionJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
 		}
 	}
 	return nil
@@ -166636,7 +167503,7 @@ func validateRoleAgentChoiceJSONValue(path string, value any, description string
 		case "yolo":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether to enable this client's advertised unattended permission mode.",
+				typed[key], "Whether this client's advertised unattended permission mode is on. In a suggested choice it is what the next managed start applies; a launch request saves it as the role's permission, unattended for this executable or checks_on.",
 			); err != nil {
 				return err
 			}
@@ -166933,6 +167800,13 @@ func validateSavedAgentChoiceJSONValue(path string, value any, description strin
 			); err != nil {
 				return err
 			}
+		case "permission":
+			if err := validateSavedAgentChoiceJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The role's permission preference. A model edit keeps it; a permission edit in Models replaces it.",
+			); err != nil {
+				return err
+			}
 		case "program":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -166947,24 +167821,55 @@ func validateSavedAgentChoiceJSONValue(path string, value any, description strin
 			); err != nil {
 				return err
 			}
-		case "yolo":
-			if err := validateAgentPolicyJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Explicit permission choice for this executable. When absent, Highbay resolves the project's managed launch default.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"client",
 				"model",
+				"permission",
 				"program",
 				"thinking",
-				"yolo",
 			})
 		}
 	}
 	return nil
+}
+
+// validateSavedAgentChoiceJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSavedAgentChoiceJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "project_default":
+		return validateProjectDefaultPermissionJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "checks_on":
+		return validatePermissionPromptsJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "unattended":
+		return validateAgentExecutableJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
 }
 
 // validateSendTeamMessagePayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
@@ -174791,9 +175696,9 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 				return err
 			}
 		case "choice":
-			if err := validateRoleAgentChoiceJSONValue(
+			if err := validateSavedAgentChoiceJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Configured coding-agent CLI selection for this role when saved.",
+				typed[key], "The role's saved model and permission preference, when saved.",
 			); err != nil {
 				return err
 			}
@@ -180248,6 +181153,39 @@ func checkAgentBuildReportSubjectAgentBuildReportSubjectValue(in *AgentBuildRepo
 func checkAgentBuildReportSubjectBuildTargetIDValue(in BuildTargetID, active map[any]bool) (string, error) {
 	if !utf8.ValidString(string(in)) {
 		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkAgentExecutableValue checks text and cycles before conversion.
+func checkAgentExecutableValue(in *AgentExecutable) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkAgentExecutableAgentExecutableValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkAgentExecutableAgentExecutableValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAgentExecutableAgentExecutableValue(in *AgentExecutable, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Client)) {
+			return generatedJSONChildPath("", "client", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Program)) {
+			return generatedJSONChildPath("", "program", false), fmt.Errorf("invalid UTF-8")
+		}
 	}
 	return "", nil
 }
@@ -193532,6 +194470,33 @@ func checkPendingBriefCorrectionValue(in *PendingBriefCorrection) error {
 	return nil
 }
 
+// checkPermissionPromptsValue checks text and cycles before conversion.
+func checkPermissionPromptsValue(in *PermissionPrompts) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkPermissionPromptsPermissionPromptsValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkPermissionPromptsPermissionPromptsValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkPermissionPromptsPermissionPromptsValue(in *PermissionPrompts, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
 // checkPersonQuestionAnswerValue checks text and cycles before conversion.
 func checkPersonQuestionAnswerValue(in *PersonQuestionAnswer) error {
 	if in == nil {
@@ -193732,6 +194697,33 @@ func checkProjectCheckRunningValue(in *ProjectCheckRunning) error {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
+}
+
+// checkProjectDefaultPermissionValue checks text and cycles before conversion.
+func checkProjectDefaultPermissionValue(in *ProjectDefaultPermission) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkProjectDefaultPermissionProjectDefaultPermissionValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkProjectDefaultPermissionProjectDefaultPermissionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkProjectDefaultPermissionProjectDefaultPermissionValue(in *ProjectDefaultPermission, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
 }
 
 // checkProjectSubjectValue checks text and cycles before conversion.
@@ -195774,6 +196766,24 @@ func checkSavedAgentChoiceSavedAgentChoiceValue(in *SavedAgentChoice, active map
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+		if branch1, ok := in.Permission.AsProjectDefault(); ok {
+			_ = branch1
+			if suffix, err := checkProjectDefaultPermissionProjectDefaultPermissionValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "permission", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Permission.AsChecksOn(); ok {
+			_ = branch1
+			if suffix, err := checkPermissionPromptsPermissionPromptsValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "permission", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Permission.AsUnattended(); ok {
+			_ = branch1
+			if suffix, err := checkAgentExecutableAgentExecutableValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "permission", false), "value", false) + suffix, err
+			}
+		}
 		if !utf8.ValidString(string(in.Client)) {
 			return generatedJSONChildPath("", "client", false), fmt.Errorf("invalid UTF-8")
 		}
@@ -199852,7 +200862,7 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, active map[any]bool
 		if !utf8.ValidString(string(in.Assignment)) {
 			return generatedJSONChildPath("", "assignment", false), fmt.Errorf("invalid UTF-8")
 		}
-		if suffix, err := checkRoleAgentChoiceRoleAgentChoiceValue(in.Choice, active); err != nil {
+		if suffix, err := checkSavedAgentChoiceSavedAgentChoiceValue(in.Choice, active); err != nil {
 			return generatedJSONChildPath("", "choice", false) + suffix, err
 		}
 		if in.AttachedClient != nil {

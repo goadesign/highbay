@@ -122,7 +122,7 @@ var RoleStatus = Type("RoleStatus", func() {
 	Attribute("assignment", String, "unread when this worker owes an assignment read; nothing_owed when it has work and owes no read; no_work when the open build needs nothing from it; unknown when assignments could not be read. The guide has no assignments (no_work).", func() {
 		Enum("unread", "nothing_owed", "no_work", "unknown")
 	})
-	Attribute("choice", RoleAgentChoice, "Configured coding-agent CLI selection for this role when saved.")
+	Attribute("choice", SavedAgentChoice, "The role's saved model and permission preference, when saved.")
 	Attribute("attached_client", String, "Coding-agent client observed for a session the person attached, when known.", func() {
 		Enum("claude", "codex", "antigravity", "cursor", "opencode")
 	})
@@ -691,7 +691,7 @@ func teamMethods() {
 		Payload(func() {
 			Attribute("role", String, "Project role to configure for its next launch.", func() { Enum("guide", "skeptic", "builder", "test_writer") })
 			Attribute("choice", RoleAgentModel, "New model preference, or the executable selected when the permission control was edited.")
-			Attribute("unattended", Boolean, "Explicit permission edit in Models. Omit when changing the executable, model, or effort only.")
+			Attribute("unattended", Boolean, "Explicit permission edit in Models: true saves unattended for the choice's executable, false saves checks_on, and the saved model stays. Omit when changing the executable, model, or effort only: the role keeps its saved permission, or project_default when it had none.")
 			Required("role", "choice")
 		})
 		Error("conflict", ErrorResult, "The role's saved executable changed before the permission edit was applied.")

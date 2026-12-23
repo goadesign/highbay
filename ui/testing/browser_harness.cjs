@@ -2269,6 +2269,12 @@ async function runFirstBriefScenario(dt, input, facts) {
   };
   const closeModels = "document.getElementById('highbay-agents-models-close').click(), true";
   await saveArchitectChoice("Claude Code");
+  // Unattended was saved for Codex. Claude Code supports the mode, but that
+  // permission does not carry over; switching back to Codex below restores it.
+  if ((await until(tab, `(${architectPermissions})?.checked === false`)).timed_out) {
+    throw new Error("Models carried the Codex permission to Claude Code");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "models-permission-switched-away");
   await evaluate(tab, closeModels);
   if ((await until(tab, `document.activeElement === (${designAgentsButton})`)).timed_out) {
     throw new Error("Closing Models did not return to the launch settings trigger");
@@ -2281,6 +2287,26 @@ async function runFirstBriefScenario(dt, input, facts) {
   await evaluate(tab, `(${launchModels}).focus(), (${launchModels}).click(), true`);
   if ((await until(tab, modelsFocused)).timed_out) throw new Error("Models did not reopen");
   await saveArchitectChoice("Codex");
+  if ((await until(tab, `(${architectPermissions})?.checked === true`)).timed_out) {
+    throw new Error("Switching back to Codex did not restore its saved permission");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "models-permission-switched-back");
+  // A Codex update can drop its unattended mode. The saved opt-in stays on,
+  // and Models says the next start keeps the prompts.
+  const reportPromptsKept = async (keeps) => {
+    const response = await fetch(input.origin + "/__test/codex-keeps-prompts?keeps=" + keeps, { method: "POST" });
+    if (!response.ok) throw new Error("Could not change the options the Codex fixture reports");
+    await evaluate(tab, `(${checkInstalledAgents}).click(), true`);
+  };
+  const promptsKept = `${modelsPanel}?.textContent.includes("Setting saved. Codex will still ask for permission.")`;
+  await reportPromptsKept(true);
+  if ((await until(tab, `(${promptsKept}) && (${architectPermissions})?.checked === true &&
+      (${architectPermissions})?.disabled === false`)).timed_out) {
+    throw new Error("Models did not keep the saved setting changeable and say that Codex will still ask for permission");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "models-permission-prompts-kept");
+  await reportPromptsKept(false);
+  if ((await until(tab, `!(${promptsKept})`)).timed_out) throw new Error("Models kept the note after Codex reported its mode again");
   const savesPermissions = (request) => request.method === "PUT" && request.url.endsWith("/team/roles/guide/choice");
   for (const skip of [false, true, false]) {
     const count = tab.requests.filter(savesPermissions).length;

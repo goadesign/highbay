@@ -855,7 +855,7 @@ func marshalProjectRoleStatusToRoleStatusResponseBody(v *project.RoleStatus) *Ro
 		ChannelReadSeq:   v.ChannelReadSeq,
 	}
 	if v.Choice != nil {
-		res.Choice = marshalProjectRoleAgentChoiceToRoleAgentChoiceResponseBody(v.Choice)
+		res.Choice = marshalProjectSavedAgentChoiceToSavedAgentChoiceResponseBody(v.Choice)
 	}
 	if v.Launched != nil {
 		res.Launched = marshalProjectManagedAgentLaunchToManagedAgentLaunchResponseBody(v.Launched)
@@ -877,16 +877,76 @@ func marshalProjectRoleStatusToRoleStatusResponseBody(v *project.RoleStatus) *Ro
 	return res
 }
 
-// marshalProjectRoleAgentChoiceToRoleAgentChoiceResponseBody builds a value of
-// type *RoleAgentChoiceResponseBody from a value of type
-// *project.RoleAgentChoice.
-func marshalProjectRoleAgentChoiceToRoleAgentChoiceResponseBody(v *project.RoleAgentChoice) *RoleAgentChoiceResponseBody {
-	res := &RoleAgentChoiceResponseBody{
-		Yolo:     v.Yolo,
+// marshalProjectSavedAgentChoiceToSavedAgentChoiceResponseBody builds a value
+// of type *SavedAgentChoiceResponseBody from a value of type
+// *project.SavedAgentChoice.
+func marshalProjectSavedAgentChoiceToSavedAgentChoiceResponseBody(v *project.SavedAgentChoice) *SavedAgentChoiceResponseBody {
+	res := &SavedAgentChoiceResponseBody{
 		Client:   v.Client,
 		Program:  v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
+	}
+	if v.Permission.Kind() != "" {
+		switch string(v.Permission.Kind()) {
+		case "project_default":
+			actual, _ := v.Permission.AsProjectDefault()
+			var obj *ProjectDefaultPermissionResponseBody
+			if actual != nil {
+				obj = marshalProjectProjectDefaultPermissionToProjectDefaultPermissionResponseBody(actual)
+			}
+			u := res.Permission
+			u.SetProjectDefault((*ProjectDefaultPermissionResponseBody)(obj))
+			res.Permission = u
+		case "checks_on":
+			actual, _ := v.Permission.AsChecksOn()
+			var obj *PermissionPromptsResponseBody
+			if actual != nil {
+				obj = marshalProjectPermissionPromptsToPermissionPromptsResponseBody(actual)
+			}
+			u := res.Permission
+			u.SetChecksOn((*PermissionPromptsResponseBody)(obj))
+			res.Permission = u
+		case "unattended":
+			actual, _ := v.Permission.AsUnattended()
+			var obj *AgentExecutableResponseBody
+			if actual != nil {
+				obj = marshalProjectAgentExecutableToAgentExecutableResponseBody(actual)
+			}
+			u := res.Permission
+			u.SetUnattended((*AgentExecutableResponseBody)(obj))
+			res.Permission = u
+		}
+	}
+
+	return res
+}
+
+// marshalProjectProjectDefaultPermissionToProjectDefaultPermissionResponseBody
+// builds a value of type *ProjectDefaultPermissionResponseBody from a value of
+// type *project.ProjectDefaultPermission.
+func marshalProjectProjectDefaultPermissionToProjectDefaultPermissionResponseBody(v *project.ProjectDefaultPermission) *ProjectDefaultPermissionResponseBody {
+	res := &ProjectDefaultPermissionResponseBody{}
+
+	return res
+}
+
+// marshalProjectPermissionPromptsToPermissionPromptsResponseBody builds a
+// value of type *PermissionPromptsResponseBody from a value of type
+// *project.PermissionPrompts.
+func marshalProjectPermissionPromptsToPermissionPromptsResponseBody(v *project.PermissionPrompts) *PermissionPromptsResponseBody {
+	res := &PermissionPromptsResponseBody{}
+
+	return res
+}
+
+// marshalProjectAgentExecutableToAgentExecutableResponseBody builds a value of
+// type *AgentExecutableResponseBody from a value of type
+// *project.AgentExecutable.
+func marshalProjectAgentExecutableToAgentExecutableResponseBody(v *project.AgentExecutable) *AgentExecutableResponseBody {
+	res := &AgentExecutableResponseBody{
+		Client:  v.Client,
+		Program: v.Program,
 	}
 
 	return res

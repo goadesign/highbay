@@ -253,8 +253,11 @@ before you start. It reads model choices and sign-in status when you open the
 picker or **Models**. The Architect starts when needed after the request is
 saved. The Skeptic uses its choice when there is a proposal to review.
 Open **Models** to read what **Skip permission prompts** allows for that client
-and change the permission setting for its next managed start. If Highbay finds
-no installed client, install one and select **Check installed agents**.
+and change the permission setting for its next managed start. Turning it on
+applies to that client only: after you choose another client, the role starts
+with permission prompts until you turn the setting on there, and choosing the
+first client again restores it. If Highbay finds no installed client, install
+one and select **Check installed agents**.
 
 Open the project name to return to the project list and start another request.
 Open **Your request** to read your original words and files while you follow
