@@ -385,7 +385,7 @@ var _ = Story("Order Lookup", func() {
 		harnessGoMod, err := os.ReadFile(filepath.Join(buildDir, "go.mod"))
 		require.NoError(t, err)
 		assert.NotContains(t, string(harnessGoMod), harnessStoryModule)
-		harnessModules, err := gocmd.listModules(ctx, buildDir, filepath.Join(logDir, "verify-modules.log"), "-mod=readonly")
+		harnessModules, err := gocmd.listModules(ctx, buildDir, filepath.Join(logDir, "verify-modules.log"), "all")
 		require.NoError(t, err)
 		assert.NotContains(t, harnessModules, harnessStoryModule)
 
