@@ -1,13 +1,14 @@
 // Baseline check execution, captured check-output reading, isolated baseline
 // test repair, and migrate-first legacy cleanup orchestration for Discover.
-import { baselineEvidenceForOperation, type BaselineLogSelection, type BaselineOutputState, type CheckDetails } from "./domain/adoption";
+import { baselineEvidenceForOperation, currentServiceImports, type BaselineLogSelection, type BaselineOutputState, type CheckDetails } from "./domain/adoption";
+import type { AffectedFilesSelection } from "./features/project/affected-files-pane";
 import { appendCheckOutput } from "./domain/check-log";
 import type { CleanupStoryReportState } from "./domain/migration";
 import type { CheckedFileSourceRead, RepairDiffState, RepairFileState, ReviewedFile } from "./domain/test-repair";
 import type { Outcome } from "./transport";
 import type {
-  BaselineTestFailure, CheckedFileSource, GetLegacyCleanupFileSourceRequest, GetRepositoryFindingFileRequest,
-  GetTestRepairFileRequest, LegacyCleanup, Operations, RepositoryFindingFile, TestRepair, WorkspaceAdoption, WorkspaceOverview,
+  BaselineTestFailure, CheckedFileSource, GetLegacyCleanupFileSourceRequest,
+  GetTestRepairFileRequest, LegacyCleanup, Operations, TestRepair, WorkspaceAdoption, WorkspaceOverview,
 } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
 
@@ -48,20 +49,10 @@ function actionState<Step>(): ActionState<Step> {
 export type WorkingCopySelection =
   Pick<Operations["list_build_working_copy_files"]["request"], "target_id" | "review_id"> & { lastCheckPath?: string };
 
-// RepositoryFindingRead follows the selected path while the server checks
-// that the current finding still identifies that file and version.
-export type RepositoryFindingRead = { selected: GetRepositoryFindingFileRequest } & (
-  | { status: "loading" }
-  | { status: "ready"; file: RepositoryFindingFile }
-  | { status: "stale" }
-  | { status: "unavailable"; message: string }
-);
-
 // Evidence is the check output or selected file open beside the workspace.
 export type Evidence =
   | { kind: "output"; output: BaselineOutputState; opener: HTMLButtonElement }
-  | { kind: "repository_file"; read: RepositoryFindingRead }
-  | { kind: "import_file"; opID: string; path: string }
+  | { kind: "affected_files"; selection: AffectedFilesSelection }
   | { kind: "repair_file"; file: RepairFileState; source?: CheckedFileSourceRead }
   | { kind: "cleanup_source"; selected: GetLegacyCleanupFileSourceRequest; baseCommit: string; source: CheckedFileSourceRead }
   | { kind: "working_copy"; review: WorkingCopySelection };
@@ -154,7 +145,6 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     confirmedRepairKey: null as string | null,
     cleanup: actionState<"start" | "skip" | "approve" | "discard">(),
     confirmedCleanupKey: null as string | null,
-    findingRecheck: 0,
     evidence: null as Evidence | null,
     diff: emptyDiff(),
     storyReport: emptyStoryReport(),
@@ -169,7 +159,6 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     state.confirmedRepairKey = null;
     state.cleanup = actionState();
     state.confirmedCleanupKey = null;
-    state.findingRecheck = 0;
     state.diff = emptyDiff();
     state.storyReport = emptyStoryReport();
   }
@@ -201,14 +190,9 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     return state.evidence?.kind === "output" ? state.evidence.output : undefined;
   }
 
-  // isOutputOpen and openImportPath answer what the side place shows for one check.
+  // isOutputOpen tells whether the side place shows this check's output.
   function isOutputOpen(opID: string): boolean {
     return shownOutput()?.opID === opID;
-  }
-
-  function openImportPath(opID: string): string | undefined {
-    const evidence = state.evidence;
-    return evidence?.kind === "import_file" && evidence.opID === opID ? evidence.path : undefined;
   }
 
   function closeRepairDiff() {
@@ -380,8 +364,10 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     host.render();
   }
 
-  function openImportFile(opID: string, path: string) {
-    showEvidence({ kind: "import_file", opID, path });
+  // openAffectedFiles lets Discover replace any open evidence with the
+  // selected finding or check, opening a concrete example or its file list.
+  function openAffectedFiles(selection: AffectedFilesSelection) {
+    if (host.canAct()) showEvidence({ kind: "affected_files", selection });
   }
 
   // openWorkingCopyFiles shows the current files for one unresolved review.
@@ -389,42 +375,24 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     if (host.canAct()) showEvidence({ kind: "working_copy", review });
   }
 
-  // openRepositoryFindingFile shows the file only from the version the server
-  // can still authorize. A newer selection discards the old reply.
-  async function openRepositoryFindingFile(selected: GetRepositoryFindingFileRequest) {
-    if (!host.canAct()) return;
-    showEvidence({ kind: "repository_file", read: { selected, status: "loading" } });
-    const seq = evidenceSeq;
-    const controller = new AbortController();
-    sourceRead = controller;
-    const result = await host.request("get_repository_finding_file", selected, controller.signal);
-    if (controller.signal.aborted || seq !== evidenceSeq) return;
-    sourceRead = undefined;
-    state.evidence = { kind: "repository_file", read: result.ok
-      ? { selected, status: "ready", file: result.result }
-      : result.status === 409 || result.status === 404
-        ? { selected, status: "stale" }
-        : { selected, status: "unavailable", message: result.message } };
-    host.render();
-  }
-
-  // reconcileRepositoryFindings clears the file when a newer scan replaces
-  // its finding. The workspace renders after accepting that scan.
-  function reconcileRepositoryFindings(adoption: WorkspaceAdoption | undefined) {
+  // reconcileAffectedFiles closes the pane when a scan or baseline check
+  // replaces its selection. Unmounting stops pending page and source reads.
+  function reconcileAffectedFiles(adoption: WorkspaceAdoption | undefined) {
     const evidence = state.evidence;
-    if (evidence?.kind !== "repository_file") return;
-    const { selection } = evidence.read.selected;
-    if (adoption?.repository.findings.some(({ files }) =>
-      files.type === "listed" && files.value.selection === selection)) return;
-    clearEvidence();
+    if (evidence?.kind !== "affected_files") return;
+    const { selection } = evidence;
+    const baseline = currentServiceImports(adoption)?.baseline;
+    const current = selection.kind === "finding"
+      ? adoption?.repository.findings.some(({ files }) =>
+        files.type === "listed" && files.value.selection === selection.selection)
+      : baseline?.op_id === selection.opID && baseline.commit === selection.commit;
+    if (!current) clearEvidence();
   }
 
   // recheckRepositoryFindings drops reads and pages from the prior check,
   // including a local file whose path still appears after rescanning.
   function recheckRepositoryFindings(): Promise<boolean> {
-    state.findingRecheck += 1;
-    if (state.evidence?.kind === "repository_file") closeEvidence();
-    else host.render();
+    if (state.evidence?.kind === "affected_files" && state.evidence.selection.kind === "finding") closeEvidence();
     return host.refresh();
   }
 
@@ -523,7 +491,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     if (output?.failures !== undefined && baselineEvidenceForOperation(output.opID, adoption, repair) === undefined) {
       clearEvidence();
     }
-    reconcileRepositoryFindings(adoption);
+    reconcileAffectedFiles(adoption);
     reconcileRepairReview(repair);
     reconcileCleanupReview(cleanup);
     const diff = state.diff;
@@ -806,9 +774,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     resetSession,
     closeEvidence,
     isOutputOpen,
-    openImportFile,
-    openImportPath,
-    openRepositoryFindingFile,
+    openAffectedFiles,
     reconcileWorkspace,
     recheckRepositoryFindings,
     openRepairFile,

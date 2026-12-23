@@ -1847,7 +1847,7 @@ func BuildGetBaselineTestSourcePayload(highbayGetBaselineTestSourceOpID *string,
 
 // BuildListRepositoryFindingFilesPayload builds the payload for the highbay
 // list_repository_finding_files endpoint from CLI flags.
-func BuildListRepositoryFindingFilesPayload(highbayListRepositoryFindingFilesSelection *string, highbayListRepositoryFindingFilesCursor *string) (*highbay.ListRepositoryFindingFilesPayload, error) {
+func BuildListRepositoryFindingFilesPayload(highbayListRepositoryFindingFilesSelection *string, highbayListRepositoryFindingFilesQuery *string, highbayListRepositoryFindingFilesCursor *string) (*highbay.ListRepositoryFindingFilesPayload, error) {
 	var err error
 	var selection string
 	{
@@ -1858,6 +1858,18 @@ func BuildListRepositoryFindingFilesPayload(highbayListRepositoryFindingFilesSel
 		err = goa.MergeErrors(err, goa.ValidatePattern("selection", selection, "^[0-9a-f]{64}$"))
 		if err != nil {
 			return nil, err
+		}
+	}
+	var query *string
+	{
+		if highbayListRepositoryFindingFilesQuery != nil {
+			query = highbayListRepositoryFindingFilesQuery
+			if utf8.RuneCountInString(*highbayListRepositoryFindingFilesQuery) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *highbayListRepositoryFindingFilesQuery, utf8.RuneCountInString(*highbayListRepositoryFindingFilesQuery), 512, false))
+			}
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 	var cursor *string
@@ -1874,6 +1886,7 @@ func BuildListRepositoryFindingFilesPayload(highbayListRepositoryFindingFilesSel
 	}
 	v := &highbay.ListRepositoryFindingFilesPayload{}
 	v.Selection = highbay.RepositoryFindingFileSelection(selection)
+	v.Query = query
 	v.Cursor = cursor
 
 	return v, nil
@@ -1919,7 +1932,7 @@ func BuildGetRepositoryFindingFilePayload(highbayGetRepositoryFindingFileSelecti
 
 // BuildListServiceImportFilesPayload builds the payload for the highbay
 // list_service_import_files endpoint from CLI flags.
-func BuildListServiceImportFilesPayload(highbayListServiceImportFilesOpID *string, highbayListServiceImportFilesCommit *string, highbayListServiceImportFilesCursor *string) (*highbay.ListServiceImportFilesPayload, error) {
+func BuildListServiceImportFilesPayload(highbayListServiceImportFilesOpID *string, highbayListServiceImportFilesCommit *string, highbayListServiceImportFilesQuery *string, highbayListServiceImportFilesCategory *string, highbayListServiceImportFilesCursor *string) (*highbay.ListServiceImportFilesPayload, error) {
 	var err error
 	var opID string
 	{
@@ -1939,6 +1952,30 @@ func BuildListServiceImportFilesPayload(highbayListServiceImportFilesOpID *strin
 			return nil, err
 		}
 	}
+	var query *string
+	{
+		if highbayListServiceImportFilesQuery != nil {
+			query = highbayListServiceImportFilesQuery
+			if utf8.RuneCountInString(*highbayListServiceImportFilesQuery) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *highbayListServiceImportFilesQuery, utf8.RuneCountInString(*highbayListServiceImportFilesQuery), 512, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var category *string
+	{
+		if highbayListServiceImportFilesCategory != nil {
+			category = highbayListServiceImportFilesCategory
+			if !(*highbayListServiceImportFilesCategory == "other_service" || *highbayListServiceImportFilesCategory == "shared_package" || *highbayListServiceImportFilesCategory == "direct_pulse" || *highbayListServiceImportFilesCategory == "outside_service" || *highbayListServiceImportFilesCategory == "ignored_source" || *highbayListServiceImportFilesCategory == "client_files") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("category", *highbayListServiceImportFilesCategory, []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	var cursor *string
 	{
 		if highbayListServiceImportFilesCursor != nil {
@@ -1954,6 +1991,11 @@ func BuildListServiceImportFilesPayload(highbayListServiceImportFilesOpID *strin
 	v := &highbay.ListServiceImportFilesPayload{}
 	v.OpID = opID
 	v.Commit = highbay.RepositoryCommit(commit)
+	v.Query = query
+	if category != nil {
+		tmpcategory := highbay.ServiceImportCategory(*category)
+		v.Category = &tmpcategory
+	}
 	v.Cursor = cursor
 
 	return v, nil

@@ -6309,6 +6309,7 @@ func DecodeListRepositoryFindingFilesRequest(mux goahttp.Muxer, decoder func(*ht
 		var payload *highbay.ListRepositoryFindingFilesPayload
 		var (
 			selection string
+			query     *string
 			cursor    *string
 			err       error
 		)
@@ -6318,6 +6319,15 @@ func DecodeListRepositoryFindingFilesRequest(mux goahttp.Muxer, decoder func(*ht
 			err = goa.MergeErrors(err, goa.MissingFieldError("selection", "query string"))
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("selection", selection, "^[0-9a-f]{64}$"))
+		queryRaw := qp.Get("query")
+		if queryRaw != "" {
+			query = &queryRaw
+		}
+		if query != nil {
+			if utf8.RuneCountInString(*query) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *query, utf8.RuneCountInString(*query), 512, false))
+			}
+		}
 		cursorRaw := qp.Get("cursor")
 		if cursorRaw != "" {
 			cursor = &cursorRaw
@@ -6330,7 +6340,7 @@ func DecodeListRepositoryFindingFilesRequest(mux goahttp.Muxer, decoder func(*ht
 		if err != nil {
 			return payload, err
 		}
-		payload = NewListRepositoryFindingFilesPayload(selection, cursor)
+		payload = NewListRepositoryFindingFilesPayload(selection, query, cursor)
 
 		return payload, nil
 	}
@@ -6550,10 +6560,12 @@ func DecodeListServiceImportFilesRequest(mux goahttp.Muxer, decoder func(*http.R
 	return func(r *http.Request) (*highbay.ListServiceImportFilesPayload, error) {
 		var payload *highbay.ListServiceImportFilesPayload
 		var (
-			opID   string
-			commit string
-			cursor *string
-			err    error
+			opID     string
+			commit   string
+			query    *string
+			category *string
+			cursor   *string
+			err      error
 		)
 		qp := r.URL.Query()
 		opID = qp.Get("op_id")
@@ -6565,6 +6577,24 @@ func DecodeListServiceImportFilesRequest(mux goahttp.Muxer, decoder func(*http.R
 			err = goa.MergeErrors(err, goa.MissingFieldError("commit", "query string"))
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("commit", commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		queryRaw := qp.Get("query")
+		if queryRaw != "" {
+			query = &queryRaw
+		}
+		if query != nil {
+			if utf8.RuneCountInString(*query) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *query, utf8.RuneCountInString(*query), 512, false))
+			}
+		}
+		categoryRaw := qp.Get("category")
+		if categoryRaw != "" {
+			category = &categoryRaw
+		}
+		if category != nil {
+			if !(*category == "other_service" || *category == "shared_package" || *category == "direct_pulse" || *category == "outside_service" || *category == "ignored_source" || *category == "client_files") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("category", *category, []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+			}
+		}
 		cursorRaw := qp.Get("cursor")
 		if cursorRaw != "" {
 			cursor = &cursorRaw
@@ -6577,7 +6607,7 @@ func DecodeListServiceImportFilesRequest(mux goahttp.Muxer, decoder func(*http.R
 		if err != nil {
 			return payload, err
 		}
-		payload = NewListServiceImportFilesPayload(opID, commit, cursor)
+		payload = NewListServiceImportFilesPayload(opID, commit, query, category, cursor)
 
 		return payload, nil
 	}
@@ -18915,22 +18945,33 @@ func marshalHighbayCurrentLocalFileToCurrentLocalFileResponseBody(v *highbay.Cur
 	return res
 }
 
-// marshalHighbayServiceImportFileGroupToServiceImportFileGroupResponseBody
-// builds a value of type *ServiceImportFileGroupResponseBody from a value of
-// type *highbay.ServiceImportFileGroup.
-func marshalHighbayServiceImportFileGroupToServiceImportFileGroupResponseBody(v *highbay.ServiceImportFileGroup) *ServiceImportFileGroupResponseBody {
-	res := &ServiceImportFileGroupResponseBody{
+// marshalHighbayServiceImportPathToServiceImportPathResponseBody builds a
+// value of type *ServiceImportPathResponseBody from a value of type
+// *highbay.ServiceImportPath.
+func marshalHighbayServiceImportPathToServiceImportPathResponseBody(v *highbay.ServiceImportPath) *ServiceImportPathResponseBody {
+	res := &ServiceImportPathResponseBody{
+		Path: v.Path,
+	}
+	if v.Categories != nil {
+		res.Categories = make([]string, len(v.Categories))
+		for i, val := range v.Categories {
+			res.Categories[i] = string(val)
+		}
+	} else {
+		res.Categories = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayServiceImportRuleToServiceImportRuleResponseBody builds a
+// value of type *ServiceImportRuleResponseBody from a value of type
+// *highbay.ServiceImportRule.
+func marshalHighbayServiceImportRuleToServiceImportRuleResponseBody(v *highbay.ServiceImportRule) *ServiceImportRuleResponseBody {
+	res := &ServiceImportRuleResponseBody{
 		Category: string(v.Category),
 		Policy:   v.Policy,
 		Total:    v.Total,
-	}
-	if v.Files != nil {
-		res.Files = make([]string, len(v.Files))
-		for i, val := range v.Files {
-			res.Files[i] = val
-		}
-	} else {
-		res.Files = []string{}
 	}
 
 	return res

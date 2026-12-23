@@ -94,17 +94,38 @@ func TestCommittedRepositoryFindingFiles(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotNil(t, first.NextCursor)
-	assert.Equal(t, warnings[:40], first.Files)
+	assert.Equal(t, warnings[:adoptionFilePageSize], first.Files)
 	assert.Equal(t, len(warnings), first.Total)
-	last, err := client.ListRepositoryFindingFiles(owner, &genhighbay.ListRepositoryFindingFilesPayload{
+	assert.Zero(t, first.Offset)
+	assert.Nil(t, first.PreviousCursor)
+	second, err := client.ListRepositoryFindingFiles(owner, &genhighbay.ListRepositoryFindingFilesPayload{
 		Selection: warning.Selection, Cursor: first.NextCursor,
 	})
 	require.NoError(t, err)
-	assert.Equal(t, warnings[40:], last.Files)
-	assert.Equal(t, len(warnings), last.Total)
-	assert.Nil(t, last.NextCursor)
+	assert.Equal(t, adoptionFilePageSize, second.Offset)
+	assert.Equal(t, warnings[adoptionFilePageSize:2*adoptionFilePageSize], second.Files)
+	back, err := client.ListRepositoryFindingFiles(owner, &genhighbay.ListRepositoryFindingFilesPayload{
+		Selection: warning.Selection, Cursor: second.PreviousCursor,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, first, back)
+	match, err := client.ListRepositoryFindingFiles(owner, &genhighbay.ListRepositoryFindingFilesPayload{
+		Selection: warning.Selection, Query: new("SOURCE-42.GO"),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, &genhighbay.RepositoryFindingFilePage{Files: warnings[42:], Total: 1}, match)
+	empty, err := client.ListRepositoryFindingFiles(owner, &genhighbay.ListRepositoryFindingFilesPayload{
+		Selection: warning.Selection, Query: new("absent"),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, &genhighbay.RepositoryFindingFilePage{Files: []*genhighbay.RepositoryFindingPath{}}, empty)
+	link, err := client.ListRepositoryFindingFiles(owner, &genhighbay.ListRepositoryFindingFilesPayload{
+		Selection: workspace.Selection, Query: new("LINK/GO.WORK"),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, &genhighbay.RepositoryFindingFilePage{Files: workspace.Preview[3:4], Total: 1}, link)
 	manual, err := client.GetRepositoryFindingFile(owner, &genhighbay.GetRepositoryFindingFilePayload{
-		Selection: warning.Selection, Path: last.Files[0].Path,
+		Selection: warning.Selection, Path: warnings[42].Path,
 	})
 	require.NoError(t, err)
 	manualText, ok := manual.Content.AsText()
@@ -113,7 +134,11 @@ func TestCommittedRepositoryFindingFiles(t *testing.T) {
 	_, err = client.ListRepositoryFindingFiles(owner, &genhighbay.ListRepositoryFindingFilesPayload{
 		Selection: workspace.Selection, Cursor: first.NextCursor,
 	})
-	require.ErrorContains(t, err, "next page of this finding")
+	assert.Equal(t, "unprocessable", goaErrorName(err))
+	_, err = client.ListRepositoryFindingFiles(owner, &genhighbay.ListRepositoryFindingFilesPayload{
+		Selection: warning.Selection, Query: new("manual"), Cursor: first.NextCursor,
+	})
+	assert.Equal(t, "unprocessable", goaErrorName(err))
 
 	// Edited local copies and a committed symlink never supply committed text.
 	writeTree(t, repo, map[string]string{"go.work": "local copy\n", "backend/go.work": "other local copy\n"})

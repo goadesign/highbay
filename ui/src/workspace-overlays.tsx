@@ -4,7 +4,7 @@ import { PauseBuildDialog, SetAsideDialog, type PausableBuild, type SetAsideSele
 import { BaselineOutputPane } from "./features/project/adoption-panel";
 import { CleanupStoryReportDialog } from "./features/project/migration-panel";
 import { RepairFilePane } from "./features/project/repair-file-pane";
-import { RepositoryFindingFilePane } from "./features/project/repository-finding-files";
+import { AffectedFilesPane, affectedFilesKey } from "./features/project/affected-files-pane";
 import { RepairDiffDialog } from "./features/project/test-repair-panel";
 import { CheckedFileSourceContent } from "./features/project/checked-file-source";
 import { WorkspaceReference } from "./features/project/project-view";
@@ -30,6 +30,7 @@ import {
 import { changeRevisionKey, workspaceURL, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import type { BrowserSession, ChangeCard, StudioSnapshot, TeamRoleState, UpdateStatusResult, WorkspaceActivity as ObservedActivity, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
+import type { Transport } from "./transport";
 import { phoneQuery, WorkspaceActivity, type AnswerHandoff } from "./workspace-activity";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
@@ -155,6 +156,7 @@ export interface WorkspaceOverlaysProps {
   singleServiceKey: string | undefined;
   settledWorkerHandles?: ReadonlySet<string>;
   adoption: AdoptionController;
+  request: Transport;
   agents: AgentsController;
   companion: CompanionController;
   onNavigate: (next: WorkspaceAddress, content?: SelectedChangeContent | null,
@@ -234,7 +236,7 @@ export function WorkspaceOverlays({
   disabled, buildBusy, buildToPause,
   onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
   card, selected, mergedDesign, session, workspace, working, changes, buildStatus,
-  serviceTitles, singleServiceKey, settledWorkerHandles, adoption, agents, companion, onNavigate, onRender,
+  serviceTitles, singleServiceKey, settledWorkerHandles, adoption, request, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
   const { team } = workspace;
   // Return to the precise displayed Build line while it exists. Once a
@@ -367,15 +369,10 @@ export function WorkspaceOverlays({
             : undefined}
         />
       ) : null}
-      {evidence?.kind === "repository_file" ? (
-        <RepositoryFindingFilePane
-          key={JSON.stringify(evidence.read.selected)}
-          read={evidence.read}
-          disabled={disabled}
-          onClose={adoption.closeEvidence}
-          onRetry={() => void adoption.openRepositoryFindingFile(evidence.read.selected)}
-          onRecheck={() => void adoption.recheckRepositoryFindings()}
-        />
+      {evidence?.kind === "affected_files" ? (
+        <AffectedFilesPane key={affectedFilesKey(evidence.selection)}
+          selection={evidence.selection} request={request} disabled={disabled}
+          onClose={adoption.closeEvidence} onRecheck={() => void adoption.recheckRepositoryFindings()} />
       ) : null}
       {evidence?.kind === "cleanup_source" ? (
         <DetailPane key={JSON.stringify(evidence.selected)} place="side" title={displayFilePath(evidence.selected.path)}

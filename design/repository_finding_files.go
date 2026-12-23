@@ -43,14 +43,15 @@ var NoRepositoryFindingFiles = Type("NoRepositoryFindingFiles", func() {
 
 // RepositoryFindingFilePage lists a bounded page of one finding's files.
 var RepositoryFindingFilePage = Type("RepositoryFindingFilePage", func() {
-	Description("A page of existing files the selected finding names, in ascending path order.")
+	Description("One page of matching paths the selected finding names, in ascending path order.")
 	Attribute("files", ArrayOf(RepositoryFindingPath), "Paths in this page, in the same order as the finding preview.", func() {
-		MinLength(1)
-		MaxLength(40)
+		MaxLength(15)
 	})
-	Attribute("total", Int, "Number of distinct paths in the selected finding across all pages.", func() { Minimum(1) })
-	Attribute("next_cursor", String, "Cursor for the next page of the same finding. Absent after the last page.")
-	Required("files", "total")
+	Attribute("offset", Int, "Number of matching paths before this page.", func() { Minimum(0) })
+	Attribute("total", Int, "Number of distinct paths in the finding that match the applied query.", func() { Minimum(0) })
+	Attribute("previous_cursor", String, "Cursor for the preceding page of the same finding and search.")
+	Attribute("next_cursor", String, "Cursor for the following page of the same finding and search.")
+	Required("files", "offset", "total")
 })
 
 // CurrentLocalFile identifies content read from the selected folder before the first commit.
@@ -81,18 +82,20 @@ func repositoryFindingFileMethods() {
 		Description("List one page of files the current repository finding names, in path order.")
 		Payload(func() {
 			Attribute("selection", RepositoryFindingFileSelection, "The selection in the repository finding's file summary.")
-			Attribute("cursor", String, "Cursor returned for the next page of these files. Omit for the first page.", func() {
+			Attribute("query", String, "Case-insensitive substring of a path or its printable label. Omit to list all paths.", func() { MaxLength(512) })
+			Attribute("cursor", String, "Cursor returned for an adjacent page of this finding and search. Omit for the first page.", func() {
 				MaxLength(512)
 			})
 			Required("selection")
 		})
 		Result(RepositoryFindingFilePage)
 		Error("conflict", ErrorResult, "The finding changed. Select Check again to read the current files.")
-		Error("unprocessable", ErrorResult, "The cursor is invalid or belongs to a different selection.")
+		Error("unprocessable", ErrorResult, "The cursor is invalid, belongs to another finding or search, or is past the end.")
 		Error("unavailable", ErrorResult, "Highbay could not check the current files.")
 		HTTP(func() {
 			GET("/workspace/adoption/repository-findings/files")
 			Param("selection")
+			Param("query")
 			Param("cursor")
 			Response(StatusOK)
 			Response("conflict", StatusConflict)

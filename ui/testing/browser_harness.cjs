@@ -5283,51 +5283,80 @@ async function checkRepositoryFindingInDiscover(tab, input) {
   const blocker = await until(tab, `document.querySelector('.adoption-blockers')?.textContent.includes('Your draft will be here') &&
     !document.querySelector('textarea[name=brief]')`);
   if (blocker.timed_out) throw new Error("Discover did not keep the unsent request while the repository was blocked");
-  const firstRows = await evaluate(tab, `(() => {
-    const list = document.querySelector('.adoption-blockers .adoption-file-list');
-    return list?.children.length === 5 && list.querySelectorAll('button').length === 1 &&
-      list.querySelector('.adoption-path-only code')?.textContent === 'link-1/go.work' &&
-      list.querySelector('.adoption-path-only span')?.textContent === 'Non-regular file';
-  })()`);
-  if (!firstRows) throw new Error("the mixed workspace finding did not list its links as plain paths alongside the regular file");
+  const preview = await evaluate(tab, "document.querySelector('.adoption-blockers .adoption-file-group button code')?.textContent");
+  if (preview !== "go.work") throw new Error("the workspace finding did not retain its regular example: " + preview);
   await captureBriefScreens(tab, input.capture_directory, "adoption-workspace-file-blocker");
-  await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-blockers button'))
-    .find((button) => button.textContent === 'Show more files')?.click(), true`);
-  const lastPath = await until(tab, `(() => {
-    const list = document.querySelector('.adoption-blockers .adoption-file-list');
+
+  const openPaths = `Array.from(document.querySelectorAll('.adoption-blockers button'))
+    .find((button) => button.textContent.trim() === 'Review affected paths')`;
+  const recheck = `Array.from(document.querySelectorAll('.adoption-blockers button'))
+    .find((button) => button.textContent.trim() === 'Check again')`;
+  const closePane = () => evaluate(tab, "document.querySelector('.dp-close')?.click(), true");
+  const showPaths = () => evaluate(tab, `(${openPaths}).focus(), (${openPaths}).click(), true`);
+  await showPaths();
+  const paths = await until(tab, `(() => {
+    const list = document.querySelector('.dp .file-review-rows');
     return list?.children.length === 7 && list.querySelectorAll('button').length === 1 &&
-      Array.from(list.querySelectorAll('code')).some((path) => path.textContent === 'link-6/go.work');
+      Array.from(list.querySelectorAll('[data-non-regular]')).some((path) => path.textContent === 'link-6/go.work');
   })()`);
-  if (lastPath.timed_out) throw new Error("the workspace finding did not reveal the sixth non-regular path");
+  if (paths.timed_out) throw new Error("the finding pane did not include the regular file and six non-regular paths");
   await captureBriefScreens(tab, input.capture_directory, "adoption-workspace-file-expanded");
-  const fileButton = "document.querySelector('.adoption-blockers .adoption-file-list button')";
+
+  await evaluate(tab, 'document.querySelector(\'input[aria-label="Find a path"]\').focus(), true');
+  await tab.dt.send("Input.insertText", { text: "LINK-6" }, tab.sessionId);
+  await evaluate(tab, "document.querySelector('.discover-file-search button').click(), true");
+  const match = await until(tab, `document.querySelectorAll('.dp .file-review-row').length === 1 &&
+    document.querySelector('.dp [data-non-regular]')?.textContent === 'link-6/go.work'`);
+  if (match.timed_out) throw new Error("the finding search did not apply a case-insensitive path query");
+  await evaluate(tab, 'document.querySelector(\'input[aria-label="Find a path"]\').select(), true');
+  await tab.dt.send("Input.insertText", { text: "a path that does not exist" }, tab.sessionId);
+  await evaluate(tab, "document.querySelector('.discover-file-search button').click(), true");
+  const empty = await until(tab, `document.querySelector('.dp')?.textContent.includes('No paths match this search.')`);
+  if (empty.timed_out) throw new Error("the finding did not explain an empty search");
+  await captureBriefScreens(tab, input.capture_directory, "adoption-workspace-file-no-matches");
+  await evaluate(tab, `Array.from(document.querySelectorAll('.dp button'))
+    .find((button) => button.textContent.trim() === 'Clear search').click(), true`);
+
+  const fileButton = "document.querySelector('.dp .file-review-rows button[data-file-key=\"go.work\"]')";
+  const restoredList = await until(tab, `${fileButton} && document.querySelectorAll('.dp .file-review-row').length === 7`);
+  if (restoredList.timed_out) throw new Error("clearing search did not restore the full first page");
   await evaluate(tab, `${fileButton}.focus(), ${fileButton}.click(), true`);
   const opened = await until(tab, `(() => {
     const code = document.querySelector('.source-code[aria-label="go.work"]');
     const commit = document.querySelector('.adoption-blockers .adoption-meta span code')?.textContent;
-    return code?.textContent === 'go 1.27\\n\\nuse .\\n' &&
-      commit !== undefined && document.querySelector('.dp-sub')?.textContent === 'Commit ' + commit;
+    return code?.textContent === 'go 1.27\\n\\nuse .\\n' && commit !== undefined &&
+      document.querySelector('.dp-body > .adoption-baseline-copy')?.textContent === 'Commit ' + commit;
   })()`);
   if (opened.timed_out) throw new Error("the finding did not open exact committed go.work beside the blocked request");
   await captureBriefScreens(tab, input.capture_directory, "adoption-committed-workspace-file");
+  await evaluate(tab, 'document.querySelector(\'.dp button[aria-label="Back to affected files"]\').click(), true');
+  const returned = await until(tab, `document.activeElement === ${fileButton} && !document.querySelector('.source-code')`);
+  if (returned.timed_out) throw new Error("Back did not return to the selected finding row");
   await tab.dt.send("Input.dispatchKeyEvent", {
     type: "keyDown", code: "Escape", key: "Escape", windowsVirtualKeyCode: 27,
   }, tab.sessionId);
-  const closed = await until(tab, `document.activeElement === ${fileButton} && !document.querySelector('.source-code')`);
-  if (closed.timed_out) throw new Error("closing the finding file did not return focus to its row");
+  const closed = await until(tab, `document.activeElement === (${openPaths}) && !document.querySelector('.dp')`);
+  if (closed.timed_out) throw new Error("closing the finding did not return focus to Discover");
+
+  const checkedCommit = "document.querySelector('.adoption-blockers .adoption-meta span code')?.textContent";
+  const oldCommit = await evaluate(tab, checkedCommit);
   const fixed = await fetch(input.origin + "/__test/untrack-workspace-file", { method: "POST" });
   if (!fixed.ok) throw new Error("could not untrack the regular Go workspace file: " + await fixed.text());
-  await evaluate(tab, "document.querySelector('.adoption-blockers .adoption-actions button')?.click(), true");
+  await evaluate(tab, `(${recheck}).click(), true`);
+  const rechecked = await until(tab, `(${checkedCommit}) !== ${JSON.stringify(oldCommit)} && (${openPaths})`);
+  if (rechecked.timed_out) throw new Error("the repository did not return the newly checked finding");
+  await showPaths();
   const onlyLinks = await until(tab, `(() => {
-    const list = document.querySelector('.adoption-blockers .adoption-file-list');
-    return list?.children.length === 5 && list.querySelectorAll('button').length === 0 &&
+    const list = document.querySelector('.dp .file-review-rows');
+    return list?.children.length === 6 && list.querySelectorAll('button').length === 0 &&
       list.textContent.includes('link-1/go.work') && !document.querySelector('textarea[name=brief]');
   })()`);
-  if (onlyLinks.timed_out) throw new Error("non-regular paths did not stay visible as text after the regular file was untracked");
+  if (onlyLinks.timed_out) throw new Error("non-regular paths did not stay visible after the regular file was untracked");
   await captureBriefScreens(tab, input.capture_directory, "adoption-workspace-file-only-links");
+  await closePane();
   const untracked = await fetch(input.origin + "/__test/untrack-workspace-file?only=links", { method: "POST" });
   if (!untracked.ok) throw new Error("could not untrack the workspace links: " + await untracked.text());
-  await evaluate(tab, "document.querySelector('.adoption-blockers .adoption-actions button')?.click(), true");
+  await evaluate(tab, `(${recheck}).click(), true`);
   const recovered = await until(tab, `document.querySelector('textarea[name=brief]')?.value === ${JSON.stringify(pendingWords)}`);
   if (recovered.timed_out) throw new Error("the fixed repository did not bring back the same unsent request");
 
@@ -5336,19 +5365,22 @@ async function checkRepositoryFindingInDiscover(tab, input) {
   await reload(tab);
   const sourceFinding = await until(tab, `(() => {
     const section = document.querySelector('.adoption-blockers');
-    const paths = section?.querySelector('.adoption-file-list');
     return section?.textContent.includes('Fix the Go files Highbay could not read') &&
       section.textContent.includes('For a-broken.go, Highbay first reported') &&
-      !section.textContent.includes('Commit the fix, then check again.') && paths?.children.length === 2 &&
-      paths.querySelectorAll('button').length === 1 && paths.querySelector('button').textContent === 'a-broken.go' &&
-      paths.querySelector('.adoption-path-only code')?.textContent === 'z-linked.go' &&
-      paths.querySelector('.adoption-path-only span')?.textContent === 'Non-regular file';
+      !section.textContent.includes('Commit the fix, then check again.') &&
+      section.querySelector('.adoption-file-group code')?.textContent === 'a-broken.go';
   })()`);
-  if (sourceFinding.timed_out) throw new Error("the unreadable-source blocker did not expose its regular file and symlink");
+  if (sourceFinding.timed_out) throw new Error("the unreadable-source blocker did not retain its regular file example");
+  await showPaths();
+  const unreadablePaths = await until(tab, `document.querySelectorAll('.dp .file-review-row').length === 2 &&
+    document.querySelector('.dp [data-file-key="a-broken.go"]') &&
+    document.querySelector('.dp [data-non-regular]')?.textContent === 'z-linked.go'`);
+  if (unreadablePaths.timed_out) throw new Error("the unreadable-source list did not distinguish the symlink");
   await captureBriefScreens(tab, input.capture_directory, "adoption-unreadable-source-paths");
+  await closePane();
   const removed = await fetch(input.origin + "/__test/unreadable-source?fixed=true", { method: "POST" });
   if (!removed.ok) throw new Error("could not remove the unreadable Go sources: " + await removed.text());
-  await evaluate(tab, "document.querySelector('.adoption-blockers .adoption-actions button')?.click(), true");
+  await evaluate(tab, `(${recheck}).click(), true`);
   const sourceRecovered = await until(tab, `document.querySelector('textarea[name=brief]')?.value === ${JSON.stringify(pendingWords)}`);
   if (sourceRecovered.timed_out) throw new Error("fixing the unreadable sources did not bring back the unsent request");
   await setWords("");
