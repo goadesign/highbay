@@ -612,6 +612,9 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 	commit := strings.Repeat("a", 40)
 	revision := card.RequestRevision
 	target := "/build/target/" + strings.Repeat("a", 32)
+	mergeRun := strings.Repeat("b", 32)
+	mergeReview := strings.Repeat("c", 64)
+	mergeFiles := "/verifications/" + mergeRun + "/merge-reviews/" + mergeReview
 	revise := fmt.Sprintf(`{"change_id":"change","request_revision":%q,"prompt":"Keep refunds bounded","revision_note":"Revise the change.","analysis":{"summary":"Bound refunds","question_edits":[],"examples":[{"prior_id":"check_01","scenario":"refund","input_summary":"refund 10","expected_outcome":"refund 10","verification_kind":"deterministic"}],"removed_example_ids":[],"preserved_behaviors":[]}}`, revision)
 	return []policyHTTPRequest{
 		{"drop_build", http.MethodPost, "/changes/change/build/drop", `{"started_at":"2026-01-02T03:04:05Z"}`},
@@ -634,8 +637,8 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"dismiss_team_notice", http.MethodPost, "/team/notices/dismiss", `{"notice":"single_agent_family"}`},
 		{"report_progress", http.MethodPost, "/team/progress", `{"stage":"building","headline":"Implementing handlers","steps":[{"title":"Write service handlers","status":"in_progress"}]}`},
 		{"open_views", http.MethodPost, "/views/open", ""},
-		{"merge_change", http.MethodPost, "/changes/change/merge", fmt.Sprintf(`{"request_revision":%q,"candidate_commit":%q,"report_digest":"report","target_branch":"main","expected_head_commit":%q,"target_id":%q,"run_id":%q}`, revision, commit, commit, strings.Repeat("a", 32), strings.Repeat("b", 32))},
-		{"approve_and_merge", http.MethodPost, "/changes/change/approve-and-merge", fmt.Sprintf(`{"request_revision":%q,"candidate_commit":%q,"report_digest":"report","target_branch":"main","expected_head_commit":%q,"target_id":%q,"run_id":%q}`, revision, commit, commit, strings.Repeat("a", 32), strings.Repeat("b", 32))},
+		{"merge_change", http.MethodPost, "/changes/change/merge", fmt.Sprintf(`{"run_id":%q,"review_id":%q}`, mergeRun, mergeReview)},
+		{"approve_and_merge", http.MethodPost, "/changes/change/approve-and-merge", fmt.Sprintf(`{"run_id":%q,"review_id":%q}`, mergeRun, mergeReview)},
 		{"add_to_build", http.MethodPost, "/build/target", fmt.Sprintf(`{"agreements":[{"change_id":"change","request_revision":%q}],"base":{"kind":"no_open_build"}}`, revision)},
 		{"defer_proposal", http.MethodPost, "/changes/change/defer", fmt.Sprintf(`{"request_revision":%q}`, revision)},
 		{"pause_build", http.MethodPost, target + "/pause", ""},
@@ -691,6 +694,9 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"verify_change", "POST", "/changes/change/verifications", fmt.Sprintf(`{"request_revision":%q,"candidate_commit":%q}`, revision, commit)},
 		{"get_verification", "GET", "/verifications/run", ""},
 		{"review_verification", "GET", "/verifications/run/review", ""},
+		{"prepare_merge_review", http.MethodPost, "/verifications/" + mergeRun + "/merge-review", ""},
+		{"list_merge_review_files", http.MethodGet, mergeFiles + "/files?offset=1", ""},
+		{"get_merge_review_file", http.MethodGet, mergeFiles + "/file?file=Z28ubW9k", ""},
 		{"list_verifications", "GET", "/changes/change/verifications", ""},
 		{"approve_merge", "POST", "/changes/approve", fmt.Sprintf(`{"change_id":"change","request_revision":%q,"candidate_commit":%q,"report_digest":%q,"target_id":%q,"run_id":%q}`, revision, commit, strings.Repeat("b", 64), strings.Repeat("a", 32), strings.Repeat("b", 32))},
 		{"diff", "POST", "/diff", `{"old":{"files":{"go.mod":"module example.com/shop","go.sum":"","design/design.go":"package design"}},"new":{"files":{"go.mod":"module example.com/shop","go.sum":"","design/design.go":"package design"}}}`},
