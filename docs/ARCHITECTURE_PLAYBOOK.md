@@ -1442,6 +1442,10 @@ check log. See [Test source](REFERENCE.md#get_baseline_test_source).
 The helper uses the developer's Go module and build caches. Module
 preparation can read the account's configured proxy and authentication
 settings, including a [local Go module proxy](REFERENCE.md#local-go-proxy).
+Module preparation and the design evaluator keep Git's module fetches packed.
+This prevents an interrupted transfer from exposing individual objects to the
+next Go command. Git can leave temporary files (see
+[`check_project`](REFERENCE.md#check_project)).
 Tests and inventory reuse prepared modules with module fetching disabled.
 
 ### Project state cleanup

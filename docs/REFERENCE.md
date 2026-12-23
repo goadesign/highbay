@@ -1675,8 +1675,13 @@ from the checked commit, it returns `unavailable` (`503`).
 #### `start_test_repair`
 
 `POST /workspace/adoption/repairs`, the browser user. Input is the current
-committed `commit`. The server derives the reason from the Go-selected
-dependency versions or the saved failing baseline at that commit. It binds
+committed `commit`. On a checkout Highbay has not adopted, the reason is the
+repair Discover offers from the saved checks at that commit: the dependency
+update the saved dependency check found, which Discover shows before a failed
+baseline, or the saved failing baseline. Where Discover offers neither, as
+for the Design stage's dependency update, the server reads the Go-selected
+dependency versions again and refuses the repair if it cannot confirm that
+those Go commands stopped. It binds
 the current local branch and commit, prepares an isolated worktree and repair
 branch, and starts a worker with a credential scoped to that attempt. Returns
 `TestRepair` (`202 Accepted`) with `repair_id`, `base_commit`, `target_branch`,
@@ -1842,7 +1847,10 @@ supplies `candidate_check` and `original_test_proof` with one output ID. Highbay
 still discovers the packages at the starting commit and requires complete test
 results for them. If any test inputs differ, Highbay runs the original tests
 separately against the candidate source after the candidate tests pass.
-Returns `TestRepairProgress` (`202 Accepted`), or
+A new check waits for every other repository check, including one that waits
+for the owner's [confirmation](#confirm_check_stopped): until then the call
+returns `conflict`. Calling it again while a check runs, or once the same
+candidate is ready for approval, returns its progress. Returns `TestRepairProgress` (`202 Accepted`), or
 `not_found` (`404`), `conflict` (`409`), or `unprocessable` (`422`).
 
 #### `start_repository_brief`
@@ -3695,7 +3703,15 @@ or a separate copy when the original tests need a separate run.
    message names it and asks the Builder to call `get_builder_assignment`.
 
 Checks and dependency updates share the developer's configured Go module
-and build caches. Dependency preparation can fetch modules. Tests reuse the
+and build caches. Dependency preparation can fetch modules. When Go fetches a
+module with Git, as it does for a private module or with `GOPROXY=direct`,
+dependency preparation and design evaluation set `fetch.unpackLimit=1` for
+that Git command only, so Git stores the received objects as one pack. This
+prevents an interrupted transfer from exposing individual objects to the next
+Go command, which would otherwise read them as the downloaded module. Git can
+leave temporary files in the module cache, such as a partial `tmp_pack_*`. This
+does not repair a module cache entry that an earlier interrupted download left
+incomplete. Tests reuse the
 prepared modules and use an operation-specific home and temporary directory
 for Go and test commands. Highbay uses a short physical execution path on
 the same filesystem as its project data when the system temporary folder
