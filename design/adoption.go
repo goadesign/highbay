@@ -432,9 +432,9 @@ func adoptionMethods() {
 		})
 	})
 	Method("confirm_check_stopped", func() {
-		Description("Record the project owner's confirmation that the commands of the unconfirmed check Discover shows have ended. Highbay removes that check's temporary files and records the check as unfinished, so its commit offers a retry, then lets queued work on the current commit continue. It stops no process and keeps every saved request. Read get_workspace for the next action.")
+		Description("Record the project owner's confirmation that the commands of an earlier repository or Tester check ended. Discover names the repository check, and Project or Build names the Tester check. Highbay releases the operation's files when safe. A repository check follows its saved retry action. The Tester copy can accept a fresh report after confirmation. Confirmation stops no process. Read get_workspace for the next action.")
 		Payload(func() {
-			Attribute("op_id", String, "Operation ID of the unconfirmed_check Discover shows.", func() {
+			Attribute("op_id", String, "Operation ID of the unconfirmed repository check or Tester check in get_workspace.", func() {
 				Pattern("^[0-9a-f]{32}$")
 			})
 			Required("op_id")

@@ -10,7 +10,7 @@ import type { CheckedFileSourceRead, RepairDiffState, RepairFileState, ReviewedF
 import type { Outcome } from "./transport";
 import type {
   BaselineTestFailure, CheckedFileSource, GetLegacyCleanupFileSourceRequest, GetRepositoryFindingFileRequest,
-  GetTestRepairFileRequest, LegacyCleanup, Operations, RepositoryFindingFile, TestRepair, WorkspaceAdoption,
+  GetTestRepairFileRequest, LegacyCleanup, Operations, RepositoryFindingFile, TesterCheckRecovery, TestRepair, WorkspaceAdoption,
   WorkspaceOverview,
 } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
@@ -28,6 +28,7 @@ export interface AdoptionControllerHost {
   getCheckedReviews: () => { repair: TestRepair | undefined; cleanup: LegacyCleanup | undefined };
   // getAdoption reads the loaded workspace's repository setup, if any.
   getAdoption: () => WorkspaceAdoption | undefined;
+  getTesterCheckRecovery: () => TesterCheckRecovery | undefined;
 }
 
 // workspaceAfterDiscard applies the saved response to the matching attempt.
@@ -292,10 +293,17 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     return confirmation?.opID === opID ? confirmation : undefined;
   }
 
-  // Confirm that the commands of the check Highbay lost track of ended. A
-  // different check can be confirmed while this response is still on its way.
+  // confirmationSubject keeps independent check holds tied to their own responses.
+  function confirmationSubject(opID: string): "tester" | "repository" | undefined {
+    if (host.getAdoption()?.unconfirmed_check?.op_id === opID) return "repository";
+    if (host.getTesterCheckRecovery?.()?.op_id === opID) return "tester";
+    return undefined;
+  }
+
+  // Confirm the operation shown by the current workspace.
   async function confirmCheckStopped(opID: string) {
-    if (!host.canAct() || host.getAdoption()?.unconfirmed_check?.op_id !== opID ||
+    const subject = confirmationSubject(opID);
+    if (!host.canAct() || subject === undefined ||
         confirmationFor(opID)?.pending === "confirm") return;
     // The guide's subject ends with this confirmation, so it closes first.
     if (isCheckGuideOpen(opID)) clearEvidence();
@@ -306,14 +314,15 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     if (confirmation !== action) return;
     // The workspace follow may already have read the change. Otherwise read
     // the saved state before interpreting the reply, even after a refusal.
-    if (host.getAdoption()?.unconfirmed_check?.op_id === opID) await host.refresh();
+    if (confirmationSubject(opID) === subject) await host.refresh();
     if (confirmation !== action) return;
-    const current = host.getAdoption()?.unconfirmed_check?.op_id;
+    const current = subject === "tester" ? host.getTesterCheckRecovery?.()?.op_id : host.getAdoption()?.unconfirmed_check?.op_id;
     confirmation = undefined;
     if (current === opID && !result.ok) confirmation = { opID, pending: null, error: result.message };
     else if (result.ok && (current === undefined || current === opID)) {
-      host.announceStatus("Highbay removed the check’s temporary files.");
-    } else host.announceStatus(changedCheckStatus);
+      host.announceStatus(subject === "tester" ? "Commands confirmed stopped. The Tester can submit a fresh report."
+        : "Highbay removed the check’s temporary files.");
+    } else host.announceStatus(!result.ok && result.status === 503 ? result.message : changedCheckStatus);
     host.render();
   }
 
@@ -634,9 +643,10 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     adoption: WorkspaceAdoption | undefined,
     repair: TestRepair | undefined,
     cleanup: LegacyCleanup | undefined,
+    testerCheck?: TesterCheckRecovery,
   ) {
-    const checkOpID = adoption?.unconfirmed_check?.op_id;
-    if (confirmation?.pending === null && confirmation.opID !== checkOpID) confirmation = undefined;
+    const pendingChecks = [adoption?.unconfirmed_check?.op_id, testerCheck?.op_id];
+    if (confirmation?.pending === null && !pendingChecks.includes(confirmation.opID)) confirmation = undefined;
     // A refusal belongs to its check while the workspace offers that check
     // the same Stop or Restart; a later offer is a new chance.
     if (checkChange?.pending === null &&
@@ -646,7 +656,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       clearEvidence();
     }
     const guide = state.evidence;
-    if (guide?.kind === "check_guide" && checkOpID !== guide.opID) {
+    if (guide?.kind === "check_guide" && !pendingChecks.includes(guide.opID)) {
       clearEvidence();
       host.announceStatus(changedCheckStatus);
     }

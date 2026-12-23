@@ -86,6 +86,9 @@ func (c *ControlPlane) ConfirmCheckStopped(ctx context.Context, p *genhighbay.Co
 	if err := c.requireAdoptionOwner(ctx); err != nil {
 		return err
 	}
+	if matched, err := c.confirmTesterCheckStopped(ctx, p.OpID); matched {
+		return err
+	}
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	_, target, err := c.inspectAdoption(ctx)

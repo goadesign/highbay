@@ -143,6 +143,7 @@ function openWorkspace(
     closeReference: () => { companion.state.referenceOpen = false; },
     getCheckedReviews: () => ({ repair: workspace?.test_repair, cleanup: workspace?.migration?.cleanup }),
     getAdoption: () => workspace?.adoption,
+    getTesterCheckRecovery: () => workspace?.tester_check_recovery,
   });
   const agents = createAgentsController({
     draftScope,
@@ -334,7 +335,7 @@ function openWorkspace(
     workspace = latest;
     if (buildAdmission !== undefined && pendingBuild?.payload !== buildAdmission.request &&
         visibleAddition(buildAdmission.request, latest.open_build, undefined)) buildAdmission = undefined;
-    adoption.reconcileWorkspace(latest.adoption, latest.test_repair, latest.migration?.cleanup);
+    adoption.reconcileWorkspace(latest.adoption, latest.test_repair, latest.migration?.cleanup, latest.tester_check_recovery);
     agents.reconcileRoles(latest.team.roles, latest.waiting);
     reconnecting = false;
     readError = null;

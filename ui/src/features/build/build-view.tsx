@@ -132,6 +132,7 @@ interface BuildViewProps {
   agreedDesign?: React.ReactNode;
   testFeedback?: React.ReactNode;
   notice?: string;
+  testerRecovery?: React.ReactNode;
   onRetryRead?: () => void;
   recovery?: BuildRecovery;
   controls?: BuildRunControls;
@@ -224,7 +225,10 @@ export function AgreedBuildDesign({ flows, allFlows, walk, document, onNavigate 
 }
 
 interface ProjectBuildBandProps {
-  current?: { address: WorkspaceAddress; verdict?: WorkspaceAddress; progress?: string; agreements: readonly BuildAgreementRow[] };
+  current?: {
+    address: WorkspaceAddress; verdict?: WorkspaceAddress; progress?: string;
+    agreements: readonly BuildAgreementRow[]; testerCheckWaiting: boolean;
+  };
   waiting: readonly BuildAgreementRow[];
   preparing: readonly BuildAgreementRow[];
   onNavigate: (address: WorkspaceAddress) => void;
@@ -247,7 +251,9 @@ export function ProjectBuildBand({
       <div className="workspace-actions project-build-heading">
         <h2>In the build</h2>
         <div className="workspace-actions">
-          <WorkspaceLink variant="quiet" address={current.address} onNavigate={onNavigate}>Open build <Icon name="chevron" /></WorkspaceLink>
+          <WorkspaceLink variant="quiet" address={current.address} onNavigate={onNavigate}>
+            {current.testerCheckWaiting ? "Review paused tests" : "Open build"} <Icon name="chevron" />
+          </WorkspaceLink>
           {current.verdict === undefined ? null : <WorkspaceLink variant="accent" address={current.verdict} onNavigate={onNavigate}>Review result</WorkspaceLink>}
         </div>
       </div>
@@ -360,7 +366,7 @@ export function BuildView({
   offline = false, workerActions, activityFocusHandle, onActivityFocused,
   serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
   onVerifyNow, onApproveStartup, onMessageTester, copyReviews, verdict, addWaiting, agreedDesign, testFeedback,
-  notice, onRetryRead, recovery, controls, busy,
+  notice, testerRecovery, onRetryRead, recovery, controls, busy,
 }: BuildViewProps) {
   const [checkingCopy, setCheckingCopy] = useState<WorkingCopyReview["id"]>();
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
@@ -488,7 +494,7 @@ export function BuildView({
     service.activity?.handle === activityFocusHandle || service.id === requestedReview?.serviceKey);
   const recoveryKey = recoveryService !== undefined ? `service:${recoveryService.id}`
     : activityFocusHandle !== undefined && testerActivity?.handle === activityFocusHandle ? "tests" : undefined;
-  const pinnedKey = recoveryKey ?? stickyKey ?? focusKey;
+  const pinnedKey = recoveryKey ?? stickyKey ?? focusKey ?? (testerRecovery === undefined ? undefined : "tests");
   const activeKey = (pinnedKey !== undefined && rows.some((row) => row.key === pinnedKey))
     ? pinnedKey
     : defaultSelectedBuildRow(rows, phase);
@@ -603,6 +609,7 @@ export function BuildView({
           )}
         </div>
       </header>
+      {rows.some((row) => row.kind === "tests") ? null : testerRecovery}
       {notice === undefined ? null : (
         <div className="build-alerts">
           <Alert variant="warning" role="alert">
@@ -750,6 +757,7 @@ export function BuildView({
             preparationSteps={preparationSteps}
             services={services}
             testerStatus={testerStatus}
+            testerRecovery={testerRecovery}
             testerRole={testerRole}
             testerActivity={testerActivity}
             testerReport={testerReport}
