@@ -15,6 +15,7 @@ export interface MergeReviewOffer {
 type Preparation =
   | { key: string; state: "loading" }
   | { key: string; state: "ready"; review: MergeReview }
+  | { key: string; state: "recorded"; message: string }
   | { key: string; state: "blocked"; message: string };
 
 // useMergeReview prepares only on a different offer or explicit refresh.
@@ -32,7 +33,8 @@ export function useMergeReview(request: WorkspaceRequest, offer: MergeReviewOffe
     void request("prepare_merge_review", { run_id: runID }, controller.signal).then((response) => {
       if (controller.signal.aborted) return;
       setPreparation(response.ok ? { key, state: "ready", review: response.result }
-        : { key, state: "blocked", message: response.message });
+        : response.body?.name === "merge_already_recorded" ? { key, state: "recorded", message: response.message }
+          : { key, state: "blocked", message: response.message });
     });
     return () => controller.abort();
   }, [attempt, key, offline, request, runID]);
@@ -40,7 +42,8 @@ export function useMergeReview(request: WorkspaceRequest, offer: MergeReviewOffe
   return {
     review: runID === undefined || offline || current?.state !== "ready" ? undefined : current.review,
     loading: runID !== undefined && !offline && (current === undefined || current.state === "loading"),
-    message: current?.state === "blocked" ? current.message : undefined,
+    recorded: current?.state === "recorded",
+    message: current?.state === "blocked" || current?.state === "recorded" ? current.message : undefined,
     refresh: () => {
       setPreparation({ key, state: "loading" });
       setAttempt((value) => value + 1);
@@ -111,9 +114,17 @@ export function MergeReviewPane({
   const fileHeading = useRef<HTMLHeadingElement>(null);
   const preparationStatus = useRef<HTMLParagraphElement | null>(null);
   const fileOpener = useRef<HTMLElement | null>(null);
+  const keepPaneFocus = useRef(false);
   const listPosition = useRef(0);
   const stale = useRef(onStale);
   stale.current = onStale;
+
+  // A stale read removes the current list or file. Remember whether the
+  // reader still had focus there when the reply arrived.
+  const invalidateReview = useCallback(() => {
+    keepPaneFocus.current = body.current?.contains(document.activeElement) === true;
+    stale.current();
+  }, []);
 
   const readPage = useCallback(async (query: string, offset: number, previous?: LoadedFiles) => {
     if (reviewID === undefined) return;
@@ -127,7 +138,7 @@ export function MergeReviewPane({
     }, controller.signal);
     if (controller.signal.aborted) return;
     if (!response.ok) {
-      if (response.body?.name === "stale_merge_review") stale.current();
+      if (response.body?.name === "stale_merge_review") invalidateReview();
       else setListing({ ...reading, loading: false, failure: response.message });
       return;
     }
@@ -138,7 +149,7 @@ export function MergeReviewPane({
     }
     setListing({ ...reading, loading: false, page: { query, offset, total, result: response.result } });
     if (body.current !== null) body.current.scrollTop = 0;
-  }, [request, reviewID, runID]);
+  }, [invalidateReview, request, reviewID, runID]);
 
   useEffect(() => {
     setQueryDraft("");
@@ -160,11 +171,11 @@ export function MergeReviewPane({
         if (controller.signal.aborted) return;
         setBusy(false);
         if (response.ok) setDetail(response.result);
-        else if (response.body?.name === "stale_merge_review") stale.current();
+        else if (response.body?.name === "stale_merge_review") invalidateReview();
         else setFailure(response.message);
       });
     return () => controller.abort();
-  }, [fileAttempt, request, reviewID, runID, selected]);
+  }, [fileAttempt, invalidateReview, request, reviewID, runID, selected]);
 
   useLayoutEffect(() => {
     if (selected !== undefined) {
@@ -179,6 +190,23 @@ export function MergeReviewPane({
       fileOpener.current = null;
     }
   }, [reviewID, selected]);
+
+  // When Refresh or a stale reply removes the focused control, send focus
+  // to the status, then to the list heading. Respect any focus move made
+  // while the replacement is loading.
+  useLayoutEffect(() => {
+    if (!keepPaneFocus.current) return;
+    const active = document.activeElement;
+    const status = preparationStatus.current;
+    if (active !== document.body && active !== status) {
+      keepPaneFocus.current = false;
+      return;
+    }
+    const target = status ?? listHeading.current;
+    if (target === null) return;
+    target.focus({ preventScroll: true });
+    if (target === listHeading.current) keepPaneFocus.current = false;
+  }, [loading, message, reviewID]);
 
   function openFile(key: string, opener: HTMLButtonElement) {
     const file = page?.result.files.find((item) => item.file === key);
@@ -207,7 +235,10 @@ export function MergeReviewPane({
       {message === undefined ? null : (
         <>
           <p role="status" ref={preparationStatus} tabIndex={-1}>{message}</p>
-          <Button variant="secondary" onClick={onRefresh}>Refresh comparison</Button>
+          <Button variant="secondary" onClick={(event) => {
+            keepPaneFocus.current = document.activeElement === event.currentTarget;
+            onRefresh();
+          }}>Refresh comparison</Button>
         </>
       )}
       {review === undefined ? null : (

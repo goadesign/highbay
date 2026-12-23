@@ -7472,6 +7472,7 @@ func (c *Client) BuildPrepareMergeReviewRequest(ctx context.Context, v any) (*ht
 // response body should be restored after having been read.
 // DecodePrepareMergeReviewResponse may return the following errors:
 //   - "not_approved" (type *goa.ServiceError): http.StatusConflict
+//   - "merge_already_recorded" (type *goa.ServiceError): http.StatusConflict
 //   - "merge_conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "detached_head" (type *goa.ServiceError): http.StatusConflict
 //   - "stale_merge_review" (type *goa.ServiceError): http.StatusConflict
@@ -7532,6 +7533,20 @@ func DecodePrepareMergeReviewResponse(decoder func(*http.Response) goahttp.Decod
 					return nil, goahttp.ErrValidationError("highbay", "prepare_merge_review", err)
 				}
 				return nil, NewPrepareMergeReviewNotApproved(&body)
+			case "merge_already_recorded":
+				var (
+					body PrepareMergeReviewMergeAlreadyRecordedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "prepare_merge_review", err)
+				}
+				err = ValidatePrepareMergeReviewMergeAlreadyRecordedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "prepare_merge_review", err)
+				}
+				return nil, NewPrepareMergeReviewMergeAlreadyRecorded(&body)
 			case "merge_conflict":
 				var (
 					body PrepareMergeReviewMergeConflictResponseBody

@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -30,8 +31,9 @@ const (
 	mergeReviewPageSize = 15
 )
 
-// PrepareMergeReview prepares an eligible verification for the checkout the
-// project owns. The same inputs reuse the existing private comparison.
+// PrepareMergeReview records any proven earlier landing before preparing an
+// eligible verification for the project's checkout. Equivalent results reuse
+// the existing private comparison.
 func (c *ControlPlane) PrepareMergeReview(
 	ctx context.Context, p *genhighbay.PrepareMergeReviewPayload,
 ) (*genhighbay.MergeReview, error) {
@@ -41,9 +43,48 @@ func (c *ControlPlane) PrepareMergeReview(
 	if err != nil {
 		return nil, err
 	}
-	approval, err := c.reviewRunApproval(ctx, owner, run.Request, run.State)
+	team, err := c.ownedTeam(ctx)
+	if err != nil {
+		return nil, err
+	}
+	approval, approvalErr := c.reviewRunApproval(ctx, owner, run.Request, run.State)
+	targetID := run.Request.StoryContext.TargetID
+	c.workspaceMu.RLock()
+	c.mu.Lock()
+	var finished BuildIdentity
+	defer func() {
+		c.mu.Unlock()
+		c.workspaceMu.RUnlock()
+		c.finishMergeWorkers(ctx, team, finished)
+	}()
+	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
 		return nil, mergeReviewReadError(ctx, err)
+	}
+	landing, finished, err := c.recoverMergeBeforeReview(work, state, owner, targetID)
+	if err != nil {
+		return nil, mergeReviewReadError(ctx, err)
+	}
+	var mergedBranch string
+	if landing != nil {
+		mergedBranch = landing.Branch
+	} else {
+		for _, build := range state.Finished {
+			if build.Merge != nil && build.Merge.Landing != nil && slices.ContainsFunc(build.Targets, func(target buildTarget) bool {
+				return target.ID == targetID
+			}) {
+				mergedBranch = build.Merge.Landing.Branch
+				break
+			}
+		}
+	}
+	if mergedBranch != "" {
+		return nil, genhighbay.MakeMergeAlreadyRecorded(fmt.Errorf("This build already merged into %q.", mergedBranch))
+	}
+	if approvalErr != nil {
+		return nil, mergeReviewReadError(ctx, approvalErr)
 	}
 	if blocked, ok := approval.AsBlocked(); ok {
 		return nil, genhighbay.MakeNotApproved(errors.New(blocked.Reason))
@@ -52,12 +93,6 @@ func (c *ControlPlane) PrepareMergeReview(
 		return nil, genhighbay.MakeNotApproved(errors.New("Verify the build again before reviewing its merge."))
 	}
 
-	c.workspaceMu.RLock()
-	defer c.workspaceMu.RUnlock()
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
-	defer cancel()
 	inputs, slot, err := c.selectMergeReview(work, owner, run)
 	if err != nil {
 		return nil, mergeReviewReadError(ctx, err)
@@ -444,7 +479,7 @@ func (c *ControlPlane) resolveMergeDecision(
 	for _, build := range state.Finished {
 		merge := build.Merge
 		if merge != nil && merge.RunID == runID && merge.ReviewID == id && merge.Landing != nil {
-			p.TargetBranch, p.completed = merge.Landing.Branch, true
+			p.TargetBranch, p.approvalRecorded = merge.Landing.Branch, true
 			return p, nil
 		}
 	}
@@ -455,6 +490,7 @@ func (c *ControlPlane) resolveMergeDecision(
 				return mergeSelection{}, staleMergeReview()
 			}
 			p.TargetBranch, p.ExpectedHeadCommit, p.ExpectedTree = attempt.Branch, attempt.BaseCommit, attempt.Tree
+			p.approvalRecorded = true
 			return p, nil
 		}
 	}

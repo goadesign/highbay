@@ -87,8 +87,8 @@ export function VerdictView({
   const reviewRunID = onMerge !== undefined ? result.run_id : previous?.runID;
   const offer = merged !== undefined || reviewRunID === undefined || branch === undefined || branchCommit === undefined
     ? undefined : { runID: reviewRunID, branch, head: branchCommit };
-  const reviewOpener = reviewPane?.runID === offer?.runID ? reviewPane?.opener : undefined;
   const preparation = useMergeReview(request, offer, offline);
+  const reviewOpener = !preparation.recorded && reviewPane?.runID === offer?.runID ? reviewPane?.opener : undefined;
   const review = preparation.review;
   const preparingDestination = preparation.loading && reviewOpener === undefined;
   const destinationStatus = offline ? "Reconnect to check the merge destination."
@@ -127,6 +127,7 @@ export function VerdictView({
   const checksOnly = passed && story.state === "recorded" && story.checked_services.length > 0 && story.changed_flow_keys.length === 0;
   const running = result.state.type === "running" && merged === undefined ? result.state.value : undefined;
   const heading = merged !== undefined ? `Merged into ${merged.branch}`
+    : preparation.recorded ? "Merge recorded"
     : running !== undefined ? "Checking your build"
       : approvalSaved ? onMerge === undefined ? "Approval on record" : "Approved. Merge pending."
         : checksOnly ? "Existing checks and tests passed" : verificationHeading(result);
@@ -536,7 +537,7 @@ export function VerdictView({
                   <code>{review.destination.branch}</code> at <code>{review.destination.head_commit.slice(0, 8)}</code>.
                 </>
               )}
-              {offer === undefined || preparingDestination ? null : (
+              {offer === undefined || preparingDestination || preparation.recorded ? null : (
                 <>
                   {" "}
                   <LinkButton ref={reviewAction} variant="text" disabled={offline} aria-expanded={reviewOpener !== undefined}
@@ -554,7 +555,7 @@ export function VerdictView({
               )}
               {review === undefined ? null : <small>Merging deploys nothing.</small>}
             </p>
-            <div className="verdict-decide-actions">
+            {preparation.recorded ? null : <div className="verdict-decide-actions">
               {onMerge === undefined ? null : (
                 <Button variant="primary" disabled={pending || review === undefined} onClick={() => void applyReview(onMerge)}>
                   {pending ? "Merging…" : approvalSaved ? "Merge" : "Approve and merge"}
@@ -565,7 +566,7 @@ export function VerdictView({
                   Merge last verified result
                 </Button>
               )}
-            </div>
+            </div>}
           </section>
         )}
         <div className="section-heading">

@@ -1131,6 +1131,7 @@ func (c *Client) ApproveAndMerge(ctx context.Context, p *ApproveAndMergePayload)
 // "highbay" service.
 // PrepareMergeReview may return the following errors:
 //   - "not_approved" (type *goa.ServiceError): The selected run is no longer eligible for approval and merge.
+//   - "merge_already_recorded" (type *goa.ServiceError): This build already merged. Read the saved result.
 //   - "merge_conflict" (type *goa.ServiceError): Git could not prepare the exact integration. The message explains the blocker.
 //   - "detached_head" (type *goa.ServiceError): Check out the local branch that should receive the verified result.
 //   - "not_found" (type *goa.ServiceError): The saved verification or selected changed file could not be found.

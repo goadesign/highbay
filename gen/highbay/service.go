@@ -508,7 +508,8 @@ type Service interface {
 	// waiting agreements against the new project commit.
 	ApproveAndMerge(context.Context, *ApproveAndMergePayload) (res *MergedBranch, err error)
 	// Prepare the exact result of an eligible passing run for the project owner's
-	// checked-out branch. Opening unchanged inputs reuses the same comparison.
+	// checked-out branch. Equivalent results reuse the same comparison. If Highbay
+	// can confirm an earlier merge of this build, it records that result instead.
 	// Preparation runs no hooks and changes no approval, branch, index or working
 	// files.
 	PrepareMergeReview(context.Context, *PrepareMergeReviewPayload) (res *MergeReview, err error)
@@ -9860,6 +9861,11 @@ func MakeMergeConflict(err error) *goa.ServiceError {
 // MakeStaleMergeReview builds a goa.ServiceError from an error.
 func MakeStaleMergeReview(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "stale_merge_review", false, false, false)
+}
+
+// MakeMergeAlreadyRecorded builds a goa.ServiceError from an error.
+func MakeMergeAlreadyRecorded(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "merge_already_recorded", false, false, false)
 }
 
 // MakeWorkspaceReplaced builds a goa.ServiceError from an error.

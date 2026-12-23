@@ -50,13 +50,14 @@ var MergeReview = Type("MergeReview", func() {
 // mergeReviewMethods exposes the comparison only to the project owner's browser.
 func mergeReviewMethods() {
 	Method("prepare_merge_review", func() {
-		Description("Prepare the exact result of an eligible passing run for the project owner's checked-out branch. Opening unchanged inputs reuses the same comparison. Preparation runs no hooks and changes no approval, branch, index or working files.")
+		Description("Prepare the exact result of an eligible passing run for the project owner's checked-out branch. Equivalent results reuse the same comparison. If Highbay can confirm an earlier merge of this build, it records that result instead. Preparation runs no hooks and changes no approval, branch, index or working files.")
 		Payload(func() {
 			Attribute("run_id", String, "Exact verification run selected in Validate.", func() { MinLength(1) })
 			Required("run_id")
 		})
 		Result(MergeReview)
 		Error("not_approved", ErrorResult, "The selected run is no longer eligible for approval and merge.")
+		Error("merge_already_recorded", ErrorResult, "This build already merged. Read the saved result.")
 		Error("merge_conflict", ErrorResult, "Git could not prepare the exact integration. The message explains the blocker.")
 		Error("detached_head", ErrorResult, "Check out the local branch that should receive the verified result.")
 		mergeReviewErrors()
@@ -64,6 +65,7 @@ func mergeReviewMethods() {
 			POST("/verifications/{run_id}/merge-review")
 			Response(StatusOK)
 			Response("not_approved", StatusConflict)
+			Response("merge_already_recorded", StatusConflict)
 			Response("merge_conflict", StatusConflict)
 			Response("detached_head", StatusConflict)
 			mergeReviewResponses()

@@ -29264,7 +29264,7 @@ paths:
             tags:
                 - highbay
             summary: prepare_merge_review highbay
-            description: Prepare the exact result of an eligible passing run for the project owner's checked-out branch. Opening unchanged inputs reuses the same comparison. Preparation runs no hooks and changes no approval, branch, index or working files.
+            description: Prepare the exact result of an eligible passing run for the project owner's checked-out branch. Equivalent results reuse the same comparison. If Highbay can confirm an earlier merge of this build, it records that result instead. Preparation runs no hooks and changes no approval, branch, index or working files.
             operationId: highbay#prepare_merge_review
             parameters:
                 - name: run_id
@@ -29319,6 +29319,8 @@ paths:
                     description: |-
                         not_approved: The selected run is no longer eligible for approval and merge.
 
+                        merge_already_recorded: This build already merged. Read the saved result.
+
                         merge_conflict: Git could not prepare the exact integration. The message explains the blocker.
 
                         detached_head: Check out the local branch that should receive the verified result.
@@ -29335,6 +29337,14 @@ paths:
                                         id: 123abc
                                         message: parameter 'p' must be an integer
                                         name: detached_head
+                                        temporary: false
+                                        timeout: false
+                                merge_already_recorded:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: merge_already_recorded
                                         temporary: false
                                         timeout: false
                                 merge_conflict:

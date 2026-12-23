@@ -4444,8 +4444,11 @@ deployment changes.
 `POST /verifications/{run_id}/merge-review` prepares the selected eligible
 run for the checked-out branch. The project owner receives the comparison's
 `id` and the exact branch and tip. Opening **Review changes** reads the paths
-separately. Equivalent inputs return the same comparison. Preparation changes
-no approval, Git branch, checkout, or index and runs no hooks.
+separately. Preparing again computes the result using the current Git
+settings. Equivalent results keep the same comparison. If Highbay confirms
+that the build already reached Git, it saves the landing and returns
+`merge_already_recorded` (`409`). Read the saved result in **Validate**.
+Preparation changes no approval, Git branch, checkout, or index and runs no hooks.
 
 #### `list_merge_review_files`
 

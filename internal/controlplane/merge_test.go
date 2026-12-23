@@ -893,6 +893,10 @@ func TestMergeChangeRefusesLaterHookCommit(t *testing.T) {
 func TestMergeChangeReopensAnExactLanding(t *testing.T) {
 	t.Parallel()
 	f := newMergeFixture(t, "evaluator", "")
+	f.write(t, "owner.txt", "Work on the reviewed destination.\n")
+	productionBuildGit(t, f.repo, "add", "--", "owner.txt")
+	productionBuildGit(t, f.repo, "commit", "-m", "Advance the reviewed destination")
+	f.payload.ExpectedHeadCommit = productionBuildGit(t, f.repo, "rev-parse", "HEAD")
 	hooks := t.TempDir()
 	productionBuildGit(t, f.repo, "config", "core.hooksPath", hooks)
 	require.NoError(t, os.WriteFile(filepath.Join(hooks, "post-merge"),
@@ -915,11 +919,11 @@ func TestMergeChangeReopensAnExactLanding(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, landed)
 
-	// The same file tree on a branch without the accepted commit is not a
-	// receipt for this attempt. Keep the actual landing for the recovery test.
+	// The same tree and accepted candidate do not prove a landing without
+	// the reviewed base in their history. Retain the actual landing for retry.
 	tree := productionBuildGit(t, f.repo, "rev-parse", landed.HeadCommit+"^{tree}")
 	replacement := productionBuildGit(t, f.repo, "commit-tree", tree,
-		"-p", f.payload.ExpectedHeadCommit, "-m", "Record the same content independently")
+		"-p", f.payload.CandidateCommit, "-m", "Record the same content independently")
 	ref := "refs/heads/" + f.branch
 	productionBuildGit(t, f.repo, "update-ref", ref, replacement, landed.HeadCommit)
 	_, err = f.cp.MergeChange(f.ctx, action)

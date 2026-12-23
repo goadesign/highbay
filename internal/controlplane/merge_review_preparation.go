@@ -56,17 +56,15 @@ const (
 	mergeReviewRecordLimit = 16 << 10
 )
 
-// prepareMergeReview reuses the same review ID and object store for equivalent
-// inputs. Only a successful, current preparation replaces the previous one.
+// prepareMergeReview computes the result with the project's current Git
+// settings. An equivalent result keeps its review ID and object store, so
+// reopening it leaves the same files available to other readers.
 // The caller holds the offer's turn and owns the slot under private storage.
 func prepareMergeReview(
 	ctx context.Context, slot string, inputs mergeReviewInputs,
 ) (_ mergeReviewPreparation, _ mergeComparison, retErr error) {
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
-	if err := checkMergeTip(ctx, inputs.repo, inputs.branch, inputs.base); err != nil {
-		return mergeReviewPreparation{}, mergeComparison{}, err
-	}
 	source, err := mergeReviewSourceKey(ctx, inputs)
 	if err != nil {
 		return mergeReviewPreparation{}, mergeComparison{}, err
@@ -79,18 +77,6 @@ func prepareMergeReview(
 	previous, err := readMergeReviewPreparation(root)
 	if err != nil {
 		return mergeReviewPreparation{}, mergeComparison{}, err
-	}
-	if strings.HasPrefix(previous.Inputs, source+".") {
-		key, err := mergeReviewInputKey(ctx, inputs, source, previous.DesignPath)
-		if err != nil {
-			return mergeReviewPreparation{}, mergeComparison{}, err
-		}
-		if previous.Inputs == key {
-			if err := checkMergeTip(ctx, inputs.repo, inputs.branch, inputs.base); err != nil {
-				return mergeReviewPreparation{}, mergeComparison{}, err
-			}
-			return previous, previous.comparison(slot, inputs.base), nil
-		}
 	}
 	comparison, err := prepareMergeComparison(ctx, inputs.repo, inputs.prefix, inputs.branch,
 		inputs.base, slot, inputs.evidence, inputs.layouts)
@@ -114,6 +100,12 @@ func prepareMergeReview(
 		Tree:       comparison.tree,
 		DesignPath: comparison.designPath,
 	}
+	if err := checkMergeTip(ctx, inputs.repo, inputs.branch, inputs.base); err != nil {
+		return mergeReviewPreparation{}, mergeComparison{}, err
+	}
+	if next.ID == previous.ID {
+		return previous, previous.comparison(slot, inputs.base), nil
+	}
 	data, err := json.Marshal(next)
 	if err != nil {
 		return mergeReviewPreparation{}, mergeComparison{}, err
@@ -126,9 +118,6 @@ func prepareMergeReview(
 		return mergeReviewPreparation{}, mergeComparison{}, err
 	}
 	defer func() { retErr = errors.Join(retErr, dir.Close()) }()
-	if err := checkMergeTip(ctx, inputs.repo, inputs.branch, inputs.base); err != nil {
-		return mergeReviewPreparation{}, mergeComparison{}, err
-	}
 	published, err = writeAtomic(int(dir.Fd()), mergeReviewPreparationFile, data, false)
 	if err != nil {
 		return mergeReviewPreparation{}, mergeComparison{}, err

@@ -1081,11 +1081,14 @@ serves build admission before preparation and before save, `get_build`,
 fact describes only this refusal, not overall start eligibility.
 
 The project owner can prepare a comparison for any still-eligible passed
-run. The control plane reads the run and checked-out branch, integrates the
-exact commits and generated files in private Git storage, and reuses that
-preparation while its inputs are current. File reads in Build and Validate
-share the immutable comparison reader. Each caller resolves and authorizes
-its own versions. The project retires the prepared objects when the build closes.
+run. The control plane reads the run and checked-out branch and integrates the
+exact commits and generated files in private Git storage. Preparing again uses
+current Git settings. Equivalent results keep the same comparison. Before
+opening another offer, the merge owner checks for the landing of an interrupted
+write on its recorded branch and saves a proven result through the same closure
+as a normal merge. File reads in Build and Validate share the immutable
+comparison reader. Each caller resolves and authorizes its own versions. The
+project retires the prepared objects when the build closes.
 
 `merge_change` and `approve_and_merge` are the user's alone.
 `approve_and_merge` saves the approval as `approve_merge` does, then merges;

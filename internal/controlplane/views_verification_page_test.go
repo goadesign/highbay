@@ -211,7 +211,56 @@ await until(() => page.$('button[aria-label="Open tests.txt"]'), "the next page 
 expect(!page.$('button[aria-label="Open refund.txt"]'), "moving forward appended the previous page");
 findButton(page, "Previous files").click();
 await until(() => page.$('button[aria-label="Open refund.txt"]'), "the previous page did not return");
-page.$('button[aria-label="Close Review changes"]').click();
+
+async function staleNextPage(moveFocus) {
+  let releaseList;
+  const files = "/merge-reviews/" + input.review + "/files";
+  const staleID = (input.review[0] === "0" ? "1" : "0") + input.review.slice(1);
+  page.win.fetch = async (url, init) => {
+    if (new URL(url, page.win.location.href).pathname.endsWith(files)) {
+      await new Promise(resolve => { releaseList = resolve; });
+      return fetchPage(String(url).replace(files, "/merge-reviews/" + staleID + "/files"), init);
+    }
+    return fetchPage(url, init);
+  };
+  const next = findButton(page, "Next files");
+  next.focus();
+  next.click();
+  await until(() => releaseList !== undefined, "the next page request did not start");
+  const outside = link(page, "Evidence & runs");
+  if (moveFocus) outside.focus();
+  releaseList();
+  const blocked = await until(() => page.$$(".dp-body [role=status]").find(status =>
+    status.textContent.includes("The merge comparison changed")), "the stale reply did not reach the pane");
+  expect(page.doc.activeElement === (moveFocus ? outside : blocked),
+    moveFocus ? "the stale reply took focus from Evidence & runs" : "the stale reply lost pane focus");
+
+  let releaseRefresh;
+  const heldRefresh = new Promise(resolve => { releaseRefresh = resolve; });
+  page.win.fetch = async (url, init) => {
+    const response = await fetchPage(url, init);
+    if (init?.method === "POST" && new URL(url, page.win.location.href).pathname === prepare) await heldRefresh;
+    return response;
+  };
+  const refresh = findButton(page, "Refresh comparison");
+  refresh.focus();
+  refresh.click();
+  const preparing = await until(() => page.$$(".dp-body [role=status]").find(status =>
+    status.textContent.includes("Preparing the merge comparison")), "Refresh did not show its pending state");
+  expect(page.doc.activeElement === preparing, "Refresh lost focus when its button disappeared");
+  if (moveFocus) outside.focus();
+  releaseRefresh();
+  await until(() => page.$('button[aria-label="Open refund.txt"]'), "Refresh did not restore the first page");
+  expect(page.doc.activeElement === (moveFocus ? outside : page.$(".dp-body h3")),
+    moveFocus ? "Refresh took focus from Evidence & runs" : "Refresh did not focus Changed files");
+  page.win.fetch = fetchPage;
+}
+
+await staleNextPage(false);
+await staleNextPage(true);
+const closeReview = page.$('button[aria-label="Close Review changes"]');
+closeReview.focus();
+closeReview.click();
 await until(() => page.doc.activeElement === open, "closing the comparison did not return to its opener");
 expect(page.sent("POST", "/changes/" + input.change + "/approve-and-merge").length === 0,
   "reading the comparison posted an approval");

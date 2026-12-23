@@ -8134,6 +8134,25 @@ type PrepareMergeReviewNotApprovedResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// PrepareMergeReviewMergeAlreadyRecordedResponseBody is the type of the
+// "highbay" service "prepare_merge_review" endpoint HTTP response body for the
+// "merge_already_recorded" error.
+type PrepareMergeReviewMergeAlreadyRecordedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // PrepareMergeReviewMergeConflictResponseBody is the type of the "highbay"
 // service "prepare_merge_review" endpoint HTTP response body for the
 // "merge_conflict" error.
@@ -49596,6 +49615,21 @@ func NewApproveAndMergeForbiddenResponseBody(res *goa.ServiceError) *ApproveAndM
 // service.
 func NewPrepareMergeReviewNotApprovedResponseBody(res *goa.ServiceError) *PrepareMergeReviewNotApprovedResponseBody {
 	body := &PrepareMergeReviewNotApprovedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewPrepareMergeReviewMergeAlreadyRecordedResponseBody builds the HTTP
+// response body from the result of the "prepare_merge_review" endpoint of the
+// "highbay" service.
+func NewPrepareMergeReviewMergeAlreadyRecordedResponseBody(res *goa.ServiceError) *PrepareMergeReviewMergeAlreadyRecordedResponseBody {
+	body := &PrepareMergeReviewMergeAlreadyRecordedResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,

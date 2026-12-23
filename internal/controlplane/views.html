@@ -137037,12 +137037,13 @@ return (0, import_react77.useEffect)(() => {
 if (runID === void 0 || offline) return;
 let controller = new AbortController();
 return setPreparation({ key, state: "loading" }), request("prepare_merge_review", { run_id: runID }, controller.signal).then((response) => {
-controller.signal.aborted || setPreparation(response.ok ? { key, state: "ready", review: response.result } : { key, state: "blocked", message: response.message });
+controller.signal.aborted || setPreparation(response.ok ? { key, state: "ready", review: response.result } : response.body?.name === "merge_already_recorded" ? { key, state: "recorded", message: response.message } : { key, state: "blocked", message: response.message });
 }), () => controller.abort();
 }, [attempt, key, offline, request, runID]), {
 review: runID === void 0 || offline || current?.state !== "ready" ? void 0 : current.review,
 loading: runID !== void 0 && !offline && (current === void 0 || current.state === "loading"),
-message: current?.state === "blocked" ? current.message : void 0,
+recorded: current?.state === "recorded",
+message: current?.state === "blocked" || current?.state === "recorded" ? current.message : void 0,
 refresh: () => {
 setPreparation({ key, state: "loading" }), setAttempt((value) => value + 1);
 },
@@ -137067,9 +137068,11 @@ onRefresh,
 onStale,
 opener
 }) {
-let reviewID = review?.id, [listing, setListing] = (0, import_react77.useState)(), [queryDraft, setQueryDraft] = (0, import_react77.useState)(""), current = listing?.reviewID === reviewID ? listing : void 0, page = current?.page, previousOffset = page?.result.previous_offset, nextOffset = page?.result.next_offset, [selection, setSelection] = (0, import_react77.useState)(), selected = selection !== void 0 && selection.reviewID === reviewID ? selection.file : void 0, [detail, setDetail] = (0, import_react77.useState)(), [busy, setBusy] = (0, import_react77.useState)(!1), [failure2, setFailure] = (0, import_react77.useState)(), [fileAttempt, setFileAttempt] = (0, import_react77.useState)(0), listReading = (0, import_react77.useRef)(null), body = (0, import_react77.useRef)(null), back = (0, import_react77.useRef)(null), search = (0, import_react77.useRef)(null), listHeading = (0, import_react77.useRef)(null), fileHeading = (0, import_react77.useRef)(null), preparationStatus = (0, import_react77.useRef)(null), fileOpener = (0, import_react77.useRef)(null), listPosition = (0, import_react77.useRef)(0), stale = (0, import_react77.useRef)(onStale);
+let reviewID = review?.id, [listing, setListing] = (0, import_react77.useState)(), [queryDraft, setQueryDraft] = (0, import_react77.useState)(""), current = listing?.reviewID === reviewID ? listing : void 0, page = current?.page, previousOffset = page?.result.previous_offset, nextOffset = page?.result.next_offset, [selection, setSelection] = (0, import_react77.useState)(), selected = selection !== void 0 && selection.reviewID === reviewID ? selection.file : void 0, [detail, setDetail] = (0, import_react77.useState)(), [busy, setBusy] = (0, import_react77.useState)(!1), [failure2, setFailure] = (0, import_react77.useState)(), [fileAttempt, setFileAttempt] = (0, import_react77.useState)(0), listReading = (0, import_react77.useRef)(null), body = (0, import_react77.useRef)(null), back = (0, import_react77.useRef)(null), search = (0, import_react77.useRef)(null), listHeading = (0, import_react77.useRef)(null), fileHeading = (0, import_react77.useRef)(null), preparationStatus = (0, import_react77.useRef)(null), fileOpener = (0, import_react77.useRef)(null), keepPaneFocus = (0, import_react77.useRef)(!1), listPosition = (0, import_react77.useRef)(0), stale = (0, import_react77.useRef)(onStale);
 stale.current = onStale;
-let readPage = (0, import_react77.useCallback)(async (query, offset4, previous) => {
+let invalidateReview = (0, import_react77.useCallback)(() => {
+keepPaneFocus.current = body.current?.contains(document.activeElement) === !0, stale.current();
+}, []), readPage = (0, import_react77.useCallback)(async (query, offset4, previous) => {
 if (reviewID === void 0) return;
 listReading.current?.abort();
 let controller = new AbortController();
@@ -137084,7 +137087,7 @@ query: query === "" ? void 0 : query
 }, controller.signal);
 if (controller.signal.aborted) return;
 if (!response.ok) {
-response.body?.name === "stale_merge_review" ? stale.current() : setListing({ ...reading, loading: !1, failure: response.message });
+response.body?.name === "stale_merge_review" ? invalidateReview() : setListing({ ...reading, loading: !1, failure: response.message });
 return;
 }
 let total = offset4 === 0 ? response.result.total_count : previous?.total;
@@ -137093,14 +137096,14 @@ setListing({ ...reading, loading: !1, failure: "Highbay could not read the numbe
 return;
 }
 setListing({ ...reading, loading: !1, page: { query, offset: offset4, total, result: response.result } }), body.current !== null && (body.current.scrollTop = 0);
-}, [request, reviewID, runID]);
+}, [invalidateReview, request, reviewID, runID]);
 (0, import_react77.useEffect)(() => (setQueryDraft(""), setSelection(void 0), setBusy(!1), setFailure(void 0), reviewID !== void 0 && readPage("", 0), () => listReading.current?.abort()), [readPage, reviewID]), (0, import_react77.useEffect)(() => {
 if (setDetail(void 0), reviewID === void 0 || selected === void 0) return;
 let controller = new AbortController();
 return setBusy(!0), setFailure(void 0), request("get_merge_review_file", { run_id: runID, review_id: reviewID, file: selected.file }, controller.signal).then((response) => {
-controller.signal.aborted || (setBusy(!1), response.ok ? setDetail(response.result) : response.body?.name === "stale_merge_review" ? stale.current() : setFailure(response.message));
+controller.signal.aborted || (setBusy(!1), response.ok ? setDetail(response.result) : response.body?.name === "stale_merge_review" ? invalidateReview() : setFailure(response.message));
 }), () => controller.abort();
-}, [fileAttempt, request, reviewID, runID, selected]), (0, import_react77.useLayoutEffect)(() => {
+}, [fileAttempt, invalidateReview, request, reviewID, runID, selected]), (0, import_react77.useLayoutEffect)(() => {
 if (selected !== void 0)
 back.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = 0);
 else if (fileOpener.current !== null) {
@@ -137108,7 +137111,16 @@ let sameList = fileOpener.current.isConnected, restore = sameList ? fileOpener.c
 if (restore === null) return;
 (sameList || document.activeElement === document.body) && restore.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = sameList ? listPosition.current : 0), fileOpener.current = null;
 }
-}, [reviewID, selected]);
+}, [reviewID, selected]), (0, import_react77.useLayoutEffect)(() => {
+if (!keepPaneFocus.current) return;
+let active = document.activeElement, status = preparationStatus.current;
+if (active !== document.body && active !== status) {
+keepPaneFocus.current = !1;
+return;
+}
+let target = status ?? listHeading.current;
+target !== null && (target.focus({ preventScroll: !0 }), target === listHeading.current && (keepPaneFocus.current = !1));
+}, [loading, message, reviewID]);
 function openFile(key, opener2) {
 let file2 = page?.result.files.find((item) => item.file === key);
 file2 === void 0 || reviewID === void 0 || (fileOpener.current = opener2, listPosition.current = body.current?.scrollTop ?? 0, setFailure(void 0), setDetail(void 0), setBusy(!0), setSelection({ reviewID, file: file2 }));
@@ -137135,7 +137147,9 @@ children: [
 loading ? /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("p", { role: "status", ref: preparationStatus, tabIndex: -1, children: "Preparing the merge comparison\u2026" }) : null,
 message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime109.jsxs)(import_jsx_runtime109.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("p", { role: "status", ref: preparationStatus, tabIndex: -1, children: message }),
-/* @__PURE__ */ (0, import_jsx_runtime109.jsx)(Button, { variant: "secondary", onClick: onRefresh, children: "Refresh comparison" })
+/* @__PURE__ */ (0, import_jsx_runtime109.jsx)(Button, { variant: "secondary", onClick: (event) => {
+keepPaneFocus.current = document.activeElement === event.currentTarget, onRefresh();
+}, children: "Refresh comparison" })
 ] }),
 review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime109.jsxs)("div", { className: "file-review-list", hidden: selected !== void 0, children: [
 /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("h3", { ref: listHeading, tabIndex: -1, children: "Changed files" }),
@@ -137988,7 +138002,7 @@ offline,
 pending,
 error: error62
 }) {
-let [confirmPrevious, setConfirmPrevious] = (0, import_react81.useState)(), [reviewPane, setReviewPane] = (0, import_react81.useState)(), destination = (0, import_react81.useRef)(null), reviewAction = (0, import_react81.useRef)(null), reviewRunID = onMerge !== void 0 ? result.run_id : previous?.runID, offer = merged !== void 0 || reviewRunID === void 0 || branch === void 0 || branchCommit === void 0 ? void 0 : { runID: reviewRunID, branch, head: branchCommit }, reviewOpener = reviewPane?.runID === offer?.runID ? reviewPane?.opener : void 0, preparation = useMergeReview(request, offer, offline), review = preparation.review, preparingDestination = preparation.loading && reviewOpener === void 0, destinationStatus = offline ? "Reconnect to check the merge destination." : preparation.message ?? "The merge destination is unavailable.", previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : void 0;
+let [confirmPrevious, setConfirmPrevious] = (0, import_react81.useState)(), [reviewPane, setReviewPane] = (0, import_react81.useState)(), destination = (0, import_react81.useRef)(null), reviewAction = (0, import_react81.useRef)(null), reviewRunID = onMerge !== void 0 ? result.run_id : previous?.runID, offer = merged !== void 0 || reviewRunID === void 0 || branch === void 0 || branchCommit === void 0 ? void 0 : { runID: reviewRunID, branch, head: branchCommit }, preparation = useMergeReview(request, offer, offline), reviewOpener = !preparation.recorded && reviewPane?.runID === offer?.runID ? reviewPane?.opener : void 0, review = preparation.review, preparingDestination = preparation.loading && reviewOpener === void 0, destinationStatus = offline ? "Reconnect to check the merge destination." : preparation.message ?? "The merge destination is unavailable.", previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : void 0;
 function closeReview() {
 setReviewPane(void 0), preparation.loading && window.requestAnimationFrame(() => {
 document.activeElement === document.body && (reviewAction.current ?? destination.current)?.focus({ preventScroll: !0 });
@@ -137997,7 +138011,7 @@ document.activeElement === document.body && (reviewAction.current ?? destination
 async function applyReview(merge2) {
 merge2 === void 0 || review === void 0 || await merge2(review) === "stale" && preparation.invalidate();
 }
-let activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evidenceRunID ?? ""), verdictBase = { kind: "verdict", id: address.id, runID: result.run_id }, tryAddress = { ...verdictBase, tab: "try" }, evidenceAddress = { ...verdictBase, tab: "evidence" }, { approval, story_context: story } = result.review, passed = result.state.type === "completed" && result.state.value.report.passed, environment = result.state.type === "completed" ? result.state.value.environment : void 0, environmentNote = environment === "scripted-model" ? "These tests used scripted model replies. A live trial can show how the configured model responds." : environment === "sim" || environment === "simulation" || environment === "test" ? "These tests used simulated dependencies. Real dependencies can respond differently." : void 0, approvalSaved = approval.state === "recorded" || approval.state === "unverified", checksOnly = passed && story.state === "recorded" && story.checked_services.length > 0 && story.changed_flow_keys.length === 0, running = result.state.type === "running" && merged === void 0 ? result.state.value : void 0, heading = merged !== void 0 ? "Merged into ".concat(merged.branch) : running !== void 0 ? "Checking your build" : approvalSaved ? onMerge === void 0 ? "Approval on record" : "Approved. Merge pending." : checksOnly ? "Existing checks and tests passed" : verificationHeading(result), showTryTab = liveTrial !== void 0 || activeTab === "try", tabs = [
+let activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evidenceRunID ?? ""), verdictBase = { kind: "verdict", id: address.id, runID: result.run_id }, tryAddress = { ...verdictBase, tab: "try" }, evidenceAddress = { ...verdictBase, tab: "evidence" }, { approval, story_context: story } = result.review, passed = result.state.type === "completed" && result.state.value.report.passed, environment = result.state.type === "completed" ? result.state.value.environment : void 0, environmentNote = environment === "scripted-model" ? "These tests used scripted model replies. A live trial can show how the configured model responds." : environment === "sim" || environment === "simulation" || environment === "test" ? "These tests used simulated dependencies. Real dependencies can respond differently." : void 0, approvalSaved = approval.state === "recorded" || approval.state === "unverified", checksOnly = passed && story.state === "recorded" && story.checked_services.length > 0 && story.changed_flow_keys.length === 0, running = result.state.type === "running" && merged === void 0 ? result.state.value : void 0, heading = merged !== void 0 ? "Merged into ".concat(merged.branch) : preparation.recorded ? "Merge recorded" : running !== void 0 ? "Checking your build" : approvalSaved ? onMerge === void 0 ? "Approval on record" : "Approved. Merge pending." : checksOnly ? "Existing checks and tests passed" : verificationHeading(result), showTryTab = liveTrial !== void 0 || activeTab === "try", tabs = [
 { id: "overview", label: "Overview", target: verdictBase }
 ];
 showTryTab && tabs.push({ id: "try", label: "Try it live", target: tryAddress }), tabs.push({ id: "evidence", label: "Evidence & runs", target: evidenceAddress });
@@ -138282,7 +138296,7 @@ onMerge === void 0 ? "Merges the earlier verified result into " : "Merges this r
 /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("code", { children: review.destination.head_commit.slice(0, 8) }),
 "."
 ] }),
-offer === void 0 || preparingDestination ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(import_jsx_runtime113.Fragment, { children: [
+offer === void 0 || preparingDestination || preparation.recorded ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(import_jsx_runtime113.Fragment, { children: [
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
 LinkButton,
@@ -138304,7 +138318,7 @@ children: reviewOpener === void 0 && preparation.message !== void 0 ? "Retry com
 ] }),
 review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("small", { children: "Merging deploys nothing." })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime113.jsxs)("div", { className: "verdict-decide-actions", children: [
+preparation.recorded ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)("div", { className: "verdict-decide-actions", children: [
 onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(Button, { variant: "primary", disabled: pending || review === void 0, onClick: () => void applyReview(onMerge), children: pending ? "Merging\u2026" : approvalSaved ? "Merge" : "Approve and merge" }),
 previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(Button, { variant: "secondary", disabled: pending || review === void 0, onClick: () => setConfirmPrevious(previous), children: "Merge last verified result" })
 ] })

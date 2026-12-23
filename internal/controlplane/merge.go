@@ -22,14 +22,14 @@ import (
 )
 
 // mergeSelection holds the server-derived inputs of an authorized comparison.
-// ExpectedTree names the complete reviewed result. A completed selection
-// replays its saved receipt without approval or Git writes.
+// ExpectedTree names the complete reviewed result. An existing merge attempt
+// or landing has already recorded its approval.
 type mergeSelection struct {
 	ChangeID, RequestRevision, CandidateCommit, ReportDigest string
 	RunID, TargetBranch, ExpectedHeadCommit, ExpectedTree    string
 	TargetID                                                 genhighbay.BuildTargetID
 	ReviewID                                                 genhighbay.MergeReviewID
-	completed                                                bool
+	approvalRecorded                                         bool
 }
 
 const (
@@ -89,7 +89,7 @@ func (c *ControlPlane) ApproveAndMerge(
 func (c *ControlPlane) approveSelectedAndMerge(
 	ctx context.Context, team Team, principal Principal, merge *mergeSelection,
 ) (*genhighbay.MergedBranch, error) {
-	if !merge.completed {
+	if !merge.approvalRecorded {
 		if _, err := c.ApproveMerge(ctx, approvalFromMerge(merge)); err != nil {
 			return nil, err
 		}
@@ -115,11 +115,18 @@ func (c *ControlPlane) mergeAndFinish(
 	if err != nil {
 		return nil, err
 	}
-	if build.ChangeID != "" {
-		c.stopFinishedBuildWorkers(ctx, team, build)
-		c.continueAfterMerge(ctx, build)
-	}
+	c.finishMergeWorkers(ctx, team, build)
 	return result, nil
+}
+
+// finishMergeWorkers releases the workers and starts waiting work only for a
+// build that this request just closed, after it releases the merge turns.
+func (c *ControlPlane) finishMergeWorkers(ctx context.Context, team Team, build BuildIdentity) {
+	if build.ChangeID == "" {
+		return
+	}
+	c.stopFinishedBuildWorkers(ctx, team, build)
+	c.continueAfterMerge(ctx, build)
 }
 
 // continueAfterMerge starts the next eligible exact agreement prefix once the
@@ -213,10 +220,10 @@ func (c *ControlPlane) mergeApproved(
 		return nil, BuildIdentity{}, mergeNotApproved()
 	}
 	run := verifyrun.Run{Request: req, State: observed}
-	c.mu.RLock()
+	c.mu.Lock()
 	savedBuilds, readErr := c.cards.loadProjectBuilds()
 	if readErr != nil {
-		c.mu.RUnlock()
+		c.mu.Unlock()
 		return nil, BuildIdentity{}, readErr
 	}
 	for _, build := range savedBuilds.Finished {
@@ -224,12 +231,20 @@ func (c *ControlPlane) mergeApproved(
 			build.Merge.Landing != nil && build.Merge.Landing.Branch == p.TargetBranch &&
 			build.Merge.ReviewID == p.ReviewID {
 			result := mergedBranchResult(*build.Merge, run)
-			c.mu.RUnlock()
-			return result, BuildIdentity{ChangeID: build.ChangeID, StartedAt: build.StartedAt}, nil
+			c.mu.Unlock()
+			return result, BuildIdentity{}, nil
+		}
+	}
+	if attempt := pendingMergeForReview(savedBuilds.Current, string(p.TargetID)); attempt != nil &&
+		attempt.Branch == p.TargetBranch && attempt.RunID == p.RunID && attempt.ReviewID == p.ReviewID {
+		result, build, err := c.recoverRecordedMerge(work, savedBuilds, attempt, run)
+		if result != nil || err != nil {
+			c.mu.Unlock()
+			return result, build, err
 		}
 	}
 	selected, err := c.approvalBuild(principal, approval, run)
-	c.mu.RUnlock()
+	c.mu.Unlock()
 	if err != nil || !matchesApprovalRun(selected.card.Approval, approval) {
 		return nil, BuildIdentity{}, mergeNotApproved()
 	}
@@ -264,7 +279,6 @@ func (c *ControlPlane) mergeApproved(
 	if err != nil {
 		return nil, BuildIdentity{}, err
 	}
-	current := now.build
 	evidence, err := c.mergedDesignEvidence(workspace, now.target.buildTarget, run)
 	if err != nil {
 		return nil, BuildIdentity{}, err
@@ -274,83 +288,31 @@ func (c *ControlPlane) mergeApproved(
 		return nil, BuildIdentity{}, err
 	}
 	previous := state.Current.MergeAttempt
-	landing, err := recoverMergeAttempt(work, repo, p, previous, run)
-	if err != nil {
-		return nil, BuildIdentity{}, err
-	}
-	if landing == nil {
-		var started *mergeAttempt
-		landing, err = c.mergeIntoCurrentBranch(work, repo, prefix, p.TargetBranch,
-			p.ExpectedHeadCommit, evidence, layouts, func(comparison mergeComparison) error {
-				if comparison.tree != p.ExpectedTree {
-					return staleMergeReview()
-				}
-				attempt := &mergeAttempt{
-					ReviewID: p.ReviewID,
-					TargetID: string(p.TargetID), RunID: p.RunID, Branch: p.TargetBranch,
-					BaseCommit: p.ExpectedHeadCommit, Tree: comparison.tree, DesignDocPath: comparison.designPath,
-				}
-				state.Current.MergeAttempt = attempt
-				if err := c.cards.saveProjectBuilds(state); err != nil {
-					return err
-				}
-				started = attempt
-				return nil
-			})
-		if err != nil {
-			if started != nil {
-				err = c.recordMergeRefusal(ctx, repo, state, previous, started, err)
+	var started *mergeAttempt
+	landing, err := c.mergeIntoCurrentBranch(work, repo, prefix, p.TargetBranch,
+		p.ExpectedHeadCommit, evidence, layouts, func(comparison mergeComparison) error {
+			if comparison.tree != p.ExpectedTree {
+				return staleMergeReview()
 			}
-			return nil, BuildIdentity{}, err
+			attempt := &mergeAttempt{
+				ReviewID: p.ReviewID,
+				TargetID: string(p.TargetID), RunID: p.RunID, Branch: p.TargetBranch,
+				BaseCommit: p.ExpectedHeadCommit, Tree: comparison.tree, DesignDocPath: comparison.designPath,
+			}
+			state.Current.MergeAttempt = attempt
+			if err := c.cards.saveProjectBuilds(state); err != nil {
+				return err
+			}
+			started = attempt
+			return nil
+		})
+	if err != nil {
+		if started != nil {
+			err = c.recordMergeRefusal(ctx, repo, state, previous, started, err)
 		}
-	}
-	proof := buildMerge{
-		TargetID: string(p.TargetID), RunID: p.RunID, ReviewID: p.ReviewID,
-		Landing: &genhighbay.BranchCommit{Branch: landing.Branch, HeadCommit: landing.HeadCommit},
-	}
-	if landing.DesignDocPath != nil {
-		proof.DesignDocPath = *landing.DesignDocPath
-	}
-	state.finishCurrentBuild(&proof)
-	if err := c.cards.saveProjectBuilds(state); err != nil {
 		return nil, BuildIdentity{}, err
 	}
-	return mergedBranchResult(proof, run), BuildIdentity{ChangeID: current.ChangeID, StartedAt: current.StartedAt}, nil
-}
-
-// recoverMergeAttempt confirms a result that reached the branch before Highbay
-// could save the receipt. It never runs Git writes or hooks.
-func recoverMergeAttempt(
-	ctx context.Context, repo string, p *mergeSelection,
-	attempt *mergeAttempt, run verifyrun.Run,
-) (*genhighbay.MergedBranch, error) {
-	if attempt == nil || attempt.Unconfirmed || attempt.Branch != p.TargetBranch ||
-		attempt.RunID != p.RunID || attempt.TargetID != string(p.TargetID) || attempt.ReviewID != p.ReviewID {
-		return nil, nil
-	}
-	out, err := runGitRead(ctx, repo, "rev-parse", "--verify", "refs/heads/"+attempt.Branch)
-	if err != nil {
-		return nil, err
-	}
-	head := strings.TrimSpace(string(out))
-	if head == attempt.BaseCommit || (p.ExpectedHeadCommit != head && p.ExpectedHeadCommit != attempt.BaseCommit) {
-		return nil, nil
-	}
-	tree, err := runGitRead(ctx, repo, "rev-parse", "--verify", head+"^{tree}")
-	if err != nil || strings.TrimSpace(string(tree)) != attempt.Tree {
-		return nil, err
-	}
-	for _, commit := range mergeRunCommits(run) {
-		ancestor, err := buildCommitInHistory(ctx, repo, commit, head)
-		if err != nil || !ancestor {
-			return nil, err
-		}
-	}
-	landing := &genhighbay.MergedBranch{Branch: attempt.Branch, HeadCommit: head}
-	if attempt.DesignDocPath != "" {
-		landing.DesignDocPath = &attempt.DesignDocPath
-	}
-	return landing, nil
+	return c.recordMergeLanding(state, p.ReviewID, run, landing)
 }
 
 // recordMergeRefusal retires a harmless attempt when the original checkout is
