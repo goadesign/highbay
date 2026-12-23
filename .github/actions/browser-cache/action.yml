@@ -1,9 +1,18 @@
 name: Highbay browser compiler inputs
-description: Set isolated Go directories and archive keys for the browser journeys.
+description: >-
+  Set isolated Go directories and archive keys for the browser journeys, and
+  restore the browser archive for the jobs that read it.
 inputs:
   go-version:
     description: Exact toolchain selected by setup-go.
     required: true
+  restore:
+    description: >-
+      'true' restores the exact browser archive, or else the newest earlier one
+      for the same platform, image family and Go version. A cold run passes
+      'false' and starts from the empty directories. The producer also passes
+      'false': it checks the exact key without downloading.
+    default: 'false'
 outputs:
   key:
     description: Cache key shared by the trusted producer and browser jobs.
@@ -23,9 +32,14 @@ runs:
       working-directory: ${{ github.workspace }}
       env:
         BROWSER_GO_VERSION: ${{ inputs.go-version }}
+        BROWSER_RESTORE: ${{ inputs.restore }}
         BROWSER_DEPENDENCIES: ${{ hashFiles('go.mod', 'go.sum', 'internal/uxplayer/fixture.go', 'internal/uxplayer/library_fixture.go', 'internal/uxplayer/scenarios.go', 'internal/testmodule/testmodule.go', 'internal/scaffold/templates/**', '.github/scripts/browserprime/main.go', '.github/scripts/ux-scenarios.sh') }}
       run: |
         exec </dev/null
+        case "$BROWSER_RESTORE" in
+          true|false) ;;
+          *) echo "restore is '$BROWSER_RESTORE'; use true or false" >&2; exit 1 ;;
+        esac
         : "${ImageOS:?hosted runner image family is required}"
         browser_build="$RUNNER_TEMP/highbay-browser-go-build"
         browser_modules="$RUNNER_TEMP/highbay-browser-go-mod"
@@ -37,3 +51,10 @@ runs:
         prefix="highbay-browser-v2-race-browser-$RUNNER_OS-$RUNNER_ARCH-$ImageOS-$BROWSER_GO_VERSION-"
         echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
         echo "key=$prefix$BROWSER_DEPENDENCIES" >> "$GITHUB_OUTPUT"
+    - name: Restore the browser compiler archive
+      if: inputs.restore == 'true'
+      uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      with:
+        path: ${{ steps.paths.outputs.paths }}
+        key: ${{ steps.paths.outputs.key }}
+        restore-keys: ${{ steps.paths.outputs.prefix }}
