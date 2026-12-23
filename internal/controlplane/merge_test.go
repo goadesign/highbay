@@ -35,7 +35,7 @@ type (
 		cp                  *ControlPlane
 		team                *mergeLifecycleTeam
 		ctx                 context.Context
-		payload             genhighbay.MergeChangePayload
+		payload             mergeSelection
 		build               buildFile
 		repo, branch, suite string
 		// reportDir is where the verifier keeps reports when tests come from
@@ -53,7 +53,7 @@ type (
 		cardsTree []cachedFixtureTreeEntry
 		branch    string
 		suite     string
-		payload   genhighbay.MergeChangePayload
+		payload   mergeSelection
 		err       error
 	}
 )
@@ -94,7 +94,7 @@ func TestMergeChangeAppliesApprovedCommits(t *testing.T) {
 				}
 				return errors.New("worker teardown failed")
 			}
-			result, err := f.cp.MergeChange(f.ctx, &f.payload)
+			result, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 			require.NoError(t, err, "a teardown failure cannot undo the completed merge")
 			assert.Equal(t, f.branch, result.Branch)
 			assert.Equal(t, productionBuildGit(t, f.repo, "rev-parse", "HEAD"), result.HeadCommit)
@@ -110,7 +110,7 @@ func TestMergeChangeAppliesApprovedCommits(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, "ignored user configuration\n", string(ignored))
 			f.write(t, "base.txt", "an edit after the successful merge\n")
-			second, err := f.cp.MergeChange(f.ctx, &f.payload)
+			second, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 			require.NoError(t, err)
 			assert.Equal(t, result, second)
 			assert.Equal(t, []BuildIdentity{f.identity(), f.identity()}, f.team.stopped)
@@ -166,7 +166,7 @@ func TestMergeChangeRollsBackSecondGitFailure(t *testing.T) {
 				require.NoError(t, os.WriteFile(filepath.Join(f.repo, ".git", "hooks", "commit-msg"), []byte(script), 0o700))
 			}
 			before := productionBuildGit(t, f.repo, "status", "--porcelain", "--ignored")
-			result, err := f.cp.MergeChange(f.ctx, &f.payload)
+			result, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 			requireMergeRefusal(t, err, "merge_conflict", tc.message)
 			assert.Nil(t, result)
 			assert.Empty(t, f.team.stopped)
@@ -185,7 +185,9 @@ func TestMergeChangeRollsBackSecondGitFailure(t *testing.T) {
 			if tc.name == "commit hook" {
 				assert.NotContains(t, err.Error(), "fixture hook received provider environment")
 			}
-			assert.Contains(t, err.Error(), "restored the branch")
+			if tc.name != "conflict" {
+				assert.Contains(t, err.Error(), "restored the branch")
+			}
 			assert.Equal(t, f.build.Base, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
 			assert.Equal(t, before, productionBuildGit(t, f.repo, "status", "--porcelain", "--ignored"))
 			assert.NoFileExists(t, filepath.Join(f.repo, ".git", "MERGE_HEAD"))
@@ -261,7 +263,7 @@ func TestMergeChangeRefusesUnsafeOrStaleInputs(t *testing.T) {
 			f := newMergeFixture(t, "evaluator", "")
 			tc.change(t, f)
 			before := productionBuildGit(t, f.repo, "status", "--porcelain")
-			result, err := f.cp.MergeChange(f.ctx, &f.payload)
+			result, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 			requireMergeRefusal(t, err, tc.refusal, tc.message)
 			assert.Nil(t, result)
 			assert.Equal(t, f.build.Base, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
@@ -298,7 +300,7 @@ func TestMergeChangeChecksLiveApprovalAndPublication(t *testing.T) {
 			case "promotion unavailable":
 				target.artifactsErr = errors.New("release is unavailable")
 			}
-			_, err := f.cp.MergeChange(f.ctx, &f.payload)
+			_, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 			requireMergeRefusal(t, err, "not_approved", "current approval")
 			assert.Equal(t, f.build.Base, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
 			if name == "drop during lookup" {
@@ -375,7 +377,7 @@ func TestMergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree(t *testi
 			stamp := time.Unix(1, 0)
 			require.NoError(t, os.Chtimes(filepath.Join(f.repo, "base.txt"), stamp, stamp))
 
-			result, err := f.cp.MergeChange(f.ctx, &f.payload)
+			result, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 			requireMergeRefusal(t, err, "merge_conflict", tc.detail)
 			assert.Contains(t, err.Error(), "merge the approved commits manually")
 			assert.NotContains(t, err.Error(), marker)
@@ -406,7 +408,7 @@ docs/** linguist-documentation
 	require.NoError(t, os.WriteFile(config, []byte("[filter \"lfs\"]\nprocess = printf invoked > .git/fixture-command-ran\n"), 0o600))
 	productionBuildGit(t, f.repo, "config", "include.path", config)
 	productionBuildGit(t, f.repo, "config", "merge.fixture.driver", "printf invoked > .git/fixture-command-ran")
-	result, err := f.cp.MergeChange(f.ctx, &f.payload)
+	result, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 	require.NoError(t, err)
 	assert.Equal(t, f.branch, result.Branch)
 	assert.Equal(t, []BuildIdentity{f.identity()}, f.team.stopped)
@@ -483,7 +485,7 @@ func TestDropBuildStopsWorkersOnlyAfterSave(t *testing.T) {
 	assert.Nil(t, provenance.Request)
 	_, err = f.cp.GetBuild(f.ctx, &genhighbay.GetBuildPayload{ChangeID: f.payload.ChangeID})
 	require.NoError(t, err)
-	_, err = f.cp.MergeChange(f.ctx, &f.payload)
+	_, err = testApplyMerge(t, f.cp, f.ctx, &f.payload)
 	requireMergeRefusal(t, err, "not_approved", "open build")
 	assert.Equal(t, []BuildIdentity{f.identity()}, f.team.stopped)
 	assert.Equal(t, f.build.Base, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
@@ -585,7 +587,7 @@ func newMergeFixture(t *testing.T, source, failure string) *mergeFixture {
 		}
 		productionBuildGit(t, ws, "add", "candidate.txt", "base.txt")
 		productionBuildGit(t, ws, "commit", "-m", "Build candidate")
-		cached.payload = genhighbay.MergeChangePayload{
+		cached.payload = mergeSelection{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 			CandidateCommit: productionBuildGit(t, ws, "rev-parse", "HEAD"), ReportDigest: strings.Repeat("a", 64),
 			TargetBranch: cached.branch,
@@ -754,7 +756,7 @@ func TestMergeChangeKeepsAnotherOperationsWorkBetweenWrites(t *testing.T) {
 			// the tests' merge starts.
 			require.NoError(t, os.WriteFile(filepath.Join(f.repo, ".git", "hooks", "post-merge"), []byte("#!/bin/sh\n"+tc.hook), 0o700))
 
-			result, err := f.cp.MergeChange(f.ctx, &f.payload)
+			result, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 			requireMergeRefusal(t, err, "merge_conflict", "merged nothing more and undid nothing")
 			assert.Contains(t, err.Error(), tc.cause)
 			assert.Nil(t, result)
@@ -784,7 +786,7 @@ func TestMergeChangeRollbackKeepsAnotherOperationsWork(t *testing.T) {
 		"echo 'fixture commit hook refused' >&2\nexit 1\n"
 	require.NoError(t, os.WriteFile(filepath.Join(f.repo, ".git", "hooks", "commit-msg"), []byte(hook), 0o700))
 
-	result, err := f.cp.MergeChange(f.ctx, &f.payload)
+	result, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 	requireMergeRefusal(t, err, "merge_conflict", "Highbay undid nothing")
 	assert.Contains(t, err.Error(), "fixture commit hook refused")
 	assert.Nil(t, result)
@@ -813,7 +815,7 @@ func TestMergeChangeReceiptNamesTheTargetBranch(t *testing.T) {
 			productionBuildGit(t, f.repo, "config", "--unset", "core.hooksPath")
 			require.NoError(t, os.WriteFile(filepath.Join(f.repo, ".git", "hooks", "post-merge"), []byte("#!/bin/sh\n"+tc.hook), 0o700))
 
-			result, err := f.cp.MergeChange(f.ctx, &f.payload)
+			result, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 			if tc.landed {
 				require.NoError(t, err)
 				assert.Equal(t, f.branch, result.Branch)
@@ -823,10 +825,127 @@ func TestMergeChangeReceiptNamesTheTargetBranch(t *testing.T) {
 				return
 			}
 			requireMergeRefusal(t, err, "merge_conflict", "could not confirm that branch")
-			assert.Contains(t, err.Error(), "does not hold approved commit "+f.payload.CandidateCommit)
+			assert.Contains(t, err.Error(), "differs from the prepared result")
 			assert.Nil(t, result)
 			assert.Empty(t, f.team.stopped, "workers stay while the outcome is unconfirmed")
 			assert.Equal(t, f.build.Base, productionBuildGit(t, f.repo, "rev-parse", f.branch), "Highbay undid nothing more")
 		})
 	}
+}
+
+// TestMergeChangeRefusesLaterHookCommit verifies that ancestry alone cannot
+// certify a later change after Git applied the generated review document.
+func TestMergeChangeRefusesLaterHookCommit(t *testing.T) {
+	t.Parallel()
+	f := newMergeFixture(t, "evaluator", "")
+	require.NoError(t, os.MkdirAll(filepath.Join(f.repo, "docs", "design"), 0o700))
+	f.write(t, "docs/design/index.md", "# Design\n")
+	productionBuildGit(t, f.repo, "add", "--", "docs/design/index.md")
+	productionBuildGit(t, f.repo, "commit", "-m", "Create the project design")
+	f.payload.ExpectedHeadCommit = productionBuildGit(t, f.repo, "rev-parse", "HEAD")
+	hooks := t.TempDir()
+	productionBuildGit(t, f.repo, "config", "core.hooksPath", hooks)
+	hook := "#!/bin/sh\n" +
+		"grep -q 'Review and verification' docs/design/index.md || exit 0\n" +
+		"printf 'work recorded by the local hook\\n' > follow-up.txt\n" +
+		"git add -- follow-up.txt && git commit --quiet -m 'Follow-up from the hook'\n"
+	require.NoError(t, os.WriteFile(filepath.Join(hooks, "post-merge"), []byte(hook), 0o700))
+
+	result, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
+	requireMergeRefusal(t, err, "merge_conflict", "differs from the prepared result")
+	assert.Nil(t, result)
+	assert.Empty(t, f.team.stopped)
+	assert.Equal(t, "Follow-up from the hook", productionBuildGit(t, f.repo, "log", "-1", "--format=%s", f.branch))
+	assert.Equal(t, "Record build review and verification",
+		productionBuildGit(t, f.repo, "log", "-1", "--format=%s", f.branch+"^"))
+	assert.FileExists(t, filepath.Join(f.repo, "follow-up.txt"))
+
+	workspace, err := f.cp.GetWorkspace(f.ctx)
+	require.NoError(t, err)
+	assert.NotNil(t, workspace.OpenBuild)
+	assert.Empty(t, workspace.Merged, "the workspace cannot infer a matching merge from ancestry")
+	detail, err := f.cp.GetBuild(f.ctx, &genhighbay.GetBuildPayload{ChangeID: f.payload.ChangeID})
+	require.NoError(t, err)
+	open, ok := detail.Build.AsStarted()
+	require.True(t, ok)
+	assert.Equal(t, genhighbay.BuildDispositionKindPassed, open.Taking.Kind())
+	status, err := f.cp.ProjectStatus(f.ctx)
+	require.NoError(t, err)
+	assert.NotEqual(t, "merged", status.Stage)
+	build, found, err := f.cp.cards.loadOpenBuild()
+	require.NoError(t, err)
+	require.True(t, found)
+	require.NotNil(t, build.MergeAttempt)
+	assert.True(t, build.MergeAttempt.Unconfirmed)
+
+	// The owner can preserve the extra commit, remove the hook, and review the
+	// current destination. Existing candidate work must not apply again.
+	require.NoError(t, os.Remove(filepath.Join(hooks, "post-merge")))
+	f.payload.ExpectedHeadCommit = productionBuildGit(t, f.repo, "rev-parse", "HEAD")
+	result, err = testApplyMerge(t, f.cp, f.ctx, &f.payload)
+	require.NoError(t, err)
+	assert.Equal(t, f.branch, result.Branch)
+	assert.FileExists(t, filepath.Join(f.repo, "follow-up.txt"))
+}
+
+// TestMergeChangeReopensAnExactLanding covers the gap between the Git write
+// and closing the build record, then progresses the branch independently.
+func TestMergeChangeReopensAnExactLanding(t *testing.T) {
+	t.Parallel()
+	f := newMergeFixture(t, "evaluator", "")
+	f.write(t, "owner.txt", "Work on the reviewed destination.\n")
+	productionBuildGit(t, f.repo, "add", "--", "owner.txt")
+	productionBuildGit(t, f.repo, "commit", "-m", "Advance the reviewed destination")
+	f.payload.ExpectedHeadCommit = productionBuildGit(t, f.repo, "rev-parse", "HEAD")
+	hooks := t.TempDir()
+	productionBuildGit(t, f.repo, "config", "core.hooksPath", hooks)
+	require.NoError(t, os.WriteFile(filepath.Join(hooks, "post-merge"),
+		[]byte("#!/bin/sh\nprintf 'ran\\n' >> hook-runs.txt\n"), 0o700))
+	review, err := f.cp.PrepareMergeReview(f.ctx, &genhighbay.PrepareMergeReviewPayload{RunID: f.payload.RunID})
+	require.NoError(t, err)
+	action := &genhighbay.MergeChangePayload{ChangeID: f.payload.ChangeID, RunID: f.payload.RunID, ReviewID: review.ID}
+	evidence := comparisonFixtureEvidence(t, f)
+	f.cp.mu.Lock()
+	landed, err := f.cp.mergeIntoCurrentBranch(f.ctx, f.repo, "", f.branch,
+		f.payload.ExpectedHeadCommit, evidence, nil, func(comparison mergeComparison) error {
+			build := f.build
+			build.MergeAttempt = &mergeAttempt{
+				TargetID: string(f.payload.TargetID), RunID: f.payload.RunID, Branch: f.branch, ReviewID: review.ID,
+				BaseCommit: f.payload.ExpectedHeadCommit, Tree: comparison.tree,
+			}
+			return f.cp.cards.saveOpenBuild(build)
+		})
+	f.cp.mu.Unlock()
+	require.NoError(t, err)
+	require.NotNil(t, landed)
+
+	// The same tree and accepted candidate do not prove a landing without
+	// the reviewed base in their history. Retain the actual landing for retry.
+	tree := productionBuildGit(t, f.repo, "rev-parse", landed.HeadCommit+"^{tree}")
+	replacement := productionBuildGit(t, f.repo, "commit-tree", tree,
+		"-p", f.payload.CandidateCommit, "-m", "Record the same content independently")
+	ref := "refs/heads/" + f.branch
+	productionBuildGit(t, f.repo, "update-ref", ref, replacement, landed.HeadCommit)
+	_, err = f.cp.MergeChange(f.ctx, action)
+	requireMergeRefusal(t, err, "branch_changed", replacement)
+	productionBuildGit(t, f.repo, "update-ref", ref, landed.HeadCommit, replacement)
+
+	result, err := f.cp.MergeChange(f.ctx, action)
+	require.NoError(t, err)
+	assert.Equal(t, landed.HeadCommit, result.HeadCommit)
+	runs, err := os.ReadFile(filepath.Join(f.repo, "hook-runs.txt"))
+	require.NoError(t, err)
+	assert.Equal(t, "ran\n", string(runs), "recovering the receipt never runs a hook again")
+
+	f.write(t, "next.txt", "later work\n")
+	productionBuildGit(t, f.repo, "add", "--", "next.txt")
+	productionBuildGit(t, f.repo, "commit", "-m", "Continue in the project")
+	workspace, err := f.cp.GetWorkspace(f.ctx)
+	require.NoError(t, err)
+	require.Len(t, workspace.Merged, 1)
+	require.NotNil(t, workspace.Merged[0].Landing)
+	assert.Equal(t, landed.HeadCommit, workspace.Merged[0].Landing.HeadCommit)
+	status, err := f.cp.ProjectStatus(f.ctx)
+	require.NoError(t, err)
+	assert.Equal(t, "merged", status.Stage)
 }

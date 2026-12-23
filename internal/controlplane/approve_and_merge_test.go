@@ -25,7 +25,7 @@ func TestApproveAndMerge(t *testing.T) {
 		f := newUnapprovedMergeFixture(t)
 		report := f.writeReport(t, passingReport)
 
-		result, err := f.cp.ApproveAndMerge(f.ctx, f.approveAndMerge(report.Digest))
+		result, err := testApproveMerge(t, f.cp, f.ctx, f.approveAndMerge(report.Digest))
 		require.NoError(t, err)
 		assert.Equal(t, f.branch, result.Branch)
 		assert.Equal(t, productionBuildGit(t, f.repo, "rev-parse", "HEAD"), result.HeadCommit)
@@ -51,7 +51,7 @@ func TestApproveAndMerge(t *testing.T) {
 		f := newUnapprovedMergeFixture(t)
 		report := f.writeReport(t, failingReport)
 
-		result, err := f.cp.ApproveAndMerge(f.ctx, f.approveAndMerge(report.Digest))
+		result, err := testApproveMerge(t, f.cp, f.ctx, f.approveAndMerge(report.Digest))
 		requireMergeRefusal(t, err, "unprocessable", "")
 		assert.Nil(t, result)
 		assert.Empty(t, f.savedApprovalDigest(t))
@@ -64,7 +64,7 @@ func TestApproveAndMerge(t *testing.T) {
 		report := f.writeReport(t, passingReport)
 		productionBuildGit(t, f.repo, "switch", "-c", "other")
 
-		result, err := f.cp.ApproveAndMerge(f.ctx, f.approveAndMerge(report.Digest))
+		result, err := testApproveMerge(t, f.cp, f.ctx, f.approveAndMerge(report.Digest))
 		requireMergeRefusal(t, err, "branch_changed", `The project is on branch "other"`)
 		assert.Nil(t, result)
 		assert.Equal(t, report.Digest, f.savedApprovalDigest(t), "the approval survives the blocked merge")
@@ -73,7 +73,7 @@ func TestApproveAndMerge(t *testing.T) {
 
 		productionBuildGit(t, f.repo, "switch", f.branch)
 		f.payload.ReportDigest = report.Digest
-		retried, err := f.cp.MergeChange(f.ctx, &f.payload)
+		retried, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 		require.NoError(t, err, "merge_change retries the saved approval")
 		assert.Equal(t, f.branch, retried.Branch)
 		assert.Equal(t, []BuildIdentity{f.identity()}, f.team.stopped)
@@ -125,9 +125,11 @@ func TestApproveAndMerge(t *testing.T) {
 		assert.Equal(t, earlier.RunID, history.MergeablePreviousTarget.RunID)
 		assert.Equal(t, earlier.TargetID, history.MergeablePreviousTarget.Target.ID)
 
-		_, err = f.cp.ApproveMerge(f.ctx, approvalFromMerge(&earlier))
+		review, err := f.cp.PrepareMergeReview(f.ctx, &genhighbay.PrepareMergeReviewPayload{RunID: earlier.RunID})
 		require.NoError(t, err)
-		result, err := f.cp.MergeChange(f.ctx, &earlier)
+		result, err := f.cp.ApproveAndMerge(f.ctx, &genhighbay.ApproveAndMergePayload{
+			ChangeID: earlier.ChangeID, RunID: earlier.RunID, ReviewID: review.ID,
+		})
 		require.NoError(t, err)
 		assert.Equal(t, earlier.TargetID, result.TargetID)
 		assert.Equal(t, earlier.RunID, result.RunID)
@@ -248,7 +250,7 @@ func TestApproveAndMerge(t *testing.T) {
 		reread, err := f.cp.ReviewVerification(f.ctx, selected)
 		require.NoError(t, err)
 		assert.Equal(t, genhighbay.RunApprovalObservationKindRecorded, reread.Review.Approval.Kind())
-		landing, err := f.cp.MergeChange(f.ctx, &f.payload)
+		landing, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 		require.NoError(t, err)
 		assert.Equal(t, f.payload.RunID, landing.RunID)
 		require.Len(t, landing.MergedAgreements, 1)
@@ -321,7 +323,7 @@ func TestApproveAndMerge(t *testing.T) {
 
 		completed, ok := review.State.AsCompleted()
 		require.True(t, ok)
-		_, err = f.cp.ApproveAndMerge(f.ctx, f.approveAndMerge(completed.Report.ReportDigest))
+		_, err = testApproveMerge(t, f.cp, f.ctx, f.approveAndMerge(completed.Report.ReportDigest))
 		require.NoError(t, err)
 		landed, err := f.cp.GetWorkspace(f.ctx)
 		require.NoError(t, err)
@@ -342,7 +344,7 @@ func TestApproveAndMerge(t *testing.T) {
 		productionBuildGit(t, f.repo, "add", "maintainer.txt")
 		productionBuildGit(t, f.repo, "commit", "-m", "Keep the maintainer edit")
 		moved := productionBuildGit(t, f.repo, "rev-parse", "HEAD")
-		result, err := f.cp.ApproveAndMerge(f.ctx, f.approveAndMerge(report.Digest))
+		result, err := testApproveMerge(t, f.cp, f.ctx, f.approveAndMerge(report.Digest))
 		requireMergeRefusal(t, err, "branch_changed", moved)
 		assert.Nil(t, result)
 		assert.Equal(t, report.Digest, f.savedApprovalDigest(t))
@@ -350,7 +352,7 @@ func TestApproveAndMerge(t *testing.T) {
 		assert.NoFileExists(t, filepath.Join(f.repo, "candidate.txt"))
 
 		f.payload.ExpectedHeadCommit = moved
-		result, err = f.cp.MergeChange(f.ctx, &f.payload)
+		result, err = testApplyMerge(t, f.cp, f.ctx, &f.payload)
 		require.NoError(t, err)
 		assert.Equal(t, f.payload.RunID, result.RunID)
 		assert.Equal(t, f.payload.TargetID, result.TargetID)
@@ -399,7 +401,7 @@ func TestApproveAndMerge(t *testing.T) {
 		productionBuildGit(t, f.repo, "switch", "--quiet", "-c", "another-branch", moved)
 		anotherBranch := f.payload
 		anotherBranch.TargetBranch, anotherBranch.ExpectedHeadCommit = "another-branch", moved
-		_, err = f.cp.MergeChange(f.ctx, &anotherBranch)
+		_, err = testApplyMerge(t, f.cp, f.ctx, &anotherBranch)
 		requireMergeRefusal(t, err, "not_approved", "no current approval for the open build")
 		assert.Equal(t, moved, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
 	})
@@ -663,8 +665,8 @@ func (f *mergeFixture) writeReport(
 
 // approveAndMerge names the fixture's result, the report and the branch the
 // page showed.
-func (f *mergeFixture) approveAndMerge(digest string) *genhighbay.ApproveAndMergePayload {
-	return &genhighbay.ApproveAndMergePayload{
+func (f *mergeFixture) approveAndMerge(digest string) *mergeSelection {
+	return &mergeSelection{
 		ChangeID: f.payload.ChangeID, RequestRevision: f.payload.RequestRevision,
 		CandidateCommit: f.payload.CandidateCommit, ReportDigest: digest, TargetBranch: f.branch,
 		TargetID: f.payload.TargetID, RunID: f.payload.RunID, ExpectedHeadCommit: f.payload.ExpectedHeadCommit,

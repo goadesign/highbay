@@ -1080,12 +1080,24 @@ serves build admission before preparation and before save, `get_build`,
 `drop_build` and the build rendering included in change-list versions. The
 fact describes only this refusal, not overall start eligibility.
 
+The project owner can prepare a comparison for any still-eligible passed
+run. The control plane reads the run and checked-out branch and integrates the
+exact commits and generated files in private Git storage. Preparing again uses
+current Git settings. Equivalent results keep the same comparison. Before
+opening another offer, the merge owner checks for the landing of an interrupted
+write on its recorded branch and saves a proven result through the same closure
+as a normal merge. File reads in Build and Validate share the immutable
+comparison reader. Each caller resolves and authorizes its own versions. The
+project retires the prepared objects when the build closes.
+
 `merge_change` and `approve_and_merge` are the user's alone.
 `approve_and_merge` saves the approval as `approve_merge` does, then merges;
 once the approval is saved, the merge runs on the server even if the browser
 disconnects, and a refused merge leaves the approval saved for `merge_change`
 to retry. The merge checks that the live approval still matches the open
-build, revision, candidate commit, report digest and selected tests. The
+build, revision, candidate commit, report digest and selected tests. It also
+checks the complete reviewed tree before writing and verifies its exact
+landing on the named branch before closing the build. The
 control plane holds the working-copy turns and rechecks those bindings before
 writing to the project repository. It merges the candidate and accepted
 written tests into the checked-out local branch the page showed, with clean

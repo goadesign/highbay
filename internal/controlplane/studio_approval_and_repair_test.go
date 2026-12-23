@@ -808,7 +808,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	assert.False(t, reviewAfterBump.InputsCurrent)
 	assert.Equal(t, genhighbay.RunApprovalObservationKindRecorded, reviewAfterBump.Review.Approval.Kind(), "the original approval remains in run history")
 
-	_, mergeErr := cp.MergeChange(user, &genhighbay.MergeChangePayload{
+	_, mergeErr := testApplyMerge(t, cp, user, &mergeSelection{
 		ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision,
 		CandidateCommit: commit, ReportDigest: currentReport.Digest, TargetBranch: "main",
 		TargetID: currentPayload.TargetID, RunID: currentPayload.RunID, ExpectedHeadCommit: build.Base,

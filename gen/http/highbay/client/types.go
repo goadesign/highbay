@@ -370,46 +370,19 @@ type WithdrawQuestionRequestBody struct {
 // MergeChangeRequestBody is the type of the "highbay" service "merge_change"
 // endpoint HTTP request body.
 type MergeChangeRequestBody struct {
-	// Approved revision.
-	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-	// Approved candidate commit.
-	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
-	// Approved report digest.
-	ReportDigest string `form:"report_digest" json:"report_digest" xml:"report_digest"`
-	// Local branch the page showed as receiving the result, from the change list's
-	// target_branch. The merge checks the checked-out branch and its tip
-	// immediately before each Git write and is refused with branch_changed when
-	// the branch differs. Git has no merge that names its target branch, so a
-	// checkout that runs concurrently with a write itself is outside this check.
-	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
-	// Exact target the selected run checked.
-	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
-	// Exact verification run named for approval and merge.
+	// Verified run opened in Validate.
 	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
-	// Full commit ID at the tip of target_branch when the owner chose to merge.
-	ExpectedHeadCommit string `form:"expected_head_commit" json:"expected_head_commit" xml:"expected_head_commit"`
+	// Exact prepared comparison the person can inspect before merging.
+	ReviewID string `form:"review_id" json:"review_id" xml:"review_id"`
 }
 
 // ApproveAndMergeRequestBody is the type of the "highbay" service
 // "approve_and_merge" endpoint HTTP request body.
 type ApproveAndMergeRequestBody struct {
-	// Confirmed revision the result was verified against.
-	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-	// Candidate commit of the passed result.
-	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
-	// Digest of the passed verification report.
-	ReportDigest string `form:"report_digest" json:"report_digest" xml:"report_digest"`
-	// Local branch the page showed as receiving the result, from the change list's
-	// target_branch. The merge checks the checked-out branch and its tip
-	// immediately before each Git write and is refused with branch_changed when
-	// the branch differs.
-	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
-	// Exact target the selected run checked.
-	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
-	// Exact verification run named for approval and merge.
+	// Verified run opened in Validate.
 	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
-	// Full commit ID at the tip of target_branch when the owner chose to merge.
-	ExpectedHeadCommit string `form:"expected_head_commit" json:"expected_head_commit" xml:"expected_head_commit"`
+	// Exact prepared comparison the person can inspect before merging.
+	ReviewID string `form:"review_id" json:"review_id" xml:"review_id"`
 }
 
 // RunBaselineCheckRequestBody is the type of the "highbay" service
@@ -2135,6 +2108,40 @@ type ApproveAndMergeResponseBody struct {
 	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
 }
 
+// PrepareMergeReviewResponseBody is the type of the "highbay" service
+// "prepare_merge_review" endpoint HTTP response body.
+type PrepareMergeReviewResponseBody struct {
+	// Use this comparison to read its files or apply the exact reviewed result.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Local checked-out branch and tip the comparison starts from.
+	Destination *BranchCommitResponseBody `form:"destination,omitempty" json:"destination,omitempty" xml:"destination,omitempty"`
+}
+
+// ListMergeReviewFilesResponseBody is the type of the "highbay" service
+// "list_merge_review_files" endpoint HTTP response body.
+type ListMergeReviewFilesResponseBody struct {
+	// Changed paths in this page.
+	Files []*MergeReviewFileResponseBody `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
+	// Exact number of matching paths, present on the first page only so later
+	// reads can stop after their page.
+	TotalCount *int `form:"total_count,omitempty" json:"total_count,omitempty" xml:"total_count,omitempty"`
+	// Offset for the preceding page, omitted on the first page.
+	PreviousOffset *int `form:"previous_offset,omitempty" json:"previous_offset,omitempty" xml:"previous_offset,omitempty"`
+	// Offset for the next page, omitted at the end of this search.
+	NextOffset *int `form:"next_offset,omitempty" json:"next_offset,omitempty" xml:"next_offset,omitempty"`
+}
+
+// GetMergeReviewFileResponseBody is the type of the "highbay" service
+// "get_merge_review_file" endpoint HTTP response body.
+type GetMergeReviewFileResponseBody struct {
+	// The file in the earlier version.
+	Before *FileTextResponseBody `form:"before,omitempty" json:"before,omitempty" xml:"before,omitempty"`
+	// The file in the later version.
+	After *FileTextResponseBody `form:"after,omitempty" json:"after,omitempty" xml:"after,omitempty"`
+	// The changes from the earlier version to the later one.
+	Patch *FilePatchResponseBody `form:"patch,omitempty" json:"patch,omitempty" xml:"patch,omitempty"`
+}
+
 // RunBaselineCheckResponseBody is the type of the "highbay" service
 // "run_baseline_check" endpoint HTTP response body.
 type RunBaselineCheckResponseBody struct {
@@ -3387,12 +3394,11 @@ type GetBuildWorkingCopyFileResponseBody struct {
 	File *WorkingCopyFileResponseBody `form:"file,omitempty" json:"file,omitempty" xml:"file,omitempty"`
 	// The current checked-out commit used for the staged comparison.
 	Head *string `form:"head,omitempty" json:"head,omitempty" xml:"head,omitempty"`
-	// Text of the current working file, or the reason no text is available.
-	Current *WorkingCopyFileTextResponseBody `form:"current,omitempty" json:"current,omitempty" xml:"current,omitempty"`
-	// Changes from the current HEAD entry to the current stage-zero index entry.
-	Staged *WorkingCopyPatchResponseBody `form:"staged,omitempty" json:"staged,omitempty" xml:"staged,omitempty"`
-	// Changes from the current stage-zero index entry to the working file.
-	Unstaged *WorkingCopyPatchResponseBody `form:"unstaged,omitempty" json:"unstaged,omitempty" xml:"unstaged,omitempty"`
+	// The current working file.
+	Current *FileTextResponseBody `form:"current,omitempty" json:"current,omitempty" xml:"current,omitempty"`
+	// The path's index state: one entry with its staged and unstaged comparisons,
+	// or unresolved merge stages with neither.
+	Index *WorkingCopyIndexResponseBody `form:"index,omitempty" json:"index,omitempty" xml:"index,omitempty"`
 }
 
 // SetAsideChangeResponseBody is the type of the "highbay" service
@@ -7630,9 +7636,10 @@ type OpenViewsForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
-// MergeChangeNotFoundResponseBody is the type of the "highbay" service
-// "merge_change" endpoint HTTP response body for the "not_found" error.
-type MergeChangeNotFoundResponseBody struct {
+// MergeChangeStaleMergeReviewResponseBody is the type of the "highbay" service
+// "merge_change" endpoint HTTP response body for the "stale_merge_review"
+// error.
+type MergeChangeStaleMergeReviewResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -7756,6 +7763,42 @@ type MergeChangeWorkingCopyBusyResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// MergeChangeUnavailableResponseBody is the type of the "highbay" service
+// "merge_change" endpoint HTTP response body for the "unavailable" error.
+type MergeChangeUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// MergeChangeNotFoundResponseBody is the type of the "highbay" service
+// "merge_change" endpoint HTTP response body for the "not_found" error.
+type MergeChangeNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // MergeChangeForbiddenResponseBody is the type of the "highbay" service
 // "merge_change" endpoint HTTP response body for the "forbidden" error.
 type MergeChangeForbiddenResponseBody struct {
@@ -7774,9 +7817,10 @@ type MergeChangeForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
-// ApproveAndMergeNotFoundResponseBody is the type of the "highbay" service
-// "approve_and_merge" endpoint HTTP response body for the "not_found" error.
-type ApproveAndMergeNotFoundResponseBody struct {
+// ApproveAndMergeStaleMergeReviewResponseBody is the type of the "highbay"
+// service "approve_and_merge" endpoint HTTP response body for the
+// "stale_merge_review" error.
+type ApproveAndMergeStaleMergeReviewResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -7979,6 +8023,42 @@ type ApproveAndMergeWorkingCopyBusyResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// ApproveAndMergeUnavailableResponseBody is the type of the "highbay" service
+// "approve_and_merge" endpoint HTTP response body for the "unavailable" error.
+type ApproveAndMergeUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveAndMergeNotFoundResponseBody is the type of the "highbay" service
+// "approve_and_merge" endpoint HTTP response body for the "not_found" error.
+type ApproveAndMergeNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // ApproveAndMergeUnprocessableResponseBody is the type of the "highbay"
 // service "approve_and_merge" endpoint HTTP response body for the
 // "unprocessable" error.
@@ -8020,6 +8100,327 @@ type ApproveAndMergeNotImplementedResponseBody struct {
 // ApproveAndMergeForbiddenResponseBody is the type of the "highbay" service
 // "approve_and_merge" endpoint HTTP response body for the "forbidden" error.
 type ApproveAndMergeForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// PrepareMergeReviewNotApprovedResponseBody is the type of the "highbay"
+// service "prepare_merge_review" endpoint HTTP response body for the
+// "not_approved" error.
+type PrepareMergeReviewNotApprovedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// PrepareMergeReviewMergeAlreadyRecordedResponseBody is the type of the
+// "highbay" service "prepare_merge_review" endpoint HTTP response body for the
+// "merge_already_recorded" error.
+type PrepareMergeReviewMergeAlreadyRecordedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// PrepareMergeReviewMergeConflictResponseBody is the type of the "highbay"
+// service "prepare_merge_review" endpoint HTTP response body for the
+// "merge_conflict" error.
+type PrepareMergeReviewMergeConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// PrepareMergeReviewDetachedHeadResponseBody is the type of the "highbay"
+// service "prepare_merge_review" endpoint HTTP response body for the
+// "detached_head" error.
+type PrepareMergeReviewDetachedHeadResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// PrepareMergeReviewStaleMergeReviewResponseBody is the type of the "highbay"
+// service "prepare_merge_review" endpoint HTTP response body for the
+// "stale_merge_review" error.
+type PrepareMergeReviewStaleMergeReviewResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// PrepareMergeReviewNotFoundResponseBody is the type of the "highbay" service
+// "prepare_merge_review" endpoint HTTP response body for the "not_found" error.
+type PrepareMergeReviewNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// PrepareMergeReviewForbiddenResponseBody is the type of the "highbay" service
+// "prepare_merge_review" endpoint HTTP response body for the "forbidden" error.
+type PrepareMergeReviewForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// PrepareMergeReviewUnavailableResponseBody is the type of the "highbay"
+// service "prepare_merge_review" endpoint HTTP response body for the
+// "unavailable" error.
+type PrepareMergeReviewUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListMergeReviewFilesNotFoundResponseBody is the type of the "highbay"
+// service "list_merge_review_files" endpoint HTTP response body for the
+// "not_found" error.
+type ListMergeReviewFilesNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListMergeReviewFilesForbiddenResponseBody is the type of the "highbay"
+// service "list_merge_review_files" endpoint HTTP response body for the
+// "forbidden" error.
+type ListMergeReviewFilesForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListMergeReviewFilesStaleMergeReviewResponseBody is the type of the
+// "highbay" service "list_merge_review_files" endpoint HTTP response body for
+// the "stale_merge_review" error.
+type ListMergeReviewFilesStaleMergeReviewResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListMergeReviewFilesUnavailableResponseBody is the type of the "highbay"
+// service "list_merge_review_files" endpoint HTTP response body for the
+// "unavailable" error.
+type ListMergeReviewFilesUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetMergeReviewFileUnprocessableResponseBody is the type of the "highbay"
+// service "get_merge_review_file" endpoint HTTP response body for the
+// "unprocessable" error.
+type GetMergeReviewFileUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetMergeReviewFileNotFoundResponseBody is the type of the "highbay" service
+// "get_merge_review_file" endpoint HTTP response body for the "not_found"
+// error.
+type GetMergeReviewFileNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetMergeReviewFileForbiddenResponseBody is the type of the "highbay" service
+// "get_merge_review_file" endpoint HTTP response body for the "forbidden"
+// error.
+type GetMergeReviewFileForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetMergeReviewFileStaleMergeReviewResponseBody is the type of the "highbay"
+// service "get_merge_review_file" endpoint HTTP response body for the
+// "stale_merge_review" error.
+type GetMergeReviewFileStaleMergeReviewResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetMergeReviewFileUnavailableResponseBody is the type of the "highbay"
+// service "get_merge_review_file" endpoint HTTP response body for the
+// "unavailable" error.
+type GetMergeReviewFileUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -16175,6 +16576,43 @@ type PersonQuestionAnswerResponseBody struct {
 	AnsweredAt *string `form:"answered_at,omitempty" json:"answered_at,omitempty" xml:"answered_at,omitempty"`
 }
 
+// MergeReviewFileResponseBody is used to define fields on response body types.
+type MergeReviewFileResponseBody struct {
+	// Identity to send when opening this file.
+	File *string `form:"file,omitempty" json:"file,omitempty" xml:"file,omitempty"`
+	// Printable repository-relative path. Escapes preserve the difference between
+	// look-alike paths.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// How this path changes between the destination and proposed result.
+	Change *string `form:"change,omitempty" json:"change,omitempty" xml:"change,omitempty"`
+}
+
+// FileTextResponseBody is used to define fields on response body types.
+type FileTextResponseBody struct {
+	// Exact text, absence, or the reason no text is shown.
+	Content *FileTextContentResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
+}
+
+// AbsentFileResponseBody is used to define fields on response body types.
+type AbsentFileResponseBody struct {
+}
+
+// FilePatchResponseBody is used to define fields on response body types.
+type FilePatchResponseBody struct {
+	// Text hunks, no changes, a metadata-only change, or the reason the comparison
+	// has no text.
+	Content *FilePatchContentResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
+}
+
+// UnchangedFileResponseBody is used to define fields on response body types.
+type UnchangedFileResponseBody struct {
+}
+
+// FileMetadataChangeResponseBody is used to define fields on response body
+// types.
+type FileMetadataChangeResponseBody struct {
+}
+
 // BaselineTestFailureResponseBody is used to define fields on response body
 // types.
 type BaselineTestFailureResponseBody struct {
@@ -18421,20 +18859,18 @@ type WorkingCopyPathMatchResponseBody struct {
 	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
 }
 
-// AbsentWorkingCopyFileResponseBody is used to define fields on response body
-// types.
-type AbsentWorkingCopyFileResponseBody struct {
-}
-
-// WorkingCopyPatchResponseBody is used to define fields on response body types.
-type WorkingCopyPatchResponseBody struct {
-	// Text hunks, no changes, or a reason the comparison has no displayable text.
-	Content *WorkingCopyPatchContentResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
-}
-
-// UnchangedWorkingCopyFileResponseBody is used to define fields on response
+// ResolvedWorkingCopyIndexResponseBody is used to define fields on response
 // body types.
-type UnchangedWorkingCopyFileResponseBody struct {
+type ResolvedWorkingCopyIndexResponseBody struct {
+	// Changes from the current HEAD entry to the index entry.
+	Staged *FilePatchResponseBody `form:"staged,omitempty" json:"staged,omitempty" xml:"staged,omitempty"`
+	// Changes from the index entry to the working file.
+	Unstaged *FilePatchResponseBody `form:"unstaged,omitempty" json:"unstaged,omitempty" xml:"unstaged,omitempty"`
+}
+
+// UnresolvedWorkingCopyIndexResponseBody is used to define fields on response
+// body types.
+type UnresolvedWorkingCopyIndexResponseBody struct {
 }
 
 // VerifiedBuildTargetResponseBody is used to define fields on response body
@@ -28394,6 +28830,433 @@ func (u *ExampleReviewResponseResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// FilePatchContentResponseBody holds exactly one of its branch values.
+type FilePatchContentResponseBody struct {
+	kind         FilePatchContentResponseBodyKind
+	patch        string
+	unchanged    *UnchangedFileResponseBody
+	metadataOnly *FileMetadataChangeResponseBody
+	omitted      string
+}
+
+// FilePatchContentResponseBodyKind records which FilePatchContentResponseBody branch is selected.
+type FilePatchContentResponseBodyKind string
+
+const (
+	// FilePatchContentResponseBodyKindPatch identifies the patch branch.
+	FilePatchContentResponseBodyKindPatch FilePatchContentResponseBodyKind = "patch"
+	// FilePatchContentResponseBodyKindUnchanged identifies the unchanged branch.
+	FilePatchContentResponseBodyKindUnchanged FilePatchContentResponseBodyKind = "unchanged"
+	// FilePatchContentResponseBodyKindMetadataOnly identifies the metadata_only branch.
+	FilePatchContentResponseBodyKindMetadataOnly FilePatchContentResponseBodyKind = "metadata_only"
+	// FilePatchContentResponseBodyKindOmitted identifies the omitted branch.
+	FilePatchContentResponseBodyKindOmitted FilePatchContentResponseBodyKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u FilePatchContentResponseBody) Kind() FilePatchContentResponseBodyKind {
+	return u.kind
+}
+
+// NewFilePatchContentResponseBodyPatch constructs FilePatchContentResponseBody with the patch branch set.
+func NewFilePatchContentResponseBodyPatch(v string) FilePatchContentResponseBody {
+	return FilePatchContentResponseBody{
+		kind:  FilePatchContentResponseBodyKindPatch,
+		patch: v,
+	}
+}
+
+// AsPatch returns the value when the patch branch is selected.
+func (u FilePatchContentResponseBody) AsPatch() (_ string, ok bool) {
+	if u.kind != FilePatchContentResponseBodyKindPatch {
+		return
+	}
+	return u.patch, true
+}
+
+// SetPatch selects the patch branch and stores v.
+func (u *FilePatchContentResponseBody) SetPatch(v string) {
+	*u = FilePatchContentResponseBody{
+		kind:  FilePatchContentResponseBodyKindPatch,
+		patch: v,
+	}
+}
+
+// NewFilePatchContentResponseBodyUnchanged constructs FilePatchContentResponseBody with the unchanged branch set.
+func NewFilePatchContentResponseBodyUnchanged(v *UnchangedFileResponseBody) FilePatchContentResponseBody {
+	return FilePatchContentResponseBody{
+		kind:      FilePatchContentResponseBodyKindUnchanged,
+		unchanged: v,
+	}
+}
+
+// AsUnchanged returns the value when the unchanged branch is selected.
+func (u FilePatchContentResponseBody) AsUnchanged() (_ *UnchangedFileResponseBody, ok bool) {
+	if u.kind != FilePatchContentResponseBodyKindUnchanged {
+		return
+	}
+	return u.unchanged, true
+}
+
+// SetUnchanged selects the unchanged branch and stores v.
+func (u *FilePatchContentResponseBody) SetUnchanged(v *UnchangedFileResponseBody) {
+	*u = FilePatchContentResponseBody{
+		kind:      FilePatchContentResponseBodyKindUnchanged,
+		unchanged: v,
+	}
+}
+
+// NewFilePatchContentResponseBodyMetadataOnly constructs FilePatchContentResponseBody with the metadata_only branch set.
+func NewFilePatchContentResponseBodyMetadataOnly(v *FileMetadataChangeResponseBody) FilePatchContentResponseBody {
+	return FilePatchContentResponseBody{
+		kind:         FilePatchContentResponseBodyKindMetadataOnly,
+		metadataOnly: v,
+	}
+}
+
+// AsMetadataOnly returns the value when the metadata_only branch is selected.
+func (u FilePatchContentResponseBody) AsMetadataOnly() (_ *FileMetadataChangeResponseBody, ok bool) {
+	if u.kind != FilePatchContentResponseBodyKindMetadataOnly {
+		return
+	}
+	return u.metadataOnly, true
+}
+
+// SetMetadataOnly selects the metadata_only branch and stores v.
+func (u *FilePatchContentResponseBody) SetMetadataOnly(v *FileMetadataChangeResponseBody) {
+	*u = FilePatchContentResponseBody{
+		kind:         FilePatchContentResponseBodyKindMetadataOnly,
+		metadataOnly: v,
+	}
+}
+
+// NewFilePatchContentResponseBodyOmitted constructs FilePatchContentResponseBody with the omitted branch set.
+func NewFilePatchContentResponseBodyOmitted(v string) FilePatchContentResponseBody {
+	return FilePatchContentResponseBody{
+		kind:    FilePatchContentResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u FilePatchContentResponseBody) AsOmitted() (_ string, ok bool) {
+	if u.kind != FilePatchContentResponseBodyKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *FilePatchContentResponseBody) SetOmitted(v string) {
+	*u = FilePatchContentResponseBody{
+		kind:    FilePatchContentResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u FilePatchContentResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u FilePatchContentResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(FilePatchContentResponseBodyKindPatch),
+			string(FilePatchContentResponseBodyKindUnchanged),
+			string(FilePatchContentResponseBodyKindMetadataOnly),
+			string(FilePatchContentResponseBodyKindOmitted),
+		})
+	case FilePatchContentResponseBodyKindPatch:
+		return u.patch, nil
+	case FilePatchContentResponseBodyKindUnchanged:
+		if u.unchanged == nil {
+			return nil, goa.MissingFieldError("value", "FilePatchContentResponseBody")
+		}
+		return u.unchanged, nil
+	case FilePatchContentResponseBodyKindMetadataOnly:
+		if u.metadataOnly == nil {
+			return nil, goa.MissingFieldError("value", "FilePatchContentResponseBody")
+		}
+		return u.metadataOnly, nil
+	case FilePatchContentResponseBodyKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(FilePatchContentResponseBodyKindPatch),
+			string(FilePatchContentResponseBodyKindUnchanged),
+			string(FilePatchContentResponseBodyKindMetadataOnly),
+			string(FilePatchContentResponseBodyKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u FilePatchContentResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *FilePatchContentResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "FilePatchContentResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(FilePatchContentResponseBodyKindPatch):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPatch(v)
+	case string(FilePatchContentResponseBodyKindUnchanged):
+		var v *UnchangedFileResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnchanged(v)
+	case string(FilePatchContentResponseBodyKindMetadataOnly):
+		var v *FileMetadataChangeResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMetadataOnly(v)
+	case string(FilePatchContentResponseBodyKindOmitted):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "FilePatchContentResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(FilePatchContentResponseBodyKindPatch),
+			string(FilePatchContentResponseBodyKindUnchanged),
+			string(FilePatchContentResponseBodyKindMetadataOnly),
+			string(FilePatchContentResponseBodyKindOmitted),
+		})
+	}
+	return nil
+}
+
+// FileTextContentResponseBody holds exactly one of its branch values.
+type FileTextContentResponseBody struct {
+	kind    FileTextContentResponseBodyKind
+	text    string
+	absent  *AbsentFileResponseBody
+	omitted string
+}
+
+// FileTextContentResponseBodyKind records which FileTextContentResponseBody branch is selected.
+type FileTextContentResponseBodyKind string
+
+const (
+	// FileTextContentResponseBodyKindText identifies the text branch.
+	FileTextContentResponseBodyKindText FileTextContentResponseBodyKind = "text"
+	// FileTextContentResponseBodyKindAbsent identifies the absent branch.
+	FileTextContentResponseBodyKindAbsent FileTextContentResponseBodyKind = "absent"
+	// FileTextContentResponseBodyKindOmitted identifies the omitted branch.
+	FileTextContentResponseBodyKindOmitted FileTextContentResponseBodyKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u FileTextContentResponseBody) Kind() FileTextContentResponseBodyKind {
+	return u.kind
+}
+
+// NewFileTextContentResponseBodyText constructs FileTextContentResponseBody with the text branch set.
+func NewFileTextContentResponseBodyText(v string) FileTextContentResponseBody {
+	return FileTextContentResponseBody{
+		kind: FileTextContentResponseBodyKindText,
+		text: v,
+	}
+}
+
+// AsText returns the value when the text branch is selected.
+func (u FileTextContentResponseBody) AsText() (_ string, ok bool) {
+	if u.kind != FileTextContentResponseBodyKindText {
+		return
+	}
+	return u.text, true
+}
+
+// SetText selects the text branch and stores v.
+func (u *FileTextContentResponseBody) SetText(v string) {
+	*u = FileTextContentResponseBody{
+		kind: FileTextContentResponseBodyKindText,
+		text: v,
+	}
+}
+
+// NewFileTextContentResponseBodyAbsent constructs FileTextContentResponseBody with the absent branch set.
+func NewFileTextContentResponseBodyAbsent(v *AbsentFileResponseBody) FileTextContentResponseBody {
+	return FileTextContentResponseBody{
+		kind:   FileTextContentResponseBodyKindAbsent,
+		absent: v,
+	}
+}
+
+// AsAbsent returns the value when the absent branch is selected.
+func (u FileTextContentResponseBody) AsAbsent() (_ *AbsentFileResponseBody, ok bool) {
+	if u.kind != FileTextContentResponseBodyKindAbsent {
+		return
+	}
+	return u.absent, true
+}
+
+// SetAbsent selects the absent branch and stores v.
+func (u *FileTextContentResponseBody) SetAbsent(v *AbsentFileResponseBody) {
+	*u = FileTextContentResponseBody{
+		kind:   FileTextContentResponseBodyKindAbsent,
+		absent: v,
+	}
+}
+
+// NewFileTextContentResponseBodyOmitted constructs FileTextContentResponseBody with the omitted branch set.
+func NewFileTextContentResponseBodyOmitted(v string) FileTextContentResponseBody {
+	return FileTextContentResponseBody{
+		kind:    FileTextContentResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u FileTextContentResponseBody) AsOmitted() (_ string, ok bool) {
+	if u.kind != FileTextContentResponseBodyKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *FileTextContentResponseBody) SetOmitted(v string) {
+	*u = FileTextContentResponseBody{
+		kind:    FileTextContentResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u FileTextContentResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u FileTextContentResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(FileTextContentResponseBodyKindText),
+			string(FileTextContentResponseBodyKindAbsent),
+			string(FileTextContentResponseBodyKindOmitted),
+		})
+	case FileTextContentResponseBodyKindText:
+		return u.text, nil
+	case FileTextContentResponseBodyKindAbsent:
+		if u.absent == nil {
+			return nil, goa.MissingFieldError("value", "FileTextContentResponseBody")
+		}
+		return u.absent, nil
+	case FileTextContentResponseBodyKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(FileTextContentResponseBodyKindText),
+			string(FileTextContentResponseBodyKindAbsent),
+			string(FileTextContentResponseBodyKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u FileTextContentResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *FileTextContentResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "FileTextContentResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(FileTextContentResponseBodyKindText):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetText(v)
+	case string(FileTextContentResponseBodyKindAbsent):
+		var v *AbsentFileResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAbsent(v)
+	case string(FileTextContentResponseBodyKindOmitted):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "FileTextContentResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(FileTextContentResponseBodyKindText),
+			string(FileTextContentResponseBodyKindAbsent),
+			string(FileTextContentResponseBodyKindOmitted),
+		})
+	}
+	return nil
+}
+
 // LastAgentReportResponseBody holds exactly one of its branch values.
 type LastAgentReportResponseBody struct {
 	kind     LastAgentReportResponseBodyKind
@@ -36990,139 +37853,111 @@ func (u *WorkingCopyCheckoutResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// WorkingCopyFileTextResponseBody holds exactly one of its branch values.
-type WorkingCopyFileTextResponseBody struct {
-	kind    WorkingCopyFileTextResponseBodyKind
-	text    string
-	absent  *AbsentWorkingCopyFileResponseBody
-	omitted string
+// WorkingCopyIndexResponseBody holds exactly one of its branch values.
+type WorkingCopyIndexResponseBody struct {
+	kind       WorkingCopyIndexResponseBodyKind
+	resolved   *ResolvedWorkingCopyIndexResponseBody
+	unresolved *UnresolvedWorkingCopyIndexResponseBody
 }
 
-// WorkingCopyFileTextResponseBodyKind records which WorkingCopyFileTextResponseBody branch is selected.
-type WorkingCopyFileTextResponseBodyKind string
+// WorkingCopyIndexResponseBodyKind records which WorkingCopyIndexResponseBody branch is selected.
+type WorkingCopyIndexResponseBodyKind string
 
 const (
-	// WorkingCopyFileTextResponseBodyKindText identifies the text branch.
-	WorkingCopyFileTextResponseBodyKindText WorkingCopyFileTextResponseBodyKind = "text"
-	// WorkingCopyFileTextResponseBodyKindAbsent identifies the absent branch.
-	WorkingCopyFileTextResponseBodyKindAbsent WorkingCopyFileTextResponseBodyKind = "absent"
-	// WorkingCopyFileTextResponseBodyKindOmitted identifies the omitted branch.
-	WorkingCopyFileTextResponseBodyKindOmitted WorkingCopyFileTextResponseBodyKind = "omitted"
+	// WorkingCopyIndexResponseBodyKindResolved identifies the resolved branch.
+	WorkingCopyIndexResponseBodyKindResolved WorkingCopyIndexResponseBodyKind = "resolved"
+	// WorkingCopyIndexResponseBodyKindUnresolved identifies the unresolved branch.
+	WorkingCopyIndexResponseBodyKindUnresolved WorkingCopyIndexResponseBodyKind = "unresolved"
 )
 
 // Kind returns the selected branch.
-func (u WorkingCopyFileTextResponseBody) Kind() WorkingCopyFileTextResponseBodyKind {
+func (u WorkingCopyIndexResponseBody) Kind() WorkingCopyIndexResponseBodyKind {
 	return u.kind
 }
 
-// NewWorkingCopyFileTextResponseBodyText constructs WorkingCopyFileTextResponseBody with the text branch set.
-func NewWorkingCopyFileTextResponseBodyText(v string) WorkingCopyFileTextResponseBody {
-	return WorkingCopyFileTextResponseBody{
-		kind: WorkingCopyFileTextResponseBodyKindText,
-		text: v,
+// NewWorkingCopyIndexResponseBodyResolved constructs WorkingCopyIndexResponseBody with the resolved branch set.
+func NewWorkingCopyIndexResponseBodyResolved(v *ResolvedWorkingCopyIndexResponseBody) WorkingCopyIndexResponseBody {
+	return WorkingCopyIndexResponseBody{
+		kind:     WorkingCopyIndexResponseBodyKindResolved,
+		resolved: v,
 	}
 }
 
-// AsText returns the value when the text branch is selected.
-func (u WorkingCopyFileTextResponseBody) AsText() (_ string, ok bool) {
-	if u.kind != WorkingCopyFileTextResponseBodyKindText {
+// AsResolved returns the value when the resolved branch is selected.
+func (u WorkingCopyIndexResponseBody) AsResolved() (_ *ResolvedWorkingCopyIndexResponseBody, ok bool) {
+	if u.kind != WorkingCopyIndexResponseBodyKindResolved {
 		return
 	}
-	return u.text, true
+	return u.resolved, true
 }
 
-// SetText selects the text branch and stores v.
-func (u *WorkingCopyFileTextResponseBody) SetText(v string) {
-	*u = WorkingCopyFileTextResponseBody{
-		kind: WorkingCopyFileTextResponseBodyKindText,
-		text: v,
+// SetResolved selects the resolved branch and stores v.
+func (u *WorkingCopyIndexResponseBody) SetResolved(v *ResolvedWorkingCopyIndexResponseBody) {
+	*u = WorkingCopyIndexResponseBody{
+		kind:     WorkingCopyIndexResponseBodyKindResolved,
+		resolved: v,
 	}
 }
 
-// NewWorkingCopyFileTextResponseBodyAbsent constructs WorkingCopyFileTextResponseBody with the absent branch set.
-func NewWorkingCopyFileTextResponseBodyAbsent(v *AbsentWorkingCopyFileResponseBody) WorkingCopyFileTextResponseBody {
-	return WorkingCopyFileTextResponseBody{
-		kind:   WorkingCopyFileTextResponseBodyKindAbsent,
-		absent: v,
+// NewWorkingCopyIndexResponseBodyUnresolved constructs WorkingCopyIndexResponseBody with the unresolved branch set.
+func NewWorkingCopyIndexResponseBodyUnresolved(v *UnresolvedWorkingCopyIndexResponseBody) WorkingCopyIndexResponseBody {
+	return WorkingCopyIndexResponseBody{
+		kind:       WorkingCopyIndexResponseBodyKindUnresolved,
+		unresolved: v,
 	}
 }
 
-// AsAbsent returns the value when the absent branch is selected.
-func (u WorkingCopyFileTextResponseBody) AsAbsent() (_ *AbsentWorkingCopyFileResponseBody, ok bool) {
-	if u.kind != WorkingCopyFileTextResponseBodyKindAbsent {
+// AsUnresolved returns the value when the unresolved branch is selected.
+func (u WorkingCopyIndexResponseBody) AsUnresolved() (_ *UnresolvedWorkingCopyIndexResponseBody, ok bool) {
+	if u.kind != WorkingCopyIndexResponseBodyKindUnresolved {
 		return
 	}
-	return u.absent, true
+	return u.unresolved, true
 }
 
-// SetAbsent selects the absent branch and stores v.
-func (u *WorkingCopyFileTextResponseBody) SetAbsent(v *AbsentWorkingCopyFileResponseBody) {
-	*u = WorkingCopyFileTextResponseBody{
-		kind:   WorkingCopyFileTextResponseBodyKindAbsent,
-		absent: v,
-	}
-}
-
-// NewWorkingCopyFileTextResponseBodyOmitted constructs WorkingCopyFileTextResponseBody with the omitted branch set.
-func NewWorkingCopyFileTextResponseBodyOmitted(v string) WorkingCopyFileTextResponseBody {
-	return WorkingCopyFileTextResponseBody{
-		kind:    WorkingCopyFileTextResponseBodyKindOmitted,
-		omitted: v,
-	}
-}
-
-// AsOmitted returns the value when the omitted branch is selected.
-func (u WorkingCopyFileTextResponseBody) AsOmitted() (_ string, ok bool) {
-	if u.kind != WorkingCopyFileTextResponseBodyKindOmitted {
-		return
-	}
-	return u.omitted, true
-}
-
-// SetOmitted selects the omitted branch and stores v.
-func (u *WorkingCopyFileTextResponseBody) SetOmitted(v string) {
-	*u = WorkingCopyFileTextResponseBody{
-		kind:    WorkingCopyFileTextResponseBodyKindOmitted,
-		omitted: v,
+// SetUnresolved selects the unresolved branch and stores v.
+func (u *WorkingCopyIndexResponseBody) SetUnresolved(v *UnresolvedWorkingCopyIndexResponseBody) {
+	*u = WorkingCopyIndexResponseBody{
+		kind:       WorkingCopyIndexResponseBodyKindUnresolved,
+		unresolved: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u WorkingCopyFileTextResponseBody) Validate() error {
+func (u WorkingCopyIndexResponseBody) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u WorkingCopyFileTextResponseBody) Value() (any, error) {
+func (u WorkingCopyIndexResponseBody) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("type", "", []any{
-			string(WorkingCopyFileTextResponseBodyKindText),
-			string(WorkingCopyFileTextResponseBodyKindAbsent),
-			string(WorkingCopyFileTextResponseBodyKindOmitted),
+			string(WorkingCopyIndexResponseBodyKindResolved),
+			string(WorkingCopyIndexResponseBodyKindUnresolved),
 		})
-	case WorkingCopyFileTextResponseBodyKindText:
-		return u.text, nil
-	case WorkingCopyFileTextResponseBodyKindAbsent:
-		if u.absent == nil {
-			return nil, goa.MissingFieldError("value", "WorkingCopyFileTextResponseBody")
+	case WorkingCopyIndexResponseBodyKindResolved:
+		if u.resolved == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyIndexResponseBody")
 		}
-		return u.absent, nil
-	case WorkingCopyFileTextResponseBodyKindOmitted:
-		return u.omitted, nil
+		return u.resolved, nil
+	case WorkingCopyIndexResponseBodyKindUnresolved:
+		if u.unresolved == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyIndexResponseBody")
+		}
+		return u.unresolved, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
-			string(WorkingCopyFileTextResponseBodyKindText),
-			string(WorkingCopyFileTextResponseBodyKindAbsent),
-			string(WorkingCopyFileTextResponseBodyKindOmitted),
+			string(WorkingCopyIndexResponseBodyKindResolved),
+			string(WorkingCopyIndexResponseBodyKindUnresolved),
 		})
 	}
 }
 
 // MarshalJSON marshals the union into the canonical {type,value} JSON shape.
-func (u WorkingCopyFileTextResponseBody) MarshalJSON() ([]byte, error) {
+func (u WorkingCopyIndexResponseBody) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -37137,7 +37972,7 @@ func (u WorkingCopyFileTextResponseBody) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
-func (u *WorkingCopyFileTextResponseBody) UnmarshalJSON(data []byte) error {
+func (u *WorkingCopyIndexResponseBody) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		Type  string          `json:"type"`
 		Value json.RawMessage `json:"value"`
@@ -37146,231 +37981,31 @@ func (u *WorkingCopyFileTextResponseBody) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if len(raw.Value) == 0 {
-		return goa.MissingFieldError("value", "WorkingCopyFileTextResponseBody")
+		return goa.MissingFieldError("value", "WorkingCopyIndexResponseBody")
 	}
 	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
 		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
 	}
 	switch raw.Type {
-	case string(WorkingCopyFileTextResponseBodyKindText):
-		var v string
+	case string(WorkingCopyIndexResponseBodyKindResolved):
+		var v *ResolvedWorkingCopyIndexResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetText(v)
-	case string(WorkingCopyFileTextResponseBodyKindAbsent):
-		var v *AbsentWorkingCopyFileResponseBody
+		u.SetResolved(v)
+	case string(WorkingCopyIndexResponseBodyKindUnresolved):
+		var v *UnresolvedWorkingCopyIndexResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetAbsent(v)
-	case string(WorkingCopyFileTextResponseBodyKindOmitted):
-		var v string
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetOmitted(v)
+		u.SetUnresolved(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("type", "WorkingCopyFileTextResponseBody")
+			return goa.MissingFieldError("type", "WorkingCopyIndexResponseBody")
 		}
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
-			string(WorkingCopyFileTextResponseBodyKindText),
-			string(WorkingCopyFileTextResponseBodyKindAbsent),
-			string(WorkingCopyFileTextResponseBodyKindOmitted),
-		})
-	}
-	return nil
-}
-
-// WorkingCopyPatchContentResponseBody holds exactly one of its branch values.
-type WorkingCopyPatchContentResponseBody struct {
-	kind      WorkingCopyPatchContentResponseBodyKind
-	patch     string
-	unchanged *UnchangedWorkingCopyFileResponseBody
-	omitted   string
-}
-
-// WorkingCopyPatchContentResponseBodyKind records which WorkingCopyPatchContentResponseBody branch is selected.
-type WorkingCopyPatchContentResponseBodyKind string
-
-const (
-	// WorkingCopyPatchContentResponseBodyKindPatch identifies the patch branch.
-	WorkingCopyPatchContentResponseBodyKindPatch WorkingCopyPatchContentResponseBodyKind = "patch"
-	// WorkingCopyPatchContentResponseBodyKindUnchanged identifies the unchanged branch.
-	WorkingCopyPatchContentResponseBodyKindUnchanged WorkingCopyPatchContentResponseBodyKind = "unchanged"
-	// WorkingCopyPatchContentResponseBodyKindOmitted identifies the omitted branch.
-	WorkingCopyPatchContentResponseBodyKindOmitted WorkingCopyPatchContentResponseBodyKind = "omitted"
-)
-
-// Kind returns the selected branch.
-func (u WorkingCopyPatchContentResponseBody) Kind() WorkingCopyPatchContentResponseBodyKind {
-	return u.kind
-}
-
-// NewWorkingCopyPatchContentResponseBodyPatch constructs WorkingCopyPatchContentResponseBody with the patch branch set.
-func NewWorkingCopyPatchContentResponseBodyPatch(v string) WorkingCopyPatchContentResponseBody {
-	return WorkingCopyPatchContentResponseBody{
-		kind:  WorkingCopyPatchContentResponseBodyKindPatch,
-		patch: v,
-	}
-}
-
-// AsPatch returns the value when the patch branch is selected.
-func (u WorkingCopyPatchContentResponseBody) AsPatch() (_ string, ok bool) {
-	if u.kind != WorkingCopyPatchContentResponseBodyKindPatch {
-		return
-	}
-	return u.patch, true
-}
-
-// SetPatch selects the patch branch and stores v.
-func (u *WorkingCopyPatchContentResponseBody) SetPatch(v string) {
-	*u = WorkingCopyPatchContentResponseBody{
-		kind:  WorkingCopyPatchContentResponseBodyKindPatch,
-		patch: v,
-	}
-}
-
-// NewWorkingCopyPatchContentResponseBodyUnchanged constructs WorkingCopyPatchContentResponseBody with the unchanged branch set.
-func NewWorkingCopyPatchContentResponseBodyUnchanged(v *UnchangedWorkingCopyFileResponseBody) WorkingCopyPatchContentResponseBody {
-	return WorkingCopyPatchContentResponseBody{
-		kind:      WorkingCopyPatchContentResponseBodyKindUnchanged,
-		unchanged: v,
-	}
-}
-
-// AsUnchanged returns the value when the unchanged branch is selected.
-func (u WorkingCopyPatchContentResponseBody) AsUnchanged() (_ *UnchangedWorkingCopyFileResponseBody, ok bool) {
-	if u.kind != WorkingCopyPatchContentResponseBodyKindUnchanged {
-		return
-	}
-	return u.unchanged, true
-}
-
-// SetUnchanged selects the unchanged branch and stores v.
-func (u *WorkingCopyPatchContentResponseBody) SetUnchanged(v *UnchangedWorkingCopyFileResponseBody) {
-	*u = WorkingCopyPatchContentResponseBody{
-		kind:      WorkingCopyPatchContentResponseBodyKindUnchanged,
-		unchanged: v,
-	}
-}
-
-// NewWorkingCopyPatchContentResponseBodyOmitted constructs WorkingCopyPatchContentResponseBody with the omitted branch set.
-func NewWorkingCopyPatchContentResponseBodyOmitted(v string) WorkingCopyPatchContentResponseBody {
-	return WorkingCopyPatchContentResponseBody{
-		kind:    WorkingCopyPatchContentResponseBodyKindOmitted,
-		omitted: v,
-	}
-}
-
-// AsOmitted returns the value when the omitted branch is selected.
-func (u WorkingCopyPatchContentResponseBody) AsOmitted() (_ string, ok bool) {
-	if u.kind != WorkingCopyPatchContentResponseBodyKindOmitted {
-		return
-	}
-	return u.omitted, true
-}
-
-// SetOmitted selects the omitted branch and stores v.
-func (u *WorkingCopyPatchContentResponseBody) SetOmitted(v string) {
-	*u = WorkingCopyPatchContentResponseBody{
-		kind:    WorkingCopyPatchContentResponseBodyKindOmitted,
-		omitted: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u WorkingCopyPatchContentResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u WorkingCopyPatchContentResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("type", "", []any{
-			string(WorkingCopyPatchContentResponseBodyKindPatch),
-			string(WorkingCopyPatchContentResponseBodyKindUnchanged),
-			string(WorkingCopyPatchContentResponseBodyKindOmitted),
-		})
-	case WorkingCopyPatchContentResponseBodyKindPatch:
-		return u.patch, nil
-	case WorkingCopyPatchContentResponseBodyKindUnchanged:
-		if u.unchanged == nil {
-			return nil, goa.MissingFieldError("value", "WorkingCopyPatchContentResponseBody")
-		}
-		return u.unchanged, nil
-	case WorkingCopyPatchContentResponseBodyKindOmitted:
-		return u.omitted, nil
-	default:
-		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
-			string(WorkingCopyPatchContentResponseBodyKindPatch),
-			string(WorkingCopyPatchContentResponseBodyKindUnchanged),
-			string(WorkingCopyPatchContentResponseBodyKindOmitted),
-		})
-	}
-}
-
-// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
-func (u WorkingCopyPatchContentResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(struct {
-		Type  string `json:"type"`
-		Value any    `json:"value"`
-	}{
-		Type:  string(u.kind),
-		Value: value,
-	})
-}
-
-// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
-func (u *WorkingCopyPatchContentResponseBody) UnmarshalJSON(data []byte) error {
-	var raw struct {
-		Type  string          `json:"type"`
-		Value json.RawMessage `json:"value"`
-	}
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	if len(raw.Value) == 0 {
-		return goa.MissingFieldError("value", "WorkingCopyPatchContentResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
-		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
-	}
-	switch raw.Type {
-	case string(WorkingCopyPatchContentResponseBodyKindPatch):
-		var v string
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetPatch(v)
-	case string(WorkingCopyPatchContentResponseBodyKindUnchanged):
-		var v *UnchangedWorkingCopyFileResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetUnchanged(v)
-	case string(WorkingCopyPatchContentResponseBodyKindOmitted):
-		var v string
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetOmitted(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("type", "WorkingCopyPatchContentResponseBody")
-		}
-		return goa.InvalidEnumValueError("type", raw.Type, []any{
-			string(WorkingCopyPatchContentResponseBodyKindPatch),
-			string(WorkingCopyPatchContentResponseBodyKindUnchanged),
-			string(WorkingCopyPatchContentResponseBodyKindOmitted),
+			string(WorkingCopyIndexResponseBodyKindResolved),
+			string(WorkingCopyIndexResponseBodyKindUnresolved),
 		})
 	}
 	return nil
@@ -39037,13 +39672,8 @@ func NewWithdrawQuestionRequestBody(p *highbay.WithdrawQuestionPayload) *Withdra
 // the "merge_change" endpoint of the "highbay" service.
 func NewMergeChangeRequestBody(p *highbay.MergeChangePayload) *MergeChangeRequestBody {
 	body := &MergeChangeRequestBody{
-		RequestRevision:    p.RequestRevision,
-		CandidateCommit:    p.CandidateCommit,
-		ReportDigest:       p.ReportDigest,
-		TargetBranch:       p.TargetBranch,
-		TargetID:           string(p.TargetID),
-		RunID:              p.RunID,
-		ExpectedHeadCommit: p.ExpectedHeadCommit,
+		RunID:    p.RunID,
+		ReviewID: string(p.ReviewID),
 	}
 	return body
 }
@@ -39052,13 +39682,8 @@ func NewMergeChangeRequestBody(p *highbay.MergeChangePayload) *MergeChangeReques
 // of the "approve_and_merge" endpoint of the "highbay" service.
 func NewApproveAndMergeRequestBody(p *highbay.ApproveAndMergePayload) *ApproveAndMergeRequestBody {
 	body := &ApproveAndMergeRequestBody{
-		RequestRevision:    p.RequestRevision,
-		CandidateCommit:    p.CandidateCommit,
-		ReportDigest:       p.ReportDigest,
-		TargetBranch:       p.TargetBranch,
-		TargetID:           string(p.TargetID),
-		RunID:              p.RunID,
-		ExpectedHeadCommit: p.ExpectedHeadCommit,
+		RunID:    p.RunID,
+		ReviewID: string(p.ReviewID),
 	}
 	return body
 }
@@ -44490,9 +45115,9 @@ func NewMergeChangeMergedBranchOK(body *MergeChangeResponseBody) *highbay.Merged
 	return v
 }
 
-// NewMergeChangeNotFound builds a highbay service merge_change endpoint
-// not_found error.
-func NewMergeChangeNotFound(body *MergeChangeNotFoundResponseBody) *goa.ServiceError {
+// NewMergeChangeStaleMergeReview builds a highbay service merge_change
+// endpoint stale_merge_review error.
+func NewMergeChangeStaleMergeReview(body *MergeChangeStaleMergeReviewResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -44595,6 +45220,36 @@ func NewMergeChangeWorkingCopyBusy(body *MergeChangeWorkingCopyBusyResponseBody)
 	return v
 }
 
+// NewMergeChangeUnavailable builds a highbay service merge_change endpoint
+// unavailable error.
+func NewMergeChangeUnavailable(body *MergeChangeUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewMergeChangeNotFound builds a highbay service merge_change endpoint
+// not_found error.
+func NewMergeChangeNotFound(body *MergeChangeNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewMergeChangeForbidden builds a highbay service merge_change endpoint
 // forbidden error.
 func NewMergeChangeForbidden(body *MergeChangeForbiddenResponseBody) *goa.ServiceError {
@@ -44632,9 +45287,9 @@ func NewApproveAndMergeMergedBranchOK(body *ApproveAndMergeResponseBody) *highba
 	return v
 }
 
-// NewApproveAndMergeNotFound builds a highbay service approve_and_merge
-// endpoint not_found error.
-func NewApproveAndMergeNotFound(body *ApproveAndMergeNotFoundResponseBody) *goa.ServiceError {
+// NewApproveAndMergeStaleMergeReview builds a highbay service
+// approve_and_merge endpoint stale_merge_review error.
+func NewApproveAndMergeStaleMergeReview(body *ApproveAndMergeStaleMergeReviewResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -44797,6 +45452,36 @@ func NewApproveAndMergeWorkingCopyBusy(body *ApproveAndMergeWorkingCopyBusyRespo
 	return v
 }
 
+// NewApproveAndMergeUnavailable builds a highbay service approve_and_merge
+// endpoint unavailable error.
+func NewApproveAndMergeUnavailable(body *ApproveAndMergeUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveAndMergeNotFound builds a highbay service approve_and_merge
+// endpoint not_found error.
+func NewApproveAndMergeNotFound(body *ApproveAndMergeNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewApproveAndMergeUnprocessable builds a highbay service approve_and_merge
 // endpoint unprocessable error.
 func NewApproveAndMergeUnprocessable(body *ApproveAndMergeUnprocessableResponseBody) *goa.ServiceError {
@@ -44830,6 +45515,303 @@ func NewApproveAndMergeNotImplemented(body *ApproveAndMergeNotImplementedRespons
 // NewApproveAndMergeForbidden builds a highbay service approve_and_merge
 // endpoint forbidden error.
 func NewApproveAndMergeForbidden(body *ApproveAndMergeForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewPrepareMergeReviewMergeReviewOK builds a "highbay" service
+// "prepare_merge_review" endpoint result from a HTTP "OK" response.
+func NewPrepareMergeReviewMergeReviewOK(body *PrepareMergeReviewResponseBody) *highbay.MergeReview {
+	v := &highbay.MergeReview{
+		ID: highbay.MergeReviewID(*body.ID),
+	}
+	v.Destination = unmarshalBranchCommitResponseBodyToHighbayBranchCommit(body.Destination)
+
+	return v
+}
+
+// NewPrepareMergeReviewNotApproved builds a highbay service
+// prepare_merge_review endpoint not_approved error.
+func NewPrepareMergeReviewNotApproved(body *PrepareMergeReviewNotApprovedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewPrepareMergeReviewMergeAlreadyRecorded builds a highbay service
+// prepare_merge_review endpoint merge_already_recorded error.
+func NewPrepareMergeReviewMergeAlreadyRecorded(body *PrepareMergeReviewMergeAlreadyRecordedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewPrepareMergeReviewMergeConflict builds a highbay service
+// prepare_merge_review endpoint merge_conflict error.
+func NewPrepareMergeReviewMergeConflict(body *PrepareMergeReviewMergeConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewPrepareMergeReviewDetachedHead builds a highbay service
+// prepare_merge_review endpoint detached_head error.
+func NewPrepareMergeReviewDetachedHead(body *PrepareMergeReviewDetachedHeadResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewPrepareMergeReviewStaleMergeReview builds a highbay service
+// prepare_merge_review endpoint stale_merge_review error.
+func NewPrepareMergeReviewStaleMergeReview(body *PrepareMergeReviewStaleMergeReviewResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewPrepareMergeReviewNotFound builds a highbay service prepare_merge_review
+// endpoint not_found error.
+func NewPrepareMergeReviewNotFound(body *PrepareMergeReviewNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewPrepareMergeReviewForbidden builds a highbay service prepare_merge_review
+// endpoint forbidden error.
+func NewPrepareMergeReviewForbidden(body *PrepareMergeReviewForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewPrepareMergeReviewUnavailable builds a highbay service
+// prepare_merge_review endpoint unavailable error.
+func NewPrepareMergeReviewUnavailable(body *PrepareMergeReviewUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListMergeReviewFilesMergeReviewFilesOK builds a "highbay" service
+// "list_merge_review_files" endpoint result from a HTTP "OK" response.
+func NewListMergeReviewFilesMergeReviewFilesOK(body *ListMergeReviewFilesResponseBody) *highbay.MergeReviewFiles {
+	v := &highbay.MergeReviewFiles{
+		TotalCount:     body.TotalCount,
+		PreviousOffset: body.PreviousOffset,
+		NextOffset:     body.NextOffset,
+	}
+	v.Files = make([]*highbay.MergeReviewFile, len(body.Files))
+	for i, val := range body.Files {
+		if val == nil {
+			v.Files[i] = nil
+			continue
+		}
+		v.Files[i] = unmarshalMergeReviewFileResponseBodyToHighbayMergeReviewFile(val)
+	}
+
+	return v
+}
+
+// NewListMergeReviewFilesNotFound builds a highbay service
+// list_merge_review_files endpoint not_found error.
+func NewListMergeReviewFilesNotFound(body *ListMergeReviewFilesNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListMergeReviewFilesForbidden builds a highbay service
+// list_merge_review_files endpoint forbidden error.
+func NewListMergeReviewFilesForbidden(body *ListMergeReviewFilesForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListMergeReviewFilesStaleMergeReview builds a highbay service
+// list_merge_review_files endpoint stale_merge_review error.
+func NewListMergeReviewFilesStaleMergeReview(body *ListMergeReviewFilesStaleMergeReviewResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListMergeReviewFilesUnavailable builds a highbay service
+// list_merge_review_files endpoint unavailable error.
+func NewListMergeReviewFilesUnavailable(body *ListMergeReviewFilesUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetMergeReviewFileFileChangeDetailOK builds a "highbay" service
+// "get_merge_review_file" endpoint result from a HTTP "OK" response.
+func NewGetMergeReviewFileFileChangeDetailOK(body *GetMergeReviewFileResponseBody) *highbay.FileChangeDetail {
+	v := &highbay.FileChangeDetail{}
+	v.Before = unmarshalFileTextResponseBodyToHighbayFileText(body.Before)
+	v.After = unmarshalFileTextResponseBodyToHighbayFileText(body.After)
+	v.Patch = unmarshalFilePatchResponseBodyToHighbayFilePatch(body.Patch)
+
+	return v
+}
+
+// NewGetMergeReviewFileUnprocessable builds a highbay service
+// get_merge_review_file endpoint unprocessable error.
+func NewGetMergeReviewFileUnprocessable(body *GetMergeReviewFileUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetMergeReviewFileNotFound builds a highbay service get_merge_review_file
+// endpoint not_found error.
+func NewGetMergeReviewFileNotFound(body *GetMergeReviewFileNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetMergeReviewFileForbidden builds a highbay service
+// get_merge_review_file endpoint forbidden error.
+func NewGetMergeReviewFileForbidden(body *GetMergeReviewFileForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetMergeReviewFileStaleMergeReview builds a highbay service
+// get_merge_review_file endpoint stale_merge_review error.
+func NewGetMergeReviewFileStaleMergeReview(body *GetMergeReviewFileStaleMergeReviewResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetMergeReviewFileUnavailable builds a highbay service
+// get_merge_review_file endpoint unavailable error.
+func NewGetMergeReviewFileUnavailable(body *GetMergeReviewFileUnavailableResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -50246,33 +51228,27 @@ func NewGetBuildWorkingCopyFileWorkingCopyFileDetailOK(body *GetBuildWorkingCopy
 		Head: highbay.RepositoryCommit(*body.Head),
 	}
 	v.File = unmarshalWorkingCopyFileResponseBodyToHighbayWorkingCopyFile(body.File)
-	switch string(body.Current.Kind()) {
-	case "text":
-		actual, _ := body.Current.AsText()
-		obj := highbay.WorkingCopyFileTextBranchText(actual)
-
-		u := v.Current
-		u.SetText((highbay.WorkingCopyFileTextBranchText)(obj))
-		v.Current = u
-	case "absent":
-		actual, _ := body.Current.AsAbsent()
-		var obj *highbay.AbsentWorkingCopyFile
+	v.Current = unmarshalFileTextResponseBodyToHighbayFileText(body.Current)
+	switch string(body.Index.Kind()) {
+	case "resolved":
+		actual, _ := body.Index.AsResolved()
+		var obj *highbay.ResolvedWorkingCopyIndex
 		if actual != nil {
-			obj = unmarshalAbsentWorkingCopyFileResponseBodyToHighbayAbsentWorkingCopyFile(actual)
+			obj = unmarshalResolvedWorkingCopyIndexResponseBodyToHighbayResolvedWorkingCopyIndex(actual)
 		}
-		u := v.Current
-		u.SetAbsent((*highbay.AbsentWorkingCopyFile)(obj))
-		v.Current = u
-	case "omitted":
-		actual, _ := body.Current.AsOmitted()
-		obj := highbay.WorkingCopyTextOmission(actual)
-
-		u := v.Current
-		u.SetOmitted((highbay.WorkingCopyTextOmission)(obj))
-		v.Current = u
+		u := v.Index
+		u.SetResolved((*highbay.ResolvedWorkingCopyIndex)(obj))
+		v.Index = u
+	case "unresolved":
+		actual, _ := body.Index.AsUnresolved()
+		var obj *highbay.UnresolvedWorkingCopyIndex
+		if actual != nil {
+			obj = unmarshalUnresolvedWorkingCopyIndexResponseBodyToHighbayUnresolvedWorkingCopyIndex(actual)
+		}
+		u := v.Index
+		u.SetUnresolved((*highbay.UnresolvedWorkingCopyIndex)(obj))
+		v.Index = u
 	}
-	v.Staged = unmarshalWorkingCopyPatchResponseBodyToHighbayWorkingCopyPatch(body.Staged)
-	v.Unstaged = unmarshalWorkingCopyPatchResponseBodyToHighbayWorkingCopyPatch(body.Unstaged)
 
 	return v
 }
@@ -56882,6 +57858,87 @@ func ValidateApproveAndMergeResponseBody(body *ApproveAndMergeResponseBody) (err
 	return
 }
 
+// ValidatePrepareMergeReviewResponseBody runs the validations defined on
+// PrepareMergeReviewResponseBody
+func ValidatePrepareMergeReviewResponseBody(body *PrepareMergeReviewResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Destination == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("destination", "body"))
+	}
+	if body.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", *body.ID, "^[0-9a-f]{64}$"))
+	}
+	if body.Destination != nil {
+		if err2 := validateBranchCommitResponseBody(body.Destination, "body.destination"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateListMergeReviewFilesResponseBody runs the validations defined on
+// ListMergeReviewFilesResponseBody
+func ValidateListMergeReviewFilesResponseBody(body *ListMergeReviewFilesResponseBody) (err error) {
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	for _, e := range body.Files {
+		if e != nil {
+			if err2 := validateMergeReviewFileResponseBody(e, "body.files[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.TotalCount != nil {
+		if *body.TotalCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total_count", *body.TotalCount, 0, true))
+		}
+	}
+	if body.PreviousOffset != nil {
+		if *body.PreviousOffset < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.previous_offset", *body.PreviousOffset, 0, true))
+		}
+	}
+	if body.NextOffset != nil {
+		if *body.NextOffset < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.next_offset", *body.NextOffset, 1, true))
+		}
+	}
+	return
+}
+
+// ValidateGetMergeReviewFileResponseBody runs the validations defined on
+// GetMergeReviewFileResponseBody
+func ValidateGetMergeReviewFileResponseBody(body *GetMergeReviewFileResponseBody) (err error) {
+	if body.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if body.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if body.Patch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("patch", "body"))
+	}
+	if body.Before != nil {
+		if err2 := validateFileTextResponseBody(body.Before, "body.before"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.After != nil {
+		if err2 := validateFileTextResponseBody(body.After, "body.after"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Patch != nil {
+		if err2 := validateFilePatchResponseBody(body.Patch, "body.patch"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateRunBaselineCheckResponseBody runs the validations defined on
 // RunBaselineCheckResponseBody
 func ValidateRunBaselineCheckResponseBody(body *RunBaselineCheckResponseBody) (err error) {
@@ -59962,11 +61019,8 @@ func ValidateGetBuildWorkingCopyFileResponseBody(body *GetBuildWorkingCopyFileRe
 	if body.Current == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("current", "body"))
 	}
-	if body.Staged == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("staged", "body"))
-	}
-	if body.Unstaged == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unstaged", "body"))
+	if body.Index == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("index", "body"))
 	}
 	if body.File != nil {
 		if err2 := validateWorkingCopyFileResponseBody(body.File, "body.file"); err2 != nil {
@@ -59977,29 +61031,26 @@ func ValidateGetBuildWorkingCopyFileResponseBody(body *GetBuildWorkingCopyFileRe
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.head", *body.Head, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.Current != nil {
+		if err2 := validateFileTextResponseBody(body.Current, "body.current"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Index != nil {
 
-		if err2 := body.Current.Validate(); err2 != nil {
+		if err2 := body.Index.Validate(); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		} else {
-			switch string(body.Current.Kind()) {
-			case "omitted":
-				actual, _ := body.Current.AsOmitted()
-				if !(actual == "non_regular" || actual == "non_text" || actual == "too_large" || actual == "conflict" || actual == "metadata_only") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.current.value", actual, []any{"non_regular", "non_text", "too_large", "conflict", "metadata_only"}))
+			switch string(body.Index.Kind()) {
+			case "resolved":
+				actual, _ := body.Index.AsResolved()
+				if actual != nil {
+					if err2 := validateResolvedWorkingCopyIndexResponseBody(actual, "body.index.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
 				}
 			}
 		}
 
-	}
-	if body.Staged != nil {
-		if err2 := validateWorkingCopyPatchResponseBody(body.Staged, "body.staged"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.Unstaged != nil {
-		if err2 := validateWorkingCopyPatchResponseBody(body.Unstaged, "body.unstaged"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
 	}
 	return
 }
@@ -67079,9 +68130,9 @@ func ValidateOpenViewsForbiddenResponseBody(body *OpenViewsForbiddenResponseBody
 	return
 }
 
-// ValidateMergeChangeNotFoundResponseBody runs the validations defined on
-// MergeChangeNotFoundResponseBody
-func ValidateMergeChangeNotFoundResponseBody(body *MergeChangeNotFoundResponseBody) (err error) {
+// ValidateMergeChangeStaleMergeReviewResponseBody runs the validations defined
+// on MergeChangeStaleMergeReviewResponseBody
+func ValidateMergeChangeStaleMergeReviewResponseBody(body *MergeChangeStaleMergeReviewResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -67247,6 +68298,54 @@ func ValidateMergeChangeWorkingCopyBusyResponseBody(body *MergeChangeWorkingCopy
 	return
 }
 
+// ValidateMergeChangeUnavailableResponseBody runs the validations defined on
+// MergeChangeUnavailableResponseBody
+func ValidateMergeChangeUnavailableResponseBody(body *MergeChangeUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateMergeChangeNotFoundResponseBody runs the validations defined on
+// MergeChangeNotFoundResponseBody
+func ValidateMergeChangeNotFoundResponseBody(body *MergeChangeNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateMergeChangeForbiddenResponseBody runs the validations defined on
 // MergeChangeForbiddenResponseBody
 func ValidateMergeChangeForbiddenResponseBody(body *MergeChangeForbiddenResponseBody) (err error) {
@@ -67271,9 +68370,9 @@ func ValidateMergeChangeForbiddenResponseBody(body *MergeChangeForbiddenResponse
 	return
 }
 
-// ValidateApproveAndMergeNotFoundResponseBody runs the validations defined on
-// ApproveAndMergeNotFoundResponseBody
-func ValidateApproveAndMergeNotFoundResponseBody(body *ApproveAndMergeNotFoundResponseBody) (err error) {
+// ValidateApproveAndMergeStaleMergeReviewResponseBody runs the validations
+// defined on ApproveAndMergeStaleMergeReviewResponseBody
+func ValidateApproveAndMergeStaleMergeReviewResponseBody(body *ApproveAndMergeStaleMergeReviewResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -67535,6 +68634,54 @@ func ValidateApproveAndMergeWorkingCopyBusyResponseBody(body *ApproveAndMergeWor
 	return
 }
 
+// ValidateApproveAndMergeUnavailableResponseBody runs the validations defined
+// on ApproveAndMergeUnavailableResponseBody
+func ValidateApproveAndMergeUnavailableResponseBody(body *ApproveAndMergeUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveAndMergeNotFoundResponseBody runs the validations defined on
+// ApproveAndMergeNotFoundResponseBody
+func ValidateApproveAndMergeNotFoundResponseBody(body *ApproveAndMergeNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateApproveAndMergeUnprocessableResponseBody runs the validations
 // defined on ApproveAndMergeUnprocessableResponseBody
 func ValidateApproveAndMergeUnprocessableResponseBody(body *ApproveAndMergeUnprocessableResponseBody) (err error) {
@@ -67586,6 +68733,414 @@ func ValidateApproveAndMergeNotImplementedResponseBody(body *ApproveAndMergeNotI
 // ValidateApproveAndMergeForbiddenResponseBody runs the validations defined on
 // ApproveAndMergeForbiddenResponseBody
 func ValidateApproveAndMergeForbiddenResponseBody(body *ApproveAndMergeForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidatePrepareMergeReviewNotApprovedResponseBody runs the validations
+// defined on PrepareMergeReviewNotApprovedResponseBody
+func ValidatePrepareMergeReviewNotApprovedResponseBody(body *PrepareMergeReviewNotApprovedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidatePrepareMergeReviewMergeAlreadyRecordedResponseBody runs the
+// validations defined on PrepareMergeReviewMergeAlreadyRecordedResponseBody
+func ValidatePrepareMergeReviewMergeAlreadyRecordedResponseBody(body *PrepareMergeReviewMergeAlreadyRecordedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidatePrepareMergeReviewMergeConflictResponseBody runs the validations
+// defined on PrepareMergeReviewMergeConflictResponseBody
+func ValidatePrepareMergeReviewMergeConflictResponseBody(body *PrepareMergeReviewMergeConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidatePrepareMergeReviewDetachedHeadResponseBody runs the validations
+// defined on PrepareMergeReviewDetachedHeadResponseBody
+func ValidatePrepareMergeReviewDetachedHeadResponseBody(body *PrepareMergeReviewDetachedHeadResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidatePrepareMergeReviewStaleMergeReviewResponseBody runs the validations
+// defined on PrepareMergeReviewStaleMergeReviewResponseBody
+func ValidatePrepareMergeReviewStaleMergeReviewResponseBody(body *PrepareMergeReviewStaleMergeReviewResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidatePrepareMergeReviewNotFoundResponseBody runs the validations defined
+// on PrepareMergeReviewNotFoundResponseBody
+func ValidatePrepareMergeReviewNotFoundResponseBody(body *PrepareMergeReviewNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidatePrepareMergeReviewForbiddenResponseBody runs the validations defined
+// on PrepareMergeReviewForbiddenResponseBody
+func ValidatePrepareMergeReviewForbiddenResponseBody(body *PrepareMergeReviewForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidatePrepareMergeReviewUnavailableResponseBody runs the validations
+// defined on PrepareMergeReviewUnavailableResponseBody
+func ValidatePrepareMergeReviewUnavailableResponseBody(body *PrepareMergeReviewUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListMergeReviewFilesNotFoundResponseBody runs the validations
+// defined on ListMergeReviewFilesNotFoundResponseBody
+func ValidateListMergeReviewFilesNotFoundResponseBody(body *ListMergeReviewFilesNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListMergeReviewFilesForbiddenResponseBody runs the validations
+// defined on ListMergeReviewFilesForbiddenResponseBody
+func ValidateListMergeReviewFilesForbiddenResponseBody(body *ListMergeReviewFilesForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListMergeReviewFilesStaleMergeReviewResponseBody runs the
+// validations defined on ListMergeReviewFilesStaleMergeReviewResponseBody
+func ValidateListMergeReviewFilesStaleMergeReviewResponseBody(body *ListMergeReviewFilesStaleMergeReviewResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListMergeReviewFilesUnavailableResponseBody runs the validations
+// defined on ListMergeReviewFilesUnavailableResponseBody
+func ValidateListMergeReviewFilesUnavailableResponseBody(body *ListMergeReviewFilesUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetMergeReviewFileUnprocessableResponseBody runs the validations
+// defined on GetMergeReviewFileUnprocessableResponseBody
+func ValidateGetMergeReviewFileUnprocessableResponseBody(body *GetMergeReviewFileUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetMergeReviewFileNotFoundResponseBody runs the validations defined
+// on GetMergeReviewFileNotFoundResponseBody
+func ValidateGetMergeReviewFileNotFoundResponseBody(body *GetMergeReviewFileNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetMergeReviewFileForbiddenResponseBody runs the validations defined
+// on GetMergeReviewFileForbiddenResponseBody
+func ValidateGetMergeReviewFileForbiddenResponseBody(body *GetMergeReviewFileForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetMergeReviewFileStaleMergeReviewResponseBody runs the validations
+// defined on GetMergeReviewFileStaleMergeReviewResponseBody
+func ValidateGetMergeReviewFileStaleMergeReviewResponseBody(body *GetMergeReviewFileStaleMergeReviewResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetMergeReviewFileUnavailableResponseBody runs the validations
+// defined on GetMergeReviewFileUnavailableResponseBody
+func ValidateGetMergeReviewFileUnavailableResponseBody(body *GetMergeReviewFileUnavailableResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -82723,6 +84278,162 @@ func validatePersonQuestionAnswerResponseBody(body *PersonQuestionAnswerResponse
 	return
 }
 
+// ValidateMergeReviewFileResponseBody runs the validations defined on
+// MergeReviewFile
+func ValidateMergeReviewFileResponseBody(body *MergeReviewFileResponseBody) (err error) {
+	if body.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if body.File != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.file", *body.File, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(*body.File) > 8192 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.file", *body.File, utf8.RuneCountInString(*body.File), 8192, false))
+		}
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.Change != nil {
+		if !(*body.Change == "added" || *body.Change == "modified" || *body.Change == "deleted" || *body.Change == "type_changed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *body.Change, []any{"added", "modified", "deleted", "type_changed"}))
+		}
+	}
+	return
+}
+
+// validateMergeReviewFileResponseBody checks MergeReviewFile and reports
+// errors using the path supplied by its caller
+func validateMergeReviewFileResponseBody(body *MergeReviewFileResponseBody, path string) (err error) {
+	if body.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", path))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", path))
+	}
+	if body.File != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".file", *body.File, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(*body.File) > 8192 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".file", *body.File, utf8.RuneCountInString(*body.File), 8192, false))
+		}
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.Change != nil {
+		if !(*body.Change == "added" || *body.Change == "modified" || *body.Change == "deleted" || *body.Change == "type_changed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".change", *body.Change, []any{"added", "modified", "deleted", "type_changed"}))
+		}
+	}
+	return
+}
+
+// ValidateFileTextResponseBody runs the validations defined on FileText
+func ValidateFileTextResponseBody(body *FileTextResponseBody) (err error) {
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if body.Content != nil {
+
+		if err2 := body.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Content.Kind()) {
+			case "omitted":
+				actual, _ := body.Content.AsOmitted()
+				if !(actual == "non_regular" || actual == "non_text" || actual == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content.value", actual, []any{"non_regular", "non_text", "too_large"}))
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateFileTextResponseBody checks FileText and reports errors using the
+// path supplied by its caller
+func validateFileTextResponseBody(body *FileTextResponseBody, path string) (err error) {
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", path))
+	}
+	if body.Content != nil {
+
+		if err2 := body.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Content.Kind()) {
+			case "omitted":
+				actual, _ := body.Content.AsOmitted()
+				if !(actual == "non_regular" || actual == "non_text" || actual == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".content.value", actual, []any{"non_regular", "non_text", "too_large"}))
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateFilePatchResponseBody runs the validations defined on FilePatch
+func ValidateFilePatchResponseBody(body *FilePatchResponseBody) (err error) {
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if body.Content != nil {
+
+		if err2 := body.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Content.Kind()) {
+			case "omitted":
+				actual, _ := body.Content.AsOmitted()
+				if !(actual == "non_regular" || actual == "non_text" || actual == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content.value", actual, []any{"non_regular", "non_text", "too_large"}))
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateFilePatchResponseBody checks FilePatch and reports errors using the
+// path supplied by its caller
+func validateFilePatchResponseBody(body *FilePatchResponseBody, path string) (err error) {
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", path))
+	}
+	if body.Content != nil {
+
+		if err2 := body.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Content.Kind()) {
+			case "omitted":
+				actual, _ := body.Content.AsOmitted()
+				if !(actual == "non_regular" || actual == "non_text" || actual == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".content.value", actual, []any{"non_regular", "non_text", "too_large"}))
+				}
+			}
+		}
+
+	}
+	return
+}
+
 // ValidateBaselineTestFailureResponseBody runs the validations defined on
 // BaselineTestFailure
 func ValidateBaselineTestFailureResponseBody(body *BaselineTestFailureResponseBody) (err error) {
@@ -92753,50 +94464,46 @@ func validateWorkingCopyPathMatchResponseBody(body *WorkingCopyPathMatchResponse
 	return
 }
 
-// ValidateWorkingCopyPatchResponseBody runs the validations defined on
-// WorkingCopyPatch
-func ValidateWorkingCopyPatchResponseBody(body *WorkingCopyPatchResponseBody) (err error) {
-	if body.Content == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+// ValidateResolvedWorkingCopyIndexResponseBody runs the validations defined on
+// ResolvedWorkingCopyIndex
+func ValidateResolvedWorkingCopyIndexResponseBody(body *ResolvedWorkingCopyIndexResponseBody) (err error) {
+	if body.Staged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("staged", "body"))
 	}
-	if body.Content != nil {
-
-		if err2 := body.Content.Validate(); err2 != nil {
+	if body.Unstaged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unstaged", "body"))
+	}
+	if body.Staged != nil {
+		if err2 := validateFilePatchResponseBody(body.Staged, "body.staged"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.Content.Kind()) {
-			case "omitted":
-				actual, _ := body.Content.AsOmitted()
-				if !(actual == "non_regular" || actual == "non_text" || actual == "too_large" || actual == "conflict" || actual == "metadata_only") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content.value", actual, []any{"non_regular", "non_text", "too_large", "conflict", "metadata_only"}))
-				}
-			}
 		}
-
+	}
+	if body.Unstaged != nil {
+		if err2 := validateFilePatchResponseBody(body.Unstaged, "body.unstaged"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
 
-// validateWorkingCopyPatchResponseBody checks WorkingCopyPatch and reports
-// errors using the path supplied by its caller
-func validateWorkingCopyPatchResponseBody(body *WorkingCopyPatchResponseBody, path string) (err error) {
-	if body.Content == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("content", path))
+// validateResolvedWorkingCopyIndexResponseBody checks ResolvedWorkingCopyIndex
+// and reports errors using the path supplied by its caller
+func validateResolvedWorkingCopyIndexResponseBody(body *ResolvedWorkingCopyIndexResponseBody, path string) (err error) {
+	if body.Staged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("staged", path))
 	}
-	if body.Content != nil {
-
-		if err2 := body.Content.Validate(); err2 != nil {
+	if body.Unstaged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unstaged", path))
+	}
+	if body.Staged != nil {
+		if err2 := validateFilePatchResponseBody(body.Staged, path+".staged"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.Content.Kind()) {
-			case "omitted":
-				actual, _ := body.Content.AsOmitted()
-				if !(actual == "non_regular" || actual == "non_text" || actual == "too_large" || actual == "conflict" || actual == "metadata_only") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".content.value", actual, []any{"non_regular", "non_text", "too_large", "conflict", "metadata_only"}))
-				}
-			}
 		}
-
+	}
+	if body.Unstaged != nil {
+		if err2 := validateFilePatchResponseBody(body.Unstaged, path+".unstaged"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }

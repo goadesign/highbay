@@ -109,7 +109,7 @@ func (c *ControlPlane) observeTargetsInProject(
 	if err != nil {
 		return nil, nil, nil, genhighbay.MakeUnavailable(recordBuildError(span, err, "read the project checkout"))
 	}
-	merged, err := buildRunTaken(work, repo, strings.TrimSpace(string(head)), runs)
+	merged, err := buildRunTaken(work, repo, strings.TrimSpace(string(head)), saved, runs)
 	if err != nil {
 		return nil, nil, nil, genhighbay.MakeUnavailable(recordBuildError(span, err, "check merged verification runs"))
 	}

@@ -3,7 +3,7 @@
 // right opens the team), while ChangeHeader anchors the four-stage
 // Discover → Validate stepper inside a change so global controls never drift
 // horizontally across live updates.
-import React, { useRef } from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import { DropdownItem, DropdownMenu } from "./dropdown";
 import { Icon } from "./icon";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
@@ -130,8 +130,22 @@ export interface ChangeHeaderProps {
 // stepper directly beneath the invariant global top bar.
 export function ChangeHeader({ stage, stageAddresses, build, merged = false, onNavigate }: ChangeHeaderProps) {
   const stageIndex = stages.indexOf(stage);
+  const header = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = header.current;
+    const workspace = element?.parentElement;
+    if (element === null || workspace == null) return;
+    const measure = () => workspace.style.setProperty("--change-header-block-size", `${element.offsetHeight}px`);
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    observer?.observe(element);
+    return () => {
+      observer?.disconnect();
+      workspace.style.removeProperty("--change-header-block-size");
+    };
+  }, []);
   return (
-    <div className="change-header">
+    <div className="change-header" ref={header}>
       <ol className="workspace-journey" aria-label="Request stages">
         {stages.map((step, index) => {
           const current = step === stage;

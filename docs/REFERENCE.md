@@ -1305,6 +1305,9 @@ all act for that owner.
 | [`review_verification`](#review_verification) | ✓ | | | | | | MCP tool and HTTP |
 | [`list_verifications`](#list_verifications) | ✓ | ✓ | | ✓ | ✓ | | MCP tool and HTTP |
 | [`approve_merge`](#approve_merge) | ✓ | | | | | | MCP tool and HTTP |
+| [`prepare_merge_review`](#prepare_merge_review) | ✓ | | | | | | HTTP |
+| [`list_merge_review_files`](#list_merge_review_files) | ✓ | | | | | | HTTP |
+| [`get_merge_review_file`](#get_merge_review_file) | ✓ | | | | | | HTTP |
 | [`merge_change`](#merge_change) | ✓ | | | | | | HTTP |
 | [`approve_and_merge`](#approve_and_merge) | ✓ | | | | | | HTTP |
 | [`list_traces`](#list_traces) | ✓ | ✓ | | ✓ | | | MCP tool and HTTP |
@@ -4373,7 +4376,8 @@ Reopen the list if the copy or listing changed (`409`). Highbay returns
 The project owner calls `GET /build/target/{target_id}/working-copy-reviews/{review_id}/file`
 with the listing `revision` and selected `file` key. The result shows the current
 working-file text when available, with separate HEAD-to-index and index-to-working-file
-comparisons. Highbay refuses to return the result if the review, copy or selected
+comparisons. When the index still holds unresolved merge entries for the path,
+the result says so once and has neither comparison. Highbay refuses to return the result if the review, copy or selected
 versions change during the read. If the given revision is current and the file
 is absent, Highbay returns `working_copy_file_missing` (`404`). Reopen the
 list to choose a file. A closed review or absent copy returns `not_found`
@@ -4435,18 +4439,47 @@ explicitly approves its own target and run. A waiting fix for a confirmed
 defect in the result holds approval. Approval by itself saves no Git or
 deployment changes.
 
+#### `prepare_merge_review`
+
+`POST /verifications/{run_id}/merge-review` prepares the selected eligible
+run for the checked-out branch. The project owner receives the comparison's
+`id` and the exact branch and tip. Opening **Review changes** reads the paths
+separately. Preparing again computes the result using the current Git
+settings. Equivalent results keep the same comparison. If Highbay confirms
+that the build already reached Git, it saves the landing and returns
+`merge_already_recorded` (`409`). Read the saved result in **Validate**.
+Preparation changes no approval, Git branch, checkout, or index and runs no hooks.
+
+#### `list_merge_review_files`
+
+`GET /verifications/{run_id}/merge-reviews/{review_id}/files?offset=0` lists changed
+paths from that exact comparison. With `query`, the server matches a
+case-insensitive substring of the path or its printable label. The first page
+includes `total_count`. To navigate, pass a returned `previous_offset` or
+`next_offset` as `offset`, with the same `query`. A nonzero offset returns a
+bounded page without counting the matches again. The unfiltered list includes every
+changed repository path, including generated records. A rename appears as
+the old path's deletion and the new path's addition.
+
+#### `get_merge_review_file`
+
+`GET /verifications/{run_id}/merge-reviews/{review_id}/file?file=…`
+returns the selected path's before and after file versions and patch.
+Use the file identity from the listing. Links, submodules, binary files and
+oversized files give a reason text cannot be shown.
+If the comparison has changed, the server returns
+`stale_merge_review` (`409`). Reopen **Review changes**.
+
 #### `merge_change`
 
-`POST /changes/{change_id}/merge` retries an approved result. Send its
-`target_id`, `run_id`, `request_revision`, `candidate_commit`, and
-`report_digest`. Send the `target_branch` and `expected_head_commit` you
-read together in the workspace. Only the project owner can merge.
+`POST /changes/{change_id}/merge` retries an approved result. Send the
+`run_id` and prepared `review_id`. The server derives the report, candidate,
+tests, destination and expected tree. Only the project owner can merge.
 
-Highbay rechecks the passed run, the saved approval, and the exact target.
-If the branch name or tip changed, it refuses the merge and keeps the
-approval. The user reads the branch again before retrying. Highbay checks
-the branch before each write. A different Git process can still act at the
-same moment as a write.
+Highbay rechecks the passed run, saved approval, exact destination and
+complete reviewed tree. If the branch or other comparison inputs changed,
+open a fresh review before retrying. Highbay checks the branch before each
+write. A different Git process can still act at the same moment as a write.
 
 The merge integrates the candidate and accepted written tests into the
 local branch. It also writes the saved diagram layout and the **Review
@@ -4466,6 +4499,7 @@ that it owns the merge. A successful merge stops the workers of that build.
 | --- | --- |
 | `not_found` (`404`) | Find the owned change before merging. |
 | `not_approved` (`409`) | Review and approve the current result for the open build. |
+| `stale_merge_review` (`409`) | Reopen **Review changes** and check the current integration before merging. |
 | `branch_changed` (`409`) | The checked-out branch or its tip differs from what the user saw. Review the current branch and commit before merging. |
 | `detached_head` (`409`) | Check out the local branch that should receive the result. |
 | `dirty_worktree` (`409`) | Commit or stash the tracked changes named in the refusal. |
@@ -4493,8 +4527,8 @@ manual merge instructions when the repository requires those settings.
 
 #### `approve_and_merge`
 
-`POST /changes/{change_id}/approve-and-merge` accepts the same target, run,
-candidate, and destination branch inputs as [merge_change](#merge_change).
+`POST /changes/{change_id}/approve-and-merge` accepts the same run and prepared
+comparison as [merge_change](#merge_change).
 Highbay records the approval and then merges the approved result. An
 approval refusal leaves the approval unchanged. Once saved, the merge
 continues if the browser disconnects. If Git or a moved branch blocks it,

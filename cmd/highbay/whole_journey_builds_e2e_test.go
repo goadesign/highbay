@@ -207,12 +207,12 @@ func (j *wholeJourney) mergePassedRun(t *testing.T) {
 	tests, ok := passed.Tests.AsWrittenTests()
 	require.True(t, ok, "the passed run used written tests: %s", passed.Tests.Kind())
 	target := strings.TrimSpace(runTestGit(t, j.dir, "branch", "--show-current"))
-	completed, ok := j.passed.State.AsCompleted()
-	require.True(t, ok)
-	merged, err := j.user.ApproveAndMerge(stepContext(t, journeyStepWait), &genhighbay.ApproveAndMergePayload{
-		ChangeID: j.changeID, RequestRevision: j.confirmed, CandidateCommit: passed.CandidateCommit,
-		ReportDigest: completed.Report.ReportDigest, TargetID: j.passed.TargetID, RunID: j.passed.RunID,
-		TargetBranch: target, ExpectedHeadCommit: journeyBranchTip(t, j.dir, target),
+	ctx := stepContext(t, journeyStepWait)
+	review, err := j.user.PrepareMergeReview(ctx, &genhighbay.PrepareMergeReviewPayload{RunID: j.passed.RunID})
+	require.NoError(t, err)
+	assert.Equal(t, &genhighbay.BranchCommit{Branch: target, HeadCommit: journeyBranchTip(t, j.dir, target)}, review.Destination)
+	merged, err := j.user.ApproveAndMerge(ctx, &genhighbay.ApproveAndMergePayload{
+		ChangeID: j.changeID, RunID: j.passed.RunID, ReviewID: review.ID,
 	})
 	require.NoError(t, err)
 	j.merged = strings.TrimSpace(runTestGit(t, j.dir, "rev-parse", "HEAD"))
@@ -229,7 +229,7 @@ func (j *wholeJourney) mergePassedRun(t *testing.T) {
 	assert.Contains(t, journeyFile(t, filepath.Join(j.dir, journeyStoryPath)), journeySconeFlow,
 		"the merge brings the agreed design into the project folder")
 
-	ctx := stepContext(t, journeyQuickWait)
+	ctx = stepContext(t, journeyQuickWait)
 	workspace, err := j.user.GetWorkspace(ctx)
 	require.NoError(t, err)
 	require.Len(t, workspace.Merged, 1, "the workspace lists the closed merged build")

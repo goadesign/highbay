@@ -338,6 +338,7 @@ func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRunt
 		AnswerDecisionsEndpoint:         transport.AnswerDecisions(),
 		ReviewVerificationEndpoint:      transport.ReviewVerification(),
 		ListTargetVerificationsEndpoint: transport.ListTargetVerifications(),
+		PrepareMergeReviewEndpoint:      transport.PrepareMergeReview(),
 		ApproveAndMergeEndpoint:         transport.ApproveAndMerge(),
 		ConfirmIntentEndpoint:           transport.ConfirmIntent(),
 		AddToBuildEndpoint:              transport.AddToBuild(),
@@ -750,13 +751,16 @@ func (j *wholeJourney) approvePassedRun(t *testing.T) {
 // changed tests at a new commit. The earlier run remains readable by ID,
 // but its inputs and approval are stale as soon as the new tests are selected.
 func (j *wholeJourney) acceptLaterTests(t *testing.T) {
+	ctx := stepContext(t, journeyStepWait)
+	review, err := j.user.PrepareMergeReview(ctx, &genhighbay.PrepareMergeReviewPayload{RunID: j.passed.RunID})
+	require.NoError(t, err)
 	replaceOnce(t, filepath.Join(j.testsFolder, "eval", "acceptance", "acceptance.go"),
 		"// PricesScone is the test the Story's finished flow prices-scone requires.\n",
 		"// PricesScone is the test the Story's finished flow prices-scone requires:\n"+
 			"// the helper answers a scone's price from the catalog.\n")
 
 	build := j.reportTests(t, stepContext(t, journeyCheckWait), j.changeID, j.confirmed, 4)
-	ctx := stepContext(t, journeyQuickWait)
+	ctx = stepContext(t, journeyQuickWait)
 	accepted, ok := build.TestWriter.Tests.AsAccepted()
 	require.True(t, ok, "the changed tests are accepted: %s", build.TestWriter.Tests.Kind())
 	assert.NotEqual(t, j.testsCommit, accepted.Commit, "Highbay records the changed tests anew")
@@ -789,15 +793,9 @@ func (j *wholeJourney) acceptLaterTests(t *testing.T) {
 	assert.Nil(t, read.UnverifiedApproval)
 	branch := strings.TrimSpace(runTestGit(t, j.dir, "branch", "--show-current"))
 	head := journeyBranchTip(t, j.dir, branch)
-	approval := j.approvePayload(t)
-	_, err = j.user.ApproveAndMerge(ctx, &genhighbay.ApproveAndMergePayload{
-		ChangeID: approval.ChangeID, RequestRevision: approval.RequestRevision,
-		TargetID: approval.TargetID, RunID: approval.RunID,
-		CandidateCommit: approval.CandidateCommit, ReportDigest: approval.ReportDigest,
-		TargetBranch: branch, ExpectedHeadCommit: head,
-	})
+	_, err = j.user.ApproveMerge(ctx, j.approvePayload(t))
 	var refused *goa.ServiceError
-	require.ErrorAs(t, err, &refused, "the earlier run cannot be approved and merged")
+	require.ErrorAs(t, err, &refused, "the earlier run cannot be approved after accepting new tests")
 	// The replacement run can be accepted before this request reaches Highbay.
 	switch refused.Name {
 	case "conflict":
@@ -809,6 +807,11 @@ func (j *wholeJourney) acceptLaterTests(t *testing.T) {
 	default:
 		t.Fatalf("unexpected refusal of the earlier run: %s: %s", refused.Name, refused.Message)
 	}
+	_, err = j.user.ApproveAndMerge(ctx, &genhighbay.ApproveAndMergePayload{
+		ChangeID: j.changeID, RunID: j.passed.RunID, ReviewID: review.ID,
+	})
+	require.ErrorAs(t, err, &refused, "the earlier comparison cannot be approved and merged")
+	assert.Equal(t, "stale_merge_review", refused.Name)
 	assert.Equal(t, head, journeyBranchTip(t, j.dir, branch), "the refusal leaves the project branch unchanged")
 	j.testsCommit = accepted.Commit
 }

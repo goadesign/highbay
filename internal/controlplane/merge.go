@@ -9,22 +9,28 @@ import (
 	"maps"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/abspath"
-	"github.com/goadesign/highbay/internal/gitread"
-	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 )
+
+// mergeSelection holds the server-derived inputs of an authorized comparison.
+// ExpectedTree names the complete reviewed result. An existing merge attempt
+// or landing has already recorded its approval.
+type mergeSelection struct {
+	ChangeID, RequestRevision, CandidateCommit, ReportDigest string
+	RunID, TargetBranch, ExpectedHeadCommit, ExpectedTree    string
+	TargetID                                                 genhighbay.BuildTargetID
+	ReviewID                                                 genhighbay.MergeReviewID
+	approvalRecorded                                         bool
+}
 
 const (
 	// mergeWriteTimeout bounds the two Git writes while the build and approval
@@ -44,12 +50,7 @@ var (
 	errMergeOwnershipLost = errors.New("another Git operation changed the branch during the merge")
 )
 
-// MergeChange checks the exact live approval for the open build and merges its
-// candidate and any written tests into target_branch. Both commits must reach
-// the user's branch; a failed write rolls back to the original HEAD before the
-// copy turns release. A branch that already contains the result needs only
-// worker cleanup. The page calls it to retry a merge that approve_and_merge
-// left blocked after saving the approval.
+// MergeChange applies the exact comparison for an already approved run.
 func (c *ControlPlane) MergeChange(
 	ctx context.Context, p *genhighbay.MergeChangePayload,
 ) (*genhighbay.MergedBranch, error) {
@@ -57,18 +58,16 @@ func (c *ControlPlane) MergeChange(
 	if err != nil {
 		return nil, err
 	}
-	principal, _ := PrincipalFromContext(ctx) // ownedTeam established the owner.
-	return c.mergeAndFinish(ctx, team, principal, p)
+	principal, _ := PrincipalFromContext(ctx)
+	selection, err := c.resolveMergeDecision(ctx, p.ChangeID, p.RunID, p.ReviewID)
+	if err != nil {
+		return nil, err
+	}
+	return c.mergeAndFinish(ctx, team, principal, &selection)
 }
 
-// ApproveAndMerge is the user's one final action on a passed result: it saves
-// the approval through ApproveMerge, then merges through the same path as
-// MergeChange. An approval refusal returns before anything is saved. Once the
-// approval is saved the merge no longer depends on the browser: it runs under
-// a context the request's cancellation cannot end, bounded by the merge's own
-// read and write timeouts. A refused merge leaves the approval saved and
-// returns the merge's refusal, which the page shows as approved with the merge
-// blocked and retries with MergeChange.
+// ApproveAndMerge approves the exact report behind the selected comparison
+// and applies that comparison. Ordinary Git refusals keep the saved approval.
 func (c *ControlPlane) ApproveAndMerge(
 	ctx context.Context, p *genhighbay.ApproveAndMergePayload,
 ) (*genhighbay.MergedBranch, error) {
@@ -76,20 +75,31 @@ func (c *ControlPlane) ApproveAndMerge(
 	if err != nil {
 		return nil, err
 	}
-	principal, _ := PrincipalFromContext(ctx) // ownedTeam established the owner.
-	merge := &genhighbay.MergeChangePayload{
-		ChangeID: p.ChangeID, RequestRevision: p.RequestRevision,
-		TargetID: p.TargetID, RunID: p.RunID, CandidateCommit: p.CandidateCommit, ReportDigest: p.ReportDigest,
-		TargetBranch: p.TargetBranch, ExpectedHeadCommit: p.ExpectedHeadCommit,
-	}
-	if _, err := c.ApproveMerge(ctx, approvalFromMerge(merge)); err != nil {
+	principal, _ := PrincipalFromContext(ctx)
+	selection, err := c.resolveMergeDecision(ctx, p.ChangeID, p.RunID, p.ReviewID)
+	if err != nil {
 		return nil, err
+	}
+	return c.approveSelectedAndMerge(ctx, team, principal, &selection)
+}
+
+// approveSelectedAndMerge uses the same approval owner as ApproveMerge.
+// Once the approval is saved, Git integration completes independently of
+// the browser connection. Retrying a completed review reads the receipt and
+// can finish worker cleanup.
+func (c *ControlPlane) approveSelectedAndMerge(
+	ctx context.Context, team Team, principal Principal, merge *mergeSelection,
+) (*genhighbay.MergedBranch, error) {
+	if !merge.approvalRecorded {
+		if _, err := c.ApproveMerge(ctx, approvalFromMerge(merge)); err != nil {
+			return nil, err
+		}
 	}
 	return c.mergeAndFinish(context.WithoutCancel(ctx), team, principal, merge)
 }
 
 // approvalFromMerge names the same verification result across the two actions.
-func approvalFromMerge(p *genhighbay.MergeChangePayload) *genhighbay.ApproveMergePayload {
+func approvalFromMerge(p *mergeSelection) *genhighbay.ApproveMergePayload {
 	return &genhighbay.ApproveMergePayload{
 		ChangeID: p.ChangeID, RequestRevision: p.RequestRevision,
 		TargetID: p.TargetID, RunID: p.RunID, CandidateCommit: p.CandidateCommit, ReportDigest: p.ReportDigest,
@@ -100,17 +110,25 @@ func approvalFromMerge(p *genhighbay.MergeChangePayload) *genhighbay.ApproveMerg
 // workers once mergeApproved has released the locks the team's assignment
 // reads need.
 func (c *ControlPlane) mergeAndFinish(
-	ctx context.Context, team Team, principal Principal, p *genhighbay.MergeChangePayload,
+	ctx context.Context, team Team, principal Principal, p *mergeSelection,
 ) (*genhighbay.MergedBranch, error) {
 	result, build, err := c.mergeApproved(ctx, principal, p)
 	if err != nil {
 		return nil, err
 	}
-	if build.ChangeID != "" {
-		c.stopFinishedBuildWorkers(ctx, team, build)
-		c.continueAfterMerge(ctx, build)
-	}
+	c.finishMergeWorkers(ctx, team, build)
 	return result, nil
+}
+
+// finishMergeWorkers releases workers for the exact completed build, after the
+// merge turns are released. An explicit action retry can retry incomplete
+// teardown. Waiting agreements advance only from the latest merged build.
+func (c *ControlPlane) finishMergeWorkers(ctx context.Context, team Team, build BuildIdentity) {
+	if build.ChangeID == "" {
+		return
+	}
+	c.stopFinishedBuildWorkers(ctx, team, build)
+	c.continueAfterMerge(ctx, build)
 }
 
 // continueAfterMerge starts the next eligible exact agreement prefix once the
@@ -165,7 +183,7 @@ func (c *ControlPlane) startWaitingAgreements(ctx context.Context, finish func()
 // transaction. The team calls back into the control plane to read assignments,
 // so cleanup must run after this returns and releases those locks.
 func (c *ControlPlane) mergeApproved(
-	ctx context.Context, principal Principal, p *genhighbay.MergeChangePayload,
+	ctx context.Context, principal Principal, p *mergeSelection,
 ) (*genhighbay.MergedBranch, BuildIdentity, error) {
 	busy := genhighbay.MakeWorkingCopyBusy(errors.New("Highbay is using the project or its build working copies. Try merging when that operation finishes."))
 	if !c.workspaceMu.TryRLock() {
@@ -204,22 +222,31 @@ func (c *ControlPlane) mergeApproved(
 		return nil, BuildIdentity{}, mergeNotApproved()
 	}
 	run := verifyrun.Run{Request: req, State: observed}
-	c.mu.RLock()
+	c.mu.Lock()
 	savedBuilds, readErr := c.cards.loadProjectBuilds()
 	if readErr != nil {
-		c.mu.RUnlock()
+		c.mu.Unlock()
 		return nil, BuildIdentity{}, readErr
 	}
 	for _, build := range savedBuilds.Finished {
 		if build.Merge != nil && build.Merge.RunID == p.RunID && build.Merge.TargetID == string(p.TargetID) &&
-			build.Merge.Landing != nil && build.Merge.Landing.Branch == p.TargetBranch {
+			build.Merge.Landing != nil && build.Merge.Landing.Branch == p.TargetBranch &&
+			build.Merge.ReviewID == p.ReviewID {
 			result := mergedBranchResult(*build.Merge, run)
-			c.mu.RUnlock()
+			c.mu.Unlock()
 			return result, BuildIdentity{ChangeID: build.ChangeID, StartedAt: build.StartedAt}, nil
 		}
 	}
+	if attempt := pendingMergeForReview(savedBuilds.Current, string(p.TargetID)); attempt != nil &&
+		attempt.Branch == p.TargetBranch && attempt.RunID == p.RunID && attempt.ReviewID == p.ReviewID {
+		result, build, err := c.recoverRecordedMerge(work, savedBuilds, attempt, run)
+		if result != nil || err != nil {
+			c.mu.Unlock()
+			return result, build, err
+		}
+	}
 	selected, err := c.approvalBuild(principal, approval, run)
-	c.mu.RUnlock()
+	c.mu.Unlock()
 	if err != nil || !matchesApprovalRun(selected.card.Approval, approval) {
 		return nil, BuildIdentity{}, mergeNotApproved()
 	}
@@ -254,39 +281,59 @@ func (c *ControlPlane) mergeApproved(
 	if err != nil {
 		return nil, BuildIdentity{}, err
 	}
-	current := now.build
 	evidence, err := c.mergedDesignEvidence(workspace, now.target.buildTarget, run)
 	if err != nil {
 		return nil, BuildIdentity{}, err
 	}
-	layouts := now.record.diagramLayouts
-	if now.record.card.RequestRevision != now.card.RequestRevision {
-		archived := now.record.designHistory[now.card.RequestRevision]
-		layouts = archived.Layouts
-		if len(archived.AgreedLayout) != 0 {
-			layouts, err = decodeStrictRawObject(archived.AgreedLayout)
-			if err != nil {
-				return nil, BuildIdentity{}, fmt.Errorf("read the approved revision's diagram layout: %w", err)
-			}
-		}
-	}
-	landing, err := c.mergeIntoCurrentBranch(work, repo, prefix, p.TargetBranch, p.ExpectedHeadCommit,
-		evidence, layouts)
+	layouts, err := mergeDesignLayouts(now.record, now.card.RequestRevision)
 	if err != nil {
 		return nil, BuildIdentity{}, err
 	}
-	proof := buildMerge{
-		TargetID: string(p.TargetID), RunID: p.RunID,
-		Landing: &genhighbay.BranchCommit{Branch: landing.Branch, HeadCommit: landing.HeadCommit},
-	}
-	if landing.DesignDocPath != nil {
-		proof.DesignDocPath = *landing.DesignDocPath
-	}
-	state.finishCurrentBuild(&proof)
-	if err := c.cards.saveProjectBuilds(state); err != nil {
+	previous := state.Current.MergeAttempt
+	var started *mergeAttempt
+	landing, err := c.mergeIntoCurrentBranch(work, repo, prefix, p.TargetBranch,
+		p.ExpectedHeadCommit, evidence, layouts, func(comparison mergeComparison) error {
+			if comparison.tree != p.ExpectedTree {
+				return staleMergeReview()
+			}
+			attempt := &mergeAttempt{
+				ReviewID: p.ReviewID,
+				TargetID: string(p.TargetID), RunID: p.RunID, Branch: p.TargetBranch,
+				BaseCommit: p.ExpectedHeadCommit, Tree: comparison.tree, DesignDocPath: comparison.designPath,
+			}
+			state.Current.MergeAttempt = attempt
+			if err := c.cards.saveProjectBuilds(state); err != nil {
+				return err
+			}
+			started = attempt
+			return nil
+		})
+	if err != nil {
+		if started != nil {
+			err = c.recordMergeRefusal(ctx, repo, state, previous, started, err)
+		}
 		return nil, BuildIdentity{}, err
 	}
-	return mergedBranchResult(proof, run), BuildIdentity{ChangeID: current.ChangeID, StartedAt: current.StartedAt}, nil
+	return c.recordMergeLanding(state, p.ReviewID, run, landing)
+}
+
+// recordMergeRefusal retires a harmless attempt when the original checkout is
+// intact. An unconfirmed attempt keeps ancestry-only observers from closing
+// the build around changes whose integration Highbay did not prove.
+func (c *ControlPlane) recordMergeRefusal(
+	ctx context.Context, repo string, state projectBuilds, previous, attempt *mergeAttempt, cause error,
+) error {
+	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), layoutReadTimeout)
+	defer cancel()
+	if checkMergeTip(work, repo, attempt.Branch, attempt.BaseCommit) == nil && checkMergeWorktree(work, repo) == nil {
+		state.Current.MergeAttempt = previous
+	} else {
+		attempt.Unconfirmed = true
+	}
+	if err := c.cards.saveProjectBuilds(state); err != nil {
+		return errors.Join(cause, err)
+	}
+	return cause
 }
 
 // mergedBranchResult combines Git's landing with the original run agreements.
@@ -316,6 +363,7 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 	repo, prefix, targetBranch, expectedHead string,
 	evidence mergedDesignEvidence,
 	diagramLayouts map[string]json.RawMessage,
+	saveAttempt func(mergeComparison) error,
 ) (*genhighbay.MergedBranch, error) {
 	branch, attached, err := checkedOutBranch(ctx, repo)
 	if err != nil {
@@ -337,22 +385,14 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 		return nil, err
 	}
 	origHEAD := strings.TrimSpace(string(tipOut))
-	plan := evidence.run.Request.Plan
 	if origHEAD != expectedHead {
 		return nil, genhighbay.MakeBranchChanged(fmt.Errorf(
 			"Branch %q moved from %s to %s. Review the new branch tip before merging.", branch, expectedHead, origHEAD,
 		))
 	}
-	taken, err := runTaken(ctx, repo, origHEAD, evidence.run)
+	commits, err := pendingMergeCommits(ctx, repo, origHEAD, evidence.run)
 	if err != nil {
 		return nil, err
-	}
-	var commits []string
-	if !taken {
-		commits = append(commits, plan.CandidateCommit)
-		if plan.Tests == verify.TestsWritten {
-			commits = append(commits, plan.SuiteCommit)
-		}
 	}
 	if err := checkMergeGitSettings(ctx, repo, append([]string{origHEAD}, commits...)); err != nil {
 		return nil, err
@@ -372,13 +412,28 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 	// the transaction. Both commands and rollback remain bounded.
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.merge_change")
 	defer span.End()
+	comparison, err := compareMergedProject(ctx, repo, prefix, branch, origHEAD, c.cards.dir,
+		commits, evidence, diagramLayouts)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err := os.RemoveAll(comparison.repo); err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "remove private merge comparison")
+		}
+	}()
+	if err := saveAttempt(comparison); err != nil {
+		return nil, err
+	}
 	write, cancel := context.WithTimeout(context.WithoutCancel(ctx), mergeWriteTimeout)
 	defer cancel()
 	// tip is the commit the branch must still be at when the next write
 	// starts: the original HEAD, then each merge's result.
 	tip := origHEAD
 	for i, commit := range commits {
-		if err := checkMergeOverwrites(write, repo, branch, commit); err != nil {
+		tree, err := mergeTreeWithoutOverwrites(write, repo, branch, commit)
+		if err != nil {
 			if i == 0 {
 				return nil, genhighbay.MakeMergeConflict(err)
 			}
@@ -398,6 +453,9 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 		if err != nil {
 			return nil, mergeInterrupted(span, branch, commits[0], err)
 		}
+		if err := checkIntegratedTree(write, repo, branch, merged, tree); err != nil {
+			return nil, mergeUnconfirmed(span, branch, err)
+		}
 		tip = merged
 	}
 	// Save the diagram layout and the review record together in one generated
@@ -411,11 +469,15 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 		return nil, rollbackMerge(ctx, span, repo, hooks, branch, origHEAD, tip, buildErr)
 	}
 	if docCommit != tip {
-		if err := checkMergeOverwrites(write, repo, branch, docCommit); err != nil {
+		tree, err := mergeTreeWithoutOverwrites(write, repo, branch, docCommit)
+		if err != nil {
 			if tip == origHEAD {
 				return nil, genhighbay.MakeMergeConflict(err)
 			}
 			return nil, rollbackMerge(ctx, span, repo, hooks, branch, origHEAD, tip, err)
+		}
+		if tree != comparison.tree {
+			return nil, mergeUnconfirmed(span, branch, errors.New("the generated files differ from the prepared result"))
 		}
 		if err := checkMergeTip(write, repo, branch, tip); err != nil {
 			if tip == origHEAD {
@@ -427,26 +489,18 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 			return nil, rollbackMerge(ctx, span, repo, hooks, branch, origHEAD, tip, err)
 		}
 		commits = append(commits, docCommit)
+		tip = docCommit
 	}
 	requiredCommits := commits
 	if len(requiredCommits) == 0 {
-		requiredCommits = []string{plan.CandidateCommit}
-		if plan.Tests == verify.TestsWritten {
-			requiredCommits = append(requiredCommits, plan.SuiteCommit)
-		}
+		requiredCommits = mergeRunCommits(evidence.run)
 	}
 	// The target branch's own tip, never HEAD, proves completion: a hook may
 	// have switched branches after the last write. Success requires that tip
-	// to hold every approved commit.
-	landed, err := mergedTarget(write, repo, branch, requiredCommits)
+	// to hold every approved commit and the content prepared for it.
+	landed, err := mergedTarget(write, repo, branch, tip, comparison.tree, requiredCommits)
 	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "confirm the merged branch")
-		return nil, genhighbay.MakeMergeConflict(fmt.Errorf(
-			"Highbay could not confirm that branch %q holds the approved result, and undid nothing. "+
-				"Another Git operation may have changed the project during the merge. Inspect the branch before merging again.\n%w",
-			branch, err,
-		))
+		return nil, mergeUnconfirmed(span, branch, err)
 	}
 	result := &genhighbay.MergedBranch{Branch: branch, HeadCommit: landed}
 	if designPath != "" {
@@ -455,9 +509,32 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 	return result, nil
 }
 
-// mergedTarget returns branch's tip once it holds every one of commits, and
-// an error naming the first commit it does not hold.
-func mergedTarget(ctx context.Context, repo, branch string, commits []string) (string, error) {
+// pendingMergeCommits gives the preview and the live merge the same decision
+// about which commits still need integration.
+func pendingMergeCommits(ctx context.Context, repo, tip string, run verifyrun.Run) ([]string, error) {
+	taken, err := runTaken(ctx, repo, tip, run)
+	if err != nil || taken {
+		return nil, err
+	}
+	return mergeRunCommits(run), nil
+}
+
+// mergeRunCommits orders the candidate before written tests. An evaluator
+// from another repository supplies verification evidence but no merge commit.
+func mergeRunCommits(run verifyrun.Run) []string {
+	plan := run.Request.Plan
+	commits := []string{plan.CandidateCommit}
+	if plan.Tests == verify.TestsWritten {
+		commits = append(commits, plan.SuiteCommit)
+	}
+	return commits
+}
+
+// mergedTarget returns the named tip only when that exact result holds every
+// required commit and matches the tree prepared for the last merge.
+func mergedTarget(
+	ctx context.Context, repo, branch, expectedCommit, expectedTree string, commits []string,
+) (string, error) {
 	out, err := runGitRead(ctx, repo, "rev-parse", "--verify", "refs/heads/"+branch)
 	if err != nil {
 		return "", err
@@ -473,7 +550,40 @@ func mergedTarget(ctx context.Context, repo, branch string, commits []string) (s
 			return "", err
 		}
 	}
+	if tip != expectedCommit {
+		return "", fmt.Errorf("branch %q at %s differs from the prepared result at %s", branch, tip, expectedCommit)
+	}
+	// With no writes, the exact original tip already identifies the tree.
+	if expectedTree != "" {
+		if err := checkIntegratedTree(ctx, repo, branch, tip, expectedTree); err != nil {
+			return "", err
+		}
+	}
 	return tip, nil
+}
+
+// checkIntegratedTree compares an observed commit's complete contents with
+// the tree Git prepared before writing the branch.
+func checkIntegratedTree(ctx context.Context, repo, branch, tip, expected string) error {
+	out, err := runGitRead(ctx, repo, "rev-parse", "--verify", tip+"^{tree}")
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(string(out)) != expected {
+		return fmt.Errorf("branch %q at %s has a tree that differs from the prepared result", branch, tip)
+	}
+	return nil
+}
+
+// mergeUnconfirmed leaves an observed divergent branch or checkout untouched.
+func mergeUnconfirmed(span trace.Span, branch string, err error) error {
+	span.RecordError(err)
+	span.SetStatus(codes.Error, "confirm the merged branch")
+	return genhighbay.MakeMergeConflict(fmt.Errorf(
+		"Highbay could not confirm that branch %q holds the approved result, and undid nothing. "+
+			"Another Git operation may have changed the project during the merge. Inspect the branch before merging again.\n%w",
+		branch, err,
+	))
 }
 
 // checkedOutBranch names the local branch checked out in repo. attached is
@@ -515,13 +625,13 @@ func mergeInterrupted(span trace.Span, branch, candidate string, cause error) er
 // operation, such as a hook, changed the branch during the write, so the next
 // write must not build on it.
 func mergedTip(ctx context.Context, repo, branch, before, commit string) (string, error) {
-	out, err := runGitRead(ctx, repo, "rev-list", "--parents", "-n", "1", "HEAD")
+	out, err := runGitRead(ctx, repo, "rev-list", "--parents", "-n", "1", "refs/heads/"+branch)
 	if err != nil {
 		return "", err
 	}
 	fields := strings.Fields(string(out))
 	if len(fields) == 0 {
-		return "", errors.New("git rev-list returned no HEAD commit")
+		return "", errors.New("git rev-list returned no target branch commit")
 	}
 	head, parents := fields[0], fields[1:]
 	if head == commit || head == before || slices.Equal(parents, []string{before, commit}) {
@@ -560,237 +670,39 @@ func checkMergeTip(ctx context.Context, repo, branch, tip string) error {
 	return nil
 }
 
-// checkMergeGitSettings establishes which Git configuration may participate
-// before a command reads the worktree or starts a content merge.
-func checkMergeGitSettings(ctx context.Context, repo string, commits []string) error {
-	paths, err := runGitRead(ctx, repo, "rev-parse", "--path-format=absolute", "--git-common-dir",
-		"--git-path", "config", "--git-path", "config.worktree", "--git-path", "info/attributes")
-	if err != nil {
-		return err
-	}
-	parts := strings.Split(strings.TrimSuffix(string(paths), "\n"), "\n")
-	if len(parts) != 4 {
-		return errors.New("Git did not return its configuration and attribute paths")
-	}
-	commonDir := parts[0]
-	if err := checkMergeConfig(ctx, repo, commonDir, parts[1:3]); err != nil {
-		return err
-	}
-	if err := checkMergeAttributes(ctx, repo, commonDir, parts[3], commits); err != nil {
-		return err
-	}
-	return checkDefaultMergeDriver(ctx, repo)
-}
-
-// checkMergeConfig rejects command hooks and configuration sources that the
-// first merge could change before Git starts the second. Installed hooks from
-// a trusted filesystem path and externally owned config includes are usable.
-func checkMergeConfig(ctx context.Context, repo, commonDir string, localPaths []string) error {
-	global, err := runGitRead(ctx, repo, "var", "GIT_CONFIG_GLOBAL")
-	if err != nil {
-		return err
-	}
-	for path := range strings.SplitSeq(strings.TrimSuffix(string(global), "\n"), "\n") {
-		if path == "" {
-			continue
-		}
-		if err := checkMergeConfigLocation(repo, commonDir, path); err != nil {
-			return err
-		}
-	}
-	hooks, err := readMergeConfig(ctx, repo, "--name-only", "--get-regexp", `^hook\..+\.command$`)
-	if err != nil {
-		return err
-	}
-	if key, _, _ := strings.Cut(hooks, "\x00"); key != "" {
-		return genhighbay.MakeMergeConflict(fmt.Errorf("Git has a command hook configured by %q. Review the hook and merge the approved commits manually.", key))
-	}
-	includes, err := readMergeConfig(ctx, repo, "--show-origin", "--type=path", "--get-regexp",
-		`^(include\.path|includeif\..*\.path)$`)
-	if err != nil {
-		return err
-	}
-	for _, path := range localPaths {
-		if err := checkMergeConfigLocation(repo, commonDir, path); err != nil {
-			return err
-		}
-	}
-	for includes != "" {
-		origin, rest, _ := strings.Cut(includes, "\x00")
-		entry, remainder, ok := strings.Cut(rest, "\x00")
-		file, fromFile := strings.CutPrefix(origin, "file:")
-		_, path, hasValue := strings.Cut(entry, "\n")
-		if !ok || !fromFile || !hasValue || path == "" {
-			return errors.New("Git did not report a file and path for its configuration include")
-		}
-		if !filepath.IsAbs(path) {
-			dir := filepath.Dir(file)
-			if !filepath.IsAbs(dir) {
-				dir = repo + string(filepath.Separator) + dir
-			}
-			// Preserve parent components through symlinks, as Git does.
-			path = dir + string(filepath.Separator) + path
-		}
-		if err := checkMergeConfigLocation(repo, commonDir, path); err != nil {
-			return err
-		}
-		includes = remainder
-	}
-	return nil
-}
-
-// readMergeConfig returns the effective Git config values across includes.
-// Git exits 1 when the queried key or regular expression has no match.
-func readMergeConfig(ctx context.Context, repo string, args ...string) (string, error) {
-	out, err := runGitRead(ctx, repo, append([]string{"config", "--null", "--includes"}, args...)...)
-	var exit *exec.ExitError
-	if errors.As(err, &exit) && exit.ExitCode() == 1 {
-		return "", nil
-	}
-	return string(out), err
-}
-
-// checkMergeConfigLocation rejects both a destination and a mutable path to
-// an external destination. Git follows includes on each command invocation.
-func checkMergeConfigLocation(repo, commonDir, path string) error {
-	inside, err := mergeMutableConfigPath(repo, commonDir, path)
-	if err != nil {
-		return err
-	}
-	if inside {
-		return genhighbay.MakeMergeConflict(errors.New("Git reads configuration from the project working tree. Review the configuration and merge the approved commits manually."))
-	}
-	return nil
-}
-
-// mergeMutableConfigPath checks both the resolved location and a symlink path
-// that a commit could replace to point at a new file.
-func mergeMutableConfigPath(repo, commonDir, path string) (bool, error) {
-	if mergePathWithin(repo, path) && !mergePathWithin(commonDir, path) {
-		return true, nil
-	}
-	return mergeWorktreePath(repo, commonDir, path)
-}
-
-// mergePathWithin checks the spelling of a path before following symlinks.
-func mergePathWithin(root, path string) bool {
-	rel, err := filepath.Rel(root, path)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
-}
-
-// checkMergeAttributes ensures that status, merge-tree and checkout can read
-// only repository attributes that describe files without selecting commands
-// or changing their contents.
-func checkMergeAttributes(ctx context.Context, repo, commonDir, infoPath string, commits []string) error {
-	if err := checkMergeAttributesFile(infoPath, "Git's local info/attributes file"); err != nil {
-		return err
-	}
-	for _, source := range []struct{ variable, label string }{
-		{"GIT_ATTR_GLOBAL", "the global Git attributes file"},
-		{"GIT_ATTR_SYSTEM", "the system Git attributes file"},
-	} {
-		path, err := runGitRead(ctx, repo, "var", source.variable)
-		if err != nil {
-			return err
-		}
-		name := strings.TrimSuffix(string(path), "\n")
-		if name == "" {
-			continue
-		}
-		if strings.Contains(name, "\n") {
-			return refuseMergeAttributes(source.label + " with an ambiguous path")
-		}
-		if !filepath.IsAbs(name) {
-			name = repo + string(filepath.Separator) + name
-		}
-		owned, err := mergeMutableConfigPath(repo, commonDir, name)
-		if err != nil {
-			return err
-		}
-		if owned {
-			return refuseMergeAttributes(source.label + " inside the worktree")
-		}
-		if err := checkMergeAttributesFile(name, source.label); err != nil {
-			return err
-		}
-	}
-
-	if err := checkWorktreeAttributes(ctx, repo); err != nil {
-		return err
-	}
-	return checkCommitAttributes(ctx, repo, commits)
-}
-
-// checkMergeAttributesFile permits an absent file or Git's explicit no-rules
-// file. Other attribute sources require a manual merge.
-func checkMergeAttributesFile(path, description string) error {
-	if path == "" || path == os.DevNull {
-		return nil
-	}
-	_, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return refuseMergeAttributes(description)
-}
-
-// checkDefaultMergeDriver handles the sole external driver selection that
-// needs no attributes. An undefined name falls back to Git's built-in merge.
-func checkDefaultMergeDriver(ctx context.Context, repo string) error {
-	name, err := readMergeConfig(ctx, repo, "--get", "merge.default")
-	if err != nil || name == "" {
-		return err
-	}
-	key := "merge." + strings.TrimSuffix(name, "\x00") + ".driver"
-	command, err := readMergeConfig(ctx, repo, "--get", key)
-	if err != nil || command == "" {
-		return err
-	}
-	return genhighbay.MakeMergeConflict(fmt.Errorf("Git's merge.default selects the custom driver configured by %q. Review the driver and merge the approved commits manually.", key))
-}
-
-// refuseMergeAttributes identifies the source Git may read instead of
-// returning its configuration contents to the browser.
-func refuseMergeAttributes(source string) error {
-	return genhighbay.MakeMergeConflict(fmt.Errorf("Git can read attribute rules from %s. Review the attributes and merge the approved commits manually.", source))
-}
-
-// checkMergeOverwrites checks the paths that Git's computed merge tree adds.
+// mergeTreeWithoutOverwrites returns the prospective tree after checking the paths it adds.
 // The ort strategy can overwrite ignored files during a true merge even when
 // --no-overwrite-ignore protects fast-forwards.
 // merge-tree also produces a tree for conflicts, which is checked because
 // Git can update other paths in the worktree before reporting the conflict.
-func checkMergeOverwrites(ctx context.Context, repo, branch, commit string) (retErr error) {
+func mergeTreeWithoutOverwrites(ctx context.Context, repo, branch, commit string) (_ string, retErr error) {
 	out, err := runMergeGit(ctx, repo, "/dev/null", branch,
 		"merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "HEAD", commit)
 	var exit *exec.ExitError
 	if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1 ||
 		errors.Is(err, errMergeGitProcessActive)) {
-		return err
+		return "", err
 	}
 	tree, _, _ := strings.Cut(strings.TrimSuffix(out, "\n"), "\x00")
 	if !commitIDPattern.MatchString(tree) {
-		return errors.Join(errors.New("Git did not return the prospective merge tree"), err)
+		return "", errors.Join(errors.New("Git did not return the prospective merge tree"), err)
 	}
 	paths, err := runGitRead(ctx, repo, "diff-tree", "-r", "--no-renames", "--no-ext-diff", "--no-textconv",
 		"--ignore-submodules=none", "--name-only", "--diff-filter=A", "-z", "HEAD", tree)
 	if err != nil || len(paths) == 0 {
-		return err
+		return tree, err
 	}
 	root, err := os.OpenRoot(repo)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
 	for _, path := range strings.Split(strings.TrimSuffix(string(paths), "\x00"), "\x00") {
 		if err := checkMergeAddedPath(ctx, root, path); err != nil {
-			return err
+			return "", err
 		}
 	}
-	return nil
+	return tree, nil
 }
 
 // checkMergeAddedPath protects ignored files blocking a newly tracked path.
@@ -886,66 +798,6 @@ func checkCleanGitWorktree(ctx context.Context, repo, dirtyPrompt string, inProg
 		}
 	}
 	return nil
-}
-
-// mergeHooksPath permits hooks owned by the local Git installation and refuses
-// paths the merge itself could replace with worker-authored hook code.
-func mergeHooksPath(ctx context.Context, repo string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", "-C", repo, "--no-optional-locks", "rev-parse",
-		"--path-format=absolute", "--git-common-dir", "--git-path", "hooks")
-	_, cmd.Env = modelsettings.Split(gitread.Environment())
-	cmd.WaitDelay = time.Second
-	stdout := &cappedBuffer{limit: gitReadMaxStderr}
-	cmd.Stdout = stdout
-	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("resolve the project's Git hooks: %w", err)
-	}
-	commonDir, hooks, ok := strings.Cut(strings.TrimSuffix(stdout.buf.String(), "\n"), "\n")
-	if !ok || !filepath.IsAbs(commonDir) || !filepath.IsAbs(hooks) || strings.Contains(hooks, "\n") {
-		return "", errors.New("Git did not return absolute paths for its common directory and hooks")
-	}
-	if err := checkMergeHookPath(repo, commonDir, hooks); err != nil {
-		return "", err
-	}
-	resolved, err := abspath.EvalMissing(hooks)
-	if err != nil {
-		return "", err
-	}
-	// A locally installed hook may itself be a symlink into the worktree.
-	for _, name := range []string{"pre-merge-commit", "pre-commit", "prepare-commit-msg", "commit-msg",
-		"post-merge", "reference-transaction", "post-index-change"} {
-		if err := checkMergeHookPath(repo, commonDir, filepath.Join(resolved, name)); err != nil {
-			// Git's standard disabled hook path is /dev/null, a regular file.
-			if !errors.Is(err, syscall.ENOTDIR) {
-				return "", err
-			}
-		}
-	}
-	return resolved, nil
-}
-
-// checkMergeHookPath distinguishes a resolved hook path inside Git's
-// administrative directory from paths the checkout can replace.
-func checkMergeHookPath(repo, commonDir, path string) error {
-	owned, err := mergeWorktreePath(repo, commonDir, path)
-	if err != nil {
-		return err
-	}
-	if owned {
-		return genhighbay.MakeMergeConflict(errors.New("Git hooks for this merge are in the tracked working tree. Move the hooks outside the working tree or merge manually."))
-	}
-	return nil
-}
-
-// mergeWorktreePath reports whether the resolved path is in the project
-// worktree outside the repository's administrative directory.
-func mergeWorktreePath(repo, commonDir, path string) (bool, error) {
-	pointsIntoWorktree, err := abspath.Within(repo, path)
-	if err != nil || !pointsIntoWorktree {
-		return false, err
-	}
-	pointsIntoAdmin, err := abspath.Within(commonDir, path)
-	return !pointsIntoAdmin, err
 }
 
 // rollbackMerge restores the original branch tip and tracked files, and

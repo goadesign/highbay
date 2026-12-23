@@ -31,16 +31,29 @@ func runMergeGit(ctx context.Context, repo, hooks, branch string, args ...string
 func runMergeGitWithInput(
 	ctx context.Context, repo, hooks, branch string, input []byte, args ...string,
 ) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", repo, "--no-optional-locks", "--no-replace-objects", "--no-lazy-fetch",
-		"-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + hooks, "-c", "core.attributesFile=" + os.DevNull}, args...)...)
+	cmd := mergeGitCommand(ctx, repo, hooks, branch, args...)
 	if input != nil {
 		cmd.Stdin = bytes.NewReader(input)
 	}
+	return runMergeCommand(cmd, args[0])
+}
+
+// mergeGitCommand keeps content-merge configuration the same for planning
+// and application. The caller chooses the hooks and where new objects go.
+func mergeGitCommand(ctx context.Context, repo, hooks, branch string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", repo, "--no-optional-locks", "--no-replace-objects", "--no-lazy-fetch",
+		"-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + hooks, "-c", "core.attributesFile=" + os.DevNull}, args...)...)
 	_, env := modelsettings.Split(gitread.Environment())
 	cmd.Env = append(env, "GIT_ATTR_NOSYSTEM=1", "GIT_ATTR_SOURCE=HEAD")
 	if branch != "" {
 		cmd.Env = append(cmd.Env, "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=branch."+branch+".mergeOptions", "GIT_CONFIG_VALUE_0=")
 	}
+	return cmd
+}
+
+// runMergeCommand drains bounded output and waits for Git's children to
+// stop before returning an outcome the merge owner can act on.
+func runMergeCommand(cmd *exec.Cmd, operation string) (string, error) {
 	stdout := &cappedBuffer{limit: gitReadMaxOutput}
 	stderr := &cappedBuffer{limit: gitReadMaxStderr}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
@@ -50,7 +63,7 @@ func runMergeGitWithInput(
 	}
 	if err := errors.Join(runErr, stopErr); err != nil {
 		details := strings.TrimSpace(stderr.buf.String() + "\n" + stdout.buf.String())
-		return stdout.buf.String(), fmt.Errorf("git %s failed: %w\n%s", args[0], err, details)
+		return stdout.buf.String(), fmt.Errorf("git %s failed: %w\n%s", operation, err, details)
 	}
 	return stdout.buf.String(), nil
 }

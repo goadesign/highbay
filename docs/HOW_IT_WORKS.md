@@ -634,8 +634,15 @@ check. The same controls recover or discard your draft.
 
 ## Approving and merging
 
-**Approve and merge** records approval of the passed run shown in **Validate**,
-then merges the verified build into the project branch. A waiting enhancement
+In **Validate**, choose **Review changes** to read what the verified result
+would merge into the checked-out branch. Search for a path or page through
+all changed files. Open a file and choose **Diff**, **Before**, or **After**.
+**Back to files** returns to the same page and file. The list includes
+accepted written tests and any diagram or design records the merge generates.
+
+**Approve and merge** records approval of that run and merges the reviewed result.
+If you can still merge an earlier result, **Review changes** opens its own
+comparison. A waiting enhancement
 can follow this result. If a confirmed defect has a waiting fix, resolve or
 explicitly set aside the fix before approving.
 

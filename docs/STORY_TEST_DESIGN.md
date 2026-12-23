@@ -828,11 +828,11 @@ branch checked out in the project folder, as `taking.state`:
 A run counts for the build when it passed for the build's revision and the
 server accepted it at or after the build's start.
 
-**Merging.** The assembled commit and the accepted tests are not on the
-branch checked out in the project folder until the user merges them.
-`approve_and_merge` saves the approval as `approve_merge` does, then merges
-the assembled commit and, for written tests, the tests commit into
-`target_branch`. Once the approval is saved,
+**Merging.** In Validate, **Review changes** prepares the exact integration
+of the assembled commit and accepted written tests into the checked-out
+branch. `approve_and_merge` takes the run and the prepared comparison. It
+saves the approval as `approve_merge` does, then applies the reviewed result.
+Once the approval is saved,
 the merge runs on the server even if the browser disconnects. The merge
 requires clean tracked files, checks the branch again before each Git write,
 protects untracked files, and restores the branch when a step fails. When the

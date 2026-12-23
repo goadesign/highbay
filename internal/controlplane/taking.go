@@ -203,9 +203,14 @@ func runTaken(ctx context.Context, repo, project string, run verifyrun.Run) (boo
 	return commitTaken(ctx, repo, run.Request.Plan.SuiteCommit, project)
 }
 
-// buildRunTaken finds the passing candidate and corresponding written tests
-// that reached the project's checked-out commit.
-func buildRunTaken(ctx context.Context, repo, project string, runs []verifyrun.Run) (*verifyrun.Run, error) {
+// buildRunTaken observes independent Git integration. A recorded Highbay
+// attempt stays open until the merge owner reconciles its exact result.
+func buildRunTaken(
+	ctx context.Context, repo, project string, saved buildFile, runs []verifyrun.Run,
+) (*verifyrun.Run, error) {
+	if saved.MergeAttempt != nil {
+		return nil, nil
+	}
 	for _, run := range runs {
 		taken, err := runTaken(ctx, repo, project, run)
 		if err != nil {
