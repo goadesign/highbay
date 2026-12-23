@@ -563,15 +563,26 @@ func (damaged damagedSavedChoice) Error() string {
 	return fmt.Sprintf("saved choice %q %s", damaged.role, damaged.reason)
 }
 
-// repair is the step, after restoring a good copy, that keeps the role's
-// model without starting it unattended, or empty when no edit of the
-// permission alone repairs the choice.
-func (damaged damagedSavedChoice) repair() string {
-	if !damaged.permissionOnly {
-		return ""
+// repair is the step that fixes only this choice in the record at path. A
+// stale copy of the whole record would also replace the agents and every
+// other role's newer settings, so each step edits one saved_choices entry.
+// When only the permission is unusable, the first step is the in-place edit
+// that keeps the role's model and turns permission prompts on, which needs
+// no copy; a known-good copy restores a different permission.
+func (damaged damagedSavedChoice) repair(path string) string {
+	const unchanged = "leaving the rest of the record as it is, then try again"
+	switch {
+	case !choiceRole(damaged.role):
+		return fmt.Sprintf("in %s, give saved_choices.%q the role key a known-good copy of that file uses for it, %s",
+			path, damaged.role, unchanged)
+	case damaged.permissionOnly:
+		return fmt.Sprintf(`in %s, set "permission" in saved_choices.%q to {"type":"checks_on","value":{}}, %s: `+
+			"the role keeps its model and starts with permission prompts on. To keep a different permission, "+
+			"copy saved_choices.%q from a known-good copy of that file instead", path, damaged.role, unchanged, damaged.role)
+	default:
+		return fmt.Sprintf("copy saved_choices.%q from a known-good copy of %s into %s, %s",
+			damaged.role, path, path, unchanged)
 	}
-	return fmt.Sprintf(`. Without such a copy, set "permission" in saved_choices.%q to {"type":"checks_on","value":{}}: `+
-		"the role keeps its model and starts with permission prompts on", damaged.role)
 }
 
 // modelChoice supplies the saved model fields for installed-client selection.

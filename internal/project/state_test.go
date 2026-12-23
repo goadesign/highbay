@@ -214,12 +214,21 @@ const (
 // saved Architect choice, written as raw JSON.
 func saveGuideChoice(t *testing.T, state *State, choice string) {
 	t.Helper()
+	saveRoleChoice(t, state, "guide", choice)
+}
+
+// saveRoleChoice replaces state's saved choices in project.json with one
+// choice under the key role, written as raw JSON.
+func saveRoleChoice(t *testing.T, state *State, role, choice string) {
+	t.Helper()
 	path := filepath.Join(state.Dir, "project.json")
 	raw, err := os.ReadFile(path)
 	require.NoError(t, err)
 	var record map[string]json.RawMessage
 	require.NoError(t, json.Unmarshal(raw, &record))
-	record["saved_choices"] = json.RawMessage(`{"guide":` + choice + `}`)
+	key, err := json.Marshal(role)
+	require.NoError(t, err)
+	record["saved_choices"] = json.RawMessage(`{` + string(key) + `:` + choice + `}`)
 	raw, err = json.Marshal(record)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(path, raw, 0o600))
@@ -304,30 +313,43 @@ func TestBrokenStateNamesPathAndStep(t *testing.T) {
 			want: func(state *State) []string {
 				return []string{
 					"Highbay project in " + state.Record.Directory,
-					`saved choice "guide" has no valid permission; restore ` + record(state) + " from a copy where that choice is intact",
-					`set "permission" in saved_choices."guide" to {"type":"checks_on","value":{}}`,
+					`saved choice "guide" has no valid permission; in ` + record(state) +
+						`, set "permission" in saved_choices."guide" to {"type":"checks_on","value":{}}, leaving the rest of the record as it is`,
+					`To keep a different permission, copy saved_choices."guide" from a known-good copy of that file instead`,
 				}
 			},
-			absent: []string{"delete", "move the folder"}, keepsRecord: true,
+			absent: []string{"delete", "move the folder", "restore"}, keepsRecord: true,
 		},
 		{
 			name:   "record with a saved choice whose permission is damaged",
 			damage: func(t *testing.T, state *State) { saveGuideChoice(t, state, choiceWithDamagedPermission) },
 			want: func(state *State) []string {
 				return []string{
-					`saved choice "guide" has no valid permission; restore ` + record(state),
-					`set "permission" in saved_choices."guide" to {"type":"checks_on","value":{}}`,
+					`saved choice "guide" has no valid permission; in ` + record(state) +
+						`, set "permission" in saved_choices."guide" to {"type":"checks_on","value":{}}, leaving the rest of the record as it is`,
+					`To keep a different permission, copy saved_choices."guide" from a known-good copy of that file instead`,
 				}
 			},
-			absent: []string{"delete", "move the folder"}, keepsRecord: true,
+			absent: []string{"delete", "move the folder", "restore"}, keepsRecord: true,
 		},
 		{
 			name:   "record with a saved choice whose model is invalid",
 			damage: func(t *testing.T, state *State) { saveGuideChoice(t, state, choiceWithInvalidModel) },
 			want: func(state *State) []string {
-				return []string{`saved choice "guide" has no valid model; restore ` + record(state) + " from a copy where that choice is intact"}
+				return []string{`saved choice "guide" has no valid model; ` + `copy saved_choices."guide" from a known-good copy of ` + record(state) + " into " + record(state) + ", leaving the rest of the record as it is"}
 			},
-			absent: []string{"checks_on", "delete", "move the folder"}, keepsRecord: true,
+			absent: []string{"checks_on", "delete", "move the folder", "restore"}, keepsRecord: true,
+		},
+		{
+			name: "record with a saved choice under a key that names no role",
+			damage: func(t *testing.T, state *State) {
+				saveRoleChoice(t, state, "archtect", `{"client":"codex","program":"/bin/codex","permission":{"type":"checks_on","value":{}}}`)
+			},
+			want: func(state *State) []string {
+				return []string{`saved choice "archtect" names no Highbay role; in ` + record(state) +
+					`, give saved_choices."archtect" the role key a known-good copy of that file uses for it, leaving the rest of the record as it is`}
+			},
+			absent: []string{"checks_on", "delete", "move the folder", "restore"}, keepsRecord: true,
 		},
 		{
 			name:   "folder others can open",

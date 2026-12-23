@@ -539,8 +539,8 @@ choice in `project.json` has the same generated shape `GET /team` returns:
 the executable, model and effort, and a required permission
 (`project_default`, `checks_on`, or `unattended` for one exact executable).
 Opening the project refuses a saved choice whose permission is absent or
-does not decode, and names the role to restore from a good copy or to give
-permission prompts. It never reads that choice as `project_default`, which
+does not decode, and names the role whose one saved_choices entry the
+person repairs: with permission prompts in place, or from a known-good copy. It never reads that choice as `project_default`, which
 would start the role unattended. The record still decodes, so other projects
 keep its port reserved. A Discover or Build request carries the chosen
 executable, model, and effort. The project server saves those fields under
