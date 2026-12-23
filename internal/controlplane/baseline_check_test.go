@@ -15,6 +15,81 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestBaselineLocalWorkBudget holds the actual Go child in one phase at a
+// time and checks the baseline result the owner reads from the server.
+func TestBaselineLocalWorkBudget(t *testing.T) {
+	const limit = 2 * time.Second
+	repo := realTempDir(t)
+	writeTree(t, repo, map[string]string{
+		"go.mod":  "module example.com/shop\n\ngo 1.27\n",
+		"main.go": "package main\n\nfunc main() {}\n",
+	})
+	require.NoError(t, initCommittedFixtureGit(repo))
+	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	for _, tc := range []struct {
+		name     string
+		step     string
+		download bool
+		commands []string
+	}{
+		{"download can take longer than the local limit", "mod", true, []string{"telemetry", "mod", "test"}},
+		{"telemetry setup uses the local limit", "telemetry", false, []string{"telemetry"}},
+		{"offline tests use the local limit", "test", false, []string{"telemetry", "mod", "test"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := newFakeCheckGo(t)
+			fake.setBeforeRun(func(ctx context.Context, command string) {
+				if command != tc.step {
+					return
+				}
+				if tc.download {
+					// Start the delay when the child reaches the download, so
+					// the download alone takes more than the configured limit.
+					timer := time.NewTimer(limit + limit/4)
+					defer timer.Stop()
+					select {
+					case <-timer.C:
+					case <-ctx.Done():
+					}
+					return
+				}
+				<-ctx.Done()
+			})
+			team := testTeamBinding()
+			cp := newControlPlane(t, Options{
+				CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+				CheckHelper: testCheckHelper(t), CheckTimeout: limit,
+			})
+			owner := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+			accepted, err := cp.RunBaselineCheck(owner, &genhighbay.RunBaselineCheckPayload{Commit: commit})
+			require.NoError(t, err)
+			cp.work.wait(checkWork)
+			view, err := cp.GetWorkspace(owner)
+			require.NoError(t, err)
+			require.NotNil(t, view.Adoption)
+			require.NotNil(t, view.Adoption.Baseline)
+			result := view.Adoption.Baseline
+			assert.Equal(t, accepted.OpID, result.OpID)
+			assert.Equal(t, commit, result.Commit)
+			var observed []string
+			for _, command := range fake.recorded() {
+				observed = append(observed, command.Args[0])
+				if command.Args[0] == "test" {
+					assert.Contains(t, command.Env, "GOPROXY=off")
+				}
+			}
+			assert.Equal(t, tc.commands, observed)
+			if tc.download {
+				assert.Equal(t, "passed", result.State)
+				assert.Nil(t, result.FailureReason)
+				return
+			}
+			assert.Equal(t, "interrupted", result.State)
+			assert.Equal(t, new(genhighbay.BaselineFailureReason("time_limit")), result.FailureReason)
+		})
+	}
+}
+
 // TestInterruptedBaselineKeepsNamedFailures reopens a canceled check after
 // an earlier failed verdict, then retries without reusing either verdict.
 func TestInterruptedBaselineKeepsNamedFailures(t *testing.T) {

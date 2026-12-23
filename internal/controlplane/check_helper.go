@@ -75,7 +75,8 @@ type (
 		// WorkspaceDev and WorkspaceIno identify the workspace, descriptor 5.
 		WorkspaceDev uint64 `json:"workspace_dev"`
 		WorkspaceIno uint64 `json:"workspace_ino"`
-		// CheckTimeout is the configured check timeout, named in messages.
+		// CheckTimeout is the configured timeout for check diagnostics. For a
+		// baseline it is the remaining local-work budget after source export.
 		// The dependency check names none and leaves it zero.
 		CheckTimeout time.Duration `json:"check_timeout"`
 		// OriginalTestModule names the export containing original tests against
@@ -237,19 +238,25 @@ func RunCheckHelper(
 		attribute.String("highbay.check.op_id", spec.OpID),
 	))
 	var result checkHelperResult
+	prepare := ctx
+	var cancelPreparation context.CancelFunc
+	if spec.Tool == checkToolBaseline {
+		prepare, cancelPreparation = context.WithTimeoutCause(ctx, spec.CheckTimeout, errCheckTimeLimit)
+		defer cancelPreparation()
+	}
 	if spec.Tool == checkToolModuleFloors {
 		// The dependency check runs Go through a design evaluator, as the
 		// server's design checks do, not with the Go settings resolveGo reads
 		// for project checks.
 		result.ModuleFloors, err = op.checkModuleFloors(ctx, spec.Commit)
-	} else if op.goTool, err = resolveGo(ctx); err != nil {
+	} else if op.goTool, err = resolveGo(prepare); err != nil {
 		// The operation's end stopped the read only if the resolver's error
 		// carries the cause it ended with; a genuine failure never does.
-		canceled := errors.Is(err, context.Cause(ctx))
+		canceled := errors.Is(err, context.Cause(prepare))
 		cleanupErr := errors.Join(op.closeLive(), removeOperationScratch(dir))
 		if canceled {
 			err = errors.Join(
-				fmt.Errorf("check was canceled while reading the local Go settings: %w", context.Cause(ctx)),
+				fmt.Errorf("check was canceled while reading the local Go settings: %w", context.Cause(prepare)),
 				err, cleanupErr,
 			)
 		} else {
@@ -262,14 +269,20 @@ func RunCheckHelper(
 		case checkToolDependencies:
 			result, err = op.updateDependencies(ctx)
 		case checkToolBaseline:
-			result.Baseline, err = op.checkBaseline(ctx)
+			result.Baseline, err = op.checkBaseline(ctx, prepare, cancelPreparation)
 		case checkToolRepair, checkToolOriginalTests:
 			result, err = op.checkRepair(ctx, spec.Tool == checkToolOriginalTests, spec.OriginalTestModule)
 		}
 	}
-	// A stopped test provides partial evidence as well as a private error.
-	// The helper traces the error while the result carries the observed failures.
-	if err != nil && (result.Repair == nil || result.Repair.State != "interrupted") {
+	// A baseline that reached its local budget reports that cause. Kept files
+	// need no result: the server sees the operation's marker remain and
+	// reports that the Go commands may still run, whatever the helper sent.
+	if err != nil && spec.Tool == checkToolBaseline && errors.Is(err, errCheckTimeLimit) {
+		result.Baseline = interruptedBaseline("time_limit", err.Error())
+	}
+	// An interrupted check can carry a confirmed cause or partial test
+	// evidence while the helper traces the error that ended it.
+	if err != nil && result.Baseline == nil && (result.Repair == nil || result.Repair.State != "interrupted") {
 		result = checkHelperResult{Error: newCheckHelperError(err)}
 	}
 	if cause := context.Cause(ctx); cause != nil {
@@ -431,12 +444,17 @@ func decodeCheckHelperResult(raw []byte, tool string) (checkHelperResult, error)
 		return checkHelperResult{}, errors.New("a shared original test proof requires a candidate repair result")
 	}
 	if r.Baseline != nil {
+		validState := false
 		switch r.Baseline.State {
 		case "passed", "setup_failed", "tests_failed":
-			if tool == checkToolBaseline && r.Repair == nil && r.Check == nil && r.Update == nil &&
-				r.StudioManifests == nil && r.Error == nil && r.Baseline.Message != "" {
-				return r, nil
-			}
+			validState = r.Baseline.FailureReason == nil
+		case "interrupted":
+			reason := r.Baseline.FailureReason
+			validState = reason != nil && *reason == "time_limit"
+		}
+		if validState && tool == checkToolBaseline && r.Repair == nil && r.Check == nil && r.Update == nil &&
+			r.StudioManifests == nil && r.Error == nil && r.Baseline.Message != "" {
+			return r, nil
 		}
 		return checkHelperResult{}, errors.New("the check helper did not return a valid baseline result")
 	}
@@ -932,13 +950,23 @@ func (e *checkHelperError) err() error {
 func (op *checkOperation) downloadModuleManifest(
 	ctx context.Context, mod string,
 ) (moduleOutcome, bool, error) {
-	work, err := os.MkdirTemp(op.workPath("."), "manifest-")
+	work, err := op.stageCheckModuleManifest(ctx, mod)
 	if err != nil {
 		return moduleOutcome{}, false, err
 	}
+	return op.runGoAt(ctx, mod, "download", work, "mod", "download")
+}
+
+// stageCheckModuleManifest writes the manifests a Go download can update
+// without changing the sealed source the offline checks use.
+func (op *checkOperation) stageCheckModuleManifest(ctx context.Context, mod string) (string, error) {
+	work, err := os.MkdirTemp(op.workPath("."), "manifest-")
+	if err != nil {
+		return "", err
+	}
 	src := filepath.Join(op.workPath("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
 	if err := stageModuleManifest(ctx, src, work); err != nil {
-		return moduleOutcome{}, false, err
+		return "", err
 	}
-	return op.runGoAt(ctx, mod, "download", work, "mod", "download")
+	return work, nil
 }

@@ -101,25 +101,33 @@ func (op *checkOperation) runGo(
 	return op.runGoAt(ctx, mod, step, dir, args...)
 }
 
-// runGoAt prepares the private Go home before the first command that uses
-// the accepted source. Go's telemetry process can outlive its command group
-// and write into that home during cleanup. The setting command runs outside
-// the copied source with the private environment, including for downloads
-// that will use the developer's home to resolve modules.
+// runGoAt runs a command in the named directory after preparing its private home.
 func (op *checkOperation) runGoAt(
 	ctx context.Context, mod, step, dir string, args ...string,
 ) (moduleOutcome, bool, error) {
-	if !op.goHomeReady {
-		failure, ok, err := op.runGoCommand(ctx, ".", "telemetry", op.workPath("."), "telemetry", "off")
-		if err != nil {
-			return moduleOutcome{}, false, err
-		}
-		if !ok {
-			return moduleOutcome{}, false, fmt.Errorf("disable Go telemetry in the check's private home: go telemetry off exited %d", failure.exitCode)
-		}
-		op.goHomeReady = true
+	if err := op.prepareCheckGoHome(ctx); err != nil {
+		return moduleOutcome{}, false, err
 	}
 	return op.runGoCommand(ctx, mod, step, dir, args...)
+}
+
+// prepareCheckGoHome disables telemetry once before commands can use the
+// accepted source. A background telemetry process could write into that home
+// while cleanup removes it. The settings command uses the private home even
+// when the next command will resolve dependencies with the developer's home.
+func (op *checkOperation) prepareCheckGoHome(ctx context.Context) error {
+	if op.goHomeReady {
+		return nil
+	}
+	failure, ok, err := op.runGoCommand(ctx, ".", "telemetry", op.workPath("."), "telemetry", "off")
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("disable Go telemetry in the check's private home: go telemetry off exited %d", failure.exitCode)
+	}
+	op.goHomeReady = true
+	return nil
 }
 
 // runGoCommand supervises one Go invocation, saves its output, and reports
