@@ -752,6 +752,20 @@ design once and connects its parts in this order:
 4. **Story**: each Area bound to its container, and each step's `Calls`, `Publishes`, `Dispatches`, `Processes` and `ByAgent` resolved against the contracts and the model.
 5. **Design doc**: each `@` anchor resolved, and the required files present.
 
+Go loads the authored packages with the supplied `go.mod` and `go.sum`.
+Highbay resolves the generated evaluator's own requirements in compiler
+scratch and checks the complete graphs for the project and evaluator in
+read-only mode. It requests version metadata for the modules needed to
+compare the two builds and check the generators. Go's module patterns can
+also match nested modules. The first-use compatibility check validates the
+graph even when the project declares none of the modules with a minimum
+supported version.
+
+For a test suite, Highbay loads the agreed system's authored packages under
+the suite's module settings before comparing selected versions and archive
+checksums. The suite's own checksum entries take precedence over
+entries copied from the agreed system.
+
 The evaluator reports `succeeded` when there are no findings,
 `succeeded_with_diagnostics` when the design compiles with findings, and
 `failed` when evaluation fails. Each diagnostic names its file, line, flow

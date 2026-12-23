@@ -23,6 +23,17 @@ import (
 	"github.com/goadesign/highbay/verify/candidate"
 )
 
+// TestSameVersionsRequiresEachLoadedModule checks that a query matching a
+// nested module cannot stand in for the exact module either build loaded.
+func TestSameVersionsRequiresEachLoadedModule(t *testing.T) {
+	const name = "example.test/root"
+	loaded := map[string]bool{name: true}
+	selected := map[string]listedModule{name: {Path: name, Version: "v1.0.0"}}
+	nested := map[string]listedModule{name + "/child": {Path: name + "/child", Version: "v1.0.0"}}
+	assert.ErrorContains(t, sameVersions(loaded, nested, selected), "loaded module "+name+" is missing from the target's selection")
+	assert.ErrorContains(t, sameVersions(loaded, selected, nested), name+" v1.0.0 is not in the evaluator build")
+}
+
 func TestEvaluateTreatsArchiveLookingTextAsPlainGo(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")

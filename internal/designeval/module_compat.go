@@ -128,18 +128,11 @@ func (e *Evaluator) InspectModuleFloors(
 	if err != nil {
 		return nil, err
 	}
-	var queries []string
-	for _, minimum := range systemModuleMinimums {
-		if _, declared := requiredVersion(mod, minimum.module); declared {
-			// A module pattern expands the full Go graph. A literal root
-			// requirement can return its version before Go checks the graph.
-			queries = append(queries, minimum.module+"/...")
-		}
-	}
-	if len(queries) == 0 {
-		// The check still verifies the full read-only list when there is
-		// no floor version to compare.
-		queries = []string{"all"}
+	paths := declaredModuleFloorPaths(mod)
+	if len(paths) == 0 {
+		// The main module's pattern checks the graph even when there is
+		// no dependency version to compare.
+		paths = []string{mod.Module.Mod.Path}
 	}
 	var blocks []ModuleFloorBlock
 	err = e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
@@ -159,7 +152,7 @@ func (e *Evaluator) InspectModuleFloors(
 			return err
 		}
 		gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go"), modCache: tc.modCache}
-		resolved, err := gocmd.listModules(ctx, dir, filepath.Join(dir, "modules.log"), queries[0], queries[1:]...)
+		resolved, err := gocmd.listModulePaths(ctx, dir, filepath.Join(dir, "modules.log"), paths[0], paths[1:]...)
 		if err != nil {
 			return fmt.Errorf("resolve committed dependencies: %w", err)
 		}
@@ -167,6 +160,18 @@ func (e *Evaluator) InspectModuleFloors(
 		return err
 	})
 	return blocks, err
+}
+
+// declaredModuleFloorPaths selects the compatibility modules this manifest
+// actually requires. A transitive module alone does not impose a floor.
+func declaredModuleFloorPaths(mod *modfile.File) []string {
+	var paths []string
+	for _, minimum := range systemModuleMinimums {
+		if _, declared := requiredVersion(mod, minimum.module); declared {
+			paths = append(paths, minimum.module)
+		}
+	}
+	return paths
 }
 
 // CheckSystemModuleCompatibility verifies that the staged module in dir resolves
@@ -273,9 +278,15 @@ func systemModuleFloorBlocks(
 ) ([]ModuleFloorBlock, error) {
 	var blocks []ModuleFloorBlock
 	for _, minimum := range systemModuleMinimums {
-		got, present := resolved[minimum.module]
 		_, belongs := requiredVersion(mod, minimum.module)
-		if !belongs || !present || got.Main {
+		if !belongs {
+			continue
+		}
+		got, present := resolved[minimum.module]
+		if !present {
+			return nil, fmt.Errorf("declared dependency %s has no resolved module", minimum.module)
+		}
+		if got.Main {
 			continue
 		}
 		version, local := effectiveModuleVersion(got)
