@@ -4,7 +4,7 @@
 // Highbay that they did.
 import React, { useLayoutEffect, useRef } from "react";
 import { checkStartedLabel, shortCommit } from "../../domain/adoption";
-import type { UnconfirmedCheck } from "../../types";
+import type { TesterCheckRecovery, UnconfirmedCheck } from "../../types";
 import { Button, DetailPane, LinkButton } from "../../ui";
 
 // UnconfirmedCheckNoticeProps configures the notice:
@@ -19,7 +19,7 @@ import { Button, DetailPane, LinkButton } from "../../ui";
 //   - onOpenGuide and onCloseGuide: open and close How to check.
 //   - onConfirm: sends confirm_check_stopped for the check's op_id.
 export interface UnconfirmedCheckNoticeProps {
-  check: UnconfirmedCheck;
+  check: UnconfirmedCheck | TesterCheckRecovery;
   disabled: boolean;
   confirming: boolean;
   error: string | null;
@@ -41,7 +41,13 @@ export function UnconfirmedCheckNotice({
 }: UnconfirmedCheckNoticeProps): React.ReactElement {
   const headingID = `unconfirmed-check-${check.op_id}`;
   const effectID = `unconfirmed-check-effect-${check.op_id}`;
-  const started = checkStartedLabel(check.started_at);
+  const tester = "report_number" in check ? check : undefined;
+  const repository = "check" in check ? check : undefined;
+  const serviceBoundary = repository?.check === "service_imports";
+  const started = tester === undefined ? checkStartedLabel(check.started_at) : `${new Date(tester.started_at).toLocaleString([], {
+    dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+  })} UTC`;
+  const guideStart = tester === undefined ? started : "the check started";
   const sectionRef = useRef<HTMLElement | null>(null);
   // Confirming, here or in another tab, removes this notice and its guide.
   // When focus was in either, or had already fallen to the page body, it
@@ -66,19 +72,27 @@ export function UnconfirmedCheckNotice({
         <div className="adoption-title">
           {namedByStage ? null : <h2 id={headingID}>Check whether the earlier commands stopped</h2>}
           <div className="adoption-meta">
-            <span>{check.check === "baseline" ? "Baseline tests"
-              : check.check === "service_imports" ? "Service boundary check" : "Dependency check"}</span>
-            <code>{check.module_path}</code>
-            <span>Commit <code>{shortCommit(check.commit)}</code></span>
+            {repository === undefined ? null : <>
+              <span>{repository.check === "baseline" ? "Baseline tests"
+                : serviceBoundary ? "Service boundary check" : "Dependency check"}</span>
+              <code>{repository.module_path}</code>
+              <span>Commit <code>{shortCommit(repository.commit)}</code></span>
+            </>}
+            {tester === undefined ? null : <>
+              <span>Acceptance tests</span>
+              <span>Build {tester.build_number}, report {tester.report_number}</span>
+            </>}
             <span>Started <time dateTime={check.started_at}>{started}</time></span>
           </div>
         </div>
       </header>
       <p className="adoption-baseline-copy">Highbay couldn’t verify that all commands ended.</p>
       <p className="adoption-baseline-copy" id={effectID}>
-        {check.check === "service_imports"
-          ? "Confirm only when the commands have ended. Highbay removes the temporary files. Open the saved request and select Retry boundary check to run it again."
-          : "Confirm only when the commands have ended. This removes temporary files and lets other checks run. It won’t stop programs or restart checks you stopped."}
+        {tester !== undefined
+          ? "Confirm only when the commands have ended. That lets the Tester use its working copy again. To check the tests again, ask the Tester in the Project channel for a new report. If there is no open Build, start a Build with a Tester first."
+          : serviceBoundary
+            ? "Confirm only when the commands have ended. Highbay removes the temporary files. Open the saved request and select Retry boundary check to run it again."
+            : "Confirm only when the commands have ended. This removes temporary files and lets other checks run. It won’t stop programs or restart checks you stopped."}
       </p>
       {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
       <div className="adoption-actions">
@@ -93,16 +107,31 @@ export function UnconfirmedCheckNotice({
       {guideOpen ? (
         <DetailPane place="side" title="How to check that the earlier commands stopped" returnTo="the paused check"
           onClose={onCloseGuide}>
+          {tester === undefined ? null : <>
+            <p>The check started <time dateTime={tester.started_at}>{started}</time>.</p>
+            <p className="adoption-check-handoff">
+              <strong>If someone else runs Highbay</strong>, ask them to check the computer.
+              Share the start time, Build {tester.build_number}, report {tester.report_number}, and operation <code>{tester.op_id}</code>.
+              If traces are exported, the operator can find the check under <code>highbay.check.op_id</code>.
+              Leave the check paused until they confirm the commands ended.
+            </p>
+            <p><strong>If you can check the computer yourself</strong></p>
+          </>}
           <ol className="adoption-check-guide">
-            <li>If the computer running Highbay restarted after {started}, the commands have ended, and you can confirm.</li>
+            <li>If the computer running Highbay restarted after {guideStart}, the commands have ended, and you can confirm.</li>
             <li>Otherwise, open the list of running programs on that computer, for example Activity Monitor on a Mac.</li>
-            {check.check === "baseline" ? (
+            {tester !== undefined ? (
+              <li>
+                Look for <code>go</code>, the generated suite command running with <code>--describe</code>,
+                Git, download helpers, and any programs they started.
+              </li>
+            ) : repository?.check === "baseline" ? (
               <li>
                 Look for programs this check could have started: <code>go</code>; the test programs it built, whose
                 names end in <code>.test</code>; anything those tests start, for example a database, a web server or a
                 browser; and downloads by <code>git</code>, <code>ssh</code> and their helpers.
               </li>
-            ) : check.check === "service_imports" ? (
+            ) : serviceBoundary ? (
               <li>
                 Look for programs this check could have started: <code>go</code>, the compiled design program,
                 and downloads by <code>git</code>, <code>ssh</code> and their helpers.
@@ -115,7 +144,7 @@ export function UnconfirmedCheckNotice({
             )}
             <li>
               Names alone can’t identify a check. Where start times are shown, a program that started
-              before {started} isn’t from this check.
+              before {guideStart} isn’t from this check.
             </li>
             <li>If one is still running, wait for it to end, then look again. If you can’t tell, leave the check paused.</li>
           </ol>

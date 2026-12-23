@@ -142,8 +142,8 @@ func (c *ControlPlane) admitBaselineCheck(
 			}
 			if err != nil {
 				return nil, unflushedAdoptionFault(ctx, err,
-					"Highbay saved the service boundary scan for this commit. Discover shows the current result. "+
-						"Highbay could not flush the save to disk, so the result may need to be read again after a restart.")
+					"Highbay saved the service boundary check result for this commit. Follow the next step in Discover. "+
+						"A disk error means Highbay may need to read the result again after this computer restarts.")
 			}
 			return saved.Baseline, nil
 		}

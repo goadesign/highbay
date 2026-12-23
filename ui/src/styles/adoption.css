@@ -155,6 +155,10 @@
 }
 
 /* The Detail pane steps for checking that a check's commands ended. */
+.adoption-check-handoff {
+  margin-block: var(--s3);
+}
+
 .adoption-check-guide {
   display: grid;
   gap: var(--s3);

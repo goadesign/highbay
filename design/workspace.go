@@ -147,6 +147,18 @@ var WaitingAgreementDetails = Type("WaitingAgreementDetails", func() {
 	Required("approval_blockers")
 })
 
+// TesterCheckRecovery names the Tester check whose commands need confirmation.
+var TesterCheckRecovery = Type("TesterCheckRecovery", func() {
+	Description("Highbay could not confirm that the commands of this test report ended. The owner checks the host that ran them, then confirms with confirm_check_stopped before Highbay can use the Tester copy again.")
+	Attribute("op_id", String, "The operation ID for confirm_check_stopped and for finding the server trace.", func() {
+		Pattern("^[0-9a-f]{32}$")
+	})
+	Attribute("build_number", Int, "The numbered Build whose Tester report was being checked.", func() { Minimum(1) })
+	Attribute("report_number", Int, "The Tester's report that started the check.", func() { Minimum(1) })
+	Attribute("started_at", String, "When Highbay admitted the check, before starting its commands.", func() { Format(FormatDateTime) })
+	Required("op_id", "build_number", "report_number", "started_at")
+})
+
 // WorkspaceOverview is the project state the browser reads together.
 var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Description("The project owner's readable changes, team, open build, and requests for attention at one read.")
@@ -174,6 +186,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("initializing_phase", String, "What project initialization is doing now, absent when it is idle.")
 	Attribute("adoption", WorkspaceAdoption, "Repository setup before the first design. Absent once the project is initialized or has established design work, and while initialization is active.")
 	Attribute("test_repair", TestRepair, "Saved baseline test repair when the owner has started one.")
+	Attribute("tester_check_recovery", TesterCheckRecovery, "The acceptance-test check awaiting the owner's confirmation. It can outlive the Build that started it.")
 	Attribute("migration", RepositoryMigration, "The migration holding a saved feature, including its cleanup decision when the migration lands.")
 	Required("version", "team", "activity", "designing", "ready_proposals", "ready_agreements", "waiting_agreements", "preparing_agreements",
 		"waiting_agreement_details", "set_aside_agreements", "checkable_merges", "agreement_summaries", "merged", "has_current_design", "waiting", "unreadable")

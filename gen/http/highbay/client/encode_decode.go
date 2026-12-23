@@ -27457,6 +27457,20 @@ func unmarshalRepairApprovalUnavailableResponseBodyToHighbayRepairApprovalUnavai
 	return res
 }
 
+// unmarshalTesterCheckRecoveryResponseBodyToHighbayTesterCheckRecovery builds
+// a value of type *highbay.TesterCheckRecovery from a value of type
+// *TesterCheckRecoveryResponseBody.
+func unmarshalTesterCheckRecoveryResponseBodyToHighbayTesterCheckRecovery(v *TesterCheckRecoveryResponseBody) *highbay.TesterCheckRecovery {
+	res := &highbay.TesterCheckRecovery{
+		OpID:         *v.OpID,
+		BuildNumber:  *v.BuildNumber,
+		ReportNumber: *v.ReportNumber,
+		StartedAt:    *v.StartedAt,
+	}
+
+	return res
+}
+
 // unmarshalRepositoryMigrationResponseBodyToHighbayRepositoryMigration builds
 // a value of type *highbay.RepositoryMigration from a value of type
 // *RepositoryMigrationResponseBody.

@@ -432,9 +432,9 @@ func adoptionMethods() {
 		})
 	})
 	Method("confirm_check_stopped", func() {
-		Description("Record the project owner's confirmation that the commands of the unconfirmed check Discover shows have ended. Highbay removes that check's temporary files and gives the owner a separate retry. A confirmed service boundary check keeps its passing baseline tests. Confirmation stops no process and keeps every saved request. Read get_workspace for the next action.")
+		Description("Record the project owner's confirmation that the commands of an earlier repository or Tester check ended. Discover names the repository check, and Project or Build names the Tester check. Highbay removes that operation's temporary files and keeps saved requests. A service boundary check retains its passing baseline and offers a separate retry. The Tester can submit a fresh report after Highbay releases its working copy. Read get_workspace for the next action.")
 		Payload(func() {
-			Attribute("op_id", String, "Operation ID of the unconfirmed_check Discover shows.", func() {
+			Attribute("op_id", String, "Operation ID of the unconfirmed repository check or Tester check in get_workspace.", func() {
 				Pattern("^[0-9a-f]{32}$")
 			})
 			Required("op_id")

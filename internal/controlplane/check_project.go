@@ -234,8 +234,8 @@ func lockCheckOperation(dir string) (lock *os.File, held bool, err error) {
 	return openCheckOperation(dir, unix.LOCK_EX)
 }
 
-// openCheckOperation holds the named directory with the selected lock mode.
-// Shared reads can overlap without looking like an active writer.
+// openCheckOperation takes a shared lock for evidence readers or an
+// exclusive one for the runner and callers that remove evidence.
 func openCheckOperation(dir string, mode int) (lock *os.File, held bool, err error) {
 	fd, err := unix.Open(dir, openDirFlags, 0)
 	if errors.Is(err, os.ErrNotExist) {
@@ -259,25 +259,12 @@ func openCheckOperation(dir string, mode int) (lock *os.File, held bool, err err
 // still be running. An active marker keeps its cleanup out of scope, and so
 // does a folder whose name or marker cannot be read.
 func recoverHeldCheck(lock *os.File) (bool, error) {
-	if err := verifyCheckEvidenceName(lock); err != nil {
-		return true, err
+	active, err := activeCheckEvidence(lock)
+	if active || err != nil {
+		return active, err
 	}
-	fd := int(lock.Fd())
 	var entryStat unix.Stat_t
-	activeErr := unix.Fstatat(fd, activeCheckFile, &entryStat, unix.AT_SYMLINK_NOFOLLOW)
-	receiptErr := unix.Fstatat(fd, checkScratchFile, &entryStat, unix.AT_SYMLINK_NOFOLLOW)
-	if !errors.Is(activeErr, os.ErrNotExist) {
-		if activeErr == nil && receiptErr == nil {
-			return true, fmt.Errorf(
-				"check %s did not confirm its Go commands stopped; verify they have exited before clearing %s and retrying cleanup",
-				filepath.Base(lock.Name()), filepath.Join(lock.Name(), activeCheckFile))
-		}
-		return true, activeErr
-	}
-	scan, scanErr := readServiceImportsAt(fd)
-	if scanErr != nil || scan.Generation != nil {
-		return true, scanErr
-	}
+	receiptErr := unix.Fstatat(int(lock.Fd()), checkScratchFile, &entryStat, unix.AT_SYMLINK_NOFOLLOW)
 	if receiptErr == nil {
 		return false, removeOperationScratch(lock)
 	}
@@ -285,6 +272,28 @@ func recoverHeldCheck(lock *os.File) (bool, error) {
 		return false, nil
 	}
 	return false, receiptErr
+}
+
+// activeCheckEvidence reads the locked operation's command evidence before
+// its files can be reused or removed. An unreadable or replaced operation
+// remains in use.
+func activeCheckEvidence(lock *os.File) (bool, error) {
+	if err := verifyCheckEvidenceName(lock); err != nil {
+		return true, err
+	}
+	fd := int(lock.Fd())
+	var entryStat unix.Stat_t
+	activeErr := unix.Fstatat(fd, activeCheckFile, &entryStat, unix.AT_SYMLINK_NOFOLLOW)
+	if !errors.Is(activeErr, os.ErrNotExist) {
+		if activeErr == nil && unix.Fstatat(fd, checkScratchFile, &entryStat, unix.AT_SYMLINK_NOFOLLOW) == nil {
+			return true, fmt.Errorf(
+				"check %s did not confirm its Go commands stopped; verify they have exited before clearing %s and retrying cleanup",
+				filepath.Base(lock.Name()), filepath.Join(lock.Name(), activeCheckFile))
+		}
+		return true, activeErr
+	}
+	scan, err := readServiceImportsAt(fd)
+	return scan.Generation != nil || err != nil, err
 }
 
 // CheckProject implementation lives in check_project_async.go.
