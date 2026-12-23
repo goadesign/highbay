@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/goadesign/highbay/verify/candidate"
 	"golang.org/x/mod/modfile"
@@ -106,6 +107,14 @@ const (
 	// the exact version the target selects.
 	harnessStoryModule = "github.com/goadesign/highbay/story"
 )
+
+// ModuleCommandStop is the signal a cancellation sends the process group of a
+// Go command that may download modules: the Go commands run under GoEnv here
+// and in testwriter. The go command starts git to fetch a module from its
+// repository, and git removes its lock files in the module cache when it is
+// stopped this way. A git killed mid-fetch leaves its lock behind, and a later
+// fetch into that repository fails while the lock remains.
+const ModuleCommandStop = syscall.SIGTERM
 
 // prepareHarnessModule makes buildDir a module that builds the evaluator
 // program against the target module staged in buildDir/target, using exactly
@@ -434,11 +443,12 @@ func (g goCommand) run(ctx context.Context, dir, logPath string, args ...string)
 }
 
 // runTo runs one go command in dir with stdout in outPath and stderr in
-// logPath. The environment is replaced (GoEnv): cgo is off, workspaces
-// and toolchain switching are off, GOFLAGS is fixed to
-// candidate.CompileGOFLAGS rather than inherited, so no caller setting
-// such as -toolexec reaches the command, and only the operator's module
-// download settings are passed through.
+// logPath, in its own process group (runInGroup): a canceled command and the
+// git fetches it started stop before runTo returns. The environment is
+// replaced (GoEnv): cgo is off, workspaces and toolchain switching are off,
+// GOFLAGS is fixed to candidate.CompileGOFLAGS rather than inherited, so no
+// caller setting such as -toolexec reaches the command, and only the
+// operator's module download settings are passed through.
 func (g goCommand) runTo(ctx context.Context, dir, logPath, outPath string, args ...string) error {
 	stdout, err := os.Create(outPath)
 	if err != nil {
@@ -456,7 +466,7 @@ func (g goCommand) runTo(ctx context.Context, dir, logPath, outPath string, args
 	cmd.Dir = dir
 	cmd.Env = GoEnv()
 	cmd.Stdout, cmd.Stderr = stdout, stderr
-	if err := cmd.Run(); err != nil {
+	if err := runInGroup(cmd, ModuleCommandStop); err != nil {
 		return fmt.Errorf("go %s: %w%s", strings.Join(args, " "), err, tail(logPath))
 	}
 	return nil

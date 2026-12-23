@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
@@ -314,7 +315,7 @@ func TestAStuckGroupMarksTheEvaluatorUnsafeForGood(t *testing.T) {
 	_, err := ev.admit()
 	require.NoError(t, err)
 	// Evaluate's deferred bookkeeping, given a stuck group's error.
-	ev.finish(errors.Join(&stuckGroupError{err: errors.New("group did not empty")}))
+	ev.finish(errors.Join(&procgroup.StopError{PGID: 1, Err: errors.New("group did not empty")}))
 	_, err = ev.Evaluate(t.Context(), ModuleSnapshot{Files: incomplete})
 	require.Error(t, err, "a later evaluation still runs")
 	require.ErrorContains(t, ev.Close(), "is kept because an evaluation's processes may still use it", "a later evaluation does not clear the mark")

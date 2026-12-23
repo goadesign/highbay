@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -51,7 +52,7 @@ func TestFailedOnModuleNamesTheModulePhases(t *testing.T) {
 		},
 		{
 			name: "a build that would not stop while compiling the design",
-			err:  errors.Join(&stuckGroupError{err: cause}, &phaseError{phase: phaseCompile, err: cause}),
+			err:  errors.Join(&procgroup.StopError{PGID: 1, Err: cause}, &phaseError{phase: phaseCompile, err: cause}),
 		},
 		{name: "wrapped by a caller", err: fmt.Errorf("generate: %w", &phaseError{phase: phaseCompile, err: cause}), want: true},
 	} {

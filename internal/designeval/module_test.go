@@ -1,13 +1,17 @@
 package designeval
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -277,7 +281,7 @@ func TestGoEnvSharesCandidateCacheEntries(t *testing.T) {
 		ModCache: modCache, WorkDir: t.TempDir(),
 		BuildCacheDir: cache, LogFile: filepath.Join(t.TempDir(), "build.log"),
 	}
-	require.NoError(t, candidate.Build(t.Context(), spec, runInGroup))
+	require.NoError(t, candidate.Build(t.Context(), spec, func(cmd *exec.Cmd) error { return runInGroup(cmd, syscall.SIGKILL) }))
 
 	cmd := exec.CommandContext(t.Context(), filepath.Join(tc.goroot, "bin", "go"), "build", "-x", "-o", filepath.Join(t.TempDir(), "bin2"), ".")
 	cmd.Dir = dir
@@ -286,4 +290,81 @@ func TestGoEnvSharesCandidateCacheEntries(t *testing.T) {
 	require.NoError(t, err, "%s", out)
 	assert.Zero(t, strings.Count(string(out), "compile -o"),
 		"building under goEnv recompiled packages candidate already built:\n%s", out)
+}
+
+// TestGoCommandStopsItsDownloadsWhenCanceled stands in for a module download
+// that a dependency check's deadline ends. The go command starts git to fetch
+// a module from its repository, and git holds a lock in the module cache that
+// it removes when it is stopped. When the deadline cancels the command, runTo
+// must return only after that child has removed its lock and stopped. A child
+// still fetching would write to the module cache after the check reported its
+// failure; a child killed mid-fetch would leave its lock behind.
+func TestGoCommandStopsItsDownloadsWhenCanceled(t *testing.T) {
+	dir := t.TempDir()
+	// The child runs its trap once its current 50 ms sleep ends, and a sleep
+	// left by a killed child ends as soon.
+	child := `trap "rm -f fetch.lock; exit 143" TERM INT; touch fetch.lock; ` +
+		`echo $$ > fetch.pid; while :; do sleep 0.05; done`
+	bin := filepath.Join(dir, "go")
+	require.NoError(t, os.WriteFile(bin, []byte("#!/bin/sh\nsh -c '"+child+"' &\nwait\n"), 0o700))
+	pidPipe := filepath.Join(dir, "fetch.pid")
+	require.NoError(t, syscall.Mkfifo(pidPipe, 0o600))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- goCommand{bin: bin}.run(ctx, dir, filepath.Join(dir, "go.log"), "mod", "download") }()
+	pid := readFIFOPID(t, pidPipe)
+	t.Cleanup(func() { killLeftover(t, pid) })
+	cancel()
+	var err error
+	select {
+	case err = <-done:
+	case <-time.After(30 * time.Second):
+		require.FailNow(t, "runTo did not return after cancellation")
+	}
+
+	assert.Error(t, err, "the canceled command reports that it failed")
+	assert.ErrorIs(t, syscall.Kill(pid, 0), syscall.ESRCH, "the download stopped before runTo returned")
+	_, statErr := os.Stat(filepath.Join(dir, "fetch.lock"))
+	assert.ErrorIs(t, statErr, os.ErrNotExist, "the download removed its lock before it stopped")
+}
+
+// readFIFOPID reads the PID the stand-in download writes to the named pipe at
+// path. The write blocks until this read opens the pipe, so the PID is there
+// once the child is ready; the read gives up after 30 seconds.
+func readFIFOPID(t *testing.T, path string) int {
+	t.Helper()
+	read := make(chan []byte, 1)
+	go func() {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			b = nil
+		}
+		read <- b
+	}()
+	select {
+	case b := <-read:
+		pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+		require.NoError(t, err)
+		return pid
+	case <-time.After(30 * time.Second):
+		require.FailNow(t, "the stand-in download never wrote its PID")
+		return 0
+	}
+}
+
+// killLeftover kills the stand-in download if it outlived runTo and waits up
+// to five seconds for it to exit, so a failing run leaves no process behind.
+func killLeftover(t *testing.T, pid int) {
+	if errors.Is(syscall.Kill(pid, syscall.SIGKILL), syscall.ESRCH) {
+		return
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Errorf("the stand-in download %d is still running", pid)
 }

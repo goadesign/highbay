@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -24,8 +25,8 @@ const (
 // failingDownload is a stand-in for the dependency download that fails as
 // with no network: for every module, or only for one whose go.mod holds
 // marker when marker is not empty. It counts its calls in calls.
-func failingDownload(marker string, calls *int) func(context.Context, string, string) error {
-	return func(_ context.Context, _, dir string) error {
+func failingDownload(marker string, calls *int) func(context.Context, string, string, func(*exec.Cmd) error) error {
+	return func(_ context.Context, _, dir string, _ func(*exec.Cmd) error) error {
 		*calls++
 		mod, err := os.ReadFile(filepath.Join(dir, "go.mod"))
 		if err != nil {
@@ -303,8 +304,10 @@ func TestDownloadDependenciesFailsForAModuleItCannotFetch(t *testing.T) {
 	for requirement, wantErr := range map[string]bool{"": false, "\n" + unreachableRequirement: true} {
 		dir := t.TempDir()
 		writeFiles(t, dir, map[string]string{"go.mod": "module example.com/shop/eval\n\ngo 1.24\n" + requirement})
-		err := downloadDependencies(t.Context(), tc.goBin(), dir)
+		var stuck bool
+		err := downloadDependencies(t.Context(), tc.goBin(), dir, runInGroup(&stuck, designeval.ModuleCommandStop))
 		assert.Equal(t, wantErr, err != nil, "requirement %q: %v", requirement, err)
+		assert.False(t, stuck)
 	}
 }
 

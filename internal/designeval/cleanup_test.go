@@ -5,8 +5,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"syscall"
 	"testing"
 
+	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -25,7 +27,7 @@ func TestReleaseTempKeepsTheDirectoryOnlyForAStuckGroup(t *testing.T) {
 	}{
 		{"success", nil, false},
 		{"ordinary failure", errBuild, false},
-		{"stuck group", errors.Join(&stuckGroupError{err: errStop}, errBuild), true},
+		{"stuck group", errors.Join(&procgroup.StopError{PGID: 1, Err: errStop}, errBuild), true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -47,7 +49,7 @@ func TestReleaseTempKeepsTheDirectoryOnlyForAStuckGroup(t *testing.T) {
 			assert.ErrorContains(t, err, tmpDir)
 			assert.ErrorIs(t, err, errStop, "the stop failure is kept")
 			assert.ErrorIs(t, err, errBuild, "the build's own error is kept")
-			var stuck *stuckGroupError
+			var stuck *procgroup.StopError
 			assert.ErrorAs(t, err, &stuck)
 		})
 	}
@@ -57,13 +59,13 @@ func TestReleaseTempKeepsTheDirectoryOnlyForAStuckGroup(t *testing.T) {
 // process group empties reports exactly the command's result, never a stuck
 // group.
 func TestRunInGroupReportsTheCommandsOwnResult(t *testing.T) {
-	assert.NoError(t, runInGroup(exec.CommandContext(t.Context(), "true")))
+	assert.NoError(t, runInGroup(exec.CommandContext(t.Context(), "true"), syscall.SIGKILL))
 
-	err := runInGroup(exec.CommandContext(t.Context(), "sh", "-c", "exit 3"))
+	err := runInGroup(exec.CommandContext(t.Context(), "sh", "-c", "exit 3"), syscall.SIGKILL)
 	var exit *exec.ExitError
 	require.ErrorAs(t, err, &exit)
 	assert.Equal(t, 3, exit.ExitCode())
-	var stuck *stuckGroupError
+	var stuck *procgroup.StopError
 	assert.False(t, errors.As(err, &stuck))
 }
 

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/goadesign/highbay/internal/gomod"
+	"github.com/goadesign/highbay/internal/procgroup"
 )
 
 // ResolveSuiteManifests resolves the starter's imports and the runtime used by
@@ -50,7 +51,14 @@ func (e *Evaluator) ResolveSuiteManifests(
 		if err != nil {
 			return err
 		}
-		defer func() { workErr = errors.Join(workErr, os.RemoveAll(dir)) }()
+		defer func() {
+			// A listing whose processes remain may still use the folder: keep it.
+			if stuck := (*procgroup.StopError)(nil); errors.As(workErr, &stuck) {
+				workErr = fmt.Errorf("%w; the temporary directory %s is kept because the listing's processes may still use it", workErr, dir)
+				return
+			}
+			workErr = errors.Join(workErr, os.RemoveAll(dir))
+		}()
 		if err := stageSnapshot(dir, snapshot.Manifests); err != nil {
 			return err
 		}
