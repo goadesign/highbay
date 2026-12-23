@@ -42,7 +42,7 @@ func (c *ControlPlane) ListProposalCommandFiles(
 	if err != nil {
 		return nil, err
 	}
-	cursorKey := p.ChangeID + "/" + p.RequestRevision + "/" + p.ServiceKey
+	cursorKey := p.ChangeID + "/" + p.RequestRevision + "/" + p.ServiceKey + "/" + scope.commit
 	var offset int64
 	if p.Cursor != nil {
 		key, next, err := decodeCursor(*p.Cursor)
@@ -206,7 +206,7 @@ func (c *ControlPlane) currentProposalCommand(
 		grant.request.RequestRevision = revision
 	}
 	return proposalCommandScope{
-		commit: grant.commit, request: grant.request, program: program,
+		commit: selected.revision.madeFrom.projectCommit(), request: grant.request, program: program,
 		location: grant.location, target: grant.target,
 	}, nil
 }
@@ -221,9 +221,7 @@ func (c *ControlPlane) revisionProgramGrants(
 	if err != nil {
 		return nil, err
 	}
-	if !found {
-		brief = briefRecord{ChangeID: changeID, Owner: owner}
-	} else if brief.Owner != owner {
+	if !found || brief.Owner != owner {
 		return nil, genhighbay.MakeNotFound(errors.New("this change's saved brief is unavailable"))
 	}
 	if revision.madeFrom == nil {

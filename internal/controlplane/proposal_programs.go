@@ -21,10 +21,10 @@ type proposalProgramLayout struct {
 }
 
 // proposalProgramGrant ties a service's command to a saved request's choice.
-// An earlier grant also names the exact revision that carried the choice.
+// An earlier grant names the exact revision that carried the choice. The
+// proposal presenting the command owns the commit used to review its files.
 type proposalProgramGrant struct {
 	request      changeRevision
-	commit       string
 	location     importguard.ServiceLocation
 	modulePrefix string
 	target       adoptionTarget
@@ -94,21 +94,33 @@ func (c *ControlPlane) bindProposalPrograms(
 				selected,
 			))
 		}
+		if _, adopting := plan.programs[selectedService]; adopting && string(brief.Delivery.Commit) != plan.commit {
+			return nil, genhighbay.MakeUnprocessable(errors.New(
+				"the proposal must use the project commit saved with the selected program in Discover. Refresh the design from that commit",
+			))
+		}
 	}
 	var target adoptionTarget
 	if brief.Delivery != nil && brief.Delivery.DesignTarget != nil {
 		target = *brief.Delivery.DesignTarget
 	}
+	if len(plan.programs) > 0 && plan.commit == "" {
+		return nil, genhighbay.MakeUnprocessable(errors.New(
+			"refresh the Story from a committed project before proposing an existing program",
+		))
+	}
 	grants := make(map[string]proposalProgramGrant, len(plan.programs))
 	for _, key := range slices.Sorted(maps.Keys(plan.programs)) {
 		program := plan.programs[key]
 		if grant, inherited := earlier[key]; inherited {
-			if grant.location != plan.locations[key] || grant.commit != plan.commit || grant.modulePrefix != program.ModulePrefix ||
-				grant.target.Directory != "" && target.Directory != "" &&
-					(grant.target.Module != target.Module || !c.sameAdoptionWorkspace(grant.target, target)) {
+			if grant.location != plan.locations[key] || grant.modulePrefix != program.ModulePrefix ||
+				!c.sameProposalProgramModule(grant.target, target) {
 				return nil, genhighbay.MakeConflict(errors.New(
-					"an earlier request selected its program in a different committed module. Reopen that request and reconcile its design before refreshing this proposal",
+					"an earlier request selected its program in a different repository module. Reopen that request and reconcile its design before refreshing this proposal",
 				))
+			}
+			if grant.target.Directory == "" {
+				grant.target = target
 			}
 			grants[key] = grant
 			continue
@@ -116,17 +128,20 @@ func (c *ControlPlane) bindProposalPrograms(
 		if selectedService != key {
 			return nil, unchosenProposalProgram(brief)
 		}
-		if plan.commit == "" || string(brief.Delivery.Commit) != plan.commit {
-			return nil, genhighbay.MakeUnprocessable(errors.New(
-				"the proposal must use the project commit saved with the selected program in Discover. Refresh the design from that commit",
-			))
-		}
 		grants[key] = proposalProgramGrant{
-			request: changeRevision{ChangeID: brief.ChangeID}, commit: plan.commit,
+			request:  changeRevision{ChangeID: brief.ChangeID},
 			location: plan.locations[key], modulePrefix: program.ModulePrefix, target: target,
 		}
 	}
 	return grants, nil
+}
+
+// sameProposalProgramModule compares two explicit Discover workspace bindings.
+// A brief without one uses the project bound to its Change Card store. File
+// reads check that binding and any explicit target against the open directory.
+func (c *ControlPlane) sameProposalProgramModule(first, second adoptionTarget) bool {
+	return first.Directory == "" || second.Directory == "" ||
+		first.Module == second.Module && c.sameAdoptionWorkspace(first, second)
 }
 
 // earlierProposalPrograms opens only exact, still-usable references in BasedOn.
@@ -173,12 +188,15 @@ func (c *ControlPlane) earlierProposalPrograms(
 			continue
 		}
 		if prior, exists := grants[key]; exists {
-			if prior.commit != grant.commit || prior.location != grant.location || prior.modulePrefix != grant.modulePrefix {
+			if prior.location != grant.location || prior.modulePrefix != grant.modulePrefix ||
+				!c.sameProposalProgramModule(prior.target, grant.target) {
 				return nil, genhighbay.MakeConflict(errors.New(
-					"the earlier requests place the same service in different commands. Reconcile their designs before refreshing this proposal",
+					"the earlier requests place the same service in different commands or modules. Reconcile their designs before refreshing this proposal",
 				))
 			}
-			continue
+			if prior.target.Directory != "" || grant.target.Directory == "" {
+				continue
+			}
 		}
 		grants[key] = grant
 	}
@@ -206,7 +224,7 @@ func (record storedChangeCard) earlierProgramGrant(
 			continue
 		}
 		grant := proposalProgramGrant{
-			request: ref, commit: revision.madeFrom.projectCommit(),
+			request:  ref,
 			location: location, modulePrefix: program.ModulePrefix,
 		}
 		if brief.Delivery.DesignTarget != nil {

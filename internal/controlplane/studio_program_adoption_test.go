@@ -187,6 +187,120 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 	assert.Empty(t, snapshot.NewServiceCode)
 }
 
+// TestProposalProgramsReviewLaterCommit checks that later requests review the
+// current committed program while the original request keeps its own evidence.
+func TestProposalProgramsReviewLaterCommit(t *testing.T) {
+	repo := realTempDir(t)
+	const command = "cmd/alpha"
+	const mainPath = command + "/main.go"
+	const helperPath = command + "/helper.go"
+	const originalSource = "package main\n\nfunc main() {}\n"
+	const laterSource = "package main\n\nfunc main() { announce() }\n"
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"go.mod": "module example.com/programs\n\ngo 1.27\n",
+		mainPath: originalSource,
+	})
+	require.NoError(t, initCommittedFixtureGit(repo))
+	originalCommit := genhighbay.RepositoryCommit(productionBuildGit(t, repo, "rev-parse", "HEAD"))
+	team := testTeamBinding()
+	cp := newControlPlane(t, Options{CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team})
+	selection := genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: command})
+	evaluate := func(commit genhighbay.RepositoryCommit, command string) *designeval.SystemEvaluation {
+		t.Helper()
+		eval := &designeval.SystemEvaluation{
+			ServicePackages: map[string]string{"alpha": "example.com/programs/gen/alpha"},
+			ServiceSelections: map[string]designeval.ProjectServiceSelection{
+				"alpha": {Implementation: "services/alpha", Command: command},
+			},
+		}
+		require.NoError(t, cp.resolveProposalServices(t.Context(), repo, "", string(commit), eval))
+		return eval
+	}
+	original := saveProgramProposalFixture(t, cp, "chg-original-program", originalCommit, selection,
+		evaluate(originalCommit, command), nil)
+	firstRef := &genhighbay.ChangeRevision{ChangeID: original.ChangeID, RequestRevision: original.RequestRevision}
+	writeWorkspaceFiles(t, repo, map[string]string{
+		mainPath: laterSource, helperPath: "package main\n\nfunc announce() {}\n",
+		"cmd/other/main.go": originalSource,
+	})
+	productionBuildGit(t, repo, "add", "--", mainPath, helperPath, "cmd/other/main.go")
+	productionBuildGit(t, repo, "commit", "-m", "Extend the existing program")
+	laterCommit := genhighbay.RepositoryCommit(productionBuildGit(t, repo, "rev-parse", "HEAD"))
+	laterEval := evaluate(laterCommit, command)
+	require.Empty(t, laterEval.Diagnostics)
+	require.Equal(t, 2, laterEval.AdoptedPrograms["alpha"].FileCount)
+	later := saveProgramProposalFixture(t, cp, "chg-later-selection", laterCommit, selection, laterEval, nil)
+	laterRef := &genhighbay.ChangeRevision{ChangeID: later.ChangeID, RequestRevision: later.RequestRevision}
+	brief := briefRecord{Owner: team.Owner}
+	snapshot := refreshedSnapshot{
+		madeFrom:   &madeFromSnapshot{Start: madeFromStart{ProjectCommit: string(laterCommit)}},
+		systemEval: laterEval,
+	}
+	t.Run("keep an earlier selection", func(t *testing.T) {
+		require.NoError(t, cp.checkProposedPrograms(brief, []*genhighbay.ChangeRevision{firstRef}, snapshot))
+	})
+	t.Run("keep both selections of the same service", func(t *testing.T) {
+		require.NoError(t, cp.checkProposedPrograms(brief, []*genhighbay.ChangeRevision{firstRef, laterRef}, snapshot))
+	})
+	t.Run("a selecting request stays on its Discover commit", func(t *testing.T) {
+		selecting := briefRecord{Owner: team.Owner, Delivery: queuedRepositoryDelivery(originalCommit, selection)}
+		assertRefusalSays(t, cp.checkProposedPrograms(selecting, []*genhighbay.ChangeRevision{firstRef}, snapshot),
+			"unprocessable", "project commit saved with the selected program")
+	})
+	t.Run("refuse a different command for the same service", func(t *testing.T) {
+		changed := snapshot
+		changed.systemEval = evaluate(laterCommit, "cmd/other")
+		assertRefusalSays(t, cp.checkProposedPrograms(brief, []*genhighbay.ChangeRevision{firstRef}, changed),
+			"unprocessable", "restore the service alpha")
+	})
+	t.Run("refuse the inherited command without a main function", func(t *testing.T) {
+		removedCommit := commitStudioDeletion(t, repo, string(laterCommit), "remove-alpha-entrypoint", mainPath)
+		changed := refreshedSnapshot{
+			madeFrom:   &madeFromSnapshot{Start: madeFromStart{ProjectCommit: removedCommit}},
+			systemEval: evaluate(genhighbay.RepositoryCommit(removedCommit), command),
+		}
+		require.Len(t, changed.systemEval.Diagnostics, 1)
+		assert.Equal(t, "missing_program_entrypoint", changed.systemEval.Diagnostics[0].Code)
+		assertRefusalSays(t, cp.checkProposedPrograms(brief, []*genhighbay.ChangeRevision{firstRef}, changed),
+			"unprocessable", "restore the service alpha")
+	})
+	combined := saveProgramProposalFixture(t, cp, "chg-combined-program", laterCommit, genhighbay.AdoptionService{},
+		laterEval, []*genhighbay.ChangeRevision{firstRef, laterRef})
+	user := asCaller(team.Owner, CallerUser)
+	for _, tc := range []struct {
+		card   *genhighbay.ChangeCard
+		commit genhighbay.RepositoryCommit
+		source string
+		paths  []string
+	}{
+		{original, originalCommit, originalSource, []string{mainPath}},
+		{combined, laterCommit, laterSource, []string{helperPath, mainPath}},
+	} {
+		t.Run(tc.card.ChangeID, func(t *testing.T) {
+			view, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &tc.card.ChangeID})
+			require.NoError(t, err)
+			require.Len(t, view.NewServiceCode, 1)
+			placement := view.NewServiceCode[0]
+			assert.Equal(t, new(command), placement.CommandDir)
+			assert.Equal(t, new(len(tc.paths)), placement.AdoptedCommandFileCount)
+			page, err := cp.ListProposalCommandFiles(user, &genhighbay.ListProposalCommandFilesPayload{
+				ChangeID: tc.card.ChangeID, RequestRevision: tc.card.RequestRevision, ServiceKey: "alpha",
+			})
+			require.NoError(t, err)
+			assert.Equal(t, tc.commit, page.Commit)
+			assert.Equal(t, tc.paths, page.Paths)
+			file, err := cp.GetProposalCommandFile(user, &genhighbay.GetProposalCommandFilePayload{
+				ChangeID: tc.card.ChangeID, RequestRevision: tc.card.RequestRevision, ServiceKey: "alpha", Path: mainPath,
+			})
+			require.NoError(t, err)
+			text, ok := file.Content.AsText()
+			require.True(t, ok)
+			assert.Equal(t, tc.commit, file.Commit)
+			assert.Equal(t, tc.source, string(text))
+		})
+	}
+}
+
 // saveProgramProposalFixture records the exact saved choice and evaluated
 // placement for downstream tests. The native journey exercises their producers.
 func saveProgramProposalFixture(
