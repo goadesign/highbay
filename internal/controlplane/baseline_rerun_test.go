@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -264,7 +265,6 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 // even when a queued request would otherwise restart its first baseline.
 func TestRerunBaselineWaitsForOwnerAfterRestart(t *testing.T) {
 	t.Parallel()
-	goCommands := newFakeCheckGo(t)
 	repo := realTempDir(t)
 	writeTree(t, repo, map[string]string{
 		"go.mod":  "module example.com/shop\n\ngo 1.27\n",
@@ -277,7 +277,11 @@ func TestRerunBaselineWaitsForOwnerAfterRestart(t *testing.T) {
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: goCommands.checkHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: func() *exec.Cmd {
+			t.Error("a check started before the owner restarted the interrupted baseline")
+			return exec.Command("false")
+		},
+		CheckTimeout: time.Minute,
 	}
 	cp := newControlPlane(t, opts)
 	_, target, err := cp.inspectAdoption(user)
@@ -310,7 +314,6 @@ func TestRerunBaselineWaitsForOwnerAfterRestart(t *testing.T) {
 	assert.Equal(t, started.OpID, view.Adoption.Baseline.OpID)
 	assert.Equal(t, "interrupted", view.Adoption.Baseline.State)
 	assert.Equal(t, failed, view.Adoption.PreviousBaseline)
-	assert.Zero(t, len(goCommands.recorded()))
 	held, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, "queued", held.Delivery.State)
