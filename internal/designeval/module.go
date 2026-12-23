@@ -17,6 +17,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/goadesign/highbay/internal/gitenv"
 	"github.com/goadesign/highbay/verify/candidate"
 	"golang.org/x/mod/modfile"
 )
@@ -108,12 +109,9 @@ const (
 	harnessStoryModule = "github.com/goadesign/highbay/story"
 )
 
-// ModuleCommandStop is the signal a cancellation sends the process group of a
-// Go command that may download modules: the Go commands run under GoEnv here
-// and in testwriter. The go command starts git to fetch a module from its
-// repository, and git removes its lock files in the module cache when it is
-// stopped this way. A git killed mid-fetch leaves its lock behind, and a later
-// fetch into that repository fails while the lock remains.
+// ModuleCommandStop gives a Go module command and any Git children time to
+// release their fetch locks before a forced stop. The design evaluator and
+// test writer send it to the command's process group on cancellation.
 const ModuleCommandStop = syscall.SIGTERM
 
 // prepareHarnessModule makes buildDir a module that builds the evaluator
@@ -484,7 +482,9 @@ func (g goCommand) runTo(ctx context.Context, dir, logPath, outPath string, args
 // the other download settings) when set, but cgo, workspaces and
 // toolchain switching are off, and GOFLAGS is fixed to
 // candidate.CompileGOFLAGS instead of inherited: the same compile flags
-// candidate builds use, so both select the same build-cache entries.
+// candidate builds use, so both select the same build-cache entries. Git keeps
+// incoming fetches packed to avoid storing loose objects from an incomplete
+// transfer.
 func GoEnv() []string {
 	env := []string{
 		"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"),
@@ -496,7 +496,7 @@ func GoEnv() []string {
 			env = append(env, name+"="+v)
 		}
 	}
-	return env
+	return gitenv.WithPackedFetches(env)
 }
 
 // tail returns the end of a log file for an error message.

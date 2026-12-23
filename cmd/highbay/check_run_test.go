@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"testing"
 	"time"
@@ -16,7 +17,8 @@ import (
 )
 
 // TestCheckGoToolchainKeepsDeveloperCaches verifies the settings selected by
-// the actual check command, including authentication only for module loading.
+// the actual check command, including authentication and Git fetch settings
+// only for module loading.
 func TestCheckGoToolchainKeepsDeveloperCaches(t *testing.T) {
 	cache, modules := t.TempDir(), t.TempDir()
 	t.Setenv("GOCACHE", cache)
@@ -24,6 +26,9 @@ func TestCheckGoToolchainKeepsDeveloperCaches(t *testing.T) {
 	t.Setenv("GOPROXY", "file:///fixture-go-proxy")
 	t.Setenv("GOAUTH", "netrc")
 	t.Setenv("HIGHBAY_TEST_PRIVATE_ENV", "fixture")
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "color.ui")
+	t.Setenv("GIT_CONFIG_VALUE_0", "always")
 	tool, err := checkGoToolchain(t.Context())
 	require.NoError(t, err)
 	assert.True(t, filepath.IsAbs(tool.Executable))
@@ -32,8 +37,16 @@ func TestCheckGoToolchainKeepsDeveloperCaches(t *testing.T) {
 	assert.Contains(t, tool.Env, "GOWORK=off")
 	assert.NotContains(t, tool.Env, "GOAUTH=netrc")
 	assert.NotContains(t, tool.Env, "GOPROXY=file:///fixture-go-proxy")
+	assert.NotContains(t, tool.Env, "GIT_CONFIG_COUNT=1")
+	assert.NotContains(t, tool.Env, "GIT_CONFIG_KEY_0=fetch.unpackLimit")
 	assert.Contains(t, tool.ResolveEnv, "GOAUTH=netrc")
 	assert.Contains(t, tool.ResolveEnv, "GOPROXY=file:///fixture-go-proxy")
+	for _, setting := range []string{
+		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=fetch.unpackLimit", "GIT_CONFIG_VALUE_0=1",
+	} {
+		assert.True(t, slices.Contains(tool.ResolveEnv, setting), "missing dependency setting %s", setting)
+	}
+	assert.False(t, slices.Contains(tool.ResolveEnv, "GIT_CONFIG_KEY_0=color.ui"))
 	assert.NotContains(t, tool.ResolveEnv, "HIGHBAY_TEST_PRIVATE_ENV=fixture")
 }
 

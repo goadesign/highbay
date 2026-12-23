@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/gitenv"
 )
 
 // checkRunFlushTimeout bounds how long a check helper flushes its spans to a
@@ -106,7 +107,7 @@ func readGoToolchain(operation context.Context, limit time.Duration) (controlpla
 	}
 	return controlplane.CheckGo{
 		Executable: filepath.Join(goBin, "go"), Path: strings.Join(toolPath, string(os.PathListSeparator)),
-		Env: env, ResolveEnv: resolveEnv,
+		Env: env, ResolveEnv: gitenv.WithPackedFetches(resolveEnv),
 	}, nil
 }
 

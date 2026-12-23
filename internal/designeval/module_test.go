@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -246,6 +247,26 @@ func TestGoEnvForwardsGOPATHWhenGOMODCACHEIsUnset(t *testing.T) {
 	require.NoError(t, json.Unmarshal(got, &settings))
 	assert.Equal(t, gopath, settings["GOPATH"])
 	assert.Equal(t, settings["GOMODCACHE"], resolved.modCache)
+}
+
+// TestGoEnvKeepsGitFetchesPacked checks the policy supplied to Go's Git
+// children and its absence from the offline generator environment.
+func TestGoEnvKeepsGitFetchesPacked(t *testing.T) {
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "color.ui")
+	t.Setenv("GIT_CONFIG_VALUE_0", "always")
+	env := GoEnv()
+	for _, setting := range []string{
+		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=fetch.unpackLimit", "GIT_CONFIG_VALUE_0=1",
+	} {
+		assert.True(t, slices.Contains(env, setting), "missing dependency setting %s", setting)
+	}
+	assert.False(t, slices.Contains(env, "GIT_CONFIG_KEY_0=color.ui"))
+
+	offline := generatorEnv(toolchainEnv{}, "", "")
+	assert.Contains(t, offline, "GOPROXY=off")
+	assert.NotContains(t, offline, "GIT_CONFIG_COUNT=1")
+	assert.NotContains(t, offline, "GIT_CONFIG_KEY_0=fetch.unpackLimit")
 }
 
 // TestGoEnvSharesCandidateCacheEntries proves the environment designeval
