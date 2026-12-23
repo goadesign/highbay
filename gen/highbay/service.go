@@ -8650,6 +8650,11 @@ type UnconfirmedCheck struct {
 	ModulePath string
 	// When Highbay started the check.
 	StartedAt string
+	// Whether start_repository_brief saves a new request on the checked-out commit
+	// now, to take its turn once the owner confirms. False when the checkout's own
+	// setup refuses a new request, or asks the owner to review service imports
+	// first, which saving a request never answers.
+	AcceptsRequests bool
 }
 
 // UndoDesignUpdatePayload is the payload type of the highbay service
@@ -31721,6 +31726,11 @@ type jsonUnconfirmedCheckTransport struct {
 	ModulePath *string `json:"module_path"`
 	// When Highbay started the check.
 	StartedAt *string `json:"started_at"`
+	// Whether start_repository_brief saves a new request on the checked-out commit
+	// now, to take its turn once the owner confirms. False when the checkout's own
+	// setup refuses a new request, or asks the owner to review service imports
+	// first, which saving a request never answers.
+	AcceptsRequests *bool `json:"accepts_requests"`
 }
 
 // validatejsonUnconfirmedCheckTransport checks decoded JSON before it becomes a service value.
@@ -31739,6 +31749,9 @@ func validatejsonUnconfirmedCheckTransport(value *jsonUnconfirmedCheckTransport)
 	}
 	if value.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
+	}
+	if value.AcceptsRequests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepts_requests", "body"))
 	}
 	if value.OpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
@@ -114568,9 +114581,10 @@ func EncodeUnconfirmedCheck(in *UnconfirmedCheck) ([]byte, error) {
 	var body *jsonUnconfirmedCheckTransport
 	{
 		body = &jsonUnconfirmedCheckTransport{
-			OpID:       &in.OpID,
-			ModulePath: &in.ModulePath,
-			StartedAt:  &in.StartedAt,
+			OpID:            &in.OpID,
+			ModulePath:      &in.ModulePath,
+			StartedAt:       &in.StartedAt,
+			AcceptsRequests: &in.AcceptsRequests,
 		}
 		commit := jsonRepositoryCommitTransport(in.Commit)
 		body.Commit = &commit
@@ -114603,9 +114617,10 @@ func ValidateUnconfirmedCheckValue(in *UnconfirmedCheck) error {
 	var body *jsonUnconfirmedCheckTransport
 	{
 		body = &jsonUnconfirmedCheckTransport{
-			OpID:       &in.OpID,
-			ModulePath: &in.ModulePath,
-			StartedAt:  &in.StartedAt,
+			OpID:            &in.OpID,
+			ModulePath:      &in.ModulePath,
+			StartedAt:       &in.StartedAt,
+			AcceptsRequests: &in.AcceptsRequests,
 		}
 		commit := jsonRepositoryCommitTransport(in.Commit)
 		body.Commit = &commit
@@ -114642,10 +114657,11 @@ func DecodeUnconfirmedCheck(data []byte) (out *UnconfirmedCheck, err error) {
 	}
 	{
 		out = &UnconfirmedCheck{
-			OpID:       *body.OpID,
-			Commit:     RepositoryCommit(*body.Commit),
-			ModulePath: *body.ModulePath,
-			StartedAt:  *body.StartedAt,
+			OpID:            *body.OpID,
+			Commit:          RepositoryCommit(*body.Commit),
+			ModulePath:      *body.ModulePath,
+			StartedAt:       *body.StartedAt,
+			AcceptsRequests: *body.AcceptsRequests,
 		}
 	}
 	return out, nil
@@ -128621,10 +128637,11 @@ func decodeUnchangedWorkingCopyFileTransportToUnchangedWorkingCopyFile(v *jsonUn
 
 func decodeUnconfirmedCheckTransportToUnconfirmedCheck(v *jsonUnconfirmedCheckTransport) *UnconfirmedCheck {
 	res := &UnconfirmedCheck{
-		OpID:       *v.OpID,
-		Commit:     RepositoryCommit(*v.Commit),
-		ModulePath: *v.ModulePath,
-		StartedAt:  *v.StartedAt,
+		OpID:            *v.OpID,
+		Commit:          RepositoryCommit(*v.Commit),
+		ModulePath:      *v.ModulePath,
+		StartedAt:       *v.StartedAt,
+		AcceptsRequests: *v.AcceptsRequests,
 	}
 
 	return res
@@ -139073,9 +139090,10 @@ func encodeUnchangedWorkingCopyFileToUnchangedWorkingCopyFileTransport(v *Unchan
 
 func encodeUnconfirmedCheckToUnconfirmedCheckTransport(v *UnconfirmedCheck) *jsonUnconfirmedCheckTransport {
 	res := &jsonUnconfirmedCheckTransport{
-		OpID:       &v.OpID,
-		ModulePath: &v.ModulePath,
-		StartedAt:  &v.StartedAt,
+		OpID:            &v.OpID,
+		ModulePath:      &v.ModulePath,
+		StartedAt:       &v.StartedAt,
+		AcceptsRequests: &v.AcceptsRequests,
 	}
 	commit := jsonRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
@@ -142638,6 +142656,13 @@ func validateArchitectBriefJSONValue17(path string, value any, description strin
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "accepts_requests":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.",
+			); err != nil {
+				return err
+			}
 		case "commit":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -142668,6 +142693,7 @@ func validateArchitectBriefJSONValue17(path string, value any, description strin
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"accepts_requests",
 				"commit",
 				"module_path",
 				"op_id",

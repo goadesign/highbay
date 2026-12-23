@@ -281,7 +281,8 @@ var UnconfirmedCheck = Type("UnconfirmedCheck", func() {
 	Attribute("started_at", String, "When Highbay started the check.", func() {
 		Format(FormatDateTime)
 	})
-	Required("op_id", "commit", "module_path", "started_at")
+	Attribute("accepts_requests", Boolean, "Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.")
+	Required("op_id", "commit", "module_path", "started_at", "accepts_requests")
 })
 
 // WorkspaceAdoption supplies Discover with repository facts and the next available action.

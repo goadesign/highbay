@@ -17334,6 +17334,11 @@ type UnconfirmedCheckResponseBody struct {
 	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
 	// When Highbay started the check.
 	StartedAt *string `form:"started_at,omitempty" json:"started_at,omitempty" xml:"started_at,omitempty"`
+	// Whether start_repository_brief saves a new request on the checked-out commit
+	// now, to take its turn once the owner confirms. False when the checkout's own
+	// setup refuses a new request, or asks the owner to review service imports
+	// first, which saving a request never answers.
+	AcceptsRequests *bool `form:"accepts_requests,omitempty" json:"accepts_requests,omitempty" xml:"accepts_requests,omitempty"`
 }
 
 // TestRepairResponseBody is used to define fields on response body types.
@@ -88139,6 +88144,9 @@ func ValidateUnconfirmedCheckResponseBody(body *UnconfirmedCheckResponseBody) (e
 	if body.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
 	}
+	if body.AcceptsRequests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepts_requests", "body"))
+	}
 	if body.OpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *body.OpID, "^[0-9a-f]{32}$"))
 	}
@@ -88165,6 +88173,9 @@ func validateUnconfirmedCheckResponseBody(body *UnconfirmedCheckResponseBody, pa
 	}
 	if body.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", path))
+	}
+	if body.AcceptsRequests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepts_requests", path))
 	}
 	if body.OpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".op_id", *body.OpID, "^[0-9a-f]{32}$"))

@@ -5752,6 +5752,11 @@ type (
 		ModulePath *string `json:"module_path"`
 		// When Highbay started the check.
 		StartedAt *string `json:"started_at"`
+		// Whether start_repository_brief saves a new request on the checked-out commit
+		// now, to take its turn once the owner confirms. False when the checkout's own
+		// setup refuses a new request, or asks the owner to review service imports
+		// first, which saving a request never answers.
+		AcceptsRequests *bool `json:"accepts_requests"`
 	}
 	// UnreadableWorkspaceChangeTransport is the internal JSON transport type for UnreadableWorkspaceChangeTransport.
 	// It lives in the toolset-local http package and is used only for JSON

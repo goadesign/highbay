@@ -10244,6 +10244,9 @@ func ValidateUnconfirmedCheckTransport(body *UnconfirmedCheckTransport) (err err
 	if body.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
 	}
+	if body.AcceptsRequests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepts_requests", "body"))
+	}
 	if body.OpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *body.OpID, "^[0-9a-f]{32}$"))
 	}

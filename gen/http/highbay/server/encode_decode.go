@@ -20510,10 +20510,11 @@ func marshalHighbayServiceFilesWithoutOwnerToServiceFilesWithoutOwnerResponseBod
 // *highbay.UnconfirmedCheck.
 func marshalHighbayUnconfirmedCheckToUnconfirmedCheckResponseBody(v *highbay.UnconfirmedCheck) *UnconfirmedCheckResponseBody {
 	res := &UnconfirmedCheckResponseBody{
-		OpID:       v.OpID,
-		Commit:     string(v.Commit),
-		ModulePath: v.ModulePath,
-		StartedAt:  v.StartedAt,
+		OpID:            v.OpID,
+		Commit:          string(v.Commit),
+		ModulePath:      v.ModulePath,
+		StartedAt:       v.StartedAt,
+		AcceptsRequests: v.AcceptsRequests,
 	}
 
 	return res

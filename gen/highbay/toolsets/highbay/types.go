@@ -4576,6 +4576,11 @@ type (
 		ModulePath string
 		// When Highbay started the check.
 		StartedAt string
+		// Whether start_repository_brief saves a new request on the checked-out commit
+		// now, to take its turn once the owner confirms. False when the checkout's own
+		// setup refuses a new request, or asks the owner to review service imports
+		// first, which saving a request never answers.
+		AcceptsRequests bool
 	}
 	// UnreadableWorkspaceChange is a nested type used by the generated JSON contract.
 	UnreadableWorkspaceChange = struct {

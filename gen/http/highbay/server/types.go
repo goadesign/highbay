@@ -17334,6 +17334,11 @@ type UnconfirmedCheckResponseBody struct {
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// When Highbay started the check.
 	StartedAt string `form:"started_at" json:"started_at" xml:"started_at"`
+	// Whether start_repository_brief saves a new request on the checked-out commit
+	// now, to take its turn once the owner confirms. False when the checkout's own
+	// setup refuses a new request, or asks the owner to review service imports
+	// first, which saving a request never answers.
+	AcceptsRequests bool `form:"accepts_requests" json:"accepts_requests" xml:"accepts_requests"`
 }
 
 // TestRepairResponseBody is used to define fields on response body types.

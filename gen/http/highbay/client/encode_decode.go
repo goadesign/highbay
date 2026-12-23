@@ -26255,10 +26255,11 @@ func unmarshalServiceFilesWithoutOwnerResponseBodyToHighbayServiceFilesWithoutOw
 // *UnconfirmedCheckResponseBody.
 func unmarshalUnconfirmedCheckResponseBodyToHighbayUnconfirmedCheck(v *UnconfirmedCheckResponseBody) *highbay.UnconfirmedCheck {
 	res := &highbay.UnconfirmedCheck{
-		OpID:       *v.OpID,
-		Commit:     highbay.RepositoryCommit(*v.Commit),
-		ModulePath: *v.ModulePath,
-		StartedAt:  *v.StartedAt,
+		OpID:            *v.OpID,
+		Commit:          highbay.RepositoryCommit(*v.Commit),
+		ModulePath:      *v.ModulePath,
+		StartedAt:       *v.StartedAt,
+		AcceptsRequests: *v.AcceptsRequests,
 	}
 
 	return res

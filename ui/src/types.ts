@@ -2064,6 +2064,7 @@ export interface TraceTick {
 export type UnchangedWorkingCopyFile = Record<string, never>;
 
 export interface UnconfirmedCheck {
+  accepts_requests: boolean;
   commit: string;
   module_path: string;
   op_id: string;
@@ -15804,9 +15805,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "op_id",
       "commit",
       "module_path",
-      "started_at"
+      "started_at",
+      "accepts_requests"
     ],
     "properties": {
+      "accepts_requests": {
+        "type": "boolean"
+      },
       "commit": {
         "type": "string"
       },

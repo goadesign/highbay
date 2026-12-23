@@ -7715,6 +7715,11 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "When Highbay started the check.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("accepts_requests")},
+		JSONType:    "boolean",
+		Description: "Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
 		JSONType:    "string",
 		Description: "The one next step for this workspace, derived by the server from the inspection and baseline.",
@@ -9235,6 +9240,11 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("started_at")},
 		JSONType:    "string",
 		Description: "When Highbay started the check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("accepts_requests")},
+		JSONType:    "boolean",
+		Description: "Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
@@ -18245,6 +18255,11 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("started_at")},
 		JSONType:    "string",
 		Description: "When Highbay started the check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("accepts_requests")},
+		JSONType:    "boolean",
+		Description: "Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
@@ -85271,6 +85286,13 @@ func validateBeginChangeResultUnconfirmedCheckTransportJSONValue(path string, va
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "accepts_requests":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.",
+			); err != nil {
+				return err
+			}
 		case "commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -85301,6 +85323,7 @@ func validateBeginChangeResultUnconfirmedCheckTransportJSONValue(path string, va
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"accepts_requests",
 				"commit",
 				"module_path",
 				"op_id",
@@ -98163,10 +98186,11 @@ func decodeServiceFilesWithoutOwnerTransportToServiceFilesWithoutOwner(v *toolht
 }
 func decodeUnconfirmedCheckTransportToUnconfirmedCheck(v *toolhttp.UnconfirmedCheckTransport) *UnconfirmedCheck {
 	res := &UnconfirmedCheck{
-		OpID:       *v.OpID,
-		Commit:     RepositoryCommit(*v.Commit),
-		ModulePath: *v.ModulePath,
-		StartedAt:  *v.StartedAt,
+		OpID:            *v.OpID,
+		Commit:          RepositoryCommit(*v.Commit),
+		ModulePath:      *v.ModulePath,
+		StartedAt:       *v.StartedAt,
+		AcceptsRequests: *v.AcceptsRequests,
 	}
 
 	return res
@@ -98406,9 +98430,10 @@ func encodeServiceFilesWithoutOwnerToServiceFilesWithoutOwnerTransport(v *Servic
 }
 func encodeUnconfirmedCheckToUnconfirmedCheckTransport(v *UnconfirmedCheck) *toolhttp.UnconfirmedCheckTransport {
 	res := &toolhttp.UnconfirmedCheckTransport{
-		OpID:       &v.OpID,
-		ModulePath: &v.ModulePath,
-		StartedAt:  &v.StartedAt,
+		OpID:            &v.OpID,
+		ModulePath:      &v.ModulePath,
+		StartedAt:       &v.StartedAt,
+		AcceptsRequests: &v.AcceptsRequests,
 	}
 	commit := toolhttp.RepositoryCommitTransport(v.Commit)
 	res.Commit = &commit

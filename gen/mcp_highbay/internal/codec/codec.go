@@ -5344,6 +5344,11 @@ type BeginChangeResultUnconfirmedCheckTransport struct {
 	ModulePath *string `json:"module_path"`
 	// When Highbay started the check.
 	StartedAt *string `json:"started_at"`
+	// Whether start_repository_brief saves a new request on the checked-out commit
+	// now, to take its turn once the owner confirms. False when the checkout's own
+	// setup refuses a new request, or asks the owner to review service imports
+	// first, which saving a request never answers.
+	AcceptsRequests *bool `json:"accepts_requests"`
 }
 
 // ValidateBeginChangeResultUnconfirmedCheckTransport checks decoded JSON before it becomes a service value.
@@ -5362,6 +5367,9 @@ func ValidateBeginChangeResultUnconfirmedCheckTransport(value *BeginChangeResult
 	}
 	if value.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
+	}
+	if value.AcceptsRequests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepts_requests", "body"))
 	}
 	if value.OpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
@@ -6634,6 +6642,11 @@ type BeginMigrationChangeResultUnconfirmedCheckTransport struct {
 	ModulePath *string `json:"module_path"`
 	// When Highbay started the check.
 	StartedAt *string `json:"started_at"`
+	// Whether start_repository_brief saves a new request on the checked-out commit
+	// now, to take its turn once the owner confirms. False when the checkout's own
+	// setup refuses a new request, or asks the owner to review service imports
+	// first, which saving a request never answers.
+	AcceptsRequests *bool `json:"accepts_requests"`
 }
 
 // ValidateBeginMigrationChangeResultUnconfirmedCheckTransport checks decoded JSON before it becomes a service value.
@@ -6652,6 +6665,9 @@ func ValidateBeginMigrationChangeResultUnconfirmedCheckTransport(value *BeginMig
 	}
 	if value.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
+	}
+	if value.AcceptsRequests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepts_requests", "body"))
 	}
 	if value.OpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
@@ -14918,6 +14934,11 @@ type GetBriefResultUnconfirmedCheckTransport struct {
 	ModulePath *string `json:"module_path"`
 	// When Highbay started the check.
 	StartedAt *string `json:"started_at"`
+	// Whether start_repository_brief saves a new request on the checked-out commit
+	// now, to take its turn once the owner confirms. False when the checkout's own
+	// setup refuses a new request, or asks the owner to review service imports
+	// first, which saving a request never answers.
+	AcceptsRequests *bool `json:"accepts_requests"`
 }
 
 // ValidateGetBriefResultUnconfirmedCheckTransport checks decoded JSON before it becomes a service value.
@@ -14936,6 +14957,9 @@ func ValidateGetBriefResultUnconfirmedCheckTransport(value *GetBriefResultUnconf
 	}
 	if value.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
+	}
+	if value.AcceptsRequests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepts_requests", "body"))
 	}
 	if value.OpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
@@ -91535,9 +91559,10 @@ func encodeUnavailableBuildWorkerToGetBuildResultUnavailableBuildWorkerTransport
 
 func encodeUnconfirmedCheckToBeginChangeResultUnconfirmedCheckTransport(v *highbay.UnconfirmedCheck) *BeginChangeResultUnconfirmedCheckTransport {
 	res := &BeginChangeResultUnconfirmedCheckTransport{
-		OpID:       &v.OpID,
-		ModulePath: &v.ModulePath,
-		StartedAt:  &v.StartedAt,
+		OpID:            &v.OpID,
+		ModulePath:      &v.ModulePath,
+		StartedAt:       &v.StartedAt,
+		AcceptsRequests: &v.AcceptsRequests,
 	}
 	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
@@ -91547,9 +91572,10 @@ func encodeUnconfirmedCheckToBeginChangeResultUnconfirmedCheckTransport(v *highb
 
 func encodeUnconfirmedCheckToBeginMigrationChangeResultUnconfirmedCheckTransport(v *highbay.UnconfirmedCheck) *BeginMigrationChangeResultUnconfirmedCheckTransport {
 	res := &BeginMigrationChangeResultUnconfirmedCheckTransport{
-		OpID:       &v.OpID,
-		ModulePath: &v.ModulePath,
-		StartedAt:  &v.StartedAt,
+		OpID:            &v.OpID,
+		ModulePath:      &v.ModulePath,
+		StartedAt:       &v.StartedAt,
+		AcceptsRequests: &v.AcceptsRequests,
 	}
 	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
@@ -91559,9 +91585,10 @@ func encodeUnconfirmedCheckToBeginMigrationChangeResultUnconfirmedCheckTransport
 
 func encodeUnconfirmedCheckToGetBriefResultUnconfirmedCheckTransport(v *highbay.UnconfirmedCheck) *GetBriefResultUnconfirmedCheckTransport {
 	res := &GetBriefResultUnconfirmedCheckTransport{
-		OpID:       &v.OpID,
-		ModulePath: &v.ModulePath,
-		StartedAt:  &v.StartedAt,
+		OpID:            &v.OpID,
+		ModulePath:      &v.ModulePath,
+		StartedAt:       &v.StartedAt,
+		AcceptsRequests: &v.AcceptsRequests,
 	}
 	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit

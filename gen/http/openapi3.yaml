@@ -624,6 +624,7 @@ paths:
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
                                     unconfirmed_check:
+                                        accepts_requests: false
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         module_path: Ut quam.
                                         op_id: 057333205aeaf1816bf252defd871348
@@ -1676,6 +1677,7 @@ paths:
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
                                     unconfirmed_check:
+                                        accepts_requests: false
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         module_path: Ut quam.
                                         op_id: 057333205aeaf1816bf252defd871348
@@ -9083,6 +9085,7 @@ paths:
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
                                     unconfirmed_check:
+                                        accepts_requests: false
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         module_path: Ut quam.
                                         op_id: 057333205aeaf1816bf252defd871348
@@ -14340,6 +14343,7 @@ paths:
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
                                     unconfirmed_check:
+                                        accepts_requests: false
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         module_path: Ut quam.
                                         op_id: 057333205aeaf1816bf252defd871348
@@ -15221,6 +15225,7 @@ paths:
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
                                     unconfirmed_check:
+                                        accepts_requests: false
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         module_path: Ut quam.
                                         op_id: 057333205aeaf1816bf252defd871348
@@ -18501,6 +18506,7 @@ paths:
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
                                     unconfirmed_check:
+                                        accepts_requests: false
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         module_path: Ut quam.
                                         op_id: 057333205aeaf1816bf252defd871348
@@ -33404,6 +33410,7 @@ paths:
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
                                     unconfirmed_check:
+                                        accepts_requests: false
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         module_path: Ut quam.
                                         op_id: 057333205aeaf1816bf252defd871348
@@ -36115,6 +36122,7 @@ components:
                                 file: Et pariatur iure eligendi.
                         total: 7672735837828766138
                     unconfirmed_check:
+                        accepts_requests: false
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         module_path: Ut quam.
                         op_id: 057333205aeaf1816bf252defd871348
@@ -37084,6 +37092,7 @@ components:
                                 file: Et pariatur iure eligendi.
                         total: 7672735837828766138
                     unconfirmed_check:
+                        accepts_requests: false
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         module_path: Ut quam.
                         op_id: 057333205aeaf1816bf252defd871348
@@ -77973,6 +77982,10 @@ components:
         UnconfirmedCheck:
             type: object
             properties:
+                accepts_requests:
+                    type: boolean
+                    description: Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.
+                    example: false
                 commit:
                     type: string
                     description: Exact commit the check read.
@@ -77994,6 +78007,7 @@ components:
                     format: date-time
             description: A design dependency check that ended without Highbay confirming that the Go commands it may have started, and the programs they started, exited. Highbay starts no other repository check in the project until the owner confirms with confirm_check_stopped that they ended.
             example:
+                accepts_requests: false
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 module_path: Ut quam.
                 op_id: 057333205aeaf1816bf252defd871348
@@ -78003,6 +78017,7 @@ components:
                 - commit
                 - module_path
                 - started_at
+                - accepts_requests
         UndoDesignUpdateRequestBody:
             type: object
             properties:
@@ -81722,6 +81737,7 @@ components:
                             file: Et pariatur iure eligendi.
                     total: 7672735837828766138
                 unconfirmed_check:
+                    accepts_requests: false
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     module_path: Ut quam.
                     op_id: 057333205aeaf1816bf252defd871348
@@ -82758,6 +82774,7 @@ components:
                                 file: Et pariatur iure eligendi.
                         total: 7672735837828766138
                     unconfirmed_check:
+                        accepts_requests: false
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         module_path: Ut quam.
                         op_id: 057333205aeaf1816bf252defd871348
