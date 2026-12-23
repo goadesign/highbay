@@ -7,7 +7,9 @@
 package controlplane
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -20,7 +22,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"goa.design/goa-ai/eval"
+	goa "goa.design/goa/v3/pkg"
 	"golang.org/x/mod/module"
 	modzip "golang.org/x/mod/zip"
 
@@ -28,11 +34,53 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
+
+// TestStudioDependencyVerificationPreservesOperatorFault checks the gate's
+// error and both verification consumers after a joined stop and close failure.
+func TestStudioDependencyVerificationPreservesOperatorFault(t *testing.T) {
+	const commit = "candidate"
+	const kept = "/private/retained-verification"
+	const expected = "Highbay could not confirm that the dependency verification's Go commands stopped, so it kept their files. " +
+		"The person running Highbay must make sure none of them is still running before the dependency verification runs again."
+	recorder := tracetest.NewSpanRecorder()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
+	ctx, span := provider.Tracer("test").Start(t.Context(), "verify")
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	raw := errors.Join(
+		&procgroup.StopError{PGID: 4242, Err: errors.New("group 4242 remains")},
+		fmt.Errorf("close committed source %s: %w", kept, context.Canceled),
+	)
+	err := studioDependencyVerificationError(canceled, true, commit, raw)
+	var fault *goa.ServiceError
+	require.ErrorAs(t, err, &fault)
+	assert.True(t, fault.Fault)
+	assert.Equal(t, expected, fault.Message)
+	assert.Same(t, fault, verificationStartInputError(span, "change", err))
+	assert.Same(t, fault, targetVerificationRefusal(span, err))
+	span.End()
+	ended := recorder.Ended()
+	require.Len(t, ended, 1)
+	assert.Equal(t, codes.Error, ended[0].Status().Code)
+	require.Len(t, ended[0].Events(), 1)
+	assert.Contains(t, fmt.Sprint(ended[0].Events()[0].Attributes), kept)
+	assert.Contains(t, fmt.Sprint(ended[0].Events()[0].Attributes), "4242")
+
+	ordinary := studioDependencyVerificationError(ctx, false, commit, errors.New("missing design package"))
+	var refusal *goa.ServiceError
+	require.ErrorAs(t, ordinary, &refusal)
+	assert.False(t, refusal.Fault)
+	assert.Equal(t, "conflict", refusal.Name)
+	assert.Contains(t, refusal.Message, "missing design package")
+	assert.ErrorIs(t, studioDependencyVerificationError(canceled, false, commit, context.Canceled), context.Canceled)
+}
 
 // TestStudioStarterPlanMultiBinaryAndContractGate verifies:
 //   - starterPlanAt derives multi-binary Plan.Binaries and Plan.BaseCommit from

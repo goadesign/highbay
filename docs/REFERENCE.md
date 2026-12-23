@@ -2601,6 +2601,10 @@ revision the Architect read: the waiting proposed revision's, when one waits,
 otherwise the card's. It is checked when the call starts and again before the
 save.
 
+When checking a Design update, Highbay keeps the current revision and update
+assignment if it cannot confirm that its Go commands stopped. The call
+returns a [server fault that requires an operator check](#unconfirmed-studio-go-commands).
+
 | The change is | The revision |
 | --- | --- |
 | `needs_confirmation` | Replaces it. |
@@ -3953,6 +3957,12 @@ move it to the new base. Other Builders' active slices move on their next
 call; checked slices are replayed onto the new base and checked again, and a
 slice that no longer passes returns to the queue with a finding.
 
+If Highbay cannot confirm that the Go commands validating new manifests
+stopped, it keeps the current base and returns a
+[server fault that requires an operator check](#unconfirmed-studio-go-commands).
+While a saved base transition has stopped, the project owner must address the
+reason and finish setup before a Builder can continue updating dependencies.
+
 The new base may only add runtime requirements. Highbay refuses, with
 `unprocessable`, a change of the module path; a removed or lowered `go`
 directive (raising it is allowed); a changed `toolchain`, `godebug`,
@@ -4296,6 +4306,14 @@ design changed outside Highbay is refused as `conflict`):
 | Design dependencies | Evaluated with its own `go.mod` and `go.sum` under `GOWORK=off`, the design no longer compiles or resolves other design module versions (`Studio builds allow adding runtime libraries only while preserving design module versions`). |
 | Import check | The [import check](#import-check) of all services finds a violation unmatched by any [reviewed existing exceptions](#existing-service-import-exceptions) (`… violates Studio package boundaries (…): fix the forbidden imports or external client mocks and verify again`). |
 
+<a id="unconfirmed-studio-go-commands"></a>
+
+If Highbay cannot confirm that Go commands for one of these checks stopped,
+it keeps their files and returns a server fault (`500`). Verification starts
+no run and a live start keeps the current target. The person running Highbay
+checks that the commands have ended before running the operation again. The
+server trace records the cause and any retained folder.
+
 Tests a separate agent wrote run, like the application, as ordinary processes
 with your file and network access. Their program starts with
 only `PATH`, `TMPDIR` (a folder inside the run directory) and
@@ -4471,6 +4489,8 @@ A changed target returns `target_changed` with the accepted target the owner
 can review. A target whose candidate or tests are still being prepared
 returns `conflict`. If verification is unconfigured, Highbay returns
 `not_implemented`. A saved-input or start failure returns `unavailable`.
+Go commands that Highbay could not confirm stopped return a
+[server fault that requires an operator check](#unconfirmed-studio-go-commands).
 
 #### `list_target_verifications`
 
@@ -4799,13 +4819,23 @@ compares it with the latest accepted target, including one still in setup.
 | Action | Request | Result |
 | --- | --- | --- |
 | `pause_build` | `POST /build/target/{target_id}/pause` | Paused target progress and any attached workers still running. Highbay stops managed workers and keeps their working copies. |
-| `resume_build` | `POST /build/target/{target_id}/resume` | Resumed progress. If the project moved and the design still applies, Highbay prepares a successor for the new project commit. |
+| `resume_build` | `POST /build/target/{target_id}/resume` | Resumed progress. If the project moved and the design still applies, Highbay accepts a successor for the new project commit. |
 | `finish_build_setup` | `POST /build/target/{target_id}/finish-setup` | Progress on the same target after retrying its saved preparation. |
 | `start_build_workers` | `POST /build/target/{target_id}/start-workers` | Target progress after starting missing workers for the ready build. |
 | `set_aside_change` | `POST /build/set-aside` with the exact agreement and its observed placement. | Workspace with the agreement set aside and any dependent designs awaiting reconciliation. |
 | `restore_set_aside_change` | `POST /build/set-aside/restore` with the exact agreement. | Workspace with the agreement waiting again. |
 | `rebuild_from_scratch` | `POST /build/target/{target_id}/rebuild` | A fresh build using the target's agreement list. Highbay checks the project branch and commit again, replaces its managed working copies and keeps committed work on the old branches. |
 | `run_checks_again` | `POST /build/target/{target_id}/check-again` with an ID from `checkable_merges`. | A new checks-only build at the current project commit. The earlier merge stays visible. |
+
+If an earlier target or dependency update stopped during setup, adding or
+setting aside an agreement saves the new selection and keeps the stopped step
+and its reason on the latest target. Resuming a paused build or restarting
+Highbay leaves that work stopped. After addressing the reason, use
+`finish_build_setup` with the latest accepted target ID.
+
+If Highbay could not confirm that its Go commands stopped, it keeps their
+files. The person running Highbay checks that the commands have ended before
+choosing **Retry build setup**.
 
 ### `defer_proposal`
 

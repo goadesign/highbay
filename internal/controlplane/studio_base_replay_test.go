@@ -19,6 +19,52 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestUpdateDependenciesKeepsStoppedBase takes the Builder's copy turn while
+// the target is ready, then saves a stopped base transition before the caller
+// obtains the base-generation lock and can replay it.
+func TestUpdateDependenciesKeepsStoppedBase(t *testing.T) {
+	cp := newBuildControlPlane(t, Options{CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute})
+	card := buildableChange(t, cp, "stopped-dependencies")
+	saved := numberedTargetFixture(t, cp, card, 1)
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+	cp.baseGenMu.Lock()
+	releaseBase := sync.OnceFunc(cp.baseGenMu.Unlock)
+	defer releaseBase()
+	builder := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder})
+	type updateOutcome struct {
+		result *genhighbay.UpdateDependenciesResult
+		err    error
+	}
+	done := make(chan updateOutcome, 1)
+	go func() {
+		result, err := cp.UpdateDependencies(builder)
+		done <- updateOutcome{result: result, err: err}
+	}()
+	require.Eventually(t, func() bool { return len(cp.builderSlotTurns[0]) == 1 }, 5*time.Second, 10*time.Millisecond)
+
+	target := saved.Targets[0].buildTarget
+	id, err := newStudioAttemptID()
+	require.NoError(t, err)
+	target.ID, target.Cause = id, buildTargetDependencies
+	saved.PendingBaseGen = &pendingBaseGeneration{
+		Generation: 1,
+		GoMod:      "module example.com/shop\n\ngo 1.27.3\n",
+		Target:     &target,
+	}
+	saved.TargetSetup = buildTargetSetup{State: "stopped", Step: "carry_work", Reason: "Fixture needs the operator."}
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+
+	releaseBase()
+	outcome := receive(t, done)
+	assert.Nil(t, outcome.result)
+	assertRefusalSays(t, outcome.err, "conflict", "The Build setup is stopped. The project owner must review it")
+	current := mustOpenBuildFile(t, cp)
+	assert.Equal(t, saved.TargetSetup, current.TargetSetup)
+	assert.Equal(t, saved.PendingBaseGen, current.PendingBaseGen)
+	assert.Equal(t, saved.BaseGeneration, current.BaseGeneration)
+	assert.Empty(t, productionBuildGit(t, cp.currentWorkspaceDir(), "branch", "--list", testwriter.BaseBranch(1, 1)))
+}
+
 // TestStudioDropWhileResolvingDependencies observes a Builder resolving root
 // dependencies while the user drops the build. The older caller must stop at
 // the saved drop decision, before it can publish a new base or update a copy.

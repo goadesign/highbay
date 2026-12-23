@@ -96,14 +96,13 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 			ID: id, ProjectBranch: branch, ProjectCommit: commit,
 			DesignCommit: target.DesignCommit, Agreements: slices.Clone(target.Agreements), Cause: buildTargetProjectMoved,
 		}
-		saved.PendingTargets = append(saved.PendingTargets, buildTargetTransition{buildTarget: target, PredecessorID: targetID})
-		saved.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
+		saved.queueTarget(buildTargetTransition{buildTarget: target, PredecessorID: targetID})
 	}
 	saved.Paused = false
 	if err := c.cards.saveOpenBuild(saved); err != nil {
 		return buildTarget{}, false, genhighbay.MakeUnavailable(err)
 	}
-	return target, saved.PendingBaseGen != nil || len(saved.PendingTargets) > 0, nil
+	return target, saved.canPreparePendingSetup(), nil
 }
 
 // projectCheckout returns a local branch name or an empty name on a detached

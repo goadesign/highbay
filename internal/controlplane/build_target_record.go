@@ -103,6 +103,22 @@ func (build buildFile) newestAcceptedTarget() *buildTarget {
 	return nil
 }
 
+// queueTarget appends the owner's new target without restarting a failed
+// predecessor. Finish Setup explicitly continues the stopped queue.
+func (build *buildFile) queueTarget(target buildTargetTransition) bool {
+	if build.TargetSetup.State != "stopped" || (build.PendingBaseGen == nil && len(build.PendingTargets) == 0) {
+		build.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
+	}
+	build.PendingTargets = append(build.PendingTargets, target)
+	return build.canPreparePendingSetup()
+}
+
+// canPreparePendingSetup permits the setup worker to take the next saved
+// transition only while the owner has not been asked to finish a stopped step.
+func (build buildFile) canPreparePendingSetup() bool {
+	return build.TargetSetup.State != "stopped" && (build.PendingBaseGen != nil || len(build.PendingTargets) != 0)
+}
+
 // saveBuildTargetSetup updates the outcome only while it still names the
 // latest accepted target. A concurrent newer target owns its own setup.
 func (c *ControlPlane) saveBuildTargetSetup(targetID string, setup buildTargetSetup) error {

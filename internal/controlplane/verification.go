@@ -70,7 +70,7 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 	if err := c.verifiableCard(principal, p.ChangeID, p.RequestRevision); err != nil {
 		return nil, err
 	}
-	_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.start_verification",
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.start_verification",
 		trace.WithAttributes(attribute.String("highbay.change_id", p.ChangeID)))
 	defer span.End()
 	// The caller owns the copy turn through readiness, candidate preflight and

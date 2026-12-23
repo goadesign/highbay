@@ -104,15 +104,13 @@ func (c *ControlPlane) setAsideAgreement(
 			if err != nil {
 				return false, nil, err
 			}
-			state.Current.PendingTargets = append(state.Current.PendingTargets, buildTargetTransition{
+			transition = state.Current.queueTarget(buildTargetTransition{
 				PredecessorID: target.ID,
 				buildTarget: buildTarget{
 					ID: id, Agreements: slices.Clone(keep), DesignCommit: last.designCommit,
 					ProjectCommit: target.ProjectCommit, ProjectBranch: target.ProjectBranch, Cause: buildTargetSetAside,
 				},
 			})
-			state.Current.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
-			transition = true
 		}
 	} else {
 		if target != nil && slices.Contains(target.Agreements, agreement) {

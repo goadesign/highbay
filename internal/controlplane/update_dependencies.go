@@ -71,8 +71,13 @@ func (c *ControlPlane) UpdateDependencies(ctx context.Context) (res *genhighbay.
 	ctx, cancel := c.checkDeadline(ctx)
 	defer cancel()
 	defer func() {
-		summarizeCheckFailure(request, span, "update_dependencies", ctx, retErr, c.checkTimeout)
-		endCheckRequestSpan(span, retErr)
+		if fault, stopped := unconfirmedStopFault(span, retErr, "dependency update"); stopped {
+			retErr = fault
+			span.End()
+		} else {
+			summarizeCheckFailure(request, span, "update_dependencies", ctx, retErr, c.checkTimeout)
+			endCheckRequestSpan(span, retErr)
+		}
 		c.work.finish(checkWork)
 	}()
 	result, err := c.runCheckHelper(ctx, checkToolDependencies)

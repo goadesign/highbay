@@ -30,6 +30,7 @@ import (
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -527,16 +528,12 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	}
 	var previousEval *designeval.SystemEvaluation
 	if len(previous) > 0 && previousManifests["go.mod"] != "" {
-		result, err := c.evaluator.EvaluateSystem(ctx, designeval.SystemSnapshot{
+		result, evalErr := c.evaluator.EvaluateSystem(ctx, designeval.SystemSnapshot{
 			Authored: previous, Manifests: previousManifests, Source: designeval.SourceFromRoot(root),
 		})
-		if contextErr := ctx.Err(); contextErr != nil {
-			return "", nil, fmt.Errorf(
-				"evaluate the previous design at the build base: %w", errors.Join(err, contextErr),
-			)
-		}
-		if err == nil && result.Outcome != designeval.OutcomeFailed {
-			previousEval = result
+		previousEval, err = usablePreviousBuildDesign(result, evalErr, ctx.Err())
+		if err != nil {
+			return "", nil, err
 		}
 	}
 	affected := designeval.AffectedServices(previousEval, revision.systemEval, previous, authored, assetChanges)
@@ -678,6 +675,21 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		previous, authored, manifests, agreedAssets, locations, number, generation,
 	)
 	return commit, affected, err
+}
+
+// usablePreviousBuildDesign lets Build use its source comparison when the
+// previous design cannot be evaluated. A canceled evaluation or one whose
+// commands may still be running must end setup before another evaluation.
+func usablePreviousBuildDesign(
+	result *designeval.SystemEvaluation, evalErr, contextErr error,
+) (*designeval.SystemEvaluation, error) {
+	if stuck := (*procgroup.StopError)(nil); errors.As(evalErr, &stuck) || contextErr != nil {
+		return nil, fmt.Errorf("evaluate the previous design at the build base: %w", errors.Join(evalErr, contextErr))
+	}
+	if evalErr != nil || result.Outcome == designeval.OutcomeFailed {
+		return nil, nil
+	}
+	return result, nil
 }
 
 // missingAgreedServicesError distinguishes a removed service from a service

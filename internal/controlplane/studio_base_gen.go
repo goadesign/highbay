@@ -316,6 +316,9 @@ func (c *ControlPlane) resumePendingBaseGeneration(ctx context.Context, workspac
 	if err != nil || !found || saved.PendingBaseGen == nil {
 		return err
 	}
+	if !saved.canPreparePendingSetup() {
+		return genhighbay.MakeConflict(errors.New("The Build setup is stopped. The project owner must review it before dependency updates can continue."))
+	}
 	repo, prefix, err := resolveStarterRepo(ctx, workspace)
 	if err != nil {
 		if target := saved.PendingBaseGen.Target; target != nil {
