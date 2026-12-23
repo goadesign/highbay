@@ -2028,7 +2028,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     onRunBaseline: () => {}, onOpenOutput: () => {}, onRefresh: () => {}, renderFindingFiles: () => null, ...extra,
   }));
   const goWork = {
-    code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present",
+    code: "go_work_present", severity: "blocker", title: "Go workspace files",
     detail: "Highbay tests this module on its own. Stop tracking these files in Git, then commit. You can keep local copies.",
     files: { type: "listed", value: { selection: "go-work-selection", total: 1, preview: [{ path: "go.work", regular: true }] } },
   };
@@ -5119,7 +5119,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       class: "go", source: "committed_tree", commit: "c".repeat(40), dirty: false,
       module_path: "example.com/orders", main_packages: ["cmd/orders"],
       findings: [{
-        code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present",
+        code: "go_work_present", severity: "blocker", title: "Go workspace files",
         detail: "Highbay tests this module on its own.",
         files: { type: "listed", value: { selection: "selected-commit", preview: [{ path: "go.work", regular: true }], total: 1 } },
       }],
@@ -21208,7 +21208,7 @@ test("Check again on a blocked commit says so once its own read still finds the 
       repository: {
         class: "go", source: "committed_tree", commit, dirty: false, module_path: "example.com/orders",
         main_packages: [],
-        findings: [{ code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present", detail: "Found go.work.", files: noFindingFiles }],
+        findings: [{ code: "go_work_present", severity: "blocker", title: "Go workspace files", detail: "Found go.work.", files: noFindingFiles }],
       },
       next_action: "resolve_findings",
     });
@@ -21259,14 +21259,14 @@ test("Check again on a blocked commit says so once its own read still finds the 
   }
 });
 
-test("repository finding paths page from the selected finding and offer a recheck when it changes", async () => {
+test("repository finding pages keep the selected row and refuse replaced evidence", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
   const built = buildSync({
-    entryPoints: [path.join(dirname, "src/features/project/repository-finding-files.tsx")],
+    entryPoints: [path.join(dirname, "src/features/project/affected-files-pane.tsx")],
     bundle: true, format: "cjs", platform: "node", write: false,
     external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*"],
   });
@@ -21274,58 +21274,95 @@ test("repository finding paths page from the selected finding and offer a rechec
   vm.runInNewContext(built.outputFiles[0].text, {
     module: view, exports: view.exports, AbortController, URL, URLSearchParams, Intl, TextEncoder,
     window: dom.window, document: dom.window.document, require: uiRequire,
+    HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
   });
   const globals = { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true };
   const previous = Object.fromEntries(Object.keys(globals).map((name) => [name, globalThis[name]]));
   Object.assign(globalThis, globals);
   const root = createRoot(dom.window.document.getElementById("root"));
   try {
+    const document = dom.window.document;
     const paths = Array.from({ length: 82 }, (_, index) => `gen/orders/hand-${String(index).padStart(2, "0")}.go`);
-    const entries = paths.map((path) => ({ path, regular: true }));
+    const entries = paths.map((path, index) => ({ path, regular: index !== 28 && index !== 29 }));
     const requests = [];
-    const opened = [];
+    let failNext = true;
     let rechecked = false;
+    const onClose = () => root.render(null);
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
     const props = {
-      files: { selection: "warn-gen", preview: entries.slice(0, 5), total: paths.length },
-      selected: paths[0],
-      disabled: false,
+      selection: { kind: "finding", selection: "warn-gen", title: "Unmarked generated files", opening: { kind: "list" }, opener },
+      disabled: false, onClose, onRecheck: () => { rechecked = true; },
       request: async (operation, payload) => {
         requests.push({ operation, ...payload });
-        if (payload.cursor === undefined) {
-          return { ok: true, result: { files: entries.slice(0, 40), total: paths.length, next_cursor: "page-two" } };
+        if (operation === "get_repository_finding_file" && payload.path === paths[2]) {
+          return { ok: false, status: 409, message: "The finding was replaced while reading the file." };
         }
-        if (payload.cursor === "page-two") {
-          return { ok: true, result: { files: entries.slice(40, 80), total: paths.length, next_cursor: "page-three" } };
+        if (operation === "get_repository_finding_file") return {
+          ok: true, result: { path: payload.path, version: { type: "local", value: {} },
+            content: { type: "text", value: "package orders\n" } },
+        };
+        if (payload.cursor === "third") return { ok: false, status: 409, message: "The finding changed." };
+        if (payload.cursor === "second") {
+          if (failNext) {
+            failNext = false;
+            return { ok: false, status: 503, message: "Could not load the next page." };
+          }
+          return { ok: true, result: { files: entries.slice(15, 30), offset: 15, total: paths.length,
+            previous_cursor: "first", next_cursor: "third" } };
         }
-        return { ok: false, status: 409, message: "stale selection" };
+        return { ok: true, result: { files: entries.slice(0, 15), offset: 0, total: paths.length, next_cursor: "second" } };
       },
-      onOpen: (selection) => opened.push(selection),
-      onRecheck: () => { rechecked = true; },
     };
-    await React.act(async () => root.render(React.createElement(view.exports.RepositoryFindingFiles, props)));
-    const fileRows = () => Array.from(dom.window.document.querySelectorAll(".adoption-file-list button"));
-    const more = () => dom.window.document.querySelector(".adoption-actions button");
-    const first = fileRows()[0];
-    assert.deepEqual(fileRows().map((row) => row.textContent), paths.slice(0, 5));
-    assert.equal(requests.length, 0, "Discover only loads the file preview until the owner asks for more");
-    first.click();
-    assert.deepEqual(opened.map(({ selection, path }) => ({ selection, path })), [{ selection: "warn-gen", path: paths[0] }]);
-    await React.act(async () => more().click());
-    assert.deepEqual(fileRows().map((row) => row.textContent), paths.slice(0, 40));
-    assert.equal(fileRows()[0], first, "the same file row survives when the first page replaces the preview");
-    await React.act(async () => more().click());
-    assert.deepEqual(fileRows().map((row) => row.textContent), paths.slice(0, 80));
-    await React.act(async () => more().click());
-    assert.deepEqual(requests, [
-      { operation: "list_repository_finding_files", selection: "warn-gen", cursor: undefined },
-      { operation: "list_repository_finding_files", selection: "warn-gen", cursor: "page-two" },
-      { operation: "list_repository_finding_files", selection: "warn-gen", cursor: "page-three" },
-    ]);
-    assert.match(dom.window.document.querySelector('[role="alert"]').textContent, /The repository changed/);
-    assert.ok(fileRows().every((row) => row.disabled));
-    assert.equal(more().textContent, "Check again");
-    more().click();
+    await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, props)));
+    const fileRows = () => Array.from(document.querySelectorAll(".file-review-rows button"));
+    const button = (text) => Array.from(document.querySelectorAll("button")).find((item) => item.textContent === text);
+    const pagePaths = () => fileRows().map((item) => item.dataset.fileKey);
+    const availabilityNotes = () => Array.from(document.querySelectorAll(".file-review-list p"), (note) => note.textContent)
+      .filter((note) => note === "Highbay can show text from regular files only.");
+    assert.deepEqual(pagePaths(), paths.slice(0, 15));
+    assert.deepEqual(availabilityNotes(), [], "an openable page needs no availability note");
+    await React.act(async () => button("Next paths").click());
+    assert.deepEqual(pagePaths(), paths.slice(0, 15), "a failed page read keeps the last usable list");
+    assert.match(document.querySelector('[role="alert"]').textContent, /next page/);
+    await React.act(async () => button("Try again").click());
+    const openablePaths = paths.slice(15, 28);
+    const unavailable = Array.from(document.querySelectorAll("[data-non-regular]"));
+    assert.deepEqual(unavailable.map((path) => path.textContent), paths.slice(28, 30));
+    assert.deepEqual(unavailable.map((path) => path.nextElementSibling.textContent), ["Unavailable", "Unavailable"]);
+    assert.equal(availabilityNotes().length, 1, "the mixed page explains all unavailable paths once");
+    assert.deepEqual(pagePaths(), openablePaths, "only the regular paths open");
+    const row = fileRows()[5];
+    const body = document.querySelector(".dp-body");
+    body.scrollTop = 147;
+    await React.act(async () => row.click());
+    assert.equal(document.querySelector(".dp h2").textContent, paths[20]);
+    assert.match(document.querySelector(".dp-body").textContent, /Current local file/);
+    assert.equal(document.querySelector(".file-review-list").hidden, true);
+    assert.equal(body.scrollTop, 0);
+    await React.act(async () => document.querySelector('button[aria-label="Back to affected files"]').click());
+    assert.equal(document.activeElement === row, true, "Back focuses the original row");
+    assert.equal(body.scrollTop, 147);
+    assert.deepEqual(pagePaths(), openablePaths);
+    assert.equal(requests.filter(({ operation }) => operation === "list_repository_finding_files").length, 3);
+    await React.act(async () => button("Previous paths").click());
+    assert.deepEqual(pagePaths(), paths.slice(0, 15));
+    assert.deepEqual(availabilityNotes(), [], "the reason leaves with the unavailable paths");
+    await React.act(async () => button("Next paths").click());
+    await React.act(async () => button("Next paths").click());
+    assert.match(document.querySelector('[role="alert"]').textContent, /finding changed/);
+    assert.deepEqual(pagePaths(), []);
+    button("Check again").click();
     assert.equal(rechecked, true);
+    await React.act(async () => document.querySelector(".dp-close").click());
+    assert.equal(document.activeElement === opener, true, "Close returns to the Discover action");
+    await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, props)));
+    await React.act(async () => fileRows()[2].click());
+    assert.match(document.querySelector('.dp-body > [role="alert"]').textContent, /replaced while reading/);
+    await React.act(async () => document.querySelector('button[aria-label="Back to affected files"]').click());
+    assert.deepEqual(pagePaths(), [], "a stale file read invalidates its parent list");
+    assert.equal(document.activeElement === button("Check again"), true, "Back focuses the recovery action for the replaced list");
   } finally {
     await React.act(async () => root.unmount());
     Object.assign(globalThis, previous);
@@ -21336,8 +21373,8 @@ test("repository finding paths page from the selected finding and offer a rechec
 test("file path labels keep look-alike names apart in every Build and Discover list", async () => {
   const entry = `
     export { displayFilePath } from "./src/domain/file-paths.ts";
-    export { RepositoryFindingFiles, RepositoryFindingFilePane } from "./src/features/project/repository-finding-files.tsx";
-    export { ServiceImportFiles } from "./src/features/project/service-import-files.tsx";
+    export { RepositoryFindingFiles } from "./src/features/project/repository-finding-files.tsx";
+    export { AffectedFilesPane } from "./src/features/project/affected-files-pane.tsx";
     export { BaselineTestSourceView } from "./src/features/project/baseline-test-source.tsx";
     export { BuildView } from "./src/features/build/build-view.tsx";
     export { BuildDetailPane } from "./src/features/build/build-detail.tsx";
@@ -21449,34 +21486,50 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     })));
     assert.equal(document.querySelector(".build-copy-missing-match code").textContent, labelOf[edge]);
 
-    // Discover: a finding's files, the refused imports, and the starting test source.
+    // Discover: a concrete example keeps its original path while the source
+    // title and the search list show the printable label.
+    const reopen = document.createElement("button");
+    document.body.append(reopen);
+    const selection = { kind: "finding", selection: "warn-gen", title: "Unmarked generated files", opening: { kind: "file", path: trailing }, opener: reopen };
+    const fileProps = { disabled: false, onClose: () => {}, onRecheck: () => {} };
     await React.act(async () => root.render(React.createElement(React.Fragment, null,
       React.createElement(labels.RepositoryFindingFiles, {
-        files: { selection: "warn-gen", preview: [{ path: trailing, regular: true }, { path: edge, regular: false }], total: 2 },
-        selected: undefined, disabled: false, request: async () => ({ ok: false, status: 503, message: "unused" }),
-        onOpen: () => {}, onRecheck: () => {},
+        files: { selection: "warn-gen", preview: [{ path: trailing, regular: true }], total: 1 },
+        disabled: false, onOpen: () => {},
       }),
-      React.createElement(labels.RepositoryFindingFilePane, {
-        read: { selected: { selection: "warn-gen", path: trailing }, status: "ready",
-          file: { path: trailing, version: { type: "committed", value: "b".repeat(40) }, content: { type: "text", value: "package a\n" } } },
-        disabled: false, onClose: () => {}, onRetry: () => {}, onRecheck: () => {},
+      React.createElement(labels.AffectedFilesPane, {
+        ...fileProps, selection,
+        request: async (_operation, payload) => {
+          assert.equal(payload.path, trailing);
+          return { ok: true, result: { path: trailing, version: { type: "committed", value: "b".repeat(40) },
+            content: { type: "text", value: "package a\n" } } };
+        },
       }),
     )));
-    assert.deepEqual(texts(document, ".adoption-file-list code"), [trailingLabel, labelOf[edge]]);
+    assert.deepEqual(texts(document, ".adoption-file-group code"), [trailingLabel]);
     assert.equal(document.querySelector(".dp-head h2")?.textContent, trailingLabel);
     assert.equal(document.querySelector(".source-code").getAttribute("aria-label"), trailingLabel);
 
-    await React.act(async () => root.render(React.createElement(labels.ServiceImportFiles, {
-      opID: "op-1", commit: "c".repeat(40), selected: trailing, disabled: false,
-      summary: [{ policy: "Services import only their own packages", file: plain, count: 1, detail: "" },
-        { policy: "Generated code stays generated", file: trailing, count: 1, detail: "" }],
-      request: async (operation) => operation === "get_service_import_file"
-        ? { ok: true, result: { op_id: "op-1", commit: "c".repeat(40), path: trailing, findings: [],
-          content: { type: "source", value: { text: "package a\n", refused_lines: [] } } } }
-        : { ok: true, result: { groups: [] } },
-      onOpen: () => {}, onClose: () => {},
+    const unavailableExample = JSDOM.fragment(renderToStaticMarkup(React.createElement(labels.RepositoryFindingFiles, {
+      files: { selection: "warn-gen", preview: [{ path: trailing, regular: false }], total: 1 },
+      disabled: false, onOpen: () => {},
     })));
-    assert.deepEqual(texts(document, ".adoption-file-list code"), [plainLabel, trailingLabel]);
+    assert.deepEqual(texts(unavailableExample, ".adoption-file-group code"), [trailingLabel]);
+    assert.deepEqual(texts(unavailableExample, ".adoption-baseline-copy"), [
+      "Unavailable", "Highbay can show text from regular files only.",
+    ]);
+    assert.equal(unavailableExample.querySelector("button"), null, "a lone unavailable example has no list or source action");
+
+    await React.act(async () => root.render(React.createElement(labels.AffectedFilesPane, {
+      ...fileProps, key: "service", selection: { kind: "imports", opID: "op-1", commit: "c".repeat(40),
+        opening: { kind: "file", path: trailing }, opener: reopen },
+      request: async (operation, payload) => {
+        assert.equal(operation, "get_service_import_file");
+        assert.equal(payload.path, trailing);
+        return { ok: true, result: { op_id: "op-1", commit: "c".repeat(40), path: trailing, findings: [],
+          content: { type: "source", value: { text: "package a\n", refused_lines: [] } } } };
+      },
+    })));
     assert.equal(document.querySelector(".dp-head h2")?.textContent, trailingLabel);
     assert.equal(document.querySelector(".source-code").getAttribute("aria-label"), trailingLabel);
 

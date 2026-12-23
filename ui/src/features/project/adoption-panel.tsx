@@ -15,17 +15,17 @@ import {
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
   type BoundaryChoice, type BoundaryReview, type OpenCheckOutput, type OpenRequestCheck,
 } from "../../domain/adoption";
-import type { Transport } from "../../transport";
+import { displayFilePath } from "../../domain/file-paths";
 import { BaselineTestFailures, CodeIdentifier } from "./baseline-test-failures";
 import { BaselineTestSourceView } from "./baseline-test-source";
 import { CheckOutputLog } from "./check-output-log";
+import type { AffectedFilesSelection } from "./affected-files-pane";
 import {
   DependencyCheckSection, RepositoryCheckButtons, type RepositoryCheckControls,
 } from "./repository-check-actions";
-import { ServiceImportFiles } from "./service-import-files";
 
 // FindingFilesRenderer receives the bounded list of files the scan can supply.
-type FindingFilesRenderer = (files: RepositoryFindingFileSummary) => React.ReactNode;
+type FindingFilesRenderer = (files: RepositoryFindingFileSummary, title: string) => React.ReactNode;
 
 export interface ServiceCheckActionState {
   brief?: Pick<WorkspaceChange, "change_id" | "summary" | "action">;
@@ -256,7 +256,7 @@ export function AdoptionPanel({
               <strong>{finding.title}</strong>
             </div>
             <p className="adoption-finding-detail">{finding.detail}</p>
-            {finding.files.type === "listed" ? renderFindingFiles(finding.files.value) : null}
+            {finding.files.type === "listed" ? renderFindingFiles(finding.files.value, finding.title) : null}
           </li>
         );
       })}
@@ -543,7 +543,7 @@ function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, hasU
             <li className="adoption-finding" data-severity="warning" key={finding.code}>
               <strong>{finding.title}</strong>
               <p className="adoption-finding-detail">{finding.detail}</p>
-              {finding.files.type === "listed" ? renderFindingFiles(finding.files.value) : null}
+              {finding.files.type === "listed" ? renderFindingFiles(finding.files.value, finding.title) : null}
             </li>
           ))}
         </ul>
@@ -560,7 +560,7 @@ function BlockerEvidence({ finding, renderFindingFiles }: {
   return (
     <>
       <p className="adoption-blocker-evidence">{finding.detail}</p>
-      {finding.files.type === "listed" ? renderFindingFiles(finding.files.value) : null}
+      {finding.files.type === "listed" ? renderFindingFiles(finding.files.value, finding.title) : null}
     </>
   );
 }
@@ -568,18 +568,15 @@ function BlockerEvidence({ finding, renderFindingFiles }: {
 // ServiceBoundaryReview shows the passing check and choices available for the
 // request. A delivered request can confirm the exceptions and retain its scope.
 export function ServiceBoundaryReview({
-  review, continuingRequest, disabled, outputOpen, openFile, request, onChoose, onOpenOutput, onOpenFile, onCloseFile,
+  review, continuingRequest, disabled, outputOpen, onChoose, onOpenOutput, onOpenFiles,
 }: {
   review: BoundaryReview;
   continuingRequest: boolean;
   disabled: boolean;
   outputOpen: boolean;
-  openFile: string | undefined;
-  request: Transport;
   onChoose: (choice: BoundaryChoice) => void;
   onOpenOutput: OpenCheckOutput;
-  onOpenFile: (opID: string, path: string) => void;
-  onCloseFile: () => void;
+  onOpenFiles: (selection: AffectedFilesSelection) => void;
 }) {
   const { baseline, findings: { total, groups, migration } } = review;
   // A migration assigns each repair to the service that owns its file, so a
@@ -589,15 +586,25 @@ export function ServiceBoundaryReview({
     <section className="adoption-service adoption-boundary-review" data-embedded="true" aria-label="Service boundary exceptions">
       <div className="adoption-baseline-head">
         <strong>Service boundary exceptions</strong>
-        <Badge variant="warning">{total} in commit {shortCommit(baseline.commit)}</Badge>
+        <Badge variant="warning">{total} {total === 1 ? "finding" : "findings"} in commit {shortCommit(baseline.commit)}</Badge>
       </div>
       <p className="adoption-baseline-copy">
         Tests passed. Only these existing exceptions can be left as is. Highbay always blocks new violations.
       </p>
-      <ServiceImportFiles key={`${baseline.op_id}:${baseline.commit}`} opID={baseline.op_id} commit={baseline.commit}
-        summary={groups} selected={openFile} disabled={disabled} request={request}
-        onOpen={(path) => onOpenFile(baseline.op_id, path)} onClose={onCloseFile} />
+      <ul className="adoption-findings" aria-label="Policy examples">
+        {groups.map(({ policy, file }) => <li key={policy}>
+          <div className="adoption-finding-head"><strong>{policy}</strong></div>
+          <LinkButton variant="text"
+            onClick={(event) => onOpenFiles({ kind: "imports", opID: baseline.op_id, commit: baseline.commit,
+              opening: { kind: "file", path: file }, opener: event.currentTarget })}>
+            <code>{displayFilePath(file)}</code>
+          </LinkButton>
+        </li>)}
+      </ul>
       <div className="adoption-actions">
+        <Button variant="secondary"
+          onClick={(event) => onOpenFiles({ kind: "imports", opID: baseline.op_id, commit: baseline.commit,
+            opening: { kind: "list" }, opener: event.currentTarget })}>Review affected files</Button>
         <Button variant="secondary" aria-pressed={outputOpen || undefined}
           onClick={(event) => onOpenOutput(baseline.op_id, "Service boundary exceptions and test output", event.currentTarget)}>
           View check output

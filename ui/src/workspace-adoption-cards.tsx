@@ -168,7 +168,6 @@ export function WorkspaceAdoptionCards({
       !showMigrationPanel && discardedNotice === undefined && !showEarlierOutput) return null;
   const repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal);
   const evidence = adoption.state.evidence;
-  const selectedFindingFile = evidence?.kind === "repository_file" ? evidence.read.selected : undefined;
   const cleanupAttention = workerAttentionTerminal(roles, roleAttention, "legacy_cleanup", "Legacy cleanup", onOpenTerminal);
   const serviceCheckCommit = workspaceAdoption?.repository.commit;
   const serviceCheckBrief = workspaceAdoption !== undefined && hasServiceCheck(workspaceAdoption) &&
@@ -326,15 +325,13 @@ export function WorkspaceAdoptionCards({
           onOpenOutput={adoption.openOutput}
           onOpenBaselineOutput={repairShowsCurrentOutput ? undefined : adoption.openBaselineOutput}
           onRefresh={adoption.recheckRepositoryFindings}
-          renderFindingFiles={(files) => (
+          renderFindingFiles={(files, title) => (
             <RepositoryFindingFiles
-              key={`${adoption.state.findingRecheck}:${files.selection}`}
               files={files}
-              selected={selectedFindingFile?.selection === files.selection ? selectedFindingFile.path : undefined}
-              request={request}
               disabled={disabled}
-              onOpen={(selected) => void adoption.openRepositoryFindingFile(selected)}
-              onRecheck={() => void adoption.recheckRepositoryFindings()}
+              onOpen={(opening, opener) => adoption.openAffectedFiles({
+                kind: "finding", selection: files.selection, title, opening, opener,
+              })}
             />
           )}
         />
@@ -501,9 +498,7 @@ export function WorkspaceBriefStage({
       importReview={review === undefined ? undefined : (
         <ServiceBoundaryReview review={review} disabled={disabled || disconnected || startingSavedBrief}
           continuingRequest={continuingReview}
-          outputOpen={adoption.isOutputOpen(review.baseline.op_id)} request={request}
-          openFile={adoption.openImportPath(review.baseline.op_id)}
-          onOpenFile={adoption.openImportFile} onCloseFile={adoption.closeEvidence}
+          outputOpen={adoption.isOutputOpen(review.baseline.op_id)} onOpenFiles={adoption.openAffectedFiles}
           onOpenOutput={adoption.openOutput}
           onChoose={(strategy) => onStartSavedBrief(
             changeID, review.baseline.commit, resolvedSavedService, strategy, review.baseline.op_id,

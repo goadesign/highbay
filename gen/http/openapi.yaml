@@ -10271,9 +10271,15 @@ paths:
                   required: true
                   type: string
                   pattern: ^[0-9a-f]{64}$
+                - name: query
+                  in: query
+                  description: Case-insensitive substring of a path or its printable label. Omit to list all paths.
+                  required: false
+                  type: string
+                  maxLength: 512
                 - name: cursor
                   in: query
-                  description: Cursor returned for the next page of these files. Omit for the first page.
+                  description: Cursor returned for an adjacent page of this finding and search. Omit for the first page.
                   required: false
                   type: string
                   maxLength: 512
@@ -10284,6 +10290,7 @@ paths:
                         $ref: '#/definitions/RepositoryFindingFilePage'
                         required:
                             - files
+                            - offset
                             - total
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -10310,7 +10317,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The cursor is invalid or belongs to a different selection.'
+                    description: 'unprocessable: The cursor is invalid, belongs to another finding or search, or is past the end.'
                     schema:
                         $ref: '#/definitions/HighbayListRepositoryFindingFilesUnprocessableResponseBody'
                     examples:
@@ -10439,7 +10446,7 @@ paths:
             tags:
                 - highbay
             summary: list_service_import_files highbay
-            description: List the files that the service source findings of the current passing baseline check name, grouped by rule family, one bounded page at a time. The project owner opens one with get_service_import_file.
+            description: List one page of distinct matching files named by the current passing baseline check, with all the check's rule counts. The project owner opens a file with get_service_import_file.
             operationId: highbay#list_service_import_files
             parameters:
                 - name: op_id
@@ -10453,9 +10460,27 @@ paths:
                   required: true
                   type: string
                   pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                - name: query
+                  in: query
+                  description: Case-insensitive substring of a path or its printable label. Omit to list all paths in the selected rule or check.
+                  required: false
+                  type: string
+                  maxLength: 512
+                - name: category
+                  in: query
+                  description: The family of service boundary rules a finding breaks. The server derives it from the rule each saved finding records, and the wording the owner reads comes from the same derivation.
+                  required: false
+                  type: string
+                  enum:
+                    - other_service
+                    - shared_package
+                    - direct_pulse
+                    - outside_service
+                    - ignored_source
+                    - client_files
                 - name: cursor
                   in: query
-                  description: Next cursor from an earlier page of the same check. Omit for the first page.
+                  description: Cursor for an adjacent page of the same check, search and rule. Omit for the first page.
                   required: false
                   type: string
                   maxLength: 512
@@ -10467,7 +10492,10 @@ paths:
                         required:
                             - op_id
                             - commit
-                            - groups
+                            - files
+                            - rules
+                            - offset
+                            - total
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -10505,7 +10533,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The cursor is invalid or belongs to another check.'
+                    description: 'unprocessable: The cursor is invalid, belongs to another check, search or rule, or is past the end.'
                     schema:
                         $ref: '#/definitions/HighbayListServiceImportFilesUnprocessableResponseBody'
                     examples:
@@ -56412,19 +56440,28 @@ definitions:
                       regular: true
                     - path: qk
                       regular: true
-                minItems: 1
-                maxItems: 40
+                maxItems: 15
             next_cursor:
                 type: string
-                description: Cursor for the next page of the same finding. Absent after the last page.
+                description: Cursor for the following page of the same finding and search.
                 example: Iusto et.
+            offset:
+                type: integer
+                description: Number of matching paths before this page.
+                example: 8062700735599990741
+                format: int64
+                minimum: 0
+            previous_cursor:
+                type: string
+                description: Cursor for the preceding page of the same finding and search.
+                example: Tenetur modi quos a.
             total:
                 type: integer
-                description: Number of distinct paths in the selected finding across all pages.
-                example: 4215425084734732597
+                description: Number of distinct paths in the finding that match the applied query.
+                example: 4215425084734732596
                 format: int64
-                minimum: 1
-        description: A page of existing files the selected finding names, in ascending path order.
+                minimum: 0
+        description: One page of matching paths the selected finding names, in ascending path order.
         example:
             files:
                 - path: qk
@@ -56434,9 +56471,12 @@ definitions:
                 - path: qk
                   regular: true
             next_cursor: Iusto et.
-            total: 4215425084734732597
+            offset: 8062700735599990741
+            previous_cursor: Tenetur modi quos a.
+            total: 4215425084734732596
         required:
             - files
+            - offset
             - total
     RepositoryFindingFileSummary:
         title: RepositoryFindingFileSummary
@@ -58157,54 +58197,6 @@ definitions:
             - path
             - findings
             - content
-    ServiceImportFileGroup:
-        title: ServiceImportFileGroup
-        type: object
-        properties:
-            category:
-                type: string
-                description: The rule family these files break.
-                example: shared_package
-                enum:
-                    - other_service
-                    - shared_package
-                    - direct_pulse
-                    - outside_service
-                    - ignored_source
-                    - client_files
-            files:
-                type: array
-                items:
-                    type: string
-                    example: Sit odit autem dolorem qui.
-                description: Module-relative paths of this page's files in the category.
-                example:
-                    - Sit odit autem dolorem qui.
-                    - Voluptas accusantium id provident ad est qui.
-                minItems: 1
-            policy:
-                type: string
-                description: The rule family in the owner's words.
-                example: Suscipit illo sit sit est.
-            total:
-                type: integer
-                description: Number of files with findings in this category across every page.
-                example: 4702782915185310152
-                format: int64
-                minimum: 1
-        description: Files with findings in one category, in the order the check found them. A category can continue on the next page.
-        example:
-            category: shared_package
-            files:
-                - Sit odit autem dolorem qui.
-                - Voluptas accusantium id provident ad est qui.
-            policy: Suscipit illo sit sit est.
-            total: 4702782915185310152
-        required:
-            - category
-            - policy
-            - total
-            - files
     ServiceImportFilePage:
         title: ServiceImportFilePage
         type: object
@@ -58214,43 +58206,103 @@ definitions:
                 description: The commit that check tested.
                 example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-            groups:
+            files:
                 type: array
                 items:
-                    $ref: '#/definitions/ServiceImportFileGroup'
-                description: This page's files by rule family.
+                    $ref: '#/definitions/ServiceImportPath'
+                description: Matching files on this page.
                 example:
-                    - category: shared_package
-                      files:
-                        - Sit odit autem dolorem qui.
-                        - Voluptas accusantium id provident ad est qui.
-                      policy: Suscipit illo sit sit est.
-                      total: 4702782915185310152
-                minItems: 1
+                    - categories:
+                        - shared_package
+                        - shared_package
+                      path: Autem porro fuga aut laboriosam.
+                    - categories:
+                        - shared_package
+                        - shared_package
+                      path: Autem porro fuga aut laboriosam.
+                    - categories:
+                        - shared_package
+                        - shared_package
+                      path: Autem porro fuga aut laboriosam.
+                maxItems: 15
             next_cursor:
                 type: string
-                description: Cursor for the next page of the same check's files. Absent on the last page.
+                description: Cursor for the following page of the same check, search and rule.
                 example: Autem similique aperiam.
+            offset:
+                type: integer
+                description: Number of matching files before this page.
+                example: 5279210799963126908
+                format: int64
+                minimum: 0
             op_id:
                 type: string
                 description: The baseline check whose findings name these files.
                 example: Rem amet debitis voluptas itaque nulla quam.
-        description: One page of the files that the service source findings of a passing baseline check name, grouped by rule family. Open a file with get_service_import_file.
+            previous_cursor:
+                type: string
+                description: Cursor for the preceding page of the same check, search and rule.
+                example: Facere dignissimos sapiente unde sit dolores.
+            rules:
+                type: array
+                items:
+                    $ref: '#/definitions/ServiceImportRule'
+                description: Every rule reported by the check, with unfiltered counts.
+                example:
+                    - category: shared_package
+                      policy: Doloribus reprehenderit deserunt vitae eos aliquam occaecati.
+                      total: 3373269347699854141
+                    - category: shared_package
+                      policy: Doloribus reprehenderit deserunt vitae eos aliquam occaecati.
+                      total: 3373269347699854141
+                    - category: shared_package
+                      policy: Doloribus reprehenderit deserunt vitae eos aliquam occaecati.
+                      total: 3373269347699854141
+                minItems: 1
+            total:
+                type: integer
+                description: Number of distinct files matching the applied query and rule across the check.
+                example: 7825827413528181679
+                format: int64
+                minimum: 0
+        description: One page of distinct matching files named by the baseline check, in the order of their first finding. Open a file with get_service_import_file.
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-            groups:
-                - category: shared_package
-                  files:
-                    - Sit odit autem dolorem qui.
-                    - Voluptas accusantium id provident ad est qui.
-                  policy: Suscipit illo sit sit est.
-                  total: 4702782915185310152
+            files:
+                - categories:
+                    - shared_package
+                    - shared_package
+                  path: Autem porro fuga aut laboriosam.
+                - categories:
+                    - shared_package
+                    - shared_package
+                  path: Autem porro fuga aut laboriosam.
+                - categories:
+                    - shared_package
+                    - shared_package
+                  path: Autem porro fuga aut laboriosam.
             next_cursor: Autem similique aperiam.
+            offset: 5279210799963126908
             op_id: Rem amet debitis voluptas itaque nulla quam.
+            previous_cursor: Facere dignissimos sapiente unde sit dolores.
+            rules:
+                - category: shared_package
+                  policy: Doloribus reprehenderit deserunt vitae eos aliquam occaecati.
+                  total: 3373269347699854141
+                - category: shared_package
+                  policy: Doloribus reprehenderit deserunt vitae eos aliquam occaecati.
+                  total: 3373269347699854141
+                - category: shared_package
+                  policy: Doloribus reprehenderit deserunt vitae eos aliquam occaecati.
+                  total: 3373269347699854141
+            total: 7825827413528181679
         required:
             - op_id
             - commit
-            - groups
+            - files
+            - rules
+            - offset
+            - total
     ServiceImportFinding:
         title: ServiceImportFinding
         type: object
@@ -58351,6 +58403,40 @@ definitions:
             - count
             - file
             - detail
+    ServiceImportPath:
+        title: ServiceImportPath
+        type: object
+        properties:
+            categories:
+                type: array
+                items:
+                    type: string
+                    example: shared_package
+                    enum:
+                        - other_service
+                        - shared_package
+                        - direct_pulse
+                        - outside_service
+                        - ignored_source
+                        - client_files
+                description: Distinct rule families reported for the file.
+                example:
+                    - shared_package
+                    - shared_package
+                minItems: 1
+            path:
+                type: string
+                description: The exact module-relative path to pass to get_service_import_file.
+                example: Autem porro fuga aut laboriosam.
+        description: A module-relative file named by service source findings, with each rule the check found in it.
+        example:
+            categories:
+                - shared_package
+                - shared_package
+            path: Autem porro fuga aut laboriosam.
+        required:
+            - path
+            - categories
     ServiceImportReview:
         title: ServiceImportReview
         type: object
@@ -58420,6 +58506,40 @@ definitions:
             - total
             - groups
             - migration
+    ServiceImportRule:
+        title: ServiceImportRule
+        type: object
+        properties:
+            category:
+                type: string
+                description: The rule this check reported.
+                example: shared_package
+                enum:
+                    - other_service
+                    - shared_package
+                    - direct_pulse
+                    - outside_service
+                    - ignored_source
+                    - client_files
+            policy:
+                type: string
+                description: The rule family in the owner's words.
+                example: Doloribus reprehenderit deserunt vitae eos aliquam occaecati.
+            total:
+                type: integer
+                description: Number of distinct files with findings under this rule.
+                example: 3373269347699854141
+                format: int64
+                minimum: 1
+        description: One service boundary rule reported by a baseline check, with its total affected files before path filtering.
+        example:
+            category: shared_package
+            policy: Doloribus reprehenderit deserunt vitae eos aliquam occaecati.
+            total: 3373269347699854141
+        required:
+            - category
+            - policy
+            - total
     ServiceLaunch:
         title: ServiceLaunch
         type: object

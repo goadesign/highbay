@@ -548,21 +548,11 @@
   min-inline-size: 0;
 }
 
-.adoption-file-list {
+.discover-file-search {
   display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.adoption-file-list li {
-  border-block-start: 1px solid var(--border);
-}
-
-.adoption-file-list code {
-  padding: 0;
-  background: transparent;
-  color: inherit;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s2);
+  align-items: center;
 }
 
 .adoption-path-only {
@@ -574,13 +564,8 @@
   overflow-wrap: anywhere;
 }
 
-/* The file open beside the review stays marked in the list. */
-.adoption-file-list .ui-link-button[aria-current] {
-  padding-inline: var(--s2);
-  background: var(--accent-soft);
-}
-
-.adoption-file-list .ui-link-button {
+.adoption-file-group .ui-link-button,
+.adoption-findings .ui-link-button {
   min-inline-size: 0;
   max-inline-size: 100%;
   padding-block: var(--s2);

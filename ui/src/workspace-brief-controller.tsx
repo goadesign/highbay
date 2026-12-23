@@ -328,9 +328,7 @@ export function createBriefController(host: BriefControllerHost) {
         reviewActions={review === undefined ? undefined : (inactive) => (
           <ServiceBoundaryReview review={review} continuingRequest={false} disabled={inactive}
             outputOpen={host.adoption.isOutputOpen(review.baseline.op_id)}
-            request={host.request} onOpenOutput={host.adoption.openOutput}
-            openFile={host.adoption.openImportPath(review.baseline.op_id)}
-            onOpenFile={host.adoption.openImportFile} onCloseFile={host.adoption.closeEvidence}
+            onOpenOutput={host.adoption.openOutput} onOpenFiles={host.adoption.openAffectedFiles}
             onChoose={(strategy) => void submitDraft(adoption, { strategy, importCheckOpID: review.baseline.op_id })} />
         )}
         strategySelector={strategyRepository === undefined ? undefined : (

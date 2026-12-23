@@ -64,7 +64,7 @@ func TestServiceImportFilesReadTheCheckedCommit(t *testing.T) {
 		imports("services/shipping/refunds.go"), stray("services/stray/helper.go"),
 		imports("services/shipping/quote.go"), importsFrom("services/shipping/refunds.go", money),
 		imports("services/shipping/large.go"), stray("services/stray/latin.go"),
-		imports("services/shipping/gone.go"),
+		imports("services/shipping/gone.go"), stray("services/shipping/refunds.go"),
 	})
 	principal := Principal{ID: cp.team.Owner, Kind: CallerUser}
 	owner := WithPrincipal(t.Context(), principal)
@@ -79,23 +79,32 @@ func TestServiceImportFilesReadTheCheckedCommit(t *testing.T) {
 		GetServiceImportFileEndpoint:   transport.GetServiceImportFile(),
 	}
 
-	// Each family lists its files once, in the order the check found them.
+	// A path counts once across the check and once for each applicable rule.
 	page, err := client.ListServiceImportFiles(owner, &genhighbay.ListServiceImportFilesPayload{OpID: opID, Commit: commit})
 	require.NoError(t, err)
 	assert.Equal(t, opID, page.OpID)
 	assert.Nil(t, page.NextCursor)
-	require.Len(t, page.Groups, 2)
-	assert.Equal(t, &genhighbay.ServiceImportFileGroup{
-		Category: "other_service", Policy: "Imports of another service’s packages or generated types", Total: 4,
-		Files: []string{
-			"services/shipping/refunds.go", "services/shipping/quote.go", "services/shipping/large.go",
-			"services/shipping/gone.go",
-		},
-	}, page.Groups[0])
-	assert.Equal(t, &genhighbay.ServiceImportFileGroup{
-		Category: "outside_service", Policy: "Go files outside a declared service", Total: 2,
-		Files: []string{"services/stray/helper.go", "services/stray/latin.go"},
-	}, page.Groups[1])
+	assert.Equal(t, 6, page.Total)
+	assert.Equal(t, []*genhighbay.ServiceImportRule{
+		{Category: "other_service", Policy: "Imports of another service’s packages or generated types", Total: 4},
+		{Category: "outside_service", Policy: "Go files outside a declared service", Total: 3},
+	}, page.Rules)
+	assert.Equal(t, []*genhighbay.ServiceImportPath{
+		{Path: "services/shipping/refunds.go", Categories: []genhighbay.ServiceImportCategory{"other_service", "outside_service"}},
+		{Path: "services/stray/helper.go", Categories: []genhighbay.ServiceImportCategory{"outside_service"}},
+		{Path: "services/shipping/quote.go", Categories: []genhighbay.ServiceImportCategory{"other_service"}},
+		{Path: "services/shipping/large.go", Categories: []genhighbay.ServiceImportCategory{"other_service"}},
+		{Path: "services/stray/latin.go", Categories: []genhighbay.ServiceImportCategory{"outside_service"}},
+		{Path: "services/shipping/gone.go", Categories: []genhighbay.ServiceImportCategory{"other_service"}},
+	}, page.Files)
+	outside := genhighbay.ServiceImportCategory("outside_service")
+	filtered, err := client.ListServiceImportFiles(owner, &genhighbay.ListServiceImportFilesPayload{
+		OpID: opID, Commit: commit, Category: &outside, Query: new("REFUNDS"),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 1, filtered.Total)
+	assert.Equal(t, page.Files[:1], filtered.Files)
+	assert.Equal(t, page.Rules, filtered.Rules)
 
 	// A file opens with its findings and the committed text, each refused
 	// import marked on its physical line despite the //line directive.
@@ -104,7 +113,7 @@ func TestServiceImportFilesReadTheCheckedCommit(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, commit, file.Commit)
-	require.Len(t, file.Findings, 2)
+	require.Len(t, file.Findings, 3)
 	refused, ok := file.Findings[0].Refusal.AsImport()
 	require.True(t, ok)
 	assert.Equal(t, rates, refused.Imported)
@@ -163,10 +172,12 @@ func TestServiceImportFilesReadTheCheckedCommit(t *testing.T) {
 
 	// Every declared refusal of listing files, including a cursor that
 	// belongs to another check or runs past the end.
+	search, err := newAdoptionFileSearch("imports\x00"+opID+"\x00"+string(commit)+"\x00", nil, nil)
+	require.NoError(t, err)
 	for name, cursor := range map[string]string{
 		"malformed":     "not a cursor",
 		"another check": encodeCursor(newOperationID(), 1),
-		"past the end":  encodeCursor(opID, 6),
+		"past the end":  encodeCursor(search.key, adoptionFilePageSize),
 	} {
 		_, err = cp.ListServiceImportFiles(owner, &genhighbay.ListServiceImportFilesPayload{
 			OpID: opID, Commit: commit, Cursor: &cursor,
@@ -179,10 +190,18 @@ func TestServiceImportFilesReadTheCheckedCommit(t *testing.T) {
 
 	// A newer check replaces the selection: the earlier one is a conflict,
 	// and a long list continues on a second page of the newer check.
-	many := make([]importguard.SourceFinding, serviceImportFilePageSize+1)
+	many := make([]importguard.SourceFinding, 2300)
 	for i := range many {
 		many[i] = imports(fmt.Sprintf("services/shipping/file%03d.go", i))
 	}
+	// A multibyte query appears only at the end of the check and can still
+	// produce a continuation within the transport's cursor limit.
+	folder := strings.Repeat("é", 300)
+	for i := len(many) - adoptionFilePageSize - 1; i < len(many)-1; i++ {
+		many[i] = imports(fmt.Sprintf("services/shipping/%s/file%d.go", folder, i))
+	}
+	lastPath := "services/stray/" + folder + "/unique.go"
+	many[len(many)-1] = stray(lastPath)
 	replaced := opID
 	opID = saveServiceImportCheck(t, cp, checked, many)
 	_, err = cp.ListServiceImportFiles(owner, &genhighbay.ListServiceImportFilesPayload{OpID: replaced, Commit: commit})
@@ -193,17 +212,49 @@ func TestServiceImportFilesReadTheCheckedCommit(t *testing.T) {
 	assert.Equal(t, "conflict", goaErrorName(err))
 	page, err = client.ListServiceImportFiles(owner, &genhighbay.ListServiceImportFilesPayload{OpID: opID, Commit: commit})
 	require.NoError(t, err)
-	require.Len(t, page.Groups, 1)
-	assert.Len(t, page.Groups[0].Files, serviceImportFilePageSize)
-	assert.Equal(t, serviceImportFilePageSize+1, page.Groups[0].Total)
+	assert.Len(t, page.Files, adoptionFilePageSize)
+	assert.Equal(t, len(many), page.Total)
+	assert.Equal(t, len(many)-1, page.Rules[0].Total)
 	require.NotNil(t, page.NextCursor)
-	page, err = client.ListServiceImportFiles(owner, &genhighbay.ListServiceImportFilesPayload{
-		OpID: opID, Commit: commit, Cursor: page.NextCursor,
+	query := strings.ToUpper(folder)
+	searchPage, err := client.ListServiceImportFiles(owner, &genhighbay.ListServiceImportFilesPayload{
+		OpID: opID, Commit: commit, Query: &query,
 	})
 	require.NoError(t, err)
-	assert.Nil(t, page.NextCursor)
-	require.Len(t, page.Groups, 1)
-	assert.Equal(t, []string{fmt.Sprintf("services/shipping/file%03d.go", serviceImportFilePageSize)}, page.Groups[0].Files)
+	assert.Equal(t, adoptionFilePageSize+1, searchPage.Total)
+	assert.Equal(t, page.Rules, searchPage.Rules)
+	require.NotNil(t, searchPage.NextCursor)
+	assert.Less(t, len(*searchPage.NextCursor), 512)
+	last, err := client.ListServiceImportFiles(owner, &genhighbay.ListServiceImportFilesPayload{
+		OpID: opID, Commit: commit, Query: &query, Cursor: searchPage.NextCursor,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, adoptionFilePageSize, last.Offset)
+	assert.Nil(t, last.NextCursor)
+	require.NotNil(t, last.PreviousCursor)
+	assert.Equal(t, []*genhighbay.ServiceImportPath{{Path: lastPath, Categories: []genhighbay.ServiceImportCategory{outside}}}, last.Files)
+	back, err := client.ListServiceImportFiles(owner, &genhighbay.ListServiceImportFilesPayload{
+		OpID: opID, Commit: commit, Query: &query, Cursor: last.PreviousCursor,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, searchPage, back)
+	_, err = client.ListServiceImportFiles(owner, &genhighbay.ListServiceImportFilesPayload{
+		OpID: opID, Commit: commit, Query: &query, Category: &outside, Cursor: searchPage.NextCursor,
+	})
+	assert.Equal(t, "unprocessable", goaErrorName(err))
+	filtered, err = client.ListServiceImportFiles(owner, &genhighbay.ListServiceImportFilesPayload{
+		OpID: opID, Commit: commit, Category: &outside,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 1, filtered.Total)
+	assert.Equal(t, last.Files, filtered.Files)
+	empty, err := client.ListServiceImportFiles(owner, &genhighbay.ListServiceImportFilesPayload{
+		OpID: opID, Commit: commit, Query: new("missing-path"), Category: &outside,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, &genhighbay.ServiceImportFilePage{
+		OpID: opID, Commit: commit, Rules: page.Rules, Files: []*genhighbay.ServiceImportPath{},
+	}, empty)
 
 	// A workspace without a check that found anything has nothing to list.
 	fresh := newControlPlane(t, Options{})

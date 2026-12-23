@@ -933,7 +933,7 @@ function openWorkspace(
           onCloseVerdictSetAside={() => { verdictSetAside = undefined; render(); }}
           card={card} selected={selected} mergedDesign={mergedDesign} session={session} workspace={workspace} working={working} changes={changes}
           buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey} settledWorkerHandles={settledWorkers}
-          adoption={adoption} agents={agents} companion={companion} onNavigate={navigate} onRender={render}
+          adoption={adoption} request={request} agents={agents} companion={companion} onNavigate={navigate} onRender={render}
         />
       </>,
     );

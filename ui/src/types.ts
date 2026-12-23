@@ -1077,6 +1077,8 @@ export interface RepositoryFindingFile {
 export interface RepositoryFindingFilePage {
   files: RepositoryFindingPath[];
   next_cursor?: string;
+  offset: number;
+  previous_cursor?: string;
   total: number;
 }
 
@@ -1243,18 +1245,15 @@ export interface ServiceImportFile {
   path: string;
 }
 
-export interface ServiceImportFileGroup {
-  category: "other_service" | "shared_package" | "direct_pulse" | "outside_service" | "ignored_source" | "client_files";
-  files: string[];
-  policy: string;
-  total: number;
-}
-
 export interface ServiceImportFilePage {
   commit: string;
-  groups: ServiceImportFileGroup[];
+  files: ServiceImportPath[];
   next_cursor?: string;
+  offset: number;
   op_id: string;
+  previous_cursor?: string;
+  rules: ServiceImportRule[];
+  total: number;
 }
 
 export interface ServiceImportFinding {
@@ -1271,9 +1270,20 @@ export interface ServiceImportGroup {
   policy: string;
 }
 
+export interface ServiceImportPath {
+  categories: ("other_service" | "shared_package" | "direct_pulse" | "outside_service" | "ignored_source" | "client_files")[];
+  path: string;
+}
+
 export interface ServiceImportReview {
   groups: ServiceImportGroup[];
   migration: ({ "type": "available"; "value": MigrationAvailable } | { "type": "unowned_files"; "value": ServiceFilesWithoutOwner });
+  total: number;
+}
+
+export interface ServiceImportRule {
+  category: "other_service" | "shared_package" | "direct_pulse" | "outside_service" | "ignored_source" | "client_files";
+  policy: string;
   total: number;
 }
 
@@ -2494,6 +2504,7 @@ export interface GetBaselineTestSourceRequest {
 
 export interface ListRepositoryFindingFilesRequest {
   "selection": string;
+  "query"?: string;
   "cursor"?: string;
 }
 
@@ -2505,6 +2516,8 @@ export interface GetRepositoryFindingFileRequest {
 export interface ListServiceImportFilesRequest {
   "op_id": string;
   "commit": string;
+  "query"?: string;
+  "category"?: "other_service" | "shared_package" | "direct_pulse" | "outside_service" | "ignored_source" | "client_files";
   "cursor"?: string;
 }
 
@@ -3030,6 +3043,9 @@ function encodeGetBaselineTestSource(request: GetBaselineTestSourceRequest): Enc
 function encodeListRepositoryFindingFiles(request: ListRepositoryFindingFilesRequest): EncodedRequest {
   const query = new URLSearchParams();
   query.set("selection", String(request.selection));
+  if (request.query !== undefined) {
+    query.set("query", String(request.query));
+  }
   if (request.cursor !== undefined) {
     query.set("cursor", String(request.cursor));
   }
@@ -3049,6 +3065,12 @@ function encodeListServiceImportFiles(request: ListServiceImportFilesRequest): E
   const query = new URLSearchParams();
   query.set("op_id", String(request.op_id));
   query.set("commit", String(request.commit));
+  if (request.query !== undefined) {
+    query.set("query", String(request.query));
+  }
+  if (request.category !== undefined) {
+    query.set("category", String(request.category));
+  }
   if (request.cursor !== undefined) {
     query.set("cursor", String(request.cursor));
   }
@@ -10796,6 +10818,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "files",
+      "offset",
       "total"
     ],
     "properties": {
@@ -10808,9 +10831,16 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "next_cursor": {
         "type": "string"
       },
+      "offset": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "previous_cursor": {
+        "type": "string"
+      },
       "total": {
         "type": "integer",
-        "minimum": 1
+        "minimum": 0
       }
     },
     "additionalProperties": false
@@ -11676,64 +11706,48 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "ServiceImportFileGroup": {
-    "type": "object",
-    "required": [
-      "category",
-      "policy",
-      "total",
-      "files"
-    ],
-    "properties": {
-      "category": {
-        "type": "string",
-        "enum": [
-          "other_service",
-          "shared_package",
-          "direct_pulse",
-          "outside_service",
-          "ignored_source",
-          "client_files"
-        ]
-      },
-      "files": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      },
-      "policy": {
-        "type": "string"
-      },
-      "total": {
-        "type": "integer",
-        "minimum": 1
-      }
-    },
-    "additionalProperties": false
-  },
   "ServiceImportFilePage": {
     "type": "object",
     "required": [
       "op_id",
       "commit",
-      "groups"
+      "files",
+      "rules",
+      "offset",
+      "total"
     ],
     "properties": {
       "commit": {
         "type": "string"
       },
-      "groups": {
+      "files": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/ServiceImportFileGroup"
+          "$ref": "#/$defs/ServiceImportPath"
         }
       },
       "next_cursor": {
         "type": "string"
       },
+      "offset": {
+        "type": "integer",
+        "minimum": 0
+      },
       "op_id": {
         "type": "string"
+      },
+      "previous_cursor": {
+        "type": "string"
+      },
+      "rules": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ServiceImportRule"
+        }
+      },
+      "total": {
+        "type": "integer",
+        "minimum": 0
       }
     },
     "additionalProperties": false
@@ -11835,6 +11849,33 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ServiceImportPath": {
+    "type": "object",
+    "required": [
+      "path",
+      "categories"
+    ],
+    "properties": {
+      "categories": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "other_service",
+            "shared_package",
+            "direct_pulse",
+            "outside_service",
+            "ignored_source",
+            "client_files"
+          ]
+        }
+      },
+      "path": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ServiceImportReview": {
     "type": "object",
     "required": [
@@ -11891,6 +11932,35 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "additionalProperties": false
           }
         ]
+      },
+      "total": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceImportRule": {
+    "type": "object",
+    "required": [
+      "category",
+      "policy",
+      "total"
+    ],
+    "properties": {
+      "category": {
+        "type": "string",
+        "enum": [
+          "other_service",
+          "shared_package",
+          "direct_pulse",
+          "outside_service",
+          "ignored_source",
+          "client_files"
+        ]
+      },
+      "policy": {
+        "type": "string"
       },
       "total": {
         "type": "integer",

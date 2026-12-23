@@ -194,24 +194,35 @@ var ServiceImportCategory = Type("ServiceImportCategory", String, func() {
 	Enum("other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files")
 })
 
-// ServiceImportFileGroup lists the files with findings in one category on one page.
-var ServiceImportFileGroup = Type("ServiceImportFileGroup", func() {
-	Description("Files with findings in one category, in the order the check found them. A category can continue on the next page.")
-	Attribute("category", ServiceImportCategory, "The rule family these files break.")
+// ServiceImportRule names a reported rule and counts its distinct paths.
+var ServiceImportRule = Type("ServiceImportRule", func() {
+	Description("One service boundary rule reported by a baseline check, with its total affected files before path filtering.")
+	Attribute("category", ServiceImportCategory, "The rule this check reported.")
 	Attribute("policy", String, "The rule family in the owner's words.")
-	Attribute("total", Int, "Number of files with findings in this category across every page.", func() { Minimum(1) })
-	Attribute("files", ArrayOf(String), "Module-relative paths of this page's files in the category.", func() { MinLength(1) })
-	Required("category", "policy", "total", "files")
+	Attribute("total", Int, "Number of distinct files with findings under this rule.", func() { Minimum(1) })
+	Required("category", "policy", "total")
+})
+
+// ServiceImportPath identifies one checked file and every rule it broke.
+var ServiceImportPath = Type("ServiceImportPath", func() {
+	Description("A module-relative file named by service source findings, with each rule the check found in it.")
+	Attribute("path", String, "The exact module-relative path to pass to get_service_import_file.")
+	Attribute("categories", ArrayOf(ServiceImportCategory), "Distinct rule families reported for the file.", func() { MinLength(1) })
+	Required("path", "categories")
 })
 
 // ServiceImportFilePage is one bounded page of the files a baseline check's findings name.
 var ServiceImportFilePage = Type("ServiceImportFilePage", func() {
-	Description("One page of the files that the service source findings of a passing baseline check name, grouped by rule family. Open a file with get_service_import_file.")
+	Description("One page of distinct matching files named by the baseline check, in the order of their first finding. Open a file with get_service_import_file.")
 	Attribute("op_id", String, "The baseline check whose findings name these files.")
 	Attribute("commit", RepositoryCommit, "The commit that check tested.")
-	Attribute("groups", ArrayOf(ServiceImportFileGroup), "This page's files by rule family.", func() { MinLength(1) })
-	Attribute("next_cursor", String, "Cursor for the next page of the same check's files. Absent on the last page.")
-	Required("op_id", "commit", "groups")
+	Attribute("files", ArrayOf(ServiceImportPath), "Matching files on this page.", func() { MaxLength(15) })
+	Attribute("rules", ArrayOf(ServiceImportRule), "Every rule reported by the check, with unfiltered counts.", func() { MinLength(1) })
+	Attribute("offset", Int, "Number of matching files before this page.", func() { Minimum(0) })
+	Attribute("total", Int, "Number of distinct files matching the applied query and rule across the check.", func() { Minimum(0) })
+	Attribute("previous_cursor", String, "Cursor for the preceding page of the same check, search and rule.")
+	Attribute("next_cursor", String, "Cursor for the following page of the same check, search and rule.")
+	Required("op_id", "commit", "files", "rules", "offset", "total")
 })
 
 // RefusedImport names the import a service boundary rule refuses in a file.
@@ -491,22 +502,26 @@ func adoptionMethods() {
 	baselineTestFailureMethods()
 	repositoryFindingFileMethods()
 	Method("list_service_import_files", func() {
-		Description("List the files that the service source findings of the current passing baseline check name, grouped by rule family, one bounded page at a time. The project owner opens one with get_service_import_file.")
+		Description("List one page of distinct matching files named by the current passing baseline check, with all the check's rule counts. The project owner opens a file with get_service_import_file.")
 		Payload(func() {
 			Attribute("op_id", String, "The baseline check the owner is reviewing, from the workspace's adoption baseline.")
 			Attribute("commit", RepositoryCommit, "The commit that check tested.")
-			Attribute("cursor", String, "Next cursor from an earlier page of the same check. Omit for the first page.", func() { MaxLength(512) })
+			Attribute("query", String, "Case-insensitive substring of a path or its printable label. Omit to list all paths in the selected rule or check.", func() { MaxLength(512) })
+			Attribute("category", ServiceImportCategory, "The rule to search. Omit to search all rules.")
+			Attribute("cursor", String, "Cursor for an adjacent page of the same check, search and rule. Omit for the first page.", func() { MaxLength(512) })
 			Required("op_id", "commit")
 		})
 		Result(ServiceImportFilePage)
 		Error("not_found", ErrorResult, "The workspace has no passing baseline check with service source findings.")
 		Error("conflict", ErrorResult, "A different baseline check replaced the one under review. Open the current review again.")
-		Error("unprocessable", ErrorResult, "The cursor is invalid or belongs to another check.")
+		Error("unprocessable", ErrorResult, "The cursor is invalid, belongs to another check, search or rule, or is past the end.")
 		Error("unavailable", ErrorResult, "The check's saved findings could not be read.")
 		HTTP(func() {
 			GET("/workspace/adoption/service-imports/files")
 			Param("op_id")
 			Param("commit")
+			Param("query")
+			Param("category")
 			Param("cursor")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)

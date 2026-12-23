@@ -1244,10 +1244,13 @@ In Discover, the project owner opens the files that the current repository
 inspection names. The [repository classifier](../internal/repoclass/inspect.go)
 records the named paths and whether each is a regular file. The
 [control plane](../internal/controlplane/repository_finding_files.go) uses that
-same list for previews, paging, and permission to open regular files. It
+same list for previews, path search, paging, and permission to open regular files. It
 rechecks the selection in the bound workspace, then reads the exact Git tree
 for a committed inspection or a regular file under the selected folder before
-its first commit. See [the file operations](REFERENCE.md#list_repository_finding_files).
+its first commit. For a service boundary check, the control plane reads the
+saved findings to derive distinct paths and rule counts across the check. Both
+lists bind their cursors to the selection and filters without storing a search
+index or reading file contents. See [the file operations](REFERENCE.md#list_repository_finding_files).
 
 Before a Studio candidate is built for verification or for the live target,
 the candidate-versus-base gate in
