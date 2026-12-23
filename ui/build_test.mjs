@@ -4080,7 +4080,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(deliveryRowLabel({ ...checking.brief, state: "brief_saved" }, checking.workspaceAdoption), "Checking service boundaries");
   const serverDiagnostic = "Code generation failed while loading the design module dependencies.\n" +
     "In the folder that holds go.mod, run: go get goa.design/story@v1.2.3, then try again.\n" +
-    "Commit any fixes, then retry.";
+    "Commit any fixes to the design module.";
   const failed = {
     ...checkedCommit, workspaceAdoption: { ...checkedCommit.workspaceAdoption, next_action: "retry_service_imports",
       import_check_failure: { message: serverDiagnostic } },
@@ -4089,7 +4089,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const retryMarkup = renderToStaticMarkup(retry);
   assert.ok(retryMarkup.includes(serverDiagnostic), "full multiline server phase and remedy must survive intact");
   assert.match(retryMarkup, /refund.csv/);
-  assert.match(retryMarkup, /locally to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*>Check again</);
+  assert.match(retryMarkup, /locally to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*>Refresh repository status</);
   assert.match(retryMarkup, />View baseline test output</);
   assert.doesNotMatch(retryMarkup, />View check output<|Design my change|Send to Architect/);
   retry.props.onStartSaved();
@@ -4119,7 +4119,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(homeRetryCards.includes(serverDiagnostic));
   assert.match(homeRetryCards, /Service boundary check failed/);
   assert.match(homeRetryCards, /Saved request: <strong>Add refund alerts<\/strong>/);
-  assert.match(homeRetryCards, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request[\s\S]*>Check again</);
+  assert.match(homeRetryCards, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request[\s\S]*>Refresh repository status</);
   assert.match(homeRetryCards, />View baseline test output</);
 
   // An older held request offers the check on the newer passing commit.
@@ -4151,7 +4151,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(homeHeldRetry.includes(`Tests passed on commit ${migrationCommit.slice(0, 7)}. Your request stays saved`));
   assert.ok(homeHeldRetry.includes(serverDiagnostic));
   assert.match(homeHeldRetry, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request/);
-  assert.doesNotMatch(homeHeldRetry, /Waiting for baseline|Start migration|>Check again</);
+  assert.doesNotMatch(homeHeldRetry, /Waiting for baseline|Start migration|>Refresh repository status</);
   const heldPrepare = WorkspaceBriefStage({
     ...checkedCommit,
     brief: heldCheckBrief,

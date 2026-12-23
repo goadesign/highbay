@@ -38882,7 +38882,7 @@ attention: !0
 case "could_not_run":
 return {
 state: "could_not_run",
-label: "Test check could not run",
+label: "Last test check could not run",
 detail: tests.reason,
 ready: !1,
 active: !1,
@@ -124169,7 +124169,7 @@ onNavigate: serviceCheckAction.onNavigate,
 children: serviceCheckAction.onRetry === void 0 ? "Open saved request to retry" : "Open saved request"
 }
 ) : null,
-retryDependencies ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Button, { variant: "ghost", disabled: disabled || retryStarting, onClick: onRefresh, children: "Check again" })
+retryDependencies ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Button, { variant: "ghost", disabled: disabled || retryStarting, onClick: onRefresh, children: "Refresh repository status" })
 ] })
 ] }) : null,
 checkControls === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
@@ -126029,7 +126029,13 @@ testerStatus.ready ? /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("p", { class
 "Acceptance tests are accepted. ",
 phase === "review_ready" ? null : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification."
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(import_jsx_runtime68.Fragment, { children: [
-testerStatus.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { className: "build-detail-note", children: testerStatus.detail }),
+testerStatus.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("p", { className: "build-detail-note", children: [
+testerStatus.state === "could_not_run" ? /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(import_jsx_runtime68.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime68.jsx)("strong", { children: "Last test check." }),
+" "
+] }) : null,
+testerStatus.detail
+] }),
 blockerText === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { className: "build-detail-note", children: blockerText }),
 testFeedback
 ] }),
@@ -131803,7 +131809,7 @@ onClick: onStartSaved,
 children: startingSaved ? migrationRestart ? "Restarting\u2026" : "Starting\u2026" : startSavedLabel
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Button, { variant: "ghost", disabled: disabled || startingSaved, onClick: onRefresh, children: "Check again" })
+/* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Button, { variant: "ghost", disabled: disabled || startingSaved, onClick: onRefresh, children: "Refresh repository status" })
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
 Button,
 {

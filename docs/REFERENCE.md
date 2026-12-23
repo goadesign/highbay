@@ -2468,6 +2468,7 @@ project. It shows its ordinary reconnect state for a lost connection.
   `checking_service_imports` means the server is checking the committed design.
   On `retry_service_imports`, `import_check_failure.message` explains why the
   check stopped. Retry from the [saved request](#start_saved_repository_brief).
+  **Refresh repository status** reads the latest checkout and saved result.
   When Highbay finds existing violations on the current `repository.commit`,
   `service_imports` gives `total` and `groups` (each
   `ServiceImportGroup` carrying `policy`, `count`, `file`, and `detail` for the

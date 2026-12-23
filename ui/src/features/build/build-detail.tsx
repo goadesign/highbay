@@ -462,7 +462,12 @@ export function BuildDetailPane({
                 : "Ready for verification."}
         </p>
       ) : <>
-        {testerStatus.detail === undefined ? null : <p className="build-detail-note">{testerStatus.detail}</p>}
+        {testerStatus.detail === undefined ? null : (
+          <p className="build-detail-note">
+            {testerStatus.state === "could_not_run" ? <><strong>Last test check.</strong>{" "}</> : null}
+            {testerStatus.detail}
+          </p>
+        )}
         {blockerText === undefined ? null : <p className="build-detail-note">{blockerText}</p>}
         {testFeedback}
       </>}

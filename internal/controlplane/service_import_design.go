@@ -25,11 +25,11 @@ import (
 func serviceCheckFailure(ctx context.Context, message string) string {
 	switch {
 	case errors.Is(context.Cause(ctx), errCheckTimeLimit):
-		return "The service check timed out. Retry the check on this commit."
+		return "The service boundary check timed out."
 	case ctx.Err() != nil:
-		return "The service check stopped before it finished. Retry the check on this commit."
+		return "The service boundary check stopped before it finished."
 	case message == "":
-		return "Highbay could not finish checking the service inventory. Retry the check on this commit."
+		return "Highbay could not finish checking the service inventory."
 	}
 	return message
 }
@@ -154,7 +154,7 @@ func (c *ControlPlane) confirmServiceImportStop(
 		return err
 	}
 	saved.ImportCheckFailure = &genhighbay.ServiceImportCheckFailure{
-		Message: "The service boundary check did not finish. Retry the check on this commit.",
+		Message: "The service boundary check did not finish on this commit.",
 	}
 	if err := c.cards.saveAdoption(saved); err != nil {
 		return err
@@ -380,7 +380,7 @@ func (c *ControlPlane) generateDesignImports(
 	if scan.Generation == nil || scan.Generation.Confirmed {
 		return serviceImportScan{}, "", errors.New("no active generation owns this service check")
 	}
-	const prepare = "Highbay could not prepare the committed Go module for the service check. Check the checkout, then retry."
+	const prepare = "Highbay could not prepare the committed Go module for the service boundary check."
 	if err := verifyCheckEvidenceName(lock); err != nil {
 		return serviceImportScan{}, prepare, err
 	}
@@ -405,15 +405,15 @@ func (c *ControlPlane) generateDesignImports(
 		Files: files, Source: designeval.SourceFromRoot(root),
 	})
 	if err != nil {
-		remedy := "\nRetry the check on this commit."
+		message := designeval.GenerationDiagnosticSummary(err)
 		if designeval.FailedOnModule(err) {
-			remedy = "\nCommit any fixes, then retry."
+			message += "\nCommit any fixes to the design module."
 		}
-		return serviceImportScan{}, designeval.GenerationDiagnosticSummary(err) + remedy, err
+		return serviceImportScan{}, message, err
 	}
 	raw, ok := generated[importguard.InventoryPath]
 	if !ok {
-		message := "Generation finished without a service inventory. Check the system diagram and service declarations, then retry."
+		message := "Generation finished without a service inventory. Check the system diagram and service declarations."
 		return serviceImportScan{}, message, fmt.Errorf("the committed design did not generate %s", importguard.InventoryPath)
 	}
 	scan, err = checkServiceSources(ctx, snapshot, raw)

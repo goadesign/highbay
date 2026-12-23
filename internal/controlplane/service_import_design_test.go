@@ -127,7 +127,7 @@ func init() {
 	require.Equal(t, genhighbay.WorkspaceNextAction("retry_service_imports"), failed.Adoption.NextAction)
 	require.NotNil(t, failed.Adoption.ImportCheckFailure)
 	assert.Contains(t, failed.Adoption.ImportCheckFailure.Message, "evaluating the design and generating files")
-	assert.Contains(t, failed.Adoption.ImportCheckFailure.Message, "retry")
+	assert.Contains(t, failed.Adoption.ImportCheckFailure.Message, "Commit any fixes to the design module.")
 	assert.NotContains(t, failed.Adoption.ImportCheckFailure.Message, "panic")
 	assert.NotContains(t, failed.Adoption.ImportCheckFailure.Message, sensitive)
 	assert.NotContains(t, failed.Adoption.ImportCheckFailure.Message, first)
@@ -203,8 +203,8 @@ func init() {
 func TestServiceCheckFailureKeepsTheStep(t *testing.T) {
 	expired, cancel := context.WithDeadlineCause(t.Context(), time.Now().Add(-time.Second), errCheckTimeLimit)
 	t.Cleanup(cancel)
-	const step = "Code generation failed while compiling the design. Commit any fixes, then retry."
-	assert.Equal(t, "The service check timed out. Retry the check on this commit.", serviceCheckFailure(expired, step))
+	const step = "Code generation failed while compiling the design. Commit any fixes to the design module."
+	assert.Equal(t, "The service boundary check timed out.", serviceCheckFailure(expired, step))
 	assert.Equal(t, step, serviceCheckFailure(t.Context(), step))
 }
 
@@ -399,6 +399,8 @@ func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
 	require.NoError(t, err)
 	assert.EqualValues(t, "retry_service_imports", view.Adoption.NextAction)
 	assert.Nil(t, view.Adoption.UnconfirmedCheck)
+	require.NotNil(t, view.Adoption.ImportCheckFailure)
+	assert.Equal(t, "The service boundary check did not finish on this commit.", view.Adoption.ImportCheckFailure.Message)
 	require.Equal(t, accepted.Adoption.Baseline, view.Adoption.Baseline)
 	saved, err := readServiceImports(dir)
 	require.NoError(t, err)

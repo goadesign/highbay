@@ -335,7 +335,7 @@ export function AdoptionPanel({
             ) : null}
             {retryDependencies ? null : (
               <Button variant="ghost" disabled={disabled || retryStarting} onClick={onRefresh}>
-                Check again
+                Refresh repository status
               </Button>
             )}
           </div>
