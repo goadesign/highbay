@@ -2836,8 +2836,11 @@ card has none). For a Studio change, `examples` must match the saved revision's
 table. It may be `[]` when the examples live on Story flows. If you send a
 different table, Highbay refuses the confirmation with `unprocessable` before
 saving anything. Use **Request a design change** to give the Architect your
-edits. The Architect saves them with [`revise_change`](#revise_change). Review
-that proposal, then agree to its examples.
+edits. To change a Flow Example, the Architect edits its Story and evaluates
+the draft before saving the new proposal with [`revise_change`](#revise_change).
+The design and coverage checks below still apply to changes to an existing
+design. Use the proposal's saved example table when agreeing after review or
+explicitly waiving the review shown.
 
 For other changes, send at least one example. You can edit or add examples at
 confirmation. Changed answers or examples give the card another
