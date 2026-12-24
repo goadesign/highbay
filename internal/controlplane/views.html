@@ -696,6 +696,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --sticky-top: var(--topbar-h);
     --dp-rest-top: var(--topbar-h);
     --dp-side-width: 480px;
+    --dp-side-gutter: 24px;
     --dp-overlay-width: 480px;
     --workspace-wide-width: 1200px;
     --design-tab-inset: clamp(16px, 3cqi, 40px);
@@ -6655,15 +6656,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   @media (min-width: 601px) {
     #highbay-workspace-view:has(.dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) {
-      --workspace-pane-w: calc(var(--dp-side-width) + 24px);
+      --workspace-pane-w: calc(var(--dp-side-width) + var(--dp-side-gutter));
     }
-    #highbay-workspace-view:has(.dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) > .change-header {
+    #highbay-workspace-view:has(.dp:is([data-place=side], [data-place=sheet]):not(:root[data-right-slot=agents] .dp)) > .change-header {
       position: sticky;
       inset-block-start: var(--topbar-h);
       z-index: 19;
       margin-inline-end: calc(-1 * var(--workspace-pane-w));
     }
-    #highbay-workspace-view:has(> .change-header) .dp[data-place=side] {
+    #highbay-workspace-view:has(> .change-header) .dp:is([data-place=side], [data-place=sheet]) {
       top: calc(var(--topbar-h) + var(--change-header-block-size));
     }
     #highbay-workspace-view > .ui-dock:not([data-expanded=true]) {
@@ -6680,13 +6681,27 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   :root[data-right-slot=agents] .dp:is([data-place=side], [data-place=overlay]) {
     display: none;
   }
-  .dp[data-place=side],
-  .dp[data-place=overlay] {
+  .dp:is([data-place=side], [data-place=overlay], [data-place=sheet]) {
     bottom: calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--s6));
   }
   .dp[data-place=sheet] {
+    right: var(--workspace-dock-w);
     left: 0;
     border-left: 0;
+  }
+  #highbay-workspace-view:has(.dp[data-place=sheet]) > :is(main, .project-header-band, .recovery-banner) {
+    visibility: hidden;
+  }
+  #highbay-workspace-view .dp[data-place=sheet] {
+    visibility: visible;
+  }
+  @media (max-width: 600px) {
+    #highbay-workspace-view:has(.dp) > :is(main, .project-header-band, .recovery-banner, .change-header) {
+      visibility: hidden;
+    }
+    #highbay-workspace-view .dp {
+      visibility: visible;
+    }
   }
   @media (width > 600px) {
     .dp[data-place=side]:not([data-has-parent]) .dp-back,
@@ -94051,7 +94066,7 @@ step.key
 }
 
 var import_react25 = __toESM(require_react());
-var import_jsx_runtime45 = __toESM(require_jsx_runtime());
+var import_jsx_runtime45 = __toESM(require_jsx_runtime()), narrowestStage = 320;
 function DetailPane({
 place,
 title,
@@ -94069,7 +94084,7 @@ children
 }) {
 let asideRef = (0, import_react25.useRef)(null), ownHeading = (0, import_react25.useRef)(null), headingRef = hostHeading ?? ownHeading, openerRef = (0, import_react25.useRef)(null), onCloseRef = (0, import_react25.useRef)(onClose);
 onCloseRef.current = onClose;
-let slotRef = (0, import_react25.useRef)(null), remainingHeading = (0, import_react25.useRef)(void 0), headingID2 = "dp-h-" + import_react25.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay";
+let slotRef = (0, import_react25.useRef)(null), remainingHeading = (0, import_react25.useRef)(void 0), headingID2 = "dp-h-" + import_react25.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay", sideFits = (0, import_react25.useSyncExternalStore)(subscribeToUsableWidth, sideFitsBesideStage, () => !0), shown2 = place === "side" && !sideFits ? "sheet" : place, coversStage = shown2 !== place, expand = coversStage ? void 0 : onExpand, collapse = place === "sheet" && !sideFits ? void 0 : onCollapse;
 return (0, import_react25.useLayoutEffect)(() => {
 let aside = asideRef.current, active = document.activeElement;
 openerRef.current = returnFocusTo ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active) ? active : null);
@@ -94081,7 +94096,11 @@ slotRef.current = null, remainingHeading.current = closeDetailSlot(id);
 };
 }, [sharesRightSlot]), (0, import_react25.useLayoutEffect)(() => {
 slotRef.current !== null && retitleDetailSlot(slotRef.current, title);
-}, [title]), (0, import_react25.useEffect)(() => (headingRef.current?.focus({ preventScroll: !0 }), () => {
+}, [title]), (0, import_react25.useLayoutEffect)(() => {
+if (!coversStage) return;
+let active = document.activeElement;
+active instanceof HTMLElement && active !== document.body && active.checkVisibility({ visibilityProperty: !0 }) || headingRef.current?.focus({ preventScroll: !0 });
+}, [coversStage]), (0, import_react25.useEffect)(() => (headingRef.current?.focus({ preventScroll: !0 }), () => {
 if (typeof document > "u") return;
 let opener = openerRef.current, fallback = remainingHeading.current, restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
 if (fallback === void 0 && opener?.closest("#highbay-agents[hidden]") != null) {
@@ -94122,7 +94141,7 @@ observer?.disconnect(), aside.style.removeProperty("left"), aside.style.removePr
 {
 ref: asideRef,
 className: "dp",
-"data-place": place,
+"data-place": shown2,
 "data-detail-pane": "",
 "data-reading-footer": readingFooter === void 0 ? void 0 : !0,
 "data-has-parent": back === void 0 ? void 0 : !0,
@@ -94162,14 +94181,14 @@ returnTo
 ) : null,
 /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "dp-titlerow", children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("h2", { id: headingID2, ref: headingRef, tabIndex: -1, children: title }),
-readingFooter === void 0 ? onExpand === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("button", { type: "button", className: "dp-expand", onClick: onExpand, children: "Expand" }) : (onExpand ?? onCollapse) === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { className: "dp-reading-width", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
+readingFooter === void 0 ? expand === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("button", { type: "button", className: "dp-expand", onClick: expand, children: "Expand" }) : (expand ?? collapse) === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { className: "dp-reading-width", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
 Button,
 {
 variant: "ghost",
-"aria-label": onCollapse === void 0 ? "Expand" : "Collapse",
-title: onCollapse === void 0 ? "Expand" : "Collapse",
-onClick: onCollapse ?? onExpand,
-children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Icon, { name: onCollapse === void 0 ? "maximize" : "restore" })
+"aria-label": collapse === void 0 ? "Expand" : "Collapse",
+title: collapse === void 0 ? "Expand" : "Collapse",
+onClick: collapse ?? expand,
+children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Icon, { name: collapse === void 0 ? "maximize" : "restore" })
 }
 ) }),
 readingFooter === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
@@ -94214,6 +94233,18 @@ children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Icon, { name: "back" })
 ]
 }
 );
+}
+function subscribeToUsableWidth(onChange) {
+if (typeof ResizeObserver > "u") return () => {
+};
+let observer = new ResizeObserver(onChange);
+return observer.observe(document.documentElement), () => observer.disconnect();
+}
+function sideFitsBesideStage() {
+let root = document.documentElement;
+if (root.clientWidth === 0) return !0;
+let tokens = window.getComputedStyle(root), needed = Number.parseFloat(tokens.getPropertyValue("--dp-side-width")) + Number.parseFloat(tokens.getPropertyValue("--dp-side-gutter")) + narrowestStage;
+return root.clientWidth >= needed;
 }
 function restingTop(el2, topbarH) {
 let top = el2.getBoundingClientRect().top;
