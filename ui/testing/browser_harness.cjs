@@ -7204,7 +7204,7 @@ async function runMigrationScenario(dt, input, facts) {
   if (!await evaluate(tab, "document.activeElement === document.querySelector('.discover-finding button')")) {
     throw new Error("Closing Compare layouts did not return to its opener");
   }
-  await evaluate(tab, `${goal("Request a change")}.click()`);
+  await activateLogControl(tab, goal("Request a change"));
   await captureBriefScreens(tab, input.capture_directory, "discover-feature-entry");
   await setViewport(tab, 1440, 900, false);
   const requestText = "Add overdue refund alerts for accounts payable.";
@@ -7450,11 +7450,16 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
   }
   await captureBriefScreens(tab, input.capture_directory, "discover-import-review");
   await setViewport(tab, 1440, 900, false);
-  await evaluate(tab, `(${fixImports}).click()`);
+  await activateLogControl(tab, fixImports);
   if (!await evaluate(tab, `(() => {
     const preview = document.querySelector('.discover-preview')?.textContent;
     return preview?.includes('replace imports that cross service boundaries') && preview.includes('uses the passing test results');
   })()`)) throw new Error("The preview did not describe repairing the reviewed imports and reusing the passing check");
+  const previewHeading = "document.querySelector('.discover-opening h1[tabindex=\"-1\"]')";
+  if (!await evaluate(tab, `document.activeElement === ${previewHeading} &&
+    getComputedStyle(${previewHeading}).outlineStyle === 'none'`)) {
+    throw new Error("Opening the preview with a pointer did not quietly focus its heading");
+  }
   if ((await evaluate(tab, overview)).migration !== undefined) throw new Error("Previewing the import plan authorized a migration");
   if (!await evaluate(tab, `(${importOutput}).length === 1 &&
     (${importOutput})[0].closest('.adoption-baseline') !== null &&
@@ -7462,6 +7467,20 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
     throw new Error("The import preview did not provide a single baseline output without a layout detour");
   }
   await captureBriefScreens(tab, input.capture_directory, "discover-import-migration-preview");
+  await setViewport(tab, 1440, 900, false);
+  await activateLogControl(tab, "document.querySelector('.discover-return button')");
+  if (!await evaluate(tab, `document.activeElement === ${fixImports}`)) throw new Error("Back did not return to the import goal");
+  for (const type of ["keyDown", "keyUp"]) {
+    await tab.dt.send("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, tab.sessionId);
+  }
+  if ((await until(tab, `(() => {
+    const heading = ${previewHeading};
+    if (document.activeElement !== heading || !heading.matches(':focus-visible')) return false;
+    const style = getComputedStyle(heading);
+    return style.outlineStyle === 'solid' && style.outlineWidth === '2px' &&
+      heading.getBoundingClientRect().width < heading.parentElement.getBoundingClientRect().width;
+  })()`)).timed_out) throw new Error("Opening the preview with Enter did not visibly focus the heading");
+  await captureBriefScreens(tab, input.capture_directory, "discover-import-migration-preview-keyboard");
   await setViewport(tab, 1440, 900, false);
   await evaluate(tab, `(${importOutput})[0].click()`);
   if ((await until(tab, `document.querySelector('[data-baseline-output] h2')?.textContent === 'Baseline check output'`)).timed_out) {

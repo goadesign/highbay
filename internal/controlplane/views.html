@@ -12526,6 +12526,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-block-start: 1px solid var(--border);
     border-radius: 0;
   }
+  .adoption-card > .adoption-boundary-review {
+    margin-block-start: 0;
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
   .adoption-boundary-outcomes {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
@@ -12579,8 +12584,17 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: var(--s4);
     min-inline-size: 0;
   }
-  .discover-opening h1:focus:not(:focus-visible) {
+  .discover-opening h1[tabindex="-1"] {
+    inline-size: fit-content;
+    max-inline-size: 100%;
+  }
+  .discover-opening h1[tabindex="-1"]:focus:not(:focus-visible) {
     outline: none;
+  }
+  .discover-opening h1[tabindex="-1"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: var(--s1);
+    border-radius: var(--s1);
   }
   .discover-repository {
     display: flex;

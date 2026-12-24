@@ -632,6 +632,12 @@ body:has(#workspace-repair-diff[open]) [data-hide-behind-diff] {
   border-radius: 0;
 }
 
+.adoption-card > .adoption-boundary-review {
+  margin-block-start: 0;
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
 /* The two decisions on existing service boundary exceptions, each with its effect. */
 .adoption-boundary-outcomes {
   display: grid;

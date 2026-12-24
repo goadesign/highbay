@@ -4,8 +4,19 @@
   min-inline-size: 0;
 }
 
-.discover-opening h1:focus:not(:focus-visible) {
+.discover-opening h1[tabindex="-1"] {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+}
+
+.discover-opening h1[tabindex="-1"]:focus:not(:focus-visible) {
   outline: none;
+}
+
+.discover-opening h1[tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: var(--s1);
+  border-radius: var(--s1);
 }
 
 .discover-repository {
