@@ -1277,12 +1277,26 @@ Before a report check prepares the tests, the control plane saves the admitted
 operation in the project build record and marks that operation active in
 check work. The report identity determines which report can receive the
 verdict. The active evidence protects the project's Tester copy even if the
-verdict write fails or another build or report replaces the checked one. A
-confirmed process stop clears the evidence and allows the same saved report
-to retry safely. When cleanup is unconfirmed, Project and Build derive the
-owner's recovery action from the operation evidence. An owner confirmation
-records the need for a fresh report before removing the active marker. A
-newer target and a replacement directory do not release the copy.
+verdict write fails or another build or report replaces the checked one. When
+Highbay proves the commands stopped, it clears the evidence and can retry the
+same report. When cleanup is unconfirmed, Project and Build derive the owner's
+recovery action from the operation evidence. Owner confirmation saves a
+stopped verdict for any queued report before removing the marker. Once
+operation cleanup finishes, the same write that releases the copy makes the
+current Tester's assignment unread. The assignment read and notice both derive
+from that saved state. Reading it keeps the same delivery generation open, so
+a Tester whose response was lost can read the full assignment again, and the
+supervisor can remind an idle Tester once. Reports leave confirmed cleanup for
+the owner to finish. After cleanup, a report can start the next check when it
+entered with the current reissue and the Tester has read that assignment. The
+save checks those facts again after inspecting Git. A newer target and a
+replacement directory do not release the copy.
+
+An interrupted confirmation can leave a stopped verdict with a step that
+tells the Tester to report again. While the saved confirmation still holds
+cleanup for that build and target, the build reader gives the Tester the
+cleanup step instead. Retrying the same owner confirmation frees the copy and
+reissues the stopped report's assignment, even if the marker is already gone.
 
 When a Builder or Tester reads an assignment, the control plane prepares the
 reply, then reloads and validates the target under the card lock before it

@@ -746,7 +746,7 @@ func refuseNoBuild(changeID, revision string, build buildFile, found bool) error
 // Builder calls verify_change or start_live_target before tests are accepted.
 func refuseTestsNotAccepted(saved testWriterAssignment) error {
 	var state, who string
-	switch saved.State {
+	switch saved.verdictState() {
 	case testsAssigned:
 		state, who = "assigned", "the test writer writes the required tests and reports them finished"
 	case testsReported:
@@ -755,7 +755,7 @@ func refuseTestsNotAccepted(saved testWriterAssignment) error {
 		state, who = "needs changes", "the test writer fixes Highbay's findings and reports again"
 	case testsCouldNotRun:
 		// The saved step is a sentence; its full stop would end the refusal early.
-		state, who = "could not run", "Highbay's check could not run ("+saved.Reason+"); the user's step: "+strings.TrimSuffix(saved.Step, ".")
+		state, who = "could not run", "Highbay's check could not run ("+saved.Reason+"); the user's step: "+strings.TrimSuffix(saved.recoveryStep(), ".")
 	}
 	return genhighbay.MakeTestsNotAccepted(fmt.Errorf("the tests of this build are not accepted; their state is %s: %s; your step: %s", state, who, testsNotAcceptedBuilderStep))
 }
@@ -767,7 +767,7 @@ func refuseTestsNotAccepted(saved testWriterAssignment) error {
 // verification or the user's step rather than instructing an agent.
 func refuseApprovalTestsNotAccepted(saved testWriterAssignment) error {
 	var state, step string
-	switch saved.State {
+	switch saved.verdictState() {
 	case testsAssigned:
 		state, step = "assigned", "the test writer writes the required tests and reports them finished; Highbay starts verification automatically when the build is ready"
 	case testsReported:
@@ -775,7 +775,7 @@ func refuseApprovalTestsNotAccepted(saved testWriterAssignment) error {
 	case testsNeedChanges:
 		state, step = "needs changes", "the test writer fixes Highbay's findings and reports again; Highbay starts verification automatically when the build is ready"
 	case testsCouldNotRun:
-		state, step = "could not run", "Highbay's check could not run ("+saved.Reason+"); the user's step: "+saved.Step
+		state, step = "could not run", "Highbay's check could not run ("+saved.Reason+"); the user's step: "+saved.recoveryStep()
 	}
 	return genhighbay.MakeTestsNotAccepted(fmt.Errorf("the tests of this build are not accepted; their state is %s: %s", state, step))
 }
