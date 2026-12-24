@@ -4797,10 +4797,20 @@ async function interruptBaselineLogRead(tab) {
       }
       state.cursors.push(request.cursor);
       if (state.mode === 'hold') {
-        return new Promise((resolve, reject) => options.signal.addEventListener('abort', () => {
-          state.aborted = true;
-          reject(options.signal.reason);
-        }, { once: true }));
+        return new Promise((resolve, reject) => {
+          const abort = () => {
+            state.aborted = true;
+            delete state.deliver;
+            reject(options.signal.reason);
+          };
+          options.signal.addEventListener('abort', abort, { once: true });
+          state.deliver = () => {
+            options.signal.removeEventListener('abort', abort);
+            delete state.deliver;
+            state.mode = 'read';
+            original(route, options).then(resolve, reject);
+          };
+        });
       }
       if (state.mode === 'fail') {
         state.mode = 'read';
@@ -4831,10 +4841,31 @@ async function interruptBaselineLogRead(tab) {
     if ((await until(tab, `Boolean(${retry}) && document.querySelector('[data-baseline-output] pre')?.textContent.includes('Running Go tests')`)).timed_out) {
       throw new Error("A later read failure did not preserve available output and offer retry");
     }
-    await evaluate(tab, `(${retry}).click(), true`);
+    await evaluate(tab, `${readState}.mode = 'hold'; (${retry}).click(); true`);
     if ((await until(tab, `${readState}.starts === 2 && ${readState}.cursors.length === 3 &&
-      ${readState}.cursors[1] === ${readState}.cursors[2]`)).timed_out) {
+      ${readState}.cursors[1] === ${readState}.cursors[2] && Boolean(${readState}.deliver)`)).timed_out) {
       throw new Error("Retry did not resume the failed cursor");
+    }
+    const log = "document.querySelector('[data-baseline-output] .check-output-text')";
+    const atEnd = `(() => {
+      const log = ${log};
+      const pane = log.closest('.dp-body');
+      const bottom = log.lastElementChild.getBoundingClientRect().bottom;
+      const bounds = pane.getBoundingClientRect();
+      return document.activeElement === log && pane.scrollHeight - pane.clientHeight - pane.scrollTop <= 1 &&
+        bottom >= bounds.top && bottom <= bounds.bottom + 1;
+    })()`;
+    const finalText = `(${log}).lastElementChild.textContent.trimEnd().endsWith('example.com/orders/integration/check23')`;
+    await evaluate(tab, `(${log}).focus({ preventScroll: true }), true`);
+    const end = { key: "End", code: "End", windowsVirtualKeyCode: 35 };
+    await tab.dt.send("Input.dispatchKeyEvent", { ...end, type: "keyDown" }, tab.sessionId);
+    await tab.dt.send("Input.dispatchKeyEvent", { ...end, type: "keyUp" }, tab.sessionId);
+    if ((await until(tab, `${atEnd} && !${finalText}`)).timed_out) {
+      throw new Error("End did not reach the last received line before the continuation arrived");
+    }
+    await evaluate(tab, `${readState}.deliver(), true`);
+    if ((await until(tab, `${finalText} && ${atEnd}`)).timed_out) {
+      throw new Error("End during a full-log read did not reveal the final saved line when it arrived");
     }
   } finally {
     await evaluate(tab, `window.fetch = ${readState}.original; delete ${readState}; true`);

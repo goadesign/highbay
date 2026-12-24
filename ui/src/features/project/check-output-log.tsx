@@ -48,7 +48,7 @@ export function CheckOutputLog({
       {loading ? <p role="status" className="adoption-output-meta">Reading saved output…</p> : null}
       {pages.length > 0 ? (
         <LoadedOutput key={cursor ?? "full"} pages={pages} loading={loading} complete={complete} disabled={disabled}
-          onReadFullOutput={atTest ? onReadFullOutput : undefined} />
+          readingFullLog={loading && !atTest} onReadFullOutput={atTest ? onReadFullOutput : undefined} />
       ) : !loading && error === null ? (
         <p className="adoption-baseline-copy">This check saved no output.</p>
       ) : null}
@@ -63,11 +63,12 @@ export function CheckOutputLog({
 
 // LoadedOutput keeps one scrollable log and lets the browser skip offscreen
 // layout. Find scans all received sections and Copy reads them in order.
-function LoadedOutput({ pages, complete, loading, disabled, onReadFullOutput }: {
+function LoadedOutput({ pages, complete, loading, disabled, readingFullLog, onReadFullOutput }: {
   pages: readonly CheckLogSection[];
   complete: boolean;
   loading: boolean;
   disabled: boolean;
+  readingFullLog: boolean;
   onReadFullOutput?: () => void;
 }) {
   const [findOpen, setFindOpen] = useState(false);
@@ -162,7 +163,7 @@ function LoadedOutput({ pages, complete, loading, disabled, onReadFullOutput }: 
       ) : null}
       {copyStatus === "" ? null : <p role="status" className="adoption-output-meta">{copyStatus}</p>}
       <CheckLogText pages={pages} match={match} matchLength={query.length} matchRequest={match?.requestedFrom}
-        outputRef={output} searchBar={searchBar} />
+        outputRef={output} searchBar={searchBar} readingFullLog={readingFullLog} />
     </>
   );
 }

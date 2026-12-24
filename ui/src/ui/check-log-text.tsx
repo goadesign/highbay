@@ -22,13 +22,14 @@ type LogPlace = {
 
 // CheckLogText keeps every section in the same native reading region so
 // scrolling, keyboard navigation, text selection, and search share it.
-export function CheckLogText({ pages, match, matchLength, matchRequest, outputRef, searchBar }: {
+export function CheckLogText({ pages, match, matchLength, matchRequest, outputRef, searchBar, readingFullLog }: {
   pages: readonly CheckLogSection[];
   match: CheckLogMatch | null | undefined;
   matchLength: number;
   matchRequest: CheckLogMatch | undefined;
   outputRef: React.RefObject<HTMLDivElement | null>;
   searchBar: React.RefObject<HTMLDivElement | null>;
+  readingFullLog: boolean;
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const columns = size.width === 0 ? 24 : Math.max(1, Math.floor((size.width - 24) / 32));
@@ -36,6 +37,7 @@ export function CheckLogText({ pages, match, matchLength, matchRequest, outputRe
   const revealed = useRef<CheckLogMatch>(undefined);
   const reading = useRef<{ size: typeof size; place: LogPlace | null }>(undefined);
   const rememberAfterLayout = useRef<() => void>(undefined);
+  const endRequested = useRef(false);
 
   useLayoutEffect(() => {
     const log = outputRef.current;
@@ -58,14 +60,27 @@ export function CheckLogText({ pages, match, matchLength, matchRequest, outputRe
     return () => observer.disconnect();
   }, [outputRef]);
 
+  // End during a whole-log read addresses its last line, including a page
+  // still in flight. Arriving text alone never brings the reader to the end.
+  useLayoutEffect(() => {
+    const log = outputRef.current;
+    const pane = log?.closest(".dp-body");
+    if (!endRequested.current || log === null || !(pane instanceof HTMLElement)) return;
+    reading.current?.place?.section.removeAttribute("data-log-reading");
+    reading.current = undefined;
+    scrollLogBoundary(log, pane, true);
+  }, [pages, outputRef]);
+
   // An explicit Find request can move the reader. A reflow returns to the
   // text they were reading, even when the Find field still has focus.
   useLayoutEffect(() => {
+    if (!readingFullLog) endRequested.current = false;
     const log = outputRef.current;
     const pane = log?.closest(".dp-body");
     if (log === null || !(pane instanceof HTMLElement) || size.width === 0) return;
     const marker = highlight.current;
     if (matchRequest !== undefined && matchRequest !== revealed.current && marker !== null) {
+      endRequested.current = false;
       revealed.current = matchRequest;
       marker.scrollIntoView({ block: "center", inline: "nearest" });
     } else {
@@ -86,10 +101,11 @@ export function CheckLogText({ pages, match, matchLength, matchRequest, outputRe
       reading.current = { size, place };
     };
     const userScroll = (event: Event) => {
-      if (sameSize()) return;
       if (event instanceof KeyboardEvent &&
           ((event.target !== log && event.target !== pane) || !scrollKeys.has(event.key))) return;
       if (event instanceof PointerEvent && event.target !== pane) return;
+      endRequested.current = false;
+      if (sameSize()) return;
       reading.current?.place?.section.removeAttribute("data-log-reading");
       reading.current = undefined;
     };
@@ -108,7 +124,7 @@ export function CheckLogText({ pages, match, matchLength, matchRequest, outputRe
       log.removeEventListener("contentvisibilityautostatechange", sectionShown, true);
       for (const input of scrollInputs) pane.removeEventListener(input, userScroll, true);
     };
-  }, [size, pages, match, matchRequest, outputRef, searchBar]);
+  }, [size, pages, match, matchRequest, outputRef, searchBar, readingFullLog]);
 
   // A 19px line and a 32px column conservatively account for wrapping
   // 12.5px monospace text, including double-width glyphs and four-space tabs.
@@ -133,10 +149,22 @@ export function CheckLogText({ pages, match, matchLength, matchRequest, outputRe
     };
   }, [outputRef, pages.length, windowed]);
 
+  function readBoundary(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.shiftKey || event.target !== event.currentTarget) return;
+    if (event.key !== "Home" && event.key !== "End") return;
+    const pane = event.currentTarget.closest(".dp-body");
+    if (!(pane instanceof HTMLElement)) return;
+    event.preventDefault();
+    const atEnd = event.key === "End";
+    endRequested.current = atEnd && readingFullLog;
+    scrollLogBoundary(event.currentTarget, pane, atEnd);
+  }
+
   let highlightRemaining = 0;
   return (
     <div className="check-output-text" aria-label="Saved check output" role="region" tabIndex={0} ref={outputRef}
-      data-check-log-windowed={windowed || undefined} onKeyDown={readBoundary}>
+      data-check-log-windowed={windowed || undefined} onKeyDown={readBoundary}
+      onBlur={() => { endRequested.current = false; }} onPointerDown={() => { endRequested.current = false; }}>
       {pages.map(({ text }, index) => {
         const startsMatch = match?.page === index;
         const start = startsMatch ? match.offset : 0;
@@ -225,19 +253,12 @@ function logVisibleTop(viewport: DOMRect, search: HTMLDivElement | null) {
   return Math.max(viewport.top, search?.getBoundingClientRect().bottom ?? viewport.top);
 }
 
-// readBoundary targets the real last or first text section even when its
+// scrollLogBoundary targets the real last or first text section even when its
 // intrinsic estimate had a different height from the laid out lines.
-function readBoundary(event: React.KeyboardEvent<HTMLDivElement>) {
-  if (event.shiftKey || event.target !== event.currentTarget) return;
-  if (event.key !== "Home" && event.key !== "End") return;
-  const pane = event.currentTarget.closest(".dp-body");
-  if (pane === null) return;
-  event.preventDefault();
-  const atEnd = event.key === "End";
-  const boundary = atEnd ? event.currentTarget.querySelector("[data-check-log-end]")
-    : event.currentTarget.firstElementChild;
+function scrollLogBoundary(log: HTMLDivElement, pane: HTMLElement, atEnd: boolean) {
+  const boundary = atEnd ? log.querySelector("[data-check-log-end]") : log.firstElementChild;
   const section = boundary?.closest(".check-output-section");
-  if (event.currentTarget.hasAttribute("data-check-log-windowed")) {
+  if (log.hasAttribute("data-check-log-windowed")) {
     section?.setAttribute("data-log-near", "");
   }
   section?.setAttribute("data-log-target", "");
