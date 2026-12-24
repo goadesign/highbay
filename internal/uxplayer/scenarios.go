@@ -48,6 +48,7 @@ var scenarios = map[string]scenarioDefinition{
 		{name: "builder-recovery-during-slide", run: reportBuilderFailure},
 		{name: "builder-copy-review", run: blockBuilderWorkingCopy},
 		{name: "builder-copy-more-work", run: expandBuilderCopyReview},
+		{name: "builder-copy-one-file-left", run: preserveExtraCopyFiles},
 		{name: "builder-copy-preserved", run: preserveBuilderWorkingCopy},
 		{name: "builder-copy-resumed", run: readResumedBuilderCopy},
 	}),

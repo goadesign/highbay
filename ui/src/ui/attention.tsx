@@ -9,7 +9,7 @@ import {
 } from "../domain/conversation";
 import type { WorkspaceAddress } from "../domain/journey";
 import { startupAttention } from "../domain/service-startup";
-import { copyReviewTitle, formatRelativeTime, formatSenderName, needsYouLabel, unexpectedCopyFiles, type ChangeTitle } from "../domain/roles";
+import { copyReviewTitle, formatRelativeTime, formatSenderName, needsYouLabel, uncommittedCopyFiles, type ChangeTitle } from "../domain/roles";
 import type {
   PersonQuestionRequest, TeamMessage, TeamRoleState, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceOverview, WorkspaceProposal,
 } from "../types";
@@ -207,7 +207,7 @@ export function NeedsYouTray({
                               <Badge variant="warning">Build</Badge>
                               <strong>{copyReviewTitle(item?.worker.service_key, serviceTitles, singleServiceKey)}</strong>
                             </div>
-                            {count === undefined ? null : <span>{unexpectedCopyFiles(count)}</span>}
+                            {count === undefined ? null : <span>{uncommittedCopyFiles(count)}</span>}
                           </div>
                         </WorkspaceLink>
                       </li>

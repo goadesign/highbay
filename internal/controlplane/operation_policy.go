@@ -101,6 +101,8 @@ var operationRoles = map[string][]CallerKind{
 	"check_build_working_copy":      {CallerUser},
 	"list_build_working_copy_files": {CallerUser},
 	"get_build_working_copy_file":   {CallerUser},
+	"list_service_commit_files":     {CallerUser},
+	"get_service_commit_file":       {CallerUser},
 	"list_target_verifications":     {CallerUser},
 	"prepare_merge_review":          {CallerUser}, "list_merge_review_files": {CallerUser}, "get_merge_review_file": {CallerUser},
 	"review_verification":            {CallerUser},
@@ -380,6 +382,8 @@ func applyOperationPolicy(
 	e.CheckBuildWorkingCopy = wrap("check_build_working_copy", e.CheckBuildWorkingCopy)
 	e.ListBuildWorkingCopyFiles = wrap("list_build_working_copy_files", e.ListBuildWorkingCopyFiles)
 	e.GetBuildWorkingCopyFile = wrap("get_build_working_copy_file", e.GetBuildWorkingCopyFile)
+	e.ListServiceCommitFiles = wrap("list_service_commit_files", e.ListServiceCommitFiles)
+	e.GetServiceCommitFile = wrap("get_service_commit_file", e.GetServiceCommitFile)
 	e.SetAsideChange = wrap("set_aside_change", e.SetAsideChange)
 	e.RestoreSetAsideChange = wrap("restore_set_aside_change", e.RestoreSetAsideChange)
 	e.RebuildFromScratch = wrap("rebuild_from_scratch", e.RebuildFromScratch)

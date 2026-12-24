@@ -77,6 +77,8 @@ export interface BuildServiceSummary {
   title: string;
   detail: string;
   state: BuilderSliceProgress["state"];
+  // The checked commit is present only while this service has a checked slice.
+  sliceCommit?: string;
   workerHandle?: string;
   conflicts: readonly string[];
   checked: boolean;
@@ -215,7 +217,7 @@ export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["b
       detail = workerBlockerSummary(blocker.blocker);
     } else if (update !== undefined) {
       detail = updateStatus[update];
-    } else if (slice.state === "active" || slice.state === "needs_changes") {
+    } else if (sliceIsWorking(slice.state)) {
       if (target.paused) {
         detail = attached.has(slice.service_key) ? "Terminal open" : "Paused";
       } else if (target.phase === "repairing") {
@@ -230,12 +232,13 @@ export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["b
       (slice.state === "needs_changes" && target.paused)
     );
     const active = !checked && !attention && !target.paused &&
-      (slice.state === "active" || slice.state === "needs_changes" || update === "updating" || update === "rechecking");
+      (sliceIsWorking(slice.state) || update === "updating" || update === "rechecking");
     return {
       id: slice.service_key,
       title: slice.service_key,
       detail,
       state: slice.state,
+      sliceCommit: slice.state === "checked" ? slice.slice_commit : undefined,
       workerHandle: slice.worker_handle,
       conflicts: slice.conflict_paths,
       checked,
@@ -245,6 +248,28 @@ export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["b
       blocker,
     };
   });
+}
+
+// sliceIsWorking says a Builder is working on the slice in its copy, the
+// states in which Highbay reads that copy's files for the owner.
+export function sliceIsWorking(state: BuilderSliceProgress["state"]): boolean {
+  return state === "active" || state === "needs_changes";
+}
+
+// ServiceFilesSource pins the kind of evidence selected in Build.
+export type ServiceFilesSource =
+  | { type: "working_copy"; lastCheckPath?: string }
+  | { type: "checked"; commit: string };
+
+// serviceFilesSource identifies the evidence available from this service row.
+export function serviceFilesSource(
+  service: Pick<BuildServiceSummary, "state" | "sliceCommit">,
+): ServiceFilesSource | undefined {
+  if (sliceIsWorking(service.state)) return { type: "working_copy" };
+  if (service.state === "checked" && service.sliceCommit !== undefined) {
+    return { type: "checked", commit: service.sliceCommit };
+  }
+  return undefined;
 }
 
 // builderRoleForSlice resolves the live TeamRoleState assigned to one service slice.

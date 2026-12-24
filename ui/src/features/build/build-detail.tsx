@@ -11,11 +11,11 @@ import {
 } from "../../domain/roles";
 import { startupAttention, type StartupChanges } from "../../domain/service-startup";
 import type {
-  AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress,
+  AutoVerifyFailure, BuilderSliceProgress, BuildTargetProgress, BuildVerificationProgress,
   BuildWorkerBlocker, TeamRoleState, VerificationAttempt, VerificationFailure, WorkspaceActivity, WorkspaceAgentActivity,
 } from "../../types";
 import {
-  describeWorkerBlocker, describeWorkersWaiting, describeWorkerWait, isStartableBlocker, workerWait,
+  describeWorkerBlocker, describeWorkersWaiting, describeWorkerWait, isStartableBlocker, serviceFilesSource, workerWait,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus, type WorkerWait,
 } from "./build-model";
 import { ServiceStartupReviewCard } from "./service-startup-review";
@@ -35,6 +35,9 @@ export interface BuildServiceDetailRow {
   rechecking?: boolean;
   attention?: boolean;
   conflicts: readonly string[];
+  // A working or checked slice can have files to review.
+  state: BuilderSliceProgress["state"];
+  sliceCommit?: string;
   address?: WorkspaceAddress;
   builder?: TeamRoleState;
   // activity is the Builder's live activity, for its actions in this row.
@@ -94,6 +97,8 @@ export interface BuildDetailPaneProps {
   testFeedback?: React.ReactNode;
   onNavigate: (address: WorkspaceAddress) => void;
   onFocusAgent?: (role: TeamRoleState, opener: HTMLButtonElement) => void;
+  // onReviewFiles opens the evidence available for a working or checked service.
+  onReviewFiles?: (serviceKey: string) => void;
   onVerifyNow?: () => void;
   onApproveStartup?: (version: string) => void;
   onMessageTester?: () => void;
@@ -286,7 +291,8 @@ export function BuildDetailPane({
   allReady = false, loadingSlices = false, preparationSteps, services,
   testerStatus, testerRole, testerActivity, testerReport, testerBlocker, verification, verificationReplies, autoVerifyFailure, hasRecovery,
   serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
-  onNavigate, onFocusAgent, onVerifyNow, onApproveStartup, onMessageTester, onOpenRow, serviceStartup, startupChanges,
+  onNavigate, onFocusAgent, onReviewFiles, onVerifyNow, onApproveStartup, onMessageTester, onOpenRow, serviceStartup,
+  startupChanges,
 }: BuildDetailPaneProps) {
   if (selectedRow === undefined) {
     return <p className="build-detail-note">{loadingSlices ? "Loading build progress…" : "Preparing build workspace…"}</p>;
@@ -335,6 +341,8 @@ export function BuildDetailPane({
     // clearing moves nothing above it. The recovery banner names stopped and
     // unavailable workers.
     const wait = service.checked ? undefined : workerWait(service.blocker);
+    const reviewFiles = onReviewFiles === undefined || serviceFilesSource(service) === undefined
+      ? undefined : () => onReviewFiles(service.id);
     const blockerText = service.blocker !== undefined && !(hasRecovery && isStartableBlocker(service.blocker))
       ? describeWorkerBlocker(service.blocker, serviceTitles)
       : undefined;
@@ -410,11 +418,16 @@ export function BuildDetailPane({
           </Alert>
         )}
       </>}
-      {service.activity === undefined ? (
-        wait === undefined ? null : <p className="build-detail-note">{describeWorkerWait(wait, false, serviceTitles)}</p>
-      ) : (
+      {service.activity === undefined ? <>
+        {reviewFiles === undefined ? null : (
+          <div className="workspace-actions">
+            <Button variant="secondary" disabled={offline || busy} onClick={reviewFiles}>Review files</Button>
+          </div>
+        )}
+        {wait === undefined ? null : <p className="build-detail-note">{describeWorkerWait(wait, false, serviceTitles)}</p>}
+      </> : (
         <BuildWorkerControls role={role} activity={service.activity} actions={workerActions} wait={wait}
-          offline={offline} busy={busy} serviceTitles={serviceTitles}>
+          offline={offline} busy={busy} serviceTitles={serviceTitles} onReviewFiles={reviewFiles}>
           {service.report === undefined ? null : (
             <BuildWorkerReport role={role} activity={service.report} label="Builder checklist"
               offline={offline} targetID={targetID} serviceTitles={serviceTitles} />
@@ -684,8 +697,9 @@ function startupFailureText(
 // BuildWorkerControls holds the selected worker's actions with that agent:
 // Message and any restart above, then its report when it has one to show, then
 // Open terminal in the last row. While the agent waits for the person, the
-// reason sits beside Open terminal, or is the last line without one.
-function BuildWorkerControls({ role, activity, actions, wait, offline, busy, serviceTitles, children }: {
+// reason sits beside Open terminal, or is the last line without one. A
+// working Builder's row also offers Review files.
+function BuildWorkerControls({ role, activity, actions, wait, offline, busy, serviceTitles, onReviewFiles, children }: {
   role?: TeamRoleState;
   activity: WorkspaceAgentActivity;
   actions?: BuildWorkerActions;
@@ -693,6 +707,7 @@ function BuildWorkerControls({ role, activity, actions, wait, offline, busy, ser
   offline: boolean;
   busy: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
+  onReviewFiles?: () => void;
   children?: React.ReactNode;
 }) {
   const { state } = activity;
@@ -701,14 +716,20 @@ function BuildWorkerControls({ role, activity, actions, wait, offline, busy, ser
   );
   const needsTerminal = restart === undefined && agentActivityTone(state) === "you";
   const disabled = offline || busy;
+  const messageable = role !== undefined && actions !== undefined;
   return <>
-    {role === undefined || actions === undefined ? null : (
+    {!messageable && onReviewFiles === undefined ? null : (
       <div className="workspace-actions">
-        <Button variant="secondary" disabled={disabled} onClick={() => actions.message(role)}>Message</Button>
-        {restart !== undefined ? (
-          <Button variant="secondary" disabled={disabled || actions.restarting}
-            data-activity-recovery="" onClick={() => actions.restart(role)}>{restart}</Button>
-        ) : null}
+        {role === undefined || actions === undefined ? null : <>
+          <Button variant="secondary" disabled={disabled} onClick={() => actions.message(role)}>Message</Button>
+          {restart !== undefined ? (
+            <Button variant="secondary" disabled={disabled || actions.restarting}
+              data-activity-recovery="" onClick={() => actions.restart(role)}>{restart}</Button>
+          ) : null}
+        </>}
+        {onReviewFiles === undefined ? null : (
+          <Button variant="secondary" disabled={disabled} onClick={onReviewFiles}>Review files</Button>
+        )}
       </div>
     )}
     {children}

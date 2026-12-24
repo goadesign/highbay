@@ -131,6 +131,8 @@ type Server struct {
 	CheckBuildWorkingCopy         http.Handler
 	ListBuildWorkingCopyFiles     http.Handler
 	GetBuildWorkingCopyFile       http.Handler
+	ListServiceCommitFiles        http.Handler
+	GetServiceCommitFile          http.Handler
 	SetAsideChange                http.Handler
 	RestoreSetAsideChange         http.Handler
 	RebuildFromScratch            http.Handler
@@ -307,8 +309,10 @@ func New(
 			{"FinishBuildSetup", "POST", "/build/target/{target_id}/finish-setup"},
 			{"StartBuildWorkers", "POST", "/build/target/{target_id}/start-workers"},
 			{"CheckBuildWorkingCopy", "POST", "/build/target/{target_id}/working-copy-reviews/{review_id}/check"},
-			{"ListBuildWorkingCopyFiles", "GET", "/build/target/{target_id}/working-copy-reviews/{review_id}/files"},
-			{"GetBuildWorkingCopyFile", "GET", "/build/target/{target_id}/working-copy-reviews/{review_id}/file"},
+			{"ListBuildWorkingCopyFiles", "GET", "/build/target/{target_id}/services/{service_key}/working-copy/files"},
+			{"GetBuildWorkingCopyFile", "GET", "/build/target/{target_id}/services/{service_key}/working-copy/file"},
+			{"ListServiceCommitFiles", "GET", "/build/target/{target_id}/services/{service_key}/commit/files"},
+			{"GetServiceCommitFile", "GET", "/build/target/{target_id}/services/{service_key}/commit/file"},
 			{"SetAsideChange", "POST", "/build/set-aside"},
 			{"RestoreSetAsideChange", "POST", "/build/set-aside/restore"},
 			{"RebuildFromScratch", "POST", "/build/target/{target_id}/rebuild"},
@@ -454,6 +458,8 @@ func New(
 		CheckBuildWorkingCopy:         NewCheckBuildWorkingCopyHandler(e.CheckBuildWorkingCopy, mux, decoder, encoder, errhandler, formatter),
 		ListBuildWorkingCopyFiles:     NewListBuildWorkingCopyFilesHandler(e.ListBuildWorkingCopyFiles, mux, decoder, encoder, errhandler, formatter),
 		GetBuildWorkingCopyFile:       NewGetBuildWorkingCopyFileHandler(e.GetBuildWorkingCopyFile, mux, decoder, encoder, errhandler, formatter),
+		ListServiceCommitFiles:        NewListServiceCommitFilesHandler(e.ListServiceCommitFiles, mux, decoder, encoder, errhandler, formatter),
+		GetServiceCommitFile:          NewGetServiceCommitFileHandler(e.GetServiceCommitFile, mux, decoder, encoder, errhandler, formatter),
 		SetAsideChange:                NewSetAsideChangeHandler(e.SetAsideChange, mux, decoder, encoder, errhandler, formatter),
 		RestoreSetAsideChange:         NewRestoreSetAsideChangeHandler(e.RestoreSetAsideChange, mux, decoder, encoder, errhandler, formatter),
 		RebuildFromScratch:            NewRebuildFromScratchHandler(e.RebuildFromScratch, mux, decoder, encoder, errhandler, formatter),
@@ -606,6 +612,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.CheckBuildWorkingCopy = m(s.CheckBuildWorkingCopy)
 	s.ListBuildWorkingCopyFiles = m(s.ListBuildWorkingCopyFiles)
 	s.GetBuildWorkingCopyFile = m(s.GetBuildWorkingCopyFile)
+	s.ListServiceCommitFiles = m(s.ListServiceCommitFiles)
+	s.GetServiceCommitFile = m(s.GetServiceCommitFile)
 	s.SetAsideChange = m(s.SetAsideChange)
 	s.RestoreSetAsideChange = m(s.RestoreSetAsideChange)
 	s.RebuildFromScratch = m(s.RebuildFromScratch)
@@ -757,6 +765,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountCheckBuildWorkingCopyHandler(mux, h.CheckBuildWorkingCopy)
 	MountListBuildWorkingCopyFilesHandler(mux, h.ListBuildWorkingCopyFiles)
 	MountGetBuildWorkingCopyFileHandler(mux, h.GetBuildWorkingCopyFile)
+	MountListServiceCommitFilesHandler(mux, h.ListServiceCommitFiles)
+	MountGetServiceCommitFileHandler(mux, h.GetServiceCommitFile)
 	MountSetAsideChangeHandler(mux, h.SetAsideChange)
 	MountRestoreSetAsideChangeHandler(mux, h.RestoreSetAsideChange)
 	MountRebuildFromScratchHandler(mux, h.RebuildFromScratch)
@@ -6514,7 +6524,7 @@ func MountListBuildWorkingCopyFilesHandler(mux goahttp.Muxer, h http.Handler) {
 			h.ServeHTTP(w, r)
 		}
 	}
-	mux.Handle("GET", "/build/target/{target_id}/working-copy-reviews/{review_id}/files", f)
+	mux.Handle("GET", "/build/target/{target_id}/services/{service_key}/working-copy/files", f)
 }
 
 // NewListBuildWorkingCopyFilesHandler creates a HTTP handler which loads the
@@ -6568,7 +6578,7 @@ func MountGetBuildWorkingCopyFileHandler(mux goahttp.Muxer, h http.Handler) {
 			h.ServeHTTP(w, r)
 		}
 	}
-	mux.Handle("GET", "/build/target/{target_id}/working-copy-reviews/{review_id}/file", f)
+	mux.Handle("GET", "/build/target/{target_id}/services/{service_key}/working-copy/file", f)
 }
 
 // NewGetBuildWorkingCopyFileHandler creates a HTTP handler which loads the
@@ -6590,6 +6600,112 @@ func NewGetBuildWorkingCopyFileHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get_build_working_copy_file")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountListServiceCommitFilesHandler configures the mux to serve the "highbay"
+// service "list_service_commit_files" endpoint.
+func MountListServiceCommitFilesHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/build/target/{target_id}/services/{service_key}/commit/files", f)
+}
+
+// NewListServiceCommitFilesHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "list_service_commit_files" endpoint.
+func NewListServiceCommitFilesHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeListServiceCommitFilesRequest(mux, decoder)
+		encodeResponse = EncodeListServiceCommitFilesResponse(encoder)
+		encodeError    = EncodeListServiceCommitFilesError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list_service_commit_files")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetServiceCommitFileHandler configures the mux to serve the "highbay"
+// service "get_service_commit_file" endpoint.
+func MountGetServiceCommitFileHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/build/target/{target_id}/services/{service_key}/commit/file", f)
+}
+
+// NewGetServiceCommitFileHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "get_service_commit_file" endpoint.
+func NewGetServiceCommitFileHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetServiceCommitFileRequest(mux, decoder)
+		encodeResponse = EncodeGetServiceCommitFileResponse(encoder)
+		encodeError    = EncodeGetServiceCommitFileError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_service_commit_file")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

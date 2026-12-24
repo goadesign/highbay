@@ -6523,19 +6523,19 @@ async function openBuilderCopyReview(tab, captureDir, scenario, viewports, theme
   const needsYou = await until(tab, `(() => {
     const tray = document.querySelector("#highbay-needs-you-tray");
     return [...(tray?.querySelectorAll("a") ?? [])].some(link =>
-      link.textContent.includes("Unexpected changes") && link.textContent.includes("1 unexpected file"));
+      link.textContent.includes("working copy") && link.textContent.includes("1 uncommitted file"));
   })()`);
   if (needsYou.timed_out) throw new Error("Needs you did not show the saved path count");
   // The tray fades in over the page: capture it once it is opaque.
   await waitForFiniteAnimations(tab, "document.getAnimations()", "Needs you opening");
   const trayView = await measureAndCaptureViewports(tab, captureDir, scenario, "copy-review-needs-you", viewports, themes);
   await evaluate(tab, `[...document.querySelectorAll("#highbay-needs-you-tray a")]
-    .find(link => link.textContent.includes("Unexpected changes")).click()`);
+    .find(link => link.textContent.includes("working copy")).click()`);
   const build = await until(tab, `(() => {
     const review = document.querySelector("[data-copy-review]");
-    return review?.textContent.includes("1 unexpected file") && review.textContent.includes("library-notes.txt") &&
+    return review?.textContent.includes("found 1 file.") && review.textContent.includes("library-notes.txt") &&
       document.querySelector(".build-detail-head") &&
-      document.activeElement === review.querySelector('[data-primary-action="true"]');
+      document.activeElement === review.querySelector('[data-copy-review-heading]');
   })()`);
   if (build.timed_out) throw new Error("Build did not show the same working copy evidence");
   await setQuestionActivity(tab, false);
@@ -6556,12 +6556,16 @@ async function pressEnterOn(tab, control) {
   await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyUp" }, tab.sessionId);
 }
 
+// buildFilesAction opens the selected service's working copy file list.
+const buildFilesAction = `Array.from(document.querySelectorAll("#build-stage-detail button"))
+  .find(button => button.textContent.trim() === "Review files")`;
+
 // checkFilesFocusAcrossUpdate opens the working copy files from the keyboard
 // at 1440 px and lets the next scenario step arrive while they are open. The
 // files keep focus through the update, and Escape still returns it to the
 // action that opened them. It returns the new step's state.
 async function checkFilesFocusAcrossUpdate(tab, origin, viewport, theme) {
-  const opener = 'document.querySelector(\'[data-copy-review] [data-primary-action="true"]\')';
+  const opener = buildFilesAction;
   const describe = `({ slot: document.documentElement.dataset.rightSlot ?? null,
     files: document.querySelector(".dp") !== null,
     focus: document.activeElement?.tagName + " " + (document.activeElement?.textContent ?? "").trim().slice(0, 40) })`;
@@ -6595,7 +6599,7 @@ async function checkDetailSharesAgentsPlace(tab, viewport, theme) {
   const draft = "Keep this draft beside the files";
   const shown = (selector) => `(document.querySelector(${JSON.stringify(selector)})?.getClientRects().length ?? 0) > 0`;
   const composer = 'document.querySelector("#highbay-agents .workspace-channel textarea")';
-  const opener = 'document.querySelector(\'[data-copy-review] [data-primary-action="true"]\')';
+  const opener = buildFilesAction;
   const slot = (value) => value === undefined
     ? "document.documentElement.dataset.rightSlot === undefined"
     : `document.documentElement.dataset.rightSlot === "${value}"`;
@@ -6647,7 +6651,7 @@ async function checkDetailSharesAgentsPlace(tab, viewport, theme) {
   await press("Agents", 'document.getElementById("highbay-agents-toggle")');
   await expect("Agents did not bring back the waiting panel with its draft and a way back to the files",
     `${slot("agents")} && ${shown("#highbay-agents")} && !${shown(".dp")} && ${kept} && !${box} &&
-      document.querySelector("#highbay-agents .ui-dock-return")?.innerText.includes("Working copy files")`);
+      document.querySelector("#highbay-agents .ui-dock-return")?.innerText.includes("Builder’s files")`);
   await setViewportAndTheme(tab, { name: "laptop", width: 1280, height: 820 }, theme);
   await expect("below 1360 px the files and the panel did not both show without overlapping",
     `${slot()} && ${shown("#highbay-agents")} && ${shown(".dp")} && ${kept} &&
@@ -6693,7 +6697,8 @@ async function recheckBuilderCopy(tab, origin, remaining, checkingCapture) {
     const rect = button.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
     const y = rect.top + rect.height / 2;
-    return button.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+    const warningTop = button.closest("[data-copy-review]").getBoundingClientRect().top;
+    return button.contains(document.elementFromPoint(x, y)) ? { x, y, offset: rect.top - warningTop } : null;
   })()`);
   if (point === null) throw new Error("Build did not offer a visible recheck for the saved review");
   if (checkingCapture !== undefined) {
@@ -6705,7 +6710,7 @@ async function recheckBuilderCopy(tab, origin, remaining, checkingCapture) {
     const requestPaused = checkingCapture === undefined ? null : tab.dt.waitForEvent(event =>
       event.sessionId === tab.sessionId && event.method === "Fetch.requestPaused" &&
       event.params.request.method === "POST", "the owner's working copy recheck");
-    const press = { ...point, button: "left", clickCount: 1 };
+    const press = { x: point.x, y: point.y, button: "left", clickCount: 1 };
     await tab.dt.send("Input.dispatchMouseEvent", { ...press, type: "mousePressed" }, tab.sessionId);
     await tab.dt.send("Input.dispatchMouseEvent", { ...press, type: "mouseReleased" }, tab.sessionId);
     if (requestPaused !== null) {
@@ -6718,23 +6723,32 @@ async function recheckBuilderCopy(tab, origin, remaining, checkingCapture) {
       await capturePNG(tab, checkingCapture);
       await tab.dt.send("Fetch.continueRequest", { requestId: params.requestId }, tab.sessionId);
     }
-    const expected = remaining === 0 ? 'document.querySelector("[data-copy-review]") === null' : `(() => {
+    const expected = remaining === 0 ? `document.querySelector("[data-copy-review]") === null &&
+      document.activeElement === document.querySelector("#build-stage-detail h2")` : `(() => {
       const review = document.querySelector("[data-copy-review]");
       const files = review?.querySelector('[aria-label="Files from the last check"]');
-      const browse = review?.querySelector('[data-primary-action="true"]');
       const recheck = review?.querySelector("[data-copy-review-check]");
       return review?.dataset.copyReview === ${JSON.stringify(reviewID)} &&
-        review.textContent.includes("${remaining} unexpected files") &&
-        files?.querySelectorAll("li button code").length === 5 &&
-        files.lastElementChild.textContent.trim() === "and ${remaining - 5} more" &&
-        browse?.textContent.trim() === "Review current files" && !browse.disabled &&
-        recheck !== null && !recheck.disabled && recheck.dataset.primaryAction === undefined &&
-        (browse.compareDocumentPosition(recheck) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+        review.textContent.includes("found ${remaining} file${remaining === 1 ? "" : "s"}.") &&
+        files?.querySelectorAll("li button code").length === ${Math.min(remaining, 5)} &&
+        ${remaining > 5 ? `files.lastElementChild.textContent.trim() === "and ${remaining - 5} more"` :
+      'files.lastElementChild.textContent.trim() === "library-notes.txt"'} &&
+        recheck === document.activeElement && !recheck.disabled && recheck.dataset.primaryAction === "true" &&
+        Array.from(review.querySelectorAll("button")).every(button => button.textContent.trim() !== "Review files") &&
         (recheck.compareDocumentPosition(files) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     })()`;
     const checked = await until(tab, expected);
     if (checked.timed_out) throw new Error("The working copy recheck did not show the expected saved state");
     await waitForRenderedVersion(tab, origin, "copy recheck settled");
+    if (remaining !== 0) {
+      const offset = await evaluate(tab, `(() => {
+        const button = document.querySelector("[data-copy-review-check]");
+        return button.getBoundingClientRect().top - button.closest("[data-copy-review]").getBoundingClientRect().top;
+      })()`);
+      if (Math.abs(offset - point.offset) > 4) {
+        throw new Error(`The recheck button moved ${offset - point.offset}px in its warning`);
+      }
+    }
   } finally {
     // Disabling interception before the continued request settles can cancel it.
     if (checkingCapture !== undefined) await tab.dt.send("Fetch.disable", {}, tab.sessionId);
@@ -8877,17 +8891,20 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         await openBuilderCopyReview(phoneReader, "", scenarioName, [phone], [primaryTheme]);
         const visible = await until(phoneReader, `(() => {
           const review = document.querySelector('[data-copy-review]');
-          const button = review?.querySelector('[data-primary-action="true"]');
-          const instruction = review?.querySelector(':scope > p');
-          if (!button || !instruction || document.activeElement !== button) return false;
-          if (instruction.textContent.trim() !== "Save your work outside this copy before checking again.") return false;
-          const rect = button.getBoundingClientRect();
-          const note = instruction.getBoundingClientRect();
-          return note.bottom <= rect.top &&
-            instruction.contains(document.elementFromPoint(note.left + note.width / 2, note.top + note.height / 2)) &&
-            button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+          const heading = review?.querySelector('[data-copy-review-heading]');
+          const file = review?.querySelector('[aria-label="Files from the last check"] button');
+          const button = review?.querySelector('[data-copy-review-check]');
+          if (!heading || !file || !button || document.activeElement !== heading) return false;
+          const bounds = heading.getBoundingClientRect();
+          const action = button.getBoundingClientRect();
+          const actionX = action.left + action.width / 2;
+          return file.textContent.trim() === "library-notes.txt" &&
+            Boolean(button.compareDocumentPosition(file) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+            heading.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)) &&
+            button.contains(document.elementFromPoint(actionX, action.top + 2)) &&
+            button.contains(document.elementFromPoint(actionX, action.bottom - 2));
         })()`);
-        if (visible.timed_out) throw new Error("The phone review did not show the focused action below the save-work instruction");
+        if (visible.timed_out) throw new Error("The phone review did not keep its heading focused and its recheck visible above the saved paths");
         if (captureDir) {
           await capturePNG(phoneReader, path.join(captureDir, scenarioName, "copy-review-phone-opened-from-needs-you-light.png"));
         }
@@ -8903,18 +8920,38 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         await capturePNG(tab, path.join(captureDir, scenarioName, "copy-review-still-blocked-desktop-light.png"));
       }
       await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
-      const tray = await until(tab, 'document.querySelector("#highbay-needs-you-tray")?.textContent.includes("15 unexpected files")');
-      if (tray.timed_out) throw new Error("Needs you and Build disagreed on the number of unexpected files");
+      const tray = await until(tab, 'document.querySelector("#highbay-needs-you-tray")?.textContent.includes("15 uncommitted files")');
+      if (tray.timed_out) throw new Error("Needs you and Build disagreed on the number of uncommitted files");
       if (captureDir) {
         await capturePNG(tab, path.join(captureDir, scenarioName, "copy-review-still-blocked-needs-you-desktop-light.png"));
       }
       await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
     }
+    if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-one-file-left") {
+      const phone = viewports.find(viewport => viewport.name === "phone");
+      await setViewportAndTheme(tab, phone, primaryTheme);
+      try {
+        await evaluate(tab, 'document.querySelector("[data-copy-review-check]").scrollIntoView({ block: "center" })');
+        await waitForPaint(tab);
+        const before = await collectMetrics(tab);
+        await recheckBuilderCopy(tab, origin, 1);
+        await waitForPaint(tab);
+        const after = await collectMetrics(tab, before.shift_sample_at);
+        if (after.cls_stage > 0.01) throw new Error(`The phone working-copy recheck shifted the stage by ${after.cls_stage}`);
+        if (captureDir) {
+          await capturePNG(tab, path.join(captureDir, scenarioName, "copy-review-one-file-left-phone-light.png"));
+        }
+      } finally {
+        await setViewportAndTheme(tab, primaryVP, primaryTheme);
+      }
+    }
     if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-preserved") {
+      const measuredRecheck = await evaluate(tab, `document.querySelector("main button[data-variant='primary'], main a[data-variant='primary']") ===
+        document.querySelector("[data-copy-review-check]") && document.querySelector("[data-copy-review-check]") !== null`);
       await recheckBuilderCopy(tab, origin, 0);
       // The explicit owner action cleared its own button. Keep measuring the
       // remaining Build anchors and layout shift across that same transition.
-      if (beforeSnapshot.anchors.primary_action?.text === "Review current files") delete beforeSnapshot.anchors.primary_action;
+      if (measuredRecheck) delete beforeSnapshot.anchors.primary_action;
       if (captureDir) {
         await capturePNG(tab, path.join(captureDir, scenarioName, "copy-review-cleared-desktop-light.png"));
       }

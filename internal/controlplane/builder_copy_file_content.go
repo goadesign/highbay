@@ -1,5 +1,5 @@
-// A live working-copy file read compares its exact index and HEAD entries
-// separately from the regular file currently present on disk.
+// A live working-copy file read compares its exact base, HEAD and index
+// entries separately from the regular file currently present on disk.
 package controlplane
 
 import (
@@ -22,25 +22,29 @@ import (
 // file reads a selected path and refuses to display bytes if the listing,
 // index entries or file identity changed while assembling the response.
 func (read workingCopyFilesRead) file(
-	ctx context.Context, changed testwriter.CopyPathChange,
+	ctx context.Context, changed workingCopyPath,
 ) (*genhighbay.WorkingCopyFileDetail, error) {
-	versions, err := read.copy.FileEntries(ctx, read.head, changed.Path)
+	head := read.commits.Head
+	versions, err := read.copy.FileEntries(ctx, head, changed.path)
 	if err != nil {
 		return nil, err
 	}
-	current, info, err := read.workingFile(changed.Path)
+	current, info, err := read.workingFile(changed.path)
 	if err != nil {
 		return nil, err
 	}
 	detail := &genhighbay.WorkingCopyFileDetail{
-		File:    describeWorkingCopyPath(changed, workingCopyDisplayName(changed.Path)),
-		Head:    genhighbay.RepositoryCommit(read.head),
+		File:    describeWorkingCopyPath(changed, workingCopyDisplayName(changed.path)),
+		Head:    genhighbay.RepositoryCommit(head),
 		Current: current.fileText(),
+	}
+	if detail.Committed, err = read.committedChange(ctx, changed); err != nil {
+		return nil, err
 	}
 	if err := read.compareFileVersions(ctx, changed, versions, current, &detail.Index); err != nil {
 		return nil, err
 	}
-	latest, err := read.copy.FileEntries(ctx, read.head, changed.Path)
+	latest, err := read.copy.FileEntries(ctx, head, changed.path)
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +52,7 @@ func (read workingCopyFilesRead) file(
 	if err != nil {
 		return nil, err
 	}
-	latestCurrent, latestInfo, err := read.workingFile(changed.Path)
+	latestCurrent, latestInfo, err := read.workingFile(changed.path)
 	if err != nil {
 		return nil, err
 	}
@@ -56,16 +60,39 @@ func (read workingCopyFilesRead) file(
 	if latest != versions || revision != read.revision || !sameFile ||
 		current.present != latestCurrent.present || current.omitted != latestCurrent.omitted ||
 		!bytes.Equal(current.text, latestCurrent.text) {
-		return nil, genhighbay.MakeConflict(errors.New("The selected file changed. Reopen the working-copy list."))
+		return nil, genhighbay.MakeConflict(errors.New("The selected file changed. Reopen the Builder's list."))
 	}
 	return detail, nil
+}
+
+// committedChange compares the path at the assignment's base with the path
+// at HEAD through the same reader as a finished service's commit. A listing
+// that does not compare commits says so instead.
+func (read workingCopyFilesRead) committedChange(
+	ctx context.Context, changed workingCopyPath,
+) (*genhighbay.CommittedFileChange, error) {
+	change := &genhighbay.CommittedFileChange{}
+	if !read.comparesCommits(read.commits) {
+		change.Content.SetNotCompared(&genhighbay.NotComparedCommits{})
+		return change, nil
+	}
+	detail, changedByCommits, err := read.committedComparison(read.commits.Head).file(ctx, changed.path)
+	if err != nil {
+		return nil, err
+	}
+	if !changedByCommits {
+		change.Content.SetCompared(unchangedFilePatch())
+		return change, nil
+	}
+	change.Content.SetCompared(detail.patch)
+	return change, nil
 }
 
 // compareFileVersions records the index state and builds only the comparisons
 // the current status supports. Unresolved merge stages have no comparisons,
 // while the current working file can still have text.
 func (read workingCopyFilesRead) compareFileVersions(
-	ctx context.Context, changed testwriter.CopyPathChange, versions testwriter.CopyFileEntries,
+	ctx context.Context, changed workingCopyPath, versions testwriter.CopyFileEntries,
 	current fileVersion, state *genhighbay.WorkingCopyIndex,
 ) error {
 	if versions.Conflict != ([3]testwriter.CopyFileEntry{}) {
@@ -73,12 +100,12 @@ func (read workingCopyFilesRead) compareFileVersions(
 		return nil
 	}
 	resolved := &genhighbay.ResolvedWorkingCopyIndex{Staged: unchangedFilePatch(), Unstaged: unchangedFilePatch()}
-	if changed.Index != '?' {
+	if changed.index != '?' {
 		index, err := read.readGitVersion(ctx, versions.Index)
 		if err != nil {
 			return err
 		}
-		if changed.Index != ' ' {
+		if changed.index != ' ' {
 			head, err := read.readGitVersion(ctx, versions.Head)
 			if err != nil {
 				return err
@@ -87,7 +114,7 @@ func (read workingCopyFilesRead) compareFileVersions(
 				return err
 			}
 		}
-		if changed.Worktree != ' ' {
+		if changed.worktree != ' ' {
 			if resolved.Unstaged, err = compareFileVersions(ctx, read.scratch, index, current); err != nil {
 				return err
 			}

@@ -358,6 +358,8 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"check_build_working_copy":      {CallerUser},
 		"list_build_working_copy_files": {CallerUser},
 		"get_build_working_copy_file":   {CallerUser},
+		"list_service_commit_files":     {CallerUser},
+		"get_service_commit_file":       {CallerUser},
 		"stop_live_target":              {CallerUser, CallerBuilder}, "get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
 		"get_change": designReads, "preview_architecture": designReads, "get_architecture_overview": designReads, "diff": designReads, "get_verification": runReads, "list_verifications": runReads, "list_traces": common, "get_story_refresh": designReads,
 		"read_check_output": {CallerUser, CallerGuide, CallerBuilder, CallerTestRepair, CallerLegacyCleanup},

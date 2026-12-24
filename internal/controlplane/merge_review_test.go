@@ -54,10 +54,10 @@ func TestMergeReviewOwnerReadsExactOffer(t *testing.T) {
 	requireMergeRefusal(t, err, "forbidden", "project owner")
 
 	unrelated := *read
-	unrelated.File = genhighbay.MergeReviewFileKey(workingCopyFileKey("base.txt"))
+	unrelated.File = genhighbay.MergeReviewFileKey(gitPathKey("base.txt"))
 	_, err = f.cp.GetMergeReviewFile(f.ctx, &unrelated)
 	requireMergeRefusal(t, err, "not_found", "does not change")
-	unrelated.File = genhighbay.MergeReviewFileKey(workingCopyFileKey("../base.txt"))
+	unrelated.File = genhighbay.MergeReviewFileKey(gitPathKey("../base.txt"))
 	_, err = f.cp.GetMergeReviewFile(f.ctx, &unrelated)
 	requireMergeRefusal(t, err, "unprocessable", "Select a file")
 

@@ -53,6 +53,8 @@ export type DetailPanePlace = "rail" | "side" | "overlay" | "sheet";
 //     have left keyboard focus on a different control.
 //   - back: returns to a parent view inside the pane. Back uses this action
 //     while × and Escape still close the pane.
+//   - headingRef: lets a host return focus to the heading after an internal
+//     navigation removes the control that previously held focus.
 //   - bodyRef: lets a host preserve the pane body's reading position when
 //     it swaps between related views inside the same pane.
 //   - readingFooter: gives long evidence a persistent navigation bar. On
@@ -68,6 +70,7 @@ export interface DetailPaneProps {
   onClose: () => void;
   returnFocusTo?: HTMLElement;
   back?: { onClick: () => void; ref: React.Ref<HTMLButtonElement> };
+  headingRef?: React.RefObject<HTMLHeadingElement | null>;
   bodyRef?: React.Ref<HTMLDivElement>;
   readingFooter?: { leading?: React.ReactNode };
   children: React.ReactNode;
@@ -78,10 +81,12 @@ export interface DetailPaneProps {
 // sheet); a rail pane measures that host column's left edge so it runs
 // from the rail's left edge to the window's right edge and bottom.
 export function DetailPane({
-  place, title, returnTo, sub, onExpand, onCollapse, onClose, returnFocusTo, back, bodyRef, readingFooter, children,
+  place, title, returnTo, sub, onExpand, onCollapse, onClose, returnFocusTo, back,
+  headingRef: hostHeading, bodyRef, readingFooter, children,
 }: DetailPaneProps) {
   const asideRef = useRef<HTMLElement | null>(null);
-  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const ownHeading = useRef<HTMLHeadingElement | null>(null);
+  const headingRef = hostHeading ?? ownHeading;
   const openerRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;

@@ -1,12 +1,14 @@
-// This test opens the owner's live copy review through the same reads as Build.
+// These tests read the Builder's copy for one service through the same reads as Build.
 package controlplane
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -19,7 +21,9 @@ import (
 
 // TestBuilderWorkingCopyFileReads proves that paths beyond the saved summary
 // open, staged and unstaged changes both survive, unresolved merge stages
-// report no comparison, and stale reads are refused.
+// report no comparison, and stale reads are refused. The copy is on a branch
+// the person switched to, so commits are not compared but every uncommitted
+// file is listed, before and after a successful check.
 func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{CardsDir: t.TempDir()})
@@ -61,20 +65,27 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	review, ok := workspace.OpenBuild.TargetProgress.WorkerBlockers[0].Blocker.AsWorkingCopyReview()
 	require.True(t, ok)
 
-	list := &genhighbay.ListBuildWorkingCopyFilesPayload{TargetID: target, ReviewID: review.ID}
+	list := &genhighbay.ListBuildWorkingCopyFilesPayload{TargetID: target, ServiceKey: "shop"}
 	_, err = cp.ListBuildWorkingCopyFiles(builder, list)
 	assertRefused(t, err, "forbidden")
 	before, err := cp.ListBuildWorkingCopyFiles(user, list)
 	require.NoError(t, err)
+	assert.Equal(t, "builder", before.Builder)
+	assert.Equal(t, testwriter.SliceBranch(1, "shop"), before.Branch)
+	assert.Equal(t, genhighbay.RepositoryCommit(base), before.Base)
+	assert.Equal(t, genhighbay.RepositoryCommit(productionBuildGit(t, dir, "rev-parse", "HEAD")), before.Head)
+	other, ok := before.Committed.State.AsOtherBranch()
+	require.True(t, ok, "the copy is on the person's branch")
+	assert.Equal(t, "keep-local-work", other.Name)
 	// Moving the copy away leaves the review open, but neither list nor
 	// file reads can proceed. Rechecking the review also stops here.
 	moved := filepath.Join(t.TempDir(), "moved-working-copy")
 	require.NoError(t, os.Rename(dir, moved))
 	_, err = cp.ListBuildWorkingCopyFiles(user, list)
 	assertRefused(t, err, "not_found")
-	assert.ErrorContains(t, err, "The Builder's current working copy is missing.")
+	assert.ErrorContains(t, err, "The Builder's working copy is missing.")
 	_, err = cp.GetBuildWorkingCopyFile(user, &genhighbay.GetBuildWorkingCopyFilePayload{
-		TargetID: target, ReviewID: review.ID, Revision: before.Revision, File: workingCopyFileKey("rate.txt"),
+		TargetID: target, ServiceKey: "shop", Revision: before.Revision, File: gitPathKey("rate.txt"),
 	})
 	assertRefused(t, err, "not_found")
 	_, err = cp.CheckBuildWorkingCopy(user, &genhighbay.CheckBuildWorkingCopyPayload{TargetID: target, ReviewID: review.ID})
@@ -89,21 +100,21 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	lastCheck, err := cp.ListBuildWorkingCopyFiles(user, list)
 	require.NoError(t, err)
 	assert.Equal(t, []*genhighbay.WorkingCopyPathMatch{
-		{Name: "rate.txt", Key: workingCopyFileKey("rate.txt")},
-		{Name: "untracked.txt", Key: workingCopyFileKey("untracked.txt")},
+		{Name: "rate.txt", Key: gitPathKey("rate.txt")},
+		{Name: "untracked.txt", Key: gitPathKey("untracked.txt")},
 	}, lastCheck.LastCheckMatches)
 	for _, path := range []string{"GONE.txt", "other/gone.txt", testwriter.UnshownName} {
 		require.NoError(t, os.Remove(filepath.Join(dir, path)))
 	}
 	filesToSave := []string{"rate.txt", "renamed.txt", "link.txt", "removed.txt"}
-	for i := range workingCopyPageSize {
+	for i := range filePageSize {
 		name := fmt.Sprintf("entry%02d.txt", i)
 		filesToSave = append(filesToSave, name)
 		writeWorkspaceFiles(t, dir, map[string]string{name: "current\n"})
 	}
 	first, err := cp.ListBuildWorkingCopyFiles(user, list)
 	require.NoError(t, err)
-	assert.Equal(t, workingCopyPageSize+2, first.Total)
+	assert.Equal(t, filePageSize+2, first.Total)
 	require.NotNil(t, first.NextCursor)
 	list.Cursor = first.NextCursor
 	second, err := cp.ListBuildWorkingCopyFiles(user, list)
@@ -115,13 +126,16 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	require.Len(t, first.LastCheckMatches, 2)
 	assert.Equal(t, second.Files[0].Key, first.LastCheckMatches[0].Key)
 	assert.Equal(t, "rate.txt", second.Files[0].Name)
+	assert.Equal(t, " ", second.Files[0].CommittedStatus)
 	assert.Equal(t, "M", second.Files[0].IndexStatus)
 	assert.Equal(t, "M", second.Files[0].WorktreeStatus)
 	open := &genhighbay.GetBuildWorkingCopyFilePayload{
-		TargetID: target, ReviewID: review.ID, Revision: second.Revision, File: second.Files[0].Key,
+		TargetID: target, ServiceKey: "shop", Revision: second.Revision, File: second.Files[0].Key,
 	}
 	file, err := cp.GetBuildWorkingCopyFile(user, open)
 	require.NoError(t, err)
+	_, ok = file.Committed.Content.AsNotCompared()
+	assert.True(t, ok, "a copy on another branch compares no commits")
 	current, ok := file.Current.Content.AsText()
 	require.True(t, ok)
 	assert.Equal(t, "7\n", string(current))
@@ -264,10 +278,167 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	productionBuildGit(t, dir, "commit", "-m", "Preserve the person's files")
 	_, err = cp.CheckBuildWorkingCopy(user, &genhighbay.CheckBuildWorkingCopyPayload{TargetID: target, ReviewID: review.ID})
 	require.NoError(t, err)
+	// The check clears the review, but the service's Builder still works in
+	// this copy: its files stay readable with no last-check matches.
 	_, err = cp.GetBuildWorkingCopyFile(user, open)
+	assertRefused(t, err, "conflict")
+	list.Query = nil
+	writeWorkspaceFiles(t, dir, map[string]string{"rate.txt": "9\n"})
+	checked, err := cp.ListBuildWorkingCopyFiles(user, list)
+	require.NoError(t, err)
+	assert.Equal(t, 1, checked.Total)
+	assert.Empty(t, checked.LastCheckMatches, "a cleared review's paths are no longer last-check matches")
+	_, ok = checked.Committed.State.AsOtherBranch()
+	assert.True(t, ok)
+}
+
+// TestBuilderWorkingCopyCommittedChanges proves that a copy on its assigned
+// branch lists the Builder's commits since the base beside its uncommitted
+// changes, that each state where commits cannot be compared names why and
+// still lists the uncommitted files, and that reads never follow the slot to
+// a different Builder or to finished work.
+func TestBuilderWorkingCopyCommittedChanges(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{CardsDir: t.TempDir()})
+	user := asCaller("alice@example.com", CallerUser)
+	change := buildableChange(t, cp, "refunds")
+	saved := numberedTargetFixture(t, cp, change, 1)
+	base := writeAssignmentInventoryFixture(t, cp, saved.Base, shopInventoryFixture)
+	saved.BaseCommits[0], saved.Targets[0].BaseCommit = base, base
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+	branch := testwriter.SliceBranch(1, "shop")
+	copy, err := testwriter.MakeCopy(user, cp.currentWorkspaceDir(), testwriter.BuilderSlotRole(0), branch, base)
+	require.NoError(t, err)
+	dir := copy.Dir()
+	baseFiles := strings.Split(productionBuildGit(t, dir, "ls-tree", "-r", "--name-only", base), "\n")
+	require.GreaterOrEqual(t, len(baseFiles), 2)
+	edited, removed := baseFiles[0], baseFiles[1]
+	original, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(edited)))
+	require.NoError(t, err)
+	writeWorkspaceFiles(t, dir, map[string]string{edited: string(original) + "\n// edited\n", "added.txt": "first\n"})
+	productionBuildGit(t, dir, "rm", "-q", "--", removed)
+	productionBuildGit(t, dir, "add", "--", edited, "added.txt")
+	productionBuildGit(t, dir, "commit", "-m", "Builder work")
+	writeWorkspaceFiles(t, dir, map[string]string{"added.txt": "second\n", "notes.txt": "draft\n"})
+	target := genhighbay.BuildTargetID(saved.AttemptID)
+	list := &genhighbay.ListBuildWorkingCopyFilesPayload{TargetID: target, ServiceKey: "shop"}
+	statuses := func(page *genhighbay.WorkingCopyFiles) map[string]string {
+		rows := map[string]string{}
+		for _, file := range page.Files {
+			rows[file.Name] = file.CommittedStatus + file.IndexStatus + file.WorktreeStatus
+		}
+		return rows
+	}
+	open := func(page *genhighbay.WorkingCopyFiles, name string) *genhighbay.WorkingCopyFileDetail {
+		t.Helper()
+		for _, file := range page.Files {
+			if file.Name == name {
+				detail, err := cp.GetBuildWorkingCopyFile(user, &genhighbay.GetBuildWorkingCopyFilePayload{
+					TargetID: target, ServiceKey: "shop", Revision: page.Revision, File: file.Key,
+				})
+				require.NoError(t, err)
+				return detail
+			}
+		}
+		require.Failf(t, "file not listed", "%s", name)
+		return nil
+	}
+
+	// On its branch, the copy lists committed, unstaged and untracked rows.
+	listed, err := cp.ListBuildWorkingCopyFiles(user, list)
+	require.NoError(t, err)
+	_, ok := listed.Committed.State.AsCompared()
+	require.True(t, ok)
+	assert.Equal(t, map[string]string{
+		"added.txt": "A M", edited: "M  ", removed: "D  ", "notes.txt": " ??",
+	}, statuses(listed))
+	added := open(listed, "added.txt")
+	committed, ok := added.Committed.Content.AsCompared()
+	require.True(t, ok)
+	committedPatch, ok := committed.Content.AsPatch()
+	require.True(t, ok)
+	assert.Contains(t, string(committedPatch), "+first\n")
+	index, ok := added.Index.AsResolved()
+	require.True(t, ok)
+	unstaged, ok := index.Unstaged.Content.AsPatch()
+	require.True(t, ok)
+	assert.Contains(t, string(unstaged), "-first\n+second\n")
+	committed, ok = open(listed, removed).Committed.Content.AsCompared()
+	require.True(t, ok)
+	_, ok = committed.Content.AsPatch()
+	assert.True(t, ok, "a removed file shows the removed text")
+	committed, ok = open(listed, "notes.txt").Committed.Content.AsCompared()
+	require.True(t, ok)
+	_, ok = committed.Content.AsUnchanged()
+	assert.True(t, ok, "an untracked file has no committed change")
+
+	// Without a comparable branch and base, the listing says why and still
+	// lists every uncommitted file.
+	uncommitted := map[string]string{"added.txt": "  M", "notes.txt": " ??"}
+	productionBuildGit(t, dir, "switch", "-q", "--detach")
+	listed, err = cp.ListBuildWorkingCopyFiles(user, list)
+	require.NoError(t, err)
+	_, ok = listed.Committed.State.AsDetached()
+	assert.True(t, ok)
+	assert.Equal(t, uncommitted, statuses(listed))
+	_, ok = open(listed, "added.txt").Committed.Content.AsNotCompared()
+	assert.True(t, ok)
+	unrelated := productionBuildGit(t, dir, "commit-tree", "-m", "Unrelated history", "HEAD^{tree}")
+	productionBuildGit(t, dir, "branch", "-f", branch, unrelated)
+	productionBuildGit(t, dir, "switch", "-q", branch)
+	listed, err = cp.ListBuildWorkingCopyFiles(user, list)
+	require.NoError(t, err)
+	_, ok = listed.Committed.State.AsBaseNotContained()
+	assert.True(t, ok)
+	assert.Equal(t, uncommitted, statuses(listed))
+	missingBase := saved
+	missingBase.BaseCommits = map[int]string{0: strings.Repeat("e", len(base))}
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &missingBase})
+	listed, err = cp.ListBuildWorkingCopyFiles(user, list)
+	require.NoError(t, err)
+	_, ok = listed.Committed.State.AsBaseMissing()
+	assert.True(t, ok)
+	assert.Equal(t, uncommitted, statuses(listed))
+	assert.Equal(t, genhighbay.RepositoryCommit(missingBase.BaseCommits[0]), listed.Base)
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+
+	// Reads name one service's working assignment and never follow its slot.
+	_, err = cp.ListBuildWorkingCopyFiles(user, &genhighbay.ListBuildWorkingCopyFilesPayload{
+		TargetID: target, ServiceKey: "billing",
+	})
 	assertRefused(t, err, "not_found")
+	cp.builderSlotTurns[0] <- struct{}{}
 	_, err = cp.ListBuildWorkingCopyFiles(user, list)
-	assertRefused(t, err, "not_found")
+	<-cp.builderSlotTurns[0]
+	assertRefused(t, err, "working_copy_busy")
+	before, err := cp.ListBuildWorkingCopyFiles(user, list)
+	require.NoError(t, err)
+	replaced := saved
+	replaced.Slices = slices.Clone(saved.Slices)
+	replaced.Slices[0].WorkerHandle = "builder-2"
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &replaced})
+	_, err = cp.GetBuildWorkingCopyFile(user, &genhighbay.GetBuildWorkingCopyFilePayload{
+		TargetID: target, ServiceKey: "shop", Revision: before.Revision, File: before.Files[0].Key,
+	})
+	assertRefused(t, err, "conflict")
+	err = cp.readWorkingCopyFiles(user, string(target), "shop", "list", func(context.Context, workingCopyFilesRead) error {
+		saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+		return nil
+	})
+	assertRefused(t, err, "conflict")
+	assert.ErrorContains(t, err, "The service's Builder or its copy changed.")
+	queued, checked := saved, saved
+	queued.Slices = []sliceAssignment{{ServiceKey: "shop", State: "queued", WorkerSlot: -1}}
+	checked.Slices = []sliceAssignment{{
+		ServiceKey: "shop", State: "checked", WorkerSlot: 0, WorkerHandle: "builder",
+		SliceCommit: productionBuildGit(t, dir, "rev-parse", "HEAD"),
+		TreeDigest:  productionBuildGit(t, dir, "rev-parse", "HEAD^{tree}"), ProofDigest: "proof",
+	}}
+	for _, waiting := range []buildFile{queued, checked} {
+		saveProjectTargetFixture(t, cp, projectBuilds{Current: &waiting})
+		_, err = cp.ListBuildWorkingCopyFiles(user, list)
+		assertRefused(t, err, "service_not_in_progress")
+	}
 }
 
 // TestWorkingCopyDisplayNameMatchesTheBrowserRule checks the server's labels
@@ -295,7 +466,7 @@ func TestWorkingCopyDisplayNameMatchesTheBrowserRule(t *testing.T) {
 		assert.Equal(t, c.Label, workingCopyDisplayName(c.Path), "%q", c.Path)
 	}
 	// A path that is not UTF-8 is found by its label, never by a typed U+FFFD.
-	read := workingCopyFilesRead{revision: "r", paths: []testwriter.CopyPathChange{{Path: "internal/bad\xff.go"}}}
+	read := workingCopyFilesRead{revision: "r", paths: []workingCopyPath{{path: "internal/bad\xff.go", committed: ' '}}}
 	for _, search := range []struct {
 		query string
 		total int
