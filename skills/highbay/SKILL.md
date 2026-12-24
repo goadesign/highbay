@@ -192,11 +192,14 @@ Read `highbay://golden-path` for the review rules and
    `next_actions`. An owed outcome names the change and the exact revision
    to inspect: open the original request first (`get_brief` for a
    `saved_brief`, `get_change` for a `no_saved_brief`) with its relevant
-   attachments, then open `get_studio_snapshot` with the assigned `review_id`,
-   change and revision. Use the same `review_id` in `read_design_detail` to
-   inspect the relevant Flows, recorded Decision answers, verification plan,
-   contracts and saved design documents. Check which Examples appear in the
-   generated scenarios and open the unfinished Flows excluded by generation.
+   attachments, then open the exact assigned revision with `get_studio_snapshot`.
+   For the snapshot, evidence reads, and submission, follow the connected
+   server's tool descriptions and input schemas. Take the identifiers for
+   this review from the assignment and its snapshot. Use `read_design_detail`
+   to inspect the relevant Flows, recorded Decision answers, verification
+   plan, contracts and saved design documents. Check which Examples appear
+   in the generated scenarios and open the unfinished Flows excluded by
+   generation.
    Keep the workspace read-only. For a recheck, `based_on` names the revision your
    latest submitted review covered; check the repairs so the combined
    design still fulfills those commitments together. A `no_work` outcome
@@ -210,8 +213,7 @@ Read `highbay://golden-path` for the review rules and
    boundaries, and send empty `rechecks`. For an
    `early_agreement_owed` outcome, report on its `proposal_revision` with
    empty `rechecks`, even when another proposal is waiting.
-3. Use `submit_design_review` with the assigned `review_id` and the exact
-   `reviewed_revision` you inspected.
+3. Use `submit_design_review` for the exact revision you inspected.
    - Refer to a `target_key` from that proposal for a newly observed finding.
    - Use `reviewed` for a passed check, `defect` for a required repair,
      `dissent` for a design you would change that meets the requirements,
