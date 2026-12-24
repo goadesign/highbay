@@ -126740,6 +126740,21 @@ select
 function focusLeftPage() {
 return document.activeElement === null || document.activeElement === document.body;
 }
+function setAsideFocusTarget() {
+let view = document.getElementById("highbay-workspace-view");
+return view === null ? null : [
+...view.querySelectorAll("main h1[tabindex], main h2[tabindex]"),
+...view.querySelectorAll("[data-detail-pane] .dp-head h2"),
+view.querySelector(".workspace-where a[href]")
+].find((target) => {
+if (target === null || target.closest("[hidden], [inert]") !== null) return !1;
+let bounds = target.getBoundingClientRect();
+return bounds.width > 0 && bounds.height > 0 && bounds.top >= 0 && bounds.bottom <= window.innerHeight && target.contains(document.elementFromPoint?.(
+bounds.left + Math.min(bounds.width / 2, 8),
+bounds.top + bounds.height / 2
+) ?? null);
+}) ?? null;
+}
 
 var import_jsx_runtime69 = __toESM(require_jsx_runtime());
 function BuildTestFindings({ findings, error: error62, busy, onRetry, onMessageTester }) {
@@ -126865,7 +126880,7 @@ let [selection, select] = (0, import_react45.useState)();
 return /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(import_jsx_runtime69.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(WorkspaceStage, { children: /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(StageLead, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(WorkspaceLink, { address: build ?? { kind: "project" }, onNavigate, children: build === void 0 ? "Back to Work" : "Back to Build" }) }),
-/* @__PURE__ */ (0, import_jsx_runtime69.jsx)("h1", { children: "Requests in this build" }),
+/* @__PURE__ */ (0, import_jsx_runtime69.jsx)("h1", { tabIndex: -1, children: "Requests in this build" }),
 included.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("p", { children: "There are no requests in an active build." }) : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
 BuildAgreementList,
 {
@@ -127481,6 +127496,7 @@ id: "build-set-aside",
 open: selection !== void 0,
 title: selection === void 0 ? "Set this request aside?" : "Set aside \u201C".concat(selection.title, "\u201D?"),
 onClose,
+returnFocusTo: setAsideFocusTarget,
 footer: /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("div", { className: "build-confirm-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Button, { variant: "primary", onClick: onClose, children: keep }),
 stale ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Button, { variant: "secondary", disabled: busy, onClick: () => {
@@ -132707,7 +132723,7 @@ onOpenSource,
 request,
 onClose
 }) {
-let [search, setSearch] = (0, import_react65.useState)(""), [page, setPage] = (0, import_react65.useState)(), [selected, setSelected] = (0, import_react65.useState)(), [missingPath, setMissingPath] = (0, import_react65.useState)(), [file2, setFile] = (0, import_react65.useState)(), [busy, setBusy] = (0, import_react65.useState)(!1), [failure2, setFailure] = (0, import_react65.useState)(), requestRef = (0, import_react65.useRef)(null), loadedSelection = (0, import_react65.useRef)(null), firstBuilder = (0, import_react65.useRef)(void 0), opener = (0, import_react65.useRef)(null), searchInput = (0, import_react65.useRef)(null), nextSourceButton = (0, import_react65.useRef)(null), heading = (0, import_react65.useRef)(null), body = (0, import_react65.useRef)(null), back = (0, import_react65.useRef)(null), listScrollTop = (0, import_react65.useRef)(0), listUnavailable = failure2?.refusal === "list_missing", showingFile = selected !== void 0 && !listUnavailable, canRead = available && !busy && failure2?.refusal !== "ended", canReadListing = canRead && failure2?.refusal !== "changed", beginRead = (0, import_react65.useCallback)(() => {
+let [search, setSearch] = (0, import_react65.useState)(""), [page, setPage] = (0, import_react65.useState)(), [selected, setSelected] = (0, import_react65.useState)(), [missingPath, setMissingPath] = (0, import_react65.useState)(), [file2, setFile] = (0, import_react65.useState)(), [busy, setBusy] = (0, import_react65.useState)(!1), [failure2, setFailure] = (0, import_react65.useState)(), requestRef = (0, import_react65.useRef)(null), loadedSelection = (0, import_react65.useRef)(null), firstBuilder = (0, import_react65.useRef)(void 0), opener = (0, import_react65.useRef)(null), searchInput = (0, import_react65.useRef)(null), nextSourceButton = (0, import_react65.useRef)(null), heading = (0, import_react65.useRef)(null), body = (0, import_react65.useRef)(null), back = (0, import_react65.useRef)(null), listScrollTop = (0, import_react65.useRef)(0), listUnavailable = failure2?.refusal === "list_missing", showingFile = selected !== void 0 && !listUnavailable, sourceEnded = failure2?.refusal === "ended", sourceReadable = available && !sourceEnded, canRead = sourceReadable && !busy, canReadListing = canRead && failure2?.refusal !== "changed", beginRead = (0, import_react65.useCallback)(() => {
 requestRef.current?.abort();
 let controller = new AbortController();
 return requestRef.current = controller, setBusy(!0), controller.signal;
@@ -132765,7 +132781,7 @@ let listing = page?.listing, live = listing?.type === "working_copy" ? listing.v
 hour: "numeric",
 minute: "2-digit",
 second: "2-digit"
-}), refresh = available && failure2?.refusal !== "ended" && !showingFile && !listUnavailable && missingPath === void 0 ? () => void loadPage(page?.query ?? "") : void 0, nextLabel = nextSource?.type === "checked" ? "Open checked files" : "Open working files", title = "".concat(builder, "\u2019s ").concat(available ? "files" : "earlier files"), earlierNote = available ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("div", { className: "build-copy-note", role: "status", children: [
+}), refresh = sourceReadable && !showingFile && !listUnavailable && missingPath === void 0 ? () => void loadPage(page?.query ?? "") : void 0, nextLabel = nextSource?.type === "checked" ? "Open checked files" : "Open working files", title = "".concat(builder, "\u2019s ").concat(sourceReadable ? "files" : "earlier files"), earlierNote = available ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("div", { className: "build-copy-note", role: "status", children: [
 serviceLeft ? "This service is no longer in this build. You\u2019re viewing its earlier files." : nextSource?.type === "checked" && selection.source.type === "working_copy" ? "Highbay checked this service. You\u2019re viewing the earlier working files." : "These files are from an earlier state of this service.",
 nextSource === void 0 || onOpenSource === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(import_jsx_runtime94.Fragment, { children: [
 " ",
@@ -132808,7 +132824,7 @@ opener.current = event.currentTarget, setMissingPath(void 0);
 /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("div", { hidden: selected !== void 0 || listUnavailable || missingPath !== void 0, children: [
 live === void 0 || live.builder === firstBuilder.current ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { className: "build-copy-note", role: "status", children: "Another Builder now works on this service. The list shows its copy." }),
 live === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(CommittedChangesNote, { committed: live.committed }),
-available ? /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("form", { className: "build-copy-search", onSubmit: (event) => {
+sourceReadable ? /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("form", { className: "build-copy-search", onSubmit: (event) => {
 event.preventDefault(), canRead && loadPage(search);
 }, children: [
 /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
@@ -132831,7 +132847,7 @@ page === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
 FilesPage,
 {
 page,
-available,
+available: sourceReadable,
 canRead: canReadListing,
 loadPage,
 openFile,
@@ -132843,12 +132859,15 @@ setSearch(""), loadPage("");
 ] }),
 showingFile ? /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("section", { className: "build-copy-file-detail", children: [
 /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("code", { children: selected }) }),
-file2?.type === "working_copy" ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(WorkingCopyFileRead, { file: file2.value, earlier: !available }) : null,
+file2?.type === "working_copy" ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(WorkingCopyFileRead, { file: file2.value, earlier: !sourceReadable }) : null,
 file2?.type === "checked" ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(FileReviewVersions, { detail: file2.value, name: selected, diffLabel: "Checked change" }) : null,
 earlierNote
 ] }) : null,
 busy ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { role: "status", children: showingFile ? "Reading this file\u2026" : "Reading files\u2026" }) : null,
-failure2 === void 0 || busy ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { role: "status", children: failure2.message })
+failure2 === void 0 || busy ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("p", { role: "status", children: [
+failure2.message,
+sourceEnded ? " Return to Build to see which files can be opened." : null
+] })
 ]
 }
 );

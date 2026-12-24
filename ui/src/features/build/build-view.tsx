@@ -21,7 +21,7 @@ import {
   buildVerifySummary, buildWorkerStep, buildWorkerSummary, defaultSelectedBuildRow,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
 } from "./build-model";
-import { focusLeftPage, useBuildRowFocus } from "./build-row-focus";
+import { focusLeftPage, setAsideFocusTarget, useBuildRowFocus } from "./build-row-focus";
 import {
   Alert, Badge, BuildScopeCard, Button, DropdownItem, DropdownMenu, Icon, LinkButton, ModalDialog,
   StageLead, WorkspaceLink, WorkspaceStage,
@@ -312,7 +312,7 @@ export function BuildRequestsView({ build, included, setAside, busy, onNavigate 
             {build === undefined ? "Back to Work" : "Back to Build"}
           </WorkspaceLink>
         </div>
-        <h1>Requests in this build</h1>
+        <h1 tabIndex={-1}>Requests in this build</h1>
         {included.length === 0 ? <p>There are no requests in an active build.</p> : (
           <BuildAgreementList label="Requests in this build" agreements={included}
             onNavigate={onNavigate} onSetAside={busy ? undefined : select} />
@@ -954,7 +954,7 @@ export function SetAsideDialog({ selection, waiting, busy, onClose }: {
   const keep = stale ? "Close" : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build";
   const dialog = <ModalDialog id="build-set-aside" open={selection !== undefined}
     title={selection === undefined ? "Set this request aside?" : `Set aside “${selection.title}”?`}
-    onClose={onClose}
+    onClose={onClose} returnFocusTo={setAsideFocusTarget}
     footer={<div className="build-confirm-actions">
       <Button variant="primary" onClick={onClose}>{keep}</Button>
       {stale ? null : <Button variant="secondary" disabled={busy} onClick={() => {

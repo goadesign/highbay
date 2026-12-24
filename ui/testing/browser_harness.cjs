@@ -2351,20 +2351,55 @@ async function runWorkingCopyReviewScenario(dt, input) {
   // Setting the added change aside makes the first change the design source
   // again. The files and the selected row still stay.
   const actions = `document.querySelector('[aria-label="Actions for Hold refunds for returns"]')`;
-  await evaluate(tab, `(${actions}).focus()`);
-  await tab.dt.send("Input.dispatchKeyEvent", {
-    type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40,
-  }, tab.sessionId);
-  await wait(`document.activeElement?.getAttribute('role') === 'menuitem' && document.activeElement.textContent.trim() === 'Set aside'`,
-    "The added change's actions did not offer Set aside");
-  await pressEnter(tab);
+  const dialogOpen = `Boolean(document.querySelector('#build-set-aside[open]'))`;
   const confirmSetAside = `Array.from(document.querySelectorAll('#build-set-aside[open] button')).find(button => button.textContent.trim() === 'Set aside')`;
-  await wait(`Boolean(${confirmSetAside}) && !document.querySelector('#build-set-aside').inert`, "Set aside did not ask to confirm");
+  const tapKey = async (key, windowsVirtualKeyCode) => {
+    for (const type of ["keyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode }, tab.sessionId);
+    }
+  };
+  const openSetAside = async () => {
+    await evaluate(tab, `(${actions}).focus()`);
+    await tapKey("ArrowDown", 40);
+    await wait(`document.activeElement?.getAttribute('role') === 'menuitem' && document.activeElement.textContent.trim() === 'Set aside'`,
+      "The added change's actions did not offer Set aside");
+    await pressEnter(tab);
+    await wait(`Boolean(${confirmSetAside}) && !document.querySelector('#build-set-aside').inert`, "Set aside did not ask to confirm");
+  };
+  const verifySetAsideFocus = async (result) => {
+    const heading = `document.querySelector('main h1')`;
+    await wait(`document.activeElement === (${heading})`, `${result} Set aside did not return focus to the Build heading`);
+    await tapKey("Tab", 9);
+    await wait(`document.activeElement?.getAttribute('aria-label') === 'Pause build'`,
+      `Tab after ${result} Set aside did not reach the next Build action`);
+  };
+  await openSetAside();
+  await tapKey("Escape", 27);
+  await wait(`!(${dialogOpen}) && document.activeElement === (${actions}) && ${shipmentsSelected} && ${earlierFiles}`,
+    "Canceling Set aside lost focus on the original action or changed the earlier files");
+
+  const refusedMessage = "Review the current Build before setting this request aside.";
+  const refused = await fetch(input.origin + "/__test/reply", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      key: "POST /build/set-aside", status: 409, body: { name: "target_changed", message: refusedMessage },
+    }),
+  });
+  if (!refused.ok) throw new Error("Could not queue the fixture's Set aside refusal");
+  await openSetAside();
   await evaluate(tab, `(${confirmSetAside}).click()`);
-  await wait(`!(${included("Hold refunds for returns")}) && !document.querySelector('#build-set-aside[open]')`,
+  await wait(`!(${dialogOpen}) && ${included("Hold refunds for returns")} &&
+    document.querySelector('main').textContent.includes(${JSON.stringify(refusedMessage)}) && ${shipmentsSelected} && ${earlierFiles}`,
+    "A refused Set aside did not show the refusal with both requests and earlier files still visible");
+  await verifySetAsideFocus("a refused");
+
+  await openSetAside();
+  await evaluate(tab, `(${confirmSetAside}).click()`);
+  await wait(`!(${included("Hold refunds for returns")}) && !(${dialogOpen})`,
     "Set aside did not remove the added change from the build");
-  await wait(`Boolean(document.querySelector('.dp')) && ${earlierFiles} && ${shipmentsSelected}`,
+  await wait(`Boolean(document.querySelector('.dp')) && ${earlierFiles} && ${shipmentsSelected} &&
+    document.querySelector('[aria-label="Pause build"]:not(:disabled)') !== null`,
     "Setting the added change aside closed the service's files or its selected row");
+  await verifySetAsideFocus("a successful");
 
   // A new numbered build replaces this one while focus is in the files. The
   // files belong to the earlier build and close; the new build's heading

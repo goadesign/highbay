@@ -22092,6 +22092,9 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { pretendToBeVisual: true });
   dom.window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  // React can load before JSDOM and use its fallback input event setup.
+  dom.window.HTMLInputElement.prototype.attachEvent = () => {};
+  dom.window.HTMLInputElement.prototype.detachEvent = () => {};
   // The server renderer's portal is not needed: the pane renders in place here.
   const testRequire = (id) => {
     if (id === "react-dom") return { ...uiRequire("react-dom"), createPortal: (node) => node };
@@ -22161,7 +22164,7 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
   const row = { key: "rate.go", name: "rate.go", committed_status: " ", index_status: "?", worktree_status: "?" };
   const unchanged = { content: { type: "unchanged", value: {} } };
   const request = async (operation, payload) => {
-    requests.push({ operation, target: payload.target_id });
+    requests.push({ operation, target: payload.target_id, query: payload.query });
     if (refuseNext !== undefined) {
       const name = refuseNext;
       refuseNext = undefined;
@@ -22316,6 +22319,20 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
       .find((item) => item.textContent.trim() === "Review files")));
     await React.act(async () => root.render(stage("tgt-2", details("tgt-2"))));
 
+    const searchInput = () => document.querySelector('.dp [aria-label="Search files"]');
+    const typeSearch = async (value) => React.act(async () => {
+      const input = searchInput();
+      input.focus();
+      const { set } = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value");
+      set.call(input, value);
+      input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+      input.dispatchEvent(new dom.window.KeyboardEvent("keyup", { bubbles: true }));
+    });
+    await typeSearch("rate");
+    await React.act(async () => paneButton("Search").click());
+    assert.equal(requests.at(-1).query, "rate", "Search reads the live files with the submitted term");
+    await typeSearch("unsubmitted");
+
     // The owner sets the added change aside on the server, and a file read
     // races that target: tgt-2 has ended, so no read of it can succeed. Back
     // returns to the list already read without reading tgt-2 again, the
@@ -22325,27 +22342,31 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
     serverTarget = "tgt-3";
     agreements = [orders];
     const ended = "Review the current build before trying this action again.";
+    const endedWithNextStep = ended + " Return to Build to see which files can be opened.";
     await React.act(async () => fileRow().click());
-    assert.equal(refusalShown(ended), true, "the refused file says why");
+    assert.equal(Array.from(document.querySelectorAll('.dp [role="status"]')).some((node) =>
+      node.textContent.startsWith(ended)), true, "the refused file says why");
     const beforeEnded = requests.length;
     await React.act(async () => document.querySelector('.dp [aria-label="Back to files"]').click());
     assert.equal(requests.length, beforeEnded, "Back reads nothing from a target that ended");
     assert.equal(document.querySelector(".dp .file-review-rows")?.closest("[hidden]") === null, true,
       "Back shows the list already read");
-    assert.equal(refusalShown(ended), true, "the refusal stays beside the list");
     assert.equal(document.activeElement === document.querySelector(".dp h2"), true,
       "Back gives focus to the pane heading, not a control that cannot read");
-    assert.equal(paneButton("Refresh") === undefined, true, "Refresh is not offered for a target that ended");
-    assert.equal(paneButton("Search").disabled, true, "Search is not offered for a target that ended");
-    assert.equal(fileRow().disabled, true, "the rows are not offered for a target that ended");
-    const search = document.querySelector(".dp form.build-copy-search");
-    await React.act(async () => search.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })));
-    assert.equal(requests.length, beforeEnded, "Enter in the search field reads nothing either");
+    assert.equal(searchInput() === null, true, "earlier files have no editable search field");
+    assert.equal(refusalShown(endedWithNextStep), true, "the refusal stays beside the list and says how to return");
+    assert.equal(paneTitle(), "Shipments Builder’s earlier files");
+    assert.deepEqual(notes(), ["Earlier search for rate"], "the list names the completed search and leaves out the draft");
+    assert.equal(paneButton("Refresh"), undefined);
+    assert.equal(paneButton("Search"), undefined);
+    assert.equal(fileRow(), null);
+    assert.equal(document.querySelector(".dp .file-review-rows code")?.textContent, "rate.go",
+      "the last successful listing keeps the filename as text");
     await React.act(async () => root.render(stage("tgt-3", details("tgt-2"))));
-    assert.deepEqual(notes(), ["These files are from an earlier state of this service."]);
-    assert.equal(refusalShown(ended), false, "the earlier-state note replaces the refusal");
+    assert.deepEqual(notes(), ["These files are from an earlier state of this service.", "Earlier search for rate"]);
+    assert.equal(refusalShown(endedWithNextStep), false, "the earlier-state note replaces the refusal");
     await React.act(async () => root.render(stage("tgt-3", details("tgt-3", ["orders"]))));
-    assert.deepEqual(notes(), ["This service is no longer in this build. You’re viewing its earlier files."]);
+    assert.deepEqual(notes(), ["This service is no longer in this build. You’re viewing its earlier files.", "Earlier search for rate"]);
     assert.equal(paneButton("Open working files") === undefined, true, "a service that left offers no source");
 
     // With no Shipments row left, Back lands on the selected row.

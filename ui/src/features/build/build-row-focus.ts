@@ -114,3 +114,23 @@ export function useBuildRowFocus({ loadingSlices, rowKeys, selectedKey, filesSer
 export function focusLeftPage(): boolean {
   return document.activeElement === null || document.activeElement === document.body;
 }
+
+// setAsideFocusTarget finds a visible heading when confirming Set aside
+// removes its action. A full file sheet can cover the Build heading.
+export function setAsideFocusTarget(): HTMLElement | null {
+  const view = document.getElementById("highbay-workspace-view");
+  if (view === null) return null;
+  const targets = [
+    ...view.querySelectorAll<HTMLElement>("main h1[tabindex], main h2[tabindex]"),
+    ...view.querySelectorAll<HTMLElement>("[data-detail-pane] .dp-head h2"),
+    view.querySelector<HTMLElement>(".workspace-where a[href]"),
+  ];
+  return targets.find((target) => {
+    if (target === null || target.closest("[hidden], [inert]") !== null) return false;
+    const bounds = target.getBoundingClientRect();
+    return bounds.width > 0 && bounds.height > 0 && bounds.top >= 0 && bounds.bottom <= window.innerHeight &&
+      target.contains(document.elementFromPoint?.(
+        bounds.left + Math.min(bounds.width / 2, 8), bounds.top + bounds.height / 2,
+      ) ?? null);
+  }) ?? null;
+}

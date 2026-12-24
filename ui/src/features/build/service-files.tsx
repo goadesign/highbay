@@ -96,7 +96,9 @@ export function ServiceFilesPane({
   const listScrollTop = useRef(0);
   const listUnavailable = failure?.refusal === "list_missing";
   const showingFile = selected !== undefined && !listUnavailable;
-  const canRead = available && !busy && failure?.refusal !== "ended";
+  const sourceEnded = failure?.refusal === "ended";
+  const sourceReadable = available && !sourceEnded;
+  const canRead = sourceReadable && !busy;
   // The rows and pages of a listing the same target replaced are not offered.
   const canReadListing = canRead && failure?.refusal !== "changed";
 
@@ -219,14 +221,14 @@ export function ServiceFilesPane({
   const readAt = live === undefined ? undefined : new Date(live.read_at).toLocaleTimeString([], {
     hour: "numeric", minute: "2-digit", second: "2-digit",
   });
-  const refresh = available && failure?.refusal !== "ended" && !showingFile && !listUnavailable && missingPath === undefined
+  const refresh = sourceReadable && !showingFile && !listUnavailable && missingPath === undefined
     ? () => void loadPage(page?.query ?? "") : undefined;
   const nextLabel = nextSource?.type === "checked" ? "Open checked files" : "Open working files";
   // The title stays in view at any scroll position, so it names earlier files
   // in place. The note gives the reason and the next source. It leads a list,
   // whose rows lose their actions at the same moment; it ends an open file's
   // section, so it never moves the lines the person is reading.
-  const title = `${builder}’s ${available ? "files" : "earlier files"}`;
+  const title = `${builder}’s ${sourceReadable ? "files" : "earlier files"}`;
   const earlierNote = available ? null : (
     <div className="build-copy-note" role="status">
       {serviceLeft ? "This service is no longer in this build. You’re viewing its earlier files."
@@ -266,7 +268,7 @@ export function ServiceFilesPane({
           <p className="build-copy-note" role="status">Another Builder now works on this service. The list shows its copy.</p>
         )}
         {live === undefined ? null : <CommittedChangesNote committed={live.committed} />}
-        {available ? (
+        {sourceReadable ? (
           <form className="build-copy-search" onSubmit={(event) => {
             event.preventDefault();
             if (canRead) void loadPage(search);
@@ -278,7 +280,7 @@ export function ServiceFilesPane({
         ) : page === undefined || page.query === "" ? null : (
           <p className="build-copy-note">Earlier search for <code>{page.query}</code></p>
         )}
-        {page === undefined ? null : <FilesPage page={page} available={available} canRead={canReadListing}
+        {page === undefined ? null : <FilesPage page={page} available={sourceReadable} canRead={canReadListing}
           loadPage={loadPage} openFile={openFile} clearSearch={() => {
             setSearch("");
             void loadPage("");
@@ -287,13 +289,15 @@ export function ServiceFilesPane({
       {!showingFile ? null : (
         <section className="build-copy-file-detail">
           <h3><code>{selected}</code></h3>
-          {file?.type === "working_copy" ? <WorkingCopyFileRead file={file.value} earlier={!available} /> : null}
+          {file?.type === "working_copy" ? <WorkingCopyFileRead file={file.value} earlier={!sourceReadable} /> : null}
           {file?.type === "checked" ? <FileReviewVersions detail={file.value} name={selected} diffLabel="Checked change" /> : null}
           {earlierNote}
         </section>
       )}
       {busy ? <p role="status">{showingFile ? "Reading this file…" : "Reading files…"}</p> : null}
-      {failure === undefined || busy ? null : <p role="status">{failure.message}</p>}
+      {failure === undefined || busy ? null : <p role="status">
+        {failure.message}{sourceEnded ? " Return to Build to see which files can be opened." : null}
+      </p>}
     </DetailPane>
   );
 }
