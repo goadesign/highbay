@@ -5797,8 +5797,9 @@ and focus frames and processes only flow-control credit frames.
 The browser sends input bytes, resizes, focus events, and credit. The
 stream returns output bytes, resizes, and the reason when it closes.
 Replenishing credit after rendering returns rendered bytes to the
-256 KiB output window. Missing terminals return `409` and invalid,
-expired, or reused tickets return `422`.
+256 KiB output window. A missing terminal returns `409`, and so does more
+than one live terminal labeled for the agent: Highbay opens none of them and
+names their Herdr addresses. Invalid, expired, or reused tickets return `422`.
 
 ### Role controls
 

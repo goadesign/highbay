@@ -7900,7 +7900,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'terminal_unavailable: The requested role has no live herdr-core terminal to attach.'
+                    description: 'terminal_unavailable: The requested role has no live herdr-core terminal to attach, or more than one live terminal carries the agent''s labels.'
                     schema:
                         $ref: '#/definitions/HighbayAttachRoleTerminalTerminalUnavailableResponseBody'
                     examples:
@@ -7978,7 +7978,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'terminal_unavailable: The requested role has no live herdr-core terminal to attach.'
+                    description: 'terminal_unavailable: The requested role has no live herdr-core terminal to attach, or more than one live terminal carries the agent''s labels.'
                     schema:
                         $ref: '#/definitions/HighbayCreateTerminalTicketTerminalUnavailableResponseBody'
                     examples:
