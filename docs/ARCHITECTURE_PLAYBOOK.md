@@ -1285,8 +1285,13 @@ keeps that command path. A configured evaluator supplies its own build and
 startup commands. Before Highbay compiles the project's test program, it
 downloads the modules that the base and the test module each require. It
 then loads the agreed design's packages offline in both modules. The run
-fails when a module those packages load has a different version,
-replacement or archive checksum in the test module.
+fails when the test module loads one of those packages, or a package they
+import, from a different module, or when a module that both load has a
+different version, replacement or archive checksum. For example, a test
+module that selects a newer `example.com/lib` from which `lib/feature` moved
+to its own module is refused, even though `example.com/lib` itself provides
+none of the loaded packages there. A test module that does not require the
+project loads none of the design's packages, so nothing is compared.
 
 For project-owned commands, the Tester cites the files that define how to
 start the service and proposed dependencies. The owner approves that setup in

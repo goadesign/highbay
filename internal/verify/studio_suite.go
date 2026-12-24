@@ -31,10 +31,22 @@ import (
 
 type (
 	// studioLoadedPackage decodes one package that
-	// `go list -deps -json=Module` prints.
+	// `go list -deps -json=ImportPath,Module` prints.
 	studioLoadedPackage struct {
+		// ImportPath is the package's import path.
+		ImportPath string
 		// Module provides the package; absent for standard library packages.
 		Module *studioListedModule
+	}
+
+	// studioDesignLoad is what one build loads for the agreed design packages
+	// and their dependencies outside the standard library.
+	studioDesignLoad struct {
+		// providers maps each loaded package's import path to the path of the
+		// module that provides it.
+		providers map[string]string
+		// modules holds one record per providing module, keyed by module path.
+		modules map[string]studioListedModule
 	}
 
 	// studioListedModule decodes the module Go reports for a loaded package.
@@ -367,34 +379,35 @@ func studioGoListEnv(tc buildToolchain) []string {
 	)
 }
 
-// loadStudioDesignModules loads the packages matching patterns in dir and
-// returns the module of each loaded package, keyed by module path: the
-// version, replacement and recorded archive checksum a build of those packages
-// in dir uses. It runs offline after dir's own download. Go reads version
+// loadStudioDesignPackages loads the packages matching patterns in dir and
+// returns, for a build of those packages in dir, the module that provides each
+// loaded package and that module's version, replacement and recorded archive
+// checksum. It runs offline after dir's own download. Go reads version
 // information only for the modules that provide loaded packages. A pattern
 // that matches no package adds nothing.
-func loadStudioDesignModules(
+func loadStudioDesignPackages(
 	ctx context.Context, tc buildToolchain, dir string, patterns []string,
-) (map[string]studioListedModule, error) {
-	args := append([]string{"list", "-mod=readonly", "-deps", "-json=Module"}, patterns...)
+) (studioDesignLoad, error) {
+	args := append([]string{"list", "-mod=readonly", "-deps", "-json=ImportPath,Module"}, patterns...)
 	cmd := exec.CommandContext(ctx, filepath.Join(tc.goroot, "bin", "go"), args...)
 	cmd.Dir = dir
 	cmd.Env = studioGoListEnv(tc)
 	out, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("list design packages in %s: %w", filepath.Base(dir), err)
+		return studioDesignLoad{}, fmt.Errorf("list design packages in %s: %w", filepath.Base(dir), err)
 	}
-	mods := make(map[string]studioListedModule)
+	load := studioDesignLoad{providers: make(map[string]string), modules: make(map[string]studioListedModule)}
 	dec := json.NewDecoder(bytes.NewReader(out))
 	for {
 		var pkg studioLoadedPackage
 		if err := dec.Decode(&pkg); errors.Is(err, io.EOF) {
-			return mods, nil
+			return load, nil
 		} else if err != nil {
-			return nil, fmt.Errorf("decode go list -deps -json=Module: %w", err)
+			return studioDesignLoad{}, fmt.Errorf("decode go list -deps -json=ImportPath,Module: %w", err)
 		}
 		if pkg.Module != nil {
-			mods[pkg.Module.Path] = *pkg.Module
+			load.providers[pkg.ImportPath] = pkg.Module.Path
+			load.modules[pkg.Module.Path] = *pkg.Module
 		}
 	}
 }
@@ -418,13 +431,11 @@ func studioModuleIdentity(m studioListedModule) (string, error) {
 	return m.Version + "#" + m.Sum, nil
 }
 
-// checkStudioSuiteModuleCompatibility verifies that every external module the
-// stripped parent's authored design packages load resolves to the identical
-// version, replacement, and archive checksum when suiteModuleDir loads the
-// same packages through its replacement of the parent. Both loads run offline
-// on the modules each module's own download fetched. A module the suite does
-// not load for those packages is not compared: a suite that does not require
-// the parent compiles none of them.
+// checkStudioSuiteModuleCompatibility loads the stripped parent's authored
+// design packages in the base and, through the suite's replacement of the
+// parent, in suiteModuleDir, then compares the two loads with
+// compareStudioDesignLoads. Both loads run offline on the modules each
+// module's own download fetched.
 func checkStudioSuiteModuleCompatibility(
 	ctx context.Context, baseTC, suiteTC buildToolchain, stagedParentDir, suiteModuleDir string,
 ) error {
@@ -435,7 +446,7 @@ func checkStudioSuiteModuleCompatibility(
 	if len(patterns) == 0 {
 		return nil
 	}
-	baseMods, err := loadStudioDesignModules(ctx, baseTC, stagedParentDir, patterns)
+	base, err := loadStudioDesignPackages(ctx, baseTC, stagedParentDir, patterns)
 	if err != nil {
 		return fmt.Errorf("load base contract design dependencies: %w", err)
 	}
@@ -448,16 +459,43 @@ func checkStudioSuiteModuleCompatibility(
 	for i, pattern := range patterns {
 		suitePatterns[i] = path.Join(parentPath, pattern)
 	}
-	suiteMods, err := loadStudioDesignModules(ctx, suiteTC, suiteModuleDir, suitePatterns)
+	suite, err := loadStudioDesignPackages(ctx, suiteTC, suiteModuleDir, suitePatterns)
 	if err != nil {
 		return fmt.Errorf("load suite design dependencies: %w", err)
 	}
-	for _, modPath := range slices.Sorted(maps.Keys(baseMods)) {
-		baseMod := baseMods[modPath]
+	return compareStudioDesignLoads(base, suite)
+}
+
+// compareStudioDesignLoads refuses a suite build that would compile the
+// agreed design packages against different code than the base:
+//   - every package both builds load must come from the same module path in
+//     both, the stripped parent's own packages included, so a package that
+//     moved to another module, or a design package the suite resolves from a
+//     module other than the parent, is refused;
+//   - every module both builds load, other than the stripped parent, must have
+//     the identical version, replacement and archive checksum, even when the
+//     two toolchains' build constraints make it provide different packages.
+//
+// The parent is the base's main module and the suite's local replacement, so
+// its own version information is not compared. A suite that does not require
+// the parent loads none of the design packages, so nothing is compared.
+func compareStudioDesignLoads(base, suite studioDesignLoad) error {
+	for _, importPath := range slices.Sorted(maps.Keys(base.providers)) {
+		got, ok := suite.providers[importPath]
+		if !ok {
+			continue
+		}
+		if want := base.providers[importPath]; got != want {
+			return fmt.Errorf("suite loads package %s from module %s, base loads it from module %s",
+				importPath, got, want)
+		}
+	}
+	for _, modPath := range slices.Sorted(maps.Keys(base.modules)) {
+		baseMod := base.modules[modPath]
 		if baseMod.Main {
 			continue
 		}
-		suiteMod, ok := suiteMods[modPath]
+		suiteMod, ok := suite.modules[modPath]
 		if !ok {
 			continue
 		}

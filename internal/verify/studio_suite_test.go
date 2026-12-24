@@ -313,26 +313,54 @@ func TestStudioSuitePrepareIsolationAndMultiBinary(t *testing.T) {
 
 // TestStudioSuiteModuleCompatibilityUsesOwnDownloads compares the suite with
 // the base as verification does: each module's own download into a fresh
-// module cache, then the offline comparison. The design's module requires a
+// module cache, then the offline comparison. The design imports
+// example.com/gen/p, which gen v1.0.0 provides in the base. gen requires a
 // module that provides no loaded package, so neither download fetches its
 // version information.
 func TestStudioSuiteModuleCompatibilityUsesOwnDownloads(t *testing.T) {
 	t.Parallel()
 	proxy := t.TempDir()
-	genSums := make(map[string]string)
+	sums := make(map[string]string)
 	for _, version := range []string{"v1.0.0", "v1.1.0"} {
-		genSums[version] = writeStudioProxyModule(t, proxy, "example.com/gen", version,
+		sums["gen "+version] = writeStudioProxyModule(t, proxy, "example.com/gen", version,
 			"require example.com/unloaded v1.0.0\n", map[string]string{"p/p.go": "package p\n"})
 	}
+	// gen v1.2.0 no longer has package p: the module example.com/gen/p does.
+	sums["gen v1.2.0"] = writeStudioProxyModule(t, proxy, "example.com/gen", "v1.2.0",
+		"require example.com/unloaded v1.0.0\n", map[string]string{"q/q.go": "package q\n"})
+	sums["gen/p"] = writeStudioProxyModule(t, proxy, "example.com/gen/p", "v1.0.0", "",
+		map[string]string{"p.go": "package p\n"})
+	sums["app/design"] = writeStudioProxyModule(t, proxy, "example.com/app/design", "v1.0.0", "",
+		map[string]string{"design.go": "package design\n"})
 	writeStudioProxyModule(t, proxy, "example.com/unloaded", "v1.0.0", "", nil)
 
+	const withParent = "replace example.com/app => ..\n\nrequire example.com/app v0.0.0\n"
 	for _, tt := range []struct {
-		name, suiteVersion, wantErr string
+		name, requires, suiteImport, wantErr string
+		sums                                 []string
 	}{
-		{name: "same version", suiteVersion: "v1.0.0"},
 		{
-			name: "newer suite version", suiteVersion: "v1.1.0",
+			name: "same version", requires: withParent + "require example.com/gen v1.0.0\n",
+			suiteImport: "example.com/app/design", sums: []string{"gen v1.0.0"},
+		},
+		{
+			name: "newer suite version", requires: withParent + "require example.com/gen v1.1.0\n",
+			suiteImport: "example.com/app/design", sums: []string{"gen v1.0.0", "gen v1.1.0"},
 			wantErr: `suite resolves design dependency example.com/gen at "v1.1.0#`,
+		},
+		{
+			name:        "package moved to another module",
+			requires:    withParent + "require (\n\texample.com/gen v1.2.0\n\texample.com/gen/p v1.0.0\n)\n",
+			suiteImport: "example.com/app/design", sums: []string{"gen v1.0.0", "gen v1.2.0", "gen/p"},
+			wantErr: "suite loads package example.com/gen/p from module example.com/gen/p, " +
+				"base loads it from module example.com/gen",
+		},
+		{name: "suite without the parent"},
+		{
+			name: "design package from another module", requires: "require example.com/app/design v1.0.0\n",
+			suiteImport: "example.com/app/design", sums: []string{"app/design"},
+			wantErr: "suite loads package example.com/app/design from module example.com/app/design, " +
+				"base loads it from module example.com/app",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -340,16 +368,19 @@ func TestStudioSuiteModuleCompatibilityUsesOwnDownloads(t *testing.T) {
 			parent := t.TempDir()
 			suite := filepath.Join(parent, "eval")
 			studioVerifyWriteFile(t, parent, "go.mod", "module example.com/app\n\ngo 1.24\n\nrequire example.com/gen v1.0.0\n")
-			studioVerifyWriteFile(t, parent, "go.sum", genSums["v1.0.0"])
+			studioVerifyWriteFile(t, parent, "go.sum", sums["gen v1.0.0"])
 			studioVerifyWriteFile(t, parent, "design/design.go", "package design\n\nimport _ \"example.com/gen/p\"\n")
-			studioVerifyWriteFile(t, suite, "go.mod", "module example.com/app/eval\n\ngo 1.24\n\nrequire (\n"+
-				"\texample.com/app v0.0.0\n\texample.com/gen "+tt.suiteVersion+"\n)\n\nreplace example.com/app => ..\n")
-			suiteSums := genSums["v1.0.0"]
-			if tt.suiteVersion != "v1.0.0" {
-				suiteSums += genSums[tt.suiteVersion]
+			studioVerifyWriteFile(t, suite, "go.mod", "module example.com/app/eval\n\ngo 1.24\n\n"+tt.requires)
+			var suiteSums strings.Builder
+			for _, key := range tt.sums {
+				suiteSums.WriteString(sums[key])
 			}
-			studioVerifyWriteFile(t, suite, "go.sum", suiteSums)
-			studioVerifyWriteFile(t, suite, "main.go", "package main\n\nimport _ \"example.com/app/design\"\n\nfunc main() {}\n")
+			studioVerifyWriteFile(t, suite, "go.sum", suiteSums.String())
+			program := "package main\n\nfunc main() {}\n"
+			if tt.suiteImport != "" {
+				program = "package main\n\nimport _ \"" + tt.suiteImport + "\"\n\nfunc main() {}\n"
+			}
+			studioVerifyWriteFile(t, suite, "main.go", program)
 
 			cache := t.TempDir()
 			baseTC := studioProxyDownload(t, proxy, cache, parent)
@@ -360,6 +391,56 @@ func TestStudioSuiteModuleCompatibilityUsesOwnDownloads(t *testing.T) {
 				return
 			}
 			assert.ErrorContains(t, err, tt.wantErr)
+		})
+	}
+}
+
+// TestCompareStudioDesignLoadsAcrossBuildConstraints covers loads that one
+// toolchain cannot produce: base and suite toolchains whose build constraints
+// load different packages from one module. That module's version must still
+// match, and the different packages alone are no reason to refuse.
+func TestCompareStudioDesignLoadsAcrossBuildConstraints(t *testing.T) {
+	t.Parallel()
+	lib := func(version string) studioListedModule {
+		return studioListedModule{Path: "example.com/lib", Version: version, Sum: "h1:" + version}
+	}
+	base := studioDesignLoad{
+		providers: map[string]string{
+			"example.com/app/design": "example.com/app", "example.com/lib/linuxsupport": "example.com/lib",
+		},
+		modules: map[string]studioListedModule{
+			"example.com/app": {Path: "example.com/app", Main: true}, "example.com/lib": lib("v1.0.0"),
+		},
+	}
+	for _, tt := range []struct {
+		name, suiteVersion, wantErr string
+	}{
+		{name: "same version", suiteVersion: "v1.0.0"},
+		{
+			name: "newer suite version", suiteVersion: "v1.1.0",
+			wantErr: `suite resolves design dependency example.com/lib at "v1.1.0#h1:v1.1.0", base requires "v1.0.0#h1:v1.0.0"`,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			suite := studioDesignLoad{
+				providers: map[string]string{
+					"example.com/app/design": "example.com/app", "example.com/lib/newgo": "example.com/lib",
+				},
+				modules: map[string]studioListedModule{
+					"example.com/app": {
+						Path: "example.com/app", Version: "v0.0.0",
+						Replace: &studioListedModule{Path: "..", Dir: "/work/suite/app"},
+					},
+					"example.com/lib": lib(tt.suiteVersion),
+				},
+			}
+			err := compareStudioDesignLoads(base, suite)
+			if tt.wantErr == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.EqualError(t, err, tt.wantErr)
 		})
 	}
 }
