@@ -621,7 +621,7 @@ paths:
                                         source: committed_tree
                                     repository_check_wait:
                                         accepts_requests: true
-                                        blocked_step: restart_check
+                                        blocked_step: prepare_dependency_update
                                         reason:
                                             type: earlier_check
                                             value:
@@ -1709,7 +1709,7 @@ paths:
                                         source: committed_tree
                                     repository_check_wait:
                                         accepts_requests: true
-                                        blocked_step: restart_check
+                                        blocked_step: prepare_dependency_update
                                         reason:
                                             type: earlier_check
                                             value:
@@ -9642,7 +9642,7 @@ paths:
                                         source: committed_tree
                                     repository_check_wait:
                                         accepts_requests: true
-                                        blocked_step: restart_check
+                                        blocked_step: prepare_dependency_update
                                         reason:
                                             type: earlier_check
                                             value:
@@ -14977,7 +14977,7 @@ paths:
                                         source: committed_tree
                                     repository_check_wait:
                                         accepts_requests: true
-                                        blocked_step: restart_check
+                                        blocked_step: prepare_dependency_update
                                         reason:
                                             type: earlier_check
                                             value:
@@ -15882,7 +15882,7 @@ paths:
                                         source: committed_tree
                                     repository_check_wait:
                                         accepts_requests: true
-                                        blocked_step: restart_check
+                                        blocked_step: prepare_dependency_update
                                         reason:
                                             type: earlier_check
                                             value:
@@ -19225,7 +19225,7 @@ paths:
                                         source: committed_tree
                                     repository_check_wait:
                                         accepts_requests: true
-                                        blocked_step: restart_check
+                                        blocked_step: prepare_dependency_update
                                         reason:
                                             type: earlier_check
                                             value:
@@ -35834,7 +35834,7 @@ paths:
                                         source: committed_tree
                                     repository_check_wait:
                                         accepts_requests: true
-                                        blocked_step: restart_check
+                                        blocked_step: prepare_dependency_update
                                         reason:
                                             type: earlier_check
                                             value:
@@ -38739,7 +38739,7 @@ components:
                         source: committed_tree
                     repository_check_wait:
                         accepts_requests: true
-                        blocked_step: restart_check
+                        blocked_step: prepare_dependency_update
                         reason:
                             type: earlier_check
                             value:
@@ -39770,7 +39770,7 @@ components:
                         source: committed_tree
                     repository_check_wait:
                         accepts_requests: true
-                        blocked_step: restart_check
+                        blocked_step: prepare_dependency_update
                         reason:
                             type: earlier_check
                             value:
@@ -57409,13 +57409,14 @@ components:
                     example: true
                 blocked_step:
                     type: string
-                    description: The selected checkout's step whose operation must wait. A stopped check or failed baseline still owns its existing evidence.
-                    example: restart_check
+                    description: The selected checkout's step whose operation must wait. Rerun_baseline waits for the slot, while the owner can still retry cleanup of a recoverable baseline. Existing check evidence stays readable.
+                    example: prepare_dependency_update
                     enum:
                         - run_baseline
                         - restart_check
                         - fix_tests
                         - prepare_dependency_update
+                        - rerun_baseline
                 reason:
                     type: object
                     description: What Highbay must settle before the current checkout can start another check or a new repair.
@@ -57451,7 +57452,7 @@ components:
             description: The selected checkout offers a check or a new repair once Highbay settles the active repository check. Saved outcomes remain readable.
             example:
                 accepts_requests: true
-                blocked_step: restart_check
+                blocked_step: prepare_dependency_update
                 reason:
                     type: earlier_check
                     value:
@@ -86786,7 +86787,7 @@ components:
                     source: committed_tree
                 repository_check_wait:
                     accepts_requests: true
-                    blocked_step: restart_check
+                    blocked_step: prepare_dependency_update
                     reason:
                         type: earlier_check
                         value:
@@ -87877,7 +87878,7 @@ components:
                         source: committed_tree
                     repository_check_wait:
                         accepts_requests: true
-                        blocked_step: restart_check
+                        blocked_step: prepare_dependency_update
                         reason:
                             type: earlier_check
                             value:

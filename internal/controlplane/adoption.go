@@ -397,6 +397,7 @@ func (c *ControlPlane) presentRepositoryCheck(
 	if active == "" {
 		return
 	}
+	blockedStep := state.NextAction
 	switch state.NextAction {
 	case "run_baseline":
 		// Completing the static scan of a recorded pass starts no check.
@@ -405,6 +406,10 @@ func (c *ControlPlane) presentRepositoryCheck(
 		}
 	case "restart_check", "fix_tests", "prepare_dependency_update":
 		// Restart, rerun and new repair each take the slot.
+	case "retry_check_cleanup", "rerun_baseline":
+		// Only the fresh check needs the slot. The held baseline still
+		// tells the owner whether its cleanup can be retried.
+		blockedStep = "rerun_baseline"
 	default:
 		return
 	}
@@ -422,7 +427,7 @@ func (c *ControlPlane) presentRepositoryCheck(
 		})
 	}
 	state.RepositoryCheckWait = &genhighbay.RepositoryCheckWait{
-		Reason: reason, BlockedStep: string(state.NextAction), AcceptsRequests: c.adoptionAllowsBriefStart(state),
+		Reason: reason, BlockedStep: string(blockedStep), AcceptsRequests: c.adoptionAllowsBriefStart(state),
 	}
 	state.NextAction = "wait_for_repository_check"
 }

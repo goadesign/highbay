@@ -248,6 +248,12 @@ func (c *ControlPlane) testRepairReason(
 			return repair, nil
 		case "retry_design_dependencies":
 			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("retry the dependency check in Discover before starting a repair"))
+		case "retry_check_cleanup":
+			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New(
+				"retry cleanup or run a fresh check in Discover before starting a repair"))
+		case "rerun_baseline":
+			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New(
+				"run a fresh check in Discover before starting a repair"))
 		case "fix_tests":
 			repair.Baseline = reading.adoption.Baseline
 			return repair, nil

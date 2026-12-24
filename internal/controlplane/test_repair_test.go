@@ -1014,10 +1014,16 @@ func TestTestRepairStartsWithTheReasonDiscoverShows(t *testing.T) {
 	for _, tc := range []struct {
 		name, dependencies string
 		block              *genhighbay.DependencyFloorBlock
-		next, reason       string
+		baseline, next     string
+		reason, refusal    string
 	}{
-		{"failed baseline", "passed", nil, "fix_tests", "failed_baseline"},
-		{"dependency update and a failed baseline", "update", block, "prepare_dependency_update", "dependency_floor"},
+		{name: "failed baseline", dependencies: "passed", baseline: "tests_failed", next: "fix_tests", reason: "failed_baseline"},
+		{name: "dependency update and a failed baseline", dependencies: "update", block: block,
+			baseline: "tests_failed", next: "prepare_dependency_update", reason: "dependency_floor"},
+		{name: "recoverable baseline cleanup", dependencies: "passed", baseline: "cleanup_pending",
+			next: "retry_check_cleanup", refusal: "retry cleanup or run a fresh check in Discover"},
+		{name: "unverified baseline cleanup", dependencies: "passed", baseline: "cleanup_unverified",
+			next: "rerun_baseline", refusal: "run a fresh check in Discover"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newSavedDependencyCheck(t, testCheckHelper(t))
@@ -1030,12 +1036,21 @@ func TestTestRepairStartsWithTheReasonDiscoverShows(t *testing.T) {
 			saved.Dependencies.State, saved.Dependencies.Block = tc.dependencies, tc.block
 			saved.BaselineTarget = s.target
 			saved.Baseline = &genhighbay.BaselineCheck{
-				OpID: newOperationID(), Commit: s.target.Commit, ModulePath: s.target.Module, State: "tests_failed",
+				OpID: newOperationID(), Commit: s.target.Commit, ModulePath: s.target.Module, State: tc.baseline,
+			}
+			if tc.refusal != "" {
+				saved.Baseline.Verdict = new(genhighbay.BaselineVerdict("tests_failed"))
 			}
 			require.NoError(t, s.cp.cards.saveAdoption(saved))
 			overview, err := s.cp.GetWorkspace(s.user)
 			require.NoError(t, err)
 			require.EqualValues(t, tc.next, overview.Adoption.NextAction)
+			if tc.refusal != "" {
+				_, err = s.cp.StartTestRepair(s.user, &genhighbay.StartTestRepairPayload{Commit: s.target.Commit})
+				assertRefusalSays(t, err, "unprocessable", tc.refusal)
+				assert.NoFileExists(t, ran, "a stale Prepare a fix action runs no Go command")
+				return
+			}
 
 			if tc.block != nil {
 				// The saved dependency failure is readable again before

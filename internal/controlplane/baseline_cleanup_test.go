@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -179,6 +180,57 @@ func TestUnverifiedBaselineNeedsAFreshCheck(t *testing.T) {
 	found, err := RecoverCheckOperations(h.cp.cards.dir)
 	require.NoError(t, err)
 	assert.Equal(t, []string{accepted.OpID}, found.Unconfirmed)
+}
+
+// TestRetryCleanupWaitsForShutdownAdmission refuses an owner whose retry
+// reaches the workspace lock before shutdown but cannot enter until afterward.
+// The verified scratch and saved hold remain available to the next server.
+func TestRetryCleanupWaitsForShutdownAdmission(t *testing.T) {
+	h := newHeldBaseline(t, checkScratchFaultReplaced)
+	h.saveRequest(t)
+	settleChecks(t, h.cp)
+	baseline := h.view(t).Baseline
+	require.NotNil(t, baseline)
+	require.Equal(t, "cleanup_pending", baseline.State)
+	scratch := filepath.Join(h.parent, checkScratchLeaf(baseline.OpID))
+	require.NoError(t, os.RemoveAll(scratch))
+	require.NoError(t, os.Rename(scratch+checkScratchMovedSuffix, scratch))
+	reply := make(chan error, 1)
+	func() {
+		h.cp.workspaceMu.Lock()
+		defer h.cp.workspaceMu.Unlock()
+		defer h.cp.cancelServer()
+		go func() {
+			_, err := h.cp.RetryCheckCleanup(h.owner, &genhighbay.RetryCheckCleanupPayload{OpID: baseline.OpID})
+			reply <- err
+		}()
+
+		// Wait for the specific retry to block on RLock before canceling,
+		// so a shutdown check preceding that lock has already passed.
+		stack := make([]byte, 128*1024)
+		require.Eventually(t, func() bool {
+			n := runtime.Stack(stack, true)
+			for _, goroutine := range strings.Split(string(stack[:n]), "\n\n") {
+				if strings.Contains(goroutine, "TestRetryCleanupWaitsForShutdownAdmission.") &&
+					strings.Contains(goroutine, "sync.(*RWMutex).RLock") &&
+					strings.Contains(goroutine, "(*ControlPlane).RetryCheckCleanup") {
+					return true
+				}
+			}
+			return false
+		}, 5*time.Second, 5*time.Millisecond)
+	}()
+	select {
+	case err := <-reply:
+		assertRefusalSays(t, err, "unavailable", "the project server is shutting down")
+	case <-time.After(5 * time.Second):
+		t.Fatal("the retry did not return after shutdown")
+	}
+	saved, err := h.cp.cards.loadAdoption()
+	require.NoError(t, err)
+	assert.Equal(t, baseline, saved.Baseline)
+	assert.DirExists(t, scratch)
+	assert.FileExists(t, filepath.Join(h.cp.checkWorkDir, baseline.OpID, checkHeldFile))
 }
 
 // newHeldBaseline starts a project server on a committed Go module whose

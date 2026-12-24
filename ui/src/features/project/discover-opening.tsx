@@ -117,7 +117,7 @@ export function ExistingRepositoryOpening({
           <h1>{review === undefined ? layoutHeading : "Review existing imports"}</h1>
           {review === undefined ? (
             <p className="discover-finding">
-              {plain ? "Highbay uses a Goa design to generate API code. Start with a change request, or plan the Goa design on its own."
+              {plain ? "Highbay uses a Goa design to generate API code."
                 : <>Highbay groups each service’s Goa design with its code.
                     {example === undefined ? null : <> In {projectName}, one design lives in {example}.</>}</>}
               {" "}{compare}
@@ -126,14 +126,14 @@ export function ExistingRepositoryOpening({
             <p className="discover-finding">Highbay found {review.findings.total} {review.findings.total === 1 ? "import" : "imports"} across service boundaries.</p>
           )}
           <div className="discover-goals">
-            <Button ref={featureButton} variant="secondary" onClick={() => show("feature")}>
-              <strong>{featureLabel} <Icon name="arrow" /></strong>
-              <span>{featureDetail}</span>
-            </Button>
             {canOfferMigration ? <Button ref={migrationButton} variant="secondary" onClick={() => show("migration")}>
               <strong>{migrationLabel} <Icon name="arrow" /></strong>
               <span>{migrationDetail}</span>
             </Button> : null}
+            <Button ref={featureButton} variant="secondary" onClick={() => show("feature")}>
+              <strong>{featureLabel} <Icon name="arrow" /></strong>
+              <span>{featureDetail}</span>
+            </Button>
           </div>
         </section>
       ) : view === "feature" ? renderComposer(review?.baseline.op_id) : (
@@ -177,7 +177,7 @@ export function ExistingRepositoryOpening({
                 : outside.count === 1 ? "One Goa design directory is outside Highbay’s service layout."
                   : `${outside.count} Goa design directories are outside Highbay’s service layout. Here’s one example:`}</p>
               {outside === undefined ? null : <pre><code>{projectName}/{outside.example_dir === "." ? "" : `\n└── ${outside.example_dir}/`}</code></pre>}
-              <p>Include the layout move with a feature, or migrate first so layout moves stay separate from behavior changes.</p>
+              <p>Migrate first so layout moves stay separate from behavior changes, or include the layout move with a feature.</p>
             </section>}
             <section><h3>Highbay layout (Golden Path)</h3>
               <p>Each service has its own folder under <code>services/</code>. Its Goa design lives in the <code>design/</code> subfolder. Adopted services keep their existing entry points.</p>

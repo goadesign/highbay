@@ -19118,8 +19118,9 @@ type RepositoryCheckWaitResponseBody struct {
 	// What Highbay must settle before the current checkout can start another check
 	// or a new repair.
 	Reason RepositoryCheckWaitReasonResponseBody `form:"reason" json:"reason" xml:"reason"`
-	// The selected checkout's step whose operation must wait. A stopped check or
-	// failed baseline still owns its existing evidence.
+	// The selected checkout's step whose operation must wait. Rerun_baseline waits
+	// for the slot, while the owner can still retry cleanup of a recoverable
+	// baseline. Existing check evidence stays readable.
 	BlockedStep string `form:"blocked_step" json:"blocked_step" xml:"blocked_step"`
 	// Whether start_repository_brief saves a new request on the checked-out commit
 	// now, while the step waits. False when blocked_step itself refuses a new
