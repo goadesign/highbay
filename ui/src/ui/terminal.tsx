@@ -164,6 +164,7 @@ export function TerminalPane({
   const termRef = useRef<Terminal | null>(null);
   const copyField = useRef<HTMLTextAreaElement>(null);
   const copyHelpId = useId();
+  const escapeHelpId = useId();
   const followLiveRef = useRef(true);
   const autoFocusRef = useRef(autoFocus);
   const onConsumeAutoFocusRef = useRef(onConsumeAutoFocus);
@@ -272,6 +273,7 @@ export function TerminalPane({
       });
 
       term.open(host);
+      term.textarea?.setAttribute("aria-describedby", escapeHelpId);
 
       try {
         fitAddon.fit();
@@ -521,7 +523,7 @@ export function TerminalPane({
       }
       term?.dispose();
     };
-  }, [role, hasTerminal, isReadOnly, reconnectNonce, restartSeq]);
+  }, [role, hasTerminal, isReadOnly, reconnectNonce, restartSeq, escapeHelpId]);
 
   const panelSemantics = labelledByTab
     ? {
@@ -678,6 +680,7 @@ export function TerminalPane({
       ) : null}
 
       <div className="highbay-terminal-viewport-wrap">
+        <span id={escapeHelpId} className="highbay-visually-hidden">Press Control Shift Escape to leave terminal focus.</span>
         <div
           ref={hostRef}
           id={"highbay-terminal-host-" + role}

@@ -128,7 +128,9 @@ happening, whether they need to do anything, and what they can do if they want t
      closes while the person writes, Activity keeps the unsent words available
      to copy or discard.
      Open terminal shows the selected role's session inside the panel with a
-     switcher and All agents to go back. Models opens from the panel header.
+     switcher and All agents to go back. On a tight side dock, put the keyboard
+     exit below the role and controls so the shortcut and the name stay readable.
+     Models opens from the panel header.
      Below the stage, the panel's header sits on Project channel's column for
      every tab, and the stage scrolls above the panel. At the right, the
      stage's layouts follow the width left beside the panel. On phones the

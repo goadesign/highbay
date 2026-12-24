@@ -11500,6 +11500,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex: none;
     min-block-size: 30px;
   }
+  .workspace-terminal-toolbar > [data-terminal-size] > .icon {
+    display: none;
+  }
   .workspace-terminal-toolbar > .ui-select {
     min-inline-size: 0;
     max-inline-size: min(40vw, 460px);
@@ -11537,6 +11540,43 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-radius: 4px;
     color: var(--term-notice);
     font: 500 10.5px/16px var(--font);
+  }
+  @media (min-width: 901px) {
+    @container agents-panel (max-width: 520px) {
+      .workspace-terminal-toolbar[data-dock-controls] {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content) auto;
+        row-gap: 4px;
+      }
+      .workspace-terminal-toolbar > .ui-select {
+        justify-self: start;
+        max-inline-size: 100%;
+      }
+      .workspace-terminal-toolbar > strong,
+      .workspace-terminal-toolbar > .ui-select .ui-select-value {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .workspace-terminal-toolbar > .highbay-terminal-pane-end {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        margin-inline-start: 0;
+      }
+      .workspace-terminal-toolbar > .highbay-terminal-pane-end:empty {
+        display: none;
+      }
+      .workspace-terminal-toolbar > [data-terminal-size] {
+        padding-inline: var(--s2);
+      }
+      .workspace-terminal-toolbar > [data-terminal-size] > span {
+        display: none;
+      }
+      .workspace-terminal-toolbar > [data-terminal-size] > .icon {
+        display: inline-block;
+      }
+    }
   }
   @media (max-width: 900px) {
     .terminal-escape-hint {
@@ -120473,7 +120513,7 @@ onCreateTicket,
 onRestart,
 onFocusEscape
 }) {
-let hostRef = (0, import_react31.useRef)(null), termRef = (0, import_react31.useRef)(null), copyField = (0, import_react31.useRef)(null), copyHelpId = (0, import_react31.useId)(), followLiveRef = (0, import_react31.useRef)(!0), autoFocusRef = (0, import_react31.useRef)(autoFocus), onConsumeAutoFocusRef = (0, import_react31.useRef)(onConsumeAutoFocus), onCreateTicketRef = (0, import_react31.useRef)(onCreateTicket), onFocusEscapeRef = (0, import_react31.useRef)(onFocusEscape);
+let hostRef = (0, import_react31.useRef)(null), termRef = (0, import_react31.useRef)(null), copyField = (0, import_react31.useRef)(null), copyHelpId = (0, import_react31.useId)(), escapeHelpId = (0, import_react31.useId)(), followLiveRef = (0, import_react31.useRef)(!0), autoFocusRef = (0, import_react31.useRef)(autoFocus), onConsumeAutoFocusRef = (0, import_react31.useRef)(onConsumeAutoFocus), onCreateTicketRef = (0, import_react31.useRef)(onCreateTicket), onFocusEscapeRef = (0, import_react31.useRef)(onFocusEscape);
 autoFocusRef.current = autoFocus, onConsumeAutoFocusRef.current = onConsumeAutoFocus, onCreateTicketRef.current = onCreateTicket, onFocusEscapeRef.current = onFocusEscape;
 let [status, setStatus] = (0, import_react31.useState)("connecting"), [connectError, setConnectError] = (0, import_react31.useState)(null), [closedDetails, setClosedDetails] = (0, import_react31.useState)(null), [scrolledUp, setScrolledUp] = (0, import_react31.useState)(!1), [reconnectNonce, setReconnectNonce] = (0, import_react31.useState)(0), [copyRecovery, setCopyRecovery] = (0, import_react31.useState)(), hasTerminal = roleState?.has_terminal ?? !1, isManaged = roleState?.terminal_managed ?? !1, isReadOnly = hasTerminal && !isManaged, needsInput = hasTerminal && isManaged && roleState !== void 0 && roleNeedsUserInput(roleState, roleAttention), chip = describeRoleChip(roleState, role, changes, roleAttention), pulseWorking = !disabled && isManaged && working;
 (0, import_react31.useEffect)(() => {
@@ -120514,7 +120554,7 @@ if (!canAcceptTerminalOsc52(document.hasFocus(), host.contains(document.activeEl
 return !0;
 let decoded = decodeOsc52Text(data);
 return decoded !== null && writeTerminalClipboard(decoded), !0;
-}), term.open(host);
+}), term.open(host), term.textarea?.setAttribute("aria-describedby", escapeHelpId);
 try {
 fitAddon.fit();
 } catch {
@@ -120636,7 +120676,7 @@ disposed || setStatus((prev) => prev === "error" ? prev : "closed");
 })(), () => {
 disposed = !0, termRef.current = null, abortController.abort(), host.removeEventListener("focusin", handleFocusIn), host.removeEventListener("focusout", handleFocusOut), resizeObserver?.disconnect(), socket !== null && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) && socket.close(), term?.dispose();
 };
-}, [role, hasTerminal, isReadOnly, reconnectNonce, restartSeq]);
+}, [role, hasTerminal, isReadOnly, reconnectNonce, restartSeq, escapeHelpId]);
 let panelSemantics = labelledByTab ? {
 id: "highbay-terminal-panel-" + role,
 role: "tabpanel",
@@ -120749,6 +120789,7 @@ children: "Reconnect"
 }
 ) : null,
 /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("div", { className: "highbay-terminal-viewport-wrap", children: [
+/* @__PURE__ */ (0, import_jsx_runtime52.jsx)("span", { id: escapeHelpId, className: "highbay-visually-hidden", children: "Press Control Shift Escape to leave terminal focus." }),
 /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(
 "div",
 {
@@ -133782,14 +133823,18 @@ role !== void 0 && agents.openTerminal(role, switcher.current ?? void 0);
 }
 )
 ] }),
-resize: /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
+resize: /* @__PURE__ */ (0, import_jsx_runtime90.jsxs)(
 Button,
 {
 variant: "secondary",
 "data-terminal-size": "",
 "aria-label": agentsState.terminalExpanded ? "Restore terminal" : "Expand terminal",
+title: agentsState.terminalExpanded ? "Restore terminal" : "Expand terminal",
 onClick: agents.toggleTerminalSize,
-children: agentsState.terminalExpanded ? "Restore" : "Expand"
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime90.jsx)(Icon, { name: agentsState.terminalExpanded ? "restore" : "maximize" }),
+/* @__PURE__ */ (0, import_jsx_runtime90.jsx)("span", { children: agentsState.terminalExpanded ? "Restore" : "Expand" })
+]
 }
 )
 },

@@ -2141,6 +2141,18 @@ async function checkLiveRosterMembership(tab, origin, viewports, theme, captureD
   }
   if (failures.length > 0) throw new Error(`Roster arrival changed an open list:\n${failures.join("\n")}`);
   await setViewportAndTheme(tab, viewports[0], theme);
+  await openProjectChannel(tab);
+  await openActivityTerminal(tab);
+  await evaluate(tab, `document.querySelector('#highbay-agents [role="separator"]').focus({ preventScroll: true })`);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Home", code: "Home", windowsVirtualKeyCode: 36 }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Home", code: "Home", windowsVirtualKeyCode: 36 }, tab.sessionId);
+  await openWorkspacePicker(tab, "Switch terminal");
+  await evaluate(tab, `Array.from(document.querySelectorAll(${JSON.stringify(option)}))
+    .find(item => item.textContent.trim().startsWith("Tester")).focus()`);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, tab.sessionId);
+  await verifyTightTerminal(tab, 360, "Tester", viewports[0], theme, captureDir);
+  await closeAgentsDock(tab);
   return { nextState: next, ...transition };
 }
 
@@ -3782,9 +3794,38 @@ async function verifyDockTabs(tab, viewports, theme, liveTerminal, captureDir) {
   await setViewportAndTheme(tab, viewports[0], theme);
 }
 
+// verifyTightTerminal keeps the role and its actions legible at the chosen
+// width, including a visible shortcut when the terminal has live input.
+async function verifyTightTerminal(tab, width, name, viewport, theme, captureDir) {
+  const toolbar = `(() => {
+    const pane = document.querySelector("#highbay-agents");
+    const bar = pane?.querySelector(".workspace-terminal-toolbar");
+    const name = bar?.querySelector(".ui-select-value, :scope > strong");
+    const hint = bar?.querySelector(".terminal-escape-hint");
+    const expand = bar?.querySelector("[data-terminal-size]");
+    return { width: pane?.offsetWidth, name: name?.textContent.trim(),
+      nameFits: name !== null && name !== undefined && name.scrollWidth <= name.clientWidth + 1,
+      shortcut: (hint?.getBoundingClientRect().width ?? 0) > 0,
+      action: expand?.getAttribute("aria-label"), actionFits: expand && expand.getBoundingClientRect().right <= bar.getBoundingClientRect().right + 1 };
+  })()`;
+  const fits = await until(tab, `(() => {
+    const t = ${toolbar};
+    return t.width === ${width} && t.name === ${JSON.stringify(name)} && t.nameFits && t.actionFits &&
+      t.action === "Expand terminal" && t.shortcut;
+  })()`);
+  if (captureDir) {
+    for (const appearance of ["light", "dark"]) {
+      await setViewportAndTheme(tab, viewport, appearance);
+      await capturePNG(tab, path.join(captureDir, `terminal-toolbar-${width}-${name.toLowerCase()}-${appearance}.png`));
+    }
+    await setViewportAndTheme(tab, viewport, theme);
+  }
+  if (fits.timed_out) throw new Error(`terminal toolbar at ${width}px: ${JSON.stringify(await evaluate(tab, toolbar))}`);
+}
+
 // verifyDockPreference checks pointer and keyboard resize, close, reload and
 // reset through the same separator, with independent width and height.
-async function verifyDockPreference(tab, viewports, theme) {
+async function verifyDockPreference(tab, viewports, theme, captureDir) {
   const desktop = viewports.find((vp) => vp.name === "desktop");
   const laptop = viewports.find((vp) => vp.name === "laptop");
   const phone = viewports.find((vp) => vp.name === "phone-se");
@@ -3863,9 +3904,9 @@ async function verifyDockPreference(tab, viewports, theme) {
   await setViewportAndTheme(tab, desktop, theme);
   if ((await until(tab, rightGrip)).timed_out) throw new Error("the right edge did not offer a vertical resize separator");
   const initialWidth = await evaluate(tab, dockWidth);
-  const key = async (name, virtualCode) => {
+  const key = async (name, virtualCode, modifiers = 0) => {
     for (const type of ["keyDown", "keyUp"]) {
-      await tab.dt.send("Input.dispatchKeyEvent", { type, key: name, code: name, windowsVirtualKeyCode: virtualCode }, tab.sessionId);
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key: name, code: name, windowsVirtualKeyCode: virtualCode, modifiers }, tab.sessionId);
     }
   };
   await evaluate(tab, `document.querySelector(${grip}).focus({ preventScroll: true })`);
@@ -3895,6 +3936,7 @@ async function verifyDockPreference(tab, viewports, theme) {
   }
 
   const screenWidth = `document.querySelector("#highbay-agents .xterm-screen")?.clientWidth`;
+  const terminalInput = `document.querySelector("#highbay-agents .xterm-helper-textarea")`;
   const sockets = new Set();
   let connected = false;
   const stopObserving = tab.dt.on((message) => {
@@ -3913,6 +3955,26 @@ async function verifyDockPreference(tab, viewports, theme) {
       document.querySelector("#highbay-agents .xterm-rows")?.textContent.includes("Highbay scripted agent")`)).timed_out) {
       throw new Error("the connected terminal did not fit the right pane");
     }
+    await evaluate(tab, `document.querySelector(${grip}).focus({ preventScroll: true })`);
+    await key("Home", 36);
+    await verifyTightTerminal(tab, 360, "Architect", desktop, theme, captureDir);
+    await evaluate(tab, `(${terminalInput}).focus({ preventScroll: true })`);
+    const described = await evaluate(tab, `document.getElementById((${terminalInput}).getAttribute("aria-describedby"))
+      ?.textContent.includes("Control Shift Escape") === true`);
+    if (!described) throw new Error("the terminal input did not explain its keyboard escape");
+    await key("Escape", 27, 10);
+    if ((await until(tab, `document.activeElement?.id === "highbay-terminal-back"`)).timed_out) {
+      throw new Error("Control Shift Escape did not move focus to All agents");
+    }
+    await setViewportAndTheme(tab, phone, theme);
+    if ((await until(tab, `${dockWidth} === innerWidth && (${screenWidth}) > 0`)).timed_out) {
+      throw new Error("the same terminal did not fit the compact phone");
+    }
+    await setViewportAndTheme(tab, desktop, theme);
+    await evaluate(tab, `document.querySelector(${grip}).focus({ preventScroll: true })`);
+    await key("Enter", 13);
+    await verifyTightTerminal(tab, 440, "Architect", desktop, theme, captureDir);
+    await evaluate(tab, `document.getElementById("highbay-terminal-back").focus({ preventScroll: true })`);
     const beforeDrag = await evaluate(tab, screenWidth);
     chosenWidth = await dragAgentsDock(tab, "right terminal separator");
     if ((await until(tab, `(${screenWidth}) > 0 && (${screenWidth}) < ${beforeDrag}`)).timed_out) {
@@ -9917,7 +9979,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     await closeAgentsDock(tab);
     await verifyDockTabs(tab, viewports, primaryTheme, true, captureDir);
     await verifyCustomModelLayout(tab, viewports, themes, captureDir);
-    await verifyDockPreference(tab, viewports, primaryTheme);
+    await verifyDockPreference(tab, viewports, primaryTheme, captureDir);
   } else if (scenarioName === "verify-repair-recovery") {
     await requireArchitectModelStatus(tab, "Reported an error");
     await closeModels(tab);
