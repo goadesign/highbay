@@ -146,6 +146,9 @@ func selectWorkspaceActivity(state *projectChanges, baselineChecking bool) []*ge
 	} else if baselineChecking {
 		operation(project, "project", "baseline")
 	}
+	if state.testRepair != nil && state.testRepair.RunningCheck != nil {
+		operation(project, "project", "repair_check")
+	}
 	// The draft names no change, so its check in progress belongs to the
 	// project and stays there when the Architect stops or moves to another
 	// request.

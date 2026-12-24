@@ -75,6 +75,11 @@ func TestStopDependencyCheckHoldsThatCommitUntilTheOwnerRestartsIt(t *testing.T)
 		require.NotNil(t, shown.DependencyCheck)
 		require.Equal(t, "running", shown.DependencyCheck.State)
 		require.Equal(t, commit, shown.DependencyCheck.Commit)
+		require.NotNil(t, shown.RunningCheck)
+		assert.Equal(t, shown.DependencyCheck.OpID, shown.RunningCheck.OpID)
+		preparing, ok := shown.RunningCheck.Progress.AsPreparing()
+		require.True(t, ok)
+		assert.EqualValues(t, checkStepDependencies, preparing.Step)
 		return shown.DependencyCheck
 	}
 	stopped := func(t *testing.T, op string) {
@@ -83,6 +88,7 @@ func TestStopDependencyCheckHoldsThatCommitUntilTheOwnerRestartsIt(t *testing.T)
 		assert.EqualValues(t, "restart_check", shown.NextAction)
 		assert.Equal(t, &genhighbay.DependencyCheck{OpID: op, Commit: *shown.Repository.Commit, State: "stopped"},
 			shown.DependencyCheck)
+		assert.Nil(t, shown.RunningCheck)
 	}
 
 	// Two requests on commit A share one check, which the owner stops.

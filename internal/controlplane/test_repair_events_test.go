@@ -16,12 +16,14 @@ func TestRepairTestEvents(t *testing.T) {
 	const failedPackage = `{"Action":"fail","Package":"example.com/runtime"}`
 	const unfinished = `{"Action":"start","Package":"example.com/unfinished"}`
 	stream := failedBuild + "\n" + failedTest + "\n" + failedPackage + "\n"
-	var events repairTestEvents
+	var progress []goTestPackageCounts
+	events := repairTestEvents{report: func(counts goTestPackageCounts) { progress = append(progress, counts) }}
 	for _, chunk := range []string{stream[:21], stream[21:103], stream[103:]} {
 		written, err := events.Write([]byte(chunk))
 		require.NoError(t, err)
 		assert.Equal(t, len(chunk), written)
 	}
+	assert.Equal(t, []goTestPackageCounts{{Finished: 1, Failed: 1}, {Finished: 2, Failed: 2}}, progress)
 	outcome := events.outcome("operation", false, nil)
 	assert.Equal(t, "build_failed", outcome.Check.State)
 	assert.Equal(t, []string{"example.com/compile"}, outcome.Check.BuildFailedPackages)

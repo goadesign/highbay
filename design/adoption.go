@@ -143,7 +143,7 @@ var BaselineCheck = Type("BaselineCheck", func() {
 	Attribute("op_id", String, "Server-issued operation ID. Use it to open the check's recorded output.")
 	Attribute("commit", RepositoryCommit, "Exact commit of the files used by the test runner.")
 	Attribute("module_path", String, "Import path of the selected Go module at that commit.")
-	Attribute("state", String, "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.", func() {
+	Attribute("state", String, "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.", func() {
 		Enum("running", "stopping", "passed", "tests_failed", "setup_failed", "interrupted", "cleanup_pending", "cleanup_unverified")
 	})
 	Attribute("verdict", BaselineVerdict, "The outcome a cleanup_pending or cleanup_unverified check reached. Present exactly in those two states.")
@@ -370,6 +370,7 @@ var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
 	Description("The repository inspection and baseline evidence before the project's first design.")
 	Attribute("repository", RepositoryInspection, "Facts about the currently bound workspace.")
 	Attribute("baseline", BaselineCheck, "Latest baseline attempt, which can describe an earlier commit.")
+	Attribute("running_check", RunningRepositoryCheck, "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it.")
 	Attribute("previous_baseline", BaselineCheck, "Earlier failed baseline on the same commit when the owner starts a fresh check. Its operation ID still opens the original logs and test source.")
 	Attribute("dependency_check", DependencyCheck, "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, or when a stopped dependency check needs restart_check, including while its restart must wait.")
 	Attribute("import_check_failure", ServiceImportCheckFailure, "Why the service check stopped. Present when the next action is retry_service_imports.")

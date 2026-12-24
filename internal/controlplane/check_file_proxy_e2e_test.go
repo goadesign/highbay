@@ -126,18 +126,18 @@ func TestPrivateModule(t *testing.T) {
 	// A failed download must leave the same source checkable by a new
 	// helper once the operator supplies the missing version.
 	exportBaseline := func(dir string, _ *os.Root) (string, error) { return "", export(dir) }
-	first, err := cp.runExportedModuleCheck(t.Context(), newOperationID(), checkToolBaseline, exportBaseline)
+	first, err := cp.runExportedModuleCheck(t.Context(), newOperationID(), checkToolBaseline, nil, exportBaseline)
 	require.NoError(t, err)
 	require.NotNil(t, first.Baseline)
 	require.Equal(t, "setup_failed", first.Baseline.State)
 	require.Contains(t, first.Baseline.Message, version+".zip")
 	require.NoError(t, os.Rename(archive.Name(), filepath.Join(versions, version+".zip")))
-	result, err := cp.runExportedModuleCheck(t.Context(), newOperationID(), checkToolBaseline, exportBaseline)
+	result, err := cp.runExportedModuleCheck(t.Context(), newOperationID(), checkToolBaseline, nil, exportBaseline)
 	require.NoError(t, err)
 	require.NotNil(t, result.Baseline)
 	require.Equal(t, "passed", result.Baseline.State, result.Baseline.Message)
 
-	proof, err := cp.runExportedModuleCheck(t.Context(), newOperationID(), checkToolOriginalTests, func(dir string, _ *os.Root) (string, error) {
+	proof, err := cp.runExportedModuleCheck(t.Context(), newOperationID(), checkToolOriginalTests, nil, func(dir string, _ *os.Root) (string, error) {
 		if err := export(filepath.Join(dir, "base")); err != nil {
 			return "", err
 		}

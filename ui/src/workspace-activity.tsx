@@ -4,6 +4,7 @@ import {
   agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
   describeActivitySubject, questionActivitySubject, selectActivityRows,
 } from "./domain/activity";
+import { runningCheckFor, runningCheckStatus } from "./domain/adoption";
 import { teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import { matchesStart } from "./domain/launch-choices";
@@ -11,6 +12,7 @@ import {
   canStartRoleSession, describeRoleChip, describeRoleError, firstTurnWithoutTools, formatSenderName,
   isConfigurableAgentRole, needsYouLabel, terminalActivityNotice,
 } from "./domain/roles";
+import { isRunningOriginalTestProof } from "./domain/test-repair";
 import type {
   DesignCheckProgress, PersonQuestionRequest, TeamRoleState,
   WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
@@ -235,7 +237,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         label: "Open",
         onClick: () => onNavigate({ kind: "verdict", id: run.change_id, runID: run.run_id }),
       } : undefined;
-      return [describeOperation(actor.value, open, run?.run_id)];
+      return [describeOperation(actor.value, open, run?.run_id, workspace, props.disconnected)];
     });
     return presented.length === 0 ? [] : [{ id, title: onPage ? undefined : title, onPage, presented }];
   });
@@ -932,19 +934,27 @@ function describeDesignCheck({ step }: DesignCheckProgress): ActivityPresentatio
   };
 }
 
-// describeOperation formats work the server already selected.
+// describeOperation formats work the server already selected. A running
+// repository check adds what Highbay observed of it, in the card's words.
 function describeOperation(
   kind: Extract<WorkspaceActivityWork["actor"], { type: "highbay" }>["value"],
   open: ActivityPanelAction | undefined,
   runID: string | undefined,
+  workspace: WorkspaceOverview,
+  disconnected: boolean | undefined,
 ): ActivityPresentation {
-  const detail = {
+  const operation = {
     initializing: "Preparing the project",
     baseline: "Checking the repository",
+    repair_check: isRunningOriginalTestProof(workspace.test_repair) ? "Checking the original tests"
+      : workspace.test_repair?.reason.type === "dependency_floor" ? "Checking the dependency update" : "Checking the fix",
     build_setup: "Preparing the build",
     verification_running: "Checking the build",
     verification_passed: "Verification passed",
   }[kind];
+  const running = kind === "repair_check" ? workspace.test_repair?.running_check
+    : kind === "baseline" ? runningCheckFor(workspace.adoption, workspace.adoption?.baseline?.op_id) : undefined;
+  const detail = running === undefined ? operation : `${operation} · ${runningCheckStatus(running, disconnected)}`;
   const tone = kind === "verification_passed" ? "done" : "working";
   return {
     runID,

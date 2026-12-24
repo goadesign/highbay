@@ -195,6 +195,10 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	var unchangedTests atomic.Bool
 	var repairRuns atomic.Int32
 	var candidateDownloads, fixtureMetadataDownloads atomic.Int32
+	var holdRepairTests atomic.Bool
+	heldModule := make(chan string, 1)
+	releaseModule := make(chan struct{})
+	defer close(releaseModule)
 	proxy := realTempDir(t)
 	t.Setenv("GOPROXY", "file://"+proxy)
 	daemon.setOnRun(func(command *checkGoCommand) (string, string, int) {
@@ -257,6 +261,10 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 			}
 			repairRuns.Add(1)
 			module := filepath.Base(command.Dir)
+			if holdRepairTests.Load() {
+				heldModule <- module
+				<-releaseModule
+			}
 			src := command.Dir
 			if unchangedTests.Load() {
 				assert.Equal(t, "candidate", module)
@@ -590,14 +598,55 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 		assert.Equal(t, []string{"TestStartingBehavior"}, proof.FailedPackages[0].FailedTests)
 	}
 	repairRuns.Store(0)
+	holdRepairTests.Store(true)
 	initialCheck, err := cp.CheckTestRepair(worker)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestRepairState("checking"), initialCheck.State)
+	var observedVersions []string
+	for _, module := range []string{"candidate", "hybrid"} {
+		select {
+		case arrived := <-heldModule:
+			require.Equal(t, module, arrived)
+		case <-time.After(15 * time.Second):
+			t.Fatalf("the %s test command did not start", module)
+		}
+		require.EventuallyWithT(t, func(try *assert.CollectT) {
+			shown, err := cp.GetWorkspace(user)
+			if !assert.NoError(try, err) || !assert.NotNil(try, shown.TestRepair) ||
+				!assert.NotNil(try, shown.TestRepair.RunningCheck) {
+				return
+			}
+			check := shown.TestRepair.Candidate.CandidateCheck
+			if module == "hybrid" {
+				check = shown.TestRepair.Candidate.OriginalTestProof
+			}
+			running := shown.TestRepair.RunningCheck
+			counts, testing := running.Progress.AsTesting()
+			if !assert.True(try, testing) || !assert.NotNil(try, check) || !assert.Equal(try, check.OpID, running.OpID) {
+				return
+			}
+			if !assert.Equal(try, 0, counts.Finished, "an execution starts its own count") ||
+				!assert.True(try, slices.ContainsFunc(shown.Activity, func(row *genhighbay.WorkspaceActivity) bool {
+					return slices.ContainsFunc(row.Work, func(work *genhighbay.WorkspaceActivityWork) bool {
+						kind, highbay := work.Actor.AsHighbay()
+						return highbay && kind == "repair_check"
+					})
+				})) {
+				return
+			}
+			observedVersions = append(observedVersions, shown.Version)
+		}, 5*time.Second, 20*time.Millisecond)
+		releaseModule <- struct{}{}
+	}
+	holdRepairTests.Store(false)
+	require.Len(t, observedVersions, 2)
+	assert.NotEqual(t, observedVersions[0], observedVersions[1])
 	cp.work.wait(checkWork)
 	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, view.TestRepair)
 	require.Equal(t, genhighbay.TestRepairState("ready_for_approval"), view.TestRepair.State)
+	assert.Nil(t, view.TestRepair.RunningCheck, "only the saved verdicts remain")
 	assert.EqualValues(t, 2, repairRuns.Load(), "changed tests require a distinct original execution")
 
 	// A cursor for retained output does not grant the repair worker access

@@ -628,6 +628,12 @@ paths:
                                                 check: baseline
                                                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                                 module_path: Omnis ut et.
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: preparing
+                                            value:
+                                                step: dependency_source
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -1430,6 +1436,12 @@ paths:
                                                   module: "35"
                                                   resolved_version: o
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: preparing
+                                            value:
+                                                step: dependency_source
                                     state: ready_for_approval
                                     target_branch: Occaecati distinctio nihil quod.
                                     worker_action: resume
@@ -1704,6 +1716,12 @@ paths:
                                                 check: baseline
                                                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                                 module_path: Omnis ut et.
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: preparing
+                                            value:
+                                                step: dependency_source
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -2456,6 +2474,12 @@ paths:
                                                   module: "35"
                                                   resolved_version: o
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: preparing
+                                            value:
+                                                step: dependency_source
                                     state: ready_for_approval
                                     target_branch: Occaecati distinctio nihil quod.
                                     worker_action: resume
@@ -9625,6 +9649,12 @@ paths:
                                                 check: baseline
                                                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                                 module_path: Omnis ut et.
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: preparing
+                                            value:
+                                                step: dependency_source
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -10362,6 +10392,12 @@ paths:
                                                   module: "35"
                                                   resolved_version: o
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: preparing
+                                            value:
+                                                step: dependency_source
                                     state: ready_for_approval
                                     target_branch: Occaecati distinctio nihil quod.
                                     worker_action: resume
@@ -14948,6 +14984,12 @@ paths:
                                                 check: baseline
                                                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                                 module_path: Omnis ut et.
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: preparing
+                                            value:
+                                                step: dependency_source
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -15847,6 +15889,12 @@ paths:
                                                 check: baseline
                                                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                                 module_path: Omnis ut et.
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: preparing
+                                            value:
+                                                step: dependency_source
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -19184,6 +19232,12 @@ paths:
                                                 check: baseline
                                                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                                 module_path: Omnis ut et.
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: preparing
+                                            value:
+                                                step: dependency_source
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -33586,6 +33640,12 @@ paths:
                                               module: "35"
                                               resolved_version: o
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
+                                running_check:
+                                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                                    progress:
+                                        type: preparing
+                                        value:
+                                            step: dependency_source
                                 state: ready_for_approval
                                 target_branch: Odit qui quis sequi consectetur.
                                 worker_action: resume
@@ -33777,6 +33837,12 @@ paths:
                                               module: "35"
                                               resolved_version: o
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
+                                running_check:
+                                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                                    progress:
+                                        type: preparing
+                                        value:
+                                            step: dependency_source
                                 state: ready_for_approval
                                 target_branch: Nostrum voluptatem in dolore est commodi accusantium.
                                 worker_action: resume
@@ -34048,6 +34114,12 @@ paths:
                                         state: running
                                         verdict: tests_failed
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
+                                running_check:
+                                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                                    progress:
+                                        type: preparing
+                                        value:
+                                            step: dependency_source
                                 state: ready_for_approval
                                 target_branch: Ipsa itaque culpa voluptatem nemo voluptatem autem.
                                 worker_action: resume
@@ -35769,6 +35841,12 @@ paths:
                                                 check: baseline
                                                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                                 module_path: Omnis ut et.
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: preparing
+                                            value:
+                                                step: dependency_source
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -36489,6 +36567,12 @@ paths:
                                                   module: "35"
                                                   resolved_version: o
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: preparing
+                                            value:
+                                                step: dependency_source
                                     state: ready_for_approval
                                     target_branch: Occaecati distinctio nihil quod.
                                     worker_action: resume
@@ -38662,6 +38746,12 @@ components:
                                 check: baseline
                                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 module_path: Omnis ut et.
+                    running_check:
+                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                        progress:
+                            type: preparing
+                            value:
+                                step: dependency_source
                     service_imports:
                         groups:
                             - count: 1240408091808089644
@@ -39308,7 +39398,7 @@ components:
                     example: Est incidunt esse ut delectus ad reprehenderit.
                 state:
                     type: string
-                    description: 'Progress or outcome of the selected module''s check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check''s commands ended with verdict, but Highbay has not yet confirmed that the check''s temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.'
+                    description: 'Progress or outcome of the selected module''s check. Only a running check can be stopped, with stop_repository_check, and not one the workspace''s running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check''s commands ended with verdict, but Highbay has not yet confirmed that the check''s temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.'
                     example: running
                     enum:
                         - running
@@ -39687,6 +39777,12 @@ components:
                                 check: baseline
                                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 module_path: Omnis ut et.
+                    running_check:
+                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                        progress:
+                            type: preparing
+                            value:
+                                step: dependency_source
                     service_imports:
                         groups:
                             - count: 1240408091808089644
@@ -50978,6 +51074,28 @@ components:
                 - name
                 - kind
                 - definition
+        GoTestPackages:
+            type: object
+            properties:
+                failed:
+                    type: integer
+                    description: Finished packages whose tests or build failed.
+                    example: 4344161580480527843
+                    format: int64
+                    minimum: 0
+                finished:
+                    type: integer
+                    description: Packages go test reported as passed, failed or skipped, including packages without tests.
+                    example: 866440153137309796
+                    format: int64
+                    minimum: 0
+            description: Packages go test has reported so far. go test builds and runs packages at the same time and announces no total, so these counts name no package and imply no remaining work.
+            example:
+                failed: 4344161580480527843
+                finished: 866440153137309796
+            required:
+                - finished
+                - failed
         GoaMethodSource:
             type: object
             properties:
@@ -57255,6 +57373,26 @@ components:
                 - finding_id
                 - outcome
                 - observation
+        RepositoryCheckPreparation:
+            type: object
+            properties:
+                step:
+                    $ref: '#/components/schemas/RepositoryCheckStep'
+            description: Highbay is checking the selected commit's dependencies or preparing its module for tests.
+            example:
+                step: dependency_source
+            required:
+                - step
+        RepositoryCheckStep:
+            type: string
+            description: 'source: Highbay copies the committed module. modules: Go prepares dependencies and selects test packages. dependency_source: Highbay prepares the checked repository for dependency resolution. dependencies: Highbay checks the selected commit''s Go dependency graph. repair_design: Highbay evaluates a dependency update''s committed design.'
+            example: dependency_source
+            enum:
+                - source
+                - modules
+                - dependency_source
+                - dependencies
+                - repair_design
         RepositoryCheckWait:
             type: object
             properties:
@@ -58977,6 +59115,64 @@ components:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             required:
                 - commit
+        RunningRepositoryCheck:
+            type: object
+            properties:
+                op_id:
+                    type: string
+                    description: Operation ID of the running check this observation describes.
+                    example: Deserunt tenetur nesciunt est minus architecto.
+                progress:
+                    type: object
+                    description: What the check reported last, or that Highbay cannot observe it.
+                    example:
+                        type: preparing
+                        value:
+                            step: dependency_source
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - preparing
+                            value:
+                                $ref: '#/components/schemas/RepositoryCheckPreparation'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - testing
+                            value:
+                                $ref: '#/components/schemas/GoTestPackages'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - unobserved
+                            value:
+                                $ref: '#/components/schemas/UnobservedRepositoryCheck'
+                          required:
+                            - type
+                            - value
+            description: What Highbay observes of a running repository check. The server sends it with the workspace and never saves it, so it describes the moment of the read.
+            example:
+                op_id: Deserunt tenetur nesciunt est minus architecto.
+                progress:
+                    type: preparing
+                    value:
+                        step: dependency_source
+            required:
+                - op_id
+                - progress
         SaveDiagramLayoutPayload:
             type: object
             properties:
@@ -78040,6 +78236,8 @@ components:
                             - value
                 repair_id:
                     $ref: '#/components/schemas/TestRepairID'
+                running_check:
+                    $ref: '#/components/schemas/RunningRepositoryCheck'
                 state:
                     $ref: '#/components/schemas/TestRepairState'
                 target_branch:
@@ -78137,6 +78335,12 @@ components:
                               module: "35"
                               resolved_version: o
                 repair_id: 7704542efcce2b9fb23190347d0a500a
+                running_check:
+                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                    progress:
+                        type: preparing
+                        value:
+                            step: dependency_source
                 state: ready_for_approval
                 target_branch: Occaecati distinctio nihil quod.
                 worker_action: resume
@@ -81356,6 +81560,10 @@ components:
                 idempotency_key: vai
             required:
                 - idempotency_key
+        UnobservedRepositoryCheck:
+            type: object
+            description: The check started before this server started, so this server can neither follow nor stop it. Discover updates once the earlier check's files are released.
+            example: {}
         UnreadableRun:
             type: object
             properties:
@@ -86449,6 +86657,8 @@ components:
                     $ref: '#/components/schemas/RepositoryInspection'
                 repository_check_wait:
                     $ref: '#/components/schemas/RepositoryCheckWait'
+                running_check:
+                    $ref: '#/components/schemas/RunningRepositoryCheck'
                 service_imports:
                     $ref: '#/components/schemas/ServiceImportReview'
                 unconfirmed_check:
@@ -86555,6 +86765,12 @@ components:
                             check: baseline
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                             module_path: Omnis ut et.
+                running_check:
+                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                    progress:
+                        type: preparing
+                        value:
+                            step: dependency_source
                 service_imports:
                     groups:
                         - count: 1240408091808089644
@@ -87203,10 +87419,11 @@ components:
         WorkspaceOperationActivity:
             type: string
             description: An observed Highbay operation, including a passing verification result that does not require action.
-            example: build_setup
+            example: baseline
             enum:
                 - initializing
                 - baseline
+                - repair_check
                 - build_setup
                 - verification_running
                 - verification_passed
@@ -87639,6 +87856,12 @@ components:
                                 check: baseline
                                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 module_path: Omnis ut et.
+                    running_check:
+                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                        progress:
+                            type: preparing
+                            value:
+                                step: dependency_source
                     service_imports:
                         groups:
                             - count: 1240408091808089644
@@ -88359,6 +88582,12 @@ components:
                                   module: "35"
                                   resolved_version: o
                     repair_id: 7704542efcce2b9fb23190347d0a500a
+                    running_check:
+                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                        progress:
+                            type: preparing
+                            value:
+                                step: dependency_source
                     state: ready_for_approval
                     target_branch: Occaecati distinctio nihil quod.
                     worker_action: resume

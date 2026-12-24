@@ -2194,11 +2194,12 @@ type RunBaselineCheckResponseBody struct {
 	// Import path of the selected Go module at that commit.
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Progress or outcome of the selected module's check. Only a running check can
-	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands. cleanup_pending: the check's commands ended
-	// with verdict, but Highbay has not yet confirmed that the check's temporary
-	// files were removed, so the verdict is not used; retry_check_cleanup confirms
-	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
+	// be stopped, with stop_repository_check, and not one the workspace's
+	// running_check marks unobserved. stopping: the owner stopped it and Highbay
+	// is ending its commands. cleanup_pending: the check's commands ended with
+	// verdict, but Highbay has not yet confirmed that the check's temporary files
+	// were removed, so the verdict is not used; retry_check_cleanup confirms the
+	// removal and makes verdict the state. cleanup_unverified: Highbay can no
 	// longer confirm the removal, so the verdict is never used and only a fresh
 	// check (rerun_baseline_check) replaces it.
 	State string `form:"state" json:"state" xml:"state"`
@@ -2228,11 +2229,12 @@ type RerunBaselineCheckResponseBody struct {
 	// Import path of the selected Go module at that commit.
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Progress or outcome of the selected module's check. Only a running check can
-	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands. cleanup_pending: the check's commands ended
-	// with verdict, but Highbay has not yet confirmed that the check's temporary
-	// files were removed, so the verdict is not used; retry_check_cleanup confirms
-	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
+	// be stopped, with stop_repository_check, and not one the workspace's
+	// running_check marks unobserved. stopping: the owner stopped it and Highbay
+	// is ending its commands. cleanup_pending: the check's commands ended with
+	// verdict, but Highbay has not yet confirmed that the check's temporary files
+	// were removed, so the verdict is not used; retry_check_cleanup confirms the
+	// removal and makes verdict the state. cleanup_unverified: Highbay can no
 	// longer confirm the removal, so the verdict is never used and only a fresh
 	// check (rerun_baseline_check) replaces it.
 	State string `form:"state" json:"state" xml:"state"`
@@ -2262,11 +2264,12 @@ type RetryCheckCleanupResponseBody struct {
 	// Import path of the selected Go module at that commit.
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Progress or outcome of the selected module's check. Only a running check can
-	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands. cleanup_pending: the check's commands ended
-	// with verdict, but Highbay has not yet confirmed that the check's temporary
-	// files were removed, so the verdict is not used; retry_check_cleanup confirms
-	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
+	// be stopped, with stop_repository_check, and not one the workspace's
+	// running_check marks unobserved. stopping: the owner stopped it and Highbay
+	// is ending its commands. cleanup_pending: the check's commands ended with
+	// verdict, but Highbay has not yet confirmed that the check's temporary files
+	// were removed, so the verdict is not used; retry_check_cleanup confirms the
+	// removal and makes verdict the state. cleanup_unverified: Highbay can no
 	// longer confirm the removal, so the verdict is never used and only a fresh
 	// check (rerun_baseline_check) replaces it.
 	State string `form:"state" json:"state" xml:"state"`
@@ -3017,6 +3020,9 @@ type StartTestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Live progress of the candidate check or a separate original test execution,
+	// identified by its operation ID. Present while this server runs that check.
+	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
@@ -3045,6 +3051,9 @@ type ApproveTestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Live progress of the candidate check or a separate original test execution,
+	// identified by its operation ID. Present while this server runs that check.
+	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
@@ -3073,6 +3082,9 @@ type DiscardTestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Live progress of the candidate check or a separate original test execution,
+	// identified by its operation ID. Present while this server runs that check.
+	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
@@ -18811,6 +18823,10 @@ type WorkspaceAdoptionResponseBody struct {
 	Repository *RepositoryInspectionResponseBody `form:"repository" json:"repository" xml:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
+	// What Highbay observes of the running baseline or design dependency check,
+	// named by its operation ID. Present when that check is shown as running,
+	// including while an earlier helper still holds it.
+	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BaselineCheckResponseBody `form:"previous_baseline,omitempty" json:"previous_baseline,omitempty" xml:"previous_baseline,omitempty"`
@@ -18936,11 +18952,12 @@ type BaselineCheckResponseBody struct {
 	// Import path of the selected Go module at that commit.
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Progress or outcome of the selected module's check. Only a running check can
-	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands. cleanup_pending: the check's commands ended
-	// with verdict, but Highbay has not yet confirmed that the check's temporary
-	// files were removed, so the verdict is not used; retry_check_cleanup confirms
-	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
+	// be stopped, with stop_repository_check, and not one the workspace's
+	// running_check marks unobserved. stopping: the owner stopped it and Highbay
+	// is ending its commands. cleanup_pending: the check's commands ended with
+	// verdict, but Highbay has not yet confirmed that the check's temporary files
+	// were removed, so the verdict is not used; retry_check_cleanup confirms the
+	// removal and makes verdict the state. cleanup_unverified: Highbay can no
 	// longer confirm the removal, so the verdict is never used and only a fresh
 	// check (rerun_baseline_check) replaces it.
 	State string `form:"state" json:"state" xml:"state"`
@@ -18958,6 +18975,36 @@ type BaselineCheckResponseBody struct {
 	// output. For a cleanup_pending or cleanup_unverified check, the verdict's own
 	// message.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// RunningRepositoryCheckResponseBody is used to define fields on response body
+// types.
+type RunningRepositoryCheckResponseBody struct {
+	// Operation ID of the running check this observation describes.
+	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
+	// What the check reported last, or that Highbay cannot observe it.
+	Progress RepositoryCheckProgressResponseBody `form:"progress" json:"progress" xml:"progress"`
+}
+
+// RepositoryCheckPreparationResponseBody is used to define fields on response
+// body types.
+type RepositoryCheckPreparationResponseBody struct {
+	// The preparation the check reported last.
+	Step string `form:"step" json:"step" xml:"step"`
+}
+
+// GoTestPackagesResponseBody is used to define fields on response body types.
+type GoTestPackagesResponseBody struct {
+	// Packages go test reported as passed, failed or skipped, including packages
+	// without tests.
+	Finished int `form:"finished" json:"finished" xml:"finished"`
+	// Finished packages whose tests or build failed.
+	Failed int `form:"failed" json:"failed" xml:"failed"`
+}
+
+// UnobservedRepositoryCheckResponseBody is used to define fields on response
+// body types.
+type UnobservedRepositoryCheckResponseBody struct {
 }
 
 // DependencyCheckResponseBody is used to define fields on response body types.
@@ -19100,6 +19147,9 @@ type TestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Live progress of the candidate check or a separate original test execution,
+	// identified by its operation ID. Present while this server runs that check.
+	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
@@ -34387,6 +34437,205 @@ func (u *ReportedDesignUpdateObstacleRequestBody) UnmarshalJSON(data []byte) err
 	return nil
 }
 
+// RepositoryCheckProgressResponseBody holds exactly one of its branch values.
+type RepositoryCheckProgressResponseBody struct {
+	kind       RepositoryCheckProgressResponseBodyKind
+	preparing  *RepositoryCheckPreparationResponseBody
+	testing    *GoTestPackagesResponseBody
+	unobserved *UnobservedRepositoryCheckResponseBody
+}
+
+// RepositoryCheckProgressResponseBodyKind records which RepositoryCheckProgressResponseBody branch is selected.
+type RepositoryCheckProgressResponseBodyKind string
+
+const (
+	// RepositoryCheckProgressResponseBodyKindPreparing identifies the preparing branch.
+	RepositoryCheckProgressResponseBodyKindPreparing RepositoryCheckProgressResponseBodyKind = "preparing"
+	// RepositoryCheckProgressResponseBodyKindTesting identifies the testing branch.
+	RepositoryCheckProgressResponseBodyKindTesting RepositoryCheckProgressResponseBodyKind = "testing"
+	// RepositoryCheckProgressResponseBodyKindUnobserved identifies the unobserved branch.
+	RepositoryCheckProgressResponseBodyKindUnobserved RepositoryCheckProgressResponseBodyKind = "unobserved"
+)
+
+// Kind returns the selected branch.
+func (u RepositoryCheckProgressResponseBody) Kind() RepositoryCheckProgressResponseBodyKind {
+	return u.kind
+}
+
+// NewRepositoryCheckProgressResponseBodyPreparing constructs RepositoryCheckProgressResponseBody with the preparing branch set.
+func NewRepositoryCheckProgressResponseBodyPreparing(v *RepositoryCheckPreparationResponseBody) RepositoryCheckProgressResponseBody {
+	return RepositoryCheckProgressResponseBody{
+		kind:      RepositoryCheckProgressResponseBodyKindPreparing,
+		preparing: v,
+	}
+}
+
+// AsPreparing returns the value when the preparing branch is selected.
+func (u RepositoryCheckProgressResponseBody) AsPreparing() (_ *RepositoryCheckPreparationResponseBody, ok bool) {
+	if u.kind != RepositoryCheckProgressResponseBodyKindPreparing {
+		return
+	}
+	return u.preparing, true
+}
+
+// SetPreparing selects the preparing branch and stores v.
+func (u *RepositoryCheckProgressResponseBody) SetPreparing(v *RepositoryCheckPreparationResponseBody) {
+	*u = RepositoryCheckProgressResponseBody{
+		kind:      RepositoryCheckProgressResponseBodyKindPreparing,
+		preparing: v,
+	}
+}
+
+// NewRepositoryCheckProgressResponseBodyTesting constructs RepositoryCheckProgressResponseBody with the testing branch set.
+func NewRepositoryCheckProgressResponseBodyTesting(v *GoTestPackagesResponseBody) RepositoryCheckProgressResponseBody {
+	return RepositoryCheckProgressResponseBody{
+		kind:    RepositoryCheckProgressResponseBodyKindTesting,
+		testing: v,
+	}
+}
+
+// AsTesting returns the value when the testing branch is selected.
+func (u RepositoryCheckProgressResponseBody) AsTesting() (_ *GoTestPackagesResponseBody, ok bool) {
+	if u.kind != RepositoryCheckProgressResponseBodyKindTesting {
+		return
+	}
+	return u.testing, true
+}
+
+// SetTesting selects the testing branch and stores v.
+func (u *RepositoryCheckProgressResponseBody) SetTesting(v *GoTestPackagesResponseBody) {
+	*u = RepositoryCheckProgressResponseBody{
+		kind:    RepositoryCheckProgressResponseBodyKindTesting,
+		testing: v,
+	}
+}
+
+// NewRepositoryCheckProgressResponseBodyUnobserved constructs RepositoryCheckProgressResponseBody with the unobserved branch set.
+func NewRepositoryCheckProgressResponseBodyUnobserved(v *UnobservedRepositoryCheckResponseBody) RepositoryCheckProgressResponseBody {
+	return RepositoryCheckProgressResponseBody{
+		kind:       RepositoryCheckProgressResponseBodyKindUnobserved,
+		unobserved: v,
+	}
+}
+
+// AsUnobserved returns the value when the unobserved branch is selected.
+func (u RepositoryCheckProgressResponseBody) AsUnobserved() (_ *UnobservedRepositoryCheckResponseBody, ok bool) {
+	if u.kind != RepositoryCheckProgressResponseBodyKindUnobserved {
+		return
+	}
+	return u.unobserved, true
+}
+
+// SetUnobserved selects the unobserved branch and stores v.
+func (u *RepositoryCheckProgressResponseBody) SetUnobserved(v *UnobservedRepositoryCheckResponseBody) {
+	*u = RepositoryCheckProgressResponseBody{
+		kind:       RepositoryCheckProgressResponseBodyKindUnobserved,
+		unobserved: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepositoryCheckProgressResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepositoryCheckProgressResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepositoryCheckProgressResponseBodyKindPreparing),
+			string(RepositoryCheckProgressResponseBodyKindTesting),
+			string(RepositoryCheckProgressResponseBodyKindUnobserved),
+		})
+	case RepositoryCheckProgressResponseBodyKindPreparing:
+		if u.preparing == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckProgressResponseBody")
+		}
+		return u.preparing, nil
+	case RepositoryCheckProgressResponseBodyKindTesting:
+		if u.testing == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckProgressResponseBody")
+		}
+		return u.testing, nil
+	case RepositoryCheckProgressResponseBodyKindUnobserved:
+		if u.unobserved == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckProgressResponseBody")
+		}
+		return u.unobserved, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepositoryCheckProgressResponseBodyKindPreparing),
+			string(RepositoryCheckProgressResponseBodyKindTesting),
+			string(RepositoryCheckProgressResponseBodyKindUnobserved),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepositoryCheckProgressResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepositoryCheckProgressResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepositoryCheckProgressResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepositoryCheckProgressResponseBodyKindPreparing):
+		var v *RepositoryCheckPreparationResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPreparing(v)
+	case string(RepositoryCheckProgressResponseBodyKindTesting):
+		var v *GoTestPackagesResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetTesting(v)
+	case string(RepositoryCheckProgressResponseBodyKindUnobserved):
+		var v *UnobservedRepositoryCheckResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnobserved(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepositoryCheckProgressResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepositoryCheckProgressResponseBodyKindPreparing),
+			string(RepositoryCheckProgressResponseBodyKindTesting),
+			string(RepositoryCheckProgressResponseBodyKindUnobserved),
+		})
+	}
+	return nil
+}
+
 // RepositoryCheckWaitReasonResponseBody holds exactly one of its branch values.
 type RepositoryCheckWaitReasonResponseBody struct {
 	kind              RepositoryCheckWaitReasonResponseBodyKind
@@ -45050,6 +45299,9 @@ func NewStartTestRepairResponseBody(res *highbay.TestRepair) *StartTestRepairRes
 	if res.Candidate != nil {
 		body.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(res.Candidate)
 	}
+	if res.RunningCheck != nil {
+		body.RunningCheck = marshalHighbayRunningRepositoryCheckToRunningRepositoryCheckResponseBody(res.RunningCheck)
+	}
 	if res.Approval.Kind() != "" {
 		switch string(res.Approval.Kind()) {
 		case "available":
@@ -45112,6 +45364,9 @@ func NewApproveTestRepairResponseBody(res *highbay.TestRepair) *ApproveTestRepai
 	if res.Candidate != nil {
 		body.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(res.Candidate)
 	}
+	if res.RunningCheck != nil {
+		body.RunningCheck = marshalHighbayRunningRepositoryCheckToRunningRepositoryCheckResponseBody(res.RunningCheck)
+	}
 	if res.Approval.Kind() != "" {
 		switch string(res.Approval.Kind()) {
 		case "available":
@@ -45173,6 +45428,9 @@ func NewDiscardTestRepairResponseBody(res *highbay.TestRepair) *DiscardTestRepai
 	}
 	if res.Candidate != nil {
 		body.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(res.Candidate)
+	}
+	if res.RunningCheck != nil {
+		body.RunningCheck = marshalHighbayRunningRepositoryCheckToRunningRepositoryCheckResponseBody(res.RunningCheck)
 	}
 	if res.Approval.Kind() != "" {
 		switch string(res.Approval.Kind()) {

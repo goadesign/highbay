@@ -18,6 +18,9 @@ type repositoryWorkTask struct {
 	id     string
 	cancel context.CancelFunc
 	done   chan struct{}
+	// repairCheck reports a running Test Repair operation. The card lock
+	// protects which operation this task shows.
+	repairCheck *runningRepairCheck
 }
 
 // repositoryWorkerLaunchFailure tells the owner which setup step failed without
@@ -128,7 +131,11 @@ func (c *ControlPlane) CheckTestRepair(ctx context.Context) (*genhighbay.TestRep
 	if err := c.cards.saveTestRepair(repair); err != nil {
 		return nil, err
 	}
-	c.startRepositoryWork(ctx, string(repair.ID), func(work context.Context) { c.verifyTestRepair(work, repair) })
+	check := newRunningRepairCheck(repair.Candidate.CandidateCheck.OpID)
+	task := c.startRepositoryWork(ctx, string(repair.ID), func(work context.Context) {
+		c.verifyTestRepair(work, repair, check)
+	})
+	task.repairCheck = check
 	return repair.progress(), nil
 }
 
@@ -267,7 +274,7 @@ func (c *ControlPlane) testRepairReason(
 
 // startRepositoryWork transfers preparation or checking to the project
 // lifetime. The caller holds the card lock and admits work before Close waits.
-func (c *ControlPlane) startRepositoryWork(ctx context.Context, id string, run func(context.Context)) {
+func (c *ControlPlane) startRepositoryWork(ctx context.Context, id string, run func(context.Context)) *repositoryWorkTask {
 	work, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	stop := context.AfterFunc(c.serverCtx, cancel)
 	task := &repositoryWorkTask{id: id, cancel: cancel, done: make(chan struct{})}
@@ -283,6 +290,7 @@ func (c *ControlPlane) startRepositoryWork(ctx context.Context, id string, run f
 		}()
 		run(work)
 	})
+	return task
 }
 
 // repositoryTask returns only the work an operation may wait for or cancel.
@@ -428,6 +436,7 @@ func (c *ControlPlane) testRepairResult(ctx context.Context, repair testRepairRe
 	c.mu.RLock()
 	approvalErr := c.requireRepairApproval(ctx, repair)
 	workerAction, workerErr := c.repairWorkerAction(ctx, repair)
+	result.RunningCheck = c.runningRepairProgress(repair)
 	c.mu.RUnlock()
 	if approvalErr == nil && !result.DiffAvailable {
 		approvalErr = errRepositoryDiffMissing

@@ -7,7 +7,8 @@
 //
 //	stdin   one JSON checkHelperSpec; stdin then stays open, and its end
 //	        (serve canceled the operation or exited) cancels the operation
-//	stdout  one JSON checkHelperResult, written once the directory is final
+//	stdout  a baseline's progress records, then one JSON checkHelperResult,
+//	        written once the directory is final
 //	stderr  diagnostics; serve keeps the first maxCheckMessageBytes
 //	fd 3    the locked operation directory, held until the helper exits
 //	fd 4    the live grant directory serve verified
@@ -115,7 +116,12 @@ type (
 
 	// checkHelperResult carries the tool's result or caller-facing error.
 	// Studio dependency updates may also propose manifests for serve to commit.
+	// A record with only Progress set is a progress record, which a baseline
+	// helper writes ahead of its result (check_progress.go).
 	checkHelperResult struct {
+		// Progress is a running baseline's latest step. It never ends the
+		// stream.
+		Progress *checkHelperProgress `json:"progress,omitempty"`
 		// Check is check_project's finished verdict.
 		Check *genhighbay.ProjectCheckCompleted `json:"check,omitempty"`
 		// Baseline is the terminal result of the owner's module check.
@@ -230,6 +236,10 @@ func RunCheckHelper(
 		return err
 	}
 	defer op.evidenceFiles.Close()
+	// Progress and the result share stdout through one reporter, which
+	// stops its timer on every return.
+	op.report = newCheckProgressReporter(stdout, checkProgressInterval)
+	defer op.report.close()
 	ctx := propagation.TraceContext{}.Extract(context.Background(), propagation.MapCarrier(spec.TraceContext))
 	ctx, stopSignals := signal.NotifyContext(ctx, syscall.SIGTERM)
 	defer stopSignals()
@@ -307,7 +317,7 @@ func RunCheckHelper(
 	if err != nil {
 		return fmt.Errorf("encode the check result: %w", err)
 	}
-	if _, err := stdout.Write(append(raw, '\n')); err != nil {
+	if err := op.report.finish(append(raw, '\n')); err != nil {
 		return fmt.Errorf("write the check result: %w", err)
 	}
 	return nil
@@ -454,6 +464,9 @@ func decodeCheckHelperResult(raw []byte, tool string) (checkHelperResult, error)
 	}
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return checkHelperResult{}, fmt.Errorf("decode the check result: %w", errors.New("trailing data after the record"))
+	}
+	if r.Progress != nil {
+		return checkHelperResult{}, errors.New("the check helper sent progress in place of its result")
 	}
 	if r.OriginalTestProof != nil && r.Repair == nil {
 		return checkHelperResult{}, errors.New("a shared original test proof requires a candidate repair result")
@@ -833,11 +846,11 @@ func (c *ControlPlane) startCheckHelper(
 	if err != nil {
 		return checkHelperResult{}, errors.Join(err, grant.Close(), workspace.Close(), scratch.Close(), discardUnstartedCheck(lock))
 	}
-	var stdout bytes.Buffer
+	stdout := &checkHelperStream{tool: spec.Tool, observe: op.progress}
 	stderr := &boundedBuffer{n: maxCheckMessageBytes}
 	cmd := c.checkHelper()
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdinR, &stdout, stderr
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdinR, stdout, stderr
 	cmd.ExtraFiles = []*os.File{lock, grant, workspace, scratch}
 	if err := cmd.Start(); err != nil {
 		return checkHelperResult{}, errors.Join(fmt.Errorf("start the check helper: %w", err), discardUnstartedCheck(lock),
@@ -863,7 +876,11 @@ func (c *ControlPlane) startCheckHelper(
 	inUse, cleanup, recoveryErr := settleExitedCheck(lock, op.scratchDir != "")
 	op.keepScratch = inUse
 	closeErr = errors.Join(closeErr, releaseCheckLock(lock))
-	result, err := decodeCheckHelperResult(stdout.Bytes(), spec.Tool)
+	output, progressErr := stdout.output()
+	result, err := decodeCheckHelperResult(output, spec.Tool)
+	if progressErr != nil {
+		result, err = checkHelperResult{}, fmt.Errorf("the check helper sent invalid progress: %w", progressErr)
+	}
 	if inUse {
 		// The kept marker outranks whatever the helper reported, including a
 		// verdict, an interrupted result or no result at all. The caller gets

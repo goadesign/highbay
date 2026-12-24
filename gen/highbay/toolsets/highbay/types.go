@@ -2053,11 +2053,12 @@ type (
 		// Import path of the selected Go module at that commit.
 		ModulePath string
 		// Progress or outcome of the selected module's check. Only a running check can
-		// be stopped, with stop_repository_check. stopping: the owner stopped it and
-		// Highbay is ending its commands. cleanup_pending: the check's commands ended
-		// with verdict, but Highbay has not yet confirmed that the check's temporary
-		// files were removed, so the verdict is not used; retry_check_cleanup confirms
-		// the removal and makes verdict the state. cleanup_unverified: Highbay can no
+		// be stopped, with stop_repository_check, and not one the workspace's
+		// running_check marks unobserved. stopping: the owner stopped it and Highbay
+		// is ending its commands. cleanup_pending: the check's commands ended with
+		// verdict, but Highbay has not yet confirmed that the check's temporary files
+		// were removed, so the verdict is not used; retry_check_cleanup confirms the
+		// removal and makes verdict the state. cleanup_unverified: Highbay can no
 		// longer confirm the removal, so the verdict is never used and only a fresh
 		// check (rerun_baseline_check) replaces it.
 		State string
@@ -3188,6 +3189,14 @@ type (
 		// Module-relative directory of the main package from the repository inspection.
 		PackageDir string
 	}
+	// GoTestPackages is a nested type used by the generated JSON contract.
+	GoTestPackages = struct {
+		// Packages go test reported as passed, failed or skipped, including packages
+		// without tests.
+		Finished int
+		// Finished packages whose tests or build failed.
+		Failed int
+	}
 	// InitializeProject is a nested type used by the generated JSON contract.
 	InitializeProject = struct {
 	}
@@ -3739,6 +3748,13 @@ type (
 		// What the Skeptic checked and what still fails, if anything.
 		Observation string
 	}
+	// RepositoryCheckPreparation is a nested type used by the generated JSON contract.
+	RepositoryCheckPreparation = struct {
+		// The preparation the check reported last.
+		Step RepositoryCheckStep
+	}
+	// RepositoryCheckStep is a nested type used by the generated JSON contract.
+	RepositoryCheckStep = string
 	// RepositoryCheckWait is a nested type used by the generated JSON contract.
 	RepositoryCheckWait = struct {
 		// What Highbay must settle before the current checkout can start another check
@@ -3943,6 +3959,13 @@ type (
 		Environment *string
 		// Model connection supplied when this result started.
 		ActiveModel *ModelConnection
+	}
+	// RunningRepositoryCheck is a nested type used by the generated JSON contract.
+	RunningRepositoryCheck = struct {
+		// Operation ID of the running check this observation describes.
+		OpID string
+		// What the check reported last, or that Highbay cannot observe it.
+		Progress RepositoryCheckProgress
 	}
 	// SavedBrief is a nested type used by the generated JSON contract.
 	SavedBrief = struct {
@@ -4705,6 +4728,9 @@ type (
 		// first, which saving a request never answers.
 		AcceptsRequests bool
 	}
+	// UnobservedRepositoryCheck is a nested type used by the generated JSON contract.
+	UnobservedRepositoryCheck = struct {
+	}
 	// UnreadableWorkspaceChange is a nested type used by the generated JSON contract.
 	UnreadableWorkspaceChange = struct {
 		// Identifier of the owner's matching brief, when it can be established.
@@ -4981,6 +5007,10 @@ type (
 		Repository *RepositoryInspection
 		// Latest baseline attempt, which can describe an earlier commit.
 		Baseline *BaselineCheck
+		// What Highbay observes of the running baseline or design dependency check,
+		// named by its operation ID. Present when that check is shown as running,
+		// including while an earlier helper still holds it.
+		RunningCheck *RunningRepositoryCheck
 		// Earlier failed baseline on the same commit when the owner starts a fresh
 		// check. Its operation ID still opens the original logs and test source.
 		PreviousBaseline *BaselineCheck

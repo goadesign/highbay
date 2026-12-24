@@ -1,0 +1,198 @@
+// This file tests how Discover shows a running baseline check beside the
+// page's contact with Highbay, through the real check helper and the page's
+// own requests.
+package controlplane
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// TestViewsPageShowsContactWithARunningCheck runs a baseline whose Go tests
+// are a shell script: it reports one passing package, waits until the test
+// writes to a first pipe, reports a second, waits on a second pipe, then
+// reports a failure. The page shows the first count with its contact time
+// and what stopping holds. When a wait is held past ten seconds it says no
+// update arrived, keeping the count, the last contact and Stop. The held
+// wait's late answer restores contact. A failed wait shows Reconnecting with
+// the count as last heard, Stop disabled without what stopping holds, and
+// the last contact frozen, while the tests report the second package. The
+// retry shows that count. A wait that answers while the page reconnects
+// after a failed read is not contact: Reconnecting stays until a read
+// succeeds. A reload shows the count again, and the failed verdict then
+// replaces the notice. The page's ten-second and four-second timers are held
+// by the harness and fired by the script, so no step waits for wall-clock
+// time.
+func TestViewsPageShowsContactWithARunningCheck(t *testing.T) {
+	t.Parallel()
+	repo := realTempDir(t)
+	writeTree(t, repo, map[string]string{
+		"go.mod":  "module example.com/orders\n\ngo 1.27\n",
+		"main.go": "package main\n\nfunc main() {}\n",
+	})
+	require.NoError(t, initCommittedFixtureGit(repo))
+	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	dir := t.TempDir()
+	pipes := map[string]string{"first": filepath.Join(dir, "first"), "second": filepath.Join(dir, "second")}
+	for _, pipe := range pipes {
+		require.NoError(t, syscall.Mkfifo(pipe, 0o600))
+	}
+	quote := func(value string) string { return "'" + strings.ReplaceAll(value, "'", `'"'"'`) + "'" }
+	goCommand := filepath.Join(dir, "go")
+	script := fmt.Sprintf(`#!/bin/sh
+[ "$1" = test ] || exit 0
+echo '{"Action":"start","Package":"example.com/orders"}'
+echo '{"Action":"pass","Package":"example.com/orders"}'
+read line < %s
+echo '{"Action":"start","Package":"example.com/orders/lookup"}'
+echo '{"Action":"pass","Package":"example.com/orders/lookup"}'
+read line < %s
+echo '{"Action":"output","Package":"example.com/orders/report","Test":"TestReport","Output":"report failed\\n"}'
+echo '{"Action":"fail","Package":"example.com/orders/report","Test":"TestReport"}'
+echo '{"Action":"fail","Package":"example.com/orders/report"}'
+exit 1
+`, quote(pipes["first"]), quote(pipes["second"]))
+	require.NoError(t, os.WriteFile(goCommand, []byte(script), 0o700))
+	cp := pageControlPlane(t, Options{
+		WorkspaceDir: repo, ObserveWorkspace: ObserveLocalWorkspace,
+		CheckHelper: goCheckHelper(t, goCommand), CheckTimeout: time.Minute,
+		Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}},
+	})
+	owner := WithPrincipal(t.Context(), Principal{ID: pageOwner, Kind: CallerUser})
+	accepted, err := cp.RunBaselineCheck(owner, &genhighbay.RunBaselineCheckPayload{Commit: commit})
+	require.NoError(t, err)
+	ps := startPageServer(t, cp)
+	for name, pipe := range pipes {
+		// Opening the pipe for writing waits for the script's read, which
+		// follows the package it reported last.
+		ps.act("release "+name, func() {
+			writer, err := os.OpenFile(pipe, os.O_WRONLY, 0)
+			if err == nil {
+				_, err = writer.WriteString("go on\n")
+				err = errors.Join(err, writer.Close())
+			}
+			if err != nil {
+				t.Errorf("release the %s pipe: %v", name, err)
+			}
+		})
+	}
+	runPageScript(t, ps, map[string]any{"opID": accepted.OpID}, `
+const wait = "GET /change-updates";
+const shown = (page) => {
+  const section = page.$(".adoption-baseline");
+  const stop = Array.from(section?.querySelectorAll(".adoption-actions button") ?? [])
+    .find((button) => button.textContent.trim() === "Stop tests");
+  return {
+    head: section?.querySelector(".adoption-baseline-head")?.textContent.trim() ?? "",
+    copy: Array.from(section?.querySelectorAll(".adoption-baseline-copy") ?? []).map((item) => item.textContent.trim()),
+    stop: stop === undefined ? "absent" : stop.disabled ? "disabled" : "enabled",
+  };
+};
+const showing = async (page, label, predicate) => {
+  try {
+    return await until(() => { const view = shown(page); return predicate(view) ? view : undefined; }, label);
+  } catch (err) {
+    throw new Error(err.message + ": " + JSON.stringify(shown(page)));
+  }
+};
+// The time follows the machine's locale, with or without AM and PM. What
+// stopping the tests holds follows on its own line while Stop can be used.
+const contactAt = /^Contact with Highbay (\d{1,2}:\d{2}:\d{2}(?:\s[AP]M)?)$/;
+const holds = "If you stop the tests, design for every request saved on this commit waits until you restart them.";
+const one = "Running tests: 1 package finished.";
+const two = "Running tests: 2 packages finished.";
+const page = await openPage(origin, { link: input.link });
+const stale = page.holdTimeout(10000);
+
+// Quiet: the first package's count with a recent contact.
+let view = await showing(page, "the running check did not show its first package", (view) =>
+  view.head.includes("Running") && view.copy[0] === one && contactAt.test(view.copy[1] ?? "") && view.copy[2] === holds &&
+  view.stop === "enabled");
+expect(page.doc.body.textContent.includes("Checking the repository · " + one),
+  "the activity row did not show the card's count");
+
+// Stale: no answer for ten seconds keeps the last contact and Stop.
+await control(origin, "hold", { key: wait });
+await control(origin, "wait-held", { key: wait });
+const [, last] = shown(page).copy[1].match(contactAt);
+await stale();
+view = await showing(page, "a held wait did not read as no recent update", (view) =>
+  view.head.includes("No recent update") && view.copy[0] === one + " Waiting for an update from Highbay." &&
+  view.copy[1] === "Last contact with Highbay " + last && view.copy[2] === holds && view.stop === "enabled");
+
+// Delayed reply: the held wait's late, unchanged answer is contact again.
+await control(origin, "release", { key: wait });
+await showing(page, "the late answer did not restore contact", (view) =>
+  view.head.includes("Running") && view.copy[0] === one && contactAt.test(view.copy[1] ?? ""));
+
+// Disconnected: a failed wait freezes the last contact and disables Stop.
+const retry = page.holdTimeout(4000);
+await control(origin, "reply", {
+  key: wait, status: 500,
+  body: { name: "fault", id: "x", message: "Disconnected.", temporary: false, timeout: false, fault: true },
+});
+view = await showing(page, "a failed wait did not show Reconnecting", (view) =>
+  view.head.includes("Reconnecting") &&
+  view.copy[0] === "Running tests: 1 package finished when last heard. Stop is available after reconnecting." &&
+  /^Last contact with Highbay /.test(view.copy[1] ?? "") && view.copy.length === 2 && view.stop === "disabled");
+const frozen = view.copy[1];
+await control(origin, "act", { key: "release first" });
+expect(shown(page).copy[1] === frozen, "the last contact changed while reconnecting");
+
+// Reconnected: the retry shows the count reported meanwhile.
+await retry();
+await showing(page, "the reconnected page did not show the second package", (view) =>
+  view.head.includes("Running") && view.copy[0] === two && contactAt.test(view.copy[1] ?? "") && view.copy[2] === holds &&
+  view.stop === "enabled");
+
+// Late answer: a wait the server answered before a failed read reached the
+// page is not contact while it reconnects. Stop is refused, the read after
+// it fails, and the held wait's unchanged answer then arrives.
+await control(origin, "answer-later", { key: wait });
+await control(origin, "wait-held", { key: wait });
+await control(origin, "reply", {
+  key: "POST /workspace/adoption/checks/" + input.opID + "/stop", status: 409,
+  body: { name: "conflict", id: "x", message: "Refused for the test.", temporary: false, timeout: false, fault: false },
+});
+await control(origin, "reply", {
+  key: "GET /workspace/overview", status: 500,
+  body: { name: "fault", id: "x", message: "Disconnected.", temporary: false, timeout: false, fault: true },
+});
+Array.from(page.$$(".adoption-baseline .adoption-actions button")).find((button) => button.textContent.trim() === "Stop tests").click();
+view = await showing(page, "the failed read after Stop did not show Reconnecting", (view) =>
+  view.head.includes("Reconnecting") &&
+  view.copy[0] === "Running tests: 2 packages finished when last heard. Stop is available after reconnecting." &&
+  /^Last contact with Highbay /.test(view.copy[1] ?? "") && view.stop === "disabled");
+await control(origin, "hold", { key: "GET /workspace/overview" });
+await control(origin, "release", { key: wait });
+await control(origin, "wait-held", { key: "GET /workspace/overview" });
+expect(JSON.stringify(shown(page)) === JSON.stringify(view), "the late wait counted as contact while reconnecting: " +
+  JSON.stringify(shown(page)) + " after " + JSON.stringify(view));
+await control(origin, "release", { key: "GET /workspace/overview" });
+await showing(page, "the read after the late wait did not restore contact", (view) =>
+  view.head.includes("Running") && view.copy[0] === two && contactAt.test(view.copy[1] ?? ""));
+
+// Reload: a new page shows the same count with its own contact.
+const reloaded = await openPage(origin, { storage: page.win.localStorage });
+page.close();
+await showing(reloaded, "the reloaded page lost the count", (view) =>
+  view.head.includes("Running") && view.copy[0] === two && contactAt.test(view.copy[1] ?? ""));
+
+// Failed result: the saved verdict replaces the running notice.
+await control(origin, "act", { key: "release second" });
+view = await showing(reloaded, "the failed verdict did not replace the running notice", (view) =>
+  view.head.includes("Tests failed") && view.stop === "absent");
+expect(!view.copy.some((line) => line.includes("with Highbay")), "the result kept the contact line");
+reloaded.close();
+`)
+}

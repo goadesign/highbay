@@ -102,7 +102,7 @@ var EmptyAgentReport = Type("EmptyAgentReport", func() {
 // WorkspaceOperationActivity identifies a project operation the server owns.
 var WorkspaceOperationActivity = Type("WorkspaceOperationActivity", String, func() {
 	Description("An observed Highbay operation, including a passing verification result that does not require action.")
-	Enum("initializing", "baseline", "build_setup", "verification_running", "verification_passed")
+	Enum("initializing", "baseline", "repair_check", "build_setup", "verification_running", "verification_passed")
 })
 
 // DesignCheckProgress reports the step Highbay's running check of the

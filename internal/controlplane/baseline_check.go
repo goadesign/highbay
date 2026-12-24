@@ -256,6 +256,7 @@ func (c *ControlPlane) startBaselineCheck(
 	}
 	operation, stop := context.WithCancelCause(context.WithoutCancel(ctx))
 	c.activeAdoptionBaseline, c.stopActiveCheck = result.OpID, stop
+	c.beginRunningCheck(result.OpID, checkStepSource)
 	c.work.begin(checkWork)
 	go func() {
 		defer stop(nil)
@@ -398,6 +399,7 @@ func (c *ControlPlane) saveBaselineOutcome(
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.stopActiveCheck = nil
+	c.endRunningCheck(accepted.OpID)
 	unconfirmed := outcome.FailureReason != nil && *outcome.FailureReason == "cleanup_failed"
 	// A check whose Go commands may run keeps the slot until the owner
 	// confirms they ended, and a hold keeps it until its save is published.
@@ -510,6 +512,7 @@ func (c *ControlPlane) runBaselineHelper(
 		return interruptedBaseline("time_limit", "The baseline reached its time limit while preparing the committed source."), nil
 	}
 	cancelPreparation()
+	op.progress = func(progress checkHelperProgress) { c.observeCheckProgress(accepted.OpID, progress) }
 	result, err := c.runBoundModuleCheck(ctx, op, checkToolBaseline, lock, "", remaining)
 	if kept := (*checkFilesKept)(nil); errors.As(err, &kept) && kept.cause == nil &&
 		unparsable != nil && kept.result.Baseline.State == "passed" {
@@ -531,12 +534,14 @@ func incompleteImportReview(unparsable error) error {
 // runExportedModuleCheck prepares the committed source and starts the check
 // supervisor under the caller's operation context.
 func (c *ControlPlane) runExportedModuleCheck(
-	ctx context.Context, operationID, tool string, export func(source string, evidence *os.Root) (string, error),
+	ctx context.Context, operationID, tool string, observe func(checkHelperProgress),
+	export func(source string, evidence *os.Root) (string, error),
 ) (checkHelperResult, error) {
 	op, lock, originalModule, err := c.stageExportedModuleCheck(operationID, export)
 	if err != nil {
 		return checkHelperResult{}, err
 	}
+	op.progress = observe
 	return c.runBoundModuleCheck(ctx, op, tool, lock, originalModule, c.checkTimeout)
 }
 
@@ -626,6 +631,7 @@ func (op *checkOperation) checkBaseline(
 	}
 	cancelPreparation()
 	local = ctx
+	op.report.step(checkStepModules)
 	fixtureSetup, ok, err := op.prepareDeclaredTestModules(ctx)
 	if err != nil {
 		return nil, op.finish(err)
@@ -649,7 +655,8 @@ func (op *checkOperation) checkBaseline(
 	if err := op.requireCheckTools(needs); err != nil {
 		return nil, op.finish(err)
 	}
-	capture := baselineTestCapture{output: op.out, source: op.workPath("src")}
+	capture := baselineTestCapture{output: op.out, source: op.workPath("src"), report: op.report}
+	op.report.step(checkStepTests)
 	op.commandOutput = &capture
 	failure, ok, err := op.runGo(local, ".", "test",
 		"test", "-count=1", "-json", "-fullpath", "./...")

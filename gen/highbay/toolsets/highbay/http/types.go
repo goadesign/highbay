@@ -2410,11 +2410,12 @@ type (
 		// Import path of the selected Go module at that commit.
 		ModulePath *string `json:"module_path"`
 		// Progress or outcome of the selected module's check. Only a running check can
-		// be stopped, with stop_repository_check. stopping: the owner stopped it and
-		// Highbay is ending its commands. cleanup_pending: the check's commands ended
-		// with verdict, but Highbay has not yet confirmed that the check's temporary
-		// files were removed, so the verdict is not used; retry_check_cleanup confirms
-		// the removal and makes verdict the state. cleanup_unverified: Highbay can no
+		// be stopped, with stop_repository_check, and not one the workspace's
+		// running_check marks unobserved. stopping: the owner stopped it and Highbay
+		// is ending its commands. cleanup_pending: the check's commands ended with
+		// verdict, but Highbay has not yet confirmed that the check's temporary files
+		// were removed, so the verdict is not used; retry_check_cleanup confirms the
+		// removal and makes verdict the state. cleanup_unverified: Highbay can no
 		// longer confirm the removal, so the verdict is never used and only a fresh
 		// check (rerun_baseline_check) replaces it.
 		State *string `json:"state"`
@@ -3905,6 +3906,17 @@ type (
 		// Module-relative directory of the main package from the repository inspection.
 		PackageDir *string `json:"package_dir"`
 	}
+	// GoTestPackagesTransport is the internal JSON transport type for GoTestPackagesTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	GoTestPackagesTransport struct {
+		// Packages go test reported as passed, failed or skipped, including packages
+		// without tests.
+		Finished *int `json:"finished"`
+		// Finished packages whose tests or build failed.
+		Failed *int `json:"failed"`
+	}
 	// InitializeProjectTransport is the internal JSON transport type for InitializeProjectTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4630,6 +4642,19 @@ type (
 		// What the Skeptic checked and what still fails, if anything.
 		Observation *string `json:"observation"`
 	}
+	// RepositoryCheckPreparationTransport is the internal JSON transport type for RepositoryCheckPreparationTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepositoryCheckPreparationTransport struct {
+		// The preparation the check reported last.
+		Step *RepositoryCheckStepTransport `json:"step"`
+	}
+	// RepositoryCheckStepTransport is the internal JSON transport type for RepositoryCheckStepTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepositoryCheckStepTransport string
 	// RepositoryCheckWaitTransport is the internal JSON transport type for RepositoryCheckWaitTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4912,6 +4937,16 @@ type (
 		Environment *string `json:"environment,omitempty"`
 		// Model connection supplied when this result started.
 		ActiveModel *ModelConnectionTransport `json:"active_model"`
+	}
+	// RunningRepositoryCheckTransport is the internal JSON transport type for RunningRepositoryCheckTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RunningRepositoryCheckTransport struct {
+		// Operation ID of the running check this observation describes.
+		OpID *string `json:"op_id"`
+		// What the check reported last, or that Highbay cannot observe it.
+		Progress *RepositoryCheckProgress `json:"progress"`
 	}
 	// SavedBriefTransport is the internal JSON transport type for SavedBriefTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5905,6 +5940,12 @@ type (
 		// first, which saving a request never answers.
 		AcceptsRequests *bool `json:"accepts_requests"`
 	}
+	// UnobservedRepositoryCheckTransport is the internal JSON transport type for UnobservedRepositoryCheckTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	UnobservedRepositoryCheckTransport struct {
+	}
 	// UnreadableWorkspaceChangeTransport is the internal JSON transport type for UnreadableWorkspaceChangeTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -6250,6 +6291,10 @@ type (
 		Repository *RepositoryInspectionTransport `json:"repository"`
 		// Latest baseline attempt, which can describe an earlier commit.
 		Baseline *BaselineCheckTransport `json:"baseline,omitempty"`
+		// What Highbay observes of the running baseline or design dependency check,
+		// named by its operation ID. Present when that check is shown as running,
+		// including while an earlier helper still holds it.
+		RunningCheck *RunningRepositoryCheckTransport `json:"running_check,omitempty"`
 		// Earlier failed baseline on the same commit when the owner starts a fresh
 		// check. Its operation ID still opens the original logs and test source.
 		PreviousBaseline *BaselineCheckTransport `json:"previous_baseline,omitempty"`

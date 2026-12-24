@@ -4,9 +4,10 @@ import React, { useId } from "react";
 import { Button } from "../../ui";
 import type { WorkspaceAdoption } from "../../types";
 import {
-  designStartNotice, heldDesign, restartableCheck, stopHoldsDesign, stoppableCheck, type CheckAction,
+  designStartNotice, heldDesign, restartableCheck, runningCheckFor, stopHoldsDesign, stoppableCheck, type CheckAction,
   type OpenRequestCheck, type RepositoryCheck, type RepositoryCheckChange,
 } from "../../domain/adoption";
+import { RunningCheckNotice } from "./running-check-status";
 
 // RepositoryCheckControls carry the owner's actions to the server.
 // changeFor gives a check its own action still in flight, or its
@@ -103,14 +104,16 @@ export function DependencyCheckSection({ adoption, openRequest, controls, disabl
   const restart = restartable?.check === "dependencies" ? restartable : undefined;
   const running = adoption.next_action === "checking_design_dependencies" && controls.onStop !== undefined;
   if (!running && restart === undefined) return null;
+  const observation = runningCheckFor(adoption, adoption.dependency_check?.op_id);
   const held = restart !== undefined || adoption.dependency_check?.state === "stopping";
   const shown = stop ?? restart;
   const error = shown === undefined ? null : controls.changeFor(shown.opID)?.error ?? null;
-  const notice = held ? heldDesign("dependencies", openRequest)
-    : [designStartNotice(adoption), stop === undefined ? undefined : stopHoldsDesign("dependencies")].filter(Boolean).join(" ");
+  const notice = held ? heldDesign("dependencies", openRequest) : designStartNotice(adoption);
   return (
     <div className="adoption-baseline" aria-label="Design dependency check">
-      <p className="adoption-baseline-copy" id={noticeID} role="status" tabIndex={-1}>{notice}</p>
+      <RunningCheckNotice running={observation} id={noticeID}
+        outdated={observation === undefined ? notice : undefined}
+        holds={stop === undefined ? undefined : stopHoldsDesign("dependencies")} />
       {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
       {stop === undefined && restart === undefined ? null : (
         <div className="adoption-actions">

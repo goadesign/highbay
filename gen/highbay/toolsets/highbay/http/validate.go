@@ -6839,6 +6839,27 @@ func ValidateExistingServiceTransport(body *ExistingServiceTransport) (err error
 	return
 }
 
+// ValidateGoTestPackagesTransport runs the validations defined on GoTestPackagesTransport.
+func ValidateGoTestPackagesTransport(body *GoTestPackagesTransport) (err error) {
+	if body.Finished == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("finished", "body"))
+	}
+	if body.Failed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed", "body"))
+	}
+	if body.Finished != nil {
+		if *body.Finished < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.finished", *body.Finished, 0, true))
+		}
+	}
+	if body.Failed != nil {
+		if *body.Failed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.failed", *body.Failed, 0, true))
+		}
+	}
+	return
+}
+
 // ValidateLegacyCleanupCandidateTransport runs the validations defined on LegacyCleanupCandidateTransport.
 func ValidateLegacyCleanupCandidateTransport(body *LegacyCleanupCandidateTransport) (err error) {
 	if body.Commit == nil {
@@ -8170,6 +8191,27 @@ func ValidateReportedSkepticRecheckTransport(body *ReportedSkepticRecheckTranspo
 	return
 }
 
+// ValidateRepositoryCheckPreparationTransport runs the validations defined on RepositoryCheckPreparationTransport.
+func ValidateRepositoryCheckPreparationTransport(body *RepositoryCheckPreparationTransport) (err error) {
+	if body.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
+	if body.Step != nil {
+		if !(string(*body.Step) == "source" || string(*body.Step) == "modules" || string(*body.Step) == "dependency_source" || string(*body.Step) == "dependencies" || string(*body.Step) == "repair_design") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*body.Step), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
+		}
+	}
+	return
+}
+
+// ValidateRepositoryCheckStepTransport runs the validations defined on RepositoryCheckStepTransport.
+func ValidateRepositoryCheckStepTransport(body RepositoryCheckStepTransport) (err error) {
+	if !(string(body) == "source" || string(body) == "modules" || string(body) == "dependency_source" || string(body) == "dependencies" || string(body) == "repair_design") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
+	}
+	return
+}
+
 // ValidateRepositoryCheckWaitTransport runs the validations defined on RepositoryCheckWaitTransport.
 func ValidateRepositoryCheckWaitTransport(body *RepositoryCheckWaitTransport) (err error) {
 	if body.Reason == nil {
@@ -8642,6 +8684,41 @@ func ValidateRunningLiveTargetTransport(body *RunningLiveTargetTransport) (err e
 		if err2 := ValidateModelConnectionTransport(body.ActiveModel); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	return
+}
+
+// ValidateRunningRepositoryCheckTransport runs the validations defined on RunningRepositoryCheckTransport.
+func ValidateRunningRepositoryCheckTransport(body *RunningRepositoryCheckTransport) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateRepositoryCheckPreparationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "testing":
+				actual, _ := body.Progress.AsTesting()
+				if actual != nil {
+					if err2 := ValidateGoTestPackagesTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -11211,6 +11288,11 @@ func ValidateWorkspaceAdoptionTransport(body *WorkspaceAdoptionTransport) (err e
 	}
 	if body.Baseline != nil {
 		if err2 := ValidateBaselineCheckTransport(body.Baseline); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RunningCheck != nil {
+		if err2 := ValidateRunningRepositoryCheckTransport(body.RunningCheck); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}

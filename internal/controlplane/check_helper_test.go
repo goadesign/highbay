@@ -301,7 +301,7 @@ func TestCheckReclaimsScratchWhenTheHelperExitsBeforeStarting(t *testing.T) {
 	var scratch string
 	var external bool
 	id := newOperationID()
-	_, err := cp.runExportedModuleCheck(t.Context(), id, checkToolBaseline, func(source string, evidence *os.Root) (string, error) {
+	_, err := cp.runExportedModuleCheck(t.Context(), id, checkToolBaseline, nil, func(source string, evidence *os.Root) (string, error) {
 		scratch = filepath.Dir(source)
 		external = scratch != evidence.Name()
 		if external {

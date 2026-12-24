@@ -266,6 +266,7 @@ func (c *ControlPlane) claimAdoptionDependencyCheck(
 	}
 	operation, stop := context.WithCancelCause(context.WithoutCancel(ctx))
 	c.activeAdoptionBaseline, c.stopActiveCheck = check.OpID, stop
+	c.beginRunningCheck(check.OpID, checkStepDependencySource)
 	c.work.start(checkWork, func() {
 		defer stop(nil)
 		if err := c.finishAdoptionDependencyCheck(operation, insp, check); err != nil &&
@@ -383,6 +384,7 @@ func (c *ControlPlane) saveAdoptionDependencyResult(ctx context.Context, check a
 		return errors.New("the design dependency check lost its active operation")
 	}
 	c.stopActiveCheck = nil
+	c.endRunningCheck(check.OpID)
 	if check.State != "cleanup_failed" {
 		c.activeAdoptionBaseline = ""
 	}
@@ -643,6 +645,7 @@ func (c *ControlPlane) runModuleFloorsHelper(
 		Commit: string(check.Target.Commit), TraceContext: map[string]string{},
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
+	c.observeCheckProgress(check.OpID, checkHelperProgress{Step: checkStepDependencies})
 	result, err := c.startCheckHelper(ctx, spec, lock, op)
 	if op.keepScratch {
 		return nil, true, err

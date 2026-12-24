@@ -47,6 +47,7 @@ import {
 import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
 import { addressFromReadingEntry, createWorkspaceNavigation, latestFromEarlierProposal, replaceFollowedProposalAddress } from "./workspace-navigation";
 import { WorkspaceStageBody } from "./workspace-stage-body";
+import { confirmServerContact, loseServerContact } from "./server-contact";
 import type { AnswerHandoff } from "./workspace-activity";
 
 const waitRetryMS = 4000;
@@ -131,6 +132,8 @@ function openWorkspace(
 
   const request = sessionCtrl.request;
   const currentDesign = createCurrentDesignReader(request, () => render(true));
+  // reconnect shows the page as reconnecting with error; the last contact time stays until a read succeeds.
+  const reconnect = (error: typeof readError) => { reconnecting = true; readError = error; loseServerContact(); };
   const canAct = () => sessionCtrl.isActive() && !reconnecting;
   const adoption = createAdoptionController({
     request,
@@ -243,7 +246,7 @@ function openWorkspace(
       updated = await read.result;
     }
     const sameSession = sessionCtrl.state.session === session && sessionCtrl.isActive();
-    if (!updated && scope === "workspace" && sameSession) reconnecting = true;
+    if (!updated && scope === "workspace" && sameSession) reconnect(readError);
     return updated && sameSession && (scope === "workspace" || address === read.address);
   }
 
@@ -262,10 +265,7 @@ function openWorkspace(
     const overview = await request("get_workspace", {}, controller.signal);
     if (controller.signal.aborted) return false;
     if (!overview.ok) {
-      if (overview.kind !== "session") {
-        reconnecting = true;
-        readError = { message: overview.message, workspaceReplaced: overview.body?.name === "workspace_replaced" };
-      }
+      if (overview.kind !== "session") reconnect({ message: overview.message, workspaceReplaced: overview.body?.name === "workspace_replaced" });
       render();
       return false;
     }
@@ -310,8 +310,7 @@ function openWorkspace(
         if (read.kind === "aborted" || read.kind === "outdated") return false;
         if (read.kind === "retry") {
           // Keep the last workspace version so follow retries the card and design together.
-          reconnecting = true;
-          readError = { message: read.message };
+          reconnect({ message: read.message });
           render();
           return false;
         }
@@ -338,6 +337,7 @@ function openWorkspace(
     adoption.reconcileOpenBuild(latest.open_build);
     agents.reconcileRoles(latest.team.roles, latest.waiting);
     reconnecting = false;
+    confirmServerContact(latest);
     readError = null;
     documentDrafts.resume();
     render(preserveStage || address !== current);
@@ -579,15 +579,14 @@ function openWorkspace(
           const version = workspace.version;
           const result = await request("wait_for_changes", { since: version }, controller.signal);
           if (result.ok) {
-            if (result.result.version === version) continue;
+            if (result.result.version === version) { if (!reconnecting) confirmServerContact(workspace, version); continue; }
             if (await refresh()) continue;
             await browserPause(waitRetryMS, controller.signal);
             continue;
           }
           if (result.kind === "aborted" || result.kind === "session") break;
           refreshRequest?.controller.abort();
-          reconnecting = true;
-          readError = { message: result.message };
+          reconnect({ message: result.message });
           render();
         }
         await browserPause(waitRetryMS, controller.signal);
@@ -976,7 +975,8 @@ function openWorkspace(
     abortFollow: () => { followRequest?.abort(); },
     pauseDocumentSaves: documentDrafts.pause,
     onSessionChanged: () => {
-      reconnecting = workspace !== null;
+      if (workspace !== null) reconnect(readError);
+      else reconnecting = false;
       if (readError?.workspaceReplaced) readError = null;
       followRequest?.abort();
       refreshRequest?.controller.abort();

@@ -98,6 +98,12 @@ type (
 		out *capWriter
 		// commandOutput also observes the current command's output for its verdict.
 		commandOutput io.Writer
+		// report writes the helper's progress records and its result to
+		// stdout. Set in the helper only.
+		report *checkProgressReporter
+		// progress receives the helper's progress records in serve; nil drops
+		// them. It must not block.
+		progress func(checkHelperProgress)
 		// keepScratch is set if a native process group could still use this directory.
 		keepScratch bool
 		// cleanupErr is why complete could not remove the operation's files
