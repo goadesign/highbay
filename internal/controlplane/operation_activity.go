@@ -24,8 +24,9 @@ type (
 )
 
 const (
-	// RoleStepRestore ends a refused operation: the role shows the step it
-	// showed before the operation, or none.
+	// RoleStepRestore ends a refused operation: the role shows what it would
+	// have shown had the operation never run, its newest remaining call or
+	// its last accepted result.
 	RoleStepRestore RoleStepEnd = iota
 	// RoleStepRetain ends an accepted operation whose agent works on: the
 	// role keeps the operation's step, or the next step named with it.

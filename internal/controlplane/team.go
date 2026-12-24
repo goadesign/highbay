@@ -37,8 +37,9 @@ type (
 		// the registered handle, program, and relay terminal. Each Builder tracks
 		// independent activity. build identifies the worker's current build and
 		// is nil for the Architect and Skeptic. The returned callback ends the
-		// step as end says, while the operation's step is still the role's
-		// current one: it never changes a step a newer operation published.
+		// call as end says. A refusal only ends the call. An accepted result
+		// replaces the role's last result, unless a call that started later
+		// already replaced it, so an earlier call never changes newer work.
 		// savedChangeID and completedActivity apply only to RoleStepRetain. It
 		// is nil when the owner publishes no step, for example for a program
 		// that no longer runs the role.

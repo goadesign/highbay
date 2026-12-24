@@ -77,6 +77,12 @@ func TestRoleActivity(t *testing.T) {
 	assert.Equal(t, new("Implementing the new build"), resumed.Activity)
 	assert.Equal(t, new("Running checks"), resumed.ObservedActivity)
 	assert.Equal(t, new(now.UTC().Format(time.RFC3339Nano)), resumed.StateSince)
+	newest := controlplane.BuildIdentity{ChangeID: "chg-c", StartedAt: now.Add(time.Minute)}
+	observed.recordRoleActivity(time.Now, builder.Role, builder.Handle, "chg-c", "Checking the code", &newest)(
+		controlplane.RoleStepRestore, "", "")
+	superseded := observed.roleState(now, builder, "")
+	assert.Nil(t, superseded.Activity, "a refused call for a newer build never brings back the earlier build's step")
+	assert.Nil(t, superseded.ActiveChangeID)
 	terminal.State = hc.StateFinished
 	observed.replaceTerminals([]hc.Terminal{terminal})
 	state = observed.roleState(now, builder, "/bin/zsh")
@@ -117,6 +123,19 @@ func TestGuideActivityEndsWithItsTurn(t *testing.T) {
 		Reported: true, Status: &hc.Status{State: "working"},
 	}}, "")
 	assert.Nil(t, observed.roleState(now, guide, "").ActiveChangeID)
+
+	stale := observed.recordRoleActivity(time.Now, guide.Role, guide.Handle, "", "Defining outcomes", nil)
+	observed.applyTerminals(hc.Event{Terminal: terminal.Address, Change: hc.StatusChanged{
+		Reported: true, Status: &hc.Status{State: "done"},
+	}}, "")
+	observed.applyTerminals(hc.Event{Terminal: terminal.Address, Change: hc.StatusChanged{
+		Reported: true, Status: &hc.Status{State: "working"},
+	}}, "")
+	next := observed.recordRoleActivity(time.Now, guide.Role, guide.Handle, "refunds", "Reading the brief", nil)
+	stale(controlplane.RoleStepRestore, "", "")
+	assert.Equal(t, new("Reading the brief"), observed.roleState(now, guide, "").Activity,
+		"a call from the ended turn leaves the next turn's step")
+	next(controlplane.RoleStepRetain, "", "")
 }
 
 // TestClearedStepLeavesNoEarlierWork covers an Architect operation whose
@@ -149,6 +168,74 @@ func TestClearedStepLeavesNoEarlierWork(t *testing.T) {
 		"a late clear never changes a newer operation's step")
 	newer(controlplane.RoleStepRetain, "", "")
 	assert.Equal(t, new("Revising the proposal"), observed.roleState(now, guide, "").Activity)
+}
+
+// TestOverlappingStepsKeepTheNewestResult covers an Architect that reads the
+// brief again and answers a correction at once, after an accepted read. A
+// refusal never brings the earlier read back over a wait, and a call that
+// started before an accepted result never shows over it or replaces it,
+// whichever call ends first.
+func TestOverlappingStepsKeepTheNewestResult(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1_700_000_000, 0)
+	reading, answering, drafting := "Reading the brief", "Answering the correction", "Drafting the proposal"
+	tests := []struct {
+		name string
+		// readEnd and correctionEnd end the newer read and the correction
+		// that started after it; readFirst ends the read first.
+		readEnd, correctionEnd controlplane.RoleStepEnd
+		readFirst              bool
+		// nextStep is the step the correction's accepted result names.
+		nextStep string
+		// between and after are the steps shown once the first call ends and
+		// once both have ended.
+		between, after *string
+	}{
+		{"the read's wait, then a refused correction", controlplane.RoleStepClear, controlplane.RoleStepRestore,
+			true, "", &answering, nil},
+		{"a refused correction, then the read's wait", controlplane.RoleStepClear, controlplane.RoleStepRestore,
+			false, "", &reading, nil},
+		{"the correction's wait, then the older read", controlplane.RoleStepRetain, controlplane.RoleStepClear,
+			false, "", nil, nil},
+		{"the correction's next step, then the older read", controlplane.RoleStepRetain, controlplane.RoleStepRetain,
+			false, drafting, &drafting, &drafting},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var observed teamObservation
+			guide := teamRole{Role: "guide", Handle: "guide-1"}
+			observed.replaceTerminals([]hc.Terminal{{
+				Address: "t1", State: hc.StateLive, Labels: map[string]string{labelRole: guide.Role},
+				Reported: true, Status: &hc.Status{State: "working"},
+				Foreground: &hc.Foreground{Argv: []string{"/bin/claude"}},
+			}})
+			observed.recordRoleActivity(time.Now, guide.Role, guide.Handle, "refunds", reading, nil)(
+				controlplane.RoleStepRetain, "", "")
+			read := observed.recordRoleActivity(time.Now, guide.Role, guide.Handle, "refunds", reading, nil)
+			correction := observed.recordRoleActivity(time.Now, guide.Role, guide.Handle, "refunds", answering, nil)
+			endRead := func() { read(tt.readEnd, "", "") }
+			endCorrection := func() { correction(tt.correctionEnd, "", tt.nextStep) }
+			first, second := endCorrection, endRead
+			if tt.readFirst {
+				first, second = endRead, endCorrection
+			}
+			shows := func(want *string, msg string) {
+				t.Helper()
+				state := observed.roleState(now, guide, "")
+				assert.Equal(t, want, state.Activity, msg)
+				var link *string
+				if want != nil {
+					link = new("refunds")
+				}
+				assert.Equal(t, link, state.ActiveChangeID, msg)
+			}
+			first()
+			shows(tt.between, "once the first call ends")
+			second()
+			shows(tt.after, "once both calls end")
+		})
+	}
 }
 
 // TestRoleState checks the state, attention and terminal flag derived for a
