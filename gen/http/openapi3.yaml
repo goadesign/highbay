@@ -4455,6 +4455,773 @@ paths:
                                 name: unavailable
                                 temporary: false
                                 timeout: false
+    /build/target/{target_id}/services/{service_key}/commit/file:
+        get:
+            tags:
+                - highbay
+            summary: get_service_commit_file highbay
+            description: Open one file from a listing of a finished service's commits. Return its text at the commit the service started from and at its checked commit, with the comparison between them. Only the project owner can read it.
+            operationId: highbay#get_service_commit_file
+            parameters:
+                - name: commit
+                  in: query
+                  description: The checked commit of the listing from which the owner selected the file.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: The checked commit of the listing from which the owner selected the file.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                  example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                - name: file
+                  in: query
+                  description: File identity from that listing.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: File identity from that listing.
+                    example: 8tm
+                    pattern: ^[A-Za-z0-9_-]+$
+                    maxLength: 8192
+                  example: 8tm
+                - name: target_id
+                  in: path
+                  description: The build target of the listing.
+                  required: true
+                  schema:
+                    type: string
+                    description: The build target of the listing.
+                    example: 592dfbd056af2253afdd30b581624d0a
+                    pattern: ^[0-9a-f]{32}$
+                  example: 592dfbd056af2253afdd30b581624d0a
+                - name: service_key
+                  in: path
+                  description: The service of the listing.
+                  required: true
+                  schema:
+                    type: string
+                    description: The service of the listing.
+                    example: 38v
+                    minLength: 1
+                    maxLength: 128
+                  example: 38v
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FileChangeDetail'
+                            example:
+                                after:
+                                    content:
+                                        type: omitted
+                                        value: non_text
+                                before:
+                                    content:
+                                        type: omitted
+                                        value: non_text
+                                patch:
+                                    content:
+                                        type: metadata_only
+                                        value: {}
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: |-
+                        not_found: The target has no such service.
+
+                        service_commit_file_missing: The service's commits do not change the selected path.
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                not_found:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: not_found
+                                        temporary: false
+                                        timeout: false
+                                service_commit_file_missing:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: service_commit_file_missing
+                                        temporary: false
+                                        timeout: false
+                "409":
+                    description: |-
+                        service_not_checked: The service has no checked commit in this target: its work is queued or a Builder is still working on it.
+
+                        commit_unavailable: The service's checked commit or the commit it started from is no longer in the repository. The message names which.
+
+                        target_changed: The target is no longer the newest one accepted into the build.
+
+                        conflict: Highbay checked a different commit for the service since the listing. The owner can reopen the list.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BuildTargetChanged'
+                            example:
+                                message: Qui voluptatibus reprehenderit neque incidunt quos labore.
+                                name: Et magni.
+                                target:
+                                    agreements:
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                    id: 592dfbd056af2253afdd30b581624d0a
+                                    project_branch: o
+                                    project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                commit_unavailable:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: commit_unavailable
+                                        temporary: false
+                                        timeout: false
+                                conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: conflict
+                                        temporary: false
+                                        timeout: false
+                                service_not_checked:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: service_not_checked
+                                        temporary: false
+                                        timeout: false
+                "422":
+                    description: 'unprocessable: The supplied file identity does not address a file.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the file at either commit.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /build/target/{target_id}/services/{service_key}/commit/files:
+        get:
+            tags:
+                - highbay
+            summary: list_service_commit_files highbay
+            description: List the paths the commits of one finished service changed in the current target, from the commit the service started from to the commit Highbay checked. Highbay reads the project's commits, never a Builder's working copy, so the listing stays the same after the Builder's slot takes other work. Only the project owner can read it. More files can be read from the same listing and search.
+            operationId: highbay#list_service_commit_files
+            parameters:
+                - name: query
+                  in: query
+                  description: Case-insensitive text to find in the displayed label or the exact path.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Case-insensitive text to find in the displayed label or the exact path.
+                    example: 3oy
+                    maxLength: 512
+                  example: 3oy
+                - name: cursor
+                  in: query
+                  description: Continuation if the owner is reading more matches from this listing.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Continuation if the owner is reading more matches from this listing.
+                    example: 8zh
+                    maxLength: 256
+                  example: 8zh
+                - name: target_id
+                  in: path
+                  description: The current build target, as Build shows it.
+                  required: true
+                  schema:
+                    type: string
+                    description: The current build target, as Build shows it.
+                    example: 592dfbd056af2253afdd30b581624d0a
+                    pattern: ^[0-9a-f]{32}$
+                  example: 592dfbd056af2253afdd30b581624d0a
+                - name: service_key
+                  in: path
+                  description: The finished service whose commits the owner opens.
+                  required: true
+                  schema:
+                    type: string
+                    description: The finished service whose commits the owner opens.
+                    example: z
+                    minLength: 1
+                    maxLength: 128
+                  example: z
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ServiceCommitFiles'
+                            example:
+                                base: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                files:
+                                    - key: 8tm
+                                      name: Et illo sit.
+                                      status: D
+                                    - key: 8tm
+                                      name: Et illo sit.
+                                      status: D
+                                next_cursor: Saepe mollitia.
+                                total: 4586786738641291310
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The target has no such service.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: |-
+                        service_not_checked: The service has no checked commit in this target: its work is queued or a Builder is still working on it.
+
+                        commit_unavailable: The service's checked commit or the commit it started from is no longer in the repository. The message names which.
+
+                        target_changed: The target is no longer the newest one accepted into the build.
+
+                        conflict: The continuation belongs to an earlier listing or search. The owner can reopen the list.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BuildTargetChanged'
+                            example:
+                                message: Occaecati soluta consequatur quae.
+                                name: Voluptatem nihil placeat provident suscipit.
+                                target:
+                                    agreements:
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                    id: 592dfbd056af2253afdd30b581624d0a
+                                    project_branch: o
+                                    project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                commit_unavailable:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: commit_unavailable
+                                        temporary: false
+                                        timeout: false
+                                conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: conflict
+                                        temporary: false
+                                        timeout: false
+                                service_not_checked:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: service_not_checked
+                                        temporary: false
+                                        timeout: false
+                "422":
+                    description: 'unprocessable: The continuation does not apply to this search or service.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the service''s commits.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /build/target/{target_id}/services/{service_key}/working-copy/file:
+        get:
+            tags:
+                - highbay
+            summary: get_build_working_copy_file highbay
+            description: Open one file from a listing of the Builder's changes on one service. Return its current text and its committed, staged and unstaged comparisons. Only the project owner can read it.
+            operationId: highbay#get_build_working_copy_file
+            parameters:
+                - name: revision
+                  in: query
+                  description: The listing from which the owner selected the file.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: The listing from which the owner selected the file.
+                    example: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
+                    pattern: ^[0-9a-f]{64}$
+                  example: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
+                - name: file
+                  in: query
+                  description: File identity from that listing.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: File identity from that listing.
+                    example: 8tm
+                    pattern: ^[A-Za-z0-9_-]+$
+                    maxLength: 8192
+                  example: 8tm
+                - name: target_id
+                  in: path
+                  description: The build target of the listing.
+                  required: true
+                  schema:
+                    type: string
+                    description: The build target of the listing.
+                    example: 592dfbd056af2253afdd30b581624d0a
+                    pattern: ^[0-9a-f]{32}$
+                  example: 592dfbd056af2253afdd30b581624d0a
+                - name: service_key
+                  in: path
+                  description: The service of the listing.
+                  required: true
+                  schema:
+                    type: string
+                    description: The service of the listing.
+                    example: e4
+                    minLength: 1
+                    maxLength: 128
+                  example: e4
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WorkingCopyFileDetail'
+                            example:
+                                committed:
+                                    content:
+                                        type: compared
+                                        value:
+                                            content:
+                                                type: metadata_only
+                                                value: {}
+                                current:
+                                    content:
+                                        type: omitted
+                                        value: non_text
+                                file:
+                                    committed_status: M
+                                    index_status: T
+                                    key: 8tm
+                                    name: 4s
+                                    worktree_status: U
+                                head: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                index:
+                                    type: unresolved
+                                    value: {}
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: |-
+                        not_found: The target has no such service, or the Builder's registered working copy is missing.
+
+                        working_copy_file_missing: The selected path is absent from the current listing.
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                not_found:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: not_found
+                                        temporary: false
+                                        timeout: false
+                                working_copy_file_missing:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: working_copy_file_missing
+                                        temporary: false
+                                        timeout: false
+                "409":
+                    description: |-
+                        service_not_in_progress: No Builder is working on the service in this target: its work is queued or finished.
+
+                        target_changed: The target is no longer the newest one accepted into the build.
+
+                        working_copy_busy: Highbay is using the Builder's copy for another operation. The owner can refresh when it finishes.
+
+                        conflict: The listing, the selected file, or the service's Builder or its copy changed. The owner can reopen the current list.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BuildTargetChanged'
+                            example:
+                                message: Voluptatum voluptatem neque deserunt quas esse.
+                                name: Perferendis quia.
+                                target:
+                                    agreements:
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                    id: 592dfbd056af2253afdd30b581624d0a
+                                    project_branch: o
+                                    project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: conflict
+                                        temporary: false
+                                        timeout: false
+                                service_not_in_progress:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: service_not_in_progress
+                                        temporary: false
+                                        timeout: false
+                                working_copy_busy:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: working_copy_busy
+                                        temporary: false
+                                        timeout: false
+                "422":
+                    description: 'unprocessable: The supplied file identity does not address a file.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the current file, its Git entries or its commits.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /build/target/{target_id}/services/{service_key}/working-copy/files:
+        get:
+            tags:
+                - highbay
+            summary: list_build_working_copy_files highbay
+            description: 'List the files the Builder working on one service in the current target changed: its commits since the assignment''s base and what it has not committed yet, read from its working copy now. Only the project owner can read them. More files can be read from the same listing and search.'
+            operationId: highbay#list_build_working_copy_files
+            parameters:
+                - name: query
+                  in: query
+                  description: Case-insensitive text to find in the displayed label or the exact path.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Case-insensitive text to find in the displayed label or the exact path.
+                    example: frq
+                    maxLength: 512
+                  example: frq
+                - name: cursor
+                  in: query
+                  description: Continuation if the owner is reading more matches from this listing.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Continuation if the owner is reading more matches from this listing.
+                    example: z0k
+                    maxLength: 256
+                  example: z0k
+                - name: target_id
+                  in: path
+                  description: The current build target, as Build shows it.
+                  required: true
+                  schema:
+                    type: string
+                    description: The current build target, as Build shows it.
+                    example: 592dfbd056af2253afdd30b581624d0a
+                    pattern: ^[0-9a-f]{32}$
+                  example: 592dfbd056af2253afdd30b581624d0a
+                - name: service_key
+                  in: path
+                  description: The service whose Builder's copy the owner opens.
+                  required: true
+                  schema:
+                    type: string
+                    description: The service whose Builder's copy the owner opens.
+                    example: u
+                    minLength: 1
+                    maxLength: 128
+                  example: u
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WorkingCopyFiles'
+                            example:
+                                base: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                branch: d6
+                                builder: w
+                                committed:
+                                    state:
+                                        type: base_missing
+                                        value: {}
+                                files:
+                                    - committed_status: M
+                                      index_status: T
+                                      key: 8tm
+                                      name: 4s
+                                      worktree_status: U
+                                    - committed_status: M
+                                      index_status: T
+                                      key: 8tm
+                                      name: 4s
+                                      worktree_status: U
+                                    - committed_status: M
+                                      index_status: T
+                                      key: 8tm
+                                      name: 4s
+                                      worktree_status: U
+                                head: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                last_check_matches:
+                                    - key: 8tm
+                                      name: b
+                                    - key: 8tm
+                                      name: b
+                                    - key: 8tm
+                                      name: b
+                                next_cursor: faj
+                                read_at: "1982-08-28T22:45:36Z"
+                                revision: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
+                                total: 2871590921448408146
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The target has no such service, or the Builder''s registered working copy is missing.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: |-
+                        service_not_in_progress: No Builder is working on the service in this target: its work is queued or finished.
+
+                        target_changed: The target is no longer the newest one accepted into the build.
+
+                        working_copy_busy: Highbay is using the Builder's copy for another operation. The owner can refresh when it finishes.
+
+                        conflict: The service's Builder or its copy changed while Highbay read it, or the continuation belongs to an earlier listing. The owner can reopen the current list.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BuildTargetChanged'
+                            example:
+                                message: Autem nulla eos aut est fuga hic.
+                                name: Tempora ratione qui nihil voluptatem.
+                                target:
+                                    agreements:
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                    id: 592dfbd056af2253afdd30b581624d0a
+                                    project_branch: o
+                                    project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: conflict
+                                        temporary: false
+                                        timeout: false
+                                service_not_in_progress:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: service_not_in_progress
+                                        temporary: false
+                                        timeout: false
+                                working_copy_busy:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: working_copy_busy
+                                        temporary: false
+                                        timeout: false
+                "422":
+                    description: 'unprocessable: The continuation does not apply to this search or service.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the working copy or its commits.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
     /build/target/{target_id}/start-workers:
         post:
             tags:
@@ -5101,7 +5868,7 @@ paths:
             tags:
                 - highbay
             summary: check_build_working_copy highbay
-            description: Recheck the working copy the project owner reviewed without modifying its files, index or refs. If the obstruction cleared, retire the request and notify the assigned Builder. Otherwise return the current evidence on the same build.
+            description: Recheck the working copy the project owner reviewed without modifying its files, index or refs. A completed check returns fresh evidence or retires the request and notifies the assigned Builder. An in-use conflict leaves the previous evidence in place.
             operationId: highbay#check_build_working_copy
             parameters:
                 - name: target_id
@@ -5299,7 +6066,7 @@ paths:
                     description: |-
                         target_changed: The build changed before Highbay could finish the check.
 
-                        conflict: The copy is in use or the target cannot accept work.
+                        conflict: A Git operation, index lock, or other active operation prevents the check, or the target cannot accept work.
                     content:
                         application/json:
                             schema:
@@ -5330,340 +6097,6 @@ paths:
                                 timeout: false
                 "503":
                     description: 'unavailable: Highbay could not read the working copy or record the check.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: unavailable
-                                temporary: false
-                                timeout: false
-    /build/target/{target_id}/working-copy-reviews/{review_id}/file:
-        get:
-            tags:
-                - highbay
-            summary: get_build_working_copy_file highbay
-            description: Open one currently affected file for the owner of an unresolved working-copy review. Return its current text and the staged and unstaged comparisons, when available.
-            operationId: highbay#get_build_working_copy_file
-            parameters:
-                - name: revision
-                  in: query
-                  description: Current working-copy listing from which the owner selected the file.
-                  allowEmptyValue: true
-                  required: true
-                  schema:
-                    type: string
-                    description: Current working-copy listing from which the owner selected the file.
-                    example: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
-                    pattern: ^[0-9a-f]{64}$
-                  example: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
-                - name: file
-                  in: query
-                  description: File identity from that listing.
-                  allowEmptyValue: true
-                  required: true
-                  schema:
-                    type: string
-                    description: File identity from that listing.
-                    example: wb7
-                    pattern: ^[A-Za-z0-9_-]+$
-                    maxLength: 8192
-                  example: wb7
-                - name: target_id
-                  in: path
-                  description: Current build target containing the review.
-                  required: true
-                  schema:
-                    type: string
-                    description: Current build target containing the review.
-                    example: 592dfbd056af2253afdd30b581624d0a
-                    pattern: ^[0-9a-f]{32}$
-                  example: 592dfbd056af2253afdd30b581624d0a
-                - name: review_id
-                  in: path
-                  description: Unresolved review that authorized the listing.
-                  required: true
-                  schema:
-                    type: string
-                    description: Unresolved review that authorized the listing.
-                    example: 6fad45e3eaa8244c5dbc48e4091d2e07
-                    pattern: ^[0-9a-f]{32}$
-                  example: 6fad45e3eaa8244c5dbc48e4091d2e07
-            responses:
-                "200":
-                    description: OK response.
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/WorkingCopyFileDetail'
-                            example:
-                                current:
-                                    content:
-                                        type: omitted
-                                        value: non_text
-                                file:
-                                    index_status: T
-                                    key: wb7
-                                    name: 4s
-                                    worktree_status: U
-                                head: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                index:
-                                    type: unresolved
-                                    value: {}
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: forbidden
-                                temporary: false
-                                timeout: false
-                "404":
-                    description: |-
-                        not_found: The build no longer has this unresolved working-copy review or its registered working copy.
-
-                        working_copy_file_missing: The selected path is absent from the current working-copy list.
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            examples:
-                                not_found:
-                                    value:
-                                        fault: false
-                                        id: 123abc
-                                        message: parameter 'p' must be an integer
-                                        name: not_found
-                                        temporary: false
-                                        timeout: false
-                                working_copy_file_missing:
-                                    value:
-                                        fault: false
-                                        id: 123abc
-                                        message: parameter 'p' must be an integer
-                                        name: working_copy_file_missing
-                                        temporary: false
-                                        timeout: false
-                "409":
-                    description: |-
-                        target_changed: The build changed while the owner opened the file.
-
-                        conflict: The copy is busy or the listing or selected file changed. The owner can reopen the current list.
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/BuildTargetChanged'
-                            example:
-                                message: Voluptatum voluptatem neque deserunt quas esse.
-                                name: Perferendis quia.
-                                target:
-                                    agreements:
-                                        - change_id: "0"
-                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                                        - change_id: "0"
-                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                                        - change_id: "0"
-                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                                    id: 592dfbd056af2253afdd30b581624d0a
-                                    project_branch: o
-                                    project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: conflict
-                                temporary: false
-                                timeout: false
-                "422":
-                    description: 'unprocessable: The supplied file identity does not address a working-copy file.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: unprocessable
-                                temporary: false
-                                timeout: false
-                "503":
-                    description: 'unavailable: Highbay could not read the current file or Git entries.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: unavailable
-                                temporary: false
-                                timeout: false
-    /build/target/{target_id}/working-copy-reviews/{review_id}/files:
-        get:
-            tags:
-                - highbay
-            summary: list_build_working_copy_files highbay
-            description: List the files currently affected in the Builder's working copy for the owner of an unresolved review. More files can be read from the same listing and search.
-            operationId: highbay#list_build_working_copy_files
-            parameters:
-                - name: query
-                  in: query
-                  description: Case-insensitive text to find in the displayed label or the exact path.
-                  allowEmptyValue: true
-                  schema:
-                    type: string
-                    description: Case-insensitive text to find in the displayed label or the exact path.
-                    example: frq
-                    maxLength: 512
-                  example: frq
-                - name: cursor
-                  in: query
-                  description: Continuation if the owner is reading more matches from this listing.
-                  allowEmptyValue: true
-                  schema:
-                    type: string
-                    description: Continuation if the owner is reading more matches from this listing.
-                    example: z0k
-                    maxLength: 256
-                  example: z0k
-                - name: target_id
-                  in: path
-                  description: Current build target containing the review.
-                  required: true
-                  schema:
-                    type: string
-                    description: Current build target containing the review.
-                    example: 592dfbd056af2253afdd30b581624d0a
-                    pattern: ^[0-9a-f]{32}$
-                  example: 592dfbd056af2253afdd30b581624d0a
-                - name: review_id
-                  in: path
-                  description: Unresolved review whose working copy the owner needs to inspect.
-                  required: true
-                  schema:
-                    type: string
-                    description: Unresolved review whose working copy the owner needs to inspect.
-                    example: 6fad45e3eaa8244c5dbc48e4091d2e07
-                    pattern: ^[0-9a-f]{32}$
-                  example: 6fad45e3eaa8244c5dbc48e4091d2e07
-            responses:
-                "200":
-                    description: OK response.
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/WorkingCopyFiles'
-                            example:
-                                files:
-                                    - index_status: T
-                                      key: wb7
-                                      name: 4s
-                                      worktree_status: U
-                                    - index_status: T
-                                      key: wb7
-                                      name: 4s
-                                      worktree_status: U
-                                    - index_status: T
-                                      key: wb7
-                                      name: 4s
-                                      worktree_status: U
-                                last_check_matches:
-                                    - key: wb7
-                                      name: b
-                                    - key: wb7
-                                      name: b
-                                    - key: wb7
-                                      name: b
-                                next_cursor: faj
-                                revision: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
-                                total: 2871590921448408146
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: forbidden
-                                temporary: false
-                                timeout: false
-                "404":
-                    description: 'not_found: The build no longer has this unresolved working-copy review or its registered working copy.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: not_found
-                                temporary: false
-                                timeout: false
-                "409":
-                    description: |-
-                        target_changed: The build changed while the owner opened the listing.
-
-                        conflict: The copy is busy or the listing changed. The owner can reopen the current list.
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/BuildTargetChanged'
-                            example:
-                                message: Autem nulla eos aut est fuga hic.
-                                name: Tempora ratione qui nihil voluptatem.
-                                target:
-                                    agreements:
-                                        - change_id: "0"
-                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                                        - change_id: "0"
-                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                                        - change_id: "0"
-                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                                    id: 592dfbd056af2253afdd30b581624d0a
-                                    project_branch: o
-                                    project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: conflict
-                                temporary: false
-                                timeout: false
-                "422":
-                    description: 'unprocessable: The continuation does not apply to this search or review.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: unprocessable
-                                temporary: false
-                                timeout: false
-                "503":
-                    description: 'unavailable: Highbay could not read the working copy status.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -37414,6 +37847,10 @@ components:
             required:
                 - reason
                 - failed_at
+        BaseNotContained:
+            type: object
+            description: HEAD is on the assigned branch but does not contain the assignment's base commit, so the commits are not compared with it.
+            example: {}
         BaselineCheck:
             type: object
             properties:
@@ -45707,6 +46144,127 @@ components:
             type: object
             description: The person chose to stop waiting for this correction or supplied different words for it.
             example: {}
+        CommittedChanges:
+            type: object
+            properties:
+                state:
+                    type: object
+                    description: Compared, or the reason the commits are not compared.
+                    example:
+                        type: base_missing
+                        value: {}
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - compared
+                            value:
+                                $ref: '#/components/schemas/ComparedCommits'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - other_branch
+                            value:
+                                $ref: '#/components/schemas/WorkingCopyBranch'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - detached
+                            value:
+                                $ref: '#/components/schemas/DetachedWorkingCopy'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - base_not_contained
+                            value:
+                                $ref: '#/components/schemas/BaseNotContained'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - base_missing
+                            value:
+                                $ref: '#/components/schemas/MissingBaseCommit'
+                          required:
+                            - type
+                            - value
+            description: Whether the Builder's commits are compared with the assignment's base. When they are not, the reason applies to the whole listing, which then lists only the changes not committed yet.
+            example:
+                state:
+                    type: base_missing
+                    value: {}
+            required:
+                - state
+        CommittedFileChange:
+            type: object
+            properties:
+                content:
+                    type: object
+                    description: The comparison from the base to HEAD, or that the commits are not compared.
+                    example:
+                        type: compared
+                        value:
+                            content:
+                                type: metadata_only
+                                value: {}
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - compared
+                            value:
+                                $ref: '#/components/schemas/FilePatch'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - not_compared
+                            value:
+                                $ref: '#/components/schemas/NotComparedCommits'
+                          required:
+                            - type
+                            - value
+            description: How the Builder's commits change the file from the assignment's base to HEAD, or that they are not compared.
+            example:
+                content:
+                    type: compared
+                    value:
+                        content:
+                            type: metadata_only
+                            value: {}
+            required:
+                - content
+        ComparedCommits:
+            type: object
+            description: HEAD is on the assigned branch and contains the assignment's base, so each file's committed_status compares that base with HEAD.
+            example: {}
         ConfigureModelPayload:
             type: object
             properties:
@@ -47767,6 +48325,10 @@ components:
                 - change_id
                 - summary
                 - submitted_at
+        DetachedWorkingCopy:
+            type: object
+            description: The Builder's copy is checked out directly at the observed commit.
+            example: {}
         DiffPayload:
             type: object
             properties:
@@ -50699,6 +51261,10 @@ components:
             type: object
             description: Every finding is in a file that a service in the system design owns, so a migration can assign each repair to that service.
             example: {}
+        MissingBaseCommit:
+            type: object
+            description: The repository no longer has the assignment's base commit, so the commits cannot be compared with it.
+            example: {}
         ModelConfig:
             type: object
             properties:
@@ -50941,6 +51507,10 @@ components:
                 change_id: Optio consequuntur.
             required:
                 - change_id
+        NotComparedCommits:
+            type: object
+            description: The listing this file was selected from does not compare the Builder's commits with the assignment's base. Its committed state says why.
+            example: {}
         OpenBuildRefusal:
             type: object
             properties:
@@ -57247,6 +57817,90 @@ components:
             required:
                 - to
                 - text
+        ServiceCommitFile:
+            type: object
+            properties:
+                key:
+                    type: string
+                    description: Identity to send when the owner opens this file.
+                    example: 8tm
+                    pattern: ^[A-Za-z0-9_-]+$
+                    maxLength: 8192
+                name:
+                    type: string
+                    description: The path's label. Characters a reader can't tell apart are escaped one path part at a time, the same way the Builder's working-copy listing labels them.
+                    example: Et illo sit.
+                status:
+                    type: string
+                    description: 'How the commits change the path: added, modified, deleted, or changed in type.'
+                    example: D
+                    enum:
+                        - A
+                        - M
+                        - D
+                        - T
+            description: A path the commits of a finished service changed, from the commit the service started from to its checked commit.
+            example:
+                key: 8tm
+                name: Et illo sit.
+                status: D
+            required:
+                - key
+                - name
+                - status
+        ServiceCommitFiles:
+            type: object
+            properties:
+                base:
+                    type: string
+                    description: The commit the service started from.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                commit:
+                    type: string
+                    description: The service's checked commit. Opening a file sends it, so a later check never shows a different version silently.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                files:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ServiceCommitFile'
+                    description: The matching paths on this page, in byte order.
+                    example:
+                        - key: 8tm
+                          name: Et illo sit.
+                          status: D
+                        - key: 8tm
+                          name: Et illo sit.
+                          status: D
+                next_cursor:
+                    type: string
+                    description: Continuation for the next page of the same listing and search.
+                    example: Saepe mollitia.
+                total:
+                    type: integer
+                    description: How many changed paths match the search.
+                    example: 4586786738641291310
+                    format: int64
+                    minimum: 0
+            description: A page of the paths a finished service's commits changed, read from the project's commits. The owner opens a file with this listing's commit.
+            example:
+                base: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                files:
+                    - key: 8tm
+                      name: Et illo sit.
+                      status: D
+                    - key: 8tm
+                      name: Et illo sit.
+                      status: D
+                next_cursor: Saepe mollitia.
+                total: 4586786738641291310
+            required:
+                - base
+                - commit
+                - total
+                - files
         ServiceFilesWithoutOwner:
             type: object
             properties:
@@ -82321,9 +82975,32 @@ components:
             required:
                 - question_id
                 - answers
+        WorkingCopyBranch:
+            type: object
+            properties:
+                name:
+                    type: string
+                    description: Name of the branch checked out in the copy.
+                    example: "8"
+                    minLength: 1
+            description: The Builder's copy is checked out on a branch.
+            example:
+                name: "8"
+            required:
+                - name
         WorkingCopyFile:
             type: object
             properties:
+                committed_status:
+                    type: string
+                    description: 'How the Builder''s commits change the path from the assignment''s base to HEAD: A added, M modified, D deleted or T type changed. A space when the commits leave it unchanged, and always a space when the listing does not compare the commits.'
+                    example: M
+                    enum:
+                        - ' '
+                        - A
+                        - M
+                        - D
+                        - T
                 index_status:
                     type: string
                     description: Git's first status column, describing the index or a merge conflict.
@@ -82339,7 +83016,7 @@ components:
                 key:
                     type: string
                     description: Identity to send when the owner opens this file.
-                    example: wb7
+                    example: 8tm
                     pattern: ^[A-Za-z0-9_-]+$
                     maxLength: 8192
                 name:
@@ -82359,27 +83036,31 @@ components:
                         - D
                         - U
                         - '?'
-            description: A path currently affected in the reviewed Builder working copy.
+            description: A path the Builder changed in its commits since the assignment's base, in its copy without committing, or both.
             example:
+                committed_status: M
                 index_status: T
-                key: wb7
+                key: 8tm
                 name: 4s
                 worktree_status: U
             required:
                 - key
                 - name
+                - committed_status
                 - index_status
                 - worktree_status
         WorkingCopyFileDetail:
             type: object
             properties:
+                committed:
+                    $ref: '#/components/schemas/CommittedFileChange'
                 current:
                     $ref: '#/components/schemas/FileText'
                 file:
                     $ref: '#/components/schemas/WorkingCopyFile'
                 head:
                     type: string
-                    description: The current checked-out commit used for the staged comparison.
+                    description: The checked-out commit used for the committed and staged comparisons.
                     example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                 index:
@@ -82411,15 +83092,23 @@ components:
                           required:
                             - type
                             - value
-            description: One affected path read from the current Builder working copy and its exact Git entries. These versions describe a live read, not a historical snapshot.
+            description: One changed path read from the Builder's working copy and its exact Git entries. These versions describe a live read, not a historical snapshot.
             example:
+                committed:
+                    content:
+                        type: compared
+                        value:
+                            content:
+                                type: metadata_only
+                                value: {}
                 current:
                     content:
                         type: omitted
                         value: non_text
                 file:
+                    committed_status: M
                     index_status: T
-                    key: wb7
+                    key: 8tm
                     name: 4s
                     worktree_status: U
                 head: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -82430,39 +83119,65 @@ components:
                 - file
                 - head
                 - current
+                - committed
                 - index
         WorkingCopyFiles:
             type: object
             properties:
+                base:
+                    type: string
+                    description: The commit on which Highbay based the assignment.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                branch:
+                    type: string
+                    description: The branch Highbay assigned to this service's Builder.
+                    example: d6
+                    minLength: 1
+                builder:
+                    type: string
+                    description: Handle of the Builder whose copy Highbay read.
+                    example: w
+                    minLength: 1
+                committed:
+                    $ref: '#/components/schemas/CommittedChanges'
                 files:
                     type: array
                     items:
                         $ref: '#/components/schemas/WorkingCopyFile'
                     description: Matching paths in this page.
                     example:
-                        - index_status: T
-                          key: wb7
+                        - committed_status: M
+                          index_status: T
+                          key: 8tm
                           name: 4s
                           worktree_status: U
-                        - index_status: T
-                          key: wb7
+                        - committed_status: M
+                          index_status: T
+                          key: 8tm
                           name: 4s
                           worktree_status: U
-                        - index_status: T
-                          key: wb7
+                        - committed_status: M
+                          index_status: T
+                          key: 8tm
                           name: 4s
                           worktree_status: U
+                head:
+                    type: string
+                    description: The commit checked out in the copy when Highbay read it.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                 last_check_matches:
                     type: array
                     items:
                         $ref: '#/components/schemas/WorkingCopyPathMatch'
-                    description: Exact matches for paths named by the last check. This is an empty array on search results and continuation pages. Ambiguous display names have no match.
+                    description: Exact matches for paths named by the last check of an unresolved working-copy review. This is an empty array when the service has no unresolved review, and on search results and continuation pages. Ambiguous display names have no match.
                     example:
-                        - key: wb7
+                        - key: 8tm
                           name: b
-                        - key: wb7
+                        - key: 8tm
                           name: b
-                        - key: wb7
+                        - key: 8tm
                           name: b
                     maxItems: 5
                 next_cursor:
@@ -82470,6 +83185,11 @@ components:
                     description: Continuation for the same listing and search when more paths match.
                     example: faj
                     maxLength: 256
+                read_at:
+                    type: string
+                    description: When Highbay read the copy. The listing does not change after this time.
+                    example: "1982-08-28T22:45:36Z"
+                    format: date-time
                 revision:
                     type: string
                     description: Listing identity to send when the owner opens a selected file.
@@ -82481,33 +83201,51 @@ components:
                     example: 2871590921448408146
                     format: int64
                     minimum: 0
-            description: A page of affected files for an unresolved working-copy review, in repository path order.
+            description: A page of the files the Builder of one service changed, in repository path order, as Highbay read them from its working copy at read_at.
             example:
+                base: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                branch: d6
+                builder: w
+                committed:
+                    state:
+                        type: base_missing
+                        value: {}
                 files:
-                    - index_status: T
-                      key: wb7
+                    - committed_status: M
+                      index_status: T
+                      key: 8tm
                       name: 4s
                       worktree_status: U
-                    - index_status: T
-                      key: wb7
+                    - committed_status: M
+                      index_status: T
+                      key: 8tm
                       name: 4s
                       worktree_status: U
-                    - index_status: T
-                      key: wb7
+                    - committed_status: M
+                      index_status: T
+                      key: 8tm
                       name: 4s
                       worktree_status: U
+                head: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 last_check_matches:
-                    - key: wb7
+                    - key: 8tm
                       name: b
-                    - key: wb7
+                    - key: 8tm
                       name: b
-                    - key: wb7
+                    - key: 8tm
                       name: b
                 next_cursor: faj
+                read_at: "1982-08-28T22:45:36Z"
                 revision: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
                 total: 2871590921448408146
             required:
                 - revision
+                - builder
+                - branch
+                - base
+                - head
+                - read_at
+                - committed
                 - files
                 - total
                 - last_check_matches
@@ -82517,7 +83255,7 @@ components:
                 key:
                     type: string
                     description: The same identity the current list uses to open this file.
-                    example: wb7
+                    example: 8tm
                     pattern: ^[A-Za-z0-9_-]+$
                     maxLength: 8192
                 name:
@@ -82527,7 +83265,7 @@ components:
                     minLength: 1
             description: A path named in the last check that still appears in the current changes with the same exact path bytes.
             example:
-                key: wb7
+                key: 8tm
                 name: b
             required:
                 - name

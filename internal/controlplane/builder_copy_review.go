@@ -27,6 +27,14 @@ type (
 		Resumed  bool                         `json:"resumed,omitempty"`
 	}
 
+	// builderCopyObservation is the result of reading the current checkout.
+	// A busy copy leaves the previous completed evidence in place.
+	builderCopyObservation struct {
+		evidence genhighbay.WorkingCopyReview
+		blocked  bool
+		busy     error
+	}
+
 	// builderCopyDestination identifies the slot's current branch and base.
 	builderCopyDestination struct {
 		service string
@@ -79,11 +87,11 @@ func (c *ControlPlane) recheckBuilderCopyReview(ctx context.Context, targetID, r
 	default:
 		return genhighbay.MakeConflict(errors.New("The Builder's copy is in use. Check it again when the current operation ends."))
 	}
-	evidence, blocked, err := c.observeBuilderCopyReview(ctx, workspace, build, review)
+	observation, err := c.observeBuilderCopyReview(ctx, workspace, build, review)
 	if err != nil {
 		return genhighbay.MakeUnavailable(err)
 	}
-	return c.finishBuilderCopyReview(ctx, workspace, review, evidence, blocked)
+	return c.finishBuilderCopyReview(ctx, workspace, review, observation)
 }
 
 // builderCopyDestination derives the expected branch from the current active
@@ -257,41 +265,46 @@ func (review builderCopyReview) assignmentNotice(changeID string) AssignmentGene
 // without moving uncommitted work from a different checkout.
 func (c *ControlPlane) observeBuilderCopyReview(
 	ctx context.Context, workspace string, build buildFile, review builderCopyReview,
-) (genhighbay.WorkingCopyReview, bool, error) {
+) (builderCopyObservation, error) {
 	role := testwriter.BuilderSlotRole(review.Slot)
 	copy, found, err := testwriter.OpenCopy(ctx, workspace, role)
 	if err != nil {
-		return genhighbay.WorkingCopyReview{}, false, err
+		return builderCopyObservation{}, err
 	}
 	if !found {
-		return genhighbay.WorkingCopyReview{}, false, errors.New("The Builder's working copy is missing. Restore the copy, then check it again.")
+		return builderCopyObservation{}, errors.New("The Builder's working copy is missing. Restore the copy, then check it again.")
 	}
 	facts, err := copy.Facts(ctx)
 	if err != nil {
-		return genhighbay.WorkingCopyReview{}, false, err
+		return builderCopyObservation{}, err
+	}
+	if facts.Operation != "none" {
+		operation := strings.ReplaceAll(facts.Operation, "_", "-")
+		return builderCopyObservation{busy: genhighbay.MakeConflict(fmt.Errorf(
+			"The Builder’s copy has an unfinished Git %s. Resolve it in Git, then check the copy again.", operation,
+		))}, nil
+	}
+	if facts.IndexLock != "" {
+		return builderCopyObservation{busy: genhighbay.MakeConflict(errors.New(
+			"Git holds the index lock in the Builder’s copy. Check the copy again after the lock clears.",
+		))}, nil
 	}
 	destination, _ := build.builderCopyDestination(review.Slot)
 	evidence, err := readBuilderCopyEvidence(ctx, copy, role, destination, facts)
 	if err != nil {
-		return genhighbay.WorkingCopyReview{}, false, err
+		return builderCopyObservation{}, err
 	}
-	if facts.Operation != "none" || facts.IndexLock != "" {
-		return evidence, true, nil
-	}
-	if !facts.Detached && facts.Branch == destination.branch {
-		return evidence, false, nil
-	}
-	if facts.UncommittedCount > 0 {
-		return evidence, true, nil
-	}
-	return evidence, false, nil
+	return builderCopyObservation{
+		evidence: evidence,
+		blocked:  facts.UncommittedCount > 0 && (facts.Detached || facts.Branch != destination.branch),
+	}, nil
 }
 
 // finishBuilderCopyReview updates the same request, or records one unread
 // assignment notice after the exact obstruction clears.
 func (c *ControlPlane) finishBuilderCopyReview(
 	ctx context.Context, workspace string, previous builderCopyReview,
-	evidence genhighbay.WorkingCopyReview, blocked bool,
+	observation builderCopyObservation,
 ) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -306,7 +319,11 @@ func (c *ControlPlane) finishBuilderCopyReview(
 	if build.Paused || !build.targetSetupAcceptsWork() {
 		return genhighbay.MakeConflict(errors.New("Resume the build before checking the Builder's copy."))
 	}
-	if blocked {
+	if observation.busy != nil {
+		return observation.busy
+	}
+	if observation.blocked {
+		evidence := observation.evidence
 		evidence.ID, evidence.ObservedAt = review.Evidence.ID, review.Evidence.ObservedAt
 		if reflect.DeepEqual(review.Evidence, evidence) {
 			return nil

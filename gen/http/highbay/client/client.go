@@ -464,6 +464,14 @@ type Client struct {
 	// get_build_working_copy_file endpoint.
 	GetBuildWorkingCopyFileDoer goahttp.Doer
 
+	// ListServiceCommitFiles Doer is the HTTP client used to make requests to the
+	// list_service_commit_files endpoint.
+	ListServiceCommitFilesDoer goahttp.Doer
+
+	// GetServiceCommitFile Doer is the HTTP client used to make requests to the
+	// get_service_commit_file endpoint.
+	GetServiceCommitFileDoer goahttp.Doer
+
 	// SetAsideChange Doer is the HTTP client used to make requests to the
 	// set_aside_change endpoint.
 	SetAsideChangeDoer goahttp.Doer
@@ -738,6 +746,8 @@ func NewClient(
 		CheckBuildWorkingCopyDoer:         doer,
 		ListBuildWorkingCopyFilesDoer:     doer,
 		GetBuildWorkingCopyFileDoer:       doer,
+		ListServiceCommitFilesDoer:        doer,
+		GetServiceCommitFileDoer:          doer,
 		SetAsideChangeDoer:                doer,
 		RestoreSetAsideChangeDoer:         doer,
 		RebuildFromScratchDoer:            doer,
@@ -3250,6 +3260,54 @@ func (c *Client) GetBuildWorkingCopyFile() goa.Endpoint {
 		resp, err := c.GetBuildWorkingCopyFileDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "get_build_working_copy_file", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListServiceCommitFiles returns an endpoint that makes HTTP requests to the
+// highbay service list_service_commit_files server.
+func (c *Client) ListServiceCommitFiles() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListServiceCommitFilesRequest(c.encoder)
+		decodeResponse = DecodeListServiceCommitFilesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListServiceCommitFilesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListServiceCommitFilesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "list_service_commit_files", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetServiceCommitFile returns an endpoint that makes HTTP requests to the
+// highbay service get_service_commit_file server.
+func (c *Client) GetServiceCommitFile() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetServiceCommitFileRequest(c.encoder)
+		decodeResponse = DecodeGetServiceCommitFileResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetServiceCommitFileRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetServiceCommitFileDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_service_commit_file", err)
 		}
 		return decodeResponse(resp)
 	}

@@ -76,6 +76,8 @@ const PAGE_OPERATIONS = [
   "highbay#check_build_working_copy",
   "highbay#list_build_working_copy_files",
   "highbay#get_build_working_copy_file",
+  "highbay#list_service_commit_files",
+  "highbay#get_service_commit_file",
   "highbay#set_aside_change",
   "highbay#restore_set_aside_change",
   "highbay#rebuild_from_scratch",

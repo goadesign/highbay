@@ -9868,7 +9868,7 @@ test("a Builder assignment update keeps focus with the failed check or the perso
           assert.match(document.getElementById(close.getAttribute("aria-describedby"))?.textContent ?? "",
             /original Builder assignment is no longer available/, "the focused control describes why the draft became read-only");
         } else {
-          assert.equal(host.querySelector(".verification-reply"), null, "the empty composer closes when its Builder disappears");
+          assert.ok(host.querySelector(".verification-reply") === null, "the empty composer closes when its Builder disappears");
           const expected = scenario.other ? other : host.querySelector("li");
           assert.ok(document.activeElement === expected, "focus only returns to the failed check when its composer owned focus");
           await update(replacement);
@@ -21584,7 +21584,7 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     export { BuildView } from "./src/features/build/build-view.tsx";
     export { BuildDetailPane } from "./src/features/build/build-detail.tsx";
     export { ServiceStartupReviewCard } from "./src/features/build/service-startup-review.tsx";
-    export { WorkingCopyFilesPane } from "./src/features/build/working-copy-files.tsx";
+    export { ServiceFilesPane } from "./src/features/build/service-files.tsx";
   `;
   const built = buildSync({
     stdin: { contents: entry, resolveDir: dirname, loader: "tsx", sourcefile: "file-path-labels-test.tsx" },
@@ -21596,7 +21596,7 @@ test("file path labels keep look-alike names apart in every Build and Discover l
   const { createRoot } = uiRequire("react-dom/client");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const { JSDOM } = uiRequire("jsdom");
-  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { pretendToBeVisual: true });
   // The server renderer cannot place portals; Build's overlays render in place here.
   const testRequire = (id) => {
     if (id === "react-dom") return { ...uiRequire("react-dom"), createPortal: (node) => node };
@@ -21629,15 +21629,25 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     heading: "Building", phase: "implementing", preparationSteps: [], services: [], included: [], waiting: [],
     proposals: [], busy: false, onNavigate: () => {},
     copyReviews: {
-      requests: [{ review: { id: "review-1", path_count: 2, paths: [plain, trailing] }, title: "Check the copy", handle: "builder" }],
-      filePane: null, openFiles: () => {}, recheck: () => {},
+      requests: [{
+        review: {
+          id: "review-1", folder: ".highbay/build/orders", checkout: { kind: "on_branch", name: "highbay/build-1/orders" },
+          commit: "f".repeat(40), expected_branch: "highbay/build-1/orders", expected_base: "d".repeat(40),
+          path_count: 2, paths: [plain, trailing], observed_at: "2026-12-22T10:00:00Z",
+        },
+        serviceKey: "orders",
+      }],
+      recheck: () => {},
     },
+    onReviewFiles: () => {},
   }));
   const build = JSDOM.fragment(buildHtml);
   assert.deepEqual(texts(build, '[aria-label="Files from the last check"] button'), [plainLabel, trailingLabel]);
   const conflicts = JSDOM.fragment(renderToStaticMarkup(React.createElement(labels.BuildDetailPane, {
     selectedRow: { kind: "service", key: "service:orders", status: "active", pulse: false }, phase: "implementing",
-    services: [{ id: "orders", title: "Orders", detail: "Building", checked: false, active: true, conflicts: [plain, trailing] }],
+    services: [{
+      id: "orders", title: "Orders", detail: "Building", state: "active", checked: false, active: true, conflicts: [plain, trailing],
+    }],
   })));
   assert.deepEqual(texts(conflicts, '[aria-label="Conflicting files"] code'), [plainLabel, trailingLabel]);
 
@@ -21652,7 +21662,12 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     source_revisions: { [edge]: "r1", [file]: "r2" },
     setup: { services: { orders: launch(file) }, dependencies: {} },
   });
-  const globals = { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true };
+  const globals = {
+    window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true,
+    getComputedStyle: dom.window.getComputedStyle,
+    requestAnimationFrame: dom.window.requestAnimationFrame, cancelAnimationFrame: dom.window.cancelAnimationFrame,
+    MutationObserver: dom.window.MutationObserver,
+  };
   const previous = Object.fromEntries(Object.keys(globals).map((name) => [name, globalThis[name]]));
   Object.assign(globalThis, globals);
   const root = createRoot(dom.window.document.getElementById("root"));
@@ -21671,25 +21686,32 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     // path, which is the exact printable path, is escaped in the browser.
     const [tab, slash] = ["internal/a\tb.go", String.raw`internal/a\tb.go`];
     const copyRequest = async (operation, payload) => operation === "list_build_working_copy_files"
-      ? { ok: true, result: { revision: "e".repeat(64), total: 2, last_check_matches: [{ name: trailing, key: "trailing" }],
-        files: [tab, slash].map((name) => ({ key: name, name: labelOf[name], index_status: "?", worktree_status: "?" })) } }
+      ? { ok: true, result: {
+        builder: "builder", branch: "highbay/build-1/orders", base: "d".repeat(40), head: "f".repeat(40),
+        read_at: "2026-12-22T10:00:00Z", committed: { state: { type: "compared", value: {} } },
+        revision: "e".repeat(64), total: 2, last_check_matches: [{ name: trailing, key: "trailing" }],
+        files: [tab, slash].map((name) => ({
+          key: name, name: labelOf[name], committed_status: " ", index_status: "?", worktree_status: "?",
+        })) } }
       : { ok: true, result: { head: "f".repeat(40), current: { content: { type: "text", value: "package a\n" } },
-        file: { key: payload.file, name: labelOf[trailing], index_status: "?", worktree_status: "?" },
+        file: { key: payload.file, name: labelOf[trailing], committed_status: " ", index_status: "?", worktree_status: "?" },
+        committed: { content: { type: "compared", value: { content: { type: "unchanged", value: {} } } } },
         index: { type: "resolved", value: {
           staged: { content: { type: "unchanged", value: {} } }, unstaged: { content: { type: "unchanged", value: {} } },
         } } } };
-    await React.act(async () => root.render(React.createElement(labels.WorkingCopyFilesPane, {
-      review: { target_id: "target", review_id: "review", lastCheckPath: trailing }, request: copyRequest, onClose: () => {},
-    })));
+    const copyPane = (lastCheckPath) => React.createElement(labels.ServiceFilesPane, {
+      selection: { target_id: "target", service_key: "orders", source: { type: "working_copy", lastCheckPath } },
+      title: "Orders Builder’s files", available: true,
+      request: copyRequest, onClose: () => {},
+    });
+    await React.act(async () => root.render(copyPane(trailing)));
     assert.equal(document.querySelector(".build-copy-file-detail h3").textContent, trailingLabel);
-    assert.deepEqual(texts(document, ".build-copy-directory code"), ["internal/"]);
-    assert.deepEqual(texts(document, ".build-copy-file-row code"), [tab, slash].map((name) => labelOf[name].slice("internal/".length)));
-    assert.deepEqual(Array.from(document.querySelectorAll(".build-copy-file-row button"), (row) => row.getAttribute("aria-label")),
+    assert.deepEqual(texts(document, ".file-review-parent"), ["internal/"], "sibling files share one folder label");
+    assert.deepEqual(texts(document, ".file-review-name"), [tab, slash].map((name) => labelOf[name].slice("internal/".length)));
+    assert.deepEqual(Array.from(document.querySelectorAll(".file-review-row button"), (row) => row.getAttribute("aria-label")),
       [tab, slash].map((name) => "Open " + labelOf[name]));
-    await React.act(async () => root.render(React.createElement(labels.WorkingCopyFilesPane, {
-      review: { target_id: "target", review_id: "review", lastCheckPath: edge }, request: copyRequest, onClose: () => {},
-    })));
-    assert.equal(document.querySelector(".build-copy-missing-match code").textContent, labelOf[edge]);
+    await React.act(async () => root.render(copyPane(edge)));
+    assert.equal(document.querySelector(".build-copy-note code").textContent, labelOf[edge]);
 
     // Discover: a concrete example keeps its original path while the source
     // title and the search list show the printable label.
@@ -21747,8 +21769,176 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     assert.equal(document.querySelector(".source-code").getAttribute("aria-label"), trailingLabel);
   } finally {
     await React.act(async () => root.unmount());
-    Object.assign(globalThis, previous);
     dom.window.close();
+    Object.assign(globalThis, previous);
+  }
+});
+
+test("a Builder's files pane pages and keeps the live file until the owner opens checked files", async () => {
+  const built = buildSync({
+    stdin: {
+      contents: `export { ServiceFilesPane } from "./src/features/build/service-files.tsx";`,
+      resolveDir: dirname, loader: "tsx", sourcefile: "builder-files-pane-test.tsx",
+    },
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+  });
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { pretendToBeVisual: true });
+  // The server renderer's portal is not needed: the pane renders in place here.
+  const testRequire = (id) => {
+    if (id === "react-dom") return { ...uiRequire("react-dom"), createPortal: (node) => node };
+    if (id === "@goadesign/model-viewer") return { ModelViewer: () => null };
+    if (id === "@xterm/xterm") return { Terminal: class {} };
+    if (id === "@xterm/addon-fit") return { FitAddon: class {} };
+    return uiRequire(id);
+  };
+  const view = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: view, exports: view.exports, require: testRequire, console, AbortController, URL, URLSearchParams, Intl,
+    TextEncoder, window: dom.window, document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
+  });
+  const row = (name, committed, index, worktree) => ({
+    key: name, name, committed_status: committed, index_status: index, worktree_status: worktree,
+  });
+  // The first read compares commits; a refresh finds a replacement Builder on another branch.
+  const listings = [
+    { builder: "builder", committed: { state: { type: "compared", value: {} } }, files: [
+      row("a.go", "M", " ", "M"), row("b.go", "A", " ", " "), row("c.go", " ", "?", "?"),
+      row("d.go", " ", "D", " "), row("e.go", " ", "U", "U"), row("f.go", " ", "A", "M"),
+    ] },
+    { builder: "builder-2", committed: { state: { type: "other_branch", value: { name: "topic" } } }, files: [
+      row("c.go", " ", "?", "?"),
+    ] },
+  ];
+  const requests = [];
+  let workingLists = 0;
+  const checkedCommit = "a".repeat(40);
+  const unchanged = { content: { type: "unchanged", value: {} } };
+  const request = async (operation, payload) => {
+    requests.push({ operation, payload });
+    if (operation === "list_service_commit_files") {
+      return { ok: true, result: {
+        base: "d".repeat(40), commit: checkedCommit, total: 1,
+        files: [{ key: "checked.go", name: "checked.go", status: "A" }],
+      } };
+    }
+    if (operation === "get_service_commit_file") {
+      assert.equal(payload.commit, checkedCommit);
+      return { ok: true, result: {
+        before: { content: { type: "absent", value: {} } },
+        after: { content: { type: "text", value: "package checked\n" } }, patch: unchanged,
+      } };
+    }
+    if (operation === "get_build_working_copy_file") {
+      assert.equal(payload.revision, "e".repeat(64));
+      return { ok: true, result: {
+        head: "f".repeat(40), file: row(payload.file, " ", "?", "?"),
+        current: { content: { type: "text", value: "package live\n" } },
+        committed: { content: { type: "not_compared", value: {} } },
+        index: { type: "resolved", value: { staged: unchanged, unstaged: unchanged } },
+      } };
+    }
+    assert.equal(operation, "list_build_working_copy_files");
+    const listing = listings[Math.min(workingLists++, listings.length - 1)];
+    const first = workingLists === 1;
+    const later = payload.cursor !== undefined;
+    if (later) assert.equal(payload.cursor, "next");
+    return { ok: true, result: {
+      ...listing, branch: "highbay/build-1/orders", base: "d".repeat(40), head: "f".repeat(40),
+      files: later ? [row("g.go", " ", "?", "?")] : listing.files,
+      next_cursor: first || later ? undefined : "next",
+      read_at: "2026-12-22T10:00:00Z", revision: "e".repeat(64), total: first ? 6 : 2, last_check_matches: [],
+    } };
+  };
+  // Build passes the same saved selection until the person opens the files again.
+  const selection = { target_id: "target", service_key: "orders", source: { type: "working_copy" } };
+  const checked = { type: "checked", commit: checkedCommit };
+  const buildOpener = dom.window.document.createElement("button");
+  dom.window.document.body.prepend(buildOpener);
+  buildOpener.focus();
+  let openedSource;
+  const props = (available) => ({
+    selection, title: "Orders Builder’s files", available, request, onClose: () => {},
+    nextSource: available ? undefined : checked, returnFocusTo: buildOpener,
+    onOpenSource: (source) => { openedSource = source; },
+  });
+  const globals = {
+    window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true,
+    getComputedStyle: dom.window.getComputedStyle,
+    requestAnimationFrame: dom.window.requestAnimationFrame, cancelAnimationFrame: dom.window.cancelAnimationFrame,
+    MutationObserver: dom.window.MutationObserver,
+  };
+  const previous = Object.fromEntries(Object.keys(globals).map((name) => [name, globalThis[name]]));
+  Object.assign(globalThis, globals);
+  const root = createRoot(dom.window.document.getElementById("root"));
+  const document = dom.window.document;
+  const texts = (selector) => Array.from(document.querySelectorAll(selector), (node) => node.textContent);
+  const button = (label) => Array.from(document.querySelectorAll(".dp button")).find((item) => item.textContent === label);
+  try {
+    await React.act(async () => root.render(React.createElement(view.exports.ServiceFilesPane, props(true))));
+    assert.deepEqual(requests.map(({ operation, payload }) => [operation, payload.service_key]),
+      [["list_build_working_copy_files", "orders"]]);
+    assert.deepEqual(texts(".file-review-kind"), [
+      "Committed: Modified · Uncommitted: Modified", "Committed: Added", "Uncommitted: Added",
+      "Uncommitted: Deleted", "Merge conflict", "Uncommitted: Added",
+    ]);
+    assert.deepEqual(texts(".build-copy-note"), [], "a compared listing needs no explanation");
+    assert.match(document.querySelector(".dp-sub").textContent, /^Read at .+ · Refresh$/);
+
+    await React.act(async () => button("Refresh").click());
+    assert.equal(requests.length, 2);
+    assert.deepEqual(texts(".build-copy-note"), [
+      "Another Builder now works on this service. The list shows its copy.",
+      "The copy is on branch topic, not this service’s branch, so the list shows only changes that aren’t committed.",
+    ]);
+
+    const next = button("Next files");
+    next.focus();
+    await React.act(async () => next.click());
+    assert.equal(document.activeElement, next, "paging keeps focus on its control");
+    assert.equal(next.getAttribute("aria-disabled"), "true");
+    assert.deepEqual(texts(".file-review-name"), ["g.go"], "only the current page is shown");
+    await React.act(async () => button("Previous files").click());
+    assert.deepEqual(texts(".file-review-name"), ["c.go"]);
+    const fileRow = document.querySelector('[aria-label="Open c.go"]');
+    await React.act(async () => fileRow.click());
+    assert.match(document.querySelector(".source-code").textContent, /package live/);
+    await React.act(async () => document.querySelector('[aria-label="Back to files"]').click());
+    assert.equal(document.activeElement, fileRow);
+    await React.act(async () => fileRow.click());
+    const currentTab = button("Current");
+    await React.act(async () => currentTab.focus());
+    const beforeFinished = requests.length;
+    await React.act(async () => root.render(React.createElement(view.exports.ServiceFilesPane, props(false))));
+    assert.match(texts(".build-copy-note")[0], /^Highbay checked this service\. You’re viewing the earlier working files\./);
+    assert.match(document.querySelector(".source-code").textContent, /package live/);
+    assert.equal(document.activeElement, currentTab);
+    assert.equal(currentTab.textContent, "Earlier working copy");
+    assert.equal(button("Refresh") === undefined, true, "a finished service offers no Refresh");
+    assert.equal(button("Search").disabled, true);
+    assert.equal(fileRow.disabled, true);
+    assert.equal(requests.length, beforeFinished, "finishing the service starts no file read");
+
+    await React.act(async () => button("Open checked files").click());
+    assert.deepEqual(openedSource, checked);
+    await React.act(async () => root.render(React.createElement(view.exports.ServiceFilesPane, {
+      ...props(true), key: checkedCommit, selection: { ...selection, source: openedSource },
+    })));
+    await React.act(async () => document.querySelector('[aria-label="Open checked.go"]').click());
+    assert.deepEqual(requests.slice(beforeFinished).map(({ operation }) => operation),
+      ["list_service_commit_files", "get_service_commit_file"]);
+    assert.equal(button("After")?.getAttribute("role"), "tab");
+    await React.act(async () => root.render(null));
+    assert.equal(document.activeElement, buildOpener, "closing checked files returns to the original Build opener");
+  } finally {
+    await React.act(async () => root.unmount());
+    dom.window.close();
+    Object.assign(globalThis, previous);
   }
 });
 

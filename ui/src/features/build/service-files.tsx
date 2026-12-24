@@ -1,0 +1,391 @@
+// Build lets the owner read one service's working files or checked commits.
+// A live read and a checked comparison keep separate selections.
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { displayFilePath } from "../../domain/file-paths";
+import type { Failure, Outcome } from "../../transport";
+import type {
+  CommittedChanges, FileChangeDetail, ServiceCommitFiles, WorkingCopyFile, WorkingCopyFileDetail, WorkingCopyFiles,
+} from "../../types";
+import {
+  Button, DetailPane, FileComparison, FileReviewPager, FileReviewRows, FileReviewTabs,
+  FileReviewVersions, FileVersion, LinkButton, TextInput, type FileReviewTab,
+} from "../../ui";
+import type { ServiceFilesSelection } from "../../workspace-adoption-controller";
+import type { WorkspaceRequest } from "../../workspace-route";
+import type { ServiceFilesSource } from "./build-model";
+
+interface ServiceFilesPaneProps {
+  selection: ServiceFilesSelection;
+  title: string;
+  available: boolean;
+  nextSource?: ServiceFilesSource;
+  returnFocusTo?: HTMLElement;
+  onOpenSource?: (source: ServiceFilesSource) => void;
+  request: WorkspaceRequest;
+  onClose: () => void;
+}
+
+type FileListing =
+  | { type: "working_copy"; value: WorkingCopyFiles }
+  | { type: "checked"; value: ServiceCommitFiles };
+
+type FileRead =
+  | { type: "working_copy"; value: WorkingCopyFileDetail }
+  | { type: "checked"; value: FileChangeDetail };
+
+interface PagePosition {
+  offset: number;
+  cursor?: string;
+}
+
+interface ListedPage {
+  listing: FileListing;
+  query: string;
+  position: PagePosition;
+  previous: readonly PagePosition[];
+}
+
+type ReadOutcome<T> = { ok: true; result: T } | { ok: false; message: string; stale: boolean; listUnavailable?: boolean };
+
+const firstPage: PagePosition = { offset: 0 };
+const changeKind = { A: "Added", M: "Modified", D: "Deleted", T: "Type changed" } as const;
+const notCompared: Record<Exclude<CommittedChanges["state"]["type"], "compared" | "other_branch">, string> = {
+  detached: "The copy isn’t on a branch",
+  base_not_contained: "The copy’s history doesn’t include the commit this service started from",
+  base_missing: "The commit this service started from is no longer in the repository",
+};
+
+// ServiceFilesPane replaces one page at a time and keeps a file bound to its
+// original listing. When that source becomes unavailable, only new reads stop.
+export function ServiceFilesPane({
+  selection, title, available, nextSource, returnFocusTo, onOpenSource, request, onClose,
+}: ServiceFilesPaneProps) {
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState<ListedPage>();
+  const [selected, setSelected] = useState<string>();
+  const [missingPath, setMissingPath] = useState<string>();
+  const [file, setFile] = useState<FileRead>();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<Extract<ReadOutcome<never>, { ok: false }>>();
+  const requestRef = useRef<AbortController | null>(null);
+  const loadedSelection = useRef<ServiceFilesSelection | null>(null);
+  const firstBuilder = useRef<string | undefined>(undefined);
+  const opener = useRef<HTMLButtonElement | HTMLInputElement | null>(null);
+  const searchInput = useRef<HTMLInputElement | null>(null);
+  const body = useRef<HTMLDivElement | null>(null);
+  const back = useRef<HTMLButtonElement | null>(null);
+  const listScrollTop = useRef(0);
+  const listUnavailable = failure?.listUnavailable === true;
+  const showingFile = selected !== undefined && !listUnavailable;
+  const canRead = available && !busy;
+
+  const beginRead = useCallback(() => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setBusy(true);
+    return controller.signal;
+  }, []);
+
+  const openFile = useCallback(async (
+    name: string, key: string, listing: FileListing,
+    trigger: HTMLButtonElement | HTMLInputElement | null,
+  ) => {
+    opener.current = trigger;
+    listScrollTop.current = body.current?.scrollTop ?? 0;
+    const signal = beginRead();
+    setFile(undefined);
+    setSelected(name);
+    const outcome = await readFile(request, selection, listing, key, signal);
+    if (signal.aborted) return;
+    setBusy(false);
+    if (outcome.ok) {
+      setFailure(undefined);
+      setFile(outcome.result);
+    } else {
+      setFailure(outcome);
+    }
+  }, [beginRead, request, selection]);
+
+  const loadPage = useCallback(async (
+    query: string, position = firstPage, previous: readonly PagePosition[] = [], lastCheckPath?: string,
+  ) => {
+    const signal = beginRead();
+    setMissingPath(undefined);
+    const outcome = await readListing(request, selection, query, position.cursor, signal);
+    if (signal.aborted) return;
+    setBusy(false);
+    if (!outcome.ok) {
+      setFailure(outcome);
+      return;
+    }
+    const listing = outcome.result;
+    if (listing.type === "working_copy") firstBuilder.current ??= listing.value.builder;
+    setFailure(undefined);
+    setPage({ listing, position, previous, query });
+    if (lastCheckPath !== undefined && listing.type === "working_copy") {
+      const match = listing.value.last_check_matches.find((entry) => entry.name === lastCheckPath);
+      if (match === undefined) setMissingPath(lastCheckPath);
+      else void openFile(displayFilePath(match.name), match.key, listing, searchInput.current);
+    }
+  }, [beginRead, openFile, request, selection]);
+
+  useEffect(() => {
+    if (!available || loadedSelection.current === selection) return;
+    loadedSelection.current = selection;
+    firstBuilder.current = undefined;
+    opener.current = null;
+    setPage(undefined);
+    setSelected(undefined);
+    setFile(undefined);
+    setSearch("");
+    setFailure(undefined);
+    const lastCheckPath = selection.source.type === "working_copy" ? selection.source.lastCheckPath : undefined;
+    void loadPage("", firstPage, [], lastCheckPath);
+  }, [available, loadPage, selection]);
+
+  useEffect(() => () => requestRef.current?.abort(), []);
+
+  useLayoutEffect(() => {
+    if (available) return;
+    requestRef.current?.abort();
+    setBusy(false);
+  }, [available]);
+
+  useLayoutEffect(() => {
+    if (showingFile) {
+      back.current?.focus({ preventScroll: true });
+      if (body.current !== null) body.current.scrollTop = 0;
+    } else if (opener.current !== null) {
+      const rowAvailable = opener.current.isConnected && !opener.current.disabled;
+      (rowAvailable ? opener.current : searchInput.current)?.focus({ preventScroll: true });
+      if (body.current !== null) body.current.scrollTop = listScrollTop.current;
+      opener.current = null;
+    }
+  }, [showingFile, missingPath]);
+
+  function backToFiles() {
+    requestRef.current?.abort();
+    setSelected(undefined);
+    setFile(undefined);
+    setBusy(false);
+    if (failure?.stale && available && selection.source.type === "working_copy") {
+      void loadPage(page?.query ?? "");
+      return;
+    }
+    if (!failure?.stale) setFailure(undefined);
+  }
+
+  const listing = page?.listing;
+  const live = listing?.type === "working_copy" ? listing.value : undefined;
+  const readAt = live === undefined ? undefined : new Date(live.read_at).toLocaleTimeString([], {
+    hour: "numeric", minute: "2-digit", second: "2-digit",
+  });
+  const refresh = available && !showingFile && !listUnavailable && missingPath === undefined
+    ? () => void loadPage(page?.query ?? "") : undefined;
+  const nextLabel = nextSource?.type === "checked" ? "Open checked files" : "Open working files";
+
+  return (
+    <DetailPane place="side" title={title} returnTo={showingFile ? "files" : "Build"}
+      sub={showingFile ? undefined : <>
+        {readAt === undefined || live === undefined ? selection.source.type === "checked" ? "Checked files" : "Working files"
+          : <time dateTime={live.read_at}>Read at {readAt}</time>}
+        {refresh === undefined ? null : <>
+          {" · "}
+          <LinkButton variant="text" disabled={busy} onClick={refresh}>Refresh</LinkButton>
+        </>}
+      </>}
+      bodyRef={body} back={showingFile ? { onClick: backToFiles, ref: back } : undefined}
+      returnFocusTo={returnFocusTo} onClose={onClose}>
+      {available ? null : (
+        <div className="build-copy-note" role="status">
+          {nextSource?.type === "checked" && selection.source.type === "working_copy"
+            ? "Highbay checked this service. You’re viewing the earlier working files."
+            : "These files are from an earlier state of this service."}
+          {nextSource === undefined || onOpenSource === undefined ? null : <>
+            {" "}<LinkButton variant="text" onClick={() => onOpenSource(nextSource)}>{nextLabel}</LinkButton>
+          </>}
+        </div>
+      )}
+      {missingPath === undefined ? null : (
+        <div className="build-copy-note">
+          <p role="status">Highbay couldn’t match <code>{displayFilePath(missingPath)}</code> to a single current file.</p>
+          <LinkButton variant="text" disabled={!canRead} onClick={(event) => {
+            opener.current = event.currentTarget;
+            setMissingPath(undefined);
+          }}>Browse current files</LinkButton>
+        </div>
+      )}
+      <div hidden={selected !== undefined || listUnavailable || missingPath !== undefined}>
+        {live === undefined || live.builder === firstBuilder.current ? null : (
+          <p className="build-copy-note" role="status">Another Builder now works on this service. The list shows its copy.</p>
+        )}
+        {live === undefined ? null : <CommittedChangesNote committed={live.committed} />}
+        <form className="build-copy-search" onSubmit={(event) => {
+          event.preventDefault();
+          if (canRead) void loadPage(search);
+        }}>
+          <TextInput ref={searchInput} aria-label="Search files" placeholder="Find a file" maxLength={512}
+            disabled={!available} value={search} onChange={(event) => setSearch(event.target.value)} />
+          <Button type="submit" variant="secondary" disabled={!canRead}>Search</Button>
+        </form>
+        {page === undefined ? null : <FilesPage page={page} canRead={canRead && !failure?.stale}
+          loadPage={loadPage} openFile={openFile} clearSearch={() => {
+            setSearch("");
+            void loadPage("");
+          }} />}
+      </div>
+      {!showingFile ? null : (
+        <section className="build-copy-file-detail">
+          <h3><code>{selected}</code></h3>
+          {file?.type === "working_copy" ? <WorkingCopyFileRead file={file.value} earlier={!available} /> : null}
+          {file?.type === "checked" ? <FileReviewVersions detail={file.value} name={selected} diffLabel="Checked change" /> : null}
+        </section>
+      )}
+      {busy ? <p role="status">{showingFile ? "Reading this file…" : "Reading files…"}</p> : null}
+      {failure === undefined || busy ? null : <p role="status">{failure.message}</p>}
+    </DetailPane>
+  );
+}
+
+// FilesPage presents one bounded page. Its previous positions belong to the
+// same search and source as the page that established them.
+function FilesPage({ page, canRead, loadPage, openFile, clearSearch }: {
+  page: ListedPage;
+  canRead: boolean;
+  loadPage: (query: string, position: PagePosition, previous: readonly PagePosition[]) => Promise<void>;
+  openFile: (name: string, key: string, listing: FileListing, opener: HTMLButtonElement) => Promise<void>;
+  clearSearch: () => void;
+}) {
+  const { listing, position, previous, query } = page;
+  const { total, files, next_cursor: nextCursor } = listing.value;
+  const lastPosition = previous.at(-1);
+  if (files.length === 0) {
+    return query === "" ? <p>No changed files.</p> : (
+      <p>No files match this search.{" "}
+        <LinkButton variant="text" disabled={!canRead} onClick={clearSearch}>Clear search</LinkButton>
+      </p>
+    );
+  }
+  const entries = listing.type === "working_copy"
+    ? listing.value.files.map((file) => ({ key: file.key, name: file.name, status: workingCopyStatus(file) }))
+    : listing.value.files.map((file) => ({ key: file.key, name: file.name, status: changeKind[file.status] }));
+  const end = position.offset + files.length;
+  return <>
+    <FileReviewPager offset={position.offset} shown={files.length} total={total} matching={query !== ""}
+      navigation={previous.length === 0 && nextCursor === undefined ? undefined : {
+        busy: !canRead,
+        onPrevious: lastPosition === undefined ? undefined : () => void loadPage(query, lastPosition, previous.slice(0, -1)),
+        onNext: nextCursor === undefined ? undefined
+          : () => void loadPage(query, { offset: end, cursor: nextCursor }, [...previous, position]),
+      }} />
+    <FileReviewRows label="Changed files" files={entries} disabled={!canRead}
+      onOpen={(key, trigger) => {
+        const chosen = entries.find((entry) => entry.key === key);
+        if (chosen !== undefined) void openFile(chosen.name, key, listing, trigger);
+      }} />
+  </>;
+}
+
+// readListing checks a checked service still points at the selected commit,
+// including the interval between opening its row and receiving the first page.
+async function readListing(
+  request: WorkspaceRequest, { target_id, service_key, source }: ServiceFilesSelection,
+  query: string, cursor: string | undefined, signal: AbortSignal,
+): Promise<ReadOutcome<FileListing>> {
+  if (source.type === "working_copy") {
+    const outcome = await request("list_build_working_copy_files", { target_id, service_key, query, cursor }, signal);
+    return outcome.ok ? { ok: true, result: { type: "working_copy", value: outcome.result } } : readFailure(outcome);
+  }
+  const outcome = await request("list_service_commit_files", { target_id, service_key, query, cursor }, signal);
+  if (!outcome.ok) return readFailure(outcome);
+  if (outcome.result.commit !== source.commit) {
+    return { ok: false, stale: true, message: "Highbay checked a newer version of this service. Reopen its files from Build." };
+  }
+  return { ok: true, result: { type: "checked", value: outcome.result } };
+}
+
+// readFile uses the listing's own identity rather than the latest service state.
+async function readFile(
+  request: WorkspaceRequest, { target_id, service_key }: ServiceFilesSelection,
+  listing: FileListing, file: string, signal: AbortSignal,
+): Promise<ReadOutcome<FileRead>> {
+  if (listing.type === "working_copy") {
+    const outcome = await request("get_build_working_copy_file", {
+      target_id, service_key, revision: listing.value.revision, file,
+    }, signal);
+    return outcome.ok ? { ok: true, result: { type: "working_copy", value: outcome.result } } : readFailure(outcome);
+  }
+  const outcome = await request("get_service_commit_file", { target_id, service_key, commit: listing.value.commit, file }, signal);
+  return outcome.ok ? { ok: true, result: { type: "checked", value: outcome.result } } : readFailure(outcome);
+}
+
+// readFailure keeps an obsolete selection distinct from a busy or failed read.
+function readFailure(failure: Failure): Extract<ReadOutcome<never>, { ok: false }> {
+  const name = failure.body?.name;
+  return {
+    ok: false, message: failure.message,
+    listUnavailable: name === "not_found" || name === "target_changed",
+    stale: failure.status === 403 || name === "conflict" || name === "target_changed" ||
+      name === "working_copy_file_missing" || name === "service_commit_file_missing" ||
+      name === "service_not_checked" || name === "service_not_in_progress",
+  };
+}
+
+// CommittedChangesNote explains why the working list has only uncommitted changes.
+function CommittedChangesNote({ committed }: { committed: CommittedChanges }) {
+  const { state } = committed;
+  if (state.type === "compared") return null;
+  return (
+    <p className="build-copy-note">
+      {state.type === "other_branch"
+        ? <>The copy is on branch <code>{state.value.name}</code>, not this service’s branch</>
+        : notCompared[state.type]}, so the list shows only changes that aren’t committed.
+    </p>
+  );
+}
+
+// workingCopyStatus describes the committed and current changes in one row.
+function workingCopyStatus(file: WorkingCopyFile): string {
+  const uncommitted = [file.index_status, file.worktree_status];
+  const kind = (["D", "A", "T", "M"] as const).find((letter) => uncommitted.includes(letter));
+  return [
+    file.committed_status === " " ? "" : `Committed: ${changeKind[file.committed_status]}`,
+    uncommitted.includes("U") ? "Merge conflict"
+      : uncommitted.includes("?") ? "Uncommitted: Added"
+        : kind === undefined ? "" : `Uncommitted: ${changeKind[kind]}`,
+  ].filter((status) => status !== "").join(" · ");
+}
+
+// WorkingCopyFileRead shows one current version or comparison at a time.
+function WorkingCopyFileRead({ file, earlier }: { file: WorkingCopyFileDetail; earlier: boolean }) {
+  const tabs: [FileReviewTab, ...FileReviewTab[]] = [{
+    id: "current", label: earlier ? "Earlier working copy" : "Current",
+    content: <FileVersion name={file.file.name} version={file.current} absent="The file isn’t in the copy." />,
+  }];
+  if (file.committed.content.type === "compared" && file.committed.content.value.content.type !== "unchanged") {
+    tabs.push({
+      id: "committed", label: "Committed",
+      content: <FileComparison label="Committed since this service started" patch={file.committed.content.value} />,
+    });
+  }
+  if (file.index.type === "resolved") {
+    const { staged, unstaged } = file.index.value;
+    if (staged.content.type !== "unchanged") {
+      tabs.push({
+        id: "staged", label: "Staged", content: <FileComparison label="Staged, not committed" patch={staged} />,
+      });
+    }
+    if (unstaged.content.type !== "unchanged") {
+      tabs.push({
+        id: "unstaged", label: "Unstaged", content: <FileComparison label="Not staged" patch={unstaged} />,
+      });
+    }
+  }
+  return <>
+    {file.index.type === "unresolved" ? (
+      <p>The file has an unresolved merge conflict. Resolve it to compare staged and unstaged changes.</p>
+    ) : null}
+    <FileReviewTabs tabs={tabs} />
+  </>;
+}

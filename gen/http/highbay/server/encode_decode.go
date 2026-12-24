@@ -11951,18 +11951,23 @@ func DecodeListBuildWorkingCopyFilesRequest(mux goahttp.Muxer, decoder func(*htt
 	return func(r *http.Request) (*highbay.ListBuildWorkingCopyFilesPayload, error) {
 		var payload *highbay.ListBuildWorkingCopyFilesPayload
 		var (
-			targetID string
-			reviewID string
-			query    *string
-			cursor   *string
-			err      error
+			targetID   string
+			serviceKey string
+			query      *string
+			cursor     *string
+			err        error
 
 			params = mux.Vars(r)
 		)
 		targetID = params["target_id"]
 		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
-		reviewID = params["review_id"]
-		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^[0-9a-f]{32}$"))
+		serviceKey = params["service_key"]
+		if utf8.RuneCountInString(serviceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 1, true))
+		}
+		if utf8.RuneCountInString(serviceKey) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 128, false))
+		}
 		qp := r.URL.Query()
 		queryRaw := qp.Get("query")
 		if queryRaw != "" {
@@ -11985,7 +11990,7 @@ func DecodeListBuildWorkingCopyFilesRequest(mux goahttp.Muxer, decoder func(*htt
 		if err != nil {
 			return payload, err
 		}
-		payload = NewListBuildWorkingCopyFilesPayload(targetID, reviewID, query, cursor)
+		payload = NewListBuildWorkingCopyFilesPayload(targetID, serviceKey, query, cursor)
 
 		return payload, nil
 	}
@@ -12013,6 +12018,32 @@ func EncodeListBuildWorkingCopyFilesError(encoder func(context.Context, http.Res
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "service_not_in_progress":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListBuildWorkingCopyFilesServiceNotInProgressResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "working_copy_busy":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListBuildWorkingCopyFilesWorkingCopyBusyResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
 		case "conflict":
 			var res *goa.ServiceError
@@ -12103,18 +12134,23 @@ func DecodeGetBuildWorkingCopyFileRequest(mux goahttp.Muxer, decoder func(*http.
 	return func(r *http.Request) (*highbay.GetBuildWorkingCopyFilePayload, error) {
 		var payload *highbay.GetBuildWorkingCopyFilePayload
 		var (
-			targetID string
-			reviewID string
-			revision string
-			file     string
-			err      error
+			targetID   string
+			serviceKey string
+			revision   string
+			file       string
+			err        error
 
 			params = mux.Vars(r)
 		)
 		targetID = params["target_id"]
 		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
-		reviewID = params["review_id"]
-		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^[0-9a-f]{32}$"))
+		serviceKey = params["service_key"]
+		if utf8.RuneCountInString(serviceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 1, true))
+		}
+		if utf8.RuneCountInString(serviceKey) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 128, false))
+		}
 		qp := r.URL.Query()
 		revision = qp.Get("revision")
 		if revision == "" {
@@ -12132,7 +12168,7 @@ func DecodeGetBuildWorkingCopyFileRequest(mux goahttp.Muxer, decoder func(*http.
 		if err != nil {
 			return payload, err
 		}
-		payload = NewGetBuildWorkingCopyFilePayload(targetID, reviewID, revision, file)
+		payload = NewGetBuildWorkingCopyFilePayload(targetID, serviceKey, revision, file)
 
 		return payload, nil
 	}
@@ -12173,6 +12209,32 @@ func EncodeGetBuildWorkingCopyFileError(encoder func(context.Context, http.Respo
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "service_not_in_progress":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetBuildWorkingCopyFileServiceNotInProgressResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "working_copy_busy":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetBuildWorkingCopyFileWorkingCopyBusyResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
 		case "conflict":
 			var res *goa.ServiceError
@@ -12235,6 +12297,380 @@ func EncodeGetBuildWorkingCopyFileError(encoder func(context.Context, http.Respo
 				body = formatter(ctx, res)
 			} else {
 				body = NewGetBuildWorkingCopyFileForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeListServiceCommitFilesResponse returns an encoder for responses
+// returned by the highbay list_service_commit_files endpoint.
+func EncodeListServiceCommitFilesResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.ServiceCommitFiles)
+		enc := encoder(ctx, w)
+		body := NewListServiceCommitFilesResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeListServiceCommitFilesRequest returns a decoder for requests sent to
+// the highbay list_service_commit_files endpoint.
+func DecodeListServiceCommitFilesRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.ListServiceCommitFilesPayload, error) {
+	return func(r *http.Request) (*highbay.ListServiceCommitFilesPayload, error) {
+		var payload *highbay.ListServiceCommitFilesPayload
+		var (
+			targetID   string
+			serviceKey string
+			query      *string
+			cursor     *string
+			err        error
+
+			params = mux.Vars(r)
+		)
+		targetID = params["target_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		serviceKey = params["service_key"]
+		if utf8.RuneCountInString(serviceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 1, true))
+		}
+		if utf8.RuneCountInString(serviceKey) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 128, false))
+		}
+		qp := r.URL.Query()
+		queryRaw := qp.Get("query")
+		if queryRaw != "" {
+			query = &queryRaw
+		}
+		if query != nil {
+			if utf8.RuneCountInString(*query) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *query, utf8.RuneCountInString(*query), 512, false))
+			}
+		}
+		cursorRaw := qp.Get("cursor")
+		if cursorRaw != "" {
+			cursor = &cursorRaw
+		}
+		if cursor != nil {
+			if utf8.RuneCountInString(*cursor) > 256 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *cursor, utf8.RuneCountInString(*cursor), 256, false))
+			}
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewListServiceCommitFilesPayload(targetID, serviceKey, query, cursor)
+
+		return payload, nil
+	}
+}
+
+// EncodeListServiceCommitFilesError returns an encoder for errors returned by
+// the list_service_commit_files highbay endpoint.
+func EncodeListServiceCommitFilesError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListServiceCommitFilesNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "service_not_checked":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListServiceCommitFilesServiceNotCheckedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "commit_unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListServiceCommitFilesCommitUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListServiceCommitFilesConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "target_changed":
+			var res *highbay.BuildTargetChanged
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListServiceCommitFilesTargetChangedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListServiceCommitFilesUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListServiceCommitFilesUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListServiceCommitFilesForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeGetServiceCommitFileResponse returns an encoder for responses returned
+// by the highbay get_service_commit_file endpoint.
+func EncodeGetServiceCommitFileResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.FileChangeDetail)
+		enc := encoder(ctx, w)
+		body := NewGetServiceCommitFileResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetServiceCommitFileRequest returns a decoder for requests sent to the
+// highbay get_service_commit_file endpoint.
+func DecodeGetServiceCommitFileRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetServiceCommitFilePayload, error) {
+	return func(r *http.Request) (*highbay.GetServiceCommitFilePayload, error) {
+		var payload *highbay.GetServiceCommitFilePayload
+		var (
+			targetID   string
+			serviceKey string
+			commit     string
+			file       string
+			err        error
+
+			params = mux.Vars(r)
+		)
+		targetID = params["target_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		serviceKey = params["service_key"]
+		if utf8.RuneCountInString(serviceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 1, true))
+		}
+		if utf8.RuneCountInString(serviceKey) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 128, false))
+		}
+		qp := r.URL.Query()
+		commit = qp.Get("commit")
+		if commit == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("commit", "query string"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("commit", commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		file = qp.Get("file")
+		if file == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("file", "query string"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("file", file, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(file) > 8192 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("file", file, utf8.RuneCountInString(file), 8192, false))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetServiceCommitFilePayload(targetID, serviceKey, commit, file)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetServiceCommitFileError returns an encoder for errors returned by
+// the get_service_commit_file highbay endpoint.
+func EncodeGetServiceCommitFileError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetServiceCommitFileNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "service_commit_file_missing":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetServiceCommitFileServiceCommitFileMissingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "service_not_checked":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetServiceCommitFileServiceNotCheckedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "commit_unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetServiceCommitFileCommitUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetServiceCommitFileConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "target_changed":
+			var res *highbay.BuildTargetChanged
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetServiceCommitFileTargetChangedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetServiceCommitFileUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetServiceCommitFileUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetServiceCommitFileForbiddenResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusForbidden)
@@ -23647,15 +24083,101 @@ func unmarshalActiveBuildStateCurrentTargetRequestBodyToHighbayActiveBuildStateC
 	return res
 }
 
+// marshalHighbayCommittedChangesToCommittedChangesResponseBody builds a value
+// of type *CommittedChangesResponseBody from a value of type
+// *highbay.CommittedChanges.
+func marshalHighbayCommittedChangesToCommittedChangesResponseBody(v *highbay.CommittedChanges) *CommittedChangesResponseBody {
+	res := &CommittedChangesResponseBody{}
+	if v.State.Kind() != "" {
+		switch string(v.State.Kind()) {
+		case "compared":
+			actual, _ := v.State.AsCompared()
+			var obj *ComparedCommitsResponseBody
+			if actual != nil {
+				obj = marshalHighbayComparedCommitsToComparedCommitsResponseBody(actual)
+			}
+			u := res.State
+			u.SetCompared((*ComparedCommitsResponseBody)(obj))
+			res.State = u
+		case "other_branch":
+			actual, _ := v.State.AsOtherBranch()
+			var obj *WorkingCopyBranchResponseBody
+			if actual != nil {
+				obj = marshalHighbayWorkingCopyBranchToWorkingCopyBranchResponseBody(actual)
+			}
+			u := res.State
+			u.SetOtherBranch((*WorkingCopyBranchResponseBody)(obj))
+			res.State = u
+		case "detached":
+			actual, _ := v.State.AsDetached()
+			var obj *DetachedWorkingCopyResponseBody
+			if actual != nil {
+				obj = marshalHighbayDetachedWorkingCopyToDetachedWorkingCopyResponseBody(actual)
+			}
+			u := res.State
+			u.SetDetached((*DetachedWorkingCopyResponseBody)(obj))
+			res.State = u
+		case "base_not_contained":
+			actual, _ := v.State.AsBaseNotContained()
+			var obj *BaseNotContainedResponseBody
+			if actual != nil {
+				obj = marshalHighbayBaseNotContainedToBaseNotContainedResponseBody(actual)
+			}
+			u := res.State
+			u.SetBaseNotContained((*BaseNotContainedResponseBody)(obj))
+			res.State = u
+		case "base_missing":
+			actual, _ := v.State.AsBaseMissing()
+			var obj *MissingBaseCommitResponseBody
+			if actual != nil {
+				obj = marshalHighbayMissingBaseCommitToMissingBaseCommitResponseBody(actual)
+			}
+			u := res.State
+			u.SetBaseMissing((*MissingBaseCommitResponseBody)(obj))
+			res.State = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayComparedCommitsToComparedCommitsResponseBody builds a value of
+// type *ComparedCommitsResponseBody from a value of type
+// *highbay.ComparedCommits.
+func marshalHighbayComparedCommitsToComparedCommitsResponseBody(v *highbay.ComparedCommits) *ComparedCommitsResponseBody {
+	res := &ComparedCommitsResponseBody{}
+
+	return res
+}
+
+// marshalHighbayBaseNotContainedToBaseNotContainedResponseBody builds a value
+// of type *BaseNotContainedResponseBody from a value of type
+// *highbay.BaseNotContained.
+func marshalHighbayBaseNotContainedToBaseNotContainedResponseBody(v *highbay.BaseNotContained) *BaseNotContainedResponseBody {
+	res := &BaseNotContainedResponseBody{}
+
+	return res
+}
+
+// marshalHighbayMissingBaseCommitToMissingBaseCommitResponseBody builds a
+// value of type *MissingBaseCommitResponseBody from a value of type
+// *highbay.MissingBaseCommit.
+func marshalHighbayMissingBaseCommitToMissingBaseCommitResponseBody(v *highbay.MissingBaseCommit) *MissingBaseCommitResponseBody {
+	res := &MissingBaseCommitResponseBody{}
+
+	return res
+}
+
 // marshalHighbayWorkingCopyFileToWorkingCopyFileResponseBody builds a value of
 // type *WorkingCopyFileResponseBody from a value of type
 // *highbay.WorkingCopyFile.
 func marshalHighbayWorkingCopyFileToWorkingCopyFileResponseBody(v *highbay.WorkingCopyFile) *WorkingCopyFileResponseBody {
 	res := &WorkingCopyFileResponseBody{
-		Key:            string(v.Key),
-		Name:           v.Name,
-		IndexStatus:    v.IndexStatus,
-		WorktreeStatus: v.WorktreeStatus,
+		Key:             string(v.Key),
+		Name:            v.Name,
+		CommittedStatus: v.CommittedStatus,
+		IndexStatus:     v.IndexStatus,
+		WorktreeStatus:  v.WorktreeStatus,
 	}
 
 	return res
@@ -23669,6 +24191,46 @@ func marshalHighbayWorkingCopyPathMatchToWorkingCopyPathMatchResponseBody(v *hig
 		Name: v.Name,
 		Key:  string(v.Key),
 	}
+
+	return res
+}
+
+// marshalHighbayCommittedFileChangeToCommittedFileChangeResponseBody builds a
+// value of type *CommittedFileChangeResponseBody from a value of type
+// *highbay.CommittedFileChange.
+func marshalHighbayCommittedFileChangeToCommittedFileChangeResponseBody(v *highbay.CommittedFileChange) *CommittedFileChangeResponseBody {
+	res := &CommittedFileChangeResponseBody{}
+	if v.Content.Kind() != "" {
+		switch string(v.Content.Kind()) {
+		case "compared":
+			actual, _ := v.Content.AsCompared()
+			var obj *FilePatchResponseBody
+			if actual != nil {
+				obj = marshalHighbayFilePatchToFilePatchResponseBody(actual)
+			}
+			u := res.Content
+			u.SetCompared((*FilePatchResponseBody)(obj))
+			res.Content = u
+		case "not_compared":
+			actual, _ := v.Content.AsNotCompared()
+			var obj *NotComparedCommitsResponseBody
+			if actual != nil {
+				obj = marshalHighbayNotComparedCommitsToNotComparedCommitsResponseBody(actual)
+			}
+			u := res.Content
+			u.SetNotCompared((*NotComparedCommitsResponseBody)(obj))
+			res.Content = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayNotComparedCommitsToNotComparedCommitsResponseBody builds a
+// value of type *NotComparedCommitsResponseBody from a value of type
+// *highbay.NotComparedCommits.
+func marshalHighbayNotComparedCommitsToNotComparedCommitsResponseBody(v *highbay.NotComparedCommits) *NotComparedCommitsResponseBody {
+	res := &NotComparedCommitsResponseBody{}
 
 	return res
 }
@@ -23693,6 +24255,19 @@ func marshalHighbayResolvedWorkingCopyIndexToResolvedWorkingCopyIndexResponseBod
 // of type *highbay.UnresolvedWorkingCopyIndex.
 func marshalHighbayUnresolvedWorkingCopyIndexToUnresolvedWorkingCopyIndexResponseBody(v *highbay.UnresolvedWorkingCopyIndex) *UnresolvedWorkingCopyIndexResponseBody {
 	res := &UnresolvedWorkingCopyIndexResponseBody{}
+
+	return res
+}
+
+// marshalHighbayServiceCommitFileToServiceCommitFileResponseBody builds a
+// value of type *ServiceCommitFileResponseBody from a value of type
+// *highbay.ServiceCommitFile.
+func marshalHighbayServiceCommitFileToServiceCommitFileResponseBody(v *highbay.ServiceCommitFile) *ServiceCommitFileResponseBody {
+	res := &ServiceCommitFileResponseBody{
+		Key:    string(v.Key),
+		Name:   v.Name,
+		Status: v.Status,
+	}
 
 	return res
 }

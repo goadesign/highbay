@@ -86,24 +86,37 @@ export function FileReviewPager({ offset, shown, total, matching = false, unit =
   </div>;
 }
 
-// FileReviewVersions keeps the selected file visible while replacing its active version.
-export function FileReviewVersions({ detail, name }: { detail: FileChangeDetail; name: string }) {
-  return <Tabs.Root defaultValue="diff">
+export interface FileReviewTab {
+  id: string;
+  label: string;
+  content: React.ReactNode;
+}
+
+// FileReviewTabs shows one version or comparison at a time.
+export function FileReviewTabs({ tabs }: { tabs: readonly [FileReviewTab, ...FileReviewTab[]] }) {
+  return <Tabs.Root defaultValue={tabs[0].id}>
     <Tabs.List aria-label="File versions" className="file-review-version-tabs">
-      <Tabs.Trigger value="diff" className="ui-button" data-variant="secondary">Diff</Tabs.Trigger>
-      <Tabs.Trigger value="before" className="ui-button" data-variant="secondary">Before</Tabs.Trigger>
-      <Tabs.Trigger value="after" className="ui-button" data-variant="secondary">After</Tabs.Trigger>
+      {tabs.map(({ id, label }) => <Tabs.Trigger key={id} value={id} className="ui-button" data-variant="secondary">
+        {label}
+      </Tabs.Trigger>)}
     </Tabs.List>
-    <Tabs.Content value="diff" className="file-review-version">
-      <FileComparison label="Proposed change" patch={detail.patch} />
-    </Tabs.Content>
-    <Tabs.Content value="before" className="file-review-version">
-      <FileVersion name={`Before: ${name}`} version={detail.before} absent="This file is added." />
-    </Tabs.Content>
-    <Tabs.Content value="after" className="file-review-version">
-      <FileVersion name={`After: ${name}`} version={detail.after} absent="This file is removed." />
-    </Tabs.Content>
+    {tabs.map(({ id, content }) => <Tabs.Content key={id} value={id} className="file-review-version">
+      {content}
+    </Tabs.Content>)}
   </Tabs.Root>;
+}
+
+// FileReviewVersions displays the patch and the exact two committed versions.
+export function FileReviewVersions({ detail, name, diffLabel = "Proposed change" }: {
+  detail: FileChangeDetail;
+  name: string;
+  diffLabel?: string;
+}) {
+  return <FileReviewTabs tabs={[
+    { id: "diff", label: "Diff", content: <FileComparison label={diffLabel} patch={detail.patch} /> },
+    { id: "before", label: "Before", content: <FileVersion name={`Before: ${name}`} version={detail.before} absent="This file is added." /> },
+    { id: "after", label: "After", content: <FileVersion name={`After: ${name}`} version={detail.after} absent="This file is removed." /> },
+  ]} />;
 }
 
 // parentPath keeps the complete display path of the file's containing folder.

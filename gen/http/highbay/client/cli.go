@@ -3747,7 +3747,7 @@ func BuildCheckBuildWorkingCopyPayload(highbayCheckBuildWorkingCopyTargetID *str
 
 // BuildListBuildWorkingCopyFilesPayload builds the payload for the highbay
 // list_build_working_copy_files endpoint from CLI flags.
-func BuildListBuildWorkingCopyFilesPayload(highbayListBuildWorkingCopyFilesTargetID *string, highbayListBuildWorkingCopyFilesReviewID *string, highbayListBuildWorkingCopyFilesQuery *string, highbayListBuildWorkingCopyFilesCursor *string) (*highbay.ListBuildWorkingCopyFilesPayload, error) {
+func BuildListBuildWorkingCopyFilesPayload(highbayListBuildWorkingCopyFilesTargetID *string, highbayListBuildWorkingCopyFilesServiceKey *string, highbayListBuildWorkingCopyFilesQuery *string, highbayListBuildWorkingCopyFilesCursor *string) (*highbay.ListBuildWorkingCopyFilesPayload, error) {
 	var err error
 	var targetID string
 	{
@@ -3760,13 +3760,18 @@ func BuildListBuildWorkingCopyFilesPayload(highbayListBuildWorkingCopyFilesTarge
 			return nil, err
 		}
 	}
-	var reviewID string
+	var serviceKey string
 	{
-		if highbayListBuildWorkingCopyFilesReviewID == nil {
-			return nil, fmt.Errorf("missing required flag --review-id")
+		if highbayListBuildWorkingCopyFilesServiceKey == nil {
+			return nil, fmt.Errorf("missing required flag --service-key")
 		}
-		reviewID = *highbayListBuildWorkingCopyFilesReviewID
-		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^[0-9a-f]{32}$"))
+		serviceKey = *highbayListBuildWorkingCopyFilesServiceKey
+		if utf8.RuneCountInString(serviceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 1, true))
+		}
+		if utf8.RuneCountInString(serviceKey) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 128, false))
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -3797,7 +3802,7 @@ func BuildListBuildWorkingCopyFilesPayload(highbayListBuildWorkingCopyFilesTarge
 	}
 	v := &highbay.ListBuildWorkingCopyFilesPayload{}
 	v.TargetID = highbay.BuildTargetID(targetID)
-	v.ReviewID = highbay.WorkingCopyReviewID(reviewID)
+	v.ServiceKey = serviceKey
 	v.Query = query
 	v.Cursor = cursor
 
@@ -3806,7 +3811,7 @@ func BuildListBuildWorkingCopyFilesPayload(highbayListBuildWorkingCopyFilesTarge
 
 // BuildGetBuildWorkingCopyFilePayload builds the payload for the highbay
 // get_build_working_copy_file endpoint from CLI flags.
-func BuildGetBuildWorkingCopyFilePayload(highbayGetBuildWorkingCopyFileTargetID *string, highbayGetBuildWorkingCopyFileReviewID *string, highbayGetBuildWorkingCopyFileRevision *string, highbayGetBuildWorkingCopyFileFile *string) (*highbay.GetBuildWorkingCopyFilePayload, error) {
+func BuildGetBuildWorkingCopyFilePayload(highbayGetBuildWorkingCopyFileTargetID *string, highbayGetBuildWorkingCopyFileServiceKey *string, highbayGetBuildWorkingCopyFileRevision *string, highbayGetBuildWorkingCopyFileFile *string) (*highbay.GetBuildWorkingCopyFilePayload, error) {
 	var err error
 	var targetID string
 	{
@@ -3819,13 +3824,18 @@ func BuildGetBuildWorkingCopyFilePayload(highbayGetBuildWorkingCopyFileTargetID 
 			return nil, err
 		}
 	}
-	var reviewID string
+	var serviceKey string
 	{
-		if highbayGetBuildWorkingCopyFileReviewID == nil {
-			return nil, fmt.Errorf("missing required flag --review-id")
+		if highbayGetBuildWorkingCopyFileServiceKey == nil {
+			return nil, fmt.Errorf("missing required flag --service-key")
 		}
-		reviewID = *highbayGetBuildWorkingCopyFileReviewID
-		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^[0-9a-f]{32}$"))
+		serviceKey = *highbayGetBuildWorkingCopyFileServiceKey
+		if utf8.RuneCountInString(serviceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 1, true))
+		}
+		if utf8.RuneCountInString(serviceKey) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 128, false))
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -3857,9 +3867,138 @@ func BuildGetBuildWorkingCopyFilePayload(highbayGetBuildWorkingCopyFileTargetID 
 	}
 	v := &highbay.GetBuildWorkingCopyFilePayload{}
 	v.TargetID = highbay.BuildTargetID(targetID)
-	v.ReviewID = highbay.WorkingCopyReviewID(reviewID)
+	v.ServiceKey = serviceKey
 	v.Revision = highbay.WorkingCopyListingRevision(revision)
-	v.File = highbay.WorkingCopyFileKey(file)
+	v.File = highbay.GitPathKey(file)
+
+	return v, nil
+}
+
+// BuildListServiceCommitFilesPayload builds the payload for the highbay
+// list_service_commit_files endpoint from CLI flags.
+func BuildListServiceCommitFilesPayload(highbayListServiceCommitFilesTargetID *string, highbayListServiceCommitFilesServiceKey *string, highbayListServiceCommitFilesQuery *string, highbayListServiceCommitFilesCursor *string) (*highbay.ListServiceCommitFilesPayload, error) {
+	var err error
+	var targetID string
+	{
+		if highbayListServiceCommitFilesTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayListServiceCommitFilesTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var serviceKey string
+	{
+		if highbayListServiceCommitFilesServiceKey == nil {
+			return nil, fmt.Errorf("missing required flag --service-key")
+		}
+		serviceKey = *highbayListServiceCommitFilesServiceKey
+		if utf8.RuneCountInString(serviceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 1, true))
+		}
+		if utf8.RuneCountInString(serviceKey) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 128, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var query *string
+	{
+		if highbayListServiceCommitFilesQuery != nil {
+			query = highbayListServiceCommitFilesQuery
+			if utf8.RuneCountInString(*highbayListServiceCommitFilesQuery) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *highbayListServiceCommitFilesQuery, utf8.RuneCountInString(*highbayListServiceCommitFilesQuery), 512, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var cursor *string
+	{
+		if highbayListServiceCommitFilesCursor != nil {
+			cursor = highbayListServiceCommitFilesCursor
+			if utf8.RuneCountInString(*highbayListServiceCommitFilesCursor) > 256 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *highbayListServiceCommitFilesCursor, utf8.RuneCountInString(*highbayListServiceCommitFilesCursor), 256, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	v := &highbay.ListServiceCommitFilesPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+	v.ServiceKey = serviceKey
+	v.Query = query
+	v.Cursor = cursor
+
+	return v, nil
+}
+
+// BuildGetServiceCommitFilePayload builds the payload for the highbay
+// get_service_commit_file endpoint from CLI flags.
+func BuildGetServiceCommitFilePayload(highbayGetServiceCommitFileTargetID *string, highbayGetServiceCommitFileServiceKey *string, highbayGetServiceCommitFileCommit *string, highbayGetServiceCommitFileFile *string) (*highbay.GetServiceCommitFilePayload, error) {
+	var err error
+	var targetID string
+	{
+		if highbayGetServiceCommitFileTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayGetServiceCommitFileTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var serviceKey string
+	{
+		if highbayGetServiceCommitFileServiceKey == nil {
+			return nil, fmt.Errorf("missing required flag --service-key")
+		}
+		serviceKey = *highbayGetServiceCommitFileServiceKey
+		if utf8.RuneCountInString(serviceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 1, true))
+		}
+		if utf8.RuneCountInString(serviceKey) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", serviceKey, utf8.RuneCountInString(serviceKey), 128, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var commit string
+	{
+		if highbayGetServiceCommitFileCommit == nil {
+			return nil, fmt.Errorf("missing required flag --commit")
+		}
+		commit = *highbayGetServiceCommitFileCommit
+		err = goa.MergeErrors(err, goa.ValidatePattern("commit", commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var file string
+	{
+		if highbayGetServiceCommitFileFile == nil {
+			return nil, fmt.Errorf("missing required flag --file")
+		}
+		file = *highbayGetServiceCommitFileFile
+		err = goa.MergeErrors(err, goa.ValidatePattern("file", file, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(file) > 8192 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("file", file, utf8.RuneCountInString(file), 8192, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetServiceCommitFilePayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+	v.ServiceKey = serviceKey
+	v.Commit = highbay.RepositoryCommit(commit)
+	v.File = highbay.GitPathKey(file)
 
 	return v, nil
 }

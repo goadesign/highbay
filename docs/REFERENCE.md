@@ -1233,6 +1233,8 @@ all act for that owner.
 | [`get_test_repair_file_source`](#get_test_repair_file_source) | ✓ |  | | | | | HTTP |
 | [`list_build_working_copy_files`](#list_build_working_copy_files) | ✓ |  | | | | | HTTP |
 | [`get_build_working_copy_file`](#get_build_working_copy_file) | ✓ |  | | | | | HTTP |
+| [`list_service_commit_files`](#list_service_commit_files) | ✓ |  | | | | | HTTP |
+| [`get_service_commit_file`](#get_service_commit_file) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_assignment`](#get_test_repair_assignment) |  |  | | | | | MCP tool and HTTP (`test_repair` worker) |
 | [`check_test_repair`](#check_test_repair) |  |  | | | | | MCP tool and HTTP (`test_repair` worker) |
 | [`start_repository_brief`](#start_repository_brief) | ✓ |  | | | | | HTTP |
@@ -4565,33 +4567,72 @@ no card has this `change_id`.
 
 #### `list_build_working_copy_files`
 
-The project owner calls `GET /build/target/{target_id}/working-copy-reviews/{review_id}/files`
-to list paths currently affected in an unresolved review. Use `query` to
-search or `cursor` to continue the same listing and search. A search matches
-a file's label or its exact path, ignoring case. The result carries the
-listing `revision`, and a label, file key and current Git status for each
-path. A label escapes characters a reader can't tell apart, one path part at
+The project owner calls
+`GET /build/target/{target_id}/services/{service_key}/working-copy/files` to
+list the paths the Builder of one service changed. Highbay reads the copy of
+the Builder slot that holds the service now; the service must be `active` or
+`needs_changes` in the newest target. Use `query` to search or `cursor` to
+continue the same listing and search. A search matches a file's label or its
+exact path, ignoring case.
+
+The result names the Builder's handle (`builder`), the service's `branch`,
+the `base` commit the service started from, the copy's `head`, and when
+Highbay read it (`read_at`). `committed` says whether Highbay compared the
+Builder's commits with the base. It compares them only when the copy is on
+the service's branch and its history includes the base. Otherwise the state
+is `other_branch` (with the branch name), `detached`, `base_not_contained` or
+`base_missing`, and the list holds only uncommitted changes. Each path has a
+label, a file key, `committed_status` (how the commits change it: `A`, `M`,
+`D`, `T`, or a space) and Git's two uncommitted status columns. The listing
+`revision` binds the Builder, its copy and every listed path. A label escapes characters a reader can't tell apart, one path part at
 a time. For example, `docs/notes.md` followed by a space reads
 `docs/notes.md\x20`, and a tab reads `\t`. Show the label as it is and open
 the file by its key.
 The first unfiltered page also returns exact current matches for the paths
 named by the last check. Each match carries its current file key. A name
 the check could not display safely has no match.
-Reopen the list if the copy or listing changed (`409`). Highbay returns
-`not_found` (`404`) when the review closed or its registered copy is missing.
+Highbay returns `not_found` (`404`) when the target has no such service or
+the copy is missing, `service_not_in_progress` (`409`) when the service is
+queued or finished, and `working_copy_busy` (`409`) while Highbay uses the copy
+for another operation. Reopen the list if the Builder or its copy changed
+during the read (`409`). A replaced target returns `target_changed` (`409`).
 
 #### `get_build_working_copy_file`
 
-The project owner calls `GET /build/target/{target_id}/working-copy-reviews/{review_id}/file`
-with the listing `revision` and selected `file` key. The result shows the current
-working-file text when available, with separate HEAD-to-index and index-to-working-file
-comparisons. When the index still holds unresolved merge entries for the path,
-the result says so once and has neither comparison. Highbay refuses to return the result if the review, copy or selected
-versions change during the read. If the given revision is current and the file
-is absent, Highbay returns `working_copy_file_missing` (`404`). Reopen the
-list to choose a file. A closed review or absent copy returns `not_found`
-(`404`). This operation reads the current file without changing the review
-or Git state.
+The project owner calls
+`GET /build/target/{target_id}/services/{service_key}/working-copy/file` with
+the listing `revision` and selected `file` key. The result shows the current
+file text when available, the change the Builder's commits made since the
+base (`committed`, `not_compared` when the listing did not compare commits),
+and separate HEAD-to-index and index-to-working-file comparisons. When the
+index still holds unresolved merge entries for the path, the result says so
+once and has neither uncommitted comparison. An old `revision`, including one
+from a Builder the slot no longer holds, returns `conflict` (`409`): reopen
+the list. If the given revision is current and the file is absent, Highbay
+returns `working_copy_file_missing` (`404`). The list's other refusals apply
+here too. Reading changes no review, build or Git state.
+
+#### `list_service_commit_files`
+
+The project owner calls
+`GET /build/target/{target_id}/services/{service_key}/commit/files` to read
+one page of paths between the service's starting commit and its checked
+commit. The result gives those commits as `base` and `commit`, the exact
+file keys, and the number of matching paths. Use `query` to match a label
+or path, ignoring case. Send `next_cursor` as `cursor` to continue the same
+listing. Reopen the list if the target, checked commit, or search changes.
+
+#### `get_service_commit_file`
+
+The project owner calls
+`GET /build/target/{target_id}/services/{service_key}/commit/file` with the
+listing's `commit` and the selected `file` key. Highbay returns the before
+and after versions and their patch. A different checked commit returns
+`conflict` (`409`). A missing Git commit returns `commit_unavailable`
+(`409`). A path the commits did not change returns
+`service_commit_file_missing` (`404`). These reads use the project's Git
+objects, so they remain available when the Builder's slot moves to another
+service.
 
 #### `check_build_working_copy`
 
@@ -4603,8 +4644,9 @@ blocked the Builder. It preserves the copy and returns current
 `BuildTargetProgress`. When the condition clears, the review leaves Build
 and Needs you and the Builder receives a new assignment notice. A replaced
 target returns `target_changed` (`409`). A busy copy or paused build returns
-`conflict` (`409`). A failed Git read or record write returns
-`unavailable` (`503`).
+`conflict` (`409`). If Git has an unfinished operation or an index lock, the
+response identifies it and Build keeps the last completed review. A failed
+Git read or record write returns `unavailable` (`503`).
 
 #### `verify_build_target`
 

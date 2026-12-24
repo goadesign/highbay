@@ -127,6 +127,8 @@ type Client struct {
 	CheckBuildWorkingCopyEndpoint         goa.Endpoint
 	ListBuildWorkingCopyFilesEndpoint     goa.Endpoint
 	GetBuildWorkingCopyFileEndpoint       goa.Endpoint
+	ListServiceCommitFilesEndpoint        goa.Endpoint
+	GetServiceCommitFileEndpoint          goa.Endpoint
 	SetAsideChangeEndpoint                goa.Endpoint
 	RestoreSetAsideChangeEndpoint         goa.Endpoint
 	RebuildFromScratchEndpoint            goa.Endpoint
@@ -165,7 +167,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                    goldenPath,
 		ModelDiagramWritingEndpoint:           modelDiagramWriting,
@@ -279,6 +281,8 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		CheckBuildWorkingCopyEndpoint:         checkBuildWorkingCopy,
 		ListBuildWorkingCopyFilesEndpoint:     listBuildWorkingCopyFiles,
 		GetBuildWorkingCopyFileEndpoint:       getBuildWorkingCopyFile,
+		ListServiceCommitFilesEndpoint:        listServiceCommitFiles,
+		GetServiceCommitFileEndpoint:          getServiceCommitFile,
 		SetAsideChangeEndpoint:                setAsideChange,
 		RestoreSetAsideChangeEndpoint:         restoreSetAsideChange,
 		RebuildFromScratchEndpoint:            rebuildFromScratch,
@@ -2114,7 +2118,7 @@ func (c *Client) StartBuildWorkers(ctx context.Context, p *StartBuildWorkersPayl
 // "highbay" service.
 // CheckBuildWorkingCopy may return the following errors:
 //   - "target_changed" (type *BuildTargetChanged): The build changed before Highbay could finish the check.
-//   - "conflict" (type *goa.ServiceError): The copy is in use or the target cannot accept work.
+//   - "conflict" (type *goa.ServiceError): A Git operation, index lock, or other active operation prevents the check, or the target cannot accept work.
 //   - "unavailable" (type *goa.ServiceError): Highbay could not read the working copy or record the check.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -2130,11 +2134,13 @@ func (c *Client) CheckBuildWorkingCopy(ctx context.Context, p *CheckBuildWorking
 // ListBuildWorkingCopyFiles calls the "list_build_working_copy_files" endpoint
 // of the "highbay" service.
 // ListBuildWorkingCopyFiles may return the following errors:
-//   - "not_found" (type *goa.ServiceError): The build no longer has this unresolved working-copy review or its registered working copy.
-//   - "target_changed" (type *BuildTargetChanged): The build changed while the owner opened the listing.
-//   - "conflict" (type *goa.ServiceError): The copy is busy or the listing changed. The owner can reopen the current list.
-//   - "unprocessable" (type *goa.ServiceError): The continuation does not apply to this search or review.
-//   - "unavailable" (type *goa.ServiceError): Highbay could not read the working copy status.
+//   - "not_found" (type *goa.ServiceError): The target has no such service, or the Builder's registered working copy is missing.
+//   - "service_not_in_progress" (type *goa.ServiceError): No Builder is working on the service in this target: its work is queued or finished.
+//   - "target_changed" (type *BuildTargetChanged): The target is no longer the newest one accepted into the build.
+//   - "working_copy_busy" (type *goa.ServiceError): Highbay is using the Builder's copy for another operation. The owner can refresh when it finishes.
+//   - "conflict" (type *goa.ServiceError): The service's Builder or its copy changed while Highbay read it, or the continuation belongs to an earlier listing. The owner can reopen the current list.
+//   - "unprocessable" (type *goa.ServiceError): The continuation does not apply to this search or service.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the working copy or its commits.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) ListBuildWorkingCopyFiles(ctx context.Context, p *ListBuildWorkingCopyFilesPayload) (res *WorkingCopyFiles, err error) {
@@ -2149,12 +2155,14 @@ func (c *Client) ListBuildWorkingCopyFiles(ctx context.Context, p *ListBuildWork
 // GetBuildWorkingCopyFile calls the "get_build_working_copy_file" endpoint of
 // the "highbay" service.
 // GetBuildWorkingCopyFile may return the following errors:
-//   - "not_found" (type *goa.ServiceError): The build no longer has this unresolved working-copy review or its registered working copy.
-//   - "working_copy_file_missing" (type *goa.ServiceError): The selected path is absent from the current working-copy list.
-//   - "target_changed" (type *BuildTargetChanged): The build changed while the owner opened the file.
-//   - "conflict" (type *goa.ServiceError): The copy is busy or the listing or selected file changed. The owner can reopen the current list.
-//   - "unprocessable" (type *goa.ServiceError): The supplied file identity does not address a working-copy file.
-//   - "unavailable" (type *goa.ServiceError): Highbay could not read the current file or Git entries.
+//   - "not_found" (type *goa.ServiceError): The target has no such service, or the Builder's registered working copy is missing.
+//   - "service_not_in_progress" (type *goa.ServiceError): No Builder is working on the service in this target: its work is queued or finished.
+//   - "working_copy_file_missing" (type *goa.ServiceError): The selected path is absent from the current listing.
+//   - "target_changed" (type *BuildTargetChanged): The target is no longer the newest one accepted into the build.
+//   - "working_copy_busy" (type *goa.ServiceError): Highbay is using the Builder's copy for another operation. The owner can refresh when it finishes.
+//   - "conflict" (type *goa.ServiceError): The listing, the selected file, or the service's Builder or its copy changed. The owner can reopen the current list.
+//   - "unprocessable" (type *goa.ServiceError): The supplied file identity does not address a file.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the current file, its Git entries or its commits.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) GetBuildWorkingCopyFile(ctx context.Context, p *GetBuildWorkingCopyFilePayload) (res *WorkingCopyFileDetail, err error) {
@@ -2164,6 +2172,49 @@ func (c *Client) GetBuildWorkingCopyFile(ctx context.Context, p *GetBuildWorking
 		return
 	}
 	return ires.(*WorkingCopyFileDetail), nil
+}
+
+// ListServiceCommitFiles calls the "list_service_commit_files" endpoint of the
+// "highbay" service.
+// ListServiceCommitFiles may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The target has no such service.
+//   - "service_not_checked" (type *goa.ServiceError): The service has no checked commit in this target: its work is queued or a Builder is still working on it.
+//   - "commit_unavailable" (type *goa.ServiceError): The service's checked commit or the commit it started from is no longer in the repository. The message names which.
+//   - "target_changed" (type *BuildTargetChanged): The target is no longer the newest one accepted into the build.
+//   - "conflict" (type *goa.ServiceError): The continuation belongs to an earlier listing or search. The owner can reopen the list.
+//   - "unprocessable" (type *goa.ServiceError): The continuation does not apply to this search or service.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the service's commits.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ListServiceCommitFiles(ctx context.Context, p *ListServiceCommitFilesPayload) (res *ServiceCommitFiles, err error) {
+	var ires any
+	ires, err = c.ListServiceCommitFilesEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ServiceCommitFiles), nil
+}
+
+// GetServiceCommitFile calls the "get_service_commit_file" endpoint of the
+// "highbay" service.
+// GetServiceCommitFile may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The target has no such service.
+//   - "service_not_checked" (type *goa.ServiceError): The service has no checked commit in this target: its work is queued or a Builder is still working on it.
+//   - "commit_unavailable" (type *goa.ServiceError): The service's checked commit or the commit it started from is no longer in the repository. The message names which.
+//   - "service_commit_file_missing" (type *goa.ServiceError): The service's commits do not change the selected path.
+//   - "target_changed" (type *BuildTargetChanged): The target is no longer the newest one accepted into the build.
+//   - "conflict" (type *goa.ServiceError): Highbay checked a different commit for the service since the listing. The owner can reopen the list.
+//   - "unprocessable" (type *goa.ServiceError): The supplied file identity does not address a file.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the file at either commit.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) GetServiceCommitFile(ctx context.Context, p *GetServiceCommitFilePayload) (res *FileChangeDetail, err error) {
+	var ires any
+	ires, err = c.GetServiceCommitFileEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*FileChangeDetail), nil
 }
 
 // SetAsideChange calls the "set_aside_change" endpoint of the "highbay"

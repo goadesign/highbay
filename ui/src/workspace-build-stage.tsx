@@ -3,16 +3,16 @@
 // into the List-Detail BuildView.
 import React from "react";
 import { changeRevisionKey, type BuildAddress, type DesignPosition, type WorkspaceAddress } from "./domain/journey";
-import { copyReviewTitle } from "./domain/roles";
+import { serviceBuilderTitle } from "./domain/roles";
 import type { BuildFlowLabel } from "./features/build/build-detail";
 import {
   activeAutoVerifyFailure, buildPreparationSteps,
-  buildWorkerName, isStartableBlocker, type buildStageWork,
+  buildWorkerName, isStartableBlocker, serviceFilesSource, type buildStageWork,
 } from "./features/build/build-model";
 import {
   AgreedBuildDesign, BuildTestFindings, BuildView, type BuildAgreementRow, type BuildWaitingAction,
 } from "./features/build/build-view";
-import { WorkingCopyFilesPane } from "./features/build/working-copy-files";
+import { ServiceFilesPane } from "./features/build/service-files";
 import type {
   BuildAgreement, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
@@ -95,21 +95,14 @@ export function WorkspaceBuildStage({
 
   const { target: activeTarget, paused, phase, setup, worker_blockers, verification } = targetProgress;
   const startableBlockers = worker_blockers.filter(isStartableBlocker);
+  // Highbay records a copy review only for a slot working on a service.
   const copyReviews = worker_blockers.flatMap(({ blocker, worker }) =>
-    blocker.kind === "working_copy_review" ? [{
+    blocker.kind === "working_copy_review" && worker.service_key !== undefined ? [{
       review: blocker,
-      title: copyReviewTitle(worker.service_key, serviceTitles, singleServiceKey),
       handle: worker.handle,
       serviceKey: worker.service_key,
       role: team.roles.find(({ handle }) => handle === worker.handle),
     }] : []);
-  const evidence = adoption.state.evidence;
-  const review = evidence?.kind === "working_copy" ? evidence.review : undefined;
-  const copyFilePane = review !== undefined && review.target_id === activeTarget.id &&
-    copyReviews.some((item) => item.review.id === review.review_id) ? (
-      <WorkingCopyFilesPane key={JSON.stringify([review.review_id, review.lastCheckPath])}
-        review={review} request={request} onClose={adoption.closeEvidence} />
-    ) : null;
   const unavailableNames = new Intl.ListFormat("en").format(
     startableBlockers.map(({ worker }) => buildWorkerName(worker, serviceTitles)),
   );
@@ -187,6 +180,27 @@ export function WorkspaceBuildStage({
   const {
     currentDetails, testerStatus, testerRole, testerActivity, testerReport, testerBlocker, services: stageServices,
   } = work;
+  // The files pane stays open on its service when the Builder finishes, so
+  // the person keeps their place and the pane says what changed.
+  const evidence = adoption.state.evidence;
+  const filesEvidence = evidence?.kind === "service_files" && evidence.selection.target_id === activeTarget.id
+    ? evidence : undefined;
+  const filesSelection = filesEvidence?.selection;
+  const filesService = filesSelection === undefined ? undefined
+    : stageServices.find(({ id }) => id === filesSelection.service_key);
+  const currentSource = filesService === undefined ? undefined : serviceFilesSource(filesService);
+  const selectedSource = filesSelection?.source;
+  const sourceAvailable = selectedSource?.type === "working_copy"
+    ? currentSource?.type === "working_copy"
+    : selectedSource?.type === "checked" && currentSource?.type === "checked" && currentSource.commit === selectedSource.commit;
+  const filesPane = filesSelection === undefined || filesService === undefined ? null : (
+    <ServiceFilesPane key={JSON.stringify(filesSelection)} selection={filesSelection} available={sourceAvailable}
+      title={`${serviceBuilderTitle(filesSelection.service_key, serviceTitles, singleServiceKey)}’s files`}
+      nextSource={sourceAvailable ? undefined : currentSource}
+      returnFocusTo={filesEvidence?.opener}
+      onOpenSource={(source) => adoption.openServiceFiles({ ...filesSelection, source }, filesEvidence?.opener)}
+      request={request} onClose={adoption.closeEvidence} />
+  );
   const loadingSlices = setup.progress.state === "ready" &&
     currentDetails === null &&
     buildError === undefined &&
@@ -296,12 +310,18 @@ export function WorkspaceBuildStage({
         operation: "approve_service_startup", payload: { target_id: activeTarget.id, version },
       })}
       onMessageTester={() => agents.openQuickMessage({ to: "test_writer" })}
+      filesPane={filesPane}
+      onReviewFiles={(serviceKey, lastCheckPath, opener) => {
+        const service = stageServices.find(({ id }) => id === serviceKey);
+        const source = service === undefined ? undefined : serviceFilesSource(service);
+        if (source === undefined || (lastCheckPath !== undefined && source.type !== "working_copy")) return;
+        adoption.openServiceFiles({
+          target_id: activeTarget.id, service_key: serviceKey,
+          source: source.type === "working_copy" ? { ...source, lastCheckPath } : source,
+        }, opener);
+      }}
       copyReviews={{
         requests: copyReviews,
-        filePane: copyFilePane,
-        openFiles: (reviewID, lastCheckPath) => adoption.openWorkingCopyFiles({
-          target_id: activeTarget.id, review_id: reviewID, lastCheckPath,
-        }),
         recheck: (reviewID) => onUpdateBuild({
           operation: "check_build_working_copy",
           payload: { target_id: activeTarget.id, review_id: reviewID },

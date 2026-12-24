@@ -69,18 +69,29 @@ func expandBuilderCopyReview(_ context.Context, ws *workspace) error {
 	return nil
 }
 
-// preserveBuilderWorkingCopy represents the person keeping a file on a
-// separate branch. The browser still needs to submit the owner recheck.
+// preserveExtraCopyFiles saves the extra fixture notes and leaves the first
+// note for the next working-copy check to find.
+func preserveExtraCopyFiles(ctx context.Context, ws *workspace) error {
+	return preserveCopyFiles(ctx, ws, "Keep the additional notes", copyReviewFollowupFiles())
+}
+
+// preserveBuilderWorkingCopy saves the final note. The browser still needs
+// to submit the owner's recheck before the Builder can resume.
 func preserveBuilderWorkingCopy(ctx context.Context, ws *workspace) error {
+	return preserveCopyFiles(ctx, ws, "Keep the library note", []string{copyReviewFile})
+}
+
+// preserveCopyFiles commits only the fixture paths the person decided to keep.
+func preserveCopyFiles(ctx context.Context, ws *workspace, message string, files []string) error {
 	worker, err := fixtureCopyReviewBuilder(ws)
 	if err != nil {
 		return err
 	}
-	paths := append([]string{"add", "--", copyReviewFile}, copyReviewFollowupFiles()...)
+	paths := append([]string{"add", "--"}, files...)
 	if _, err := command(ctx, worker.folder, "git", paths...); err != nil {
 		return err
 	}
-	if _, err := command(ctx, worker.folder, "git", "commit", "-m", "Keep the library notes"); err != nil {
+	if _, err := command(ctx, worker.folder, "git", append([]string{"commit", "-m", message, "--"}, files...)...); err != nil {
 		return err
 	}
 	ws.run.summary = "The person preserved the notes on their own branch."

@@ -1,5 +1,7 @@
-// The owner can inspect current files in the exact working copy an unresolved
-// Builder review names. Reading never changes the review or the copy.
+// The owner can read what the Builder working on one service changed: its
+// commits since the assignment's base and what it has not committed yet, from
+// the exact registered copy that holds the assignment. Reading never changes
+// the copy, its review or the build.
 package controlplane
 
 import (
@@ -11,8 +13,8 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -23,28 +25,70 @@ import (
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
-// workingCopyFilesRead is one short read of the active review's registered copy.
-type workingCopyFilesRead struct {
-	review   builderCopyReview
-	copy     testwriter.WorkingCopy
-	root     *os.File
-	project  string
-	scratch  string
-	head     string
-	revision genhighbay.WorkingCopyListingRevision
-	paths    []testwriter.CopyPathChange
-}
+type (
+	// workingCopyAssignment is the assignment a file read addresses: the
+	// working slice of one service in the newest target, and the slot copy
+	// that holds it. A read never follows the slot to its next assignment.
+	workingCopyAssignment struct {
+		// targetID is the newest build target the read addresses.
+		targetID string
+		// service is the service key of the working slice.
+		service string
+		// slot is the Builder slot whose copy holds the slice.
+		slot int
+		// handle is the registered handle of the slice's Builder.
+		handle string
+		// branch is the slice branch the Builder commits to.
+		branch string
+		// base is the commit the slice started from.
+		base string
+		// lastCheckPaths are the paths saved by the slot's unresolved copy
+		// review for this service, and empty when it has none.
+		lastCheckPaths []string
+	}
 
-// workingCopyPageSize bounds the number of path names in one browser response.
-const workingCopyPageSize = 50
+	// workingCopyPath is one listed path with how the Builder's commits
+	// change it and Git's two status columns for its uncommitted state. A
+	// space means no change of that kind.
+	workingCopyPath struct {
+		// path is the exact repository path bytes.
+		path string
+		// committed is the change from the base to HEAD: A, M, D or T.
+		committed byte
+		// index and worktree are Git's staged and unstaged status columns.
+		index, worktree byte
+	}
 
-// ListBuildWorkingCopyFiles returns a page of current paths, separately from
-// the historical observation in the review. Reopen a listing after it changes.
+	// workingCopyFilesRead is one short read of an assignment's registered copy.
+	workingCopyFilesRead struct {
+		// assignment is the service assignment the read addresses.
+		assignment workingCopyAssignment
+		// copy is the registered copy of the assignment's slot.
+		copy testwriter.WorkingCopy
+		// root holds the copy's directory open so a replaced folder is refused.
+		root *os.File
+		// project is the bound project folder, inside the shared repository.
+		project string
+		// scratch holds temporary comparison files.
+		scratch string
+		// readAt is when the copy was read.
+		readAt time.Time
+		// commits are the copy's HEAD, branch and ancestry from the base.
+		commits testwriter.CopyCommits
+		// revision binds the assignment, the copy and every listed path.
+		revision genhighbay.WorkingCopyListingRevision
+		// paths are the listed paths in byte order.
+		paths []workingCopyPath
+	}
+)
+
+// ListBuildWorkingCopyFiles returns a page of the paths the Builder of one
+// service changed, read from its copy now. Reopen a listing after it changes.
 func (c *ControlPlane) ListBuildWorkingCopyFiles(
 	ctx context.Context, p *genhighbay.ListBuildWorkingCopyFilesPayload,
 ) (*genhighbay.WorkingCopyFiles, error) {
 	var page *genhighbay.WorkingCopyFiles
-	err := c.readWorkingCopyFiles(ctx, string(p.TargetID), string(p.ReviewID), "list", func(
+	err := c.readWorkingCopyFiles(ctx, string(p.TargetID), p.ServiceKey, "list", func(
 		_ context.Context, read workingCopyFilesRead,
 	) error {
 		var err error
@@ -55,27 +99,28 @@ func (c *ControlPlane) ListBuildWorkingCopyFiles(
 }
 
 // GetBuildWorkingCopyFile opens one listed path and checks its Git entries
-// again before returning any current source or staged and unstaged changes.
+// again before returning its current text and its committed, staged and
+// unstaged changes.
 func (c *ControlPlane) GetBuildWorkingCopyFile(
 	ctx context.Context, p *genhighbay.GetBuildWorkingCopyFilePayload,
 ) (*genhighbay.WorkingCopyFileDetail, error) {
 	var detail *genhighbay.WorkingCopyFileDetail
-	err := c.readWorkingCopyFiles(ctx, string(p.TargetID), string(p.ReviewID), "open", func(
+	err := c.readWorkingCopyFiles(ctx, string(p.TargetID), p.ServiceKey, "open", func(
 		work context.Context, read workingCopyFilesRead,
 	) error {
 		if p.Revision != read.revision {
-			return genhighbay.MakeConflict(errors.New("The current files changed. Reopen the working-copy list."))
+			return genhighbay.MakeConflict(errors.New("The Builder's files changed. Reopen the list."))
 		}
 		raw, err := base64.RawURLEncoding.Strict().DecodeString(string(p.File))
 		name := string(raw)
 		if err != nil || !validWorkingCopyPath(name) {
-			return genhighbay.MakeUnprocessable(errors.New("Select a file from the working-copy list."))
+			return genhighbay.MakeUnprocessable(errors.New("Select a file from the Builder's list."))
 		}
-		idx, found := slices.BinarySearchFunc(read.paths, name, func(item testwriter.CopyPathChange, name string) int {
-			return strings.Compare(item.Path, name)
+		idx, found := slices.BinarySearchFunc(read.paths, name, func(item workingCopyPath, name string) int {
+			return strings.Compare(item.path, name)
 		})
 		if !found {
-			return genhighbay.MakeWorkingCopyFileMissing(errors.New("This file is no longer in the current working-copy list."))
+			return genhighbay.MakeWorkingCopyFileMissing(errors.New("This file is no longer in the Builder's list."))
 		}
 		detail, err = read.file(work, read.paths[idx])
 		return err
@@ -83,11 +128,12 @@ func (c *ControlPlane) GetBuildWorkingCopyFile(
 	return detail, err
 }
 
-// readWorkingCopyFiles shares the owner, active review and slot checks for both
-// operations. A second review lookup after reading prevents a cleared request
-// from returning data. The slot prevents Highbay from moving the copy mid-read.
+// readWorkingCopyFiles shares the owner, assignment and slot checks for both
+// operations. A second assignment lookup after reading refuses data from a
+// slot that moved to other work or a Builder that was replaced. The slot turn
+// prevents Highbay from moving the copy mid-read.
 func (c *ControlPlane) readWorkingCopyFiles(
-	ctx context.Context, targetID, reviewID, action string,
+	ctx context.Context, targetID, service, action string,
 	read func(context.Context, workingCopyFilesRead) error,
 ) error {
 	principal, ok := PrincipalFromContext(ctx)
@@ -101,111 +147,195 @@ func (c *ControlPlane) readWorkingCopyFiles(
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	workspace := c.activeWorkspaceDir
-	review, err := c.workingCopyFileReview(work, workspace, targetID, reviewID)
+	assignment, err := c.workingCopyAssignment(work, workspace, targetID, service)
 	if err != nil {
 		return err
 	}
-	turn := c.builderSlotTurns[review.Slot]
+	turn := c.builderSlotTurns[assignment.slot]
 	select {
 	case turn <- struct{}{}:
 		defer func() { <-turn }()
 	default:
-		return genhighbay.MakeConflict(errors.New("The Builder's copy is in use. Reopen the list when the current operation ends."))
+		return genhighbay.MakeWorkingCopyBusy(errors.New(
+			"Highbay is using the Builder's copy for another operation. Refresh when it finishes.",
+		))
 	}
-	current, err := openWorkingCopyFiles(work, workspace, c.cards.dir, review)
+	current, err := openWorkingCopyFiles(work, workspace, c.cards.dir, assignment)
 	if err != nil {
 		if expectedRequestRefusal(err) {
 			return err
 		}
-		return genhighbay.MakeUnavailable(recordBuildError(span, err, "open reviewed working copy"))
+		return genhighbay.MakeUnavailable(recordBuildError(span, err, "open the Builder's working copy"))
 	}
 	defer current.root.Close()
 	if err := read(work, current); err != nil {
 		if expectedRequestRefusal(err) {
 			return err
 		}
-		return genhighbay.MakeUnavailable(recordBuildError(span, err, "read reviewed working copy"))
+		return genhighbay.MakeUnavailable(recordBuildError(span, err, "read the Builder's working copy"))
 	}
 	if err := current.confirmRoot(work); err != nil {
 		return err
 	}
-	latest, err := c.workingCopyFileReview(work, workspace, targetID, reviewID)
+	latest, err := c.workingCopyAssignment(work, workspace, targetID, service)
 	if err != nil {
 		return err
 	}
-	if latest.Slot != review.Slot || latest.Handle != review.Handle || latest.Service != review.Service {
-		return genhighbay.MakeConflict(errors.New("The assigned Builder's copy changed. Reopen the working-copy review."))
+	if latest.slot != assignment.slot || latest.handle != assignment.handle ||
+		latest.branch != assignment.branch || latest.base != assignment.base {
+		return genhighbay.MakeConflict(errors.New("The service's Builder or its copy changed. Reopen the list."))
 	}
 	return nil
 }
 
-// workingCopyFileReview resolves the requested review only while it still
-// blocks the same target and assignment.
-func (c *ControlPlane) workingCopyFileReview(
-	ctx context.Context, workspace, targetID, reviewID string,
-) (builderCopyReview, error) {
+// workingCopyAssignment resolves the service's working slice in the newest
+// target. One slice per service holds one slot while it works, so the target
+// and service name exactly one registered copy.
+func (c *ControlPlane) workingCopyAssignment(
+	ctx context.Context, workspace, targetID, service string,
+) (workingCopyAssignment, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	build, _, err := c.buildAtTarget(ctx, workspace, targetID)
 	if err != nil {
-		return builderCopyReview{}, err
+		return workingCopyAssignment{}, err
 	}
-	review, found := build.copyReviewByID(reviewID)
-	if !found || review.Resumed {
-		return builderCopyReview{}, genhighbay.MakeNotFound(errors.New("This working-copy review is no longer open."))
+	idx := slices.IndexFunc(build.Slices, func(slice sliceAssignment) bool { return slice.ServiceKey == service })
+	if idx < 0 {
+		return workingCopyAssignment{}, genhighbay.MakeNotFound(fmt.Errorf("This build has no service %q.", service))
 	}
-	return review, nil
+	slice := build.Slices[idx]
+	if !isWorkingSliceState(slice.State) {
+		return workingCopyAssignment{}, genhighbay.MakeServiceNotInProgress(fmt.Errorf(
+			"No Builder is working on %s in this build: its work is %s.", service, slice.State,
+		))
+	}
+	if slice.WorkerHandle == "" {
+		return workingCopyAssignment{}, fmt.Errorf("the working slice for %q has no Builder handle", service)
+	}
+	assignment := workingCopyAssignment{
+		targetID: targetID, service: service, slot: slice.WorkerSlot, handle: slice.WorkerHandle,
+		branch: testwriter.SliceBranch(build.Number, service), base: build.BaseCommits[slice.BaseGeneration],
+		lastCheckPaths: []string{},
+	}
+	if review, found := build.copyReview(slice.WorkerSlot); found && !review.Resumed && review.Service == service {
+		assignment.lastCheckPaths = review.Evidence.Paths
+	}
+	return assignment, nil
 }
 
 // openWorkingCopyFiles opens the verified copy without following symlinks,
-// then records the current HEAD and NUL-delimited status entries.
+// then records its commits and NUL-delimited status entries.
 func openWorkingCopyFiles(
-	ctx context.Context, workspace, scratch string, review builderCopyReview,
+	ctx context.Context, workspace, scratch string, assignment workingCopyAssignment,
 ) (workingCopyFilesRead, error) {
-	copy, found, err := testwriter.OpenCopy(ctx, workspace, testwriter.BuilderSlotRole(review.Slot))
+	copy, found, err := testwriter.OpenCopy(ctx, workspace, testwriter.BuilderSlotRole(assignment.slot))
 	if err != nil {
 		return workingCopyFilesRead{}, err
 	}
 	if !found {
-		return workingCopyFilesRead{}, genhighbay.MakeNotFound(errors.New("The Builder's current working copy is missing."))
+		return workingCopyFilesRead{}, genhighbay.MakeNotFound(errors.New("The Builder's working copy is missing."))
 	}
 	fd, err := openDirNoFollow(copy.Dir(), ".")
 	if err != nil {
 		return workingCopyFilesRead{}, err
 	}
 	root := os.NewFile(uintptr(fd), copy.Dir())
-	read := workingCopyFilesRead{review: review, copy: copy, root: root, project: workspace, scratch: scratch}
-	read.head, read.paths, read.revision, err = read.status(ctx)
+	read := workingCopyFilesRead{
+		assignment: assignment, copy: copy, root: root, project: workspace, scratch: scratch,
+		readAt: time.Now().UTC(),
+	}
+	read.commits, read.paths, read.revision, err = read.status(ctx)
 	if err != nil {
 		return workingCopyFilesRead{}, errors.Join(err, root.Close())
 	}
 	return read, nil
 }
 
-// status binds path and status bytes to the opened copy, current HEAD and review.
-// No token can authorize a file without reading the current copy again.
+// status binds the assignment, the opened copy, its commits and every listed
+// path to one revision. No token can authorize a file without reading the
+// copy again. Commits are listed only when they are compared with the base.
 func (read workingCopyFilesRead) status(ctx context.Context) (
-	string, []testwriter.CopyPathChange, genhighbay.WorkingCopyListingRevision, error,
+	testwriter.CopyCommits, []workingCopyPath, genhighbay.WorkingCopyListingRevision, error,
 ) {
-	head, err := read.copy.Head(ctx)
+	commits, err := read.copy.Commits(ctx, read.assignment.base)
 	if err != nil {
-		return "", nil, "", err
+		return testwriter.CopyCommits{}, nil, "", err
 	}
-	paths, err := read.copy.ChangedPaths(ctx)
+	byPath := map[string]*workingCopyPath{}
+	if read.comparesCommits(commits) {
+		err := read.committedComparison(commits.Head).visitPaths(ctx, func(change committedFileChange) bool {
+			byPath[change.path] = &workingCopyPath{path: change.path, committed: change.status, index: ' ', worktree: ' '}
+			return true
+		})
+		if err != nil {
+			return testwriter.CopyCommits{}, nil, "", err
+		}
+	}
+	changed, err := read.copy.ChangedPaths(ctx)
 	if err != nil {
-		return "", nil, "", err
+		return testwriter.CopyCommits{}, nil, "", err
 	}
+	for _, change := range changed {
+		path, found := byPath[change.Path]
+		if !found {
+			path = &workingCopyPath{path: change.Path, committed: ' '}
+			byPath[change.Path] = path
+		}
+		path.index, path.worktree = change.Index, change.Worktree
+	}
+	paths := make([]workingCopyPath, 0, len(byPath))
+	for _, path := range byPath {
+		paths = append(paths, *path)
+	}
+	slices.SortFunc(paths, func(a, b workingCopyPath) int { return strings.Compare(a.path, b.path) })
 	var root unix.Stat_t
 	if err := unix.Fstat(int(read.root.Fd()), &root); err != nil {
-		return "", nil, "", err
+		return testwriter.CopyCommits{}, nil, "", err
 	}
 	hash := sha256.New()
-	fmt.Fprintf(hash, "%s\x00%s\x00%s\x00%d\x00%d\x00%s\x00", read.review.TargetID,
-		read.review.Evidence.ID, read.review.Handle, root.Dev, root.Ino, head)
+	assignment := read.assignment
+	fmt.Fprintf(hash, "%s\x00%s\x00%s\x00%d\x00%s\x00%s\x00%d\x00%d\x00%s\x00%s\x00%t\x00%t\x00%t\x00",
+		assignment.targetID, assignment.service, assignment.handle, assignment.slot, assignment.branch,
+		assignment.base, root.Dev, root.Ino, commits.Head, commits.Branch, commits.Detached,
+		commits.BaseFound, commits.ContainsBase)
 	for _, path := range paths {
-		fmt.Fprintf(hash, "%c%c%s\x00", path.Index, path.Worktree, path.Path)
+		fmt.Fprintf(hash, "%c%c%c%s\x00", path.committed, path.index, path.worktree, path.path)
 	}
-	return head, paths, genhighbay.WorkingCopyListingRevision(hex.EncodeToString(hash.Sum(nil))), nil
+	return commits, paths, genhighbay.WorkingCopyListingRevision(hex.EncodeToString(hash.Sum(nil))), nil
+}
+
+// comparesCommits reports whether HEAD is on the assigned branch and contains
+// the assignment's base, so its commits can be compared with that base.
+func (read workingCopyFilesRead) comparesCommits(commits testwriter.CopyCommits) bool {
+	return !commits.Detached && commits.Branch == read.assignment.branch && commits.ContainsBase
+}
+
+// committedComparison compares the assignment's base with head, the copy's
+// checked-out commit, for the listing's rows and each file's committed patch.
+func (read workingCopyFilesRead) committedComparison(head string) committedFileComparison {
+	return committedFileComparison{
+		repo: read.project, scratch: read.scratch, before: read.assignment.base, after: head,
+	}
+}
+
+// committedChanges says, for the whole listing, whether the files state their
+// committed change, or why they do not.
+func (read workingCopyFilesRead) committedChanges() *genhighbay.CommittedChanges {
+	changes := &genhighbay.CommittedChanges{}
+	switch commits := read.commits; {
+	case commits.Detached:
+		changes.State.SetDetached(&genhighbay.DetachedWorkingCopy{})
+	case commits.Branch != read.assignment.branch:
+		changes.State.SetOtherBranch(&genhighbay.WorkingCopyBranch{Name: testwriter.CleanName(commits.Branch)})
+	case !commits.BaseFound:
+		changes.State.SetBaseMissing(&genhighbay.MissingBaseCommit{})
+	case !commits.ContainsBase:
+		changes.State.SetBaseNotContained(&genhighbay.BaseNotContained{})
+	default:
+		changes.State.SetCompared(&genhighbay.ComparedCommits{})
+	}
+	return changes
 }
 
 // confirmRoot refuses to return data if the registered directory was replaced.
@@ -214,64 +344,48 @@ func (read workingCopyFilesRead) confirmRoot(ctx context.Context) error {
 	if err != nil {
 		return genhighbay.MakeUnavailable(err)
 	}
-	current, registered, err := testwriter.OpenCopy(ctx, read.project, testwriter.BuilderSlotRole(read.review.Slot))
+	role := testwriter.BuilderSlotRole(read.assignment.slot)
+	current, registered, err := testwriter.OpenCopy(ctx, read.project, role)
 	if err != nil || !registered || current != read.copy {
-		return genhighbay.MakeConflict(errors.New("The Builder's registered working copy changed. Reopen the current list."))
+		return genhighbay.MakeConflict(errors.New("The Builder's registered working copy changed. Reopen the list."))
 	}
 	folder, err := os.Lstat(current.Dir())
 	if err != nil || !os.SameFile(original, folder) {
-		return genhighbay.MakeConflict(errors.New("The Builder's working directory changed. Reopen the current list."))
+		return genhighbay.MakeConflict(errors.New("The Builder's working directory changed. Reopen the list."))
 	}
 	return nil
 }
 
 // page keeps files whose label or exact path contains the search, with each
-// file's raw identity and both status columns. A path that is not UTF-8 is
-// searched by its label alone, so a typed U+FFFD never matches a bad byte.
+// file's raw identity and its committed and uncommitted statuses.
 func (read workingCopyFilesRead) page(query, cursor *string) (*genhighbay.WorkingCopyFiles, error) {
-	search := ""
-	if query != nil {
-		search = strings.ToLower(*query)
-	}
-	scope := sha256.Sum256([]byte(string(read.revision) + "\x00" + search))
-	prefix := hex.EncodeToString(scope[:])
-	offset := 0
-	if cursor != nil {
-		encoded, value, ok := strings.Cut(*cursor, ".")
-		var err error
-		offset, err = strconv.Atoi(value)
-		if !ok || len(encoded) != len(prefix) || err != nil || offset < 1 {
-			return nil, genhighbay.MakeUnprocessable(errors.New("Open the working-copy list to start a new search."))
-		}
-		if encoded != prefix {
-			return nil, genhighbay.MakeConflict(errors.New("The current list or search changed. Reopen the working-copy list."))
-		}
+	search, err := newPathSearch(string(read.revision), query, cursor)
+	if err != nil {
+		return nil, err
 	}
 	page := &genhighbay.WorkingCopyFiles{
-		Revision: read.revision, Files: []*genhighbay.WorkingCopyFile{},
-		LastCheckMatches: []*genhighbay.WorkingCopyPathMatch{},
+		Revision: read.revision, Builder: read.assignment.handle, Branch: read.assignment.branch,
+		Base: genhighbay.RepositoryCommit(read.assignment.base), Head: genhighbay.RepositoryCommit(read.commits.Head),
+		ReadAt: read.readAt.Format(time.RFC3339Nano), Committed: read.committedChanges(),
+		Files: []*genhighbay.WorkingCopyFile{}, LastCheckMatches: []*genhighbay.WorkingCopyPathMatch{},
 	}
 	for _, path := range read.paths {
-		if search == "" && cursor == nil && path.Path != testwriter.UnshownName &&
-			slices.Contains(read.review.Evidence.Paths, path.Path) && validWorkingCopyPath(path.Path) {
+		if search.text == "" && cursor == nil && path.path != testwriter.UnshownName &&
+			slices.Contains(read.assignment.lastCheckPaths, path.path) && validWorkingCopyPath(path.path) {
 			page.LastCheckMatches = append(page.LastCheckMatches, &genhighbay.WorkingCopyPathMatch{
-				Name: path.Path, Key: workingCopyFileKey(path.Path),
+				Name: path.path, Key: gitPathKey(path.path),
 			})
 		}
-		name := workingCopyDisplayName(path.Path)
-		if !strings.Contains(strings.ToLower(name), search) &&
-			!(utf8.ValidString(path.Path) && strings.Contains(strings.ToLower(path.Path), search)) {
+		name := workingCopyDisplayName(path.path)
+		if !search.matches(path.path, name) {
 			continue
 		}
 		page.Total++
-		if page.Total > offset && len(page.Files) < workingCopyPageSize {
+		if search.onPage(page.Total, len(page.Files)) {
 			page.Files = append(page.Files, describeWorkingCopyPath(path, name))
 		}
 	}
-	if next := offset + len(page.Files); next < page.Total {
-		cursor := prefix + "." + strconv.Itoa(next)
-		page.NextCursor = &cursor
-	}
+	page.NextCursor = search.next(page.Total, len(page.Files))
 	return page, nil
 }
 
@@ -309,18 +423,14 @@ func workingCopyDisplayName(name string) string {
 	return label.String()
 }
 
-// workingCopyFileKey preserves the exact path bytes in browser selections.
-func workingCopyFileKey(path string) genhighbay.WorkingCopyFileKey {
-	return genhighbay.WorkingCopyFileKey(base64.RawURLEncoding.EncodeToString([]byte(path)))
-}
-
 // describeWorkingCopyPath keeps the exact path key independent from its display label.
-func describeWorkingCopyPath(path testwriter.CopyPathChange, name string) *genhighbay.WorkingCopyFile {
+func describeWorkingCopyPath(path workingCopyPath, name string) *genhighbay.WorkingCopyFile {
 	return &genhighbay.WorkingCopyFile{
-		Key:            workingCopyFileKey(path.Path),
-		Name:           name,
-		IndexStatus:    string(path.Index),
-		WorktreeStatus: string(path.Worktree),
+		Key:             gitPathKey(path.path),
+		Name:            name,
+		CommittedStatus: string(path.committed),
+		IndexStatus:     string(path.index),
+		WorktreeStatus:  string(path.worktree),
 	}
 }
 
