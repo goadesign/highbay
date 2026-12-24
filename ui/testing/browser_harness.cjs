@@ -6315,18 +6315,48 @@ async function checkBaselineEvidenceAvailability(tab, input) {
         throw new Error("The incomplete check did not reach the last saved test");
       }
       await setViewport(tab, 1280, 820);
-      const readEnd = `(() => {
+      const endGeometry = `(() => {
         const row = ${lastTest};
-        const body = row.closest('.dp-body');
+        const body = row?.closest('.dp-body');
+        if (!row || !body) return { rowPresent: Boolean(row), bodyPresent: Boolean(body) };
         body.scrollTop = body.scrollHeight;
         const bounds = row.getBoundingClientRect();
-        const shelf = document.querySelector('#highbay-agents-toggle')?.getBoundingClientRect();
-        return shelf?.height > 0 && bounds.bottom <= shelf.top &&
-          bounds.bottom <= body.getBoundingClientRect().bottom + 1 &&
-          row.contains(document.elementFromPoint(bounds.left + 12, bounds.bottom - 8));
+        const reader = body.getBoundingClientRect();
+        const toggle = document.querySelector('#highbay-agents-toggle');
+        const shelf = toggle?.getBoundingClientRect();
+        const x = bounds.left + 12;
+        const y = bounds.bottom - 8;
+        const hit = document.elementFromPoint(x, y);
+        const focus = document.activeElement;
+        const hasMovement = (element) => element?.getAnimations().some(animation =>
+          animation.pending || animation.playState === 'running') ?? false;
+        return {
+          shelfVisible: shelf?.height > 0,
+          aboveShelf: bounds.bottom <= shelf?.top,
+          aboveReaderBottom: bounds.bottom <= reader.bottom + 1,
+          hitsRow: row.contains(hit),
+          viewport: [innerWidth, innerHeight],
+          pane: body.closest('.dp')?.dataset.place,
+          row: [bounds.top, bounds.bottom],
+          reader: [reader.top, reader.bottom],
+          shelf: shelf ? [shelf.top, shelf.bottom, shelf.height] : null,
+          scroll: [body.scrollTop, body.scrollHeight - body.clientHeight],
+          hit: { x, y, tag: hit?.tagName, inReader: body.contains(hit), inShelf: toggle?.contains(hit) },
+          focus: { tag: focus?.tagName, inReader: body.contains(focus), inRow: row.contains(focus) },
+          movement: {
+            pane: hasMovement(body.closest('.dp')),
+            row: hasMovement(row),
+            shelf: hasMovement(toggle?.closest('.workspace-activity-panel')),
+          },
+        };
+      })()`;
+      const readEnd = `(() => {
+        const end = ${endGeometry};
+        return end.shelfVisible && end.aboveShelf && end.aboveReaderBottom && end.hitsRow;
       })()`;
       if ((await until(tab, readEnd)).timed_out) {
-        throw new Error("The last saved test could not scroll above the Agents shelf");
+        throw new Error("The last saved test could not scroll above the Agents shelf: " +
+          JSON.stringify(await evaluate(tab, endGeometry)));
       }
       await captureBriefScreens(tab, input.capture_directory, "adoption-incomplete-list-end", async () => {
         await evaluate(tab, readEnd);
