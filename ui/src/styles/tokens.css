@@ -113,6 +113,10 @@
   --dp-rest-top: var(--topbar-h);
   --dp-side-width: 480px;
   --dp-overlay-width: 480px;
+  /* Below a full split, give the project and its reader room to wrap. */
+  --dp-project-pane-width: min(var(--dp-side-width), 50vw);
+  --dp-project-reserve: calc(var(--dp-project-pane-width) + var(--s6));
+  --workspace-project-width: 760px;
   --workspace-wide-width: 1200px;
   /* The horizontal inset every design tab's content shares (flows,
      architecture, contracts, Goa source, design doc, stepper) and the

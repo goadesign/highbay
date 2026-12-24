@@ -5095,6 +5095,30 @@ async function checkWrappedFailureName(tab) {
   }
 }
 
+// A docked Discover reader uses its own space and keeps focus through the sheet breakpoint.
+async function checkDiscoverReaderFit(tab, selector) {
+  for (const [width, height] of [[1280, 820], [1920, 1080], [820, 900], [601, 844], [600, 844], [390, 844]]) {
+    await setViewport(tab, width, height, width <= 390);
+    const edges = await evaluate(tab, `(() => {
+      const stage = document.querySelector('main[data-layout="project"]');
+      const pane = document.querySelector(${JSON.stringify(selector)});
+      const title = pane?.querySelector('h2');
+      const frame = stage?.getBoundingClientRect();
+      const reader = pane?.getBoundingClientRect();
+      return {
+        stageLeft: frame?.left, stageRight: frame?.right, paneLeft: reader?.left, paneRight: reader?.right,
+        focused: title === document.activeElement,
+      };
+    })()`);
+    const fits = width <= 600 ? Math.abs(edges.paneLeft) <= 1 && Math.abs(edges.paneRight - width) <= 1
+      : edges.stageLeft >= -1 && edges.stageRight <= edges.paneLeft - 23 && Math.abs(edges.paneRight - width) <= 1;
+    if (!fits || !edges.focused) {
+      throw new Error(`Discover and its open reader did not fit with focus at ${width}px: ${JSON.stringify(edges)}`);
+    }
+  }
+  await setViewport(tab, 1440, 900);
+}
+
 // checkFirstBaselineReadingPlace keeps the current draft and the next action
 // in reading order when another saved request appears on Work.
 async function checkFirstBaselineReadingPlace(tab, input, startButton, baselineButton, words) {
@@ -5340,6 +5364,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     const detail = await evaluate(tab, `document.querySelector('[data-baseline-output]')?.innerText.slice(0, 400)`);
     throw new Error("The starting check did not show its recorded failed test: " + detail);
   }
+  await checkDiscoverReaderFit(tab, '[data-baseline-output] [data-detail-pane]');
   await checkWrappedFailureName(tab);
   await captureBriefScreens(tab, input.capture_directory, "adoption-test-results");
   await setViewport(tab, 1440, 900);
@@ -5387,12 +5412,17 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     throw new Error("Opening test results again did not restore a fresh list and focus its heading: " +
       await evaluate(tab, `document.querySelector('[data-baseline-output]')?.innerText.slice(0, 300)`));
   }
+  await setViewport(tab, 1280, 820);
+  await activateLogControl(tab, `document.querySelector('[data-baseline-output] .dp-close')`);
+  const openerOffset = `(${resultsOpener}).getBoundingClientRect().top`;
+  const readingOffset = await evaluate(tab, `(${resultsOpener}).scrollIntoView({block:'center',behavior:'instant'}), ${openerOffset}`);
   // A pointer activation need not move focus to its button in every browser.
-  await evaluate(tab, `document.querySelector('textarea[name=brief]').focus(); (${resultsOpener}).click(); true`);
+  await evaluate(tab, `document.querySelector('textarea[name=brief]').focus({preventScroll:true}); (${resultsOpener}).click(); true`);
   if ((await until(tab, reopenedResults)).timed_out) throw new Error("Results did not take focus when opened without focusing their button");
   await activateLogControl(tab, `document.querySelector('[data-baseline-output] .dp-close')`);
-  if ((await until(tab, `document.activeElement === (${resultsOpener})`)).timed_out) {
-    throw new Error("Closing results returned to the previously focused field instead of its opener");
+  if ((await until(tab, `document.activeElement === (${resultsOpener}) &&
+    Math.abs(${openerOffset} - ${readingOffset}) <= 2`)).timed_out) {
+    throw new Error("Closing results did not restore focus and the opener's reading position");
   }
   await activateLogControl(tab, resultsOpener);
   await showBaselineLog(tab, "TestOrdersBaseline", "example.com/orders/cmd/worker");
@@ -7295,6 +7325,7 @@ async function runMigrationScenario(dt, input, facts) {
   const comparison = await until(tab, `document.querySelector('[aria-label="Compare layouts"]') ||
     Array.from(document.querySelectorAll('h2')).some((heading) => heading.textContent === 'Compare layouts')`);
   if (comparison.timed_out) throw new Error("Compare layouts did not open supporting evidence");
+  await checkDiscoverReaderFit(tab, '.dp[data-place="side"]');
   await captureBriefScreens(tab, input.capture_directory, "discover-compare-layouts");
   await setViewport(tab, 1440, 900, false);
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
