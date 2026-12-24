@@ -132698,7 +132698,7 @@ base_missing: "The commit this service started from is no longer in the reposito
 };
 function ServiceFilesPane({
 selection,
-title,
+builder,
 available,
 nextSource,
 serviceLeft,
@@ -132763,7 +132763,13 @@ let listing = page?.listing, live = listing?.type === "working_copy" ? listing.v
 hour: "numeric",
 minute: "2-digit",
 second: "2-digit"
-}), refresh = available && !showingFile && !listUnavailable && missingPath === void 0 ? () => void loadPage(page?.query ?? "") : void 0, nextLabel = nextSource?.type === "checked" ? "Open checked files" : "Open working files";
+}), refresh = available && !showingFile && !listUnavailable && missingPath === void 0 ? () => void loadPage(page?.query ?? "") : void 0, nextLabel = nextSource?.type === "checked" ? "Open checked files" : "Open working files", title = "".concat(builder, "\u2019s ").concat(available ? "files" : "earlier files"), earlierNote = available ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("div", { className: "build-copy-note", role: "status", children: [
+serviceLeft ? "This service is no longer in this build. You\u2019re viewing its earlier files." : nextSource?.type === "checked" && selection.source.type === "working_copy" ? "Highbay checked this service. You\u2019re viewing the earlier working files." : "These files are from an earlier state of this service.",
+nextSource === void 0 || onOpenSource === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(import_jsx_runtime94.Fragment, { children: [
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime94.jsx)(LinkButton, { ref: nextSourceButton, variant: "text", onClick: () => onOpenSource(nextSource), children: nextLabel })
+] })
+] });
 return /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(
 DetailPane,
 {
@@ -132786,13 +132792,7 @@ back: showingFile ? { onClick: backToFiles, ref: back } : void 0,
 returnFocusTo,
 onClose,
 children: [
-available ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("div", { className: "build-copy-note", role: "status", children: [
-serviceLeft ? "This service is no longer in this build. You\u2019re viewing its earlier files." : nextSource?.type === "checked" && selection.source.type === "working_copy" ? "Highbay checked this service. You\u2019re viewing the earlier working files." : "These files are from an earlier state of this service.",
-nextSource === void 0 || onOpenSource === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(import_jsx_runtime94.Fragment, { children: [
-" ",
-/* @__PURE__ */ (0, import_jsx_runtime94.jsx)(LinkButton, { ref: nextSourceButton, variant: "text", onClick: () => onOpenSource(nextSource), children: nextLabel })
-] })
-] }),
+showingFile ? null : earlierNote,
 missingPath === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("div", { className: "build-copy-note", children: [
 /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("p", { role: "status", children: [
 "Highbay couldn\u2019t match ",
@@ -132842,7 +132842,8 @@ setSearch(""), loadPage("");
 showingFile ? /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("section", { className: "build-copy-file-detail", children: [
 /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("code", { children: selected }) }),
 file2?.type === "working_copy" ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(WorkingCopyFileRead, { file: file2.value, earlier: !available }) : null,
-file2?.type === "checked" ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(FileReviewVersions, { detail: file2.value, name: selected, diffLabel: "Checked change" }) : null
+file2?.type === "checked" ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(FileReviewVersions, { detail: file2.value, name: selected, diffLabel: "Checked change" }) : null,
+earlierNote
 ] }) : null,
 busy ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { role: "status", children: showingFile ? "Reading this file\u2026" : "Reading files\u2026" }) : null,
 failure2 === void 0 || busy ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { role: "status", children: failure2.message })
@@ -133646,7 +133647,7 @@ ServiceFilesPane,
 {
 selection: filesSelection,
 available: sourceAvailable,
-title: "".concat(serviceBuilderTitle(filesSelection.service_key, serviceTitles, singleServiceKey), "\u2019s files"),
+builder: serviceBuilderTitle(filesSelection.service_key, serviceTitles, singleServiceKey),
 nextSource: sourceAvailable ? void 0 : currentSource,
 serviceLeft: servicesKnown && filesService === void 0,
 returnFocusTo: filesEvidence?.opener,

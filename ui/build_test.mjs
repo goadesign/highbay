@@ -21801,7 +21801,7 @@ test("file path labels keep look-alike names apart in every Build and Discover l
         } } } };
     const copyPane = (lastCheckPath) => React.createElement(labels.ServiceFilesPane, {
       selection: { target_id: "target", service_key: "orders", source: { type: "working_copy", lastCheckPath } },
-      title: "Orders Builder’s files", available: true,
+      builder: "Orders Builder", available: true,
       request: copyRequest, onClose: () => {},
     });
     await React.act(async () => root.render(copyPane(trailing)));
@@ -21963,7 +21963,7 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
   buildOpener.focus();
   let openedSource;
   const props = (available) => ({
-    selection, title: "Orders Builder’s files", available, request, onClose: () => {}, serviceLeft: false,
+    selection, builder: "Orders Builder", available, request, onClose: () => {}, serviceLeft: false,
     nextSource: available ? undefined : checked, returnFocusTo: buildOpener,
     onOpenSource: (source) => { openedSource = source; },
   });
@@ -22015,7 +22015,7 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
     await React.act(async () => currentTab.focus());
     const beforeFinished = requests.length;
     await React.act(async () => root.render(React.createElement(view.exports.ServiceFilesPane, props(false))));
-    assert.match(texts(".build-copy-note")[0], /^Highbay checked this service\. You’re viewing the earlier working files\./);
+    assert.match(texts(".build-copy-note").join("\n"), /^Highbay checked this service\. You’re viewing the earlier working files\./m);
     assert.match(document.querySelector(".source-code").textContent, /package live/);
     assert.equal(document.activeElement, currentTab);
     assert.equal(currentTab.textContent, "Earlier working copy");
@@ -22201,7 +22201,7 @@ export { buildStageWork, openBuildKey } from "./src/features/build/build-model.t
   const tab = (key) => document.getElementById(`build-tab-${key}`);
   // A pointer click on a button focuses it, as in the browser.
   const press = (control) => { control.focus(); control.click(); };
-  const closePane = () => press(document.querySelector('.dp [aria-label="Close Shipments Builder’s files"]'));
+  const closePane = () => press(document.querySelector(".dp .dp-close"));
   try {
     await React.act(async () => root.render(stage("tgt-1", details("tgt-1"))));
     await React.act(async () => press(tab("service:shipments")));
@@ -22223,10 +22223,13 @@ export { buildStageWork, openBuildKey } from "./src/features/build/build-model.t
     // file stays as earlier evidence and nothing claims what tgt-2 holds.
     serverTarget = "tgt-2";
     await React.act(async () => root.render(stage("tgt-2", details("tgt-1"))));
-    assert.equal(paneTitle(), "Shipments Builder’s files", "a successor target keeps the reader");
+    assert.equal(paneTitle(), "Shipments Builder’s earlier files", "a successor target keeps the reader and says so");
     assert.equal(fileText(), "package shipments\n", "the file read under tgt-1 stays visible");
     assert.deepEqual(notes(), ["These files are from an earlier state of this service."],
       "unread services neither offer a source nor report the service gone");
+    const note = document.querySelector(".dp .build-copy-note");
+    assert.equal(document.querySelector(".dp .build-copy-file-detail").lastElementChild === note, true,
+      "the note ends the open file's section, so its lines stay in place");
     assert.equal(document.activeElement?.getAttribute("aria-label"), "Back to files", "the update leaves focus in place");
 
     // Once tgt-2's services are read, the person's row returns and the pane

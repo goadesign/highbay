@@ -16,7 +16,9 @@ import type { ServiceFilesSource } from "./build-model";
 
 interface ServiceFilesPaneProps {
   selection: ServiceFilesSelection;
-  title: string;
+  // builder names the service's Builder ("Orders Builder"). The title calls
+  // its files earlier while available is false.
+  builder: string;
   available: boolean;
   nextSource?: ServiceFilesSource;
   // serviceLeft says the current build no longer has this service, which
@@ -61,7 +63,7 @@ const notCompared: Record<Exclude<CommittedChanges["state"]["type"], "compared" 
 // ServiceFilesPane replaces one page at a time and keeps a file bound to its
 // original listing. When that source becomes unavailable, only new reads stop.
 export function ServiceFilesPane({
-  selection, title, available, nextSource, serviceLeft, returnFocusTo, onOpenSource, request, onClose,
+  selection, builder, available, nextSource, serviceLeft, returnFocusTo, onOpenSource, request, onClose,
 }: ServiceFilesPaneProps) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState<ListedPage>();
@@ -152,7 +154,7 @@ export function ServiceFilesPane({
   useEffect(() => () => requestRef.current?.abort(), []);
 
   // An unavailable source offers no reads, so a refusal of an earlier read
-  // no longer applies; the note above the evidence explains the change.
+  // no longer applies; the note explains the change.
   useLayoutEffect(() => {
     if (available) return;
     requestRef.current?.abort();
@@ -200,6 +202,22 @@ export function ServiceFilesPane({
   const refresh = available && !showingFile && !listUnavailable && missingPath === undefined
     ? () => void loadPage(page?.query ?? "") : undefined;
   const nextLabel = nextSource?.type === "checked" ? "Open checked files" : "Open working files";
+  // The title stays in view at any scroll position, so it names earlier files
+  // in place. The note gives the reason and the next source. It leads a list,
+  // whose rows lose their actions at the same moment; it ends an open file's
+  // section, so it never moves the lines the person is reading.
+  const title = `${builder}’s ${available ? "files" : "earlier files"}`;
+  const earlierNote = available ? null : (
+    <div className="build-copy-note" role="status">
+      {serviceLeft ? "This service is no longer in this build. You’re viewing its earlier files."
+        : nextSource?.type === "checked" && selection.source.type === "working_copy"
+          ? "Highbay checked this service. You’re viewing the earlier working files."
+          : "These files are from an earlier state of this service."}
+      {nextSource === undefined || onOpenSource === undefined ? null : <>
+        {" "}<LinkButton ref={nextSourceButton} variant="text" onClick={() => onOpenSource(nextSource)}>{nextLabel}</LinkButton>
+      </>}
+    </div>
+  );
 
   return (
     <DetailPane place="side" title={title} returnTo={showingFile ? "files" : "Build"}
@@ -213,17 +231,7 @@ export function ServiceFilesPane({
       </>}
       headingRef={heading} bodyRef={body} back={showingFile ? { onClick: backToFiles, ref: back } : undefined}
       returnFocusTo={returnFocusTo} onClose={onClose}>
-      {available ? null : (
-        <div className="build-copy-note" role="status">
-          {serviceLeft ? "This service is no longer in this build. You’re viewing its earlier files."
-            : nextSource?.type === "checked" && selection.source.type === "working_copy"
-              ? "Highbay checked this service. You’re viewing the earlier working files."
-              : "These files are from an earlier state of this service."}
-          {nextSource === undefined || onOpenSource === undefined ? null : <>
-            {" "}<LinkButton ref={nextSourceButton} variant="text" onClick={() => onOpenSource(nextSource)}>{nextLabel}</LinkButton>
-          </>}
-        </div>
-      )}
+      {showingFile ? null : earlierNote}
       {missingPath === undefined ? null : (
         <div className="build-copy-note">
           <p role="status">Highbay couldn’t match <code>{displayFilePath(missingPath)}</code> to a single current file.</p>
@@ -261,6 +269,7 @@ export function ServiceFilesPane({
           <h3><code>{selected}</code></h3>
           {file?.type === "working_copy" ? <WorkingCopyFileRead file={file.value} earlier={!available} /> : null}
           {file?.type === "checked" ? <FileReviewVersions detail={file.value} name={selected} diffLabel="Checked change" /> : null}
+          {earlierNote}
         </section>
       )}
       {busy ? <p role="status">{showingFile ? "Reading this file…" : "Reading files…"}</p> : null}

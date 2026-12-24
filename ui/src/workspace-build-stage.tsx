@@ -213,7 +213,7 @@ export function WorkspaceBuildStage({
   const files = filesSelection === undefined ? undefined : {
     serviceKey: filesSelection.service_key,
     pane: <ServiceFilesPane key={JSON.stringify(filesSelection)} selection={filesSelection} available={sourceAvailable}
-        title={`${serviceBuilderTitle(filesSelection.service_key, serviceTitles, singleServiceKey)}’s files`}
+        builder={serviceBuilderTitle(filesSelection.service_key, serviceTitles, singleServiceKey)}
         nextSource={sourceAvailable ? undefined : currentSource}
         serviceLeft={servicesKnown && filesService === undefined}
         returnFocusTo={filesEvidence?.opener}
