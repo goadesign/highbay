@@ -261,6 +261,15 @@ export type ServiceFilesSource =
   | { type: "working_copy"; lastCheckPath?: string }
   | { type: "checked"; commit: string };
 
+// openBuildKey names one started build. Highbay identifies a build by its
+// change and start time: a rebuild or a new check starts another build, while
+// a successor target inside the same build (a dependency update, or a change
+// added or set aside) keeps both. What the person chose to read or select
+// belongs to the build; every read and action still names its exact target.
+export function openBuildKey(build: Pick<WorkspaceOpenBuild, "change_id" | "started_at">): string {
+  return `${build.change_id} ${build.started_at}`;
+}
+
 // serviceFilesSource identifies the evidence available from this service row.
 export function serviceFilesSource(
   service: Pick<BuildServiceSummary, "state" | "sliceCommit">,

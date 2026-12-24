@@ -2283,6 +2283,37 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
   await wait(`!document.querySelector('.dp') && document.activeElement === (${browse})`,
     "Closing checked files did not restore the service's Review files focus");
+
+  // A later target of the same build mounts Build's rows again. The focused
+  // row gets focus back, and open files stay as the service's earlier files
+  // until the owner closes them.
+  const serviceTab = `document.getElementById('build-tab-service:shipments')`;
+  const nextTarget = async (version) => {
+    const moved = await fetch(input.origin + "/__test/act", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "next-target" }),
+    });
+    if (!moved.ok) throw new Error("Could not give the fixture's build its next target");
+    const published = await fetch(input.origin + "/__test/reply", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        key: "GET /change-updates", status: 200, body: { version },
+      }),
+    });
+    if (!published.ok) throw new Error("Could not publish the fixture's next target");
+  };
+  await evaluate(tab, `(${serviceTab}).focus(), window.highbayFocusedRow = document.activeElement, true`);
+  await nextTarget("next-target-row");
+  await wait(`document.activeElement === (${serviceTab}) && !window.highbayFocusedRow.isConnected`,
+    "The next target did not return focus to the row it displaced");
+  await evaluate(tab, `(${browse}).focus(), (${browse}).click()`);
+  await wait(`Boolean(${row})`, "Review files did not open the checked files");
+  await evaluate(tab, `window.highbayFocusedRow = (${serviceTab}), true`);
+  await nextTarget("next-target-files");
+  await wait(`!window.highbayFocusedRow.isConnected && Array.from(document.querySelectorAll('.dp .build-copy-note'))
+    .some(note => note.textContent.startsWith('These files are from an earlier state of this service.'))`,
+    "The next target did not keep the checked files as earlier evidence");
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  await wait(`!document.querySelector('.dp') && document.activeElement === (${browse})`,
+    "Closing files after the next target did not return to Review files");
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 

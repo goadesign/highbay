@@ -19,6 +19,9 @@ interface ServiceFilesPaneProps {
   title: string;
   available: boolean;
   nextSource?: ServiceFilesSource;
+  // serviceLeft says the current build no longer has this service, which
+  // Build states only after reading the current target's services.
+  serviceLeft: boolean;
   returnFocusTo?: HTMLElement;
   onOpenSource?: (source: ServiceFilesSource) => void;
   request: WorkspaceRequest;
@@ -58,7 +61,7 @@ const notCompared: Record<Exclude<CommittedChanges["state"]["type"], "compared" 
 // ServiceFilesPane replaces one page at a time and keeps a file bound to its
 // original listing. When that source becomes unavailable, only new reads stop.
 export function ServiceFilesPane({
-  selection, title, available, nextSource, returnFocusTo, onOpenSource, request, onClose,
+  selection, title, available, nextSource, serviceLeft, returnFocusTo, onOpenSource, request, onClose,
 }: ServiceFilesPaneProps) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState<ListedPage>();
@@ -148,10 +151,13 @@ export function ServiceFilesPane({
 
   useEffect(() => () => requestRef.current?.abort(), []);
 
+  // An unavailable source offers no reads, so a refusal of an earlier read
+  // no longer applies; the note above the evidence explains the change.
   useLayoutEffect(() => {
     if (available) return;
     requestRef.current?.abort();
     setBusy(false);
+    setFailure((current) => current?.stale === true ? undefined : current);
   }, [available]);
 
   useLayoutEffect(() => {
@@ -209,9 +215,10 @@ export function ServiceFilesPane({
       returnFocusTo={returnFocusTo} onClose={onClose}>
       {available ? null : (
         <div className="build-copy-note" role="status">
-          {nextSource?.type === "checked" && selection.source.type === "working_copy"
-            ? "Highbay checked this service. You’re viewing the earlier working files."
-            : "These files are from an earlier state of this service."}
+          {serviceLeft ? "This service is no longer in this build. You’re viewing its earlier files."
+            : nextSource?.type === "checked" && selection.source.type === "working_copy"
+              ? "Highbay checked this service. You’re viewing the earlier working files."
+              : "These files are from an earlier state of this service."}
           {nextSource === undefined || onOpenSource === undefined ? null : <>
             {" "}<LinkButton ref={nextSourceButton} variant="text" onClick={() => onOpenSource(nextSource)}>{nextLabel}</LinkButton>
           </>}
@@ -336,11 +343,13 @@ async function readFile(
 }
 
 // readFailure keeps an obsolete selection distinct from a busy or failed read.
+// A newer target leaves what was already read in place: Build offers its
+// current source once it reads the new target.
 function readFailure(failure: Failure): Extract<ReadOutcome<never>, { ok: false }> {
   const name = failure.body?.name;
   return {
     ok: false, message: failure.message,
-    listUnavailable: name === "not_found" || name === "target_changed",
+    listUnavailable: name === "not_found",
     stale: failure.status === 403 || name === "conflict" || name === "target_changed" ||
       name === "working_copy_file_missing" || name === "service_commit_file_missing" ||
       name === "service_not_checked" || name === "service_not_in_progress",

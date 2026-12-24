@@ -336,6 +336,7 @@ function openWorkspace(
     if (buildAdmission !== undefined && pendingBuild?.payload !== buildAdmission.request &&
         visibleAddition(buildAdmission.request, latest.open_build, undefined)) buildAdmission = undefined;
     adoption.reconcileWorkspace(latest.adoption, latest.test_repair, latest.migration?.cleanup, latest.tester_check_recovery);
+    adoption.reconcileOpenBuild(latest.open_build);
     agents.reconcileRoles(latest.team.roles, latest.waiting);
     reconnecting = false;
     readError = null;

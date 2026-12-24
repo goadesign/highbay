@@ -7,7 +7,7 @@ import { serviceBuilderTitle } from "./domain/roles";
 import type { BuildFlowLabel } from "./features/build/build-detail";
 import {
   activeAutoVerifyFailure, buildPreparationSteps,
-  buildWorkerName, isStartableBlocker, serviceFilesSource, type buildStageWork,
+  buildWorkerName, isStartableBlocker, openBuildKey, serviceFilesSource, type buildStageWork,
 } from "./features/build/build-model";
 import {
   AgreedBuildDesign, BuildTestFindings, BuildView, type BuildAgreementRow, type BuildWaitingAction,
@@ -79,6 +79,7 @@ export function WorkspaceBuildStage({
       return (
         <BuildView
           targetID={openBuild?.change_id}
+          build={openBuild === undefined ? undefined : openBuildKey(openBuild)}
           heading="Preparing the build"
           phase="preparing"
           services={[]}
@@ -192,27 +193,35 @@ export function WorkspaceBuildStage({
   const {
     currentDetails, testerStatus, testerRole, testerActivity, testerReport, testerBlocker, services: stageServices,
   } = work;
-  // The files pane stays open on its service when the Builder finishes, so
-  // the person keeps their place and the pane says what changed.
+  // The files pane keeps what the person opened for the whole build. A check
+  // or a successor target of the same build leaves it as earlier evidence,
+  // and only the person opens the current source.
+  const build = openBuildKey(openBuild);
   const evidence = adoption.state.evidence;
-  const filesEvidence = evidence?.kind === "service_files" && evidence.selection.target_id === activeTarget.id
-    ? evidence : undefined;
+  const filesEvidence = evidence?.kind === "service_files" ? evidence : undefined;
   const filesSelection = filesEvidence?.selection;
   const filesService = filesSelection === undefined ? undefined
     : stageServices.find(({ id }) => id === filesSelection.service_key);
+  // Build lists services only once setup is ready and the change's details
+  // are read for the current target; only then can a service be gone.
+  const servicesKnown = setup.progress.state === "ready" && currentDetails !== null;
   const currentSource = filesService === undefined ? undefined : serviceFilesSource(filesService);
   const selectedSource = filesSelection?.source;
-  const sourceAvailable = selectedSource?.type === "working_copy"
+  const sourceAvailable = filesSelection?.target_id === activeTarget.id && (selectedSource?.type === "working_copy"
     ? currentSource?.type === "working_copy"
-    : selectedSource?.type === "checked" && currentSource?.type === "checked" && currentSource.commit === selectedSource.commit;
-  const filesPane = filesSelection === undefined || filesService === undefined ? null : (
-    <ServiceFilesPane key={JSON.stringify(filesSelection)} selection={filesSelection} available={sourceAvailable}
-      title={`${serviceBuilderTitle(filesSelection.service_key, serviceTitles, singleServiceKey)}’s files`}
-      nextSource={sourceAvailable ? undefined : currentSource}
-      returnFocusTo={filesEvidence?.opener}
-      onOpenSource={(source) => adoption.openServiceFiles({ ...filesSelection, source }, filesEvidence?.opener)}
-      request={request} onClose={adoption.closeEvidence} />
-  );
+    : selectedSource?.type === "checked" && currentSource?.type === "checked" && currentSource.commit === selectedSource.commit);
+  const files = filesSelection === undefined ? undefined : {
+    serviceKey: filesSelection.service_key,
+    pane: <ServiceFilesPane key={JSON.stringify(filesSelection)} selection={filesSelection} available={sourceAvailable}
+        title={`${serviceBuilderTitle(filesSelection.service_key, serviceTitles, singleServiceKey)}’s files`}
+        nextSource={sourceAvailable ? undefined : currentSource}
+        serviceLeft={servicesKnown && filesService === undefined}
+        returnFocusTo={filesEvidence?.opener}
+        onOpenSource={(source) => adoption.openServiceFiles(
+          { target_id: activeTarget.id, service_key: filesSelection.service_key, source }, build, filesEvidence?.opener,
+        )}
+        request={request} onClose={adoption.closeEvidence} />,
+  };
   const loadingSlices = setup.progress.state === "ready" &&
     currentDetails === null &&
     buildError === undefined &&
@@ -270,6 +279,7 @@ export function WorkspaceBuildStage({
   return (
     <BuildView
       targetID={activeTarget.id}
+      build={build}
       heading={heading}
       phase={phase}
       paused={paused}
@@ -326,7 +336,7 @@ export function WorkspaceBuildStage({
         operation: "approve_service_startup", payload: { target_id: activeTarget.id, version },
       })}
       onMessageTester={() => agents.openQuickMessage({ to: "test_writer" })}
-      filesPane={filesPane}
+      files={files}
       onReviewFiles={(serviceKey, lastCheckPath, opener) => {
         const service = stageServices.find(({ id }) => id === serviceKey);
         const source = service === undefined ? undefined : serviceFilesSource(service);
@@ -334,7 +344,7 @@ export function WorkspaceBuildStage({
         adoption.openServiceFiles({
           target_id: activeTarget.id, service_key: serviceKey,
           source: source.type === "working_copy" ? { ...source, lastCheckPath } : source,
-        }, opener);
+        }, build, opener);
       }}
       copyReviews={{
         requests: copyReviews,

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,7 +20,8 @@ import (
 )
 
 // TestViewsPageShowsWorkingCopyFilesInARealBrowser inspects a current file
-// and goes back to its row on a phone and to the review on desktop.
+// and goes back to its row on a phone and to the review on desktop. A later
+// target of the same build then keeps the owner's keyboard place.
 func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -37,6 +39,19 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 		fixture.slice = &slice
 		progress := *fixture.progress
 		progress.WorkerBlockers = []*genhighbay.BuildWorkerBlocker{}
+		fixture.progress = &progress
+	})
+	// next-target gives the same build its next target, as a dependency
+	// update does: the workspace keeps the build's start time.
+	targets := 0
+	ps.act("next-target", func() {
+		fixture.mu.Lock()
+		defer fixture.mu.Unlock()
+		targets++
+		progress := *fixture.progress
+		target := *progress.Target
+		target.ID = genhighbay.BuildTargetID(fmt.Sprintf("%032x", targets))
+		progress.Target = &target
 		fixture.progress = &progress
 	})
 	devtools, stop := startMilestoneBrowser(t)
