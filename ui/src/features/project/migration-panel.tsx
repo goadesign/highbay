@@ -17,6 +17,7 @@ import {
   verificationScenarioBadgeVariant, verificationScenarioOutcomeLabel,
 } from "../../domain/roles";
 import { RepairCheckCard, ReviewDiffNotice, type RepairAttentionTerminal } from "./test-repair-panel";
+import { useFocusOnRemoval } from "./review-focus";
 
 export interface MigrationServiceCheckState {
   label: string;
@@ -94,6 +95,8 @@ export function RepositoryMigrationPanel({
   onRefresh,
 }: RepositoryMigrationPanelProps) {
   const headingID = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const recoverFocus = useFocusOnRemoval(headingRef);
   const confirmID = useId();
   const serviceNoticeID = useId();
   const cleanup = migration.cleanup;
@@ -163,7 +166,7 @@ export function RepositoryMigrationPanel({
     >
       <header className="adoption-head">
         <div className="adoption-title">
-          <h2 id={headingID} tabIndex={-1}>
+          <h2 id={headingID} ref={headingRef} tabIndex={-1}>
             {activeCleanup !== undefined && migration.state === "cleanup"
               ? "Legacy cleanup"
               : "Migrate to Golden Path first"}
@@ -228,10 +231,13 @@ export function RepositoryMigrationPanel({
       ) : null}
 
       {retainedCleanup !== undefined && diffProblem !== undefined && candidate !== undefined ? (
-        <ReviewDiffNotice problem={diffProblem} disabled={busy}
+        <ReviewDiffNotice ref={recoverFocus} problem={diffProblem} disabled={busy}
           onRestore={() => onRestoreCleanupDiff(retainedCleanup.cleanup_id, candidate.commit, candidate.module_check.op_id)}
           onRead={() => onReadRestoredDiff(retainedCleanup.cleanup_id, candidate.commit, candidate.module_check.op_id)}
-          onRefresh={onRefresh} />
+          onRefresh={() => {
+            headingRef.current?.focus({ preventScroll: true });
+            onRefresh();
+          }} />
       ) : showUnavailableApproval && activeCleanup.approval.type === "unavailable" ? (
         <Alert variant="warning">
           <div className="repair-alert-row">

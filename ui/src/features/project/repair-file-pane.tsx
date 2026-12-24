@@ -7,6 +7,7 @@ import { repairFileChangeLabel, type RepairFileState } from "../../domain/test-r
 import { Button, DetailPane, SourceCode, patchLines } from "../../ui";
 import type { CheckedFileSourceRead } from "../../domain/test-repair";
 import { CheckedFileSourceContent } from "./checked-file-source";
+import { useFocusOnRemoval } from "./review-focus";
 
 // File kinds matter to the review when either version differs from a plain file.
 const fileKindLabel: Record<Exclude<RepairFileComparison["before_kind"], "regular">, string> = {
@@ -48,6 +49,7 @@ export function RepairFilePane({ file, source, dependencyUpdate = false, disable
   const body = useRef<HTMLDivElement | null>(null);
   const backButton = useRef<HTMLButtonElement | null>(null);
   const heading = useRef<HTMLHeadingElement | null>(null);
+  const recoverFocus = useFocusOnRemoval(heading);
   const fullFileButton = useRef<HTMLButtonElement | null>(null);
   const comparisonScroll = useRef<number | undefined>(undefined);
 
@@ -73,7 +75,7 @@ export function RepairFilePane({ file, source, dependencyUpdate = false, disable
       bodyRef={body} headingRef={heading} back={showingSource ? { onClick: onBackToComparison, ref: backButton } :
         onBackToFiles === undefined ? undefined : { onClick: onBackToFiles, ref: backButton }} onClose={onClose}>
       {source !== undefined ? (
-        <CheckedFileSourceContent read={source} disabled={disabled} onReopen={onReopen} onRetry={retryFile}
+        <CheckedFileSourceContent read={source} disabled={disabled} focusOnRemoval={recoverFocus} onReopen={onReopen} onRetry={retryFile}
           onOpenSavedDiff={onOpenSavedDiff}
           commit={deleted ? comparison?.base_commit : comparison?.candidate_commit}
           versionLabel={deleted ? "Starting version before deletion" : versionLabel} />
@@ -92,7 +94,7 @@ export function RepairFilePane({ file, source, dependencyUpdate = false, disable
               </p>
             </>
           ) : null}
-          <div className="adoption-file-content">
+          <div key={file.status} className="adoption-file-content" ref={recoverFocus}>
             {file.status === "loading" ? <p role="status">Comparing this file…</p> : null}
             {file.status === "stale" ? (
               <>
@@ -116,7 +118,7 @@ export function RepairFilePane({ file, source, dependencyUpdate = false, disable
               <Button variant="secondary" disabled={disabled} onClick={retryFile}>Try again</Button>
             ) : null}
             {onOpenSavedDiff !== undefined && (file.status === "unavailable" || comparison?.content.type === "omitted") ? (
-              <Button variant="secondary" disabled={disabled}
+              <Button ref={recoverFocus} variant="secondary" disabled={disabled}
                 onClick={(event) => onOpenSavedDiff(event.currentTarget)}>Open saved diff</Button>
             ) : null}
           </div>

@@ -8,6 +8,7 @@ import { ReviewFilesPane } from "./features/project/review-files-pane";
 import { AffectedFilesPane, affectedFilesKey } from "./features/project/affected-files-pane";
 import { RepairDiffDialog } from "./features/project/test-repair-panel";
 import { CheckedFileSourceContent } from "./features/project/checked-file-source";
+import { useFocusOnRemoval } from "./features/project/review-focus";
 import { WorkspaceReference } from "./features/project/project-view";
 import { SessionEndedNotice } from "./features/project/session-view";
 import { SupportInfo } from "./features/project/support-info";
@@ -338,6 +339,7 @@ export function WorkspaceOverlays({
   const backToFiles = finder === undefined ? undefined : () => adoption.backToReviewFiles(finder);
   const cleanupBack = useRef<HTMLButtonElement>(null);
   const cleanupHeading = useRef<HTMLHeadingElement>(null);
+  const recoverCleanupFocus = useFocusOnRemoval(cleanupHeading);
   const openFullDiff = finder === undefined || reviewed === undefined ||
     !adoption.canOpenCandidateDiff(finder.kind, finder.id, finder.commit) ? undefined :
     (opener: HTMLElement) => {
@@ -368,7 +370,8 @@ export function WorkspaceOverlays({
       returnTo={finder === undefined ? "cleanup review" : "files"} onClose={backToFiles ?? adoption.closeEvidence}
       headingRef={cleanupHeading} back={backToFiles === undefined ? undefined : { onClick: backToFiles, ref: cleanupBack }}>
       <CheckedFileSourceContent read={evidence.source} commit={evidence.baseCommit}
-        versionLabel="Migration version before deletion" disabled={disabled} onReopen={adoption.reopenCheckedReview}
+        versionLabel="Migration version before deletion" disabled={disabled} focusOnRemoval={recoverCleanupFocus}
+        onReopen={adoption.reopenCheckedReview}
         onRetry={() => {
           (cleanupBack.current ?? cleanupHeading.current)?.focus({ preventScroll: true });
           adoption.retryCheckedFile();

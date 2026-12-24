@@ -10,6 +10,7 @@ interface CheckedFileSourceContentProps {
   commit: string | undefined;
   versionLabel: string;
   disabled: boolean;
+  focusOnRemoval?: React.RefCallback<HTMLElement>;
   onReopen: () => void;
   onRetry: () => void;
   onOpenSavedDiff: ((opener: HTMLElement) => void) | undefined;
@@ -17,7 +18,7 @@ interface CheckedFileSourceContentProps {
 
 // CheckedFileSourceContent preserves exact text and identifies the version even
 // when a file cannot be displayed. The parent pane owns Back and Escape.
-export function CheckedFileSourceContent({ read, commit, versionLabel, disabled,
+export function CheckedFileSourceContent({ read, commit, versionLabel, disabled, focusOnRemoval,
   onReopen, onRetry, onOpenSavedDiff }: CheckedFileSourceContentProps) {
   const version = read.status === "ready" ? read.file.commit : commit;
   const text = read.status === "ready" && read.file.content.type === "text" ? read.file.content.value : undefined;
@@ -33,7 +34,7 @@ export function CheckedFileSourceContent({ read, commit, versionLabel, disabled,
           {versionLabel} <code title={version}>{unavailable ? version : shortCommit(version)}</code>
         </p>
       )}
-      <div className="adoption-file-content">
+      <div key={read.status} className="adoption-file-content" ref={focusOnRemoval}>
         {read.status === "loading" ? <p role="status">Reading the complete file…</p> : null}
         {read.status === "stale" ? (
           <>
@@ -53,7 +54,7 @@ export function CheckedFileSourceContent({ read, commit, versionLabel, disabled,
           <Button variant="secondary" disabled={disabled} onClick={onRetry}>Try again</Button>
         ) : null}
         {unavailable && onOpenSavedDiff !== undefined ? (
-          <Button variant="secondary" disabled={disabled}
+          <Button ref={focusOnRemoval} variant="secondary" disabled={disabled}
             onClick={(event) => onOpenSavedDiff(event.currentTarget)}>Open saved diff</Button>
         ) : null}
       </div>

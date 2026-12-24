@@ -6812,6 +6812,47 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
   await activate(action(card, "Restore diff"));
   await wait(`Boolean(${action(sheet, "Read saved diff")})`, "The interrupted restore did not offer to read the saved diff");
   await captureRepairDiff(tab, input.capture_directory, "repair-saved-diff-unconfirmed");
+
+  const sheetRead = action(sheet, "Read saved diff");
+  const heading = `(${sheet})?.querySelector('h2')`;
+  const close = `document.querySelector('#workspace-repair-diff-close')`;
+  await evaluate(tab, `(() => {
+    const fetchDiff = window.fetch;
+    const probe = { fetchDiff, sheet: ${sheet} };
+    window.__restoredDiffRead = probe;
+    window.fetch = (route, options) => {
+      const request = new URL(route, location.origin);
+      if (request.pathname === ${JSON.stringify(`/workspace/adoption/repairs/${saved.repair_id}/diff`)}) {
+        return new Promise(resolve => {
+          probe.fail = () => resolve(new Response('{}', { status: 502 }));
+        });
+      }
+      return fetchDiff(route, options);
+    };
+    return true;
+  })()`);
+  try {
+    await activate(sheetRead);
+    await wait(`typeof window.__restoredDiffRead.fail === 'function' &&
+      (${sheet})?.textContent.includes('Loading the changes…')`, "The in-sheet read did not start");
+    assert.ok(await evaluate(tab, `document.activeElement === (${heading}) &&
+      window.__restoredDiffRead.sheet === (${sheet})`), "Reading the saved diff lost focus in the open sheet");
+    await evaluate(tab, `(${close}).focus(), true`);
+    assert.ok(await evaluate(tab, `document.activeElement === (${close})`));
+    await evaluate(tab, "window.__restoredDiffRead.fail(), true");
+    await wait(`Boolean(${reviewFilesAction("Try again", "#workspace-repair-diff[open]")})`,
+      "The in-sheet read failure did not offer Try again");
+    assert.ok(await evaluate(tab, `document.activeElement === (${close})`), "The failed read moved the reader's focus");
+  } finally {
+    await evaluate(tab, `(() => {
+      const probe = window.__restoredDiffRead;
+      probe.fail?.();
+      window.fetch = probe.fetchDiff;
+      delete window.__restoredDiffRead;
+      return true;
+    })()`);
+  }
+
   await closeTo(read);
   await activate(read);
   await wait(patch, "Reading the restored patch changed the checked comparison");

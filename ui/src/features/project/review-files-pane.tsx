@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { displayFilePath } from "../../domain/file-paths";
 import { repairFileChangeLabel, type ReviewedFile } from "../../domain/test-repair";
 import { Button, DetailPane, FileReviewPager, FileReviewRows, TextInput } from "../../ui";
+import { useFocusOnRemoval } from "./review-focus";
 
 const pageSize = 8;
 
@@ -27,6 +28,8 @@ export function ReviewFilesPane({
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const body = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const recoverFocus = useFocusOnRemoval(heading);
   const search = useRef<HTMLInputElement>(null);
   const position = useRef<{ path: string; top: number } | undefined>(undefined);
   const showingFile = filePane !== undefined;
@@ -50,14 +53,14 @@ export function ReviewFilesPane({
   if (showingFile) return <>{filePane}</>;
   return (
     <DetailPane place="side" title={title} returnTo={returnTo} returnFocusTo={opener}
-      bodyRef={body} onClose={onClose}>
+      bodyRef={body} headingRef={heading} onClose={onClose}>
       {files === undefined ? (
         <>
           <p role="status">A newer check replaced this review.</p>
           <Button variant="secondary" disabled={disabled} onClick={onReopen}>Return to review</Button>
         </>
       ) : (
-        <div className="file-review-list">
+        <div className="file-review-list" ref={recoverFocus}>
           <label className="repair-file-filter">
             Find a file
             <TextInput ref={search} type="search" value={query} onChange={(event) => {
@@ -67,7 +70,7 @@ export function ReviewFilesPane({
             }} />
           </label>
           {onOpenDiff === undefined ? null : (
-            <Button variant="secondary" disabled={disabled}
+            <Button ref={recoverFocus} variant="secondary" disabled={disabled}
               onClick={(event) => onOpenDiff(event.currentTarget)}>View full diff</Button>
           )}
           {matches.length === 0 ? (
