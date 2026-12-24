@@ -380,7 +380,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 		}},
 		{"builder", []string{
 			"Start with get_builder_assignment, which takes no arguments.",
-			"When the result has no next action, wait for Highbay's next notice in Project channel using the wake instructions from your Chorus join.",
+			"When the result has no next action, wait for Highbay's next notice in Project channel.",
 			"If you cannot read Project channel, call get_builder_assignment to recover your current work.",
 			"Work there using its agreed answers, examples, and preserved behaviors.",
 			"read get_studio_snapshot for the exact change and revision",
@@ -441,10 +441,14 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 }
 
 // TestFirstMessageNamesTheConversation checks that each launch names its
-// Chorus channel and handle and leaves wake instructions to the join result.
+// Chorus channel and handle and follows the current Chorus waiting instructions.
 func TestFirstMessageNamesTheConversation(t *testing.T) {
 	const team = "refunds-0123456789ab"
-	for _, role := range []string{"guide", "skeptic", "builder", "test_writer"} {
+	const waiting = "When you have no action to take, follow the current waiting instructions from Chorus."
+	for _, role := range []string{
+		"guide", "skeptic", "builder", "test_writer",
+		string(controlplane.CallerTestRepair), string(controlplane.CallerLegacyCleanup),
+	} {
 		t.Run(role, func(t *testing.T) {
 			handle := role + "-0123456789ab"
 			message := roleFirstMessage(teamRole{Role: role, Handle: handle}, team)
@@ -454,7 +458,9 @@ func TestFirstMessageNamesTheConversation(t *testing.T) {
 			assert.Contains(t, message, "Never pick a suffix or call leave for that session.")
 			assert.True(t, strings.HasSuffix(message, roleInstructions(role)))
 			assert.Equal(t, role != "guide", strings.Contains(message, "Highbay messages you there when you have unread work or a verdict"))
-			assert.Contains(t, message, "Follow the wake instructions in the join result.")
+			assert.Equal(t, 1, strings.Count(message, waiting))
+			assert.NotContains(t, message, "end the turn until Highbay notifies you")
+			assert.NotContains(t, message, "end the turn while Discover shows")
 			assert.NotContains(t, strings.ToLower(message), "chorus watch")
 			assert.NotContains(t, message, "restart the watch")
 		})
