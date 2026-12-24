@@ -26,8 +26,8 @@ func TestSkillAsksSystemChoicesAsDecisions(t *testing.T) {
 	assert.NotContains(t, md, "only for exploratory ideas")
 	assert.NotContains(t, md, "satisfies the declared `Option` delta")
 	assert.NotContains(t, md, "4-layer")
-	assert.Contains(t, md, "follow the installed Chorus skill for how it wakes")
-	assert.Contains(t, md, "follow the waiting instructions in its first message")
+	assert.Contains(t, md, "When you have no action to take, follow the current waiting instructions from Chorus.")
+	assert.NotContains(t, md, "follow the waiting instructions in its first message")
 	assert.NotContains(t, md, "chorus watch")
 }
 
