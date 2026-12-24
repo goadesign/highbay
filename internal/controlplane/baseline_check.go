@@ -687,5 +687,9 @@ func (op *checkOperation) baselineResult(state string, failure *moduleOutcome) (
 	if state == "setup_failed" {
 		head = "Highbay could not prepare the selected Go module's dependencies."
 	}
-	return &baselineOutcome{State: state, Message: op.boundedMessage(head, "", "", failure)}, nil
+	body := ""
+	if failure.end > failure.start {
+		body = "\nEnd of captured output:\n"
+	}
+	return &baselineOutcome{State: state, Message: op.boundedMessage(head, "", body, failure)}, nil
 }

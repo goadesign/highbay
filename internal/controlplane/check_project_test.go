@@ -916,6 +916,58 @@ func TestResultMessagesAreBoundedAsAWhole(t *testing.T) {
 		assert.LessOrEqual(t, len(msg), maxCheckMessageBytes, "the replacement characters fit the budget")
 		assert.Contains(t, msg, "\ufffd")
 	})
+	t.Run("failed baseline output follows a separate heading", func(t *testing.T) {
+		const shortOutput = "échec\n"
+		longOutput := "start of output\n" + strings.Repeat("é", maxCheckMessageBytes) + "last \xff line\n"
+		baselines := []struct{ state, heading string }{
+			{"tests_failed", "Go tests failed in the selected module."},
+			{"setup_failed", "Highbay could not prepare the selected Go module's dependencies."},
+		}
+		excerpts := []struct {
+			name, output, ending string
+			dropped              int64
+		}{
+			{name: "no output"},
+			{name: "full output", output: shortOutput, ending: shortOutput},
+			{name: "clipped output", output: longOutput, ending: "last \ufffd line\n", dropped: 7},
+		}
+		for _, baseline := range baselines {
+			for _, excerpt := range excerpts {
+				t.Run(baseline.state+"/"+excerpt.name, func(t *testing.T) {
+					dir := realTempDir(t)
+					lock, held, err := lockCheckOperation(dir)
+					require.NoError(t, err)
+					require.False(t, held)
+					require.NotNil(t, lock)
+					t.Cleanup(func() { assert.NoError(t, releaseCheckLock(lock)) })
+					w, err := newTestCapWriter(t, dir)
+					require.NoError(t, err)
+					_, err = w.Write([]byte(excerpt.output))
+					require.NoError(t, err)
+					w.dropped = excerpt.dropped
+					op := checkOperation{evidenceLock: lock, out: w, grantFD: -1, workspaceFD: -1}
+					outcome, err := op.baselineResult(baseline.state, &moduleOutcome{end: w.size()})
+					require.NoError(t, err)
+					assert.Equal(t, baseline.state, outcome.State)
+					assert.True(t, utf8.ValidString(outcome.Message))
+					assert.LessOrEqual(t, len(outcome.Message), maxCheckMessageBytes)
+					if excerpt.output == "" {
+						assert.Equal(t, baseline.heading, outcome.Message)
+						return
+					}
+					text, hasHeading := strings.CutPrefix(outcome.Message, baseline.heading+"\nEnd of captured output:\n")
+					require.True(t, hasHeading, "the diagnostic and output have separate headings")
+					if excerpt.dropped == 0 {
+						assert.Equal(t, excerpt.ending, text)
+						return
+					}
+					gap := fmt.Sprintf("\nOutput after byte %d was not captured: 7 bytes dropped.", len(excerpt.output))
+					assert.True(t, strings.HasSuffix(text, excerpt.ending+gap), "the tail and gap notice are intact")
+					assert.False(t, strings.Contains(text, "start of output"), "the excerpt was clipped")
+				})
+			}
+		}
+	})
 	t.Run("update with many refused files", func(t *testing.T) {
 		op := newOp(t, "", 0)
 		written := []string{"go.mod", "go.sum"}
