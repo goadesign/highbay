@@ -5222,7 +5222,11 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
 
 // Keep the exact visible character inside the checked file's own scroller.
 async function checkStartingSourceResize(tab, input, source, capture) {
-  await setViewport(tab, 601, 844);
+  await setViewport(tab, 824, 844);
+  const pane = "document.querySelector('[data-baseline-output] .dp')";
+  if ((await until(tab, `(${pane})?.dataset.place === 'side'`)).timed_out) {
+    throw new Error("The saved repair reader did not dock beside its request at 824px");
+  }
   await evaluate(tab, `(() => {
     const code = ${source};
     const line = [...code.querySelectorAll('[data-line]')].find(row => row.textContent.includes('Compare the same saved inputs'));
@@ -5256,15 +5260,33 @@ async function checkStartingSourceResize(tab, input, source, capture) {
   })()`;
   try {
     if ((await until(tab, sample)).timed_out) throw new Error("The narrow checked file did not show a scrolled source line");
-    if (input.capture_directory) await captureScreenshot(tab, path.join(input.capture_directory, `${capture}-split-601.png`));
-    await setViewport(tab, 600, 844);
-    if ((await until(tab, samePlace(true))).timed_out) throw new Error("Opening the sheet moved the visible checked source text");
-    if (input.capture_directory) await captureScreenshot(tab, path.join(input.capture_directory, `${capture}-sheet-600.png`));
-    await setViewport(tab, 601, 844);
-    if ((await until(tab, samePlace(false))).timed_out) throw new Error("Returning to the split moved the visible checked source text");
+    if (input.capture_directory) await captureScreenshot(tab, path.join(input.capture_directory, `${capture}-split-824.png`));
+    await setViewport(tab, 823, 844);
+    if ((await until(tab, `(${pane})?.dataset.place === 'sheet' && ${samePlace(true)}`)).timed_out) {
+      throw new Error("Opening the sheet moved the visible checked source text");
+    }
+    if (input.capture_directory) await captureScreenshot(tab, path.join(input.capture_directory, `${capture}-sheet-823.png`));
+    await setViewport(tab, 824, 844);
+    if ((await until(tab, `(${pane})?.dataset.place === 'side' && ${samePlace(false)}`)).timed_out) {
+      throw new Error("Returning to the split moved the visible checked source text");
+    }
   } finally {
     await evaluate(tab, "delete window.startingSourcePlace; true");
   }
+}
+
+// Compare the same starting result in Work and in its saved repair at 601px.
+async function captureStartingReaderAt601(tab, directory, where) {
+  const content = `document.querySelector('[data-baseline-output] .baseline-source-file')?.textContent`;
+  if ((await until(tab, `(${content})?.includes('t.Fatal("wrong")')`)).timed_out) {
+    throw new Error("The starting result had no checked source to compare at 601px");
+  }
+  await setViewport(tab, 601, 844);
+  for (const theme of ["light", "dark"]) {
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
+    await captureScreenshot(tab, path.join(directory, `starting-reader-${where}-601-${theme}.png`));
+  }
+  await setViewport(tab, 1440, 900);
 }
 
 // Verify that a long name wraps at a separator and keeps its exact selectable
@@ -6914,6 +6936,17 @@ async function runTestRepairScenario(dt, input, facts) {
     throw new Error("Failed baseline did not offer Prepare a fix: " +
       await evaluate(tab, "document.querySelector('.adoption-card')?.innerText"));
   }
+  if (input.capture_directory) {
+    const baselineResults = `Array.from(document.querySelectorAll('.adoption-actions button'))
+      .find(button => button.textContent.trim() === 'View test results')`;
+    await activateLogControl(tab, baselineResults);
+    await showBaselineLog(tab, "TestTotal", "example.com/orders/internal/calc");
+    await captureStartingReaderAt601(tab, input.capture_directory, "work");
+    await activateLogControl(tab, `document.querySelector('[data-baseline-output] .dp-close')`);
+    if ((await until(tab, `document.activeElement === (${baselineResults})`)).timed_out) {
+      throw new Error("Closing the starting result did not restore its Work control");
+    }
+  }
   await evaluate(tab, `(${requestGoal}).click()`);
   const saveRequest = `Array.from(document.querySelectorAll('main [data-brief-form] button')).find((button) =>
     button.textContent.trim() === 'Save request')`;
@@ -7183,6 +7216,7 @@ async function runTestRepairScenario(dt, input, facts) {
     const detail = await evaluate(tab, `document.querySelector('[data-baseline-output]')?.innerText.slice(0, 400)`);
     throw new Error("The repair did not reopen its starting check and saved log: " + detail);
   }
+  if (input.capture_directory) await captureStartingReaderAt601(tab, input.capture_directory, "request");
   await checkStartingTestSource(tab, input, {
     test: "TestTotal", pkg: "example.com/orders/internal/calc",
     path: "internal/calc/calc_test.go", expected: 't.Fatal("wrong")',
