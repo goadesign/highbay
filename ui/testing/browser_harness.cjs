@@ -2230,8 +2230,20 @@ async function runWorkingCopyReviewScenario(dt, input) {
     "Completing the check changed the working file or took its focus");
   if (checkedReads().length !== beforeCheck) throw new Error("Finishing the service opened a checked file automatically");
   await captureBriefScreens(tab, input.capture_directory, "build-earlier-working-file");
+  await setViewport(tab, 390, 844, true);
+  await pressEnter(tab);
+  await wait(`document.activeElement === (${nextSource}) && !document.querySelector('.dp .build-copy-file-detail')`,
+    "Back from the earlier working file did not focus Open checked files");
+  await wait(`(() => {
+    const control = (${nextSource});
+    const rect = control.getBoundingClientRect();
+    const body = control.closest('.dp-body').getBoundingClientRect();
+    return rect.top >= body.top && rect.bottom <= Math.min(body.bottom, innerHeight) &&
+      control.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+  })()`, "The checked files action was obscured after returning on the phone");
+  await captureBriefScreens(tab, input.capture_directory, "build-earlier-working-files-back");
   await setViewport(tab, 1440, 900);
-  await evaluate(tab, `(${nextSource}).focus(), (${nextSource}).click()`);
+  await pressEnter(tab);
   await wait(`Boolean(${row}) && document.querySelector(".dp-sub")?.textContent.includes('Checked files')`,
     "Open checked files did not open the saved file listing");
   await captureBriefScreens(tab, input.capture_directory, "build-checked-files");

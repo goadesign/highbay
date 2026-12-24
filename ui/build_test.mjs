@@ -21932,15 +21932,25 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
     assert.equal(fileRow.disabled, true);
     assert.equal(requests.length, beforeFinished, "finishing the service starts no file read");
 
-    await React.act(async () => button("Open checked files").click());
+    await React.act(async () => document.querySelector('[aria-label="Back to files"]').click());
+    const openChecked = button("Open checked files");
+    assert.ok(document.activeElement === openChecked, "Back after the check focuses the available checked files action");
+    await React.act(async () => openChecked.click());
     assert.deepEqual(openedSource, checked);
+    const checkedSelection = { ...selection, source: openedSource };
     await React.act(async () => root.render(React.createElement(view.exports.ServiceFilesPane, {
-      ...props(true), key: checkedCommit, selection: { ...selection, source: openedSource },
+      ...props(true), key: checkedCommit, selection: checkedSelection,
     })));
     await React.act(async () => document.querySelector('[aria-label="Open checked.go"]').click());
     assert.deepEqual(requests.slice(beforeFinished).map(({ operation }) => operation),
       ["list_service_commit_files", "get_service_commit_file"]);
     assert.equal(button("After")?.getAttribute("role"), "tab");
+    await React.act(async () => root.render(React.createElement(view.exports.ServiceFilesPane, {
+      ...props(false), key: checkedCommit, selection: checkedSelection, nextSource: undefined,
+    })));
+    await React.act(async () => document.querySelector('[aria-label="Back to files"]').click());
+    assert.ok(document.activeElement === document.querySelector(".dp h2"),
+      "Back focuses the heading when no replacement source is available");
     await React.act(async () => root.render(null));
     assert.equal(document.activeElement, buildOpener, "closing checked files returns to the original Build opener");
   } finally {

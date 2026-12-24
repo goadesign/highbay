@@ -72,6 +72,8 @@ export function ServiceFilesPane({
   const firstBuilder = useRef<string | undefined>(undefined);
   const opener = useRef<HTMLButtonElement | HTMLInputElement | null>(null);
   const searchInput = useRef<HTMLInputElement | null>(null);
+  const nextSourceButton = useRef<HTMLButtonElement | null>(null);
+  const heading = useRef<HTMLHeadingElement | null>(null);
   const body = useRef<HTMLDivElement | null>(null);
   const back = useRef<HTMLButtonElement | null>(null);
   const listScrollTop = useRef(0);
@@ -156,12 +158,20 @@ export function ServiceFilesPane({
     if (showingFile) {
       back.current?.focus({ preventScroll: true });
       if (body.current !== null) body.current.scrollTop = 0;
-    } else if (opener.current !== null) {
-      const rowAvailable = opener.current.isConnected && !opener.current.disabled;
-      (rowAvailable ? opener.current : searchInput.current)?.focus({ preventScroll: true });
-      if (body.current !== null) body.current.scrollTop = listScrollTop.current;
-      opener.current = null;
+      return;
     }
+    if (opener.current === null) return;
+    const listAvailable = available && !listUnavailable && missingPath === undefined;
+    if (listAvailable) {
+      const rowAvailable = opener.current.isConnected && !opener.current.disabled;
+      if (body.current !== null) body.current.scrollTop = listScrollTop.current;
+      (rowAvailable ? opener.current : searchInput.current)?.focus({ preventScroll: true });
+    } else {
+      if (body.current !== null) body.current.scrollTop = 0;
+      (nextSourceButton.current ?? heading.current)?.focus({ preventScroll: true });
+    }
+    opener.current = null;
+    // A changed source updates the content in place. Only navigation moves focus.
   }, [showingFile, missingPath]);
 
   function backToFiles() {
@@ -195,7 +205,7 @@ export function ServiceFilesPane({
           <LinkButton variant="text" disabled={busy} onClick={refresh}>Refresh</LinkButton>
         </>}
       </>}
-      bodyRef={body} back={showingFile ? { onClick: backToFiles, ref: back } : undefined}
+      headingRef={heading} bodyRef={body} back={showingFile ? { onClick: backToFiles, ref: back } : undefined}
       returnFocusTo={returnFocusTo} onClose={onClose}>
       {available ? null : (
         <div className="build-copy-note" role="status">
@@ -203,7 +213,7 @@ export function ServiceFilesPane({
             ? "Highbay checked this service. You’re viewing the earlier working files."
             : "These files are from an earlier state of this service."}
           {nextSource === undefined || onOpenSource === undefined ? null : <>
-            {" "}<LinkButton variant="text" onClick={() => onOpenSource(nextSource)}>{nextLabel}</LinkButton>
+            {" "}<LinkButton ref={nextSourceButton} variant="text" onClick={() => onOpenSource(nextSource)}>{nextLabel}</LinkButton>
           </>}
         </div>
       )}

@@ -94082,11 +94082,12 @@ onCollapse,
 onClose,
 returnFocusTo,
 back,
+headingRef: hostHeading,
 bodyRef,
 readingFooter,
 children
 }) {
-let asideRef = (0, import_react25.useRef)(null), headingRef = (0, import_react25.useRef)(null), openerRef = (0, import_react25.useRef)(null), onCloseRef = (0, import_react25.useRef)(onClose);
+let asideRef = (0, import_react25.useRef)(null), ownHeading = (0, import_react25.useRef)(null), headingRef = hostHeading ?? ownHeading, openerRef = (0, import_react25.useRef)(null), onCloseRef = (0, import_react25.useRef)(onClose);
 onCloseRef.current = onClose;
 let slotRef = (0, import_react25.useRef)(null), remainingHeading = (0, import_react25.useRef)(void 0), headingID2 = "dp-h-" + import_react25.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay";
 return (0, import_react25.useLayoutEffect)(() => {
@@ -132586,7 +132587,7 @@ onOpenSource,
 request,
 onClose
 }) {
-let [search, setSearch] = (0, import_react64.useState)(""), [page, setPage] = (0, import_react64.useState)(), [selected, setSelected] = (0, import_react64.useState)(), [missingPath, setMissingPath] = (0, import_react64.useState)(), [file2, setFile] = (0, import_react64.useState)(), [busy, setBusy] = (0, import_react64.useState)(!1), [failure2, setFailure] = (0, import_react64.useState)(), requestRef = (0, import_react64.useRef)(null), loadedSelection = (0, import_react64.useRef)(null), firstBuilder = (0, import_react64.useRef)(void 0), opener = (0, import_react64.useRef)(null), searchInput = (0, import_react64.useRef)(null), body = (0, import_react64.useRef)(null), back = (0, import_react64.useRef)(null), listScrollTop = (0, import_react64.useRef)(0), listUnavailable = failure2?.listUnavailable === !0, showingFile = selected !== void 0 && !listUnavailable, canRead = available && !busy, beginRead = (0, import_react64.useCallback)(() => {
+let [search, setSearch] = (0, import_react64.useState)(""), [page, setPage] = (0, import_react64.useState)(), [selected, setSelected] = (0, import_react64.useState)(), [missingPath, setMissingPath] = (0, import_react64.useState)(), [file2, setFile] = (0, import_react64.useState)(), [busy, setBusy] = (0, import_react64.useState)(!1), [failure2, setFailure] = (0, import_react64.useState)(), requestRef = (0, import_react64.useRef)(null), loadedSelection = (0, import_react64.useRef)(null), firstBuilder = (0, import_react64.useRef)(void 0), opener = (0, import_react64.useRef)(null), searchInput = (0, import_react64.useRef)(null), nextSourceButton = (0, import_react64.useRef)(null), heading = (0, import_react64.useRef)(null), body = (0, import_react64.useRef)(null), back = (0, import_react64.useRef)(null), listScrollTop = (0, import_react64.useRef)(0), listUnavailable = failure2?.listUnavailable === !0, showingFile = selected !== void 0 && !listUnavailable, canRead = available && !busy, beginRead = (0, import_react64.useCallback)(() => {
 requestRef.current?.abort();
 let controller = new AbortController();
 return requestRef.current = controller, setBusy(!0), controller.signal;
@@ -132619,7 +132620,17 @@ loadPage("", firstPage, [], lastCheckPath);
 }, [available, loadPage, selection]), (0, import_react64.useEffect)(() => () => requestRef.current?.abort(), []), (0, import_react64.useLayoutEffect)(() => {
 available || (requestRef.current?.abort(), setBusy(!1));
 }, [available]), (0, import_react64.useLayoutEffect)(() => {
-showingFile ? (back.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = 0)) : opener.current !== null && ((opener.current.isConnected && !opener.current.disabled ? opener.current : searchInput.current)?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = listScrollTop.current), opener.current = null);
+if (showingFile) {
+back.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = 0);
+return;
+}
+if (opener.current === null) return;
+if (available && !listUnavailable && missingPath === void 0) {
+let rowAvailable = opener.current.isConnected && !opener.current.disabled;
+body.current !== null && (body.current.scrollTop = listScrollTop.current), (rowAvailable ? opener.current : searchInput.current)?.focus({ preventScroll: !0 });
+} else
+body.current !== null && (body.current.scrollTop = 0), (nextSourceButton.current ?? heading.current)?.focus({ preventScroll: !0 });
+opener.current = null;
 }, [showingFile, missingPath]);
 function backToFiles() {
 if (requestRef.current?.abort(), setSelected(void 0), setFile(void 0), setBusy(!1), failure2?.stale && available && selection.source.type === "working_copy") {
@@ -132649,6 +132660,7 @@ refresh === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(impor
 /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(LinkButton, { variant: "text", disabled: busy, onClick: refresh, children: "Refresh" })
 ] })
 ] }),
+headingRef: heading,
 bodyRef: body,
 back: showingFile ? { onClick: backToFiles, ref: back } : void 0,
 returnFocusTo,
@@ -132658,7 +132670,7 @@ available ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("div", { class
 nextSource?.type === "checked" && selection.source.type === "working_copy" ? "Highbay checked this service. You\u2019re viewing the earlier working files." : "These files are from an earlier state of this service.",
 nextSource === void 0 || onOpenSource === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(import_jsx_runtime94.Fragment, { children: [
 " ",
-/* @__PURE__ */ (0, import_jsx_runtime94.jsx)(LinkButton, { variant: "text", onClick: () => onOpenSource(nextSource), children: nextLabel })
+/* @__PURE__ */ (0, import_jsx_runtime94.jsx)(LinkButton, { ref: nextSourceButton, variant: "text", onClick: () => onOpenSource(nextSource), children: nextLabel })
 ] })
 ] }),
 missingPath === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("div", { className: "build-copy-note", children: [
