@@ -210,8 +210,12 @@ func selectAgentActivity(
 	_, pendingBrief := briefs[launch.ChangeID]
 	changeID := workspaceAgentChange(role, launch, pendingBrief, updates[launch.ChangeID])
 	brief, hasBrief := briefs[changeID]
-	unopened := role.Role == "guide" && hasBrief && brief.ArchitectReadAt == nil
-	reading := role.Role == "guide" && hasBrief && brief.ArchitectReadAt != nil && brief.Outcomes == nil && role.Progress == nil
+	// The Architect opens or reads only a request whose last step asks it to
+	// act, as for the work it owes. Told to wait, or not yet sent, the request
+	// waits for the person or for Highbay, read or not.
+	owed := role.Role == "guide" && hasBrief && brief.architectActsNext()
+	unopened := owed && brief.ArchitectReadAt == nil
+	reading := owed && brief.ArchitectReadAt != nil && brief.Outcomes == nil && role.Progress == nil
 	result := &genhighbay.WorkspaceAgentActivity{Handle: role.Handle}
 	if role.Availability == "stopped" {
 		worker := role.Role == "builder" || role.Role == "test_writer"

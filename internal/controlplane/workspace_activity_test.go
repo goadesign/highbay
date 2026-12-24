@@ -4,6 +4,7 @@ package controlplane
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -351,6 +352,66 @@ func TestWorkspaceActivityLaunchChangesWaitVersion(t *testing.T) {
 	current, ok := agent.State.AsCurrent()
 	require.True(t, ok)
 	assert.Equal(t, "waiting_to_open", current.Status)
+}
+
+// TestWorkspaceActivityShowsTheArchitectOpeningOnlyARequestItOwes covers the
+// Architect launched for a saved repository request. Before its first read,
+// a sent request is waiting to be opened, or was stopped before it opened.
+// After a read, the request is being read until the Architect reports. A
+// request that told the Architect to wait, awaits the owner's retry, or is
+// not sent yet is neither, whatever the terminal is doing.
+func TestWorkspaceActivityShowsTheArchitectOpeningOnlyARequestItOwes(t *testing.T) {
+	t.Parallel()
+	read := time.Now().UTC()
+	tests := []struct {
+		name         string
+		delivery     briefDelivery
+		read         *time.Time
+		availability genhighbay.RoleAvailability
+		state        string
+		want         string // "", "stopped: <reason>", or a current status
+	}{
+		{"sent, before the first read", briefDelivery{State: "sent"}, nil, "running", "waiting", "waiting_to_open"},
+		{"sent to an attached session, before the first read", briefDelivery{State: "sent"}, nil, "connected", "waiting", "waiting_to_open"},
+		{"sent, stopped before the first read", briefDelivery{State: "sent"}, nil, "stopped", "ended", "stopped: before_open"},
+		{"read, then resumed after the checks passed", briefDelivery{State: "sent"}, &read, "running", "working", "reading"},
+		{"read, follow-up being sent", briefDelivery{State: "sent", Resume: "sending"}, &read, "running", "working", "reading"},
+		{"told to wait at its first read", briefDelivery{State: "sent", Resume: "owed"}, nil, "running", "waiting", ""},
+		{"attached session told to wait at its first read", briefDelivery{State: "sent", Resume: "owed"}, nil, "connected", "waiting", ""},
+		{"told to wait at its first read, then stopped", briefDelivery{State: "sent", Resume: "owed"}, nil, "stopped", "ended", ""},
+		{"read, then told to wait in the same turn", briefDelivery{State: "sent", Resume: "owed"}, &read, "running", "working", "working"},
+		{"follow-up awaiting the owner's retry", briefDelivery{State: "sent", Resume: "retry"}, nil, "running", "waiting", ""},
+		{"first notice awaiting the owner's retry", briefDelivery{State: "retry"}, nil, "running", "waiting", ""},
+		{"saved again for a new commit", briefDelivery{State: "queued"}, nil, "running", "waiting", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			delivery := tt.delivery
+			brief := briefRecord{ChangeID: "refunds", Owner: "alice", Delivery: &delivery, ArchitectReadAt: tt.read}
+			role := &genhighbay.TeamRoleState{
+				Role: "guide", Handle: "architect", Availability: tt.availability, State: tt.state,
+				Attention: "none", Assignment: "no_work", ObservedActivity: new("Answering in the terminal"),
+			}
+			facts := ObservedWorkspaceWork{LaunchTask: ArchitectTask{Kind: ArchitectBrief, ChangeID: "refunds"}}
+			work, changeID := selectAgentActivity(role, facts, map[string]briefRecord{"refunds": brief}, nil, "", false)
+			if tt.want == "" {
+				assert.Nil(t, work)
+				return
+			}
+			require.NotNil(t, work)
+			assert.Equal(t, "refunds", changeID)
+			if reason, found := strings.CutPrefix(tt.want, "stopped: "); found {
+				stopped, ok := work.State.AsStopped()
+				require.True(t, ok)
+				assert.Equal(t, reason, stopped.Reason)
+				return
+			}
+			current, ok := work.State.AsCurrent()
+			require.True(t, ok)
+			assert.Equal(t, tt.want, current.Status)
+		})
+	}
 }
 
 // TestWorkspaceActivityShowsTheDesignCheckInProgressOnTheProject proves that
