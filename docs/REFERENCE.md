@@ -6489,6 +6489,32 @@ services and release them after execution.
 
 ### Committed test module profiles
 
+The root `go.test.modules` lists the fixture modules Highbay prepares before
+an offline baseline run. When a test adds a package to a separate module,
+refresh that fixture's `go.mod` and `go.sum` from the packages the test builds
+or runs and add its directory to the declaration if needed. For example,
+the C4 client fixture declares Redis because the test compiles a mock using
+`redis.Options`. To check the fixture, prepare the declared modules in an
+empty module cache, then run the test with `GOPROXY=off`.
+
+CI reads the same declaration when it builds a module archive. Root test
+groups that use declared fixtures and the protobuf integration suite also
+read it when the exact archive is unavailable. Go uses private manifest
+copies during downloads, so preparation leaves the checkout clean.
+
+After changing a root dependency, run the fixture version check to identify
+the affected manifests.
+
+```sh
+go test -run '^TestCommittedFixtureVersions$' ./.github/scripts/modprime </dev/null
+```
+
+For each reported fixture, stage its test sources with the fixture's initial
+requirements in a disposable module. Apply the root versions reported by the
+check, keep the historical versions listed in the test, and run
+`GOWORK=off go mod tidy` there. Commit the resulting `go.mod` and `go.sum`,
+then run the version check and the affected offline tests.
+
 CI downloads the root module requirements and these committed profiles before
 running their respective full-suite partitions:
 

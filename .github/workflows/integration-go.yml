@@ -10,6 +10,9 @@ on:
         description: Restore the compiled package archive when the run is warm.
         type: boolean
         default: true
+      prepare-declared-fixtures:
+        description: Fetch the repository's declared fixtures when the exact module archive is missing.
+        type: boolean
       runner:
         type: string
         required: true
@@ -68,10 +71,15 @@ jobs:
           go-version-file: ${{ inputs.module }}/go.mod
           cache: false
       - uses: ./.github/actions/go-cache
+        id: compiler-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
           restore-compiled-packages: ${{ inputs.restore-compiled-packages }}
+      - name: Prepare declared fixtures when the exact module archive is unavailable
+        if: inputs.prepare-declared-fixtures && steps.compiler-cache.outputs.modules-hit != 'true'
+        working-directory: .
+        run: GOWORK=off go run -mod=readonly ./.github/scripts/modprime root declared </dev/null
       - name: Configure the Docker Hub mirror
         if: inputs.docker
         run: |

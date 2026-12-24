@@ -1143,31 +1143,8 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 //     waking Builder polling, preserved across restart, and cleared by the next
 //     successful verification start.
 func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
-	localHighbayVer := configureStudioGateHighbayProxy(t)
-
+	manifests := studioVerificationManifests(t)
 	twoFiles := studioTwoServiceFiles()
-	modInput := maps.Clone(twoFiles)
-	modInput["go.mod"] = "module example.com/studiobuild\n\ngo 1.27.3\n\nrequire (\n" +
-		"\tgithub.com/goadesign/highbay " + localHighbayVer + "\n" +
-		"\tgithub.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story") + "\n" +
-		"\tgithub.com/kr/text " + testmodule.KRTextVersion + "\n" +
-		"\tgo.opentelemetry.io/contrib/instrumentation/net/http/otelhttp " + testmodule.HighbayVersion(t, "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp") + "\n" +
-		"\tgo.opentelemetry.io/otel " + testmodule.HighbayVersion(t, "go.opentelemetry.io/otel") + "\n" +
-		"\tgoa.design/clue " + testmodule.HighbayVersion(t, "goa.design/clue") + "\n" +
-		"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
-		"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
-		"\tgoa.design/model " + testmodule.HighbayVersion(t, "goa.design/model") + "\n" +
-		"\tgolang.org/x/sync " + testmodule.HighbayVersion(t, "golang.org/x/sync") + "\n" +
-		")\n"
-	modInput["cmd_dep_anchor.go"] = "package studiobuild\n\nimport (\n" +
-		"\t_ \"github.com/goadesign/highbay/verify/service\"\n" +
-		"\t_ \"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp\"\n" +
-		"\t_ \"go.opentelemetry.io/otel\"\n" +
-		"\t_ \"goa.design/clue/clue\"\n" +
-		"\t_ \"goa.design/clue/health\"\n" +
-		"\t_ \"golang.org/x/sync/errgroup\"\n" +
-		")\n"
-	tidied := testmodule.Tidy(t, modInput)
 
 	// Seed the Studio repository and open build once so all three subtests
 	// exercise the real contract gate and verification runner with fresh runsDirs.
@@ -1183,20 +1160,16 @@ func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 			Timeout:   time.Hour,
 		}
 	})
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte(tidied["go.mod"]), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.sum"), []byte(tidied["go.sum"]), 0o600))
+	writeWorkspaceFiles(t, repo, manifests)
 	productionBuildGit(t, repo, "add", "go.mod", "go.sum")
 	productionBuildGit(t, repo, "commit", "-q", "-m", "Include highbay runtime module")
 	head := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "HEAD"))
 
-	sysEval, err := seedCP.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: twoFiles, Manifests: map[string]string{
-		"go.mod": tidied["go.mod"],
-		"go.sum": tidied["go.sum"],
-	}})
+	sysEval, err := seedCP.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: twoFiles, Manifests: manifests})
 	require.NoError(t, err)
 
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
-	card := confirmStudioChange(t, seedCP, "chg-auto-verify", head, twoFiles, tidied["go.mod"], sysEval.DesignDeps, sysEval)
+	card := confirmStudioChange(t, seedCP, "chg-auto-verify", head, twoFiles, manifests["go.mod"], sysEval.DesignDeps, sysEval)
 	_, err = addSingleAgreement(seedCP, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,

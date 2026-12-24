@@ -7,6 +7,7 @@ on:
     paths:
       - '**/go.mod'
       - '**/go.sum'
+      - 'go.test.modules'
       - 'internal/scaffold/templates/**'
       - 'internal/testmodule/testmodule.go'
       - 'internal/testmodule/prime.go'
@@ -18,6 +19,8 @@ on:
       - '.github/actions/browser-cache/action.yml'
       - '.github/actions/go-cache/action.yml'
       - '.github/scripts/browserprime/main.go'
+      - '.github/scripts/go-test.sh'
+      - '.github/scripts/modprime/main.go'
       - '.github/scripts/ux-scenarios.sh'
       - '.github/workflows/compiler-inputs.yml'
   workflow_call:

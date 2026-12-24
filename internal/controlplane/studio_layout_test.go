@@ -1045,33 +1045,8 @@ func copyIncidentsRepo(t *testing.T) string {
 	source := filepath.Join("..", "designeval", "testdata", "incidents_v2")
 	repo := filepath.Join(t.TempDir(), "incidents")
 	require.NoError(t, copyIncidentsSources(source, repo))
-	files := map[string]string{
-		"go.mod": "module example.com/incidents\n\ngo 1.24\n\nrequire (\n" +
-			"\tgithub.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story") + "\n" +
-			"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
-			"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
-			"\tgoa.design/model " + testmodule.HighbayVersion(t, "goa.design/model") + "\n" +
-			")\n",
-	}
-	require.NoError(t, filepath.WalkDir(repo, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		rel, err := filepath.Rel(repo, path)
-		if err != nil {
-			return err
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		files[filepath.ToSlash(rel)] = string(data)
-		return nil
-	}))
-	tidied := testmodule.Tidy(t, files)
-	for _, manifest := range []string{"go.mod", "go.sum"} {
-		require.NoError(t, os.WriteFile(filepath.Join(repo, manifest), []byte(tidied[manifest]), 0o600))
-	}
+	manifests := testmodule.FixtureManifests(t, "../../cmd/highbay/testdata/studio-gen")
+	writeWorkspaceFiles(t, repo, manifests)
 	productionBuildGit(t, repo, "init", "-b", "main")
 	productionBuildGit(t, repo, "add", "--", "design", "diagram", "docs", "services", "go.mod", "go.sum")
 	productionBuildGit(t, repo, "commit", "-m", "Seed incidents design")
