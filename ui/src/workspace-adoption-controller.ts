@@ -12,7 +12,8 @@ import type { ServiceFilesSource } from "./features/build/build-model";
 import type { Outcome } from "./transport";
 import type {
   BaselineTestFailure, CheckedFileSource, GetLegacyCleanupFileSourceRequest,
-  GetTestRepairFileRequest, LegacyCleanup, Operations, TesterCheckRecovery, TestRepair, WorkspaceAdoption, WorkspaceOverview,
+  GetTestRepairFileRequest, LegacyCleanup, Operations, TesterCheckRecovery, TestRepair, WorkspaceAdoption,
+  WorkspaceOpenBuild, WorkspaceOverview,
 } from "./types";
 import { changedCheckStatus, createCheckActions, type CheckActionsHost, type CheckSubject } from "./workspace-check-actions";
 
@@ -54,7 +55,11 @@ export type Evidence =
   | { kind: "affected_files"; selection: AffectedFilesSelection }
   | { kind: "repair_file"; file: RepairFileState; source?: CheckedFileSourceRead }
   | { kind: "cleanup_source"; selected: GetLegacyCleanupFileSourceRequest; baseCommit: string; source: CheckedFileSourceRead }
-  | { kind: "service_files"; selection: ServiceFilesSelection; opener?: HTMLElement }
+  // service_files belongs to the numbered Build it was opened in: build is
+  // that Build's exact started_at text, which only a new numbered Build
+  // changes. A successor target of that Build (a dependency update, or a
+  // change added or set aside) keeps it as earlier evidence.
+  | { kind: "service_files"; selection: ServiceFilesSelection; build: string; opener?: HTMLElement }
   // check_guide is How to check for the unconfirmed check opID.
   | { kind: "check_guide"; opID: string; subject: CheckSubject };
 
@@ -390,10 +395,21 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   }
 
   // openServiceFiles reads the source the owner explicitly opened from Build.
-  function openServiceFiles(selection: ServiceFilesSelection, opener?: HTMLElement) {
+  function openServiceFiles(selection: ServiceFilesSelection, build: string, opener?: HTMLElement) {
     if (!host.canAct()) return;
     const active = document.activeElement;
-    showEvidence({ kind: "service_files", selection, opener: opener ?? (active instanceof HTMLElement ? active : undefined) });
+    showEvidence({
+      kind: "service_files", selection, build, opener: opener ?? (active instanceof HTMLElement ? active : undefined),
+    });
+  }
+
+  // reconcileOpenBuild closes a Build files pane once the workspace reports
+  // another numbered Build or none: a rebuild, a new check, a merge or a
+  // dropped build. A successor target of the same Build keeps it.
+  function reconcileOpenBuild(openBuild: WorkspaceOpenBuild | undefined) {
+    const evidence = state.evidence;
+    if (evidence?.kind !== "service_files") return;
+    if (openBuild === undefined || openBuild.started_at !== evidence.build) clearEvidence();
   }
 
   // reconcileAffectedFiles closes the pane when a scan or baseline check
@@ -531,9 +547,13 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   }
 
   // followAddress closes the side place when the workspace moves to another
-  // address: what it shows belongs to the page it was opened on.
-  function followAddress(from: string, to: string) {
-    if (from !== to) clearEvidence();
+  // address: what it shows belongs to the page it was opened on. A Build files
+  // pane belongs to the open Build instead, so it stays while the new address
+  // still shows that Build (showsOpenBuild), as when adding a change moves a
+  // one-change Build to the Build address; reconcileOpenBuild ends it.
+  function followAddress(from: string, to: string, toShowsOpenBuild: boolean) {
+    if (from === to || state.evidence?.kind === "service_files" && toShowsOpenBuild) return;
+    clearEvidence();
   }
 
   // Read source for a recorded test without moving the saved output cursor.
@@ -808,6 +828,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     recheckRepositoryFindings,
     openRepairFile,
     openServiceFiles,
+    reconcileOpenBuild,
     reopenCheckedReview,
     openRepairSource,
     showRepairComparison,
