@@ -6618,7 +6618,7 @@ const buildFilesAction = `Array.from(document.querySelectorAll("#build-stage-det
 // action that opened them. It returns the new step's state.
 async function checkFilesFocusAcrossUpdate(tab, origin, viewport, theme) {
   const opener = buildFilesAction;
-  const describe = `({ slot: document.documentElement.dataset.rightSlot ?? null,
+  const describe = `({ slot: document.documentElement.dataset.paneSlot ?? null,
     files: document.querySelector(".dp") !== null,
     focus: document.activeElement?.tagName + " " + (document.activeElement?.textContent ?? "").trim().slice(0, 40) })`;
   await setViewportAndTheme(tab, { name: "desktop", width: 1440, height: 900 }, theme);
@@ -6652,9 +6652,6 @@ async function checkDetailSharesAgentsPlace(tab, viewport, theme) {
   const shown = (selector) => `(document.querySelector(${JSON.stringify(selector)})?.getClientRects().length ?? 0) > 0`;
   const composer = 'document.querySelector("#highbay-agents .workspace-channel textarea")';
   const opener = buildFilesAction;
-  const slot = (value) => value === undefined
-    ? "document.documentElement.dataset.rightSlot === undefined"
-    : `document.documentElement.dataset.rightSlot === "${value}"`;
   // The Agents box shows while the panel waits behind the files, and leaves
   // while the panel shows.
   const box = shown("#highbay-agents-toggle");
@@ -6662,7 +6659,7 @@ async function checkDetailSharesAgentsPlace(tab, viewport, theme) {
   const filesFocused = 'document.activeElement?.matches(".dp h2") === true';
   const expect = async (label, condition) => {
     if (!(await until(tab, condition)).timed_out) return;
-    const observed = await evaluate(tab, `({ slot: document.documentElement.dataset.rightSlot ?? null,
+    const observed = await evaluate(tab, `({ slot: document.documentElement.dataset.paneSlot ?? null,
       width: innerWidth, dock: ${shown("#highbay-agents")}, files: ${shown(".dp")},
       back: document.querySelector("#highbay-agents .ui-dock-return")?.innerText ?? null,
       draft: (${composer})?.value ?? null, box: ${box},
@@ -6699,33 +6696,34 @@ async function checkDetailSharesAgentsPlace(tab, viewport, theme) {
 
   await pressEnterOn(tab, opener);
   await settled("opening the files with the keyboard did not take the panel's place and focus the files",
-    `${slot("detail")} && !${shown("#highbay-agents")} && ${box} && ${filesFocused}`);
+    `${shown(".dp")} && !${shown("#highbay-agents")} && ${box} && ${filesFocused}`);
   await press("Agents", 'document.getElementById("highbay-agents-toggle")');
   await expect("Agents did not bring back the waiting panel with its draft and a way back to the files",
-    `${slot("agents")} && ${shown("#highbay-agents")} && !${shown(".dp")} && ${kept} && !${box} &&
+    `${shown("#highbay-agents")} && !${shown(".dp")} && ${kept} && !${box} &&
       document.querySelector("#highbay-agents .ui-dock-return")?.innerText.includes("Builder’s files")`);
   await setViewportAndTheme(tab, { name: "laptop", width: 1280, height: 820 }, theme);
   await expect("below 1360 px the files and the panel did not both show without overlapping",
-    `${slot()} && ${shown("#highbay-agents")} && ${shown(".dp")} && ${kept} &&
+    `${shown("#highbay-agents")} && ${shown(".dp")} && ${kept} &&
       document.querySelector(".dp").getBoundingClientRect().bottom <= document.getElementById("highbay-agents").getBoundingClientRect().top + 1`);
   await setViewportAndTheme(tab, desktop, theme);
   await expect("back at 1440 px the panel did not keep the place it had",
-    `${slot("agents")} && ${shown("#highbay-agents .ui-dock-return")} && ${kept}`);
+    `${shown("#highbay-agents .ui-dock-return")} && !${shown(".dp")} && ${kept}`);
   // The files' own action, pressed while they wait behind the panel, brings
   // them back rather than leaving them hidden or closing them.
   await press("The files' action", opener);
   await settled("the files' action did not bring back the waiting files",
-    `${slot("detail")} && ${shown(".dp")} && !${shown("#highbay-agents")} && ${filesFocused}`);
+    `${shown(".dp")} && !${shown("#highbay-agents")} && ${filesFocused}`);
   await press("Agents", 'document.getElementById("highbay-agents-toggle")');
   await settled("Agents did not come back in front of the files",
-    `${slot("agents")} && ${shown("#highbay-agents .ui-dock-return")} && ${kept}`);
+    `${shown("#highbay-agents .ui-dock-return")} && !${shown(".dp")} && ${kept}`);
   await press("The way back to the files", 'document.querySelector("#highbay-agents .ui-dock-return")');
-  await settled("the way back did not show and focus the files", `${slot("detail")} && ${shown(".dp")} && ${filesFocused}`);
+  await settled("the way back did not show and focus the files",
+    `${shown(".dp")} && !${shown("#highbay-agents")} && ${filesFocused}`);
   const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
   await tab.dt.send("Input.dispatchKeyEvent", { ...escape, type: "keyDown" }, tab.sessionId);
   await tab.dt.send("Input.dispatchKeyEvent", { ...escape, type: "keyUp" }, tab.sessionId);
   await settled("closing the files did not return focus to their action and show the panel with its draft",
-    `document.querySelector(".dp") === null && document.activeElement === (${opener}) && ${slot()} &&
+    `document.querySelector(".dp") === null && document.activeElement === (${opener}) &&
       ${shown("#highbay-agents")} && ${kept}`);
 
   // Leave the step as it was: no draft, and the panel on its earlier tab or closed.
@@ -7616,7 +7614,7 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
       if ((await until(tab, "document.querySelector('.dp[data-place=\"overlay\"]') !== null")).timed_out) {
         throw new Error(`answer-receipt: the review overlay is missing at ${viewport.width}px`);
       }
-      if (viewport.width >= 1360 && (await until(tab, `document.documentElement.dataset.rightSlot === "detail" &&
+      if (viewport.width >= 1360 && (await until(tab, `(document.querySelector('.dp[data-place="overlay"]')?.getClientRects().length ?? 0) > 0 &&
           (document.getElementById("highbay-agents")?.getClientRects().length ?? 0) === 0`)).timed_out) {
         throw new Error(`answer-receipt: the review overlay did not take the right side from Agents at ${viewport.width}px`);
       }
