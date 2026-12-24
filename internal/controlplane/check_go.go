@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -19,6 +20,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	goa "goa.design/goa/v3/pkg"
 
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/procgroup"
 )
 
@@ -92,6 +94,44 @@ func unconfirmedStopFault(span trace.Span, err error, step string) (fault error,
 	span.RecordError(err)
 	span.SetStatus(codes.Error, message)
 	return goa.Fault("%s", message), true
+}
+
+// stageModuleManifest copies the root and replacement manifests into dstDir
+// so the dependency download uses a writable module without source code.
+func stageModuleManifest(ctx context.Context, srcDir, dstDir string) (retErr error) {
+	root, err := os.OpenRoot(srcDir)
+	if err != nil {
+		return err
+	}
+	defer func() { retErr = errors.Join(retErr, root.Close()) }()
+	if err := os.MkdirAll(dstDir, 0o700); err != nil {
+		return fmt.Errorf("create manifest staging directory: %w", err)
+	}
+	var goMod string
+	for _, name := range []string{"go.mod", "go.sum"} {
+		src := filepath.Join(srcDir, name)
+		info, err := os.Lstat(src)
+		if errors.Is(err, os.ErrNotExist) && name == "go.sum" {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("stat %s for dependency download: %w", name, err)
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("%s is not a regular file", name)
+		}
+		raw, err := os.ReadFile(src)
+		if err != nil {
+			return fmt.Errorf("read %s for dependency download: %w", name, err)
+		}
+		if err := os.WriteFile(filepath.Join(dstDir, name), raw, 0o600); err != nil {
+			return fmt.Errorf("stage %s for dependency download: %w", name, err)
+		}
+		if name == "go.mod" {
+			goMod = string(raw)
+		}
+	}
+	return designeval.StageContractPackageInputs(ctx, dstDir, nil, map[string]string{"go.mod": goMod}, designeval.SourceFromRoot(root))
 }
 
 // runGo executes a command from its selected module in the operation's source.
@@ -197,4 +237,30 @@ func (op *checkOperation) goEnv(dir, step string) []string {
 		env = append(env, op.goTool.ResolveEnv...)
 	}
 	return env
+}
+
+// downloadModuleManifest prepares dependency inputs without loading Go source,
+// so a broken test can still reach the test runner and report a build failure.
+func (op *checkOperation) downloadModuleManifest(
+	ctx context.Context, mod string,
+) (moduleOutcome, bool, error) {
+	work, err := op.stageCheckModuleManifest(ctx, mod)
+	if err != nil {
+		return moduleOutcome{}, false, err
+	}
+	return op.runGoAt(ctx, mod, "download", work, "mod", "download")
+}
+
+// stageCheckModuleManifest writes the manifests a Go download can update
+// without changing the sealed source the offline checks use.
+func (op *checkOperation) stageCheckModuleManifest(ctx context.Context, mod string) (string, error) {
+	work, err := os.MkdirTemp(op.workPath("."), "manifest-")
+	if err != nil {
+		return "", err
+	}
+	src := filepath.Join(op.workPath("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
+	if err := stageModuleManifest(ctx, src, work); err != nil {
+		return "", err
+	}
+	return work, nil
 }

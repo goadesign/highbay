@@ -42,7 +42,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
-	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
 )
 
@@ -527,44 +526,6 @@ func newCheckHelperError(err error) *checkHelperError {
 	return e
 }
 
-// stageModuleManifest copies the root and replacement manifests into dstDir
-// so the dependency download uses a writable module without source code.
-func stageModuleManifest(ctx context.Context, srcDir, dstDir string) (retErr error) {
-	root, err := os.OpenRoot(srcDir)
-	if err != nil {
-		return err
-	}
-	defer func() { retErr = errors.Join(retErr, root.Close()) }()
-	if err := os.MkdirAll(dstDir, 0o700); err != nil {
-		return fmt.Errorf("create manifest staging directory: %w", err)
-	}
-	var goMod string
-	for _, name := range []string{"go.mod", "go.sum"} {
-		src := filepath.Join(srcDir, name)
-		info, err := os.Lstat(src)
-		if errors.Is(err, os.ErrNotExist) && name == "go.sum" {
-			continue
-		}
-		if err != nil {
-			return fmt.Errorf("stat %s for dependency download: %w", name, err)
-		}
-		if !info.Mode().IsRegular() {
-			return fmt.Errorf("%s is not a regular file", name)
-		}
-		raw, err := os.ReadFile(src)
-		if err != nil {
-			return fmt.Errorf("read %s for dependency download: %w", name, err)
-		}
-		if err := os.WriteFile(filepath.Join(dstDir, name), raw, 0o600); err != nil {
-			return fmt.Errorf("stage %s for dependency download: %w", name, err)
-		}
-		if name == "go.mod" {
-			goMod = string(raw)
-		}
-	}
-	return designeval.StageContractPackageInputs(ctx, dstDir, nil, map[string]string{"go.mod": goMod}, designeval.SourceFromRoot(root))
-}
-
 // runCheckHelper runs tool for the open build's builder copy. The workspace
 // lifetime gate and builder turn cover readiness, binding, the helper's whole
 // execution and cleanup, so assignment reads cannot move a copy still in use.
@@ -969,30 +930,4 @@ func (e *checkHelperError) err() error {
 		return errors.New(e.Message)
 	}
 	return goa.NewServiceError(errors.New(e.Message), e.Name, e.Timeout, e.Temporary, e.Fault)
-}
-
-// downloadModuleManifest prepares dependency inputs without loading Go source,
-// so a broken test can still reach the test runner and report a build failure.
-func (op *checkOperation) downloadModuleManifest(
-	ctx context.Context, mod string,
-) (moduleOutcome, bool, error) {
-	work, err := op.stageCheckModuleManifest(ctx, mod)
-	if err != nil {
-		return moduleOutcome{}, false, err
-	}
-	return op.runGoAt(ctx, mod, "download", work, "mod", "download")
-}
-
-// stageCheckModuleManifest writes the manifests a Go download can update
-// without changing the sealed source the offline checks use.
-func (op *checkOperation) stageCheckModuleManifest(ctx context.Context, mod string) (string, error) {
-	work, err := os.MkdirTemp(op.workPath("."), "manifest-")
-	if err != nil {
-		return "", err
-	}
-	src := filepath.Join(op.workPath("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
-	if err := stageModuleManifest(ctx, src, work); err != nil {
-		return "", err
-	}
-	return work, nil
 }
