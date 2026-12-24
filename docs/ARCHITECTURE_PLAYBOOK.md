@@ -1274,8 +1274,13 @@ recovery action from the operation evidence. Owner confirmation saves a
 stopped verdict for any queued report before removing the marker. Once
 operation cleanup finishes, the same write that releases the copy makes the
 current Tester's assignment unread. The assignment read and notice both derive
-from that saved state. A fresh report starts the next check. A newer target and
-a replacement directory do not release the copy.
+from that saved state. Reading it keeps the same delivery generation open, so
+a Tester whose response was lost can read the full assignment again, and the
+supervisor can remind an idle Tester once. Reports leave confirmed cleanup for
+the owner to finish. After cleanup, a report can start the next check when it
+entered with the current reissue and the Tester has read that assignment. The
+save checks those facts again after inspecting Git. A newer target and a
+replacement directory do not release the copy.
 
 When a Builder or Tester reads an assignment, the control plane prepares the
 reply, then reloads and validates the target under the card lock before it

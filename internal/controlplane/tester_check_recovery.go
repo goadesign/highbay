@@ -293,23 +293,6 @@ func (c *ControlPlane) retireTesterConfirmation(ctx context.Context, state proje
 	return testerConfirmationError(ctx, err)
 }
 
-// finishConfirmedTesterAdmission checks that cleanup can survive a restart
-// before a fresh report removes the confirmed operation from the build record.
-func (c *ControlPlane) finishConfirmedTesterAdmission(op *testerCheckOperation) error {
-	lock, held, err := lockCheckOperation(c.testerCheckDir(op.ID))
-	if held || err != nil {
-		return errors.Join(errTesterCheckHeld, err)
-	}
-	if lock == nil {
-		return nil
-	}
-	active, err := activeCheckEvidence(lock)
-	if active || err != nil {
-		return errors.Join(errTesterCheckHeld, err, releaseCheckLock(lock))
-	}
-	return errors.Join(c.cards.syncBuildDir(lock), releaseCheckLock(lock))
-}
-
 // testerConfirmationError keeps filesystem details in the server trace and
 // gives the owner a way to repeat the same confirmation after recovery.
 func testerConfirmationError(ctx context.Context, err error) error {

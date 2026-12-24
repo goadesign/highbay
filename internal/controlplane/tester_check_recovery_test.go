@@ -271,11 +271,17 @@ func TestTesterCheckRecoveryAfterFailedSave(t *testing.T) {
 	payload := &genhighbay.ReportTestsFinishedPayload{
 		ChangeID: "chg", RequestRevision: revision, CoverageStatements: []*genhighbay.TestCoverageStatement{},
 	}
-	failEvidenceSync.Store(true)
 	_, err = reopened.ReportTestsFinished(writer, payload)
-	require.ErrorContains(t, err, "A disk error interrupted cleanup of the earlier test check")
+	assertRefused(t, err, "conflict")
+	require.ErrorContains(t, err, "confirm the earlier check again")
+	stillHeld, err := reopened.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Equal(t, workspace.TesterCheckRecovery, stillHeld.TesterCheckRecovery)
 	reopened.reports.judge(t.Context(), "chg")
 	require.Equal(t, 1, copy.checked(), "confirmation cannot start a queued report")
+	require.NoError(t, reopened.ConfirmCheckStopped(user, confirm))
+	_, err = reopened.GetTestWriterAssignment(writer)
+	require.NoError(t, err)
 	failBuildSync.Store(true)
 	_, err = reopened.ReportTestsFinished(writer, payload)
 	require.ErrorContains(t, err, "Highbay accepted report 2")
@@ -376,6 +382,10 @@ func TestTesterConfirmationResumesQueuedReport(t *testing.T) {
 	require.Len(t, resumed, 1)
 	assert.Equal(t, AssignmentUnreadWork, resumed[0].Delivery)
 	assert.NotEqual(t, stoppedNotice.Generation, resumed[0].Generation)
+	stale := *second
+	stale.CoverageStatements = []*genhighbay.TestCoverageStatement{}
+	_, err = reopened.ReportTestsFinished(writer, &stale)
+	assertRefused(t, err, "assignment_unread")
 	assert.Empty(t, reopened.reports.reported(t.Context()), "the assignment requires a fresh report")
 	assert.Equal(t, 1, copy.checked(), "only report 1 was sent to the checker")
 	read, cancel := context.WithTimeout(writer, 5*time.Second)
@@ -390,6 +400,17 @@ func TestTesterConfirmationResumesQueuedReport(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, stopped.CheckedAt, recovered.CheckedAt)
 	assert.Equal(t, stepTesterReportAgain, recovered.Step)
+	opened, err := reopened.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	var openedNotices []AssignmentGeneration
+	for generation := range opened.Generations {
+		if generation.Role == "test_writer" {
+			openedNotices = append(openedNotices, generation)
+		}
+	}
+	require.Len(t, openedNotices, 1)
+	assert.Equal(t, AssignmentOpenedWork, openedNotices[0].Delivery)
+	assert.Equal(t, resumed[0].Generation, openedNotices[0].Generation, "the read keeps its existing generation")
 
 	_, err = reopened.DropBuild(user, &genhighbay.DropBuildPayload{
 		ChangeID: second.ChangeID, StartedAt: before.StartedAt,

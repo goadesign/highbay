@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -191,7 +192,8 @@ func TestAReportIsJudgedWithoutAnotherCall(t *testing.T) {
 
 // TestASecondReportDuringACheckIsJudgedAfterIt reports again while the first
 // report's check runs. If its commands stopped, the second report is judged.
-// An unconfirmed stop holds both reports until confirmation and a fresh report.
+// An unconfirmed stop holds both reports until confirmation. The Tester then
+// reads the reissued assignment before submitting a fresh report.
 func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -276,6 +278,9 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 				}))
 				blocked := waitForTests(t, cp, genhighbay.WrittenTestProgressKindCouldNotRun)
 				require.Equal(t, 2, blocked.TestWriter.Report)
+				assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
+				require.NoError(t, err)
+				assert.Equal(t, 2, assignment.Progress.Report)
 				wantReport = 3
 				wantStatement = "Statement from report three"
 				report(wantStatement)
@@ -725,6 +730,11 @@ func TestReportWithUnconfirmedStopStaysStoppedAfterRestart(t *testing.T) {
 	require.NotNil(t, state.TesterCheck)
 	user := asCaller("alice@example.com", CallerUser)
 	confirm := &genhighbay.ConfirmCheckStoppedPayload{OpID: state.TesterCheck.ID}
+	// Hold a report in its Git inspection while the owner confirms the stop
+	// and the Tester reads the assignment. Its admission predates both.
+	stalePayload := *payload
+	stalePayload.CoverageStatements = []*genhighbay.TestCoverageStatement{}
+	stale := startTesterReportPausedInGit(t, reopened, writer, &stalePayload)
 
 	type assignmentRead struct {
 		work *genhighbay.TestWriterAssignmentOutcome
@@ -763,19 +773,69 @@ func TestReportWithUnconfirmedStopStaysStoppedAfterRestart(t *testing.T) {
 	assert.Equal(t, failure.CheckedAt, recovery.CheckedAt)
 	assert.Contains(t, recovery.Step, "Report the tests again")
 	assertRefused(t, reopened.ConfirmCheckStopped(user, confirm), "conflict")
-	afterRead, err := reopened.assignmentGenerations(t.Context())
+	opened, err := reopened.deriveTestWriterWork(writer, principal)
 	require.NoError(t, err)
-	for generation := range afterRead.Generations {
-		assert.NotEqual(t, "test_writer", generation.Role, "reading the assignment retires its notice")
+	openedNotice, err := opened.notice()
+	require.NoError(t, err)
+	assert.Equal(t, AssignmentOpenedWork, openedNotice.Delivery)
+	assert.True(t, openedNotice.Owed())
+
+	// The first response may have been lost after the read marker was saved.
+	retry, cancelRetry := context.WithTimeout(writer, 3*time.Second)
+	defer cancelRetry()
+	replayed, err := reopened.GetTestWriterAssignment(retry)
+	if assert.NoError(t, err, "the opened assignment remains available until submission") {
+		assert.Equal(t, work, replayed)
 	}
-	waiting, cancelWait := context.WithTimeout(writer, 100*time.Millisecond)
-	defer cancelWait()
-	_, err = reopened.GetTestWriterAssignment(waiting)
-	assert.ErrorIs(t, err, context.DeadlineExceeded, "the already-read assignment waits for new work")
+	assertRefused(t, stale(), "assignment_unread")
+	current := mustStartedBuild(t, reopened, user, payload.ChangeID)
+	assert.Equal(t, 1, current.TestWriter.Report, "the in-flight report cannot consume the reissue")
+	assert.Zero(t, recheck.checked(), "the in-flight report cannot start another check")
 	_, err = reopened.ReportTestsFinished(writer, payload)
 	require.NoError(t, err)
 	retried := waitForTests(t, reopened, genhighbay.WrittenTestProgressKindNeedsChanges)
 	assert.Equal(t, 2, retried.TestWriter.Report)
+}
+
+// startTesterReportPausedInGit admits one report to Git inspection. Its
+// returned function releases the Git command and collects the report result.
+func startTesterReportPausedInGit(
+	t *testing.T, cp *ControlPlane, caller context.Context, payload *genhighbay.ReportTestsFinishedPayload,
+) func() error {
+	t.Helper()
+	realGit, err := exec.LookPath("git")
+	require.NoError(t, err)
+	bin := t.TempDir()
+	entered, release := filepath.Join(bin, "entered"), filepath.Join(bin, "release")
+	shim := `#!/bin/sh
+case "$*" in
+  *" show-ref --verify --quiet refs/heads/highbay/tests-"*)
+    if mkdir "$HIGHBAY_TEST_REPORT_ENTERED" 2>/dev/null; then
+        while [ ! -f "$HIGHBAY_TEST_REPORT_RELEASE" ]; do sleep 0.02; done
+    fi ;;
+esac
+exec "$HIGHBAY_TEST_REPORT_GIT" "$@"
+`
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "git"), []byte(shim), 0o700))
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("HIGHBAY_TEST_REPORT_GIT", realGit)
+	t.Setenv("HIGHBAY_TEST_REPORT_ENTERED", entered)
+	t.Setenv("HIGHBAY_TEST_REPORT_RELEASE", release)
+	resume := sync.OnceFunc(func() { assert.NoError(t, os.WriteFile(release, nil, 0o600)) })
+	t.Cleanup(resume)
+	finished := make(chan error, 1)
+	go func() {
+		_, err := cp.ReportTestsFinished(caller, payload)
+		finished <- err
+	}()
+	require.Eventually(t, func() bool {
+		_, err := os.Stat(entered)
+		return err == nil
+	}, 5*time.Second, 10*time.Millisecond, "the report reached Git inspection")
+	return func() error {
+		resume()
+		return receive(t, finished)
+	}
 }
 
 // testerConfirmationWaitTeam signals after a waiting read derives its work.

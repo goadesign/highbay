@@ -143,15 +143,14 @@ func (s testWriterWorkSnapshot) fingerprint() string {
 // it wait server-side instead of spinning. Reported and accepted use the
 // cycle's read marker. Dropped and could_not_run use outcomeRead because
 // the Tester may have read its assignment before receiving either verdict.
-// A resubmission assignment becomes news once when the copy is freed.
+// An assignment remains available until the Tester submits its report,
+// including when a stopped check's cleanup releases the copy.
 func (s testWriterWorkSnapshot) waiting() bool {
 	switch s.kind {
 	case genhighbay.TestWriterWorkKindNoWork, genhighbay.TestWriterWorkKindWaiting:
 		return true
 	case genhighbay.TestWriterWorkKindReported, genhighbay.TestWriterWorkKindAccepted:
 		return s.cycle.read
-	case genhighbay.TestWriterWorkKindAssigned:
-		return s.cycle.state == testsReadyToResubmit && s.cycle.read
 	case genhighbay.TestWriterWorkKindCouldNotRun, genhighbay.TestWriterWorkKindDropped:
 		return s.cycle.outcomeRead
 	}
@@ -159,8 +158,8 @@ func (s testWriterWorkSnapshot) waiting() bool {
 }
 
 // notice identifies an unread outcome or a cycle that still needs the Tester.
-// The initial checkout keeps its generation until the Tester reports.
-// A resubmission assignment uses one notice to reopen the same checkout.
+// Initial and reissued assignments keep their generation until the Tester
+// reports, changing from unread to opened after a material read.
 func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
 	if s.startup != nil {
 		generation, err := assignmentGeneration(s.startup)
@@ -176,9 +175,6 @@ func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
 			return AssignmentGeneration{}, nil
 		}
 	case genhighbay.TestWriterWorkKindAssigned, genhighbay.TestWriterWorkKindFindings:
-		if s.waiting() {
-			return AssignmentGeneration{}, nil
-		}
 		delivery = AssignmentUnreadWork
 		if s.cycle.read {
 			delivery = AssignmentOpenedWork

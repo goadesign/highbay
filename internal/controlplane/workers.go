@@ -330,7 +330,8 @@ func (c *ControlPlane) readTestWriterAssignment(
 // caller's change at the build's revision: the build's report number rises by
 // one, the test writer's state becomes reported and any earlier verdict is
 // cleared. It returns the reported work outcome (never assignment material)
-// and wakes the report checker without waiting for it.
+// and wakes the report checker without waiting for it. After a stopped check,
+// only a report for the current, already-read reissue can replace its verdict.
 func (c *ControlPlane) ReportTestsFinished(
 	ctx context.Context,
 	p *genhighbay.ReportTestsFinishedPayload,
@@ -353,7 +354,7 @@ func (c *ControlPlane) ReportTestsFinished(
 	defer c.reportMu.Unlock()
 
 	c.mu.RLock()
-	held, err := c.workerOwnedBuild(principal, p.ChangeID)
+	held, state, err := c.loadWorkerBuild(principal, p.ChangeID)
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, recordBuildError(span, err, "load build")
@@ -371,11 +372,8 @@ func (c *ControlPlane) ReportTestsFinished(
 			p.ChangeID, saved.RequestRevision, p.RequestRevision,
 		))
 	}
-	if !saved.TestWriter.Read && saved.ReportNumber == 0 && saved.TestWriter.State == testsAssigned {
-		return nil, recordBuildError(span, genhighbay.MakeAssignmentUnread(fmt.Errorf(
-			"Change %s's build started after your last read: stop your current work, then call get_test_writer_assignment.",
-			saved.ChangeID,
-		)), "check assignment read")
+	if err := checkTesterReportAdmission(saved, saved, state.TesterCheck); err != nil {
+		return nil, err
 	}
 
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
@@ -426,7 +424,7 @@ func (c *ControlPlane) ReportTestsFinished(
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	held, err = c.workerOwnedBuild(principal, p.ChangeID)
+	held, state, err = c.loadWorkerBuild(principal, p.ChangeID)
 	if err != nil {
 		return nil, recordBuildError(span, err, "load build")
 	}
@@ -448,11 +446,8 @@ func (c *ControlPlane) ReportTestsFinished(
 			p.ChangeID, held.file.RequestRevision, p.RequestRevision,
 		))
 	}
-	if !held.file.TestWriter.Read && held.file.ReportNumber == 0 && held.file.TestWriter.State == testsAssigned {
-		return nil, recordBuildError(span, genhighbay.MakeAssignmentUnread(fmt.Errorf(
-			"Change %s's build started after your last read: stop your current work, then call get_test_writer_assignment.",
-			held.file.ChangeID,
-		)), "check assignment read")
+	if err := checkTesterReportAdmission(saved, held.file, state.TesterCheck); err != nil {
+		return nil, err
 	}
 	candidates, err := coverageCandidates(held.file)
 	if err != nil {
@@ -461,27 +456,12 @@ func (c *ControlPlane) ReportTestsFinished(
 	if err := testwriter.ValidateCoverageReferences(p.CoverageStatements, candidates); err != nil {
 		return nil, genhighbay.MakeInvalidCoverage(err)
 	}
-	state, err := c.cards.loadProjectBuilds()
-	if err != nil {
-		return nil, recordBuildError(span, err, "read tester check admission")
-	}
-	if op := state.TesterCheck; op != nil {
-		if op.Confirmed {
-			if err := c.finishConfirmedTesterAdmission(op); err != nil {
-				span.RecordError(err)
-				span.SetStatus(codes.Error, "complete test check cleanup")
-				if errors.Is(err, errTesterCheckHeld) {
-					return nil, genhighbay.MakeConflict(errors.New("Highbay could not finish test check cleanup. Ask the project owner to check storage and confirm the earlier check again."))
-				}
-				return nil, genhighbay.MakeConflict(errors.New("A disk error interrupted cleanup of the earlier test check. Ask the project owner to check storage, then report again."))
-			}
-			state.TesterCheck = nil
-		} else if status, err := c.testerCheckState(op); status == checkOperationUnconfirmed {
-			if err != nil {
-				span.RecordError(err)
-			}
-			return nil, recordBuildError(span, genhighbay.MakeConflict(errTesterCheckHeld), "read tester check admission")
+	if status, err := c.testerCheckState(state.TesterCheck); status == checkOperationUnconfirmed {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "read tester check admission")
 		}
+		return nil, genhighbay.MakeConflict(errTesterCheckHeld)
 	}
 	held.file.ReportNumber++
 	held.file.TestWriter = testWriterAssignment{
@@ -506,6 +486,32 @@ func (c *ControlPlane) ReportTestsFinished(
 	}
 	snap := testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindReported, cycle: cycleFromBuild(held.file)}
 	return snap.outcome(nil), nil
+}
+
+// checkTesterReportAdmission keeps cleanup with the owner and requires a read
+// of the original or reissued assignment where applicable. A report that
+// began before the current reissue cannot use a later read to replace it.
+func checkTesterReportAdmission(admitted, current buildFile, op *testerCheckOperation) error {
+	if op != nil && op.Confirmed {
+		return genhighbay.MakeConflict(errors.New(
+			"Highbay could not finish test check cleanup. Ask the project owner to check storage and confirm the earlier check again.",
+		))
+	}
+	if current.TestWriter.State == testsReadyToResubmit &&
+		(admitted.TestWriter.State != testsReadyToResubmit ||
+			admitted.ReportNumber != current.ReportNumber || !current.TestWriter.Read) {
+		return genhighbay.MakeAssignmentUnread(fmt.Errorf(
+			"Change %s's test assignment was reissued. Call get_test_writer_assignment, then report again.",
+			current.ChangeID,
+		))
+	}
+	if !current.TestWriter.Read && current.ReportNumber == 0 && current.TestWriter.State == testsAssigned {
+		return genhighbay.MakeAssignmentUnread(fmt.Errorf(
+			"Change %s's build started after your last read: stop your current work, then call get_test_writer_assignment.",
+			current.ChangeID,
+		))
+	}
+	return nil
 }
 
 // workerOwnedBuild loads the build of the caller's change changeID for worker

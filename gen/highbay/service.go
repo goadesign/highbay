@@ -781,7 +781,8 @@ type Service interface {
 	// which then counts as unread, and so does each verdict of Highbay's check.
 	// When the owner confirms a stopped check and its cleanup finishes, the same
 	// assignment becomes unread again with its stopped verdict and saved coverage.
-	// The first material read of a new build joins the working copy to the build's
+	// The Tester can read that assignment again until submitting a report. The
+	// first material read of a new build joins the working copy to the build's
 	// branch, highbay/tests-<n> at the build's base, and writes the required
 	// tests' generated folder into the copy. A copy with uncommitted work on an
 	// earlier tests build branch first gets that work committed there; a clean
@@ -794,9 +795,10 @@ type Service interface {
 	// are finished. An accepted report raises the report number by one, clears the
 	// earlier verdict, and returns reported with its valid next calls and no
 	// assignment material. Highbay checks the tests against the saved Story and
-	// returns the verdict through get_test_writer_assignment. If an earlier test
-	// check is waiting for the project owner to confirm its commands stopped, the
-	// call refuses the report and saves nothing.
+	// returns the verdict through get_test_writer_assignment. If the owner still
+	// needs to confirm or finish cleanup of an earlier test check, the call
+	// refuses the report and saves nothing. Once cleanup finishes, the Tester must
+	// read the reissued assignment before reporting again.
 	ReportTestsFinished(context.Context, *ReportTestsFinishedPayload) (res *TestWriterAssignmentOutcome, err error)
 	// Take the exact proposal and its open questions out of Needs you so the owner
 	// can review it later. The proposal stays available to read, answer, and agree
