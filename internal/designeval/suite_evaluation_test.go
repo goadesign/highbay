@@ -251,7 +251,8 @@ func stageSuiteFixture(t *testing.T, base ContractFilesClosure) (string, map[str
 	require.NoError(t, stageSnapshot(staged, base.Manifests))
 	require.NoError(t, StageContractPackageInputs(t.Context(), staged, base.Files, base.Manifests, base.Source))
 	require.NoError(t, stageSnapshot(suiteDir, files))
-	resolveGeneratedFixturePackages(t, suiteDir, append(GoEnv(), "GOCACHE="+testmodule.CompilerCache(t)), "./design")
+	env := append(GoEnv(), "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
+	resolveGeneratedFixturePackages(t, suiteDir, env, "./design")
 	for _, name := range []string{"go.mod", "go.sum"} {
 		data, err := os.ReadFile(filepath.Join(suiteDir, name))
 		require.NoError(t, err)
