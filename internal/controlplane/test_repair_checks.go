@@ -384,8 +384,11 @@ func (op *checkOperation) checkRepair(
 	if original || shared {
 		var err error
 		originalPackages, coverageFailure, err = op.startingRepairPackages(ctx)
-		if err != nil || (original && coverageFailure != nil) {
+		if err != nil {
 			return checkHelperResult{Repair: coverageFailure}, op.finish(err)
+		}
+		if original && coverageFailure != nil {
+			return checkHelperResult{Repair: coverageFailure}, op.complete()
 		}
 	}
 
@@ -394,8 +397,12 @@ func (op *checkOperation) checkRepair(
 	if !slices.Contains(op.copy.modules, module) {
 		return checkHelperResult{}, op.finish(errors.New("the repair snapshot has no selected Go module"))
 	}
-	if outcome, err := op.downloadRepairModules(ctx, module); err != nil || outcome != nil {
-		return checkHelperResult{Repair: outcome}, op.finish(err)
+	outcome, err := op.downloadRepairModules(ctx, module)
+	if err != nil {
+		return checkHelperResult{}, op.finish(err)
+	}
+	if outcome != nil {
+		return checkHelperResult{Repair: outcome}, op.complete()
 	}
 	needs, err := op.checkModuleToolRequirements(ctx, module)
 	if err != nil {

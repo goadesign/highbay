@@ -458,7 +458,8 @@ func decodeCheckHelperResult(raw []byte, tool string) (checkHelperResult, error)
 	if r.OriginalTestProof != nil && r.Repair == nil {
 		return checkHelperResult{}, errors.New("a shared original test proof requires a candidate repair result")
 	}
-	if r.CleanupError != "" && (r.Error != nil || r.Check == nil && r.Baseline == nil && r.Repair == nil && r.Update == nil) {
+	if r.CleanupError != "" && (r.Error != nil ||
+		r.Check == nil && r.Baseline == nil && r.Repair == nil && r.Update == nil && r.ModuleFloors == nil) {
 		return checkHelperResult{}, errors.New("the check helper reported a cleanup failure without a result")
 	}
 	if r.Baseline != nil {

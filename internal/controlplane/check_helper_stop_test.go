@@ -201,6 +201,58 @@ func TestHelperResultStandsOnceItsFilesAreRecovered(t *testing.T) {
 	}
 }
 
+// TestRepairSetupVerdictStandsOnceItsFilesAreRecovered runs the original
+// test proof when Go cannot download a module's dependencies: the starting
+// commit's module, then the tested one. The helper cannot remove the check's
+// files once the setup verdict is ready; the project server's recovery
+// removes them and the verdict stands, as the baseline's does.
+func TestRepairSetupVerdictStandsOnceItsFilesAreRecovered(t *testing.T) {
+	t.Parallel()
+	for _, failing := range []string{"base", repairHybridModule} {
+		t.Run(failing, func(t *testing.T) {
+			t.Parallel()
+			checkGo := newFakeCheckGo(t)
+			checkGo.setOnRun(func(command *checkGoCommand) (string, string, int) {
+				manifest, err := os.ReadFile(filepath.Join(command.Dir, "go.mod"))
+				if command.Args[0] == "mod" && err == nil && string(manifest) == "module example.test/"+failing+"\n" {
+					return "", "the module's dependencies are unavailable\n", 1
+				}
+				return "", "", 0
+			})
+			cp := newControlPlane(t, Options{
+				CardsDir: filepath.Join(realTempDir(t), "cards"), CheckHelper: checkGo.checkHelper(t), CheckTimeout: time.Minute,
+			})
+			start := cp.checkHelper
+			cp.checkHelper = func() *exec.Cmd {
+				cmd := start()
+				cmd.Env = append(cmd.Env, checkHelperScratchFaultEnv+"="+checkScratchFaultFilesLeft)
+				return cmd
+			}
+			var scratch string
+			result, err := cp.runExportedModuleCheck(t.Context(), newOperationID(), checkToolOriginalTests,
+				func(source string, evidence *os.Root) (string, error) {
+					if dir := filepath.Dir(source); dir != evidence.Name() {
+						scratch = dir
+						t.Cleanup(func() { assert.NoError(t, os.RemoveAll(dir)) })
+					}
+					for _, module := range []string{"base", repairHybridModule} {
+						writeTree(t, filepath.Join(source, module), map[string]string{"go.mod": "module example.test/" + module + "\n"})
+					}
+					return "", nil
+				})
+			if scratch == "" {
+				t.Skip("the test host has no short executable directory on the data volume")
+			}
+			require.NoError(t, err)
+			require.NotNil(t, result.Repair)
+			assert.Equal(t, "setup_failed", result.Repair.State, "the verdict stands")
+			require.NotNil(t, result.Repair.Message)
+			assert.Contains(t, *result.Repair.Message, "could not prepare this snapshot's Go dependencies")
+			assert.NoDirExists(t, scratch)
+		})
+	}
+}
+
 // TestKeptActiveMarkerOutranksTheHelpersReport verifies the project server's
 // answer once a check helper exits. A kept active marker means the check's Go
 // commands may still run, whatever the helper sent. Only the trace reads the
