@@ -1141,7 +1141,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 
 		finish := server.RecordRoleActivity(t.Context(), caller, "", "Reviewing the design", nil)
 		require.NotNil(t, finish, "the freshly started user-owned Skeptic can report")
-		finish(true, "", "")
+		finish(controlplane.RoleStepRetain, "", "")
 		require.NoError(t, report("", "Reviewing from the new session"))
 		assert.Error(t, report(program, "Reporting from the previous session"))
 		caller.Program = program

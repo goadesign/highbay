@@ -6,6 +6,7 @@ package project
 
 import (
 	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -41,8 +42,9 @@ type (
 		// worker for the latest accepted target.
 		resumeTarget genhighbay.BuildTargetID
 		resumes      map[string]workerResume
-		// activity keeps the most recent Highbay work step for each registered role.
-		activity map[string]*roleActivity
+		// activity keeps each registered role's Highbay work steps: its last
+		// accepted result and its calls still running.
+		activity map[string]*roleSteps
 		// notices records delivery for the exact generations the owner still
 		// reports as unread, opened, or temporarily unavailable.
 		notices map[assignmentNoticeKey]assignmentDelivery
@@ -78,11 +80,18 @@ type (
 		// since is when Highbay started the operation described by step.
 		since time.Time
 		build *controlplane.BuildIdentity
-		// pending is true until the operation accepts this step.
+		// pending is true while the operation that published this step runs.
 		pending bool
-		// previous is the last accepted step in the same build or guide turn.
-		// Accepted steps have no previous pointer.
-		previous *roleActivity
+	}
+	// roleSteps holds one role's Highbay steps within its build or turn.
+	roleSteps struct {
+		// done is the step the last accepted result left, or nil when that
+		// result asked the role to wait or none was accepted.
+		done *roleActivity
+		// running holds the calls still in flight that started after the
+		// result in done, oldest first. A call that started before an
+		// accepted result is superseded and leaves this list.
+		running []*roleActivity
 	}
 )
 
@@ -505,38 +514,50 @@ func readManagedLaunch(labels map[string]string) *genhighbay.ManagedAgentLaunch 
 }
 
 // recordRoleActivity publishes the build identity read by the control plane,
-// without waiting for the team supervisor to observe the new build.
+// without waiting for the team supervisor to observe the new build. A call for
+// another build supersedes the earlier build's result and calls. The returned
+// callback ends this call: a refusal only removes it, so the role shows its
+// newest remaining call or its last accepted result. An accepted result
+// replaces that result and supersedes every call that started before this
+// one. A superseded call, or one whose turn or program ended, changes nothing.
 func (o *teamObservation) recordRoleActivity(
 	now func() time.Time,
 	role, callerID, changeID, activity string, build *controlplane.BuildIdentity,
-) func(bool, string, string) {
+) func(controlplane.RoleStepEnd, string, string) {
 	key := activityKey(role, callerID)
+	step := &roleActivity{changeID: changeID, step: activity, build: build, since: now(), pending: true}
 	o.mu.Lock()
-	previous := o.activity[key]
-	if previous != nil && previous.pending {
-		previous = previous.previous
-	}
-	if previous != nil && build != nil && (previous.build == nil || !sameBuild(*previous.build, *build)) {
-		previous = nil
-	}
-	step := &roleActivity{
-		changeID: changeID, step: activity, build: build,
-		since: now(), pending: true, previous: previous,
-	}
 	if o.activity == nil {
-		o.activity = make(map[string]*roleActivity)
+		o.activity = make(map[string]*roleSteps)
 	}
-	o.activity[key] = step
+	steps := o.activity[key]
+	if steps == nil {
+		steps = &roleSteps{}
+		o.activity[key] = steps
+	}
+	if build != nil {
+		otherBuild := func(a *roleActivity) bool { return a.build == nil || !sameBuild(*a.build, *build) }
+		if steps.done != nil && otherBuild(steps.done) {
+			steps.done = nil
+		}
+		steps.running = slices.DeleteFunc(steps.running, otherBuild)
+	}
+	steps.running = append(steps.running, step)
 	o.mu.Unlock()
-	return func(accepted bool, savedChangeID, completedActivity string) {
+	return func(end controlplane.RoleStepEnd, savedChangeID, completedActivity string) {
 		o.mu.Lock()
 		defer o.mu.Unlock()
-		if o.activity[key] != step {
+		if o.activity[key] != steps {
 			return
 		}
-		if accepted {
+		i := slices.Index(steps.running, step)
+		if i < 0 {
+			return
+		}
+		switch end {
+		case controlplane.RoleStepRetain:
 			next := *step
-			next.pending, next.previous = false, nil
+			next.pending = false
 			if completedActivity != "" {
 				next.step = completedActivity
 				next.since = now()
@@ -544,21 +565,32 @@ func (o *teamObservation) recordRoleActivity(
 			if savedChangeID != "" {
 				next.changeID = savedChangeID
 			}
-			o.activity[key] = &next
-		} else if step.previous != nil {
-			o.activity[key] = step.previous
-		} else {
+			steps.done, steps.running = &next, slices.Delete(steps.running, 0, i+1)
+		case controlplane.RoleStepClear:
+			steps.done, steps.running = nil, slices.Delete(steps.running, 0, i+1)
+		default:
+			steps.running = slices.Delete(steps.running, i, i+1)
+		}
+		if steps.done == nil && len(steps.running) == 0 {
 			delete(o.activity, key)
 		}
 	}
 }
 
-// currentRoleActivity selects the role's own step in the relevant build. The
-// caller holds the observation's read lock.
+// currentRoleActivity selects the role's own step in the relevant build: its
+// newest call still running, or else its last accepted result. The caller
+// holds the observation's read lock.
 func (o *teamObservation) currentRoleActivity(state *genhighbay.TeamRoleState) *roleActivity {
-	step := o.activity[activityKey(state.Role, state.Handle)]
-	if step == nil {
-		step = o.activity[state.Role]
+	steps := o.activity[activityKey(state.Role, state.Handle)]
+	if steps == nil {
+		steps = o.activity[state.Role]
+	}
+	if steps == nil {
+		return nil
+	}
+	step := steps.done
+	if n := len(steps.running); n > 0 {
+		step = steps.running[n-1]
 	}
 	if step != nil && !o.workBelongsToRole(state, step.build) {
 		return nil

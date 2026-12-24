@@ -709,9 +709,10 @@ func (f *teamServiceFixture) BindAssignments(read AssignmentReader) {
 }
 
 // RecordRoleActivity updates the fixture's role snapshot after a work step.
+// Like the project's owner, its callback ends only the step it published.
 func (f *teamServiceFixture) RecordRoleActivity(
 	_ context.Context, caller Principal, changeID, activity string, _ *BuildIdentity,
-) func(bool, string, string) {
+) func(RoleStepEnd, string, string) {
 	if f.replacedProgram != "" && caller.Program == f.replacedProgram {
 		return nil
 	}
@@ -734,14 +735,15 @@ func (f *teamServiceFixture) RecordRoleActivity(
 				f.pendingActivities = make(map[string]bool)
 			}
 			f.pendingActivities[key] = true
-			return func(accepted bool, savedChangeID, completedActivity string) {
+			return func(end RoleStepEnd, savedChangeID, completedActivity string) {
 				f.mu.Lock()
 				defer f.mu.Unlock()
 				if i < len(f.snapshot.Roles) && f.snapshot.Roles[i] == &next {
 					delete(f.pendingActivities, key)
 					roles := slices.Clone(f.snapshot.Roles)
-					if accepted {
-						saved := next
+					saved := next
+					switch end {
+					case RoleStepRetain:
 						if completedActivity != "" {
 							saved.Activity = &completedActivity
 						}
@@ -749,7 +751,10 @@ func (f *teamServiceFixture) RecordRoleActivity(
 							saved.ActiveChangeID = &savedChangeID
 						}
 						roles[i] = &saved
-					} else {
+					case RoleStepClear:
+						saved.Activity, saved.ActiveChangeID = nil, nil
+						roles[i] = &saved
+					default:
 						roles[i] = state
 					}
 					f.snapshot.Roles = roles

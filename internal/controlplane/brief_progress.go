@@ -113,11 +113,10 @@ func (brief *briefRecord) noteArchitectStep(next *genhighbay.BriefNextActionOutc
 		return false
 	}
 	resume := delivery.Resume
-	switch next.Action.Kind() {
-	case genhighbay.BriefNextActionKindContinueDesign, genhighbay.BriefNextActionKindReadyToDraft:
+	switch kind := next.Action.Kind(); {
+	case kind == genhighbay.BriefNextActionKindContinueDesign || kind == genhighbay.BriefNextActionKindReadyToDraft:
 		resume = ""
-	case genhighbay.BriefNextActionKindWaitForChecks, genhighbay.BriefNextActionKindWorkspace,
-		genhighbay.BriefNextActionKindChooseService, genhighbay.BriefNextActionKindRestartForCurrentCommit:
+	case architectToldToWait(next):
 		resume = "owed"
 	}
 	if resume == delivery.Resume {
@@ -125,6 +124,23 @@ func (brief *briefRecord) noteArchitectStep(next *genhighbay.BriefNextActionOutc
 	}
 	delivery.Resume = resume
 	return true
+}
+
+// architectToldToWait reports whether next tells the Architect to wait for
+// Highbay's checks or for the person before it continues the request. A nil
+// next gives no step. noteArchitectStep saves such a step as an owed
+// follow-up, and the Architect's operation activity ends with it.
+func architectToldToWait(next *genhighbay.BriefNextActionOutcome) bool {
+	if next == nil {
+		return false
+	}
+	switch next.Action.Kind() {
+	case genhighbay.BriefNextActionKindWaitForChecks, genhighbay.BriefNextActionKindWorkspace,
+		genhighbay.BriefNextActionKindChooseService, genhighbay.BriefNextActionKindRestartForCurrentCommit:
+		return true
+	default:
+		return false
+	}
 }
 
 // claimBriefNotice takes the notices one Architect message carries, under the

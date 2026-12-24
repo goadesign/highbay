@@ -87,7 +87,7 @@ func TestStudioMultiBuilderTerminalIsolationAndShrink(t *testing.T) {
 	caller := controlplane.Principal{Kind: controlplane.CallerBuilder, CallerID: h2, Program: program}
 	finish := server.RecordRoleActivity(t.Context(), caller, "chg-1", "Checking correlator", &build1)
 	require.NotNil(t, finish)
-	finish(true, "", "")
+	finish(controlplane.RoleStepRetain, "", "")
 
 	teamSnap, err := server.ReadTeam(t.Context())
 	require.NoError(t, err)

@@ -12,13 +12,35 @@ import (
 // for its current assignment outcome.
 const WaitingForBuilderAssignment = "Waiting for an assignment"
 
-// operationActivity records a work step before the endpoint starts it and
-// returns its completion callback. Polling and browsing have no step.
-type operationActivity func(context.Context, Principal, string, any) func(result any, accepted bool)
+type (
+	// operationActivity records a work step before the endpoint starts it and
+	// returns its completion callback. Polling and browsing have no step.
+	operationActivity func(context.Context, Principal, string, any) func(result any, accepted bool)
+	// RoleStepEnd says what a finished operation leaves as the role's current
+	// work step: the step from before it, its own or a named next step, or
+	// none when its result hands the next action to the person or Highbay.
+	// The Team owner applies it through RecordRoleActivity's callback.
+	RoleStepEnd uint8
+)
+
+const (
+	// RoleStepRestore ends a refused operation: the role shows what it would
+	// have shown had the operation never run, its newest remaining call or
+	// its last accepted result.
+	RoleStepRestore RoleStepEnd = iota
+	// RoleStepRetain ends an accepted operation whose agent works on: the
+	// role keeps the operation's step, or the next step named with it.
+	RoleStepRetain
+	// RoleStepClear ends an accepted operation whose result asks the agent
+	// to wait: the role shows no Highbay step until its next operation.
+	RoleStepClear
+)
 
 // beginOperationActivity reads the worker's build from its owner before the
 // endpoint starts. It leaves long operations visible while they are running.
-// An operation refusal restores prior work without changing a newer step.
+// An operation refusal restores prior work without changing a newer step. An
+// Architect operation whose result tells the Architect to wait clears its
+// step, so its terminal's later work is never shown as that operation.
 func (c *ControlPlane) beginOperationActivity(
 	ctx context.Context, principal Principal, name string, req any,
 ) func(result any, accepted bool) {
@@ -69,27 +91,39 @@ func (c *ControlPlane) beginOperationActivity(
 		return nil
 	}
 	return func(result any, accepted bool) {
-		var savedChangeID, completedActivity string
+		end, savedChangeID, completedActivity := RoleStepRestore, "", ""
 		if accepted {
+			end = RoleStepRetain
 			switch name {
 			case "propose_change":
 				savedChangeID = result.(*genhighbay.ChangeCard).ChangeID
+			case "get_brief":
+				// A result that tells the Architect to wait hands the next action
+				// to the person or Highbay, so the read is no longer its work. A
+				// Skeptic's read stays its own work.
+				brief := result.(*genhighbay.ArchitectBrief)
+				if principal.Kind == CallerGuide && architectToldToWait(brief.NextAction) {
+					end = RoleStepClear
+				}
 			case "record_brief_outcomes", "address_brief_correction":
-				next := result.(*genhighbay.BriefDirectionStatus).NextAction.Action.Kind()
-				if next == genhighbay.BriefNextActionKindReadyToDraft || next == genhighbay.BriefNextActionKindContinueDesign {
+				next := result.(*genhighbay.BriefDirectionStatus).NextAction
+				switch kind := next.Action.Kind(); {
+				case architectToldToWait(next):
+					end = RoleStepClear
+				case kind == genhighbay.BriefNextActionKindReadyToDraft || kind == genhighbay.BriefNextActionKindContinueDesign:
 					completedActivity = "Drafting the proposal"
 				}
 			case "get_builder_assignment":
+				// A Builder read without actionable material restores the previous step.
 				outcome := result.(*genhighbay.BuilderAssignmentOutcome)
-				assignment := builderOutcomeAssignment(outcome)
-				accepted = assignment != nil && assignment.ChangeID == changeID
-				if accepted {
+				if assignment := builderOutcomeAssignment(outcome); assignment == nil || assignment.ChangeID != changeID {
+					end = RoleStepRestore
+				} else {
 					completedActivity = "Implementing the change"
 				}
 			}
 		}
-		// A Builder read without actionable material restores the previous step.
-		finish(accepted, savedChangeID, completedActivity)
+		finish(end, savedChangeID, completedActivity)
 	}
 }
 

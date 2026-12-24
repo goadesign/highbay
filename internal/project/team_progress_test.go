@@ -627,7 +627,7 @@ func TestConnectedArchitectShowsItsLastReport(t *testing.T) {
 
 	seen := reportedRole(t, &obs, guide, reportCaller{outside: true}, progress, nil)
 	assert.Equal(t, progress, obs.roleState(now, seen, "").Progress, "the Architect is working on what it reported")
-	finish(true, "", "")
+	finish(controlplane.RoleStepRetain, "", "")
 	dated(seen, now, "unknown", "the operation returned")
 	dated(seen, quiet, "unknown", "a quiet minute later")
 	obs.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{
@@ -706,7 +706,7 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	working := roleOf(t, reopened, "guide")
 	assert.Equal(t, "working", working.State)
 	assert.Nil(t, working.Progress, "the new program's work is not the earlier report")
-	finish(true, "", "")
+	finish(controlplane.RoleStepRetain, "", "")
 	record, roles := reopened.currentTeam()
 	require.NotNil(t, reopened.guide(record, roles).LastReport)
 	assert.Equal(t, "Reviewing delivery options", reopened.guide(record, roles).LastReport.Headline)
@@ -904,7 +904,7 @@ func TestReadWorkspaceTeamReportsPendingActivityState(t *testing.T) {
 	key := controlplane.RoleActivityKey("guide", "guide-123")
 	assert.True(t, wt.PendingActivities[key], "in-flight operation must be flagged pending on ReadWorkspaceTeam")
 
-	finish(true, "", "")
+	finish(controlplane.RoleStepRetain, "", "")
 	wt, err = server.ReadWorkspaceTeam(t.Context())
 	require.NoError(t, err)
 	assert.False(t, wt.PendingActivities[key], "completed operation must clear its pending marker on ReadWorkspaceTeam")
@@ -1094,7 +1094,7 @@ func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
 	assert.Nil(t, server.RecordRoleActivity(t.Context(), previous, build.ChangeID, "Old work", &build))
 	finish := server.RecordRoleActivity(t.Context(), caller, build.ChangeID, "Checking the code", &build)
 	require.NotNil(t, finish)
-	finish(true, "", "")
+	finish(controlplane.RoleStepRetain, "", "")
 
 	// A new Highbay launch invalidates the user reporter before the terminal
 	// is saved, even if the retirement event for its old binding arrives late.
@@ -1126,7 +1126,7 @@ func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
 	caller.Terminal = "t-b2"
 	finish = server.RecordRoleActivity(t.Context(), caller, build.ChangeID, "Checking the restarted client", &build)
 	require.NotNil(t, finish, "an activity step can claim reporting before the first checklist")
-	finish(true, "", "")
+	finish(controlplane.RoleStepRetain, "", "")
 	assert.Empty(t, server.state.sessions[handle].Program)
 	previous.Terminal, previous.Program = "t-b2", replacement.after.Program
 	assert.Nil(t, server.RecordRoleActivity(t.Context(), previous, build.ChangeID, "Old launch work", &build))

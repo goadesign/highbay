@@ -72,7 +72,7 @@ func TestArchitectForegroundWatch(t *testing.T) {
 			}
 			finish := observation.recordRoleActivity(func() time.Time { return now }, guide.Role, guide.Handle, "", "Reviewing the request", nil)
 			if !test.pending {
-				finish(true, "", "")
+				finish(controlplane.RoleStepRetain, "", "")
 			}
 			state := observation.roleState(now, guide, "")
 			assert.Equal(t, test.want, state.State)
@@ -129,7 +129,7 @@ func TestUnreportedTerminalUsesWorkEvidence(t *testing.T) {
 	observation.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{
 		{Handle: builder.Handle, WatchingOnThisServer: true},
 	}}, true)
-	finish(true, "", "")
+	finish(controlplane.RoleStepRetain, "", "")
 	quiet := observation.roleState(now, builder, "")
 	assert.Equal(t, "unknown", quiet.State,
 		"a finished operation says what the Builder did, and a background watch can run during a model turn")
@@ -270,7 +270,7 @@ func TestUnreportedTerminalKeepsLastChecklist(t *testing.T) {
 	require.NotNil(t, working.Progress)
 	assert.Equal(t, "Updating the dependencies", working.Progress.Headline)
 	assert.Nil(t, history, "live work is not history")
-	finish(true, "", "")
+	finish(controlplane.RoleStepRetain, "", "")
 	dated(server, "unknown", "Updating the dependencies", "the operation returned")
 
 	// Its own Chorus watch in the foreground shows the worker waiting, with
@@ -317,7 +317,7 @@ func TestUnreportedTerminalKeepsLastChecklist(t *testing.T) {
 	assert.Equal(t, "working", working.State)
 	assert.Nil(t, working.Progress, "the new program did not make that report")
 	require.NotNil(t, history)
-	finish(true, "", "")
+	finish(controlplane.RoleStepRetain, "", "")
 
 	// Highbay's own start of the handle ends every earlier report for good.
 	// The new program's first report, made before Highbay sees it start or
@@ -374,7 +374,7 @@ func TestUnreportedTerminalKeepsLastChecklist(t *testing.T) {
 	}()}})
 	working, _ = shown(reopened)
 	require.NotNil(t, working.Progress, "the same program is still working")
-	finish(true, "", "")
+	finish(controlplane.RoleStepRetain, "", "")
 
 	// An ended program is a stopped role that keeps its last report.
 	observe(reopened, hc.Event{Terminal: "t2", Change: hc.Finished{}})

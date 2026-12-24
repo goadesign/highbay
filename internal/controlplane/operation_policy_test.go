@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
@@ -130,6 +131,135 @@ func TestRecordBriefOutcomesMovesArchitectActivityToDrafting(t *testing.T) {
 	_, err = update(guide, nil)
 	require.NoError(t, err)
 	readActivity(guide, "Updating the design draft")
+}
+
+// TestArchitectStepEndsWithItsResult covers each Architect operation whose
+// result can tell it to wait for Highbay's checks or for the person. While
+// the operation runs, its step is the Architect's work. A result that tells
+// it to wait leaves no step, so a terminal still working shows its own title
+// or no Architect row, never the finished operation. Any other result keeps
+// or names the next step, and a refusal restores the step from before.
+func TestArchitectStepEndsWithItsResult(t *testing.T) {
+	t.Parallel()
+	const owner, id = "owner", "refunds"
+	const saved, current genhighbay.RepositoryCommit = "2222222222222222222222222222222222222222",
+		"1111111111111111111111111111111111111111"
+	next := func(actor string, action genhighbay.BriefNextAction) *genhighbay.BriefNextActionOutcome {
+		return &genhighbay.BriefNextActionOutcome{Actor: actor, Action: action}
+	}
+	restart := next("person", genhighbay.NewBriefNextActionRestartForCurrentCommit(
+		&genhighbay.RestartForCurrentCommit{SavedCommit: saved, Commit: current}))
+	checks := next("highbay", genhighbay.NewBriefNextActionWaitForChecks(&genhighbay.BriefChecksInProgress{Commit: current}))
+	workspace := next("person", genhighbay.NewBriefNextActionWorkspace(&genhighbay.BriefWorkspaceAction{Action: "run_baseline"}))
+	record := next("architect", genhighbay.NewBriefNextActionRecordOutcomes(&genhighbay.BriefChecksInProgress{Commit: current}))
+	ready := next("architect", genhighbay.NewBriefNextActionReadyToDraft(&genhighbay.ReadyToDraft{}))
+	continueDesign := next("architect", genhighbay.NewBriefNextActionContinueDesign(&genhighbay.ContinueDesign{Commit: current}))
+	payloads := map[string]any{
+		"get_brief":                &genhighbay.GetBriefPayload{ChangeID: id},
+		"record_brief_outcomes":    &genhighbay.RecordBriefOutcomesPayload{ChangeID: id},
+		"address_brief_correction": &genhighbay.AddressBriefCorrectionPayload{ChangeID: id},
+	}
+	tests := []struct {
+		name, operation, running string
+		next                     *genhighbay.BriefNextActionOutcome // nil refuses the operation
+		want                     string                             // the step afterwards, "" for none
+	}{
+		{"read told to restart at the current commit", "get_brief", "Reading the brief", restart, ""},
+		{"read with outcomes to record", "get_brief", "Reading the brief", record, "Reading the brief"},
+		{"refused read", "get_brief", "Reading the brief", nil, "Updating the design draft"},
+		{"outcomes recorded while the checks run", "record_brief_outcomes", "Defining outcomes", checks, ""},
+		{"outcomes recorded, ready to draft", "record_brief_outcomes", "Defining outcomes", ready, "Drafting the proposal"},
+		{"correction answered, the person's step waits", "address_brief_correction", "Answering the correction", workspace, ""},
+		{"correction answered, design continues", "address_brief_correction", "Answering the correction",
+			continueDesign, "Drafting the proposal"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			team := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{{
+				Role: "guide", Handle: "architect", Availability: "running", State: "working",
+				Attention: "none", Assignment: "no_work",
+			}}}}
+			cp := newControlPlane(t, Options{
+				CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t),
+				Team: &TeamBinding{Owner: owner, Service: team},
+			})
+			saveBriefFixture(t, cp, owner, id, "Track refund requests.")
+			recorder := sdktrace.NewTracerProvider().Tracer("test")
+			guide := asCaller(owner, CallerGuide)
+			architect := func() genhighbay.TeamRoleState {
+				t.Helper()
+				snapshot, err := team.ReadTeam(guide)
+				require.NoError(t, err)
+				return *snapshot.Roles[0]
+			}
+			// An earlier accepted step, which a refusal restores and a wait does not.
+			draft := authorizeOperation("update_draft", func(context.Context, any) (any, error) {
+				return nil, nil
+			}, recorder, cp.beginOperationActivity, ignoreOperation)
+			_, err := draft(guide, nil)
+			require.NoError(t, err)
+
+			var running genhighbay.TeamRoleState
+			operation := authorizeOperation(tt.operation, func(context.Context, any) (any, error) {
+				running = architect()
+				switch {
+				case tt.next == nil:
+					return nil, genhighbay.MakeNotFound(errors.New("no such request"))
+				case tt.operation == "get_brief":
+					return &genhighbay.ArchitectBrief{ChangeID: id, NextAction: tt.next}, nil
+				default:
+					return &genhighbay.BriefDirectionStatus{NextAction: tt.next}, nil
+				}
+			}, recorder, cp.beginOperationActivity, ignoreOperation)
+			_, err = operation(guide, payloads[tt.operation])
+			assert.Equal(t, tt.next == nil, err != nil)
+			assert.Equal(t, new(tt.running), running.Activity, "the operation's step while it runs")
+			after := architect()
+			if tt.want != "" {
+				assert.Equal(t, new(tt.want), after.Activity)
+				return
+			}
+			assert.Nil(t, after.Activity)
+			assert.Nil(t, after.ActiveChangeID)
+
+			// The Agents list reads the request as a wait result saved it.
+			read := time.Now().UTC()
+			briefs := map[string]briefRecord{id: {
+				ChangeID: id, Owner: owner, ArchitectReadAt: &read,
+				Delivery: &briefDelivery{State: "sent", Resume: "owed"},
+			}}
+			for _, session := range []struct {
+				availability genhighbay.RoleAvailability
+				launch       ArchitectTask
+				link         string
+			}{
+				{"running", ArchitectTask{Kind: ArchitectBrief, ChangeID: id}, id}, // Highbay started it for the request
+				{"connected", ArchitectTask{}, ""},                                 // attached by the person
+			} {
+				facts := ObservedWorkspaceWork{LaunchTask: session.launch}
+				during, ended := running, after
+				during.Availability, ended.Availability = session.availability, session.availability
+				work, _ := selectAgentActivity(&during, facts, briefs, nil, "", false)
+				require.NotNil(t, work)
+				shown, ok := work.State.AsCurrent()
+				require.True(t, ok)
+				assert.Equal(t, new(tt.running), shown.Headline, "%s: the step while it runs", session.availability)
+
+				work, _ = selectAgentActivity(&ended, facts, briefs, nil, "", false)
+				assert.Nil(t, work, "%s: no Architect row without a title of its own", session.availability)
+
+				ended.ObservedActivity = new("Answering in the terminal")
+				work, changeID := selectAgentActivity(&ended, facts, briefs, nil, "", false)
+				require.NotNil(t, work)
+				shown, ok = work.State.AsCurrent()
+				require.True(t, ok)
+				assert.Equal(t, "working", shown.Status)
+				assert.Equal(t, new("Answering in the terminal"), shown.Headline, "%s: the terminal's own work", session.availability)
+				assert.Equal(t, session.link, changeID)
+			}
+		})
+	}
 }
 
 // TestWorkerActivityUsesCurrentBuild starts work before the assignment

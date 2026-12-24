@@ -180,13 +180,16 @@ func (s *Server) SaveParallelBuilderLimit(ctx context.Context, limit int) error 
 }
 
 // RecordRoleActivity publishes the in-flight Highbay work step. The returned
-// callback restores the prior accepted step on failure. Herdr and Chorus
-// still report liveness. A call from a program that no longer runs the role
-// publishes nothing and returns nil: its work is not the role's.
+// callback ends it as the operation's controlplane.RoleStepEnd says: a
+// refusal leaves the role's last accepted result, and a cleared step leaves
+// none.
+// Herdr and Chorus still report liveness. A call from a program that no
+// longer runs the role publishes nothing and returns nil: its work is not the
+// role's.
 func (s *Server) RecordRoleActivity(
 	ctx context.Context, caller controlplane.Principal, changeID, activity string,
 	build *controlplane.BuildIdentity,
-) func(bool, string, string) {
+) func(controlplane.RoleStepEnd, string, string) {
 	// An attach that replaces the program saves the new one under this lock
 	// and then clears the role's activity: a step published before it is
 	// cleared, and none is published after it.
