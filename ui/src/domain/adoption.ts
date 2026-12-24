@@ -1,7 +1,7 @@
 // Pure presentation helpers for first-use existing-repository Discover state.
 import type {
   BaselineCheck, BaselineTestFailurePage, BaselineTestSource, BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration, ServiceImportReview,
-  TestRepair, WorkspaceAdoption, WorkspaceChange,
+  RunningRepositoryCheck, TestRepair, WorkspaceAdoption, WorkspaceChange,
 } from "../types";
 import { migrationRowLabel } from "./migration";
 import type { CheckLogSection } from "./check-log";
@@ -332,9 +332,39 @@ export function stoppableCheck(adoption: WorkspaceAdoption | undefined): Reposit
       return check?.state === "running" ? { opID: check.op_id, check: "dependencies" } : undefined;
     }
     case "wait_for_baseline":
-      return adoption.baseline?.state === "running" ? { opID: adoption.baseline.op_id, check: "baseline" } : undefined;
+      // Highbay cannot stop a check no runner of this server follows.
+      return adoption.baseline?.state === "running" && adoption.running_check?.progress.type !== "unobserved"
+        ? { opID: adoption.baseline.op_id, check: "baseline" } : undefined;
   }
 }
+
+// runningCheckStatus says what Highbay observed of a running check last, as
+// a sentence: its step, the packages whose tests finished, or that Highbay
+// cannot follow it. The card and the activity row show the same words. go
+// test reports no total, so the count never implies remaining work.
+// lastHeard dates the observation to the page's last contact with Highbay.
+export function runningCheckStatus({ progress }: RunningRepositoryCheck, lastHeard = false): string {
+  const heard = lastHeard ? " when last heard" : "";
+  switch (progress.type) {
+    case "preparing":
+      return `${progress.value.step === "source" ? "Copying the committed module" : "Downloading Go modules"}${heard}.`;
+    case "testing": {
+      const { finished, failed } = progress.value;
+      if (finished === 0) {
+        return lastHeard ? "Running tests. No package had finished when last heard." : "Running tests. No package has finished yet.";
+      }
+      const counted = `${finished} ${finished === 1 ? "package" : "packages"} finished`;
+      return failed === 0 ? `Running tests: ${counted}${heard}.` : `Running tests: ${counted}, ${failed} failed${heard && `,${heard}`}.`;
+    }
+    case "unobserved":
+      return "Started before this Highbay server started.";
+  }
+}
+
+// unobservedCheckDetail explains a running check no runner of this server
+// follows, which Stop cannot reach.
+export const unobservedCheckDetail = "This server can't follow or stop it. Highbay shows its outcome once the " +
+  "check's files are released.";
 
 // restartableCheck returns the check the owner stopped on the checked-out
 // commit, which only its restart starts again.
@@ -680,7 +710,9 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeVariant: "accent",
         badgeLabel: "Running",
         heading: "Baseline tests",
-        detail: "These tests show which failures were already present before your change.",
+        detail: adoption.running_check === undefined
+          ? "These tests show which failures were already present before your change."
+          : runningCheckStatus(adoption.running_check),
         stale: false,
       };
     case "stopping":

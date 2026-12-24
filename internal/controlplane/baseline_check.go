@@ -240,6 +240,7 @@ func (c *ControlPlane) startBaselineCheck(
 	}
 	operation, stop := context.WithCancelCause(context.WithoutCancel(ctx))
 	c.activeAdoptionBaseline, c.stopActiveCheck = result.OpID, stop
+	c.beginRunningCheck(result.OpID)
 	c.work.begin(checkWork)
 	go func() {
 		defer stop(nil)
@@ -361,6 +362,7 @@ func (c *ControlPlane) saveBaselineOutcome(accepted genhighbay.BaselineCheck, ou
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.stopActiveCheck = nil
+	c.endRunningCheck(accepted.OpID)
 	unconfirmed := outcome.FailureReason != nil && *outcome.FailureReason == "cleanup_failed"
 	if !unconfirmed {
 		defer func() { c.activeAdoptionBaseline = "" }()
@@ -425,6 +427,7 @@ func (c *ControlPlane) runBaselineHelper(
 		return interruptedBaseline("time_limit", "The baseline reached its time limit while preparing the committed source."), nil
 	}
 	cancelPreparation()
+	op.progress = func(progress checkHelperProgress) { c.observeCheckProgress(accepted.OpID, progress) }
 	result, err := c.runBoundModuleCheck(ctx, op, checkToolBaseline, lock, "", remaining)
 	if err == nil && unparsable != nil && result.Baseline != nil && result.Baseline.State == "passed" {
 		return nil, incompleteImportReview(unparsable)
@@ -536,6 +539,7 @@ func (op *checkOperation) checkBaseline(
 	}
 	cancelPreparation()
 	local = ctx
+	op.report.step(checkStepModules)
 	fixtureSetup, ok, err := op.prepareDeclaredTestModules(ctx)
 	if err != nil {
 		return nil, op.finish(err)
@@ -559,7 +563,8 @@ func (op *checkOperation) checkBaseline(
 	if err := op.requireCheckTools(needs); err != nil {
 		return nil, op.finish(err)
 	}
-	capture := baselineTestCapture{output: op.out, source: op.workPath("src")}
+	capture := baselineTestCapture{output: op.out, source: op.workPath("src"), report: op.report}
+	op.report.step(checkStepTests)
 	op.commandOutput = &capture
 	failure, ok, err := op.runGo(local, ".", "test",
 		"test", "-count=1", "-json", "-fullpath", "./...")

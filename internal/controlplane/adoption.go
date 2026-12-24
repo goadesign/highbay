@@ -549,6 +549,10 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 	}
 	saved, err := c.reviewedAdoption()
 	active := c.activeAdoptionBaseline
+	var progress *checkHelperProgress
+	if observed := c.runningCheck.Load(); observed != nil && observed.opID == active {
+		progress = &observed.progress
+	}
 	c.mu.RUnlock()
 	if err != nil {
 		return "", false, err
@@ -577,7 +581,8 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 		Decision       genhighbay.RepositoryStrategy
 		Active         string
 		Generation     *serviceImportGeneration `json:",omitempty"`
-	}{prefix, commit, status, saved, saved.ImportDecision, active, saved.ImportGeneration})
+		Progress       *checkHelperProgress     `json:",omitempty"`
+	}{prefix, commit, status, saved, saved.ImportDecision, active, saved.ImportGeneration, progress})
 	if err != nil {
 		return "", false, err
 	}
@@ -690,6 +695,13 @@ func (c *ControlPlane) workspaceAdoption(
 	}
 	state := &genhighbay.WorkspaceAdoption{
 		Repository: repo, Baseline: baseline, NextAction: genhighbay.WorkspaceNextAction(readiness),
+	}
+	// A baseline shown as running holds the slot: any other saved running
+	// check was replaced above by its interrupted or stopping form.
+	if baseline != nil && baseline.State == "running" && baseline.OpID == active {
+		state.RunningCheck = &genhighbay.RunningRepositoryCheck{
+			OpID: baseline.OpID, Progress: c.runningCheckProgress(baseline.OpID),
+		}
 	}
 	if saved.PreviousBaseline != nil && c.sameAdoptionWorkspace(saved.BaselineTarget, target) {
 		state.PreviousBaseline = saved.PreviousBaseline

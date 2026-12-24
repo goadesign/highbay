@@ -50,12 +50,18 @@ var errCheckStoppedByOwner = errors.New("the project owner stopped the check")
 // ended: a baseline that could not confirm that saves cleanup_failed instead.
 const baselineStoppedMessage = "You stopped this baseline check. Restart it to test the same commit."
 
+// unfollowedBaselineMessage refuses to stop a running baseline an earlier
+// Highbay server started: this server holds no handle on its commands.
+const unfollowedBaselineMessage = "Highbay can't stop this check: it started before this Highbay server started, " +
+	"and this server can't reach its commands. Highbay shows its outcome once the check's files are released."
+
 // StopRepositoryCheck stops the running first-use check named by p.OpID: the
 // design dependency check or the baseline check. Under the card lock it saves
 // the owner's decision for the checkout the check's own record names, then
 // signals the check. The check keeps the slot until its commands return, so
 // no other check overlaps them. A check that finished, is already stopping,
-// or was replaced by another one is refused as a conflict. A save that fails
+// or was replaced by another one is refused as a conflict, and so is a
+// running baseline an earlier server started, with its own reason. A save that fails
 // before its rename signals nothing; one whose rename published the stop
 // signals the check as usual and answers with a fault that says so
 // (unflushedAdoptionFault).
@@ -71,6 +77,9 @@ func (c *ControlPlane) StopRepositoryCheck(ctx context.Context, p *genhighbay.St
 	notRunning := genhighbay.MakeConflict(errors.New(
 		"This check is no longer running: it finished, is already stopping, or another check replaced it."))
 	if c.activeAdoptionBaseline != p.OpID || c.stopActiveCheck == nil {
+		if c.activeAdoptionBaseline == p.OpID && !c.followsBaseline(p.OpID) {
+			return c.unfollowedStopRefusal(p.OpID, notRunning)
+		}
 		return notRunning
 	}
 	saved, err := c.cards.loadAdoption()
@@ -222,4 +231,21 @@ func (c *ControlPlane) withoutStoppedCheck(entries []stoppedCheck, target adopti
 	return slices.DeleteFunc(slices.Clone(entries), func(entry stoppedCheck) bool {
 		return c.sameAdoptionTarget(entry.Target, target)
 	})
+}
+
+// unfollowedStopRefusal explains why Stop cannot reach the slot's check
+// opID, which no runner of this server follows: a running baseline that no
+// stop has reached started before this server, and anything else is refused
+// as notRunning. The caller holds mu.
+func (c *ControlPlane) unfollowedStopRefusal(opID string, notRunning error) error {
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		return err
+	}
+	baseline := saved.Baseline
+	stopped := slices.ContainsFunc(saved.Stopped, func(entry stoppedCheck) bool { return entry.OpID == opID })
+	if baseline == nil || baseline.OpID != opID || baseline.State != "running" || stopped {
+		return notRunning
+	}
+	return genhighbay.MakeConflict(errors.New(unfollowedBaselineMessage))
 }

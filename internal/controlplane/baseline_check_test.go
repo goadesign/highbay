@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -99,6 +100,78 @@ if [ "$1" = %[2]s ]; then sleep %[3]s; echo "done $1" >> %[1]s; fi
 			assert.Equal(t, tc.reason, result.FailureReason)
 		})
 	}
+}
+
+// TestBaselineShowsProgressWhileTestsRun holds a baseline's Go tests after
+// one package finished and reads the workspace through the page's own wait:
+// the running check shows the finished package while the tests are quiet,
+// and once they end the saved verdict replaces it. The Go command is a shell
+// script that reports one passing package, then waits until the test writes
+// to a pipe, then reports a failing one.
+func TestBaselineShowsProgressWhileTestsRun(t *testing.T) {
+	t.Parallel()
+	repo := realTempDir(t)
+	writeTree(t, repo, map[string]string{
+		"go.mod":  "module example.com/shop\n\ngo 1.27\n",
+		"main.go": "package main\n\nfunc main() {}\n",
+	})
+	require.NoError(t, initCommittedFixtureGit(repo))
+	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	dir := t.TempDir()
+	release := filepath.Join(dir, "release")
+	require.NoError(t, syscall.Mkfifo(release, 0o600))
+	goCommand := filepath.Join(dir, "go")
+	script := fmt.Sprintf(`#!/bin/sh
+[ "$1" = test ] || exit 0
+echo '{"Action":"start","Package":"example.com/shop"}'
+echo '{"Action":"pass","Package":"example.com/shop"}'
+read line < '%s'
+echo '{"Action":"output","Package":"example.com/shop/report","Test":"TestReport","Output":"report failed\\n"}'
+echo '{"Action":"fail","Package":"example.com/shop/report","Test":"TestReport"}'
+echo '{"Action":"fail","Package":"example.com/shop/report"}'
+exit 1
+`, strings.ReplaceAll(release, "'", `'"'"'`))
+	require.NoError(t, os.WriteFile(goCommand, []byte(script), 0o700))
+	team := testTeamBinding()
+	cp := newControlPlane(t, Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		CheckHelper: goCheckHelper(t, goCommand), CheckTimeout: time.Minute,
+	})
+	owner := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	accepted, err := cp.RunBaselineCheck(owner, &genhighbay.RunBaselineCheckPayload{Commit: commit})
+	require.NoError(t, err)
+
+	waiting, cancel := context.WithTimeout(owner, time.Minute)
+	defer cancel()
+	for {
+		view, err := cp.GetWorkspace(owner)
+		require.NoError(t, err)
+		require.NotNil(t, view.Adoption)
+		running := view.Adoption.RunningCheck
+		require.NotNil(t, running, "the check runs until the test releases it")
+		assert.Equal(t, accepted.OpID, running.OpID)
+		if counted, ok := running.Progress.AsTesting(); ok && counted.Finished > 0 {
+			assert.Equal(t, genhighbay.GoTestPackages{Finished: 1, Failed: 0}, *counted)
+			break
+		}
+		_, err = cp.WaitForChanges(waiting, &genhighbay.WaitForChangesPayload{Since: view.Version})
+		require.NoError(t, err, "the finished package reaches the workspace while the tests are quiet")
+	}
+	// Opening the pipe for writing waits for the script's read, which comes
+	// right after the package it reported.
+	pipe, err := os.OpenFile(release, os.O_WRONLY, 0)
+	require.NoError(t, err)
+	_, err = pipe.WriteString("go on\n")
+	require.NoError(t, errors.Join(err, pipe.Close()))
+	settleChecks(t, cp)
+
+	view, err := cp.GetWorkspace(owner)
+	require.NoError(t, err)
+	require.NotNil(t, view.Adoption)
+	assert.Nil(t, view.Adoption.RunningCheck, "the saved verdict replaces the progress")
+	require.NotNil(t, view.Adoption.Baseline)
+	assert.Equal(t, accepted.OpID, view.Adoption.Baseline.OpID)
+	assert.Equal(t, "tests_failed", view.Adoption.Baseline.State)
 }
 
 // TestInterruptedBaselineKeepsNamedFailures reopens a canceled check after

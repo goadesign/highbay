@@ -4,6 +4,7 @@ import {
   agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
   describeActivitySubject, questionActivitySubject, selectActivityRows,
 } from "./domain/activity";
+import { runningCheckStatus } from "./domain/adoption";
 import { teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import { matchesStart } from "./domain/launch-choices";
@@ -12,7 +13,7 @@ import {
   isConfigurableAgentRole, needsYouLabel, terminalActivityNotice,
 } from "./domain/roles";
 import type {
-  DesignCheckProgress, PersonQuestionRequest, TeamRoleState,
+  DesignCheckProgress, PersonQuestionRequest, RunningRepositoryCheck, TeamRoleState,
   WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
 } from "./types";
 import {
@@ -235,7 +236,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         label: "Open",
         onClick: () => onNavigate({ kind: "verdict", id: run.change_id, runID: run.run_id }),
       } : undefined;
-      return [describeOperation(actor.value, open, run?.run_id)];
+      return [describeOperation(actor.value, open, run?.run_id, workspace.adoption?.running_check)];
     });
     return presented.length === 0 ? [] : [{ id, title: onPage ? undefined : title, onPage, presented }];
   });
@@ -932,19 +933,22 @@ function describeDesignCheck({ step }: DesignCheckProgress): ActivityPresentatio
   };
 }
 
-// describeOperation formats work the server already selected.
+// describeOperation formats work the server already selected. A running
+// baseline adds what Highbay observed of it, in the card's words.
 function describeOperation(
   kind: Extract<WorkspaceActivityWork["actor"], { type: "highbay" }>["value"],
   open: ActivityPanelAction | undefined,
   runID: string | undefined,
+  running: RunningRepositoryCheck | undefined,
 ): ActivityPresentation {
-  const detail = {
+  const operation = {
     initializing: "Preparing the project",
     baseline: "Checking the repository",
     build_setup: "Preparing the build",
     verification_running: "Checking the build",
     verification_passed: "Verification passed",
   }[kind];
+  const detail = kind === "baseline" && running !== undefined ? `${operation} · ${runningCheckStatus(running)}` : operation;
   const tone = kind === "verification_passed" ? "done" : "working";
   return {
     runID,

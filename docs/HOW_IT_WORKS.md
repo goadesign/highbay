@@ -104,6 +104,14 @@ observed repository class, module path, commit, and any readiness findings:
   A passing result can also advance a request already waiting on the same check.
   If a required command is missing, Highbay reports which command to install.
   [Commands required by Go tests](REFERENCE.md#test-commands)
+  While the tests run, Discover shows how many packages have finished their
+  tests and when the page last heard from Highbay. A long-running test can
+  stay quiet for minutes; the count holds until the next package finishes.
+  If the page gets no answer for ten seconds, it keeps the last count and
+  says no recent update arrived. If it loses contact, it shows
+  **Reconnecting** with the count as last heard and keeps **Stop tests**
+  disabled until it reconnects, because Highbay may still be running the
+  tests.
 - **Start designing** saves your request, files, and selected commit first.
   You can reopen the request while Highbay checks the commit's Goa
   dependencies and runs or joins its baseline tests. If you switch commits

@@ -136,7 +136,7 @@ var BaselineCheck = Type("BaselineCheck", func() {
 	Attribute("op_id", String, "Server-issued operation ID. Use it to open the check's recorded output.")
 	Attribute("commit", RepositoryCommit, "Exact commit of the files used by the test runner.")
 	Attribute("module_path", String, "Import path of the selected Go module at that commit.")
-	Attribute("state", String, "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.", func() {
+	Attribute("state", String, "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands.", func() {
 		Enum("running", "stopping", "passed", "tests_failed", "setup_failed", "interrupted")
 	})
 	Attribute("failure_reason", BaselineFailureReason, "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.")
@@ -362,6 +362,7 @@ var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
 	Description("The repository inspection and baseline evidence before the project's first design.")
 	Attribute("repository", RepositoryInspection, "Facts about the currently bound workspace.")
 	Attribute("baseline", BaselineCheck, "Latest baseline attempt, which can describe an earlier commit.")
+	Attribute("running_check", RunningRepositoryCheck, "What Highbay observes of the running baseline, named by its operation ID. Present exactly when baseline.state is running.")
 	Attribute("previous_baseline", BaselineCheck, "Earlier failed baseline on the same commit when the owner starts a fresh check. Its operation ID still opens the original logs and test source.")
 	Attribute("dependency_check", DependencyCheck, "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, or when a stopped dependency check needs restart_check, including while its restart must wait.")
 	Attribute("import_check_failure", ServiceImportCheckFailure, "Why the service check stopped. Present when the next action is retry_service_imports.")

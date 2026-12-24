@@ -2193,8 +2193,9 @@ type RunBaselineCheckResponseBody struct {
 	// Import path of the selected Go module at that commit.
 	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
 	// Progress or outcome of the selected module's check. Only a running check can
-	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands.
+	// be stopped, with stop_repository_check, and not one the workspace's
+	// running_check marks unobserved. stopping: the owner stopped it and Highbay
+	// is ending its commands.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// A confirmed cause of an incomplete check. time_limit, stopped,
 	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
@@ -2218,8 +2219,9 @@ type RerunBaselineCheckResponseBody struct {
 	// Import path of the selected Go module at that commit.
 	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
 	// Progress or outcome of the selected module's check. Only a running check can
-	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands.
+	// be stopped, with stop_repository_check, and not one the workspace's
+	// running_check marks unobserved. stopping: the owner stopped it and Highbay
+	// is ending its commands.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// A confirmed cause of an incomplete check. time_limit, stopped,
 	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
@@ -18684,6 +18686,9 @@ type WorkspaceAdoptionResponseBody struct {
 	Repository *RepositoryInspectionResponseBody `form:"repository,omitempty" json:"repository,omitempty" xml:"repository,omitempty"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
+	// What Highbay observes of the running baseline, named by its operation ID.
+	// Present exactly when baseline.state is running.
+	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BaselineCheckResponseBody `form:"previous_baseline,omitempty" json:"previous_baseline,omitempty" xml:"previous_baseline,omitempty"`
@@ -18809,8 +18814,9 @@ type BaselineCheckResponseBody struct {
 	// Import path of the selected Go module at that commit.
 	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
 	// Progress or outcome of the selected module's check. Only a running check can
-	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands.
+	// be stopped, with stop_repository_check, and not one the workspace's
+	// running_check marks unobserved. stopping: the owner stopped it and Highbay
+	// is ending its commands.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// A confirmed cause of an incomplete check. time_limit, stopped,
 	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
@@ -18822,6 +18828,36 @@ type BaselineCheckResponseBody struct {
 	// Original diagnostic or result from the operation, available beside its saved
 	// output.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// RunningRepositoryCheckResponseBody is used to define fields on response body
+// types.
+type RunningRepositoryCheckResponseBody struct {
+	// Operation ID of the running check this observation describes.
+	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
+	// What the check reported last, or that Highbay cannot observe it.
+	Progress *RepositoryCheckProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+}
+
+// RepositoryCheckPreparationResponseBody is used to define fields on response
+// body types.
+type RepositoryCheckPreparationResponseBody struct {
+	// The preparation the check reported last.
+	Step *string `form:"step,omitempty" json:"step,omitempty" xml:"step,omitempty"`
+}
+
+// GoTestPackagesResponseBody is used to define fields on response body types.
+type GoTestPackagesResponseBody struct {
+	// Packages go test reported as passed, failed or skipped, including packages
+	// without tests.
+	Finished *int `form:"finished,omitempty" json:"finished,omitempty" xml:"finished,omitempty"`
+	// Finished packages whose tests or build failed.
+	Failed *int `form:"failed,omitempty" json:"failed,omitempty" xml:"failed,omitempty"`
+}
+
+// UnobservedRepositoryCheckResponseBody is used to define fields on response
+// body types.
+type UnobservedRepositoryCheckResponseBody struct {
 }
 
 // DependencyCheckResponseBody is used to define fields on response body types.
@@ -34245,6 +34281,205 @@ func (u *ReportedDesignUpdateObstacleRequestBody) UnmarshalJSON(data []byte) err
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(ReportedDesignUpdateObstacleRequestBodyKindOpenedQuestion),
 			string(ReportedDesignUpdateObstacleRequestBodyKindCannotApply),
+		})
+	}
+	return nil
+}
+
+// RepositoryCheckProgressResponseBody holds exactly one of its branch values.
+type RepositoryCheckProgressResponseBody struct {
+	kind       RepositoryCheckProgressResponseBodyKind
+	preparing  *RepositoryCheckPreparationResponseBody
+	testing    *GoTestPackagesResponseBody
+	unobserved *UnobservedRepositoryCheckResponseBody
+}
+
+// RepositoryCheckProgressResponseBodyKind records which RepositoryCheckProgressResponseBody branch is selected.
+type RepositoryCheckProgressResponseBodyKind string
+
+const (
+	// RepositoryCheckProgressResponseBodyKindPreparing identifies the preparing branch.
+	RepositoryCheckProgressResponseBodyKindPreparing RepositoryCheckProgressResponseBodyKind = "preparing"
+	// RepositoryCheckProgressResponseBodyKindTesting identifies the testing branch.
+	RepositoryCheckProgressResponseBodyKindTesting RepositoryCheckProgressResponseBodyKind = "testing"
+	// RepositoryCheckProgressResponseBodyKindUnobserved identifies the unobserved branch.
+	RepositoryCheckProgressResponseBodyKindUnobserved RepositoryCheckProgressResponseBodyKind = "unobserved"
+)
+
+// Kind returns the selected branch.
+func (u RepositoryCheckProgressResponseBody) Kind() RepositoryCheckProgressResponseBodyKind {
+	return u.kind
+}
+
+// NewRepositoryCheckProgressResponseBodyPreparing constructs RepositoryCheckProgressResponseBody with the preparing branch set.
+func NewRepositoryCheckProgressResponseBodyPreparing(v *RepositoryCheckPreparationResponseBody) RepositoryCheckProgressResponseBody {
+	return RepositoryCheckProgressResponseBody{
+		kind:      RepositoryCheckProgressResponseBodyKindPreparing,
+		preparing: v,
+	}
+}
+
+// AsPreparing returns the value when the preparing branch is selected.
+func (u RepositoryCheckProgressResponseBody) AsPreparing() (_ *RepositoryCheckPreparationResponseBody, ok bool) {
+	if u.kind != RepositoryCheckProgressResponseBodyKindPreparing {
+		return
+	}
+	return u.preparing, true
+}
+
+// SetPreparing selects the preparing branch and stores v.
+func (u *RepositoryCheckProgressResponseBody) SetPreparing(v *RepositoryCheckPreparationResponseBody) {
+	*u = RepositoryCheckProgressResponseBody{
+		kind:      RepositoryCheckProgressResponseBodyKindPreparing,
+		preparing: v,
+	}
+}
+
+// NewRepositoryCheckProgressResponseBodyTesting constructs RepositoryCheckProgressResponseBody with the testing branch set.
+func NewRepositoryCheckProgressResponseBodyTesting(v *GoTestPackagesResponseBody) RepositoryCheckProgressResponseBody {
+	return RepositoryCheckProgressResponseBody{
+		kind:    RepositoryCheckProgressResponseBodyKindTesting,
+		testing: v,
+	}
+}
+
+// AsTesting returns the value when the testing branch is selected.
+func (u RepositoryCheckProgressResponseBody) AsTesting() (_ *GoTestPackagesResponseBody, ok bool) {
+	if u.kind != RepositoryCheckProgressResponseBodyKindTesting {
+		return
+	}
+	return u.testing, true
+}
+
+// SetTesting selects the testing branch and stores v.
+func (u *RepositoryCheckProgressResponseBody) SetTesting(v *GoTestPackagesResponseBody) {
+	*u = RepositoryCheckProgressResponseBody{
+		kind:    RepositoryCheckProgressResponseBodyKindTesting,
+		testing: v,
+	}
+}
+
+// NewRepositoryCheckProgressResponseBodyUnobserved constructs RepositoryCheckProgressResponseBody with the unobserved branch set.
+func NewRepositoryCheckProgressResponseBodyUnobserved(v *UnobservedRepositoryCheckResponseBody) RepositoryCheckProgressResponseBody {
+	return RepositoryCheckProgressResponseBody{
+		kind:       RepositoryCheckProgressResponseBodyKindUnobserved,
+		unobserved: v,
+	}
+}
+
+// AsUnobserved returns the value when the unobserved branch is selected.
+func (u RepositoryCheckProgressResponseBody) AsUnobserved() (_ *UnobservedRepositoryCheckResponseBody, ok bool) {
+	if u.kind != RepositoryCheckProgressResponseBodyKindUnobserved {
+		return
+	}
+	return u.unobserved, true
+}
+
+// SetUnobserved selects the unobserved branch and stores v.
+func (u *RepositoryCheckProgressResponseBody) SetUnobserved(v *UnobservedRepositoryCheckResponseBody) {
+	*u = RepositoryCheckProgressResponseBody{
+		kind:       RepositoryCheckProgressResponseBodyKindUnobserved,
+		unobserved: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepositoryCheckProgressResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepositoryCheckProgressResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepositoryCheckProgressResponseBodyKindPreparing),
+			string(RepositoryCheckProgressResponseBodyKindTesting),
+			string(RepositoryCheckProgressResponseBodyKindUnobserved),
+		})
+	case RepositoryCheckProgressResponseBodyKindPreparing:
+		if u.preparing == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckProgressResponseBody")
+		}
+		return u.preparing, nil
+	case RepositoryCheckProgressResponseBodyKindTesting:
+		if u.testing == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckProgressResponseBody")
+		}
+		return u.testing, nil
+	case RepositoryCheckProgressResponseBodyKindUnobserved:
+		if u.unobserved == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckProgressResponseBody")
+		}
+		return u.unobserved, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepositoryCheckProgressResponseBodyKindPreparing),
+			string(RepositoryCheckProgressResponseBodyKindTesting),
+			string(RepositoryCheckProgressResponseBodyKindUnobserved),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepositoryCheckProgressResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepositoryCheckProgressResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepositoryCheckProgressResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepositoryCheckProgressResponseBodyKindPreparing):
+		var v *RepositoryCheckPreparationResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPreparing(v)
+	case string(RepositoryCheckProgressResponseBodyKindTesting):
+		var v *GoTestPackagesResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetTesting(v)
+	case string(RepositoryCheckProgressResponseBodyKindUnobserved):
+		var v *UnobservedRepositoryCheckResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnobserved(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepositoryCheckProgressResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepositoryCheckProgressResponseBodyKindPreparing),
+			string(RepositoryCheckProgressResponseBodyKindTesting),
+			string(RepositoryCheckProgressResponseBodyKindUnobserved),
 		})
 	}
 	return nil
@@ -93434,6 +93669,11 @@ func ValidateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.RunningCheck != nil {
+		if err2 := validateRunningRepositoryCheckResponseBody(body.RunningCheck, "body.running_check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.PreviousBaseline != nil {
 		if err2 := validateBaselineCheckResponseBody(body.PreviousBaseline, "body.previous_baseline"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -93488,6 +93728,11 @@ func validateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody, 
 	}
 	if body.Baseline != nil {
 		if err2 := validateBaselineCheckResponseBody(body.Baseline, path+".baseline"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RunningCheck != nil {
+		if err2 := validateRunningRepositoryCheckResponseBody(body.RunningCheck, path+".running_check"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -94000,6 +94245,151 @@ func validateBaselineCheckResponseBody(body *BaselineCheckResponseBody, path str
 	if body.FailureReason != nil {
 		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "stopped" || *body.FailureReason == "cleanup_failed" || *body.FailureReason == "cleanup_confirmed" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".failure_reason", *body.FailureReason, []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
+		}
+	}
+	return
+}
+
+// ValidateRunningRepositoryCheckResponseBody runs the validations defined on
+// RunningRepositoryCheck
+func ValidateRunningRepositoryCheckResponseBody(body *RunningRepositoryCheckResponseBody) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validateRepositoryCheckPreparationResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "testing":
+				actual, _ := body.Progress.AsTesting()
+				if actual != nil {
+					if err2 := validateGoTestPackagesResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateRunningRepositoryCheckResponseBody checks RunningRepositoryCheck and
+// reports errors using the path supplied by its caller
+func validateRunningRepositoryCheckResponseBody(body *RunningRepositoryCheckResponseBody, path string) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", path))
+	}
+	if body.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", path))
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validateRepositoryCheckPreparationResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "testing":
+				actual, _ := body.Progress.AsTesting()
+				if actual != nil {
+					if err2 := validateGoTestPackagesResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateRepositoryCheckPreparationResponseBody runs the validations defined
+// on RepositoryCheckPreparation
+func ValidateRepositoryCheckPreparationResponseBody(body *RepositoryCheckPreparationResponseBody) (err error) {
+	if body.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
+	if body.Step != nil {
+		if !(*body.Step == "source" || *body.Step == "modules") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *body.Step, []any{"source", "modules"}))
+		}
+	}
+	return
+}
+
+// validateRepositoryCheckPreparationResponseBody checks
+// RepositoryCheckPreparation and reports errors using the path supplied by its
+// caller
+func validateRepositoryCheckPreparationResponseBody(body *RepositoryCheckPreparationResponseBody, path string) (err error) {
+	if body.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", path))
+	}
+	if body.Step != nil {
+		if !(*body.Step == "source" || *body.Step == "modules") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".step", *body.Step, []any{"source", "modules"}))
+		}
+	}
+	return
+}
+
+// ValidateGoTestPackagesResponseBody runs the validations defined on
+// GoTestPackages
+func ValidateGoTestPackagesResponseBody(body *GoTestPackagesResponseBody) (err error) {
+	if body.Finished == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("finished", "body"))
+	}
+	if body.Failed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed", "body"))
+	}
+	if body.Finished != nil {
+		if *body.Finished < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.finished", *body.Finished, 0, true))
+		}
+	}
+	if body.Failed != nil {
+		if *body.Failed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.failed", *body.Failed, 0, true))
+		}
+	}
+	return
+}
+
+// validateGoTestPackagesResponseBody checks GoTestPackages and reports errors
+// using the path supplied by its caller
+func validateGoTestPackagesResponseBody(body *GoTestPackagesResponseBody, path string) (err error) {
+	if body.Finished == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("finished", path))
+	}
+	if body.Failed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed", path))
+	}
+	if body.Finished != nil {
+		if *body.Finished < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".finished", *body.Finished, 0, true))
+		}
+	}
+	if body.Failed != nil {
+		if *body.Failed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".failed", *body.Failed, 0, true))
 		}
 	}
 	return

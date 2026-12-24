@@ -23,6 +23,7 @@ import {
   DependencyCheckSection, RepositoryCheckButtons, type RepositoryCheckControls,
 } from "./repository-check-actions";
 import { RepositoryBlockers, type FindingFilesRenderer } from "./repository-blockers";
+import { RunningCheckBadge, RunningCheckNotice } from "./running-check-status";
 
 export interface ServiceCheckActionState {
   brief?: Pick<WorkspaceChange, "change_id" | "summary" | "action">;
@@ -200,6 +201,12 @@ export function AdoptionPanel({
     : undefined;
   // Tests that are stopping or stopped on this commit hold its requests.
   const baselineHeld = restartBaseline !== undefined || (!summary?.stale && baseline?.state === "stopping");
+  // A running baseline's notice follows the page's contact with Highbay. On
+  // its own commit the notice says what the check reported; a check another
+  // step waits for, or one on an earlier commit, keeps the card's detail and
+  // reports its progress beside the contact time.
+  const runningCheck = summary === undefined ? undefined : adoption.running_check;
+  const currentRun = runningCheck !== undefined && adoption.repository_check_wait === undefined && !summary?.stale;
   const baselineDetail = firstCommitTest ? undefined : canRunBaseline
     ? [summary?.detail, incompleteCheck ? undefined : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ")
     : baselineHeld ? heldDesign("baseline", openRequest)
@@ -372,10 +379,16 @@ export function AdoptionPanel({
               </div> : summary === undefined ? null : (
                 <div className="adoption-baseline-head">
                   <strong>{summary.heading}</strong>
-                  <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>
+                  {currentRun ? <RunningCheckBadge running={runningCheck} /> : (
+                    <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>
+                  )}
                 </div>
               )}
-              {baselineDetail === undefined ? null : (
+              {runningCheck !== undefined ? (
+                <RunningCheckNotice running={runningCheck} id={baselineNoticeID}
+                  outdated={currentRun ? undefined : baselineDetail}
+                  holds={currentRun && stopBaseline !== undefined ? stopHoldsDesign("baseline") : undefined} />
+              ) : baselineDetail === undefined ? null : (
                 <p id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
                   {failedCheck && requestSaved ? "Your request is saved. " : null}
                   {optionalOpeningTest ? "Run now to spot existing failures, or let Highbay check when you start." : diagnosticExcerpt === undefined ? baselineDetail : (
