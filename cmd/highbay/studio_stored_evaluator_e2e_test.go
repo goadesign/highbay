@@ -66,6 +66,7 @@ func TestStudioStoredEvaluatorJourney(t *testing.T) {
 	user := &genhighbay.Client{
 		AddToBuildEndpoint:              userTransport.AddToBuild(),
 		GetBuildEndpoint:                userTransport.GetBuild(),
+		GetStudioSnapshotEndpoint:       userTransport.GetStudioSnapshot(),
 		GetWorkspaceEndpoint:            userTransport.GetWorkspace(),
 		ListTargetVerificationsEndpoint: userTransport.ListTargetVerifications(),
 		WaitForChangesEndpoint:          userTransport.WaitForChanges(),
@@ -111,10 +112,14 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	require.Empty(t, proposed.Ambiguities)
 	require.Len(t, proposed.Examples, 1)
 	assert.Equal(t, "check_01", proposed.Examples[0].ID, "Highbay assigns the example ID")
+	reviewID := studioWaiverReviewID(t, setupCtx, user.GetStudioSnapshot, proposed)
 	args, err = genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
-		ChangeID: changeID, RequestRevision: proposed.RequestRevision,
-		Answers:  map[string]string{},
-		Examples: proposed.Examples, WaiveSkeptic: true,
+		ChangeID:        changeID,
+		RequestRevision: proposed.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        proposed.Examples,
+		WaiveSkeptic:    true,
+		WaiveReviewID:   reviewID,
 	})
 	require.NoError(t, err)
 	card, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, setupCtx, client, "confirm_intent", args))
