@@ -46876,13 +46876,13 @@ pane.scrollTop += line.top - top - inset;
 }
 function preservePaneSource(pane) {
 let reading = null, sameSize = (place) => place.width === place.source.clientWidth && place.height === pane.clientHeight, sourceContains = (place) => pane.contains(place.source) && place.source.clientWidth > 0 && !place.line.collapsed && place.source.contains(place.line.commonAncestorContainer), remember = () => {
-if (reading !== null && sourceContains(reading) && (!sameSize(reading) || pane.scrollTop === reading.scrollTop || getComputedStyle(pane).visibility !== "visible") || (reading = null, pane.scrollTop <= 0)) return;
+if (pane.clientWidth === 0 || pane.clientHeight === 0 || reading !== null && sourceContains(reading) && (!sameSize(reading) || pane.scrollTop === reading.scrollTop || getComputedStyle(pane).visibility !== "visible") || (reading = null, pane.scrollTop <= 0)) return;
 let viewport = pane.getBoundingClientRect(), x2 = viewport.left + pane.clientWidth / 2, place = textAtPoint(x2, viewport.top + 5, viewport.top, viewport.bottom);
 if (place === null) return;
 let source = place.line.startContainer.parentElement?.closest("pre.source-code");
 !(source instanceof HTMLElement) || !pane.contains(source) || (reading = { ...place, source, width: source.clientWidth, height: pane.clientHeight, scrollTop: pane.scrollTop });
 }, resized = () => {
-if (reading !== null && sourceContains(reading) && !sameSize(reading)) {
+if (pane.clientWidth > 0 && pane.clientHeight > 0 && reading !== null && sourceContains(reading) && !sameSize(reading)) {
 let { top, bottom } = pane.getBoundingClientRect();
 restoreTextPlace(reading, pane, top, bottom), reading.width = reading.source.clientWidth, reading.height = pane.clientHeight, reading.scrollTop = pane.scrollTop;
 }
@@ -92817,12 +92817,12 @@ return;
 let stage = host.current, pane = stage?.ownerDocument.querySelector('.dp[data-place="overlay"]') ?? null;
 if (stage === null || pane === null) return;
 let measure = () => {
-if (pane.getClientRects().length === 0) {
+if (pane.getClientRects().length === 0 || getComputedStyle(pane).visibility !== "visible") {
 setPaneInsetRight(0);
 return;
 }
-let stageRect = stage.getBoundingClientRect(), paneRect = pane.getBoundingClientRect();
-setPaneInsetRight(Math.min(Math.max(stageRect.right - paneRect.left, 0), stageRect.width));
+let stageRect = stage.getBoundingClientRect(), visibleWidth = pane.getBoundingClientRect().left - stageRect.left;
+setPaneInsetRight(visibleWidth > 0 && visibleWidth < stageRect.width ? stageRect.width - visibleWidth : 0);
 };
 measure(), window.addEventListener("resize", measure);
 let observer = typeof ResizeObserver > "u" ? null : new ResizeObserver(measure);

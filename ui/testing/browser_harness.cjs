@@ -7010,7 +7010,7 @@ async function checkRepositoryFindingInDiscover(tab, input) {
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
 }
 
-// When the committed file moves from dock to sheet, retain its visible text.
+// Keep the committed file's visible character when it reflows or Agents covers it.
 async function checkFindingSourceResize(tab) {
   const code = `document.querySelector('.source-code[aria-label="go.work"]')`;
   const setup = `const source = ${code}; const pane = source.closest('.dp-body');`;
@@ -7043,28 +7043,56 @@ async function checkFindingSourceResize(tab) {
   })()`;
   const saved = await until(tab, `${readPlace} === '30'`);
   if (saved.timed_out) throw new Error("The committed file did not have visible scrolled source text.");
+  async function checkPlace(place, action) {
+    const retained = await until(tab, `(() => {
+      ${setup}
+      const { line, inset } = window.__findingSourcePlace;
+      return pane.closest('.dp').dataset.place === ${JSON.stringify(place)} &&
+        pane.checkVisibility({ visibilityProperty: true }) && source.contains(line.startContainer) &&
+        Math.abs(line.getBoundingClientRect().top - pane.getBoundingClientRect().top - inset) <= 1;
+    })()`);
+    if (retained.timed_out) {
+      const position = await evaluate(tab, `(() => {
+        ${setup}
+        const { line, inset } = window.__findingSourcePlace;
+        return { character: line.toString(), startingInset: inset, scrollTop: pane.scrollTop,
+          inset: line.getBoundingClientRect().top - pane.getBoundingClientRect().top };
+      })()`);
+      throw new Error(`The committed file lost its visible source ${action}: ${JSON.stringify(position)}.`);
+    }
+  }
   async function checkRoundTrip() {
     for (const [width, place] of [[823, "sheet"], [824, "side"]]) {
       await setViewport(tab, width, 844);
-      const retained = await until(tab, `(() => {
-        ${setup}
-        const { line, inset } = window.__findingSourcePlace;
-        return pane.closest('.dp').dataset.place === ${JSON.stringify(place)} && source.contains(line.startContainer) &&
-          Math.abs(line.getBoundingClientRect().top - pane.getBoundingClientRect().top - inset) <= 1;
-      })()`);
-      if (retained.timed_out) {
-        const position = await evaluate(tab, `(() => {
-          ${setup}
-          const { line, inset } = window.__findingSourcePlace;
-          return { character: line.toString(), startingInset: inset, scrollTop: pane.scrollTop,
-            inset: line.getBoundingClientRect().top - pane.getBoundingClientRect().top };
-        })()`);
-        throw new Error(`The committed file lost its visible source going to the ${place}: ${JSON.stringify(position)}.`);
-      }
+      await checkPlace(place, `going to the ${place}`);
     }
   }
   try {
     await checkRoundTrip();
+    await setViewport(tab, 1440, 844);
+    await checkPlace("side", "before opening Agents");
+    await evaluate(tab, `(() => {
+      ${setup}
+      const saved = window.__findingSourcePlace;
+      saved.parkObserver = new ResizeObserver(([entry]) => {
+        if (entry.contentRect.width !== 0) return;
+        saved.parked = true;
+        saved.parkObserver.disconnect();
+      });
+      saved.parkObserver.observe(pane);
+      return true;
+    })()`);
+    await activateLogControl(tab, "document.getElementById('highbay-agents-toggle')");
+    const parked = await until(tab, `window.__findingSourcePlace.parked &&
+      document.querySelector('#highbay-agents[data-state=open]')?.checkVisibility({ visibilityProperty: true })`);
+    if (parked.timed_out) {
+      throw new Error("Opening Agents did not cover the wide checked file with the dock.");
+    }
+    await setViewport(tab, 823, 844);
+    await checkPlace("sheet", "when it returned as a sheet after Agents covered it");
+    await activateLogControl(tab, "document.querySelector('#highbay-dock-close')");
+    await setViewport(tab, 824, 844);
+    await checkPlace("side", "returning to the side after closing Agents");
     const scroll = await evaluate(tab, `(() => {
       ${setup}
       const frame = pane.getBoundingClientRect();
@@ -7080,7 +7108,7 @@ async function checkFindingSourceResize(tab) {
     }
     await checkRoundTrip();
   } finally {
-    await evaluate(tab, "delete window.__findingSourcePlace, true");
+    await evaluate(tab, "window.__findingSourcePlace.parkObserver?.disconnect(), delete window.__findingSourcePlace, true");
   }
 }
 

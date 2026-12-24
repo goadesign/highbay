@@ -7668,6 +7668,32 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
         throw new Error("answer-receipt: closing Agents also closed the review overlay");
       }
     }
+    // The phone diagram has the same usable width while its review waits
+    // behind Agents as it does after the review closes.
+    const diagramFrame = `(() => {
+      const stage = document.querySelector('main .ui-design-diagram-stage');
+      const scroll = stage?.querySelector('.ui-diagram-scroll');
+      const drawing = scroll?.querySelector('svg g.zoom')?.getBoundingClientRect();
+      if (!stage?.checkVisibility({ visibilityProperty: true }) || !drawing?.width) return null;
+      return { width: stage.clientWidth, scrollWidth: scroll.scrollWidth,
+        center: drawing.left + drawing.width / 2 - stage.getBoundingClientRect().left + scroll.scrollLeft };
+    })()`;
+    await setViewportAndTheme(tab, { width: 1440, height: 900 }, themes[0]);
+    await clickReaderControl("document.getElementById('highbay-agents-toggle')", "Agents over the wide review");
+    await setViewportAndTheme(tab, { width: 390, height: 844, mobile: true }, themes[0]);
+    const parked = await until(tab, `(() => {
+      const pane = (${overlayHeading})?.closest('.dp');
+      const agents = document.querySelector('#highbay-agents[data-state=open]');
+      if (!agents?.checkVisibility({ visibilityProperty: true }) || !pane?.getClientRects().length ||
+          pane.checkVisibility({ visibilityProperty: true })) return null;
+      return ${diagramFrame};
+    })()`);
+    if (parked.timed_out) throw new Error("answer-receipt: Agents did not reveal the phone diagram while the review waited");
+    await clickReaderControl(`document.querySelector('#highbay-agents .ui-dock-return[title="Independent review"]')`, "the return to Independent review");
+    if ((await until(tab, `(${overlayHeading})?.checkVisibility({ visibilityProperty: true }) &&
+        document.activeElement === (${overlayHeading}) && ${diagramFrame} === null`)).timed_out) {
+      throw new Error("answer-receipt: returning to the review did not focus it above the diagram");
+    }
     await clickReaderControl(overlayHeading, "the review heading");
     if (!await evaluate(tab, `document.activeElement === ${overlayHeading}`)) {
       throw new Error("answer-receipt: clicking the review heading did not give it focus");
@@ -7679,6 +7705,17 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
     if ((await until(tab, `document.activeElement === (${architectureTab})`)).timed_out) {
       throw new Error("answer-receipt: Escape from the review did not return to the Architecture tab");
     }
+    const compared = await until(tab, `(() => {
+      const open = ${diagramFrame};
+      const parked = ${JSON.stringify(parked.value)};
+      return open && open.width === parked.width && Math.abs(open.scrollWidth - parked.scrollWidth) <= 1 &&
+        Math.abs(open.center - parked.center) <= 1;
+    })()`);
+    if (compared.timed_out) {
+      throw new Error("answer-receipt: the hidden review changed the phone diagram's usable area: " +
+        JSON.stringify({ parked: parked.value, closed: await evaluate(tab, diagramFrame) }));
+    }
+    await setViewportAndTheme(tab, viewports[0], themes[0]);
     await evaluate(tab, "history.back(), true");
     if ((await until(tab, `location.href === ${JSON.stringify(reviewOverview)}
         && document.querySelector('.ui-question-pick') !== null && document.querySelector('.dp') === null`)).timed_out) {

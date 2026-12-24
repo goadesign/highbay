@@ -41,14 +41,16 @@ interface SourcePlace extends TextPlace {
   scrollTop: number;
 }
 
-// preservePaneSource follows the source visible in a single-file pane. A tab
-// switch removes or hides the previous source, so its range cannot be restored.
+// preservePaneSource follows the selected source in a single-file pane. The
+// source can stay mounted while Agents covers the pane and its layout is absent.
 export function preservePaneSource(pane: HTMLElement): () => void {
   let reading: SourcePlace | null = null;
   const sameSize = (place: SourcePlace) => place.width === place.source.clientWidth && place.height === pane.clientHeight;
   const sourceContains = (place: SourcePlace) => pane.contains(place.source) && place.source.clientWidth > 0 &&
     !place.line.collapsed && place.source.contains(place.line.commonAncestorContainer);
   const remember = () => {
+    // An unmeasured pane has no visible character to sample.
+    if (pane.clientWidth === 0 || pane.clientHeight === 0) return;
     // Keep the same character through layout and the scroll it causes.
     // After a real scroll, sample the newly visible source instead.
     if (reading !== null && sourceContains(reading) &&
@@ -64,7 +66,8 @@ export function preservePaneSource(pane: HTMLElement): () => void {
     reading = { ...place, source, width: source.clientWidth, height: pane.clientHeight, scrollTop: pane.scrollTop };
   };
   const resized = () => {
-    if (reading !== null && sourceContains(reading) && !sameSize(reading)) {
+    if (pane.clientWidth > 0 && pane.clientHeight > 0 &&
+        reading !== null && sourceContains(reading) && !sameSize(reading)) {
       const { top, bottom } = pane.getBoundingClientRect();
       restoreTextPlace(reading, pane, top, bottom);
       reading.width = reading.source.clientWidth;
