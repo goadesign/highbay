@@ -22,9 +22,10 @@ import (
 
 type (
 	// ResetScope is what resetting a project removes besides its saved
-	// record, changes and credentials. The CLI shows it before the person
-	// confirms, and Reset reads it again under the start lock and refuses
-	// when it changed, so a reset never removes more than was shown.
+	// record, changes and credentials, and the files of finished checks it
+	// leaves. The CLI shows it before the person confirms, and Reset reads it
+	// again under the start lock and refuses when it changed, so a reset
+	// never removes more, or leaves other check files, than was shown.
 	ResetScope struct {
 		// Checkouts are the paths of the test repair and Legacy cleanup
 		// checkouts Highbay made in the project's private folders. Each
@@ -36,6 +37,15 @@ type (
 		// Settings names the saved startup settings, "verification" and
 		// "promotion", in that order.
 		Settings []string
+		// KeptCheckFiles are the operation IDs of finished checks whose
+		// temporary folder Highbay verified is still the check's own but
+		// could not remove. Reset leaves those folders where they are.
+		KeptCheckFiles []string
+		// UnconfirmedCheckFiles are the operation IDs of finished checks
+		// whose temporary files Highbay could not confirm were removed.
+		// Reset leaves whatever remains of them, and never touches a folder
+		// it could not verify.
+		UnconfirmedCheckFiles []string
 	}
 
 	// stateCheckout is one Git working tree inside the private folders and
@@ -74,7 +84,11 @@ var (
 // a working tree its repository lists, such as one Highbay kept for recovery
 // after the repository changed.
 func (s *State) InspectReset(ctx context.Context) (ResetScope, error) {
-	scope, _, err := s.inspectReset(ctx)
+	checks, err := controlplane.RecoverCheckOperations(s.CardsDir())
+	if err != nil {
+		return ResetScope{}, err
+	}
+	scope, _, err := s.inspectReset(ctx, checks)
 	return scope, err
 }
 
@@ -84,7 +98,8 @@ func (s *State) InspectReset(ctx context.Context) (ResetScope, error) {
 // has stopped the project server and its managed agents. Reset refuses
 // without removing anything while a verification run, a check helper or a
 // started service may still be running, when a checkout now holds work that
-// removing it would lose, and when the scope differs from confirmed. It then
+// removing it would lose, and when the scope differs from confirmed,
+// including the finished checks whose files it leaves. It then
 // checks each checkout again and removes it with git worktree remove. When a
 // later checkout now holds work, Reset keeps it and the rest of the saved
 // state and names the checkouts it already removed. Last it moves the state
@@ -97,15 +112,18 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed ResetScope) (er
 	}
 	defer func() { err = errors.Join(err, opened.Close()) }()
 	idle, err := controlplane.WithIdleCardStore(s.CardsDir(), func() error {
-		if err := s.resetInUse(); err != nil {
+		checks, err := s.resetInUse()
+		if err != nil {
 			return err
 		}
-		current, checkouts, err := s.inspectReset(ctx)
+		current, checkouts, err := s.inspectReset(ctx, checks)
 		if err != nil {
 			return err
 		}
 		if !slices.Equal(current.Checkouts, confirmed.Checkouts) ||
-			current.Attachments != confirmed.Attachments || !slices.Equal(current.Settings, confirmed.Settings) {
+			current.Attachments != confirmed.Attachments || !slices.Equal(current.Settings, confirmed.Settings) ||
+			!slices.Equal(current.KeptCheckFiles, confirmed.KeptCheckFiles) ||
+			!slices.Equal(current.UnconfirmedCheckFiles, confirmed.UnconfirmedCheckFiles) {
 			return ErrResetScopeChanged
 		}
 		// A person can save a file in a later checkout while Git removes an
@@ -150,41 +168,51 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed ResetScope) (er
 }
 
 // resetInUse refuses a reset while work that outlives the project server
-// may still use the state, as the removed-project sweep does.
-func (s *State) resetInUse() error {
+// may still use the state, as the removed-project sweep does. It returns the
+// finished checks whose files recovery could not remove, which the reset
+// leaves only when the person confirmed them.
+func (s *State) resetInUse() (controlplane.CheckOperations, error) {
 	inUse, err := verifyrun.RunsInUse(filepath.Join(s.Dir, "runs"))
 	if err != nil {
-		return err
+		return controlplane.CheckOperations{}, err
 	}
 	if inUse {
-		return errors.New("a verification run is still finishing; nothing was removed. Run highbay reset again when it ends")
+		return controlplane.CheckOperations{}, errors.New(
+			"a verification run is still finishing; nothing was removed. Run highbay reset again when it ends")
 	}
-	inUse, err = controlplane.CheckOperationsInUse(s.CardsDir())
+	checks, err := controlplane.RecoverCheckOperations(s.CardsDir())
 	if err != nil {
-		return err
+		return controlplane.CheckOperations{}, err
 	}
-	if inUse {
-		return errors.New("a project check is still finishing; nothing was removed. Run highbay reset again when it ends")
+	if checks.InUse {
+		return controlplane.CheckOperations{}, errors.New(
+			"a project check is still finishing; nothing was removed. Run highbay reset again when it ends")
 	}
 	leftovers, err := verifyrun.LeftoverLiveDirs(controlplane.LiveRoot(s.CardsDir()))
 	if err != nil {
-		return err
+		return controlplane.CheckOperations{}, err
 	}
 	if len(leftovers) > 0 {
-		return fmt.Errorf("an earlier project server left the live target folder %s, whose service may still be running; nothing was removed. Remove that folder once its processes have stopped, then run highbay reset again",
+		return controlplane.CheckOperations{}, fmt.Errorf("an earlier project server left the live target folder %s, whose service may still be running; nothing was removed. Remove that folder once its processes have stopped, then run highbay reset again",
 			leftovers[0])
 	}
-	return nil
+	return checks, nil
 }
 
 // inspectReset reads the reset scope together with the checkouts Reset
-// removes, so the scope compared under the lock names exactly those.
-func (s *State) inspectReset(ctx context.Context) (ResetScope, []stateCheckout, error) {
+// removes, so the scope compared under the lock names exactly those. checks
+// is what recovery of the project's checks found.
+func (s *State) inspectReset(
+	ctx context.Context, checks controlplane.CheckOperations,
+) (ResetScope, []stateCheckout, error) {
 	checkouts, err := s.stateCheckouts(ctx)
 	if err != nil {
 		return ResetScope{}, nil, err
 	}
-	scope := ResetScope{Checkouts: make([]string, 0, len(checkouts))}
+	scope := ResetScope{
+		Checkouts: make([]string, 0, len(checkouts)), KeptCheckFiles: checks.Kept,
+		UnconfirmedCheckFiles: checks.Unconfirmed,
+	}
 	for _, checkout := range checkouts {
 		scope.Checkouts = append(scope.Checkouts, checkout.path)
 	}

@@ -138,15 +138,15 @@ observed repository class, module path, commit, and any readiness findings:
   Highbay test module. If another package already occupies `eval/`, move it
   and commit the change, or configure an evaluator before starting design.
 - **Choose what to do first.** Discover explains the repository layout and
-  offers **Compare layouts**. **Request a change** opens the feature or fix
-  form. Choose **Review migration first** there to save the feature while
-  Highbay plans a separate migration. **Plan a move to the Golden Path**
-  opens a migration preview before you enter a feature. **Start migration**
+  offers **Compare layouts**. **Plan a move to the Golden Path** opens a
+  migration preview before you enter a feature. **Start migration**
   authorizes repository checks and a proposal for preserving existing
-  behavior. You can run **Existing tests** early or let Highbay check the
-  commit when you start. A repository already following the Golden Path
-  goes straight to the request form when its checks have no import findings
-  to review.
+  behavior. **Request a change** opens the feature or fix form. Choose
+  **Review migration first** there to save the feature while Highbay plans
+  a separate migration. You can run **Existing tests** early or let Highbay
+  check the commit when you start. A repository already following the
+  Golden Path goes straight to the request form when its checks have no
+  import findings to review.
 - **Return to a saved migration.** Discover resumes the migration on the
   branch and commit you chose. Before the Architect frames a standalone
   migration, use **Stop migration** to return to the opening choices. The

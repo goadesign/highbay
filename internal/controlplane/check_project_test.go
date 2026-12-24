@@ -468,37 +468,37 @@ func TestCheckAdmissionIsOrderedWithClose(t *testing.T) {
 	assert.Len(t, entries, 1, "no new operation directory")
 }
 
-// TestCheckOperationsInUse protects a project with commands still using it,
-// including a folder or marker Highbay cannot read.
-func TestCheckOperationsInUse(t *testing.T) {
+// TestRecoverCheckOperationsReportsInUse protects a project with commands
+// still using it, including a folder or marker Highbay cannot read.
+func TestRecoverCheckOperationsReportsInUse(t *testing.T) {
 	cards := realTempDir(t)
 	work := filepath.Join(cards, checkWorkFolder)
 	require.NoError(t, os.Mkdir(work, 0o700))
 	dir := filepath.Join(work, strings.Repeat("a", 32))
 	lock, err := lockNewOperationDir(dir)
 	require.NoError(t, err)
-	inUse, err := CheckOperationsInUse(cards)
+	recovered, err := RecoverCheckOperations(cards)
 	require.NoError(t, err)
-	assert.True(t, inUse)
+	assert.True(t, recovered.InUse)
 	active := filepath.Join(dir, activeCheckFile)
 	require.NoError(t, os.WriteFile(active, nil, 0o600))
 	require.NoError(t, lock.Close())
-	inUse, err = CheckOperationsInUse(cards)
+	recovered, err = RecoverCheckOperations(cards)
 	require.NoError(t, err)
-	assert.True(t, inUse, "an abruptly stopped supervisor can leave a running command")
+	assert.True(t, recovered.InUse, "an abruptly stopped supervisor can leave a running command")
 	require.NoError(t, os.Remove(active))
 	for _, mode := range []os.FileMode{0, 0o400} {
 		// Mode 0 keeps the folder from opening; 0o400 opens it but keeps
 		// its marker from being read.
 		require.NoError(t, os.Chmod(dir, mode))
-		inUse, err = CheckOperationsInUse(cards)
+		recovered, err = RecoverCheckOperations(cards)
 		require.NoError(t, os.Chmod(dir, 0o700))
 		assert.ErrorIs(t, err, fs.ErrPermission, "mode %o", mode)
-		assert.True(t, inUse, "mode %o: an unreadable folder may still hold running commands", mode)
+		assert.True(t, recovered.InUse, "mode %o: an unreadable folder may still hold running commands", mode)
 	}
-	inUse, err = CheckOperationsInUse(cards)
+	recovered, err = RecoverCheckOperations(cards)
 	require.NoError(t, err)
-	assert.False(t, inUse)
+	assert.False(t, recovered.InUse)
 }
 
 // TestCheckFinishPreservesFailureCauses verifies that output recovery leaves
@@ -915,6 +915,58 @@ func TestResultMessagesAreBoundedAsAWhole(t *testing.T) {
 		assert.True(t, utf8.ValidString(msg))
 		assert.LessOrEqual(t, len(msg), maxCheckMessageBytes, "the replacement characters fit the budget")
 		assert.Contains(t, msg, "\ufffd")
+	})
+	t.Run("failed baseline output follows a separate heading", func(t *testing.T) {
+		const shortOutput = "échec\n"
+		longOutput := "start of output\n" + strings.Repeat("é", maxCheckMessageBytes) + "last \xff line\n"
+		baselines := []struct{ state, heading string }{
+			{"tests_failed", "Go tests failed in the selected module."},
+			{"setup_failed", "Highbay could not prepare the selected Go module's dependencies."},
+		}
+		excerpts := []struct {
+			name, output, ending string
+			dropped              int64
+		}{
+			{name: "no output"},
+			{name: "full output", output: shortOutput, ending: shortOutput},
+			{name: "clipped output", output: longOutput, ending: "last \ufffd line\n", dropped: 7},
+		}
+		for _, baseline := range baselines {
+			for _, excerpt := range excerpts {
+				t.Run(baseline.state+"/"+excerpt.name, func(t *testing.T) {
+					dir := realTempDir(t)
+					lock, held, err := lockCheckOperation(dir)
+					require.NoError(t, err)
+					require.False(t, held)
+					require.NotNil(t, lock)
+					t.Cleanup(func() { assert.NoError(t, releaseCheckLock(lock)) })
+					w, err := newTestCapWriter(t, dir)
+					require.NoError(t, err)
+					_, err = w.Write([]byte(excerpt.output))
+					require.NoError(t, err)
+					w.dropped = excerpt.dropped
+					op := checkOperation{evidenceLock: lock, out: w, grantFD: -1, workspaceFD: -1}
+					outcome, err := op.baselineResult(baseline.state, &moduleOutcome{end: w.size()})
+					require.NoError(t, err)
+					assert.Equal(t, baseline.state, outcome.State)
+					assert.True(t, utf8.ValidString(outcome.Message))
+					assert.LessOrEqual(t, len(outcome.Message), maxCheckMessageBytes)
+					if excerpt.output == "" {
+						assert.Equal(t, baseline.heading, outcome.Message)
+						return
+					}
+					text, hasHeading := strings.CutPrefix(outcome.Message, baseline.heading+"\nEnd of captured output:\n")
+					require.True(t, hasHeading, "the diagnostic and output have separate headings")
+					if excerpt.dropped == 0 {
+						assert.Equal(t, excerpt.ending, text)
+						return
+					}
+					gap := fmt.Sprintf("\nOutput after byte %d was not captured: 7 bytes dropped.", len(excerpt.output))
+					assert.True(t, strings.HasSuffix(text, excerpt.ending+gap), "the tail and gap notice are intact")
+					assert.False(t, strings.Contains(text, "start of output"), "the excerpt was clipped")
+				})
+			}
+		}
 	})
 	t.Run("update with many refused files", func(t *testing.T) {
 		op := newOp(t, "", 0)

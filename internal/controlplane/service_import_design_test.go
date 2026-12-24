@@ -342,9 +342,9 @@ func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, checking, "the retained slot is waiting for the owner")
 	assert.NotEqual(t, runningVersion, heldVersion, "the workspace refreshes when the operation stops")
-	inUse, err := CheckOperationsInUse(cp.cards.dir)
+	recovered, err := RecoverCheckOperations(cp.cards.dir)
 	require.NoError(t, err)
-	assert.True(t, inUse)
+	assert.True(t, recovered.InUse)
 	assert.DirExists(t, scratch)
 
 	brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{

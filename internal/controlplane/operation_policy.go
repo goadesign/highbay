@@ -121,6 +121,7 @@ var operationRoles = map[string][]CallerKind{
 	"wait_for_changes":               {CallerUser},
 	"run_baseline_check":             {CallerUser},
 	"rerun_baseline_check":           {CallerUser},
+	"retry_check_cleanup":            {CallerUser},
 	"confirm_check_stopped":          {CallerUser},
 	"stop_repository_check":          {CallerUser},
 	"retry_repository_check":         {CallerUser},
@@ -325,6 +326,7 @@ func applyOperationPolicy(
 	e.WaitForChanges = wrap("wait_for_changes", e.WaitForChanges)
 	e.RunBaselineCheck = wrap("run_baseline_check", e.RunBaselineCheck)
 	e.RerunBaselineCheck = wrap("rerun_baseline_check", e.RerunBaselineCheck)
+	e.RetryCheckCleanup = wrap("retry_check_cleanup", e.RetryCheckCleanup)
 	e.ConfirmCheckStopped = wrap("confirm_check_stopped", e.ConfirmCheckStopped)
 	e.StopRepositoryCheck = wrap("stop_repository_check", e.StopRepositoryCheck)
 	e.RetryRepositoryCheck = wrap("retry_repository_check", e.RetryRepositoryCheck)

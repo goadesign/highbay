@@ -7,7 +7,7 @@ import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceBoundaryReview, ServiceChoiceSection } from "./features/project/adoption-panel";
 import { AgentDiscoveryNotice, Checkbox, LaunchChoicesBox } from "./ui";
 import {
-  adoptionBlocksStart, canStartRepositoryBrief, checkoutSetupStep, checkoutStoppedCheck, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
+  adoptionBlocksStart, baselineAwaitsCleanup, canStartRepositoryBrief, checkoutSetupStep, checkoutStoppedCheck, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
   checkSubject, hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
   serviceCheckStep, shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
 } from "./domain/adoption";
@@ -99,6 +99,7 @@ export function createBriefController(host: BriefControllerHost) {
     const step = checkoutSetupStep(adoption);
     host.announceStatus(
       step === "fix_tests" ? "Request saved."
+        : baselineAwaitsCleanup(adoption) ? "Request saved. Design waits for the baseline check."
         : adoption?.next_action === "confirm_check_stopped" ? "Request saved. It will wait for confirmation."
         : stoppedCheckName(adoption) !== undefined
           ? `Request saved. It will wait until you restart ${stoppedCheckName(adoption)}.`
@@ -303,6 +304,7 @@ export function createBriefController(host: BriefControllerHost) {
     // check's restart. The hint beside Save is then the form's only note.
     const stopped = stoppedCheckName(adoption);
     const waitsFor = adoption?.next_action === "confirm_check_stopped" ? "Your request will wait for confirmation."
+      : baselineAwaitsCleanup(adoption) ? "Your request will wait for the baseline check."
       : stopped !== undefined ? `Your request will wait until you restart ${stopped}.`
       : adoption?.next_action === "wait_for_repository_check" && checkoutSetupStep(adoption) === "run_baseline"
         ? "Your request will wait while Highbay finishes the earlier repository check." : undefined;

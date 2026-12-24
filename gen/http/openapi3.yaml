@@ -533,7 +533,8 @@ paths:
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: passed
+                                        state: running
+                                        verdict: tests_failed
                                     dependency_check:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         message: "0"
@@ -541,14 +542,15 @@ paths:
                                         state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: retry_service_imports
+                                    next_action: send_request
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: passed
+                                        state: running
+                                        verdict: tests_failed
                                     repository:
                                         branch: Laborum deleniti natus.
                                         class: not_go
@@ -618,7 +620,7 @@ paths:
                                         source: committed_tree
                                     repository_check_wait:
                                         accepts_requests: true
-                                        blocked_step: restart_check
+                                        blocked_step: prepare_dependency_update
                                         reason:
                                             type: earlier_check
                                             value:
@@ -1607,7 +1609,8 @@ paths:
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: passed
+                                        state: running
+                                        verdict: tests_failed
                                     dependency_check:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         message: "0"
@@ -1615,14 +1618,15 @@ paths:
                                         state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: retry_service_imports
+                                    next_action: send_request
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: passed
+                                        state: running
+                                        verdict: tests_failed
                                     repository:
                                         branch: Laborum deleniti natus.
                                         class: not_go
@@ -1692,7 +1696,7 @@ paths:
                                         source: committed_tree
                                     repository_check_wait:
                                         accepts_requests: true
-                                        blocked_step: restart_check
+                                        blocked_step: prepare_dependency_update
                                         reason:
                                             type: earlier_check
                                             value:
@@ -9542,7 +9546,8 @@ paths:
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: passed
+                                        state: running
+                                        verdict: tests_failed
                                     dependency_check:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         message: "0"
@@ -9550,14 +9555,15 @@ paths:
                                         state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: retry_service_imports
+                                    next_action: send_request
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: passed
+                                        state: running
+                                        verdict: tests_failed
                                     repository:
                                         branch: Laborum deleniti natus.
                                         class: not_go
@@ -9627,7 +9633,7 @@ paths:
                                         source: committed_tree
                                     repository_check_wait:
                                         accepts_requests: true
-                                        blocked_step: restart_check
+                                        blocked_step: prepare_dependency_update
                                         reason:
                                             type: earlier_check
                                             value:
@@ -14883,7 +14889,8 @@ paths:
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: passed
+                                        state: running
+                                        verdict: tests_failed
                                     dependency_check:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         message: "0"
@@ -14891,14 +14898,15 @@ paths:
                                         state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: retry_service_imports
+                                    next_action: send_request
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: passed
+                                        state: running
+                                        verdict: tests_failed
                                     repository:
                                         branch: Laborum deleniti natus.
                                         class: not_go
@@ -14968,7 +14976,7 @@ paths:
                                         source: committed_tree
                                     repository_check_wait:
                                         accepts_requests: true
-                                        blocked_step: restart_check
+                                        blocked_step: prepare_dependency_update
                                         reason:
                                             type: earlier_check
                                             value:
@@ -15780,7 +15788,8 @@ paths:
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: passed
+                                        state: running
+                                        verdict: tests_failed
                                     dependency_check:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         message: "0"
@@ -15788,14 +15797,15 @@ paths:
                                         state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: retry_service_imports
+                                    next_action: send_request
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: passed
+                                        state: running
+                                        verdict: tests_failed
                                     repository:
                                         branch: Laborum deleniti natus.
                                         class: not_go
@@ -15865,7 +15875,7 @@ paths:
                                         source: committed_tree
                                     repository_check_wait:
                                         accepts_requests: true
-                                        blocked_step: restart_check
+                                        blocked_step: prepare_dependency_update
                                         reason:
                                             type: earlier_check
                                             value:
@@ -19115,7 +19125,8 @@ paths:
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: passed
+                                        state: running
+                                        verdict: tests_failed
                                     dependency_check:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         message: "0"
@@ -19123,14 +19134,15 @@ paths:
                                         state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: retry_service_imports
+                                    next_action: send_request
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: passed
+                                        state: running
+                                        verdict: tests_failed
                                     repository:
                                         branch: Laborum deleniti natus.
                                         class: not_go
@@ -19200,7 +19212,7 @@ paths:
                                         source: committed_tree
                                     repository_check_wait:
                                         accepts_requests: true
-                                        blocked_step: restart_check
+                                        blocked_step: prepare_dependency_update
                                         reason:
                                             type: earlier_check
                                             value:
@@ -31118,7 +31130,8 @@ paths:
                                 message: Quaerat et occaecati quasi iusto.
                                 module_path: Qui et quo et.
                                 op_id: Est incidunt esse ut delectus ad reprehenderit.
-                                state: setup_failed
+                                state: running
+                                verdict: tests_failed
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -31386,7 +31399,7 @@ paths:
             tags:
                 - highbay
             summary: rerun_baseline_check highbay
-            description: Rerun the project owner's displayed test failure against the same committed Go module. An accepted action starts a new server-owned operation and keeps the previous check's output and source. Read get_workspace for progress and the new result.
+            description: 'Rerun the project owner''s displayed baseline against the same committed Go module: a test failure, or a cleanup_pending or cleanup_unverified check whose verdict Highbay cannot use yet. An accepted action starts a new server-owned operation. A rerun of a test failure keeps the previous check''s output and source; a rerun of a cleanup_pending or cleanup_unverified check replaces it and keeps the earlier previous baseline. Read get_workspace for progress and the new result.'
             operationId: highbay#rerun_baseline_check
             requestBody:
                 description: Request body for rerun_baseline_check.
@@ -31410,7 +31423,8 @@ paths:
                                 message: Quaerat pariatur.
                                 module_path: Ut fugit explicabo deleniti quasi rerum.
                                 op_id: Fuga dolore.
-                                state: running
+                                state: setup_failed
+                                verdict: tests_failed
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -31425,7 +31439,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: The displayed failure no longer matches the selected commit or another repository operation is running.'
+                    description: 'conflict: The displayed baseline no longer matches the selected commit or another repository operation is running.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -31438,7 +31452,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The displayed baseline does not report a test failure that can be rerun.'
+                    description: 'unprocessable: The displayed baseline does not report a test failure or a verdict waiting for cleanup that can be rerun.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -32043,6 +32057,91 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: not_implemented
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The project server is shutting down.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /workspace/adoption/checks/{op_id}/retry-cleanup:
+        post:
+            tags:
+                - highbay
+            summary: retry_check_cleanup highbay
+            description: Retry removing the temporary files of the project owner's displayed cleanup_pending baseline, whose commands already ended. When Highbay confirms the removal, the check's verdict becomes its state and requests waiting for it continue. Read get_workspace for the next action.
+            operationId: highbay#retry_check_cleanup
+            parameters:
+                - name: op_id
+                  in: path
+                  description: Operation ID of the cleanup_pending baseline displayed in Discover.
+                  required: true
+                  schema:
+                    type: string
+                    description: Operation ID of the cleanup_pending baseline displayed in Discover.
+                    example: 47265cfdde9f3c8a64a121fbf61e04ea
+                    pattern: ^[0-9a-f]{32}$
+                  example: 47265cfdde9f3c8a64a121fbf61e04ea
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BaselineCheck'
+                            example:
+                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                failure_reason: dependency_preparation
+                                message: Sapiente nostrum corporis qui aliquam molestiae et.
+                                module_path: Aspernatur nulla et.
+                                op_id: Iusto aut aut illum veritatis.
+                                state: passed
+                                verdict: tests_failed
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: No cleanup_pending baseline of the selected commit has this operation ID, or another process holds the check''s files. Read get_workspace for the current step.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: Highbay still cannot remove the check''s temporary files. The message states why; the verdict stays saved and the retry can be repeated.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
                                 temporary: false
                                 timeout: false
                 "503":
@@ -33981,7 +34080,8 @@ paths:
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: passed
+                                        state: running
+                                        verdict: tests_failed
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
                                 state: ready_for_approval
                                 target_branch: Ipsa itaque culpa voluptatem nemo voluptatem autem.
@@ -35610,7 +35710,8 @@ paths:
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: passed
+                                        state: running
+                                        verdict: tests_failed
                                     dependency_check:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         message: "0"
@@ -35618,14 +35719,15 @@ paths:
                                         state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: retry_service_imports
+                                    next_action: send_request
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: passed
+                                        state: running
+                                        verdict: tests_failed
                                     repository:
                                         branch: Laborum deleniti natus.
                                         class: not_go
@@ -35695,7 +35797,7 @@ paths:
                                         source: committed_tree
                                     repository_check_wait:
                                         accepts_requests: true
-                                        blocked_step: restart_check
+                                        blocked_step: prepare_dependency_update
                                         reason:
                                             type: earlier_check
                                             value:
@@ -38660,7 +38762,8 @@ components:
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
-                        state: passed
+                        state: running
+                        verdict: tests_failed
                     dependency_check:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         message: "0"
@@ -38668,14 +38771,15 @@ components:
                         state: running
                     import_check_failure:
                         message: f
-                    next_action: retry_service_imports
+                    next_action: send_request
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
-                        state: passed
+                        state: running
+                        verdict: tests_failed
                     repository:
                         branch: Laborum deleniti natus.
                         class: not_go
@@ -38745,7 +38849,7 @@ components:
                         source: committed_tree
                     repository_check_wait:
                         accepts_requests: true
-                        blocked_step: restart_check
+                        blocked_step: prepare_dependency_update
                         reason:
                             type: earlier_check
                             value:
@@ -39387,7 +39491,7 @@ components:
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                 failure_reason:
                     type: string
-                    description: A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.
+                    description: A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed, or a verdict of setup_failed. Absent for outcomes without a confirmed cause.
                     example: dependency_preparation
                     enum:
                         - time_limit
@@ -39398,7 +39502,7 @@ components:
                         - service_imports_unreadable
                 message:
                     type: string
-                    description: Original diagnostic or result from the operation, available beside its saved output.
+                    description: Original diagnostic or result from the operation, available beside its saved output. For a cleanup_pending or cleanup_unverified check, the verdict's own message.
                     example: Quaerat et occaecati quasi iusto.
                 module_path:
                     type: string
@@ -39410,8 +39514,8 @@ components:
                     example: Est incidunt esse ut delectus ad reprehenderit.
                 state:
                     type: string
-                    description: 'Progress or outcome of the selected module''s check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.'
-                    example: setup_failed
+                    description: 'Progress or outcome of the selected module''s check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check''s commands ended with verdict, but Highbay has not yet confirmed that the check''s temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.'
+                    example: running
                     enum:
                         - running
                         - stopping
@@ -39419,6 +39523,16 @@ components:
                         - tests_failed
                         - setup_failed
                         - interrupted
+                        - cleanup_pending
+                        - cleanup_unverified
+                verdict:
+                    type: string
+                    description: The outcome a cleanup_pending or cleanup_unverified check reached. Present exactly in those two states.
+                    example: tests_failed
+                    enum:
+                        - passed
+                        - tests_failed
+                        - setup_failed
             description: An owner-requested check of the selected committed Go module. Highbay runs go test ./... with GOWORK=off inside that module.
             example:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -39426,7 +39540,8 @@ components:
                 message: Quaerat et occaecati quasi iusto.
                 module_path: Qui et quo et.
                 op_id: Est incidunt esse ut delectus ad reprehenderit.
-                state: setup_failed
+                state: running
+                verdict: tests_failed
             required:
                 - op_id
                 - commit
@@ -39680,7 +39795,8 @@ components:
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
-                        state: passed
+                        state: running
+                        verdict: tests_failed
                     dependency_check:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         message: "0"
@@ -39688,14 +39804,15 @@ components:
                         state: running
                     import_check_failure:
                         message: f
-                    next_action: retry_service_imports
+                    next_action: send_request
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
-                        state: passed
+                        state: running
+                        verdict: tests_failed
                     repository:
                         branch: Laborum deleniti natus.
                         class: not_go
@@ -39765,7 +39882,7 @@ components:
                         source: committed_tree
                     repository_check_wait:
                         accepts_requests: true
-                        blocked_step: restart_check
+                        blocked_step: prepare_dependency_update
                         reason:
                             type: earlier_check
                             value:
@@ -40648,7 +40765,7 @@ components:
                 action:
                     type: string
                     description: The workspace next step from the brief's adoption.
-                    example: retry_service_imports
+                    example: send_request
                     enum:
                         - write_request
                         - resolve_findings
@@ -40662,6 +40779,8 @@ components:
                         - restart_check
                         - confirm_check_stopped
                         - wait_for_repository_check
+                        - retry_check_cleanup
+                        - rerun_baseline
                         - prepare_service_imports
                         - checking_service_imports
                         - retry_service_imports
@@ -40669,7 +40788,7 @@ components:
                         - send_request
             description: The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.
             example:
-                action: retry_service_imports
+                action: send_request
             required:
                 - action
         BrowserLinkResponseBody:
@@ -48749,7 +48868,7 @@ components:
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                 message:
                     type: string
-                    description: Why Go could not select the dependencies and what the owner can do before retrying. Present exactly when the state is failed.
+                    description: Why the check could not advance design, any dependency evidence it collected, and what the owner can do before retrying. Present exactly when the state is failed.
                     example: "0"
                     minLength: 1
                 op_id:
@@ -48759,7 +48878,7 @@ components:
                     pattern: ^[0-9a-f]{32}$
                 state:
                     type: string
-                    description: 'running: Go is selecting the dependencies; only a running check can be stopped. stopping: the owner stopped it and Highbay is ending its commands. stopped: the owner stopped it, and it starts again only with retry_repository_check. failed: Go could not select the dependencies. passed: the dependencies are selected and the next check is starting.'
+                    description: Running means Go is selecting dependencies and the owner can stop the check. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.
                     example: running
                     enum:
                         - running
@@ -57519,13 +57638,14 @@ components:
                     example: true
                 blocked_step:
                     type: string
-                    description: The selected checkout's step whose operation must wait. A stopped check or failed baseline still owns its existing evidence.
-                    example: restart_check
+                    description: The selected checkout's step whose operation must wait. Rerun_baseline waits for the slot, while the owner can still retry cleanup of a recoverable baseline. Existing check evidence stays readable.
+                    example: prepare_dependency_update
                     enum:
                         - run_baseline
                         - restart_check
                         - fix_tests
                         - prepare_dependency_update
+                        - rerun_baseline
                 reason:
                     type: object
                     description: What Highbay must settle before the current checkout can start another check or a new repair.
@@ -57561,7 +57681,7 @@ components:
             description: The selected checkout offers a check or a new repair once Highbay settles the active repository check. Saved outcomes remain readable.
             example:
                 accepts_requests: true
-                blocked_step: restart_check
+                blocked_step: prepare_dependency_update
                 reason:
                     type: earlier_check
                     value:
@@ -58390,7 +58510,7 @@ components:
             properties:
                 op_id:
                     type: string
-                    description: Operation ID of the current failed baseline displayed in Discover.
+                    description: Operation ID of the current failed, cleanup_pending or cleanup_unverified baseline displayed in Discover.
                     example: 6f379bedfdd3c1a82c3f9eb2684626c6
                     pattern: ^[0-9a-f]{32}$
             description: Request body for rerun_baseline_check.
@@ -86906,7 +87026,7 @@ components:
                 next_action:
                     type: string
                     description: The one next step for this workspace, derived by the server from the inspection and repository checks.
-                    example: retry_service_imports
+                    example: send_request
                     enum:
                         - write_request
                         - resolve_findings
@@ -86920,6 +87040,8 @@ components:
                         - restart_check
                         - confirm_check_stopped
                         - wait_for_repository_check
+                        - retry_check_cleanup
+                        - rerun_baseline
                         - prepare_service_imports
                         - checking_service_imports
                         - retry_service_imports
@@ -86943,7 +87065,8 @@ components:
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
-                    state: passed
+                    state: running
+                    verdict: tests_failed
                 dependency_check:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     message: "0"
@@ -86951,14 +87074,15 @@ components:
                     state: running
                 import_check_failure:
                     message: f
-                next_action: retry_service_imports
+                next_action: send_request
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
-                    state: passed
+                    state: running
+                    verdict: tests_failed
                 repository:
                     branch: Laborum deleniti natus.
                     class: not_go
@@ -87028,7 +87152,7 @@ components:
                     source: committed_tree
                 repository_check_wait:
                     accepts_requests: true
-                    blocked_step: restart_check
+                    blocked_step: prepare_dependency_update
                     reason:
                         type: earlier_check
                         value:
@@ -87997,7 +88121,8 @@ components:
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
-                        state: passed
+                        state: running
+                        verdict: tests_failed
                     dependency_check:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         message: "0"
@@ -88005,14 +88130,15 @@ components:
                         state: running
                     import_check_failure:
                         message: f
-                    next_action: retry_service_imports
+                    next_action: send_request
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
-                        state: passed
+                        state: running
+                        verdict: tests_failed
                     repository:
                         branch: Laborum deleniti natus.
                         class: not_go
@@ -88082,7 +88208,7 @@ components:
                         source: committed_tree
                     repository_check_wait:
                         accepts_requests: true
-                        blocked_step: restart_check
+                        blocked_step: prepare_dependency_update
                         reason:
                             type: earlier_check
                             value:

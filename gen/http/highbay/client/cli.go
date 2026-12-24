@@ -1752,6 +1752,27 @@ func BuildRerunBaselineCheckPayload(highbayRerunBaselineCheckBody *string) (*hig
 	return v, nil
 }
 
+// BuildRetryCheckCleanupPayload builds the payload for the highbay
+// retry_check_cleanup endpoint from CLI flags.
+func BuildRetryCheckCleanupPayload(highbayRetryCheckCleanupOpID *string) (*highbay.RetryCheckCleanupPayload, error) {
+	var err error
+	var opID string
+	{
+		if highbayRetryCheckCleanupOpID == nil {
+			return nil, fmt.Errorf("missing required flag --op-id")
+		}
+		opID = *highbayRetryCheckCleanupOpID
+		err = goa.MergeErrors(err, goa.ValidatePattern("op_id", opID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RetryCheckCleanupPayload{}
+	v.OpID = opID
+
+	return v, nil
+}
+
 // BuildConfirmCheckStoppedPayload builds the payload for the highbay
 // confirm_check_stopped endpoint from CLI flags.
 func BuildConfirmCheckStoppedPayload(highbayConfirmCheckStoppedOpID *string) (*highbay.ConfirmCheckStoppedPayload, error) {

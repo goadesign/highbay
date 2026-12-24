@@ -2019,6 +2019,7 @@ async function main() {
     else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
     else if (input.dependency_update) await runDesignUpdateScenario(dt, input);
+    else if (input.adoption_cleanup) await runHeldBaselineCleanupScenario(dt, input, facts);
     else if (input.adoption_guide) await runRepositoryAdoptionScenario(dt, input, facts);
     else if (input.unconfirmed_check) await runUnconfirmedCheckScenario(dt, input, facts);
     else if (input.repository_check_stop) await runRepositoryCheckStopScenario(dt, input, facts);
@@ -6142,6 +6143,143 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
+// Check the same saved cleanup hold through Work, a scoped saved request,
+// and a reload. The server has to resolve retry and replacement itself.
+async function runHeldBaselineCleanupScenario(dt, input, facts) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  const work = input.origin + "/views";
+  const action = (label) => `Array.from(document.querySelectorAll('.adoption-card button, [data-brief-form] button'))
+    .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
+  const retry = action("Retry cleanup");
+  const fresh = action("Run a fresh check");
+  const saved = "document.querySelector('main h1')?.textContent === 'Your request is saved'";
+  const noRunning = `!Array.from(document.querySelectorAll('.adoption-baseline-head [data-variant]'))
+    .some(badge => ['success', 'accent'].includes(badge.dataset.variant))`;
+  const check = "document.querySelector('.adoption-baseline-head')?.textContent";
+  const pending = `Boolean(${check}?.includes('Waiting for cleanup') && (${retry}) && (${fresh}) && ${noRunning})`;
+  const unavailable = `Boolean(${check}?.includes('Needs fresh check') && !(${retry}) && (${fresh}) && ${noRunning})`;
+  const viewportSizes = BRIEF_VIEWPORTS.filter(([width]) => [1280, 390, 320].includes(width));
+  async function expect(expression, message) {
+    if ((await until(tab, expression)).timed_out) throw new Error(message);
+  }
+  async function putFixture(pathname) {
+    const response = await fetch(input.origin + "/__test/" + pathname, { method: "POST" });
+    if (!response.ok) throw new Error(`The cleanup fixture ${pathname} failed: ${response.status}`);
+  }
+  async function capture(name, ready) {
+    await expect(ready, `The cleanup view did not open for ${name}`);
+    await captureBriefScreens(tab, input.capture_directory, `adoption-cleanup-${name}`, async () => {
+      const card = "document.querySelector('.adoption-baseline')";
+      await evaluate(tab, `(${card}).scrollIntoView({ block: "center", behavior: "instant" }), true`);
+      if (!await evaluate(tab, `document.documentElement.scrollWidth <= document.documentElement.clientWidth`)) {
+        throw new Error(`The cleanup card overflowed for ${name}`);
+      }
+    }, viewportSizes);
+  }
+  async function checkCurrentCommit() {
+    const start = `Array.from(document.querySelectorAll('.adoption-card button'))
+      .find(button => /^(Check commit |Run tests now$|Test this commit$)/.test(button.textContent.trim()))`;
+    await expect(`Boolean(${start})`, "Work did not offer a check of the current commit");
+    await activateLogControl(tab, start);
+  }
+  // Hold only the outgoing browser request to inspect both busy actions.
+  // Release it to the real server for the refusal or restored result.
+  async function retryWithCapture(opID, name) {
+    const route = `/workspace/adoption/checks/${opID}/retry-cleanup`;
+    await evaluate(tab, `(() => {
+      const send = window.fetch;
+      const gate = new Promise(resolve => window.releaseCleanup = resolve);
+      window.fetch = async (url, options) => {
+        if (url === ${JSON.stringify(route)}) {
+          await gate;
+          window.fetch = send;
+        }
+        return send.call(window, url, options);
+      };
+    })()`);
+    try {
+      await activateLogControl(tab, retry);
+      await capture(name, `(${action("Retrying cleanup…")})?.disabled && (${fresh})?.disabled`);
+    } finally {
+      await evaluate(tab, "window.releaseCleanup(), delete window.releaseCleanup, true");
+    }
+  }
+
+  await putFixture("commit-unfixed?result=cleanup-fail");
+  await navigate(tab, work + "#link=" + input.link);
+  await checkCurrentCommit();
+  await capture("work-failed", pending);
+  const failed = (await readBrowserWorkspace(tab, input)).adoption.baseline;
+  if (failed.verdict !== "tests_failed") throw new Error("The held check did not retain its failed verdict");
+  await navigate(tab, work);
+  await expect(pending, "Work lost the cleanup hold on reopen");
+  await activateLogControl(tab, action("View test results"));
+  await showBaselineLog(tab, "TestOrdersBaseline", "example.com/orders/cmd/worker");
+  await expect(`document.querySelector('[data-baseline-output] pre')?.textContent.includes('starting failure')`,
+    "The held check did not open the exact failed test output");
+  await navigate(tab, work);
+  const requestGoal = `Array.from(document.querySelectorAll('.discover-goals button'))
+    .find(button => button.querySelector('strong')?.textContent.trim() === 'Request a change')`;
+  await expect(`Boolean(${requestGoal})`, "Work did not offer the request goal during the cleanup hold");
+  await activateLogControl(tab, requestGoal);
+  const save = action("Save request");
+  const request = "Keep tracking details in the next request.";
+  const field = "document.querySelector('textarea[name=brief]')";
+  await expect(`Boolean(${field})`, "Work did not offer a request next to the held baseline");
+  await evaluate(tab, `(${field}).focus(), true`);
+  await tab.dt.send("Input.insertText", { text: request }, tab.sessionId);
+  await expect(`Boolean((${save}) && !(${save}).disabled)`, "A cleanup hold did not let the owner save a request");
+  await activateLogControl(tab, save);
+  await capture("request-failed", `${saved} && ${pending}`);
+  const savedURL = await evaluate(tab, "location.href");
+  await navigate(tab, savedURL);
+  await expect(`${saved} && ${pending}`, "The saved request lost its cleanup hold on reopen");
+
+  await retryWithCapture(failed.op_id, "request-retrying");
+  await expect(`${pending} && document.querySelector('.adoption-baseline [role=alert]')?.textContent.includes('temporary files')`,
+    "The cleanup refusal did not leave the saved verdict and both actions available");
+  await putFixture("finish-check-cleanup");
+  await activateLogControl(tab, retry);
+  await capture("request-unverified", `${saved} && ${unavailable}`);
+  await navigate(tab, work);
+  await capture("work-unverified", unavailable);
+  await activateLogControl(tab, fresh);
+  await expect(`Boolean(${action("Rerun tests")})`, "A fresh check did not replace the unverified verdict");
+  const replacement = (await readBrowserWorkspace(tab, input)).adoption.baseline;
+  if (replacement.op_id === failed.op_id || replacement.commit !== failed.commit) {
+    throw new Error("The fresh check did not replace the displayed check on the same commit");
+  }
+
+  await putFixture("commit-fix?standalone=true&result=cleanup-pass");
+  await navigate(tab, savedURL);
+  const { repository } = (await readBrowserWorkspace(tab, input)).adoption;
+  const newerCommit = `Boolean(${action("Check commit " + repository.commit.slice(0, 7))}) && !(${retry})`;
+  await capture("request-newer-commit", newerCommit);
+  await navigate(tab, work);
+  await capture("work-newer-commit", newerCommit);
+  await checkCurrentCommit();
+  await capture("work-passed", pending);
+  const passing = (await readBrowserWorkspace(tab, input)).adoption.baseline;
+  if (passing.verdict !== "passed") throw new Error("Cleanup did not retain the passing verdict");
+  await navigate(tab, savedURL);
+  await capture("request-passed", pending);
+  await navigate(tab, work);
+  await expect(pending, "Work lost the passing hold on reopen");
+  await putFixture("finish-check-cleanup?restore=true");
+  await retryWithCapture(passing.op_id, "work-retrying");
+  await expect(`!(${retry}) && !(${fresh})`, "The verified cleanup did not remove its actions");
+  const settled = (await readBrowserWorkspace(tab, input)).adoption.baseline;
+  if (settled.state !== "passed" || settled.op_id !== passing.op_id || settled.verdict !== undefined) {
+    throw new Error("Retry cleanup must use the existing result without starting a fresh check");
+  }
+  await navigate(tab, savedURL);
+  await expect(`document.querySelector('main')?.innerText.includes(${JSON.stringify(request)}) && !(${retry})`,
+    "The saved request did not reopen after the passing check was usable");
+  facts.cleanup = true;
+  await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
 // A standalone test can fail and pass on a fixed commit without moving the
 // next action below the saved requests or submitting the current draft.
 async function checkStandaloneBaselineRecovery(tab, input) {
@@ -7299,8 +7437,21 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
       focus: document.activeElement?.id || document.activeElement?.tagName,
       visibility: current && getComputedStyle(current).visibility };
   })()`;
-  if ((await until(tab, `Boolean(${liveTerminal}) && (${reader})?.checkVisibility({ visibilityProperty: true })`)).timed_out) {
-    throw new Error("The terminal did not open below the checked source on desktop.");
+  const sourceVisible = `(${reader})?.checkVisibility({ visibilityProperty: true }) === true`;
+  if ((await until(tab, `Boolean(${liveTerminal}) && ${sourceVisible}`)).timed_out) {
+    const observed = await evaluate(tab, `(() => {
+      const dock = document.getElementById('highbay-agents');
+      const pane = ${reader};
+      const input = ${liveTerminal};
+      const focus = document.activeElement;
+      const focusArea = focus === null ? 'none' : focus === input ? 'terminal input' :
+        dock?.contains(focus) ? 'Agents' : pane?.contains(focus) ? 'checked source' : 'elsewhere';
+      return { width: innerWidth, height: innerHeight, dockState: dock?.dataset.state ?? 'absent',
+        dockTab: dock?.dataset.tab ?? null, terminalSelected: dock?.hasAttribute('data-terminal') === true,
+        terminalMounted: Boolean(dock?.querySelector('.workspace-terminal')), terminalInput: Boolean(input),
+        sourcePresent: Boolean(pane), sourceVisible: ${sourceVisible}, focus: focusArea };
+    })()`);
+    throw new Error("The desktop repair terminal and checked source did not appear together: " + JSON.stringify(observed));
   }
   const besideTerminal = await evaluate(tab, state);
 
@@ -9017,10 +9168,10 @@ async function checkAgreementNavigation(tab, proposal, target, focused, captureD
   await setViewport(tab, 1440, 900);
 }
 
-async function captureBriefScreens(tab, directory, name, prepare) {
+async function captureBriefScreens(tab, directory, name, prepare, viewports = BRIEF_VIEWPORTS) {
   if (!directory) return;
   fs.mkdirSync(directory, { recursive: true });
-  for (const [width, height, viewport] of BRIEF_VIEWPORTS) {
+  for (const [width, height, viewport] of viewports) {
     await setViewport(tab, width, height, width <= 390);
     for (const theme of ["light", "dark"]) {
       await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);

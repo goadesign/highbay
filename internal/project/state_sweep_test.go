@@ -89,6 +89,13 @@ func TestSweepRemovedProjects(t *testing.T) {
 		assert.FileExists(t, record)
 	})
 
+	t.Run("a finished check's files are unconfirmed", func(t *testing.T) {
+		id := heldCheckOperation(t, state, "b")
+		assert.Empty(t, sweep(t, expires))
+		assert.FileExists(t, record)
+		require.NoError(t, os.RemoveAll(filepath.Join(state.CardsDir(), "check-work", id)))
+	})
+
 	t.Run("live target cleanup is unverified", func(t *testing.T) {
 		leftover := filepath.Join(state.CardsDir(), "live", "live-kept")
 		require.NoError(t, os.MkdirAll(leftover, 0o700))

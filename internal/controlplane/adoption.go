@@ -397,6 +397,7 @@ func (c *ControlPlane) presentRepositoryCheck(
 	if active == "" {
 		return
 	}
+	blockedStep := state.NextAction
 	switch state.NextAction {
 	case "run_baseline":
 		// Completing the static scan of a recorded pass starts no check.
@@ -405,6 +406,10 @@ func (c *ControlPlane) presentRepositoryCheck(
 		}
 	case "restart_check", "fix_tests", "prepare_dependency_update":
 		// Restart, rerun and new repair each take the slot.
+	case "retry_check_cleanup", "rerun_baseline":
+		// Only the fresh check needs the slot. The held baseline still
+		// tells the owner whether its cleanup can be retried.
+		blockedStep = "rerun_baseline"
 	default:
 		return
 	}
@@ -422,7 +427,7 @@ func (c *ControlPlane) presentRepositoryCheck(
 		})
 	}
 	state.RepositoryCheckWait = &genhighbay.RepositoryCheckWait{
-		Reason: reason, BlockedStep: string(state.NextAction), AcceptsRequests: c.adoptionAllowsBriefStart(state),
+		Reason: reason, BlockedStep: string(blockedStep), AcceptsRequests: c.adoptionAllowsBriefStart(state),
 	}
 	state.NextAction = "wait_for_repository_check"
 }
@@ -506,8 +511,9 @@ func (c *ControlPlane) designReadiness(
 			state.Repository.DependencyFloorBlock = result.Block
 			state.NextAction = "prepare_dependency_update"
 		case result != nil && result.retriedByPerson():
+			message := result.failureMessage()
 			state.DependencyCheck = &genhighbay.DependencyCheck{
-				OpID: result.OpID, Commit: target.Commit, State: "failed", Message: &result.Message,
+				OpID: result.OpID, Commit: target.Commit, State: "failed", Message: &message,
 			}
 			state.NextAction = "retry_design_dependencies"
 		case result != nil && result.State == "missing_manifest":
@@ -671,6 +677,10 @@ func (c *ControlPlane) workspaceAdoption(
 			}
 		case "tests_failed":
 			readiness = "fix_tests"
+		case "cleanup_pending":
+			readiness = "retry_check_cleanup"
+		case "cleanup_unverified":
+			readiness = "rerun_baseline"
 		default:
 			readiness = "run_baseline"
 		}
@@ -860,7 +870,16 @@ func (saved savedAdoption) validate() error {
 		if !opIDPattern.MatchString(baseline.OpID) {
 			return errors.New("saved baseline has an invalid operation ID")
 		}
-		if !validBaselineFailureReason(baseline.State, baseline.FailureReason) {
+		// A hold keeps the verdict it waits on, and the failure reason
+		// belongs to that verdict.
+		outcome, held := baseline.State, baseline.State == "cleanup_pending" || baseline.State == "cleanup_unverified"
+		if held != (baseline.Verdict != nil) {
+			return fmt.Errorf("saved baseline operation %s has a verdict that does not match its state", baseline.OpID)
+		}
+		if held {
+			outcome = string(*baseline.Verdict)
+		}
+		if !validBaselineFailureReason(outcome, baseline.FailureReason) {
 			return fmt.Errorf("saved baseline operation %s has an invalid failure reason", baseline.OpID)
 		}
 		if err := genhighbay.ValidateBaselineCheckValue(baseline); err != nil {
@@ -893,11 +912,13 @@ func validateSavedDependencyCheck(check *adoptionDependencies) error {
 		if check.StartedAt.IsZero() {
 			return errors.New("saved dependency check has no start time")
 		}
-	case "update":
-		if err := genhighbay.ValidateDependencyFloorBlockValue(check.Block); err != nil {
-			return fmt.Errorf("invalid saved dependency update: %w", err)
+	case "update", "failed":
+		if check.State == "update" || check.Block != nil {
+			if err := genhighbay.ValidateDependencyFloorBlockValue(check.Block); err != nil {
+				return fmt.Errorf("invalid saved dependency update: %w", err)
+			}
 		}
-	case "passed", "missing_manifest", "failed", "stopped":
+	case "passed", "missing_manifest", "stopped":
 	default:
 		return fmt.Errorf("invalid dependency check state %q", check.State)
 	}

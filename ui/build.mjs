@@ -33,6 +33,7 @@ const PAGE_OPERATIONS = [
   "highbay#get_workspace",
   "highbay#run_baseline_check",
   "highbay#rerun_baseline_check",
+  "highbay#retry_check_cleanup",
   "highbay#confirm_check_stopped",
   "highbay#stop_repository_check",
   "highbay#retry_repository_check",

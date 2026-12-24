@@ -4,8 +4,10 @@ package controlplane
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -13,12 +15,125 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 // lifecycleWaitTimeout bounds the time one lifecycle fixture waits for a command.
 const lifecycleWaitTimeout = 15 * time.Second
+
+// TestStudioToolsReportUnverifiedCleanup checks the MCP response after Go
+// exits while the check's temporary files cannot be verified removed.
+func TestStudioToolsReportUnverifiedCleanup(t *testing.T) {
+	const originalChecksum = "original fixture checksum\n"
+	cases := []struct {
+		name, fault, tool, report string
+		goExit                    int
+	}{
+		{"missing receipt", checkScratchFaultReceiptRemoved, checkToolProject, "The project check passed.", 0},
+		{"moved directory", checkScratchFaultMoved, checkToolProject, "The project check passed.", 0},
+		{"replacement directory", checkScratchFaultReplaced, checkToolProject, "The project check did not pass.", 1},
+		{"removal refused", checkScratchFaultOwnerRemoved, checkToolProject, "The project check passed.", 0},
+		{"Studio proposal", checkScratchFaultMoved, checkToolDependencies, "No Studio dependency changes were applied by this operation.", 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			checkGo := newFakeCheckGo(t)
+			checkGo.setOnRun(func(cmd *checkGoCommand) (string, string, int) {
+				if cmd.Args[0] == "test" {
+					return "finished fixture tests\n", "", tc.goExit
+				}
+				if tc.tool == checkToolDependencies && len(cmd.Args) > 1 && cmd.Args[0] == "list" && cmd.Args[1] == "-mod=mod" {
+					assert.NoError(t, os.WriteFile(filepath.Join(cmd.Dir, "go.sum"), []byte("proposed checksum\n"), 0o600))
+					return "resolved fixture manifests\n", "", 0
+				}
+				return "", "", 0
+			})
+			start := checkGo.checkHelper(t)
+			project := newShopModule(t, map[string]string{"go.sum": originalChecksum})
+			clients := newCheckTestServer(t, Options{WorkspaceDir: project}, func() *exec.Cmd {
+				cmd := start()
+				cmd.Env = append(cmd.Env, checkHelperScratchFaultEnv+"="+tc.fault)
+				return cmd
+			})
+			before := mustOpenBuildFile(t, clients.cp)
+			result, err := clients.mcpClient.ToolsCall(t.Context(), &genmcphighbay.ToolsCallPayload{
+				Name: tc.tool, Arguments: json.RawMessage(`{}`),
+			})
+			opDir := onlyOperationDir(t, filepath.Dir(clients.cp.checkWorkDir))
+			opID := filepath.Base(opDir)
+			commands := checkGo.recorded()
+			require.NotEmpty(t, commands)
+			scratch := filepath.Dir(commands[0].Tmp)
+			if scratch == opDir {
+				t.Skip("the test host has no short executable directory on the data volume")
+			}
+			require.Equal(t, checkScratchLeaf(opID), filepath.Base(scratch))
+			t.Cleanup(func() {
+				assert.NoError(t, os.RemoveAll(scratch))
+				assert.NoError(t, os.RemoveAll(scratch+checkScratchMovedSuffix))
+			})
+
+			require.NoError(t, err)
+			complete, ok := result.Outcome.AsComplete()
+			require.True(t, ok)
+			require.NotNil(t, complete.IsError)
+			require.True(t, *complete.IsError)
+			require.NotEmpty(t, complete.Content)
+			require.NotNil(t, complete.Content[0].Text)
+			message := *complete.Content[0].Text
+			assert.Contains(t, message, tc.report)
+			assert.Contains(t, message, "could not verify removal")
+			assert.Contains(t, message, fmt.Sprintf("read_check_output(op_id: %q)", opID))
+			assert.Contains(t, message, "fresh")
+			assert.NotContains(t, message, scratch)
+			assert.NotContains(t, message, checkScratchFault)
+			assert.Empty(t, complete.StructuredContent)
+
+			after := mustOpenBuildFile(t, clients.cp)
+			assert.Equal(t, before.BaseGeneration, after.BaseGeneration)
+			assert.Nil(t, after.PendingBaseGen)
+			assert.Equal(t, before.Slices, after.Slices)
+			assertFileContent(t, filepath.Join(clients.workingFolder, "go.sum"), originalChecksum)
+			if tc.fault == checkScratchFaultOwnerRemoved {
+				assert.NoFileExists(t, filepath.Join(scratch, checkScratchOwner))
+				assert.DirExists(t, filepath.Join(scratch, "src"))
+				assert.FileExists(t, filepath.Join(opDir, checkHeldFile))
+			}
+			output, err := clients.httpClient.ReadCheckOutput(t.Context(), &genhighbay.ReadCheckOutputPayload{OpID: &opID})
+			require.NoError(t, err)
+			if tc.tool == checkToolDependencies {
+				assert.Contains(t, output.Text, "resolved fixture manifests")
+			} else {
+				assert.Contains(t, output.Text, "finished fixture tests")
+			}
+		})
+	}
+}
+
+// TestStudioCheckWithoutHelperResultReportsNoVerdict covers a helper that
+// exits before reporting any conclusion about the assigned Go module.
+func TestStudioCheckWithoutHelperResultReportsNoVerdict(t *testing.T) {
+	clients := newCheckTestServer(t, Options{WorkspaceDir: newShopModule(t, nil)}, func() *exec.Cmd {
+		return exec.Command("true")
+	})
+	before := mustOpenBuildFile(t, clients.cp)
+	result, err := clients.mcpClient.ToolsCall(t.Context(), &genmcphighbay.ToolsCallPayload{
+		Name: checkToolProject, Arguments: json.RawMessage(`{}`),
+	})
+	require.NoError(t, err)
+	complete, ok := result.Outcome.AsComplete()
+	require.True(t, ok)
+	require.NotNil(t, complete.IsError)
+	require.True(t, *complete.IsError)
+	require.NotEmpty(t, complete.Content)
+	require.NotNil(t, complete.Content[0].Text)
+	assert.Contains(t, *complete.Content[0].Text, "ended without a result")
+	assert.NotContains(t, *complete.Content[0].Text, "passed")
+	assert.Empty(t, complete.StructuredContent)
+	assert.Equal(t, before.Slices, mustOpenBuildFile(t, clients.cp).Slices)
+}
 
 // TestCheckProjectLifecycle checks that Go runs on private files. The owner can
 // read the saved failure output and a test's writes do not reach its working copy.

@@ -262,9 +262,9 @@ func TestBuilderCopyCheckReleasesAfterLaunchFailure(t *testing.T) {
 			_, err = os.Lstat(filepath.Join(scratchRoot, checkScratchLeaf(id)))
 			assert.ErrorIs(t, err, os.ErrNotExist, "a failed launch leaves no external execution directory")
 		}
-		inUse, err := CheckOperationsInUse(cp.cards.dir)
+		recovered, err := RecoverCheckOperations(cp.cards.dir)
 		require.NoError(t, err)
-		assert.False(t, inUse, "a failed launch leaves no lock or active marker")
+		assert.False(t, recovered.InUse, "a failed launch leaves no lock or active marker")
 	}
 }
 

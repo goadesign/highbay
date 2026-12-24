@@ -6068,6 +6068,108 @@ func EncodeRerunBaselineCheckError(encoder func(context.Context, http.ResponseWr
 	}
 }
 
+// EncodeRetryCheckCleanupResponse returns an encoder for responses returned by
+// the highbay retry_check_cleanup endpoint.
+func EncodeRetryCheckCleanupResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.BaselineCheck)
+		enc := encoder(ctx, w)
+		body := NewRetryCheckCleanupResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeRetryCheckCleanupRequest returns a decoder for requests sent to the
+// highbay retry_check_cleanup endpoint.
+func DecodeRetryCheckCleanupRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.RetryCheckCleanupPayload, error) {
+	return func(r *http.Request) (*highbay.RetryCheckCleanupPayload, error) {
+		var payload *highbay.RetryCheckCleanupPayload
+		var (
+			opID string
+			err  error
+
+			params = mux.Vars(r)
+		)
+		opID = params["op_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("op_id", opID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return payload, err
+		}
+		payload = NewRetryCheckCleanupPayload(opID)
+
+		return payload, nil
+	}
+}
+
+// EncodeRetryCheckCleanupError returns an encoder for errors returned by the
+// retry_check_cleanup highbay endpoint.
+func EncodeRetryCheckCleanupError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryCheckCleanupConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryCheckCleanupUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryCheckCleanupUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryCheckCleanupForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeConfirmCheckStoppedResponse returns an encoder for responses returned
 // by the highbay confirm_check_stopped endpoint.
 func EncodeConfirmCheckStoppedResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -22164,6 +22266,10 @@ func marshalHighbayBaselineCheckToBaselineCheckResponseBody(v *highbay.BaselineC
 		ModulePath: v.ModulePath,
 		State:      v.State,
 		Message:    v.Message,
+	}
+	if v.Verdict != nil {
+		verdict := string(*v.Verdict)
+		res.Verdict = &verdict
 	}
 	if v.FailureReason != nil {
 		failureReason := string(*v.FailureReason)

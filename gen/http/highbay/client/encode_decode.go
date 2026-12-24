@@ -8307,6 +8307,148 @@ func DecodeRerunBaselineCheckResponse(decoder func(*http.Response) goahttp.Decod
 	}
 }
 
+// BuildRetryCheckCleanupRequest instantiates a HTTP request object with method
+// and path set to call the "highbay" service "retry_check_cleanup" endpoint
+func (c *Client) BuildRetryCheckCleanupRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		opID string
+	)
+	{
+		p, ok := v.(*highbay.RetryCheckCleanupPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "retry_check_cleanup", "*highbay.RetryCheckCleanupPayload", v)
+		}
+		opID = p.OpID
+	}
+
+	rawPath := fmt.Sprintf("/workspace/adoption/checks/%v/retry-cleanup", url.PathEscape(fmt.Sprint(opID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RetryCheckCleanupHighbayPath(opID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "retry_check_cleanup", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeRetryCheckCleanupResponse returns a decoder for responses returned by
+// the highbay retry_check_cleanup endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeRetryCheckCleanupResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeRetryCheckCleanupResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_check_cleanup", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "retry_check_cleanup", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body RetryCheckCleanupResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_check_cleanup", err)
+			}
+			err = ValidateRetryCheckCleanupResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "retry_check_cleanup", err)
+			}
+			res := NewRetryCheckCleanupBaselineCheckOK(&body)
+			return res, nil
+		case http.StatusConflict:
+			var (
+				body RetryCheckCleanupConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_check_cleanup", err)
+			}
+			err = ValidateRetryCheckCleanupConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "retry_check_cleanup", err)
+			}
+			return nil, NewRetryCheckCleanupConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body RetryCheckCleanupUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_check_cleanup", err)
+			}
+			err = ValidateRetryCheckCleanupUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "retry_check_cleanup", err)
+			}
+			return nil, NewRetryCheckCleanupUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body RetryCheckCleanupUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_check_cleanup", err)
+			}
+			err = ValidateRetryCheckCleanupUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "retry_check_cleanup", err)
+			}
+			return nil, NewRetryCheckCleanupUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body RetryCheckCleanupForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_check_cleanup", err)
+			}
+			err = ValidateRetryCheckCleanupForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "retry_check_cleanup", err)
+			}
+			return nil, NewRetryCheckCleanupForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_check_cleanup", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "retry_check_cleanup", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildConfirmCheckStoppedRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service "confirm_check_stopped"
 // endpoint
@@ -28358,6 +28500,10 @@ func unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v *BaselineCheckRe
 		ModulePath: *v.ModulePath,
 		State:      *v.State,
 		Message:    v.Message,
+	}
+	if v.Verdict != nil {
+		verdict := highbay.BaselineVerdict(*v.Verdict)
+		res.Verdict = &verdict
 	}
 	if v.FailureReason != nil {
 		failureReason := highbay.BaselineFailureReason(*v.FailureReason)

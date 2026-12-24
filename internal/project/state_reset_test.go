@@ -17,9 +17,11 @@ import (
 )
 
 // TestResetRemovesOnlyThisProjectsState resets a project whose state holds
-// cards, a verification run, settings, an attachment, and checkouts from the
-// project's repository and from a repository nested in it, beside .git files
-// and a link that are not checkouts. The project's
+// cards, a verification run, settings, an attachment, a finished check whose
+// temporary files Highbay could not confirm were removed, and checkouts from
+// the project's repository and from a repository nested in it, beside .git
+// files and a link that are not checkouts. The confirmed scope names the
+// check, and the reset leaves its files. The project's
 // files, its Builder copy, every branch and another project stay, and the
 // next build of the new project is numbered after the old build's branches.
 func TestResetRemovesOnlyThisProjectsState(t *testing.T) {
@@ -57,11 +59,15 @@ func TestResetRemovesOnlyThisProjectsState(t *testing.T) {
 	require.NoError(t, state.SaveSettings("promotion", []byte(`{}`)))
 	require.NoError(t, os.MkdirAll(state.AttachmentsDir(), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(state.AttachmentsDir(), "pasted.png"), []byte("img"), 0o600))
+	unconfirmed := heldCheckOperation(t, state, "e")
 	refs := resetTestGit(t, workspace, "for-each-ref", "--format=%(objectname) %(refname)")
 
 	scope, err := state.InspectReset(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, ResetScope{Checkouts: []string{cleanup, repair}, Attachments: 1, Settings: []string{"promotion"}}, scope)
+	assert.Equal(t, ResetScope{
+		Checkouts: []string{cleanup, repair}, Attachments: 1, Settings: []string{"promotion"},
+		UnconfirmedCheckFiles: []string{unconfirmed},
+	}, scope)
 	lock, err := state.Reopen(t.Context(), state.Record.ID)
 	require.NoError(t, err)
 	require.NoError(t, state.Reset(t.Context(), lock, scope))
@@ -177,6 +183,10 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 			prepare: func(t *testing.T, state *State, _ string) {
 				require.NoError(t, os.MkdirAll(state.AttachmentsDir(), 0o700))
 				require.NoError(t, os.WriteFile(filepath.Join(state.AttachmentsDir(), "late.png"), []byte("img"), 0o600))
+			}},
+		{name: "a check whose files remain found after confirmation", inspected: true, refusal: ErrResetScopeChanged.Error(),
+			prepare: func(t *testing.T, state *State, _ string) {
+				heldCheckOperation(t, state, "f")
 			}},
 		{name: "a checkout added after confirmation", inspected: true, refusal: ErrResetScopeChanged.Error(),
 			prepare: func(t *testing.T, state *State, _ string) {
@@ -329,4 +339,18 @@ func resetTestGit(t *testing.T, dir string, args ...string) string {
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, "git %v: %s", args, out)
 	return strings.TrimSpace(string(out))
+}
+
+// heldCheckOperation saves a finished check operation, named by repeating
+// digit, whose receipt still holds the cleanup of a temporary folder that the
+// receipt can no longer identify, as one recorded on another volume. It
+// returns the operation's ID.
+func heldCheckOperation(t *testing.T, state *State, digit string) string {
+	t.Helper()
+	id := strings.Repeat(digit, 32)
+	operation := filepath.Join(state.CardsDir(), "check-work", id)
+	require.NoError(t, os.MkdirAll(operation, 0o700))
+	receipt := []byte(`{"device":1,"parent_inode":1,"inode":1}`)
+	require.NoError(t, os.WriteFile(filepath.Join(operation, "execution-held.json"), receipt, 0o600))
+	return id
 }

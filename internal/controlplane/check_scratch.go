@@ -28,6 +28,27 @@ type checkScratchRecord struct {
 	Inode uint64 `json:"inode"`
 }
 
+// recordedScratch is what removing a check's recorded temporary folder
+// established about it.
+type recordedScratch int
+
+const (
+	// scratchRemoved: the folder at its name was verified as the check's own
+	// and removed.
+	scratchRemoved recordedScratch = iota
+	// scratchKept: the folder at its name was verified as the check's own,
+	// but Highbay could not remove all of it. The error says why.
+	scratchKept
+	// scratchUnknown: Highbay could not verify what holds the folder's name:
+	// the temporary folder's parent changed, another folder took the name,
+	// or a read failed. The error says why. None of them proves the check's
+	// files are gone, and a later attempt can still verify them.
+	scratchUnknown
+	// scratchNameEmpty: nothing is at the folder's name. The folder may have
+	// been removed or moved, so Highbay cannot verify that it is gone.
+	scratchNameEmpty
+)
+
 const (
 	// checkScratchFile keeps ownership of scratch beside the durable lock.
 	checkScratchFile = "execution.json"
@@ -142,89 +163,83 @@ func ownedCheckScratch(st unix.Stat_t) bool {
 		st.Uid == uint32(os.Geteuid())
 }
 
-// removeRecordedCheckScratch removes only a matching owned directory. The
-// caller holds the operation lock and has confirmed no process can use it.
-// removed reports that this call verified and removed the directory the
-// receipt records. Without a receipt, or with nothing at the recorded name,
-// there is nothing to remove and no error, but removed stays false: a
-// directory that moved away is not proven gone.
-func removeRecordedCheckScratch(dir string, operationFD int) (removed bool, retErr error) {
-	raw, found, err := readAtNoFollow(operationFD, checkScratchFile)
-	if err != nil || !found {
-		return false, err
-	}
-	var record checkScratchRecord
-	if err := decodeObject(raw, &record); err != nil {
-		return false, err
-	}
+// removeRecordedCheckScratch removes only a matching owned directory: the one
+// record identifies for the check whose operation folder is dir. The caller
+// holds the operation lock and has confirmed no process can use it. It never
+// touches a folder it could not verify, and reports what it established.
+func removeRecordedCheckScratch(dir string, record checkScratchRecord) (_ recordedScratch, retErr error) {
 	id := filepath.Base(dir)
 	if !opIDPattern.MatchString(id) {
-		return false, fmt.Errorf("invalid check operation ID %q", id)
+		return scratchUnknown, fmt.Errorf("invalid check operation ID %q", id)
 	}
 	parent, err := abspath.Eval(tempLinkRoot)
 	if err != nil {
-		return false, fmt.Errorf("locate the system temporary directory for recovery: %w", err)
+		return scratchUnknown, fmt.Errorf("locate the system temporary directory for recovery: %w", err)
 	}
 	parentFD, err := unix.Open(parent, openDirFlags, 0)
 	if err != nil {
-		return false, err
+		return scratchUnknown, err
 	}
 	defer func() { retErr = errors.Join(retErr, unix.Close(parentFD)) }()
 	var st unix.Stat_t
 	if err := unix.Fstat(parentFD, &st); err != nil {
-		return false, err
+		return scratchUnknown, err
 	}
 	liveDevice := uint64(st.Dev)
 	liveVolume, err := volumeIDForFD(parentFD)
 	if err != nil {
-		return false, err
+		return scratchUnknown, err
 	}
 	if st.Ino != record.ParentInode || !samePersistedVolume(record.Device, record.VolumeID, liveDevice, liveVolume) {
-		return false, fmt.Errorf("the check execution parent %s has changed; inspect the original volume before retrying cleanup", parent)
+		return scratchUnknown, fmt.Errorf("the check execution parent %s has changed; inspect the original volume before retrying cleanup", parent)
 	}
 	leaf := checkScratchLeaf(id)
 	fd, err := unix.Openat(parentFD, leaf, openDirFlags, 0)
 	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
+		return scratchNameEmpty, nil
 	}
 	if err != nil {
-		return false, err
+		return scratchUnknown, err
 	}
 	defer func() { retErr = errors.Join(retErr, unix.Close(fd)) }()
 	if err := verifyCheckScratch(fd, liveDevice, record.Inode); err != nil {
-		return false, err
+		return scratchUnknown, err
 	}
+	// From here the folder at the name is the check's own.
 	owner, found, err := readAtNoFollow(fd, checkScratchOwner)
 	if err != nil {
-		return false, err
+		return scratchKept, err
 	}
 	// If cleanup was interrupted after unlinking the owner, only an empty
 	// directory with the recorded identity remains safe to remove. Nothing
 	// inside it is touched: rmdir removes it only while it is empty.
 	if !found {
 		if err := recheckCheckScratch(parentFD, leaf, liveDevice, record.Inode); err != nil {
-			return false, err
+			return scratchUnknown, err
 		}
 		err := unix.Unlinkat(parentFD, leaf, unix.AT_REMOVEDIR)
 		if errors.Is(err, unix.ENOTEMPTY) || errors.Is(err, unix.EEXIST) {
-			return false, errors.New("the check execution directory lost its owner record")
+			return scratchKept, errors.New("the check execution directory lost its owner record")
 		}
-		return err == nil, err
+		if err != nil {
+			return scratchKept, err
+		}
+		return scratchRemoved, nil
 	}
 	if string(owner) != id {
-		return false, errors.New("the check execution directory belongs to another operation")
+		return scratchUnknown, errors.New("the check execution directory belongs to another operation")
 	}
 	root, err := os.OpenRoot(filepath.Join(parent, leaf))
 	if err != nil {
-		return false, err
+		return scratchKept, err
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
 	rootFile, err := root.Open(".")
 	if err != nil {
-		return false, err
+		return scratchKept, err
 	}
 	if err := errors.Join(verifyCheckScratch(int(rootFile.Fd()), liveDevice, record.Inode), rootFile.Close()); err != nil {
-		return false, err
+		return scratchUnknown, err
 	}
 	// Go can leave read-only temporary directories. Restore their write
 	// permission within the held root before removing its contents.
@@ -234,27 +249,27 @@ func removeRecordedCheckScratch(dir string, operationFD int) (removed bool, retE
 		}
 		return err
 	}); err != nil {
-		return false, err
+		return scratchKept, err
 	}
 	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
-		return false, err
+		return scratchKept, err
 	}
 	for _, entry := range entries {
 		if entry.Name() == checkScratchOwner {
 			continue
 		}
 		if err := root.RemoveAll(entry.Name()); err != nil {
-			return false, err
+			return scratchKept, err
 		}
 	}
 	if err := recheckCheckScratch(parentFD, leaf, liveDevice, record.Inode); err != nil {
-		return false, err
+		return scratchUnknown, err
 	}
 	if err := removeOwnedCheckScratch(parentFD, fd, leaf, id); err != nil {
-		return false, err
+		return scratchKept, err
 	}
-	return true, nil
+	return scratchRemoved, nil
 }
 
 // recheckCheckScratch confirms that leaf still names the recorded directory

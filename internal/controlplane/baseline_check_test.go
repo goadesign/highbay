@@ -232,18 +232,22 @@ while :; do sleep 1; done
 // settings read, stops the server, and reads the saved baseline. A read the
 // stop ended is an interruption. A read that failed for its own reason, as on
 // a machine without Go, is a setup failure that names that reason, although
-// the server stopped before the outcome was saved.
+// the server stopped before the outcome was saved. When the helper cannot
+// remove its own temporary folder, cleanup holds that same setup failure.
 func TestBaselineKeepsAMissingGoWhenTheServerStops(t *testing.T) {
 	for _, tc := range []struct {
 		// name is how the Go settings read ends.
 		name string
 		// unavailable makes the read fail for its own reason.
 		unavailable bool
+		// removeOwner makes the nonempty scratch directory fail removal.
+		removeOwner bool
 		// state is the saved baseline state.
 		state string
 	}{
-		{"ended by the stop", false, "interrupted"},
-		{"Go unavailable", true, "setup_failed"},
+		{name: "ended by the stop", state: "interrupted"},
+		{name: "Go unavailable", unavailable: true, state: "setup_failed"},
+		{name: "Go unavailable with files kept", unavailable: true, removeOwner: true, state: "cleanup_pending"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.unavailable {
@@ -265,29 +269,54 @@ func TestBaselineKeepsAMissingGoWhenTheServerStops(t *testing.T) {
 				CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
 				CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 			})
+			if tc.removeOwner && !checkClaimsShortScratch(t, cp.checkWorkDir) {
+				t.Skip("the test host has no short executable directory on the data volume")
+			}
+			user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+			commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+			accepted, err := cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
+			require.NoError(t, err)
+			var scratch string
+			if tc.removeOwner {
+				scratch = ownHeldCheckScratch(t, accepted.OpID)
+			}
 			go func() {
 				select {
 				case <-gate.held:
+					if scratch != "" {
+						ownerPath := filepath.Join(scratch, checkScratchOwner)
+						owner, err := os.ReadFile(ownerPath)
+						if assert.NoError(t, err) && assert.Equal(t, accepted.OpID, string(owner)) {
+							assert.NoError(t, os.Remove(ownerPath))
+						}
+					}
 					cp.cancelServer()
 					assert.NoError(t, gate.release())
 				case <-t.Context().Done():
 				}
 			}()
-			user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
-			commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
-			_, err := cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
-			require.NoError(t, err)
 			cp.work.wait(checkWork)
 			saved, err := cp.cards.loadAdoption()
 			require.NoError(t, err)
 			require.NotNil(t, saved.Baseline)
+			assert.Equal(t, accepted.OpID, saved.Baseline.OpID)
 			assert.Equal(t, tc.state, saved.Baseline.State)
 			assert.Nil(t, saved.Baseline.FailureReason)
+			if tc.removeOwner {
+				assert.Equal(t, new(genhighbay.BaselineVerdict("setup_failed")), saved.Baseline.Verdict)
+				assert.DirExists(t, filepath.Join(scratch, "src"))
+				assert.FileExists(t, filepath.Join(cp.checkWorkDir, accepted.OpID, checkHeldFile))
+			} else {
+				assert.Nil(t, saved.Baseline.Verdict)
+			}
 			require.NotNil(t, saved.Baseline.Message)
 			if tc.unavailable {
 				assert.Contains(t, *saved.Baseline.Message, "go: command not found")
 			} else {
 				assert.Contains(t, *saved.Baseline.Message, "check was canceled while reading the local Go settings")
+			}
+			if tc.removeOwner {
+				assert.Contains(t, *saved.Baseline.Message, "the check execution directory lost its owner record")
 			}
 			assert.NotContains(t, *saved.Baseline.Message, "read_check_output")
 		})

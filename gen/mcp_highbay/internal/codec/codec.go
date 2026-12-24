@@ -791,8 +791,8 @@ func ValidateAddressBriefCorrectionResultBriefWorkspaceActionTransport(value *Ad
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "wait_for_repository_check" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "wait_for_repository_check" || string(*value.Action) == "retry_check_cleanup" || string(*value.Action) == "rerun_baseline" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -1013,8 +1013,8 @@ type AddressBriefCorrectionResultWorkspaceNextActionTransport string
 
 // ValidateAddressBriefCorrectionResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateAddressBriefCorrectionResultWorkspaceNextActionTransport(value AddressBriefCorrectionResultWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "wait_for_repository_check" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "wait_for_repository_check" || string(value) == "retry_check_cleanup" || string(value) == "rerun_baseline" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -4223,17 +4223,26 @@ type BeginChangeResultBaselineCheckTransport struct {
 	ModulePath *string `json:"module_path"`
 	// Progress or outcome of the selected module's check. Only a running check can
 	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands.
+	// Highbay is ending its commands. cleanup_pending: the check's commands ended
+	// with verdict, but Highbay has not yet confirmed that the check's temporary
+	// files were removed, so the verdict is not used; retry_check_cleanup confirms
+	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
+	// longer confirm the removal, so the verdict is never used and only a fresh
+	// check (rerun_baseline_check) replaces it.
 	State *string `json:"state"`
+	// The outcome a cleanup_pending or cleanup_unverified check reached. Present
+	// exactly in those two states.
+	Verdict *BeginChangeResultBaselineVerdictTransport `json:"verdict,omitempty"`
 	// A confirmed cause of an incomplete check. time_limit, stopped,
 	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
 	// starts again only with retry_repository_check, and a cleanup_confirmed check
 	// only with run_baseline_check, while a saved request on its checkout waits.
-	// The other causes require setup_failed. Absent for outcomes without a
-	// confirmed cause.
+	// The other causes require setup_failed, or a verdict of setup_failed. Absent
+	// for outcomes without a confirmed cause.
 	FailureReason *BeginChangeResultBaselineFailureReasonTransport `json:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
-	// output.
+	// output. For a cleanup_pending or cleanup_unverified check, the verdict's own
+	// message.
 	Message *string `json:"message,omitempty"`
 }
 
@@ -4258,8 +4267,13 @@ func ValidateBeginChangeResultBaselineCheckTransport(value *BeginChangeResultBas
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.State != nil {
-		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted" || *value.State == "cleanup_pending" || *value.State == "cleanup_unverified") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "passed", "tests_failed", "setup_failed", "interrupted", "cleanup_pending", "cleanup_unverified"}))
+		}
+	}
+	if value.Verdict != nil {
+		if !(string(*value.Verdict) == "passed" || string(*value.Verdict) == "tests_failed" || string(*value.Verdict) == "setup_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verdict", string(*value.Verdict), []any{"passed", "tests_failed", "setup_failed"}))
 		}
 	}
 	if value.FailureReason != nil {
@@ -4277,6 +4291,17 @@ type BeginChangeResultBaselineFailureReasonTransport string
 func ValidateBeginChangeResultBaselineFailureReasonTransport(value BeginChangeResultBaselineFailureReasonTransport) (err error) {
 	if !(string(value) == "time_limit" || string(value) == "stopped" || string(value) == "cleanup_failed" || string(value) == "cleanup_confirmed" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
+	}
+	return err
+}
+
+// BeginChangeResultBaselineVerdictTransport stores JSON fields until they have been validated.
+type BeginChangeResultBaselineVerdictTransport string
+
+// ValidateBeginChangeResultBaselineVerdictTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultBaselineVerdictTransport(value BeginChangeResultBaselineVerdictTransport) (err error) {
+	if !(string(value) == "passed" || string(value) == "tests_failed" || string(value) == "setup_failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "tests_failed", "setup_failed"}))
 	}
 	return err
 }
@@ -4626,8 +4651,8 @@ func ValidateBeginChangeResultBriefWorkspaceActionTransport(value *BeginChangeRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "wait_for_repository_check" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "wait_for_repository_check" || string(*value.Action) == "retry_check_cleanup" || string(*value.Action) == "rerun_baseline" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -4693,14 +4718,15 @@ type BeginChangeResultDependencyCheckTransport struct {
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
-	// running: Go is selecting the dependencies; only a running check can be
-	// stopped. stopping: the owner stopped it and Highbay is ending its commands.
-	// stopped: the owner stopped it, and it starts again only with
-	// retry_repository_check. failed: Go could not select the dependencies.
-	// passed: the dependencies are selected and the next check is starting.
+	// Running means Go is selecting dependencies and the owner can stop the check.
+	// Stopping means Highbay is ending the commands after the owner's stop. A
+	// stopped check restarts only with retry_repository_check. Failed means the
+	// check could not advance design. Passed means the next check is starting with
+	// the selected dependencies.
 	State *string `json:"state"`
-	// Why Go could not select the dependencies and what the owner can do before
-	// retrying. Present exactly when the state is failed.
+	// Why the check could not advance design, any dependency evidence it
+	// collected, and what the owner can do before retrying. Present exactly when
+	// the state is failed.
 	Message *string `json:"message,omitempty"`
 }
 
@@ -4982,8 +5008,9 @@ type BeginChangeResultRepositoryCheckWaitTransport struct {
 	// What Highbay must settle before the current checkout can start another check
 	// or a new repair.
 	Reason *BeginChangeResultRepositoryCheckWaitReasonTransport `json:"reason"`
-	// The selected checkout's step whose operation must wait. A stopped check or
-	// failed baseline still owns its existing evidence.
+	// The selected checkout's step whose operation must wait. Rerun_baseline waits
+	// for the slot, while the owner can still retry cleanup of a recoverable
+	// baseline. Existing check evidence stays readable.
 	BlockedStep *string `json:"blocked_step"`
 	// Whether start_repository_brief saves a new request on the checked-out commit
 	// now, while the step waits. False when blocked_step itself refuses a new
@@ -5024,8 +5051,8 @@ func ValidateBeginChangeResultRepositoryCheckWaitTransport(value *BeginChangeRes
 
 	}
 	if value.BlockedStep != nil {
-		if !(*value.BlockedStep == "run_baseline" || *value.BlockedStep == "restart_check" || *value.BlockedStep == "fix_tests" || *value.BlockedStep == "prepare_dependency_update") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *value.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update"}))
+		if !(*value.BlockedStep == "run_baseline" || *value.BlockedStep == "restart_check" || *value.BlockedStep == "fix_tests" || *value.BlockedStep == "prepare_dependency_update" || *value.BlockedStep == "rerun_baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *value.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update", "rerun_baseline"}))
 		}
 	}
 	return err
@@ -5658,8 +5685,8 @@ func ValidateBeginChangeResultWorkspaceAdoptionTransport(value *BeginChangeResul
 		}
 	}
 	if value.NextAction != nil {
-		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "check_design_dependencies" || string(*value.NextAction) == "checking_design_dependencies" || string(*value.NextAction) == "retry_design_dependencies" || string(*value.NextAction) == "restart_check" || string(*value.NextAction) == "confirm_check_stopped" || string(*value.NextAction) == "wait_for_repository_check" || string(*value.NextAction) == "prepare_service_imports" || string(*value.NextAction) == "checking_service_imports" || string(*value.NextAction) == "retry_service_imports" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "check_design_dependencies" || string(*value.NextAction) == "checking_design_dependencies" || string(*value.NextAction) == "retry_design_dependencies" || string(*value.NextAction) == "restart_check" || string(*value.NextAction) == "confirm_check_stopped" || string(*value.NextAction) == "wait_for_repository_check" || string(*value.NextAction) == "retry_check_cleanup" || string(*value.NextAction) == "rerun_baseline" || string(*value.NextAction) == "prepare_service_imports" || string(*value.NextAction) == "checking_service_imports" || string(*value.NextAction) == "retry_service_imports" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -5670,8 +5697,8 @@ type BeginChangeResultWorkspaceNextActionTransport string
 
 // ValidateBeginChangeResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultWorkspaceNextActionTransport(value BeginChangeResultWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "wait_for_repository_check" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "wait_for_repository_check" || string(value) == "retry_check_cleanup" || string(value) == "rerun_baseline" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -5733,17 +5760,26 @@ type BeginMigrationChangeResultBaselineCheckTransport struct {
 	ModulePath *string `json:"module_path"`
 	// Progress or outcome of the selected module's check. Only a running check can
 	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands.
+	// Highbay is ending its commands. cleanup_pending: the check's commands ended
+	// with verdict, but Highbay has not yet confirmed that the check's temporary
+	// files were removed, so the verdict is not used; retry_check_cleanup confirms
+	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
+	// longer confirm the removal, so the verdict is never used and only a fresh
+	// check (rerun_baseline_check) replaces it.
 	State *string `json:"state"`
+	// The outcome a cleanup_pending or cleanup_unverified check reached. Present
+	// exactly in those two states.
+	Verdict *BeginMigrationChangeResultBaselineVerdictTransport `json:"verdict,omitempty"`
 	// A confirmed cause of an incomplete check. time_limit, stopped,
 	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
 	// starts again only with retry_repository_check, and a cleanup_confirmed check
 	// only with run_baseline_check, while a saved request on its checkout waits.
-	// The other causes require setup_failed. Absent for outcomes without a
-	// confirmed cause.
+	// The other causes require setup_failed, or a verdict of setup_failed. Absent
+	// for outcomes without a confirmed cause.
 	FailureReason *BeginMigrationChangeResultBaselineFailureReasonTransport `json:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
-	// output.
+	// output. For a cleanup_pending or cleanup_unverified check, the verdict's own
+	// message.
 	Message *string `json:"message,omitempty"`
 }
 
@@ -5768,8 +5804,13 @@ func ValidateBeginMigrationChangeResultBaselineCheckTransport(value *BeginMigrat
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.State != nil {
-		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted" || *value.State == "cleanup_pending" || *value.State == "cleanup_unverified") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "passed", "tests_failed", "setup_failed", "interrupted", "cleanup_pending", "cleanup_unverified"}))
+		}
+	}
+	if value.Verdict != nil {
+		if !(string(*value.Verdict) == "passed" || string(*value.Verdict) == "tests_failed" || string(*value.Verdict) == "setup_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verdict", string(*value.Verdict), []any{"passed", "tests_failed", "setup_failed"}))
 		}
 	}
 	if value.FailureReason != nil {
@@ -5787,6 +5828,17 @@ type BeginMigrationChangeResultBaselineFailureReasonTransport string
 func ValidateBeginMigrationChangeResultBaselineFailureReasonTransport(value BeginMigrationChangeResultBaselineFailureReasonTransport) (err error) {
 	if !(string(value) == "time_limit" || string(value) == "stopped" || string(value) == "cleanup_failed" || string(value) == "cleanup_confirmed" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
+	}
+	return err
+}
+
+// BeginMigrationChangeResultBaselineVerdictTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultBaselineVerdictTransport string
+
+// ValidateBeginMigrationChangeResultBaselineVerdictTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultBaselineVerdictTransport(value BeginMigrationChangeResultBaselineVerdictTransport) (err error) {
+	if !(string(value) == "passed" || string(value) == "tests_failed" || string(value) == "setup_failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "tests_failed", "setup_failed"}))
 	}
 	return err
 }
@@ -6136,8 +6188,8 @@ func ValidateBeginMigrationChangeResultBriefWorkspaceActionTransport(value *Begi
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "wait_for_repository_check" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "wait_for_repository_check" || string(*value.Action) == "retry_check_cleanup" || string(*value.Action) == "rerun_baseline" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -6203,14 +6255,15 @@ type BeginMigrationChangeResultDependencyCheckTransport struct {
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
-	// running: Go is selecting the dependencies; only a running check can be
-	// stopped. stopping: the owner stopped it and Highbay is ending its commands.
-	// stopped: the owner stopped it, and it starts again only with
-	// retry_repository_check. failed: Go could not select the dependencies.
-	// passed: the dependencies are selected and the next check is starting.
+	// Running means Go is selecting dependencies and the owner can stop the check.
+	// Stopping means Highbay is ending the commands after the owner's stop. A
+	// stopped check restarts only with retry_repository_check. Failed means the
+	// check could not advance design. Passed means the next check is starting with
+	// the selected dependencies.
 	State *string `json:"state"`
-	// Why Go could not select the dependencies and what the owner can do before
-	// retrying. Present exactly when the state is failed.
+	// Why the check could not advance design, any dependency evidence it
+	// collected, and what the owner can do before retrying. Present exactly when
+	// the state is failed.
 	Message *string `json:"message,omitempty"`
 }
 
@@ -6492,8 +6545,9 @@ type BeginMigrationChangeResultRepositoryCheckWaitTransport struct {
 	// What Highbay must settle before the current checkout can start another check
 	// or a new repair.
 	Reason *BeginMigrationChangeResultRepositoryCheckWaitReasonTransport `json:"reason"`
-	// The selected checkout's step whose operation must wait. A stopped check or
-	// failed baseline still owns its existing evidence.
+	// The selected checkout's step whose operation must wait. Rerun_baseline waits
+	// for the slot, while the owner can still retry cleanup of a recoverable
+	// baseline. Existing check evidence stays readable.
 	BlockedStep *string `json:"blocked_step"`
 	// Whether start_repository_brief saves a new request on the checked-out commit
 	// now, while the step waits. False when blocked_step itself refuses a new
@@ -6534,8 +6588,8 @@ func ValidateBeginMigrationChangeResultRepositoryCheckWaitTransport(value *Begin
 
 	}
 	if value.BlockedStep != nil {
-		if !(*value.BlockedStep == "run_baseline" || *value.BlockedStep == "restart_check" || *value.BlockedStep == "fix_tests" || *value.BlockedStep == "prepare_dependency_update") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *value.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update"}))
+		if !(*value.BlockedStep == "run_baseline" || *value.BlockedStep == "restart_check" || *value.BlockedStep == "fix_tests" || *value.BlockedStep == "prepare_dependency_update" || *value.BlockedStep == "rerun_baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *value.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update", "rerun_baseline"}))
 		}
 	}
 	return err
@@ -7168,8 +7222,8 @@ func ValidateBeginMigrationChangeResultWorkspaceAdoptionTransport(value *BeginMi
 		}
 	}
 	if value.NextAction != nil {
-		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "check_design_dependencies" || string(*value.NextAction) == "checking_design_dependencies" || string(*value.NextAction) == "retry_design_dependencies" || string(*value.NextAction) == "restart_check" || string(*value.NextAction) == "confirm_check_stopped" || string(*value.NextAction) == "wait_for_repository_check" || string(*value.NextAction) == "prepare_service_imports" || string(*value.NextAction) == "checking_service_imports" || string(*value.NextAction) == "retry_service_imports" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "check_design_dependencies" || string(*value.NextAction) == "checking_design_dependencies" || string(*value.NextAction) == "retry_design_dependencies" || string(*value.NextAction) == "restart_check" || string(*value.NextAction) == "confirm_check_stopped" || string(*value.NextAction) == "wait_for_repository_check" || string(*value.NextAction) == "retry_check_cleanup" || string(*value.NextAction) == "rerun_baseline" || string(*value.NextAction) == "prepare_service_imports" || string(*value.NextAction) == "checking_service_imports" || string(*value.NextAction) == "retry_service_imports" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -7180,8 +7234,8 @@ type BeginMigrationChangeResultWorkspaceNextActionTransport string
 
 // ValidateBeginMigrationChangeResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultWorkspaceNextActionTransport(value BeginMigrationChangeResultWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "wait_for_repository_check" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "wait_for_repository_check" || string(value) == "retry_check_cleanup" || string(value) == "rerun_baseline" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -13870,17 +13924,26 @@ type GetBriefResultBaselineCheckTransport struct {
 	ModulePath *string `json:"module_path"`
 	// Progress or outcome of the selected module's check. Only a running check can
 	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands.
+	// Highbay is ending its commands. cleanup_pending: the check's commands ended
+	// with verdict, but Highbay has not yet confirmed that the check's temporary
+	// files were removed, so the verdict is not used; retry_check_cleanup confirms
+	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
+	// longer confirm the removal, so the verdict is never used and only a fresh
+	// check (rerun_baseline_check) replaces it.
 	State *string `json:"state"`
+	// The outcome a cleanup_pending or cleanup_unverified check reached. Present
+	// exactly in those two states.
+	Verdict *GetBriefResultBaselineVerdictTransport `json:"verdict,omitempty"`
 	// A confirmed cause of an incomplete check. time_limit, stopped,
 	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
 	// starts again only with retry_repository_check, and a cleanup_confirmed check
 	// only with run_baseline_check, while a saved request on its checkout waits.
-	// The other causes require setup_failed. Absent for outcomes without a
-	// confirmed cause.
+	// The other causes require setup_failed, or a verdict of setup_failed. Absent
+	// for outcomes without a confirmed cause.
 	FailureReason *GetBriefResultBaselineFailureReasonTransport `json:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
-	// output.
+	// output. For a cleanup_pending or cleanup_unverified check, the verdict's own
+	// message.
 	Message *string `json:"message,omitempty"`
 }
 
@@ -13905,8 +13968,13 @@ func ValidateGetBriefResultBaselineCheckTransport(value *GetBriefResultBaselineC
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.State != nil {
-		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted" || *value.State == "cleanup_pending" || *value.State == "cleanup_unverified") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "passed", "tests_failed", "setup_failed", "interrupted", "cleanup_pending", "cleanup_unverified"}))
+		}
+	}
+	if value.Verdict != nil {
+		if !(string(*value.Verdict) == "passed" || string(*value.Verdict) == "tests_failed" || string(*value.Verdict) == "setup_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verdict", string(*value.Verdict), []any{"passed", "tests_failed", "setup_failed"}))
 		}
 	}
 	if value.FailureReason != nil {
@@ -13924,6 +13992,17 @@ type GetBriefResultBaselineFailureReasonTransport string
 func ValidateGetBriefResultBaselineFailureReasonTransport(value GetBriefResultBaselineFailureReasonTransport) (err error) {
 	if !(string(value) == "time_limit" || string(value) == "stopped" || string(value) == "cleanup_failed" || string(value) == "cleanup_confirmed" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
+	}
+	return err
+}
+
+// GetBriefResultBaselineVerdictTransport stores JSON fields until they have been validated.
+type GetBriefResultBaselineVerdictTransport string
+
+// ValidateGetBriefResultBaselineVerdictTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultBaselineVerdictTransport(value GetBriefResultBaselineVerdictTransport) (err error) {
+	if !(string(value) == "passed" || string(value) == "tests_failed" || string(value) == "setup_failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "tests_failed", "setup_failed"}))
 	}
 	return err
 }
@@ -14402,8 +14481,8 @@ func ValidateGetBriefResultBriefWorkspaceActionTransport(value *GetBriefResultBr
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "wait_for_repository_check" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "wait_for_repository_check" || string(*value.Action) == "retry_check_cleanup" || string(*value.Action) == "rerun_baseline" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -14469,14 +14548,15 @@ type GetBriefResultDependencyCheckTransport struct {
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
-	// running: Go is selecting the dependencies; only a running check can be
-	// stopped. stopping: the owner stopped it and Highbay is ending its commands.
-	// stopped: the owner stopped it, and it starts again only with
-	// retry_repository_check. failed: Go could not select the dependencies.
-	// passed: the dependencies are selected and the next check is starting.
+	// Running means Go is selecting dependencies and the owner can stop the check.
+	// Stopping means Highbay is ending the commands after the owner's stop. A
+	// stopped check restarts only with retry_repository_check. Failed means the
+	// check could not advance design. Passed means the next check is starting with
+	// the selected dependencies.
 	State *string `json:"state"`
-	// Why Go could not select the dependencies and what the owner can do before
-	// retrying. Present exactly when the state is failed.
+	// Why the check could not advance design, any dependency evidence it
+	// collected, and what the owner can do before retrying. Present exactly when
+	// the state is failed.
 	Message *string `json:"message,omitempty"`
 }
 
@@ -14796,8 +14876,9 @@ type GetBriefResultRepositoryCheckWaitTransport struct {
 	// What Highbay must settle before the current checkout can start another check
 	// or a new repair.
 	Reason *GetBriefResultRepositoryCheckWaitReasonTransport `json:"reason"`
-	// The selected checkout's step whose operation must wait. A stopped check or
-	// failed baseline still owns its existing evidence.
+	// The selected checkout's step whose operation must wait. Rerun_baseline waits
+	// for the slot, while the owner can still retry cleanup of a recoverable
+	// baseline. Existing check evidence stays readable.
 	BlockedStep *string `json:"blocked_step"`
 	// Whether start_repository_brief saves a new request on the checked-out commit
 	// now, while the step waits. False when blocked_step itself refuses a new
@@ -14838,8 +14919,8 @@ func ValidateGetBriefResultRepositoryCheckWaitTransport(value *GetBriefResultRep
 
 	}
 	if value.BlockedStep != nil {
-		if !(*value.BlockedStep == "run_baseline" || *value.BlockedStep == "restart_check" || *value.BlockedStep == "fix_tests" || *value.BlockedStep == "prepare_dependency_update") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *value.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update"}))
+		if !(*value.BlockedStep == "run_baseline" || *value.BlockedStep == "restart_check" || *value.BlockedStep == "fix_tests" || *value.BlockedStep == "prepare_dependency_update" || *value.BlockedStep == "rerun_baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *value.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update", "rerun_baseline"}))
 		}
 	}
 	return err
@@ -15691,8 +15772,8 @@ func ValidateGetBriefResultWorkspaceAdoptionTransport(value *GetBriefResultWorks
 		}
 	}
 	if value.NextAction != nil {
-		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "check_design_dependencies" || string(*value.NextAction) == "checking_design_dependencies" || string(*value.NextAction) == "retry_design_dependencies" || string(*value.NextAction) == "restart_check" || string(*value.NextAction) == "confirm_check_stopped" || string(*value.NextAction) == "wait_for_repository_check" || string(*value.NextAction) == "prepare_service_imports" || string(*value.NextAction) == "checking_service_imports" || string(*value.NextAction) == "retry_service_imports" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "check_design_dependencies" || string(*value.NextAction) == "checking_design_dependencies" || string(*value.NextAction) == "retry_design_dependencies" || string(*value.NextAction) == "restart_check" || string(*value.NextAction) == "confirm_check_stopped" || string(*value.NextAction) == "wait_for_repository_check" || string(*value.NextAction) == "retry_check_cleanup" || string(*value.NextAction) == "rerun_baseline" || string(*value.NextAction) == "prepare_service_imports" || string(*value.NextAction) == "checking_service_imports" || string(*value.NextAction) == "retry_service_imports" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -15703,8 +15784,8 @@ type GetBriefResultWorkspaceNextActionTransport string
 
 // ValidateGetBriefResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultWorkspaceNextActionTransport(value GetBriefResultWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "wait_for_repository_check" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "wait_for_repository_check" || string(value) == "retry_check_cleanup" || string(value) == "rerun_baseline" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -24429,17 +24510,26 @@ type GetTestRepairAssignmentResultBaselineCheckTransport struct {
 	ModulePath *string `json:"module_path"`
 	// Progress or outcome of the selected module's check. Only a running check can
 	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands.
+	// Highbay is ending its commands. cleanup_pending: the check's commands ended
+	// with verdict, but Highbay has not yet confirmed that the check's temporary
+	// files were removed, so the verdict is not used; retry_check_cleanup confirms
+	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
+	// longer confirm the removal, so the verdict is never used and only a fresh
+	// check (rerun_baseline_check) replaces it.
 	State *string `json:"state"`
+	// The outcome a cleanup_pending or cleanup_unverified check reached. Present
+	// exactly in those two states.
+	Verdict *GetTestRepairAssignmentResultBaselineVerdictTransport `json:"verdict,omitempty"`
 	// A confirmed cause of an incomplete check. time_limit, stopped,
 	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
 	// starts again only with retry_repository_check, and a cleanup_confirmed check
 	// only with run_baseline_check, while a saved request on its checkout waits.
-	// The other causes require setup_failed. Absent for outcomes without a
-	// confirmed cause.
+	// The other causes require setup_failed, or a verdict of setup_failed. Absent
+	// for outcomes without a confirmed cause.
 	FailureReason *GetTestRepairAssignmentResultBaselineFailureReasonTransport `json:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
-	// output.
+	// output. For a cleanup_pending or cleanup_unverified check, the verdict's own
+	// message.
 	Message *string `json:"message,omitempty"`
 }
 
@@ -24464,8 +24554,13 @@ func ValidateGetTestRepairAssignmentResultBaselineCheckTransport(value *GetTestR
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.State != nil {
-		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		if !(*value.State == "running" || *value.State == "stopping" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted" || *value.State == "cleanup_pending" || *value.State == "cleanup_unverified") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "stopping", "passed", "tests_failed", "setup_failed", "interrupted", "cleanup_pending", "cleanup_unverified"}))
+		}
+	}
+	if value.Verdict != nil {
+		if !(string(*value.Verdict) == "passed" || string(*value.Verdict) == "tests_failed" || string(*value.Verdict) == "setup_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verdict", string(*value.Verdict), []any{"passed", "tests_failed", "setup_failed"}))
 		}
 	}
 	if value.FailureReason != nil {
@@ -24483,6 +24578,17 @@ type GetTestRepairAssignmentResultBaselineFailureReasonTransport string
 func ValidateGetTestRepairAssignmentResultBaselineFailureReasonTransport(value GetTestRepairAssignmentResultBaselineFailureReasonTransport) (err error) {
 	if !(string(value) == "time_limit" || string(value) == "stopped" || string(value) == "cleanup_failed" || string(value) == "cleanup_confirmed" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
+	}
+	return err
+}
+
+// GetTestRepairAssignmentResultBaselineVerdictTransport stores JSON fields until they have been validated.
+type GetTestRepairAssignmentResultBaselineVerdictTransport string
+
+// ValidateGetTestRepairAssignmentResultBaselineVerdictTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestRepairAssignmentResultBaselineVerdictTransport(value GetTestRepairAssignmentResultBaselineVerdictTransport) (err error) {
+	if !(string(value) == "passed" || string(value) == "tests_failed" || string(value) == "setup_failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "tests_failed", "setup_failed"}))
 	}
 	return err
 }
@@ -32993,8 +33099,8 @@ func ValidateRecordBriefOutcomesResultBriefWorkspaceActionTransport(value *Recor
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "wait_for_repository_check" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "wait_for_repository_check" || string(*value.Action) == "retry_check_cleanup" || string(*value.Action) == "rerun_baseline" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -33215,8 +33321,8 @@ type RecordBriefOutcomesResultWorkspaceNextActionTransport string
 
 // ValidateRecordBriefOutcomesResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateRecordBriefOutcomesResultWorkspaceNextActionTransport(value RecordBriefOutcomesResultWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "wait_for_repository_check" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "wait_for_repository_check" || string(value) == "retry_check_cleanup" || string(value) == "rerun_baseline" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -71843,6 +71949,10 @@ func encodeBaselineCheckToBeginChangeResultBaselineCheckTransport(v *highbay.Bas
 	}
 	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.Verdict != nil {
+		verdict := BeginChangeResultBaselineVerdictTransport(*v.Verdict)
+		res.Verdict = &verdict
+	}
 	if v.FailureReason != nil {
 		failureReason := BeginChangeResultBaselineFailureReasonTransport(*v.FailureReason)
 		res.FailureReason = &failureReason
@@ -71860,6 +71970,10 @@ func encodeBaselineCheckToBeginChangeResultBaselineCheckTransport2(v *highbay.Ba
 	}
 	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.Verdict != nil {
+		verdict := BeginChangeResultBaselineVerdictTransport(*v.Verdict)
+		res.Verdict = &verdict
+	}
 	if v.FailureReason != nil {
 		failureReason := BeginChangeResultBaselineFailureReasonTransport(*v.FailureReason)
 		res.FailureReason = &failureReason
@@ -71877,6 +71991,10 @@ func encodeBaselineCheckToBeginMigrationChangeResultBaselineCheckTransport(v *hi
 	}
 	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.Verdict != nil {
+		verdict := BeginMigrationChangeResultBaselineVerdictTransport(*v.Verdict)
+		res.Verdict = &verdict
+	}
 	if v.FailureReason != nil {
 		failureReason := BeginMigrationChangeResultBaselineFailureReasonTransport(*v.FailureReason)
 		res.FailureReason = &failureReason
@@ -71894,6 +72012,10 @@ func encodeBaselineCheckToBeginMigrationChangeResultBaselineCheckTransport2(v *h
 	}
 	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.Verdict != nil {
+		verdict := BeginMigrationChangeResultBaselineVerdictTransport(*v.Verdict)
+		res.Verdict = &verdict
+	}
 	if v.FailureReason != nil {
 		failureReason := BeginMigrationChangeResultBaselineFailureReasonTransport(*v.FailureReason)
 		res.FailureReason = &failureReason
@@ -71911,6 +72033,10 @@ func encodeBaselineCheckToGetBriefResultBaselineCheckTransport(v *highbay.Baseli
 	}
 	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.Verdict != nil {
+		verdict := GetBriefResultBaselineVerdictTransport(*v.Verdict)
+		res.Verdict = &verdict
+	}
 	if v.FailureReason != nil {
 		failureReason := GetBriefResultBaselineFailureReasonTransport(*v.FailureReason)
 		res.FailureReason = &failureReason
@@ -71928,6 +72054,10 @@ func encodeBaselineCheckToGetBriefResultBaselineCheckTransport2(v *highbay.Basel
 	}
 	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.Verdict != nil {
+		verdict := GetBriefResultBaselineVerdictTransport(*v.Verdict)
+		res.Verdict = &verdict
+	}
 	if v.FailureReason != nil {
 		failureReason := GetBriefResultBaselineFailureReasonTransport(*v.FailureReason)
 		res.FailureReason = &failureReason
@@ -71945,6 +72075,10 @@ func encodeBaselineCheckToGetTestRepairAssignmentResultBaselineCheckTransport(v 
 	}
 	commit := GetTestRepairAssignmentResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.Verdict != nil {
+		verdict := GetTestRepairAssignmentResultBaselineVerdictTransport(*v.Verdict)
+		res.Verdict = &verdict
+	}
 	if v.FailureReason != nil {
 		failureReason := GetTestRepairAssignmentResultBaselineFailureReasonTransport(*v.FailureReason)
 		res.FailureReason = &failureReason
