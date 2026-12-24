@@ -2020,7 +2020,8 @@ test("Discover views derive manual actions strictly from server brief.action and
     onChange: () => {},
   }));
   assert.ok(libHtml.includes("Add a new service around this module"));
-  assert.equal(libHtml.includes("Adopt existing entrypoint"), false);
+  assert.ok(libHtml.includes("Highbay found no main package to use, so it will add a new Goa service."));
+  assert.equal(libHtml.includes("Use an existing main package"), false);
   assert.equal(libHtml.includes("<select"), false);
 
   // Non-Go folder notifies and stops without baseline controls.
@@ -4229,14 +4230,28 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       next_action: "run_baseline",
     },
   }));
-  assert.match(staleGoaMarkup, /This request was saved for commit/);
-  assert.ok(staleGoaMarkup.includes(`the repository is now at <code>${cleanupCommitA.slice(0, 7)}</code>`));
+  // The notice names the shown action, which sends the checked-out commit.
+  assert.ok(staleGoaMarkup.includes(`This request was saved on <code>${migrationCommit.slice(0, 7)}</code>. ` +
+    `Start designing uses the current commit, <code>${cleanupCommitA.slice(0, 7)}</code>.`));
+  assert.doesNotMatch(staleGoaMarkup, /the repository is now at/);
   assert.match(staleGoaMarkup, />Start designing</);
   assert.match(staleGoaMarkup, /Runs your tests locally\.[\s\S]*>Test this commit</);
   assert.doesNotMatch(staleGoaMarkup, /before sending your saved request to the Architect/);
   assert.doesNotMatch(staleGoaMarkup, /Your request is saved\.|Saved\. Choose Start designing|run baseline checks and notify|Docker/);
   assert.match(staleGoaMarkup, /class="brief-submit-note"[^>]*>Highbay runs your tests locally to catch existing failures before design\. If they fail, your request stays saved and design waits\./);
   assert.equal(staleGoaMarkup.match(/catch existing failures/g)?.length, 1);
+  // A legacy request saved to migrate first names the migration action it shows.
+  const staleMigrateMarkup = renderToStaticMarkup(WorkspaceBriefStage({
+    ...checkedCommit,
+    brief: { ...checkedCommit.brief, delivery: { ...checkedCommit.brief.delivery, strategy: "migrate_first" } },
+    workspaceAdoption: {
+      repository: { ...reviewAdoption.repository, commit: cleanupCommitA }, baseline: undefined, next_action: "run_baseline",
+    },
+  }));
+  assert.ok(staleMigrateMarkup.includes(
+    `. Start migration uses the current commit, <code>${cleanupCommitA.slice(0, 7)}</code>.`));
+  assert.match(staleMigrateMarkup, />Start migration</);
+  assert.doesNotMatch(staleMigrateMarkup, /Start designing uses/);
 
   const dependencyRetry = renderToStaticMarkup(WorkspaceBriefStage({
     ...checkedCommit,

@@ -534,7 +534,7 @@ export function ServiceChoiceSection({
       <div className="adoption-service" data-embedded={embedded || undefined} role="region" aria-label="Service target">
         <div className="adoption-service-head">
           {omitHeading ? null : <strong>Add a new service around this module</strong>}
-          <p>No existing server or worker entrypoint was detected in this Go module. Highbay will add a new Goa service for your request.</p>
+          <p>Highbay found no main package to use, so it will add a new Goa service.</p>
         </div>
       </div>
     );
@@ -551,14 +551,14 @@ export function ServiceChoiceSection({
     <div className="adoption-service" data-embedded={embedded || undefined} role="region" aria-label="Service target">
       <div className="adoption-service-head">
         {omitHeading ? null : <strong>Choose what Highbay should design</strong>}
-        <p>No server or worker entrypoint was detected automatically. Pick an existing main package to adopt, or add a new Goa service.</p>
+        <p>Highbay couldn’t identify a server or worker in this module.</p>
       </div>
       <PillSwitch
         label="Adoption target"
         options={[
           {
             key: "existing",
-            label: "Adopt existing entrypoint",
+            label: "Use an existing main package",
             selected: currentMode === "existing",
             onSelect: () => {
               if (!disabled) onChange({ type: "existing", value: { package_dir: selectedDir } });

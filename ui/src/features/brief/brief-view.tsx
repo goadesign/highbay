@@ -271,12 +271,26 @@ export function BriefView({
   const reviewNamesCommit = importReview !== undefined && delivery?.commit === adoption?.repository.commit;
   const original = <OriginalBrief brief={brief} stale={staleDelivery} repairView={repairView}
     showCommit={!repairView && !reviewNamesCommit} showHeading={blockedByTests || repairView || savedDecision} />;
+  // The start action always sends the checked-out commit, so the notice names
+  // that action when it is shown. A boundary review's choices use the commit
+  // the review checked, and a held request offers no action: both keep the
+  // neutral wording.
+  const startShown = canStartSaved && importReview === undefined;
   const commitMoveNotice = staleDelivery && (!blockedByTests || underway !== undefined) && settledRepair === undefined &&
     check === undefined && !migrationRestart && !migrationCheckoutChanged && !heldImportReview &&
     delivery !== undefined && currentCommitShort !== undefined ? (
     <p className="stage-subtitle">
-      This request was saved for commit <code>{shortCommit(delivery.commit)}</code>, and the repository is now at{" "}
-      <code>{currentCommitShort}</code>.
+      {startShown ? (
+        <>
+          This request was saved on <code>{shortCommit(delivery.commit)}</code>. {startSavedLabel} uses the current
+          commit, <code>{currentCommitShort}</code>.
+        </>
+      ) : (
+        <>
+          This request was saved for commit <code>{shortCommit(delivery.commit)}</code>, and the repository is now at{" "}
+          <code>{currentCommitShort}</code>.
+        </>
+      )}
     </p>
   ) : null;
   const startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline";

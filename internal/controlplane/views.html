@@ -124453,7 +124453,7 @@ let pickerID = (0, import_react40.useId)();
 if (mainPackages.length === 0)
 return /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("div", { className: "adoption-service", "data-embedded": embedded || void 0, role: "region", "aria-label": "Service target", children: /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div", { className: "adoption-service-head", children: [
 omitHeading ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("strong", { children: "Add a new service around this module" }),
-/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { children: "No existing server or worker entrypoint was detected in this Go module. Highbay will add a new Goa service for your request." })
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { children: "Highbay found no main package to use, so it will add a new Goa service." })
 ] }) });
 let resolved = resolveServiceSelection(mainPackages, value), currentMode = resolved.type, selectedDir = resolved.type === "existing" ? resolved.value.package_dir : mainPackages[0], options = mainPackages.map((pkg) => ({
 value: pkg,
@@ -124462,7 +124462,7 @@ label: pkg === "." ? ". (module root)" : pkg
 return /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div", { className: "adoption-service", "data-embedded": embedded || void 0, role: "region", "aria-label": "Service target", children: [
 /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div", { className: "adoption-service-head", children: [
 omitHeading ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("strong", { children: "Choose what Highbay should design" }),
-/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { children: "No server or worker entrypoint was detected automatically. Pick an existing main package to adopt, or add a new Goa service." })
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { children: "Highbay couldn\u2019t identify a server or worker in this module." })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
 PillSwitch,
@@ -124471,7 +124471,7 @@ label: "Adoption target",
 options: [
 {
 key: "existing",
-label: "Adopt existing entrypoint",
+label: "Use an existing main package",
 selected: currentMode === "existing",
 onSelect: () => {
 disabled || onChange({ type: "existing", value: { package_dir: selectedDir } });
@@ -131893,14 +131893,22 @@ repairView,
 showCommit: !repairView && !reviewNamesCommit,
 showHeading: blockedByTests || repairView || savedDecision
 }
-), commitMoveNotice = staleDelivery && (!blockedByTests || underway !== void 0) && settledRepair === void 0 && check2 === void 0 && !migrationRestart && !migrationCheckoutChanged && !heldImportReview && delivery !== void 0 && currentCommitShort !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("p", { className: "stage-subtitle", children: [
+), commitMoveNotice = staleDelivery && (!blockedByTests || underway !== void 0) && settledRepair === void 0 && check2 === void 0 && !migrationRestart && !migrationCheckoutChanged && !heldImportReview && delivery !== void 0 && currentCommitShort !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("p", { className: "stage-subtitle", children: canStartSaved && importReview === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)(import_jsx_runtime93.Fragment, { children: [
+"This request was saved on ",
+/* @__PURE__ */ (0, import_jsx_runtime93.jsx)("code", { children: shortCommit(delivery.commit) }),
+". ",
+startSavedLabel,
+" uses the current commit, ",
+/* @__PURE__ */ (0, import_jsx_runtime93.jsx)("code", { children: currentCommitShort }),
+"."
+] }) : /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)(import_jsx_runtime93.Fragment, { children: [
 "This request was saved for commit ",
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("code", { children: shortCommit(delivery.commit) }),
 ", and the repository is now at",
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("code", { children: currentCommitShort }),
 "."
-] }) : null, startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", showSavedStatus = check2 !== void 0 || heldImportReview || confirmHeld || stopHeld || canStartSaved && (startingBaseline || notice !== void 0), commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !hasArchitectProgress), showDeliveryStatus = requestLeads && setupHeading === void 0 && !waitingOnAdoption && !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend, waitsToOpen = guideWork?.state.type === "current" && guideWork.state.value.status === "waiting_to_open", architectReport = guideWork === void 0 || showDeliveryStatus && waitsToOpen ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(ArchitectWork, { work: guideWork }), reachedArchitect = sent || brief.architect_read_at !== void 0 || direction !== void 0, deliveryStatus = showSavedStatus && !waitsOnCheck || incompleteCheck !== void 0 && !staleDelivery && !canStartSaved ? "Your request is saved." : brief.architect_read_at !== void 0 ? "The Architect read this request." : direction !== void 0 ? "The Architect reported the scope and outcomes." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved." : canStartSaved ? "Saved. Choose Start designing to send it to the Architect." : waitingOnAdoption ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect.", requestStatus = blockedByTests ? null : architectNeedsStart ? /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)(import_jsx_runtime93.Fragment, { children: [
+] }) }) : null, startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", showSavedStatus = check2 !== void 0 || heldImportReview || confirmHeld || stopHeld || canStartSaved && (startingBaseline || notice !== void 0), commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !hasArchitectProgress), showDeliveryStatus = requestLeads && setupHeading === void 0 && !waitingOnAdoption && !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend, waitsToOpen = guideWork?.state.type === "current" && guideWork.state.value.status === "waiting_to_open", architectReport = guideWork === void 0 || showDeliveryStatus && waitsToOpen ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(ArchitectWork, { work: guideWork }), reachedArchitect = sent || brief.architect_read_at !== void 0 || direction !== void 0, deliveryStatus = showSavedStatus && !waitsOnCheck || incompleteCheck !== void 0 && !staleDelivery && !canStartSaved ? "Your request is saved." : brief.architect_read_at !== void 0 ? "The Architect read this request." : direction !== void 0 ? "The Architect reported the scope and outcomes." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved." : canStartSaved ? "Saved. Choose Start designing to send it to the Architect." : waitingOnAdoption ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect.", requestStatus = blockedByTests ? null : architectNeedsStart ? /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)(import_jsx_runtime93.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("p", { className: "stage-subtitle", children: "The Architect read this request. Open Models, then choose Start Architect." }),
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(Button, { variant: "primary", disabled, onClick: (event) => onOpenModels(event.currentTarget), children: "Open Models" }) })
 ] }) : settledRepair !== void 0 ? null : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || waitsOnCheck && !reachedArchitect || landedMigrationReady && canStartSaved || heldByMigration && !showSavedStatus ? null : /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("p", { className: "stage-subtitle", children: deliveryStatus })), heading = setupHeading ?? (repairLeads ? repairResult : canStartSaved ? importReview !== void 0 ? "Review existing service boundaries" : hasArchitectProgress && !staleDelivery ? "Your request" : staleDelivery ? "Repository is at a different commit" : needsServiceChoice(adoption) ? "Choose what Highbay should design" : "Ready to start design" : hasDesign ? direction !== void 0 ? "What the design covers" : "Your request" : direction !== void 0 ? "What the proposal will cover" : "Your request");
