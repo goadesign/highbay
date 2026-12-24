@@ -4,10 +4,8 @@ package designeval
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"maps"
-	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -60,21 +58,12 @@ func authoredDesignPatterns(files map[string]string, prefix string) []string {
 	return patterns
 }
 
-// verifySuiteDependencies evaluates the system design's imports under the
-// suite's Go module settings. Dependencies loaded only by the suite do not
-// enter the agreed design identity. A different system graph stops compilation.
+// verifySuiteDependencies compares the system packages Go loaded under the
+// suite's module settings with the design's agreed dependency identity.
+// Modules loaded only by the suite don't enter that comparison.
 func verifySuiteDependencies(
-	ctx context.Context, gocmd goCommand, targetDir, logDir string, input harnessTarget,
-	resolved map[string]listedModule,
+	loaded designLoad, input harnessTarget, resolved map[string]listedModule,
 ) (map[string]string, error) {
-	loaded, err := gocmd.loadDesign(
-		ctx, targetDir, filepath.Join(logDir, "suite-design-deps.log"),
-		input.suiteParent, input.suiteParent, input.packageStage, input.contractPatterns...,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("load the agreed system design from eval: %w", err)
-	}
-	delete(loaded.modules, input.suiteParent)
 	actual, err := designDependencyDigests(loaded, resolved, input.packageStage.replacementDigests())
 	if err != nil {
 		return nil, err

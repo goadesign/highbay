@@ -8,6 +8,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -199,7 +200,30 @@ func prepareHarnessModule(
 			return preparedHarness{}, fmt.Errorf("write evaluator %s: %w", name, err)
 		}
 	}
-	targetModules, err := gocmd.listModules(ctx, targetDir, filepath.Join(logDir, "target-modules.log"), "all")
+	// Resolve only module metadata the package loads and generator checks use.
+	// The suite may not import every package in its agreed system design.
+	targetPaths := slices.Collect(maps.Keys(loaded.modules))
+	var suiteDesign designLoad
+	if input.suiteParent != "" {
+		suiteDesign, err = gocmd.loadDesign(ctx, targetDir, filepath.Join(logDir, "suite-design-deps.log"),
+			input.suiteParent, input.suiteParent, input.packageStage, input.contractPatterns...)
+		if err != nil {
+			return preparedHarness{}, fmt.Errorf("load the agreed system design from eval: %w", err)
+		}
+		delete(suiteDesign.modules, input.suiteParent)
+		targetPaths = slices.AppendSeq(targetPaths, maps.Keys(suiteDesign.modules))
+	} else if requireSystemMatrix {
+		targetPaths = append(targetPaths, declaredModuleFloorPaths(target)...)
+	}
+	var declaredCore []string
+	for _, core := range []string{harnessGoaModule, harnessGoaAIModule} {
+		if _, ok := requiredVersion(target, core); ok {
+			declaredCore = append(declaredCore, core)
+		}
+	}
+	targetPaths = append(targetPaths, declaredCore...)
+	targetModules, err := gocmd.listModulePaths(ctx, targetDir, filepath.Join(logDir, "target-modules.log"),
+		designModule, targetPaths...)
 	if err != nil {
 		return preparedHarness{}, fmt.Errorf("list target modules: %w", err)
 	}
@@ -211,7 +235,7 @@ func prepareHarnessModule(
 
 	var designDeps map[string]string
 	if input.suiteParent != "" {
-		designDeps, err = verifySuiteDependencies(ctx, gocmd, targetDir, logDir, input, targetModules)
+		designDeps, err = verifySuiteDependencies(suiteDesign, input, targetModules)
 		if err != nil {
 			return preparedHarness{}, err
 		}
@@ -224,10 +248,8 @@ func prepareHarnessModule(
 			return preparedHarness{}, err
 		}
 	}
-	for _, core := range []string{harnessGoaModule, harnessGoaAIModule} {
-		if _, ok := requiredVersion(target, core); ok {
-			loaded.modules[core] = true
-		}
+	for _, core := range declaredCore {
+		loaded.modules[core] = true
 	}
 
 	harness := &modfile.File{}
@@ -302,7 +324,11 @@ func prepareHarnessModule(
 	if err := gocmd.run(ctx, buildDir, filepath.Join(logDir, "harness-load.log"), "list", "-mod=mod", "-deps", "."); err != nil {
 		return preparedHarness{}, fmt.Errorf("resolve evaluator dependencies: %w", err)
 	}
-	harnessModules, err := gocmd.listModules(ctx, buildDir, filepath.Join(logDir, "harness-modules.log"), "all")
+	// The harness always needs the two core generators, even when the target
+	// doesn't declare or load them. Model and Story enter by the loaded set.
+	harnessPaths := slices.AppendSeq([]string{harnessGoaAIModule}, maps.Keys(loaded.modules))
+	harnessModules, err := gocmd.listModulePaths(ctx, buildDir, filepath.Join(logDir, "harness-modules.log"),
+		harnessGoaModule, harnessPaths...)
 	if err != nil {
 		return preparedHarness{}, fmt.Errorf("list evaluator modules: %w", err)
 	}
@@ -382,7 +408,11 @@ func sameVersions(loaded map[string]bool, target, harness map[string]listedModul
 	var changed []string
 	for p := range loaded {
 		want, ok := target[p]
-		if !ok || want.Main {
+		if !ok {
+			changed = append(changed, fmt.Sprintf("loaded module %s is missing from the target's selection", p))
+			continue
+		}
+		if want.Main {
 			continue
 		}
 		got, ok := harness[p]
@@ -411,13 +441,34 @@ func sameReplacement(a, b listedModule) bool {
 	return replacement(a) == replacement(b)
 }
 
+// listModulePaths reads the selected versions for the supplied module paths.
+// Each path is queried as a pattern, so Go loads the module graph in
+// read-only mode and still rejects missing required module checksums and
+// inconsistent version selections. Go reads version information for every
+// module a pattern matches. That includes a module nested under a queried
+// path, such as example.com/orders/integration under example.com/orders,
+// even when no loaded package uses it. When Go cannot fetch that
+// information, for example offline, the listing fails. Callers look up
+// exact paths.
+func (g goCommand) listModulePaths(
+	ctx context.Context, dir, logPath, firstPath string, otherPaths ...string,
+) (map[string]listedModule, error) {
+	paths := append([]string{firstPath}, otherPaths...)
+	slices.Sort(paths)
+	queries := slices.Compact(paths)
+	for i, modulePath := range queries {
+		queries[i] = modulePath + "/..."
+	}
+	return g.listModules(ctx, dir, logPath, queries[0], queries[1:]...)
+}
+
 // listModules returns Go's selected modules for the requested paths or
 // patterns without allowing changes to the module requirements.
 func (g goCommand) listModules(
 	ctx context.Context, dir, logPath, query string, additionalQueries ...string,
 ) (map[string]listedModule, error) {
 	out := logPath + ".json"
-	args := append([]string{"list", "-mod=readonly", "-m", "-json", query}, additionalQueries...)
+	args := append([]string{"list", "-mod=readonly", "-m", "-json", "--", query}, additionalQueries...)
 	if err := g.runTo(ctx, dir, logPath, out, args...); err != nil {
 		return nil, err
 	}
