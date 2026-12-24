@@ -531,11 +531,13 @@ type Service interface {
 	// the previous check's output and source. Read get_workspace for progress and
 	// the new result.
 	RerunBaselineCheck(context.Context, *RerunBaselineCheckPayload) (res *BaselineCheck, err error)
-	// Record the project owner's confirmation that the commands of the unconfirmed
-	// check Discover shows have ended. Highbay removes that check's temporary
-	// files and records the check as unfinished, so its commit offers a retry,
-	// then lets queued work on the current commit continue. It stops no process
-	// and keeps every saved request. Read get_workspace for the next action.
+	// Record the project owner's confirmation that the commands of an earlier
+	// repository or Tester check ended. Discover names the repository check, and
+	// Project or Build names the Tester check. Highbay removes that operation's
+	// temporary files and keeps saved requests. A service boundary check retains
+	// its passing baseline and offers a separate retry. The Tester can submit a
+	// fresh report after Highbay releases its working copy. Read get_workspace for
+	// the next action.
 	ConfirmCheckStopped(context.Context, *ConfirmCheckStoppedPayload) (err error)
 	// Stop the repository check Discover shows as running: the design dependency
 	// check or the baseline check, named by its operation ID. Highbay saves that
@@ -780,14 +782,12 @@ type Service interface {
 	// records the read for that cycle.
 	GetTestWriterAssignment(context.Context) (res *TestWriterAssignmentOutcome, err error)
 	// The test writer reports that its tests for a change at the build's revision
-	// are finished. Every report raises the build's report number by one and makes
-	// the outcome reported, from any state, clearing an earlier verdict, and
-	// returns that outcome at once with its valid next calls and no assignment
-	// material. Highbay then checks the tests in the working folder against the
-	// build's Story; its verdict replaces the reported outcome, counts as unread
-	// news for this session, and is read with get_test_writer_assignment. A report
-	// for another revision, or in a project with stored verification settings,
-	// where no test writer is used, is refused and changes nothing.
+	// are finished. An accepted report raises the report number by one, clears the
+	// earlier verdict, and returns reported with its valid next calls and no
+	// assignment material. Highbay checks the tests against the saved Story and
+	// returns the verdict through get_test_writer_assignment. If an earlier test
+	// check is waiting for the project owner to confirm its commands stopped, the
+	// call refuses the report and saves nothing.
 	ReportTestsFinished(context.Context, *ReportTestsFinishedPayload) (res *TestWriterAssignmentOutcome, err error)
 	// Take the exact proposal and its open questions out of Needs you so the owner
 	// can review it later. The proposal stays available to read, answer, and agree
@@ -2773,7 +2773,8 @@ type ConfigureModelPayload struct {
 // ConfirmCheckStoppedPayload is the payload type of the highbay service
 // confirm_check_stopped method.
 type ConfirmCheckStoppedPayload struct {
-	// Operation ID of the unconfirmed_check Discover shows.
+	// Operation ID of the unconfirmed repository check or Tester check in
+	// get_workspace.
 	OpID string
 }
 
@@ -3729,9 +3730,9 @@ type EarlierProposal struct {
 // on the selected checkout. Its commands may still run, or its outcome or
 // follow-up may still be pending.
 type EarlierRepositoryCheck struct {
-	// Which check holds the slot: dependencies for the design dependency check, or
-	// baseline for the baseline check, while its tests run or, after they pass,
-	// while Highbay checks the committed design.
+	// Which check holds the slot: dependencies selects Go modules, baseline runs
+	// the module's tests, and service_imports checks the committed design's
+	// service boundaries after its tests pass.
 	Check string
 	// Exact commit read by the earlier check.
 	Commit RepositoryCommit
@@ -8788,6 +8789,20 @@ type TestWriterWaiting struct {
 	Reason string
 }
 
+// Highbay could not confirm that the commands of this test report ended. The
+// owner checks the host that ran them, then confirms with
+// confirm_check_stopped before Highbay can use the Tester copy again.
+type TesterCheckRecovery struct {
+	// The operation ID for confirm_check_stopped and for finding the server trace.
+	OpID string
+	// The numbered Build whose Tester report was being checked.
+	BuildNumber int
+	// The Tester's report that started the check.
+	ReportNumber int
+	// When Highbay admitted the check, before starting its commands.
+	StartedAt string
+}
+
 // Highbay checked the reported tests and recorded them as a commit.
 type TestsAccepted struct {
 	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
@@ -8981,16 +8996,15 @@ type UnavailableEarlierRequest struct {
 type UnchangedFile struct {
 }
 
-// A design dependency check or baseline check that ended without Highbay
-// confirming that the Go commands it may have started, and the programs they
-// started, exited. Highbay starts no other repository check in the project
-// until the owner confirms with confirm_check_stopped that they ended.
+// A design dependency check, baseline check, or service boundary check whose
+// commands and child programs may still be running. Other repository checks in
+// this project wait for the owner to confirm through confirm_check_stopped.
 type UnconfirmedCheck struct {
 	// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
 	OpID string
-	// Which check it was: dependencies, the design dependency check that downloads
-	// and selects modules, or baseline, the check that downloads modules and runs
-	// the module's tests.
+	// Which check it was: dependencies selects Go modules, baseline runs the
+	// module's tests, and service_imports runs the committed design to check
+	// service boundaries.
 	Check string
 	// Exact commit the check read.
 	Commit RepositoryCommit
@@ -9846,6 +9860,9 @@ type WorkspaceOverview struct {
 	Adoption *WorkspaceAdoption
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepair
+	// The acceptance-test check awaiting the owner's confirmation. It can outlive
+	// the Build that started it.
+	TesterCheckRecovery *TesterCheckRecovery
 	// The migration holding a saved feature, including its cleanup decision when
 	// the migration lands.
 	Migration *RepositoryMigration
@@ -18552,9 +18569,9 @@ func validatejsonEarlierProposalTransport(value *jsonEarlierProposalTransport) (
 
 // jsonEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
 type jsonEarlierRepositoryCheckTransport struct {
-	// Which check holds the slot: dependencies for the design dependency check, or
-	// baseline for the baseline check, while its tests run or, after they pass,
-	// while Highbay checks the committed design.
+	// Which check holds the slot: dependencies selects Go modules, baseline runs
+	// the module's tests, and service_imports checks the committed design's
+	// service boundaries after its tests pass.
 	Check *string `json:"check"`
 	// Exact commit read by the earlier check.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
@@ -18577,8 +18594,8 @@ func validatejsonEarlierRepositoryCheckTransport(value *jsonEarlierRepositoryChe
 		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
 	}
 	if value.Check != nil {
-		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		if !(*value.Check == "dependencies" || *value.Check == "baseline" || *value.Check == "service_imports") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline", "service_imports"}))
 		}
 	}
 	if value.Commit != nil {
@@ -32269,6 +32286,54 @@ func validatejsonTestWriterWaitingTransport(value *jsonTestWriterWaitingTranspor
 	return err
 }
 
+// jsonTesterCheckRecoveryTransport stores JSON fields until they have been validated.
+type jsonTesterCheckRecoveryTransport struct {
+	// The operation ID for confirm_check_stopped and for finding the server trace.
+	OpID *string `json:"op_id"`
+	// The numbered Build whose Tester report was being checked.
+	BuildNumber *testerCheckRecoveryIntTransport `json:"build_number"`
+	// The Tester's report that started the check.
+	ReportNumber *testerCheckRecoveryIntTransport `json:"report_number"`
+	// When Highbay admitted the check, before starting its commands.
+	StartedAt *string `json:"started_at"`
+}
+
+// validatejsonTesterCheckRecoveryTransport checks decoded JSON before it becomes a service value.
+func validatejsonTesterCheckRecoveryTransport(value *jsonTesterCheckRecoveryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.BuildNumber == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build_number", "body"))
+	}
+	if value.ReportNumber == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report_number", "body"))
+	}
+	if value.StartedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
+	}
+	if value.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
+	}
+	if value.BuildNumber != nil {
+		if int(*value.BuildNumber) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.build_number", int(*value.BuildNumber), 1, true))
+		}
+	}
+	if value.ReportNumber != nil {
+		if int(*value.ReportNumber) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report_number", int(*value.ReportNumber), 1, true))
+		}
+	}
+	if value.StartedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *value.StartedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // jsonTestsAcceptedTransport stores JSON fields until they have been validated.
 type jsonTestsAcceptedTransport struct {
 	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
@@ -32788,9 +32853,9 @@ func validatejsonUnchangedFileTransport(value *jsonUnchangedFileTransport) (err 
 type jsonUnconfirmedCheckTransport struct {
 	// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
 	OpID *string `json:"op_id"`
-	// Which check it was: dependencies, the design dependency check that downloads
-	// and selects modules, or baseline, the check that downloads modules and runs
-	// the module's tests.
+	// Which check it was: dependencies selects Go modules, baseline runs the
+	// module's tests, and service_imports runs the committed design to check
+	// service boundaries.
 	Check *string `json:"check"`
 	// Exact commit the check read.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
@@ -32832,8 +32897,8 @@ func validatejsonUnconfirmedCheckTransport(value *jsonUnconfirmedCheckTransport)
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
 	}
 	if value.Check != nil {
-		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		if !(*value.Check == "dependencies" || *value.Check == "baseline" || *value.Check == "service_imports") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline", "service_imports"}))
 		}
 	}
 	if value.Commit != nil {
@@ -35450,6 +35515,9 @@ type jsonWorkspaceOverviewTransport struct {
 	Adoption *jsonWorkspaceAdoptionTransport `json:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *jsonTestRepairTransport `json:"test_repair,omitempty"`
+	// The acceptance-test check awaiting the owner's confirmation. It can outlive
+	// the Build that started it.
+	TesterCheckRecovery *jsonTesterCheckRecoveryTransport `json:"tester_check_recovery,omitempty"`
 	// The migration holding a saved feature, including its cleanup decision when
 	// the migration lands.
 	Migration *jsonRepositoryMigrationTransport `json:"migration,omitempty"`
@@ -35620,6 +35688,11 @@ func validatejsonWorkspaceOverviewTransport(value *jsonWorkspaceOverviewTranspor
 	}
 	if value.TestRepair != nil {
 		if err2 := validatejsonTestRepairTransport(value.TestRepair); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.TesterCheckRecovery != nil {
+		if err2 := validatejsonTesterCheckRecoveryTransport(value.TesterCheckRecovery); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -36355,6 +36428,26 @@ func ValidatetestWriterAssignmentOutcomeIntTransport(value testWriterAssignmentO
 	return err
 }
 
+// testerCheckRecoveryIntTransport stores JSON fields until they have been validated.
+type testerCheckRecoveryIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *testerCheckRecoveryIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode testerCheckRecoveryIntTransport integer: %w", err)
+	}
+	*value = testerCheckRecoveryIntTransport(number)
+	return nil
+}
+
+// ValidatetesterCheckRecoveryIntTransport checks decoded JSON before it becomes a service value.
+func ValidatetesterCheckRecoveryIntTransport(value testerCheckRecoveryIntTransport) (err error) {
+
+	return err
+}
+
 // traceListInt64Transport stores JSON fields until they have been validated.
 type traceListInt64Transport int64
 
@@ -36999,8 +37092,8 @@ func validateServiceFilesWithoutOwnerOriginal(value *ServiceFilesWithoutOwner) (
 // validateUnconfirmedCheckOriginal checks the original typed value before JSON conversion.
 func validateUnconfirmedCheckOriginal(value *UnconfirmedCheck) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.op_id", value.OpID, "^[0-9a-f]{32}$"))
-	if !(value.Check == "dependencies" || value.Check == "baseline") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.check", value.Check, []any{"dependencies", "baseline"}))
+	if !(value.Check == "dependencies" || value.Check == "baseline" || value.Check == "service_imports") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.check", value.Check, []any{"dependencies", "baseline", "service_imports"}))
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.started_at", value.StartedAt, goa.FormatDateTime))
@@ -37035,8 +37128,8 @@ func validateRepositoryCheckWaitOriginal(value *RepositoryCheckWait) (err error)
 
 // validateEarlierRepositoryCheckOriginal checks the original typed value before JSON conversion.
 func validateEarlierRepositoryCheckOriginal(value *EarlierRepositoryCheck) (err error) {
-	if !(value.Check == "dependencies" || value.Check == "baseline") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.check", value.Check, []any{"dependencies", "baseline"}))
+	if !(value.Check == "dependencies" || value.Check == "baseline" || value.Check == "service_imports") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.check", value.Check, []any{"dependencies", "baseline", "service_imports"}))
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
@@ -46106,6 +46199,19 @@ func validateTestWriterNextActionOriginal(value TestWriterNextAction) (err error
 	return err
 }
 
+// validateTesterCheckRecoveryOriginal checks the original typed value before JSON conversion.
+func validateTesterCheckRecoveryOriginal(value *TesterCheckRecovery) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.op_id", value.OpID, "^[0-9a-f]{32}$"))
+	if value.BuildNumber < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.build_number", value.BuildNumber, 1, true))
+	}
+	if value.ReportNumber < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.report_number", value.ReportNumber, 1, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidateFormat("value.started_at", value.StartedAt, goa.FormatDateTime))
+	return err
+}
+
 // validateTraceListOriginal checks the original typed value before JSON conversion.
 func validateTraceListOriginal(value *TraceList) (err error) {
 	if value.Spans == nil {
@@ -46950,6 +47056,11 @@ func validateWorkspaceOverviewOriginal(value *WorkspaceOverview) (err error) {
 	}
 	if value.TestRepair != nil {
 		if err2 := validateTestRepairOriginal(value.TestRepair); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.TesterCheckRecovery != nil {
+		if err2 := validateTesterCheckRecoveryOriginal(value.TesterCheckRecovery); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -117849,6 +117960,102 @@ func DecodeTestWriterWaiting(data []byte) (out *TestWriterWaiting, err error) {
 	return out, nil
 }
 
+// EncodeTesterCheckRecovery turns a service value into JSON using the field names in the Goa design.
+func EncodeTesterCheckRecovery(in *TesterCheckRecovery) ([]byte, error) {
+	if err := checkTesterCheckRecoveryValue(in); err != nil {
+		return nil, fmt.Errorf("encode TesterCheckRecovery JSON: %w", err)
+	}
+	if err := validateTesterCheckRecoveryOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TesterCheckRecovery value: %w", err)
+	}
+	var body *jsonTesterCheckRecoveryTransport
+	{
+		body = &jsonTesterCheckRecoveryTransport{
+			OpID:      &in.OpID,
+			StartedAt: &in.StartedAt,
+		}
+		buildNumber := testerCheckRecoveryIntTransport(in.BuildNumber)
+		body.BuildNumber = &buildNumber
+		reportNumber := testerCheckRecoveryIntTransport(in.ReportNumber)
+		body.ReportNumber = &reportNumber
+	}
+	if err := validatejsonTesterCheckRecoveryTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TesterCheckRecovery JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TesterCheckRecovery JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTesterCheckRecoveryValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTesterCheckRecoveryValue(in *TesterCheckRecovery) error {
+	if err := checkTesterCheckRecoveryValue(in); err != nil {
+		return fmt.Errorf("validate TesterCheckRecovery value: %w", err)
+	}
+	if err := validateTesterCheckRecoveryOriginal(in); err != nil {
+		return fmt.Errorf("validate TesterCheckRecovery value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "TesterCheckRecovery")
+	}
+
+	var body *jsonTesterCheckRecoveryTransport
+	{
+		body = &jsonTesterCheckRecoveryTransport{
+			OpID:      &in.OpID,
+			StartedAt: &in.StartedAt,
+		}
+		buildNumber := testerCheckRecoveryIntTransport(in.BuildNumber)
+		body.BuildNumber = &buildNumber
+		reportNumber := testerCheckRecoveryIntTransport(in.ReportNumber)
+		body.ReportNumber = &reportNumber
+	}
+	if err := validatejsonTesterCheckRecoveryTransport(body); err != nil {
+		return fmt.Errorf("validate TesterCheckRecovery value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTesterCheckRecovery checks JSON field names from the Goa design and returns a service value.
+func DecodeTesterCheckRecovery(data []byte) (out *TesterCheckRecovery, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TesterCheckRecovery JSON: %w", err)
+	}
+	if err := validateTesterCheckRecoveryJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TesterCheckRecovery JSON: %w", err)
+	}
+	var body *jsonTesterCheckRecoveryTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TesterCheckRecovery JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TesterCheckRecovery JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TesterCheckRecovery JSON after first value: %w", err)
+	}
+	if err := validatejsonTesterCheckRecoveryTransport(body); err != nil {
+		return out, fmt.Errorf("validate TesterCheckRecovery JSON: %w", err)
+	}
+	{
+		out = &TesterCheckRecovery{
+			OpID:         *body.OpID,
+			BuildNumber:  int(*body.BuildNumber),
+			ReportNumber: int(*body.ReportNumber),
+			StartedAt:    *body.StartedAt,
+		}
+	}
+	return out, nil
+}
+
 // EncodeTestsAccepted turns a service value into JSON using the field names in the Goa design.
 func EncodeTestsAccepted(in *TestsAccepted) ([]byte, error) {
 	if err := checkTestsAcceptedValue(in); err != nil {
@@ -125990,6 +126197,9 @@ func EncodeWorkspaceOverview(in *WorkspaceOverview) ([]byte, error) {
 		if in.TestRepair != nil {
 			body.TestRepair = encodeTestRepairToTestRepairTransport(in.TestRepair)
 		}
+		if in.TesterCheckRecovery != nil {
+			body.TesterCheckRecovery = encodeTesterCheckRecoveryToTesterCheckRecoveryTransport(in.TesterCheckRecovery)
+		}
 		if in.Migration != nil {
 			body.Migration = encodeRepositoryMigrationToRepositoryMigrationTransport(in.Migration)
 		}
@@ -126140,6 +126350,9 @@ func ValidateWorkspaceOverviewValue(in *WorkspaceOverview) error {
 		}
 		if in.TestRepair != nil {
 			body.TestRepair = encodeTestRepairToTestRepairTransport(in.TestRepair)
+		}
+		if in.TesterCheckRecovery != nil {
+			body.TesterCheckRecovery = encodeTesterCheckRecoveryToTesterCheckRecoveryTransport(in.TesterCheckRecovery)
 		}
 		if in.Migration != nil {
 			body.Migration = encodeRepositoryMigrationToRepositoryMigrationTransport(in.Migration)
@@ -126295,6 +126508,9 @@ func DecodeWorkspaceOverview(data []byte) (out *WorkspaceOverview, err error) {
 		}
 		if body.TestRepair != nil {
 			out.TestRepair = decodeTestRepairTransportToTestRepair(body.TestRepair)
+		}
+		if body.TesterCheckRecovery != nil {
+			out.TesterCheckRecovery = decodeTesterCheckRecoveryTransportToTesterCheckRecovery(body.TesterCheckRecovery)
 		}
 		if body.Migration != nil {
 			out.Migration = decodeRepositoryMigrationTransportToRepositoryMigration(body.Migration)
@@ -133273,6 +133489,17 @@ func decodeTestWriterReportedTransportToTestWriterReported(v *jsonTestWriterRepo
 func decodeTestWriterWaitingTransportToTestWriterWaiting(v *jsonTestWriterWaitingTransport) *TestWriterWaiting {
 	res := &TestWriterWaiting{
 		Reason: *v.Reason,
+	}
+
+	return res
+}
+
+func decodeTesterCheckRecoveryTransportToTesterCheckRecovery(v *jsonTesterCheckRecoveryTransport) *TesterCheckRecovery {
+	res := &TesterCheckRecovery{
+		OpID:         *v.OpID,
+		BuildNumber:  int(*v.BuildNumber),
+		ReportNumber: int(*v.ReportNumber),
+		StartedAt:    *v.StartedAt,
 	}
 
 	return res
@@ -144203,6 +144430,19 @@ func encodeTestWriterWaitingToTestWriterWaitingTransport(v *TestWriterWaiting) *
 	return res
 }
 
+func encodeTesterCheckRecoveryToTesterCheckRecoveryTransport(v *TesterCheckRecovery) *jsonTesterCheckRecoveryTransport {
+	res := &jsonTesterCheckRecoveryTransport{
+		OpID:      &v.OpID,
+		StartedAt: &v.StartedAt,
+	}
+	buildNumber := testerCheckRecoveryIntTransport(v.BuildNumber)
+	res.BuildNumber = &buildNumber
+	reportNumber := testerCheckRecoveryIntTransport(v.ReportNumber)
+	res.ReportNumber = &reportNumber
+
+	return res
+}
+
 func encodeTestsAcceptedToTestsAcceptedTransport(v *TestsAccepted) *jsonTestsAcceptedTransport {
 	res := &jsonTestsAcceptedTransport{
 		Commit:    &v.Commit,
@@ -147779,7 +148019,7 @@ func validateArchitectBriefJSONValue14(path string, value any, description strin
 		case "check":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Which check holds the slot: dependencies for the design dependency check, or baseline for the baseline check, while its tests run or, after they pass, while Highbay checks the committed design.",
+				typed[key], "Which check holds the slot: dependencies selects Go modules, baseline runs the module's tests, and service_imports checks the committed design's service boundaries after its tests pass.",
 			); err != nil {
 				return err
 			}
@@ -148111,7 +148351,7 @@ func validateArchitectBriefJSONValue22(path string, value any, description strin
 		case "check":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module's tests.",
+				typed[key], "Which check it was: dependencies selects Go modules, baseline runs the module's tests, and service_imports runs the committed design to check service boundaries.",
 			); err != nil {
 				return err
 			}
@@ -184548,6 +184788,66 @@ func validateTestWriterAssignmentOutcomeJSONValue3(path string, value any, descr
 	return nil
 }
 
+// validateTesterCheckRecoveryJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTesterCheckRecoveryJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "build_number":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The numbered Build whose Tester report was being checked.",
+			); err != nil {
+				return err
+			}
+		case "op_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The operation ID for confirm_check_stopped and for finding the server trace.",
+			); err != nil {
+				return err
+			}
+		case "report_number":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Tester's report that started the check.",
+			); err != nil {
+				return err
+			}
+		case "started_at":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When Highbay admitted the check, before starting its commands.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"build_number",
+				"op_id",
+				"report_number",
+				"started_at",
+			})
+		}
+	}
+	return nil
+}
+
 // validateTraceListJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateTraceListJSONValue(path string, value any, description string) error {
 	field := path
@@ -187114,6 +187414,13 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "tester_check_recovery":
+			if err := validateTesterCheckRecoveryJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The acceptance-test check awaiting the owner's confirmation. It can outlive the Build that started it.",
+			); err != nil {
+				return err
+			}
 		case "unreadable":
 			if err := validateWorkspaceOverviewJSONValue3(
 				generatedJSONChildPath(path, key, false),
@@ -187171,6 +187478,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 				"target_branch_commit",
 				"team",
 				"test_repair",
+				"tester_check_recovery",
 				"unreadable",
 				"version",
 				"waiting",
@@ -209713,6 +210021,39 @@ func checkTestWriterWaitingValue(in *TestWriterWaiting) error {
 	return nil
 }
 
+// checkTesterCheckRecoveryValue checks text and cycles before conversion.
+func checkTesterCheckRecoveryValue(in *TesterCheckRecovery) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkTesterCheckRecoveryTesterCheckRecoveryValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkTesterCheckRecoveryTesterCheckRecoveryValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkTesterCheckRecoveryTesterCheckRecoveryValue(in *TesterCheckRecovery, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.OpID)) {
+			return generatedJSONChildPath("", "op_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.StartedAt)) {
+			return generatedJSONChildPath("", "started_at", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
 // checkTestsAcceptedValue checks text and cycles before conversion.
 func checkTestsAcceptedValue(in *TestsAccepted) error {
 	if in == nil {
@@ -211753,6 +212094,9 @@ func checkWorkspaceOverviewWorkspaceOverviewValue(in *WorkspaceOverview, active 
 		}
 		if suffix, err := checkTestRepairTestRepairValue(in.TestRepair, active); err != nil {
 			return generatedJSONChildPath("", "test_repair", false) + suffix, err
+		}
+		if suffix, err := checkTesterCheckRecoveryTesterCheckRecoveryValue(in.TesterCheckRecovery, active); err != nil {
+			return generatedJSONChildPath("", "tester_check_recovery", false) + suffix, err
 		}
 		if suffix, err := checkRepositoryMigrationRepositoryMigrationValue(in.Migration, active); err != nil {
 			return generatedJSONChildPath("", "migration", false) + suffix, err

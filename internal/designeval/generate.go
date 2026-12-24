@@ -103,6 +103,19 @@ func (e *Evaluator) GenerateRepository(
 	})
 }
 
+// GenerateRepositoryWithScratch keeps all private compiler files under the
+// caller's operation directory. If commands may still run, their files remain
+// there for the operation's recovery. The caller owns scratch and its lock.
+func (e *Evaluator) GenerateRepositoryWithScratch(
+	ctx context.Context, scratch string, root *os.Root, snapshot ModuleSnapshot,
+) (_ map[string][]byte, retErr error) {
+	run := NewEvaluatorInDir(scratch)
+	run.buildCacheDir = e.buildCacheDir
+	run.protobufResolver = e.protobufResolver
+	defer func() { retErr = errors.Join(retErr, run.Close()) }()
+	return run.GenerateRepository(ctx, root, snapshot)
+}
+
 // generateSources holds an evaluator slot until generation releases its staged inputs.
 func (e *Evaluator) generateSources(
 	ctx context.Context, snapshot ModuleSnapshot, inputs studioGeneration,

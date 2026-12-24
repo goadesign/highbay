@@ -286,6 +286,10 @@ func (c *ControlPlane) claimEarlyNotice(changeID string) (genhighbay.RepositoryC
 	if err != nil {
 		return "", false, err
 	}
+	saved.ImportGeneration, _, err = c.readServiceImportGeneration(saved)
+	if err != nil {
+		return "", false, err
+	}
 	target, running := checkSlotTarget(saved, c.activeAdoptionBaseline)
 	if !running || delivery.Commit != target.Commit || !c.checksRequestCheckout(brief, target) {
 		return "", false, nil

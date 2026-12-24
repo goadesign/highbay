@@ -300,12 +300,12 @@ var DependencyCheck = Type("DependencyCheck", func() {
 // UnconfirmedCheck identifies a repository check whose commands Highbay could
 // not confirm ended, so the owner can check them before confirming.
 var UnconfirmedCheck = Type("UnconfirmedCheck", func() {
-	Description("A design dependency check or baseline check that ended without Highbay confirming that the Go commands it may have started, and the programs they started, exited. Highbay starts no other repository check in the project until the owner confirms with confirm_check_stopped that they ended.")
+	Description("A design dependency check, baseline check, or service boundary check whose commands and child programs may still be running. Other repository checks in this project wait for the owner to confirm through confirm_check_stopped.")
 	Attribute("op_id", String, "Server-issued operation ID of the check. Pass it to confirm_check_stopped.", func() {
 		Pattern("^[0-9a-f]{32}$")
 	})
-	Attribute("check", String, "Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module's tests.", func() {
-		Enum("dependencies", "baseline")
+	Attribute("check", String, "Which check it was: dependencies selects Go modules, baseline runs the module's tests, and service_imports runs the committed design to check service boundaries.", func() {
+		Enum("dependencies", "baseline", "service_imports")
 	})
 	Attribute("commit", RepositoryCommit, "Exact commit the check read.")
 	Attribute("module_path", String, "Import path of the Go module the check read.")
@@ -320,8 +320,8 @@ var UnconfirmedCheck = Type("UnconfirmedCheck", func() {
 // needs to start a check or repair.
 var EarlierRepositoryCheck = Type("EarlierRepositoryCheck", func() {
 	Description("Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending.")
-	Attribute("check", String, "Which check holds the slot: dependencies for the design dependency check, or baseline for the baseline check, while its tests run or, after they pass, while Highbay checks the committed design.", func() {
-		Enum("dependencies", "baseline")
+	Attribute("check", String, "Which check holds the slot: dependencies selects Go modules, baseline runs the module's tests, and service_imports checks the committed design's service boundaries after its tests pass.", func() {
+		Enum("dependencies", "baseline", "service_imports")
 	})
 	Attribute("commit", RepositoryCommit, "Exact commit read by the earlier check.")
 	Attribute("module_path", String, "Go module read by the earlier check.")
@@ -478,9 +478,9 @@ func adoptionMethods() {
 		})
 	})
 	Method("confirm_check_stopped", func() {
-		Description("Record the project owner's confirmation that the commands of the unconfirmed check Discover shows have ended. Highbay removes that check's temporary files and records the check as unfinished, so its commit offers a retry, then lets queued work on the current commit continue. It stops no process and keeps every saved request. Read get_workspace for the next action.")
+		Description("Record the project owner's confirmation that the commands of an earlier repository or Tester check ended. Discover names the repository check, and Project or Build names the Tester check. Highbay removes that operation's temporary files and keeps saved requests. A service boundary check retains its passing baseline and offers a separate retry. The Tester can submit a fresh report after Highbay releases its working copy. Read get_workspace for the next action.")
 		Payload(func() {
-			Attribute("op_id", String, "Operation ID of the unconfirmed_check Discover shows.", func() {
+			Attribute("op_id", String, "Operation ID of the unconfirmed repository check or Tester check in get_workspace.", func() {
 				Pattern("^[0-9a-f]{32}$")
 			})
 			Required("op_id")

@@ -12,7 +12,7 @@ import type { ServiceFilesSource } from "./features/build/build-model";
 import type { Outcome } from "./transport";
 import type {
   BaselineTestFailure, CheckedFileSource, GetLegacyCleanupFileSourceRequest,
-  GetTestRepairFileRequest, LegacyCleanup, Operations, TestRepair, WorkspaceAdoption, WorkspaceOverview,
+  GetTestRepairFileRequest, LegacyCleanup, Operations, TesterCheckRecovery, TestRepair, WorkspaceAdoption, WorkspaceOverview,
 } from "./types";
 import { changedCheckStatus, createCheckActions, type CheckActionsHost } from "./workspace-check-actions";
 
@@ -150,7 +150,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     diff: emptyDiff(),
     storyReport: emptyStoryReport(),
   };
-  // checks owns Confirm, Stop and Restart for one repository check and their
+  // checks owns Confirm, Stop and Restart for the check the person acted on and its
   // notice. A confirmation closes How to check for its check.
   const checks = createCheckActions(host, (opID) => {
     if (isCheckGuideOpen(opID)) clearEvidence();
@@ -506,15 +506,16 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     adoption: WorkspaceAdoption | undefined,
     repair: TestRepair | undefined,
     cleanup: LegacyCleanup | undefined,
+    testerCheck?: TesterCheckRecovery,
   ) {
-    const checkOpID = adoption?.unconfirmed_check?.op_id;
-    checks.reconcile(adoption);
+    const pendingChecks = [adoption?.unconfirmed_check?.op_id, testerCheck?.op_id];
+    checks.reconcile(adoption, pendingChecks);
     const output = shownOutput();
     if (output?.failures !== undefined && baselineEvidenceForOperation(output.opID, adoption, repair) === undefined) {
       clearEvidence();
     }
     const guide = state.evidence;
-    if (guide?.kind === "check_guide" && checkOpID !== guide.opID) {
+    if (guide?.kind === "check_guide" && !pendingChecks.includes(guide.opID)) {
       clearEvidence();
       host.announceStatus(changedCheckStatus);
     }

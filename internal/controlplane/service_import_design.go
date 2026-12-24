@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -16,23 +17,19 @@ import (
 	"github.com/goadesign/highbay/internal/repoclass"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"golang.org/x/sys/unix"
 )
 
-// serviceCheckFailure is what the workspace says about a service check that
-// ended in failure, under the check's ctx, after its step explained it with
-// message. Go commands that may still be running outrank the time limit that
-// usually ended them, since they change what the person checks before a retry.
-func serviceCheckFailure(ctx context.Context, failure error, message string) string {
-	if stuck, unconfirmed := stopUnconfirmed(failure, "service check"); unconfirmed {
-		return stuck
-	}
+// serviceCheckFailure explains a failure after the runner confirmed all its
+// commands stopped. An unconfirmed check instead keeps its generation record.
+func serviceCheckFailure(ctx context.Context, message string) string {
 	switch {
 	case errors.Is(context.Cause(ctx), errCheckTimeLimit):
-		return "The service check timed out. Retry the check on this commit."
+		return "The service boundary check timed out."
 	case ctx.Err() != nil:
-		return "The service check stopped before it finished. Retry the check on this commit."
+		return "The service boundary check stopped before it finished."
 	case message == "":
-		return "Highbay could not finish checking the service inventory. Retry the check on this commit."
+		return "Highbay could not finish checking the service inventory."
 	}
 	return message
 }
@@ -78,7 +75,9 @@ func (c *ControlPlane) acceptDesignCheckRetry(delivery *briefDelivery) error {
 		saved.Dependencies = nil
 		changed = true
 	}
-	if saved.ImportCheckFailure != nil && c.sameAdoptionTarget(saved.BaselineTarget, *delivery.DesignTarget) {
+	if saved.needsDesignCheck() && saved.ImportCheckFailure != nil &&
+		c.sameAdoptionTarget(saved.BaselineTarget, *delivery.DesignTarget) &&
+		c.activeAdoptionBaseline != saved.Baseline.OpID {
 		saved.ImportCheckFailure = nil
 		changed = true
 	}
@@ -86,6 +85,90 @@ func (c *ControlPlane) acceptDesignCheckRetry(delivery *briefDelivery) error {
 		return nil
 	}
 	return c.cards.saveAdoption(saved)
+}
+
+// readServiceImportGeneration distinguishes a live check from a saved check
+// the owner can confirm. The passed baseline supplies the operation and its
+// target. A read failure gives no permission to reuse its files or slot.
+func (c *ControlPlane) readServiceImportGeneration(saved savedAdoption) (*serviceImportGeneration, bool, error) {
+	if c.checkWorkDir == "" || !saved.needsDesignCheck() {
+		return nil, false, nil
+	}
+	if !opIDPattern.MatchString(saved.Baseline.OpID) {
+		return nil, false, errors.New("the service check has an invalid operation ID")
+	}
+	dir := filepath.Join(c.checkWorkDir, saved.Baseline.OpID)
+	lock, held, err := openCheckOperation(dir, unix.LOCK_SH)
+	if held || err != nil {
+		return nil, held, err
+	}
+	if lock == nil {
+		return nil, false, errors.New("the service check's operation directory is missing")
+	}
+	scan, err := readServiceImportsAt(int(lock.Fd()))
+	if err == nil && scan.Outcome == "" {
+		err = errors.New("the service check's operation scan is missing")
+	}
+	return scan.Generation, false, errors.Join(err, releaseCheckLock(lock))
+}
+
+// confirmServiceImportStop records the owner's confirmation while holding
+// the passed baseline's operation. A failed cleanup or retry save leaves the
+// confirmation available for another call. Confirmation never starts a check.
+// The caller holds both the workspace and card locks.
+func (c *ControlPlane) confirmServiceImportStop(
+	ctx context.Context, saved savedAdoption, opID string,
+) (retErr error) {
+	dir := filepath.Join(c.checkWorkDir, opID)
+	lock, held, err := lockCheckOperation(dir)
+	if err != nil {
+		return err
+	}
+	if held {
+		return genhighbay.MakeConflict(errors.New("the service check still holds its files; wait for it to finish"))
+	}
+	if lock == nil {
+		return genhighbay.MakeConflict(errors.New("no service check with this operation ID waits for confirmation"))
+	}
+	defer func() {
+		if err := releaseCheckLock(lock); err != nil {
+			retErr = errors.Join(retErr, err)
+		}
+	}()
+	scan, err := readServiceImportsAt(int(lock.Fd()))
+	if err != nil {
+		return err
+	}
+	if scan.Generation == nil {
+		return genhighbay.MakeConflict(errors.New("no service check with this operation ID waits for confirmation"))
+	}
+	c.activeAdoptionBaseline = opID
+	if !scan.Generation.Confirmed {
+		scan.Generation.Confirmed = true
+		if err := scan.saveLocked(lock); err != nil {
+			return err
+		}
+	} else if err := lock.Sync(); err != nil {
+		// A prior confirmation can be visible after its directory flush
+		// failed. Flush it before touching any generation files.
+		return err
+	}
+	saved.ImportCheckFailure = &genhighbay.ServiceImportCheckFailure{
+		Message: "The service boundary check did not finish on this commit.",
+	}
+	if err := c.cards.saveAdoption(saved); err != nil {
+		return err
+	}
+	if err := removeOperationScratch(lock); err != nil {
+		return err
+	}
+	err = c.clearServiceImportGeneration(lock, opID)
+	if err != nil && c.activeAdoptionBaseline == "" {
+		return unflushedAdoptionFault(ctx, err,
+			"You confirmed the service boundary check's commands stopped. You can continue now. "+
+				"A disk error means Highbay may ask you to confirm again after this computer restarts.")
+	}
+	return err
 }
 
 // claimDesignImports claims one generation for the existing operation while
@@ -105,13 +188,48 @@ func (c *ControlPlane) claimDesignImports(
 	if err := c.requireDesignStart(ctx, target); err != nil {
 		return err
 	}
+	dir := filepath.Join(c.checkWorkDir, opID)
+	lock, held, err := lockCheckOperation(dir)
+	if err != nil || held {
+		c.activeAdoptionBaseline = opID
+		return err
+	}
+	if lock == nil {
+		c.activeAdoptionBaseline = opID
+		return errors.New("the service check's operation directory is missing")
+	}
+	scan, err := readServiceImportsAt(int(lock.Fd()))
+	if err != nil || scan.Generation != nil {
+		c.activeAdoptionBaseline = opID
+		return errors.Join(err, releaseCheckLock(lock))
+	}
+	if scan.Outcome != importsChecked {
+		if scan.Outcome != needsDesignInventory {
+			c.activeAdoptionBaseline = opID
+			return errors.Join(errors.New("the baseline has no design import scan"), releaseCheckLock(lock))
+		}
+		// A baseline save can publish before its directory flush fails.
+		// Make the link from that baseline to this operation durable first.
+		if err := c.cards.syncAdoptionDir(c.cards.dir); err != nil {
+			return errors.Join(err, releaseCheckLock(lock))
+		}
+		scan.Generation = &serviceImportGeneration{StartedAt: time.Now().UTC()}
+		if err := scan.saveLocked(lock); err != nil {
+			// A failed flush can leave the generation visible. No commands
+			// started, so restore the initial scan if the storage now allows it.
+			clearErr := c.clearServiceImportGeneration(lock, opID)
+			return errors.Join(err, clearErr, releaseCheckLock(lock))
+		}
+	}
 	c.activeAdoptionBaseline = opID
 	c.work.start(checkWork, func() {
-		err := c.finishDesignImports(context.WithoutCancel(ctx), insp, target, opID)
-		if err == nil {
-			// Include any requests that joined during generation.
+		err := c.finishDesignImports(context.WithoutCancel(ctx), insp, target, opID, lock)
+		if savePublished(err) {
+			// A published summary is visible even if its directory flush
+			// failed. Give requests saved during generation their next step.
 			c.notifyQueuedBriefs(c.serverCtx, target.Commit)
-		} else if !expectedRequestRefusal(err) {
+		}
+		if err != nil && !expectedRequestRefusal(err) {
 			otel.Handle(err)
 		}
 	})
@@ -121,7 +239,7 @@ func (c *ControlPlane) claimDesignImports(
 // finishDesignImports runs without holding either workspace or card locks.
 // It publishes a report only while the same operation still owns the checkout.
 func (c *ControlPlane) finishDesignImports(
-	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, opID string,
+	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, opID string, lock *os.File,
 ) (retErr error) {
 	defer c.advanceBriefsAfterCheckoutChange(target.Commit)
 	ctx, cancel := c.checkDeadline(ctx)
@@ -129,31 +247,39 @@ func (c *ControlPlane) finishDesignImports(
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.check_design_imports")
 	span.SetAttributes(attribute.String("highbay.check.op_id", opID))
 	defer func() { endCheckRequestSpan(span, retErr) }()
-	dir := filepath.Join(c.checkWorkDir, opID)
-	scan, message, failure := c.generateDesignImports(ctx, insp, target, dir)
-	return c.settleDesignImports(ctx, target, opID, dir, scan, message, failure)
+	scan, message, failure := c.generateDesignImports(ctx, insp, target, lock)
+	return c.settleDesignImports(ctx, target, opID, lock, scan, message, failure)
 }
 
-// settleDesignImports saves what the check of opID found, under ctx, the
-// check's own context: its report, or its failure with the step's message.
-// It releases the check's slot. The saved baseline must still be opID's on
-// target, so a replacement is never overwritten. A report or an ordinary
-// failure also needs the checkout and an owner request naming target, read
-// now: during shutdown that read fails and nothing is saved, so the next
-// server runs the check again. A failure whose Go commands may still run is
-// saved without that read, so no server starts the check on its own again
-// while they may still use its files; only an owner's retry clears it.
+// settleDesignImports publishes the result for the passed baseline and its
+// authorized checkout. The generation record already holds the slot if Go
+// commands may still run. Once the commands are known stopped, the runner
+// can retire that record even when the checkout moved or the result save fails.
 func (c *ControlPlane) settleDesignImports(
-	ctx context.Context, target adoptionTarget, opID, dir string,
+	ctx context.Context, target adoptionTarget, opID string, lock *os.File,
 	scan serviceImportScan, message string, failure error,
-) error {
+) (retErr error) {
 	// A different checkout or a request whose owner chose a new scope
 	// cannot inherit either a report or permission to start design.
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	defer func() { c.activeAdoptionBaseline = "" }()
+	// Release the filesystem lock within this card-lock hold, so the next
+	// admission cannot see a free slot beside the finishing check's lock.
+	defer func() {
+		if err := releaseCheckLock(lock); err != nil {
+			retErr = errors.Join(retErr, err)
+		}
+	}()
+	if _, unconfirmed := stopUnconfirmed(failure, "service check"); unconfirmed {
+		return failure
+	}
+	defer func() {
+		if err := c.clearServiceImportGeneration(lock, opID); err != nil {
+			retErr = errors.Join(retErr, err)
+		}
+	}()
 	current, err := c.cards.loadAdoption()
 	if err != nil {
 		return err
@@ -161,20 +287,52 @@ func (c *ControlPlane) settleDesignImports(
 	if !c.sameAdoptionTarget(current.BaselineTarget, target) || current.Baseline == nil || current.Baseline.OpID != opID {
 		return adoptionNotReady()
 	}
-	if _, unconfirmed := stopUnconfirmed(failure, "service check"); !unconfirmed {
-		if err := c.requireDesignStart(c.serverCtx, target); err != nil {
-			return err
-		}
+	if err := c.requireDesignStart(c.serverCtx, target); err != nil {
+		return err
 	}
 	if failure == nil {
-		failure = scan.publish(dir)
+		evidence, err := openCheckEvidence(lock)
+		if err != nil {
+			return err
+		}
+		failure = errors.Join(scan.publishTo(evidence), evidence.Close())
 		message = "Highbay checked the service boundaries but could not save the findings. Retry the service check."
 	}
 	if failure != nil {
-		current.ImportCheckFailure = &genhighbay.ServiceImportCheckFailure{Message: serviceCheckFailure(ctx, failure, message)}
+		current.ImportCheckFailure = &genhighbay.ServiceImportCheckFailure{Message: serviceCheckFailure(ctx, message)}
 		return errors.Join(failure, c.cards.saveAdoption(current))
 	}
 	_, err = c.saveCheckedAdoption(current)
+	return err
+}
+
+// clearServiceImportGeneration releases the slot once the operation no longer
+// has a generation to recover. The caller holds the card and operation locks
+// and knows this attempt's commands stopped or never started.
+func (c *ControlPlane) clearServiceImportGeneration(lock *os.File, opID string) error {
+	scan, err := readServiceImportsAt(int(lock.Fd()))
+	if err == nil && scan.Outcome == "" {
+		err = errors.New("the service check's operation scan is missing")
+	}
+	if err == nil && scan.Generation != nil {
+		scan.Generation = nil
+		err = scan.saveLocked(lock)
+		if err != nil {
+			// A rename followed by a failed flush is still visible. The
+			// next admission flushes its new record before running anything.
+			current, readErr := readServiceImportsAt(int(lock.Fd()))
+			if readErr == nil && current.Generation == nil {
+				c.activeAdoptionBaseline = ""
+				return err
+			}
+			err = errors.Join(err, readErr)
+		}
+	}
+	if err != nil {
+		c.activeAdoptionBaseline = opID
+	} else {
+		c.activeAdoptionBaseline = ""
+	}
 	return err
 }
 
@@ -208,19 +366,25 @@ func (c *ControlPlane) requireDesignStart(ctx context.Context, target adoptionTa
 // step returns a message for the workspace and keeps its original error for
 // operator diagnostics.
 func (c *ControlPlane) generateDesignImports(
-	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, dir string,
+	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, lock *os.File,
 ) (_ serviceImportScan, _ string, retErr error) {
 	// A restart can find completed operation evidence before the workspace
 	// summary was saved. Never evaluate a second time in that case.
-	scan, err := readServiceImports(dir)
+	scan, err := readServiceImportsAt(int(lock.Fd()))
 	if err != nil {
 		return serviceImportScan{}, "Highbay could not read the saved service check evidence.", err
 	}
 	if scan.Outcome == importsChecked {
 		return scan, "", nil
 	}
-	const prepare = "Highbay could not prepare the committed Go module for the service check. Check the checkout, then retry."
-	snapshot, err := os.MkdirTemp(dir, "committed-design-")
+	if scan.Generation == nil || scan.Generation.Confirmed {
+		return serviceImportScan{}, "", errors.New("no active generation owns this service check")
+	}
+	const prepare = "Highbay could not prepare the committed Go module for the service boundary check."
+	if err := verifyCheckEvidenceName(lock); err != nil {
+		return serviceImportScan{}, prepare, err
+	}
+	snapshot, err := os.MkdirTemp(lock.Name(), "committed-design-")
 	if err != nil {
 		return serviceImportScan{}, prepare, err
 	}
@@ -237,19 +401,19 @@ func (c *ControlPlane) generateDesignImports(
 	if err != nil {
 		return serviceImportScan{}, prepare, err
 	}
-	generated, err := c.evaluator.GenerateRepository(ctx, root, designeval.ModuleSnapshot{
+	generated, err := c.evaluator.GenerateRepositoryWithScratch(ctx, lock.Name(), root, designeval.ModuleSnapshot{
 		Files: files, Source: designeval.SourceFromRoot(root),
 	})
 	if err != nil {
-		remedy := "\nRetry the check on this commit."
+		message := designeval.GenerationDiagnosticSummary(err)
 		if designeval.FailedOnModule(err) {
-			remedy = "\nCommit any fixes, then retry."
+			message += "\nCommit any fixes to the design module."
 		}
-		return serviceImportScan{}, designeval.GenerationDiagnosticSummary(err) + remedy, err
+		return serviceImportScan{}, message, err
 	}
 	raw, ok := generated[importguard.InventoryPath]
 	if !ok {
-		message := "Generation finished without a service inventory. Check the system diagram and service declarations, then retry."
+		message := "Generation finished without a service inventory. Check the system diagram and service declarations."
 		return serviceImportScan{}, message, fmt.Errorf("the committed design did not generate %s", importguard.InventoryPath)
 	}
 	scan, err = checkServiceSources(ctx, snapshot, raw)

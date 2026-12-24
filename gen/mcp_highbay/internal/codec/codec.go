@@ -4752,9 +4752,9 @@ func ValidateBeginChangeResultDependencyFloorBlockTransport(value *BeginChangeRe
 
 // BeginChangeResultEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
 type BeginChangeResultEarlierRepositoryCheckTransport struct {
-	// Which check holds the slot: dependencies for the design dependency check, or
-	// baseline for the baseline check, while its tests run or, after they pass,
-	// while Highbay checks the committed design.
+	// Which check holds the slot: dependencies selects Go modules, baseline runs
+	// the module's tests, and service_imports checks the committed design's
+	// service boundaries after its tests pass.
 	Check *string `json:"check"`
 	// Exact commit read by the earlier check.
 	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
@@ -4777,8 +4777,8 @@ func ValidateBeginChangeResultEarlierRepositoryCheckTransport(value *BeginChange
 		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
 	}
 	if value.Check != nil {
-		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		if !(*value.Check == "dependencies" || *value.Check == "baseline" || *value.Check == "service_imports") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline", "service_imports"}))
 		}
 	}
 	if value.Commit != nil {
@@ -5498,9 +5498,9 @@ func ValidateBeginChangeResultTransport(value *BeginChangeResultTransport) (err 
 type BeginChangeResultUnconfirmedCheckTransport struct {
 	// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
 	OpID *string `json:"op_id"`
-	// Which check it was: dependencies, the design dependency check that downloads
-	// and selects modules, or baseline, the check that downloads modules and runs
-	// the module's tests.
+	// Which check it was: dependencies selects Go modules, baseline runs the
+	// module's tests, and service_imports runs the committed design to check
+	// service boundaries.
 	Check *string `json:"check"`
 	// Exact commit the check read.
 	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
@@ -5542,8 +5542,8 @@ func ValidateBeginChangeResultUnconfirmedCheckTransport(value *BeginChangeResult
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
 	}
 	if value.Check != nil {
-		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		if !(*value.Check == "dependencies" || *value.Check == "baseline" || *value.Check == "service_imports") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline", "service_imports"}))
 		}
 	}
 	if value.Commit != nil {
@@ -6232,9 +6232,9 @@ func ValidateBeginMigrationChangeResultDependencyFloorBlockTransport(value *Begi
 
 // BeginMigrationChangeResultEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultEarlierRepositoryCheckTransport struct {
-	// Which check holds the slot: dependencies for the design dependency check, or
-	// baseline for the baseline check, while its tests run or, after they pass,
-	// while Highbay checks the committed design.
+	// Which check holds the slot: dependencies selects Go modules, baseline runs
+	// the module's tests, and service_imports checks the committed design's
+	// service boundaries after its tests pass.
 	Check *string `json:"check"`
 	// Exact commit read by the earlier check.
 	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
@@ -6257,8 +6257,8 @@ func ValidateBeginMigrationChangeResultEarlierRepositoryCheckTransport(value *Be
 		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
 	}
 	if value.Check != nil {
-		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		if !(*value.Check == "dependencies" || *value.Check == "baseline" || *value.Check == "service_imports") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline", "service_imports"}))
 		}
 	}
 	if value.Commit != nil {
@@ -6978,9 +6978,9 @@ func ValidateBeginMigrationChangeResultTransport(value *BeginMigrationChangeResu
 type BeginMigrationChangeResultUnconfirmedCheckTransport struct {
 	// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
 	OpID *string `json:"op_id"`
-	// Which check it was: dependencies, the design dependency check that downloads
-	// and selects modules, or baseline, the check that downloads modules and runs
-	// the module's tests.
+	// Which check it was: dependencies selects Go modules, baseline runs the
+	// module's tests, and service_imports runs the committed design to check
+	// service boundaries.
 	Check *string `json:"check"`
 	// Exact commit the check read.
 	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
@@ -7022,8 +7022,8 @@ func ValidateBeginMigrationChangeResultUnconfirmedCheckTransport(value *BeginMig
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
 	}
 	if value.Check != nil {
-		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		if !(*value.Check == "dependencies" || *value.Check == "baseline" || *value.Check == "service_imports") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline", "service_imports"}))
 		}
 	}
 	if value.Commit != nil {
@@ -14449,9 +14449,9 @@ func ValidateGetBriefResultDependencyFloorBlockTransport(value *GetBriefResultDe
 
 // GetBriefResultEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
 type GetBriefResultEarlierRepositoryCheckTransport struct {
-	// Which check holds the slot: dependencies for the design dependency check, or
-	// baseline for the baseline check, while its tests run or, after they pass,
-	// while Highbay checks the committed design.
+	// Which check holds the slot: dependencies selects Go modules, baseline runs
+	// the module's tests, and service_imports checks the committed design's
+	// service boundaries after its tests pass.
 	Check *string `json:"check"`
 	// Exact commit read by the earlier check.
 	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
@@ -14474,8 +14474,8 @@ func ValidateGetBriefResultEarlierRepositoryCheckTransport(value *GetBriefResult
 		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
 	}
 	if value.Check != nil {
-		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		if !(*value.Check == "dependencies" || *value.Check == "baseline" || *value.Check == "service_imports") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline", "service_imports"}))
 		}
 	}
 	if value.Commit != nil {
@@ -15452,9 +15452,9 @@ func ValidateGetBriefResultTransport(value *GetBriefResultTransport) (err error)
 type GetBriefResultUnconfirmedCheckTransport struct {
 	// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
 	OpID *string `json:"op_id"`
-	// Which check it was: dependencies, the design dependency check that downloads
-	// and selects modules, or baseline, the check that downloads modules and runs
-	// the module's tests.
+	// Which check it was: dependencies selects Go modules, baseline runs the
+	// module's tests, and service_imports runs the committed design to check
+	// service boundaries.
 	Check *string `json:"check"`
 	// Exact commit the check read.
 	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
@@ -15496,8 +15496,8 @@ func ValidateGetBriefResultUnconfirmedCheckTransport(value *GetBriefResultUnconf
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
 	}
 	if value.Check != nil {
-		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		if !(*value.Check == "dependencies" || *value.Check == "baseline" || *value.Check == "service_imports") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline", "service_imports"}))
 		}
 	}
 	if value.Commit != nil {

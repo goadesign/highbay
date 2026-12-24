@@ -17,9 +17,11 @@ import type {
   BuildAgreement, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
 import type { AgentsController } from "./workspace-agents-controller";
+import { CheckNotice } from "./workspace-adoption-cards";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { BuildOperation, ProposalArrival, WorkspaceRequest } from "./workspace-route";
 import { WorkspaceLink, WorkspaceStage } from "./ui";
+import { WorkspaceTesterCheck } from "./workspace-tester-check";
 
 export interface WorkspaceBuildStageProps {
   workspace: WorkspaceOverview;
@@ -64,6 +66,12 @@ export function WorkspaceBuildStage({
   const team = workspace.team;
   const openBuild = workspace.open_build;
   const targetProgress = openBuild?.target_progress;
+  const testerCheck = workspace.tester_check_recovery;
+  const testerRecovery = testerCheck === undefined ? undefined : (
+    <WorkspaceTesterCheck check={testerCheck} adoption={adoption} disabled={disconnected} />
+  );
+  const checkAnswer = adoption.checkNotice();
+  const checkNotice = checkAnswer === null ? undefined : <CheckNotice message={checkAnswer} adoption={adoption} />;
 
   if (targetProgress === undefined || openBuild === undefined || heading === undefined || work === undefined) {
     const pendingAgreements = openBuild === undefined ? [] : [openBuild];
@@ -81,6 +89,8 @@ export function WorkspaceBuildStage({
           onNavigate={onNavigate}
           busy={buildBusy}
           offline={disconnected}
+          checkNotice={checkNotice}
+          testerRecovery={testerRecovery}
           notice={buildError ?? subjectError ?? undefined}
         />
       );
@@ -88,6 +98,8 @@ export function WorkspaceBuildStage({
     return (
       <WorkspaceStage>
         <h1>The build is no longer open.</h1>
+        {checkNotice}
+        {testerRecovery}
         <WorkspaceLink address={{ kind: "project" }} onNavigate={onNavigate}>Open project</WorkspaceLink>
       </WorkspaceStage>
     );
@@ -264,7 +276,11 @@ export function WorkspaceBuildStage({
       preparationSteps={buildPreparationSteps(targetProgress)}
       loadingSlices={loadingSlices}
       services={services}
-      testerStatus={testerStatus}
+      testerStatus={testerStatus === undefined || testerStatus.ready || testerCheck === undefined ? testerStatus : {
+        ...testerStatus, label: "Waiting for confirmation", active: false, attention: true, detail: undefined,
+      }}
+      checkNotice={checkNotice}
+      testerRecovery={testerRecovery}
       testerRole={testerRole}
       testerActivity={testerActivity}
       testerReport={testerReport}
