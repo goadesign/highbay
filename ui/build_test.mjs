@@ -2369,7 +2369,7 @@ test("Discover views derive manual actions strictly from server brief.action and
         cleanup: { pending: null, error: null },
         confirmedCleanupKey: null,
         evidence: null,
-        diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, fileNames: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
+        diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, moduleDirectory: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
         storyReport: { open: false, runID: null, loading: false, run: null, error: null },
       },
       checkChangeFor: () => undefined,
@@ -2476,6 +2476,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const { createAdoptionController } = bundleModule("src/workspace-adoption-controller.ts");
   const { AdoptionPanel } = bundleModule("src/features/project/adoption-panel.tsx");
   const { TestRepairPanel, RepairCheckCard, RepairDiffDialog } = bundleModule("src/features/project/test-repair-panel.tsx");
+  const { ReviewFilesPane } = bundleModule("src/features/project/review-files-pane.tsx");
   const { RepairFilePane } = bundleModule("src/features/project/repair-file-pane.tsx");
   const { JSDOM } = uiRequire("jsdom");
 
@@ -2610,11 +2611,14 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
-    onOpenFile: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
+  const repairWithMissingDiff = renderRepair({ ...readyRepair, diff_available: false,
+    approval: { type: "unavailable", value: { reason: "The saved diff is unavailable." } } });
+  assert.match(repairWithMissingDiff, /The saved diff is unavailable\.[\s\S]*>Refresh review<\/button>/);
+  assert.doesNotMatch(repairWithMissingDiff, />Check again<\/button>/);
   // An update can fail the design check before the candidate tests start.
   const checkingRepair = {
     ...readyRepair,
@@ -2629,12 +2633,11 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(renderRepair(checkingRepair), /Tests on commit \w+ are running/);
   const checkingUpdate = { ...checkingRepair, reason: { type: "dependency_floor", value: { modules: [] } } };
   const updateHtml = renderRepair(checkingUpdate);
-  assert.match(updateHtml, /View diff/);
+  assert.match(updateHtml, /Update commit.*Review files/);
   assert.doesNotMatch(updateHtml, /Approve and merge fix/);
-  assert.doesNotMatch(renderRepair({ ...checkingUpdate, diff_available: false }), /View diff/);
+  assert.match(renderRepair({ ...checkingUpdate, diff_available: false }), /Review files/);
   assert.doesNotMatch(updateHtml, /Tests in the update|View update test output/);
   assert.match(updateHtml, /evaluates the committed design before running tests/);
-  assert.match(updateHtml, /go\.mod/);
 
   // A published result can identify which tests are running and expose completed output.
   const proofHtml = renderRepair({
@@ -2647,7 +2650,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     },
   });
   assert.match(proofHtml, /Design check passed/);
-  assert.match(proofHtml, /Tests in the fix passed/);
+  assert.match(proofHtml, /Tests in the update passed/);
   assert.match(proofHtml, /View update test output/);
   assert.match(proofHtml, /The original tests from commit \w+ are running/);
 
@@ -2704,12 +2707,12 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(failedCheckHtml, /aria-label="Packages with failing tests".*TestDiscount/);
   assert.ok(unconfirmedHtml.includes("View fix test output"));
   assert.ok(unconfirmedHtml.includes("View original test output"));
-  assert.ok(unconfirmedHtml.includes("View diff"));
+  assert.ok(unconfirmedHtml.includes("Review files"));
   assertAppearsBefore(
     unconfirmedHtml,
-    "View diff",
+    "Review files",
     "Tests in the fix",
-    "View diff must appear immediately after the review status, before the evidence blocks",
+    "Review files must appear before the evidence blocks",
   );
   assertAppearsBefore(
     unconfirmedHtml,
@@ -2720,19 +2723,6 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(unconfirmedHtml, /<button[^>]*disabled=""[^>]*>Approve and merge fix<\/button>/,
     "Approve must stay disabled until the owner checks deliberate confirmation");
 
-  const groupedReview = JSDOM.fragment(renderRepair({
-    ...readyRepair,
-    candidate: { ...editedTestsCandidate, changed_files: [
-      ...editedTestsCandidate.changed_files,
-      { path: "internal/orders/discount.go", change: "added", category: "production" },
-    ] },
-  }));
-  assert.equal(groupedReview.querySelector(".repair-file-directory").textContent, "internal/orders/");
-  assert.equal(groupedReview.querySelector('button[aria-label="Open internal/orders/price.go"]').textContent, "price.go");
-  assert.equal(groupedReview.querySelector('button[aria-label="Open internal/orders/discount.go"]').textContent, "discount.go");
-  assert.ok(groupedReview.querySelector('[aria-expanded="false"][aria-controls]') === null,
-    "a short category keeps every file directly openable");
-
   const manyChangedTests = Array.from({ length: 2_000 }, (_, index) => ({
     path: `internal/example${index}/status_test.go`, change: "modified", category: "test",
   }));
@@ -2742,11 +2732,18 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   }));
   const largeTestGroup = largeRepair.querySelector('.repair-file-group[data-tone="warning"]');
   assert.match(largeTestGroup.querySelector("h3").textContent, /Changed tests and fixtures.*2,?000/);
-  assert.match(largeTestGroup.textContent, /changed or removed existing tests or fixtures/);
-  assert.equal(largeTestGroup.querySelectorAll('.repair-file-row').length, 5);
-  assert.equal(largeTestGroup.querySelector('.repair-file-row .ui-badge').textContent, "Modified");
-  assert.equal(largeTestGroup.querySelector('button[aria-expanded="false"]').textContent, "Browse files");
+  assert.match(largeTestGroup.textContent, /Review the changes and original test results/);
+  assert.equal(largeRepair.querySelectorAll("[data-file-key]").length, 0);
+  assert.equal(largeRepair.querySelectorAll("[data-checked-diff-action]").length, 1);
   assert.match(largeRepair.textContent, /Approve and merge fix/);
+  const finderMarkup = JSDOM.fragment(renderToStaticMarkup(React.createElement(ReviewFilesPane, {
+    title: "Files in the fix", returnTo: "repair review", files: manyChangedTests, disabled: false,
+    onClose: () => {}, onReopen: () => {}, onOpenFile: () => {},
+  })));
+  assert.match(finderMarkup.querySelector('[role="status"]').textContent, /Files 1–8 of 2,000/);
+  assert.equal(finderMarkup.querySelectorAll("[data-file-key]").length, 8);
+  assert.equal(finderMarkup.querySelector(".file-review-kind").textContent, "Modified");
+  assert.doesNotMatch(finderMarkup.textContent, /View full diff/, "file reads remain reachable when the saved diff is missing");
 
   const confirmedHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
     repair: readyRepair,
@@ -2758,13 +2755,17 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
   assert.match(confirmedHtml, /<button(?![^>]*disabled)[^>]*>Approve and merge fix<\/button>/,
     "Approve must enable once the exact candidate commit confirmation is checked");
 
+  assert.notEqual(repairConfirmationKey(readyRepair), repairConfirmationKey({
+    ...readyRepair,
+    candidate: { ...editedTestsCandidate, candidate_check: { ...editedTestsCandidate.candidate_check, op_id: "4".repeat(32) } },
+  }), "checking the same candidate again invalidates confirmation");
   // Switching to a newer candidate commit invalidates the old confirmation key.
   const movedCandidateHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
     repair: { ...readyRepair, candidate: { ...editedTestsCandidate, commit: candCommitB } },
@@ -2776,7 +2777,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -2794,7 +2795,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -2837,7 +2838,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -2857,7 +2858,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -2876,7 +2877,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -2891,18 +2892,18 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   );
   assertAppearsBefore(
     unavailableHtml,
-    "View diff",
+    "Review files",
     "Tests in the fix",
-    "View diff must appear before retained evidence when approval is unavailable",
+    "Review files must appear before retained evidence when approval is unavailable",
   );
   assertAppearsBefore(
     unavailableHtml,
     "Discard repair",
     "Tests in the fix",
-    "Discard repair must appear alongside View diff before retained evidence when Approve is unavailable",
+    "Discard repair must appear alongside Review files before retained evidence when Approve is unavailable",
   );
 
-  // Interrupted repair with retained candidate evidence puts Resume, View diff,
+  // Interrupted repair with retained candidate evidence puts Resume, Review files,
   // and Discard alongside the status before the retained evidence when the
   // server reports worker_action: "resume".
   const interruptedWithCandidateHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
@@ -2920,7 +2921,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -2932,9 +2933,9 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   );
   assertAppearsBefore(
     interruptedWithCandidateHtml,
-    "View diff",
+    "Review files",
     "Tests in the fix",
-    "View diff must appear alongside Resume repair before retained evidence",
+    "Review files must appear alongside Resume repair before retained evidence",
   );
   assertAppearsBefore(
     interruptedWithCandidateHtml,
@@ -2964,7 +2965,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -2985,7 +2986,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -3002,7 +3003,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -3018,7 +3019,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -3029,11 +3030,12 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   // cursors without concatenating diffs from two different candidates.
   const calls = [];
   let refreshes = 0;
+  let repairConnected = true;
   let currentRepair = checkingRepair;
   const replacementOp = "44444444444444444444444444444444";
   const responses = [
-    { ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, text: "diff page 1\n", next_cursor: "cur-1" } },
-    { ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, text: "diff page 2\n", next_cursor: "cur-2" } },
+    { ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "diff page 1\n", next_cursor: "cur-1" } },
+    { ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "diff page 2\n", next_cursor: "cur-2" } },
   ];
   const controller = createAdoptionController({
     closeReference: () => {},
@@ -3042,9 +3044,9 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       calls.push({ op, payload });
       return responses.shift();
     },
-    refresh: async () => { refreshes += 1; return true; },
+    refresh: async () => { refreshes += 1; return repairConnected; },
     render: () => {},
-    canAct: () => true,
+    canAct: () => repairConnected,
     announceStatus: () => {},
   });
   controller.openRepairDiff(repairID);
@@ -3069,13 +3071,13 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   };
   controller.reconcileWorkspace(failedAdoption, currentRepair, undefined);
   assert.equal(controller.state.diff.text, "", "same-commit retry clears the earlier check before its next page arrives");
-  resolveOldPage({ ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, text: "late old page\n" } });
+  resolveOldPage({ ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "late old page\n" } });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(controller.state.diff.text, "");
   assert.equal(controller.state.diff.staleCandidate, true);
   assert.equal(controller.state.diff.nextCursor, undefined);
 
-  responses.push({ ok: true, result: { candidate_commit: candCommitA, check_op_id: replacementOp, text: "replacement page 1\n" } });
+  responses.push({ ok: true, result: { candidate_commit: candCommitA, check_op_id: replacementOp, module_directory: ".", text: "replacement page 1\n" } });
   controller.reloadRepairDiff();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(calls.at(-1).payload.cursor, undefined);
@@ -3083,12 +3085,180 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.equal(controller.state.diff.staleCandidate, false);
 
   // A single-page response can race even before the workspace learns of a new check.
-  responses.push({ ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, text: "unrelated first page\n" } });
+  responses.push({ ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "unrelated first page\n" } });
   controller.reloadRepairDiff();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(controller.state.diff.text, "");
   assert.equal(controller.state.diff.staleCandidate, true);
   assert.equal(refreshes, 1);
+
+  // The same review can fail an initial read or a continuation. Retrying
+  // repeats only that page, and a missing artifact is distinct from a new check.
+  const settleDiff = () => new Promise((resolve) => setImmediate(resolve));
+  const readRefusal = { ok: false, kind: "server", status: 503, message: "Highbay did not answer this diff read." };
+  const missingDiff = {
+    ...readRefusal,
+    message: "The saved diff is incomplete. Restore it for this check.",
+    body: { name: "unavailable" },
+  };
+  const latestPage = (text, next_cursor) => ({ ok: true, result: {
+    candidate_commit: candCommitA, check_op_id: replacementOp, module_directory: ".", text, next_cursor,
+  } });
+  controller.closeRepairDiff();
+  currentRepair = { ...readyRepair, candidate: {
+    ...readyRepair.candidate, candidate_check: { ...readyRepair.candidate.candidate_check, op_id: replacementOp },
+  } };
+  responses.push(readRefusal, latestPage("first page\n", "next"), readRefusal, latestPage("second page\n", "tail"), missingDiff);
+  controller.openRepairDiff(repairID);
+  await settleDiff();
+  assert.equal(controller.state.diff.staleCandidate, false, "a read refusal does not replace the check");
+  assert.equal(controller.state.diff.error?.message, "Highbay couldn’t load the saved diff.");
+  assert.equal(controller.state.diff.error?.details, "HTTP 503");
+  controller.retryRepairDiff();
+  await settleDiff();
+  assert.equal(calls.at(-1).payload.cursor, undefined, "retry repeats the initial page");
+  controller.loadMoreRepairDiff();
+  await settleDiff();
+  assert.equal(controller.state.diff.text, "first page\n", "a temporary failure keeps loaded evidence");
+  assert.equal(controller.state.diff.nextCursor, "next");
+  controller.retryRepairDiff();
+  await settleDiff();
+  assert.equal(calls.at(-1).payload.cursor, "next", "retry repeats the refused continuation");
+  assert.equal(controller.state.diff.text, "first page\nsecond page\n");
+  controller.loadMoreRepairDiff();
+  await settleDiff();
+  controller.reconcileWorkspace(failedAdoption, currentRepair, undefined);
+  assert.equal(controller.state.diff.staleCandidate, false, "a removed artifact keeps the candidate identity");
+  assert.equal(controller.state.diff.candidateCommit, candCommitA);
+  assert.deepEqual({ ...controller.candidateDiffProblem("repair", repairID) }, {
+    message: missingDiff.message + " Restore it from the checked commits without rerunning checks.", action: "restore",
+  }, "a typed read refusal outranks the overview's available flag");
+  assert.equal(controller.state.diff.text, "", "confirmed missing evidence cannot still look complete");
+  assert.equal(controller.state.diff.nextCursor, undefined);
+  const beforeRestore = calls.length;
+  controller.retryRepairDiff();
+  controller.closeRepairDiff();
+  controller.openRepairDiff(repairID);
+  assert.equal(calls.length, beforeRestore, "closing and reopening preserves the typed refusal without reading or restoring again");
+
+  let resolveRestore;
+  responses.push(new Promise((resolve) => { resolveRestore = resolve; }));
+  const restore = controller.restoreCandidateDiff("repair", repairID, candCommitA, replacementOp);
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "restoring");
+  await controller.restoreCandidateDiff("repair", repairID, candCommitA, replacementOp);
+  assert.equal(calls.length, beforeRestore + 1, "the restore button sends just one write while it is pending");
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), {
+    op: "recover_repository_diff",
+    payload: { review: { type: "repair", value: repairID }, candidate_commit: candCommitA, check_op_id: replacementOp },
+  });
+  resolveRestore({
+    ...readRefusal, body: { name: "unavailable" }, message: "Restore access to the recorded repository and try again.",
+  });
+  await restore;
+  assert.match(controller.candidateDiffProblem("repair", repairID)?.message, /Restore access/);
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "restore");
+
+  responses.push({ ok: true, result: undefined }, latestPage("restored\n", "restored-next"));
+  await controller.restoreCandidateDiff("repair", repairID, candCommitA, replacementOp);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), {
+    op: "get_test_repair_diff", payload: { repair_id: repairID },
+  }, "a successful restore reads the first page of that same review");
+  assert.equal(controller.state.diff.text, "restored\n");
+  assert.equal(controller.candidateDiffProblem("repair", repairID), undefined);
+
+  responses.push({ ok: false, status: 422, message: "This page belongs to a replaced copy of the diff." });
+  controller.loadMoreRepairDiff();
+  await settleDiff();
+  assert.equal(calls.at(-1).payload.cursor, "restored-next");
+  assert.equal(controller.state.diff.staleCandidate, true);
+  assert.equal(controller.state.diff.text, "", "a different render must not append to the earlier render");
+
+  responses.push({ ...readRefusal, message: "Cannot approve while the diff is unavailable." }, missingDiff);
+  await controller.approveTestRepair(repairID, candCommitA, replacementOp);
+  assert.deepEqual(calls.slice(-2).map(({ op }) => op), ["approve_test_repair", "get_test_repair_diff"],
+    "the read operation identifies the missing diff after an approval refusal");
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "restore");
+
+  let acceptObsoleteRestore;
+  responses.push(new Promise((resolve) => { acceptObsoleteRestore = resolve; }));
+  const obsolete = controller.restoreCandidateDiff("repair", repairID, candCommitA, replacementOp);
+  const beforeReplacement = calls.length;
+  currentRepair = { ...readyRepair, diff_available: false };
+  controller.reconcileWorkspace(failedAdoption, currentRepair, undefined);
+  acceptObsoleteRestore({ ok: true, result: undefined });
+  await obsolete;
+  await controller.restoreCandidateDiff("repair", repairID, candCommitA, replacementOp);
+  assert.equal(calls.length, beforeReplacement, "neither a late success nor an old button can act on a same-commit replacement check");
+  assert.equal(controller.state.diff.staleCandidate, true);
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "restore", "the replacement has its own recovery");
+
+  responses.push({ ok: true, result: undefined });
+  const restoredBeforeDisconnect = controller.restoreCandidateDiff("repair", repairID, candCommitA, candOp);
+  repairConnected = false;
+  await restoredBeforeDisconnect;
+  assert.match(controller.state.diff.error?.message, /Reconnect to read the restored diff/);
+  repairConnected = true;
+  currentRepair = { ...currentRepair, diff_available: true };
+  responses.push({ ok: true, result: {
+    candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "read after reconnect\n",
+  } });
+  controller.retryRepairDiff();
+  await settleDiff();
+  assert.equal(calls.at(-1).op, "get_test_repair_diff", "reconnecting after a successful restore repeats only the read");
+  assert.equal(controller.state.diff.text, "read after reconnect\n");
+
+  // The server published the patch, but the caller never received its reply.
+  // Keep its exact check readable even if the overview has not caught up.
+  currentRepair = { ...currentRepair, diff_available: false };
+  controller.closeRepairDiff();
+  const lostReply = { ok: false, kind: "network", status: 0, message: "The server did not answer." };
+  const beforeLostReply = calls.length;
+  responses.push(lostReply);
+  await controller.restoreCandidateDiff("repair", repairID, candCommitA, candOp);
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "read");
+  await controller.restoreCandidateDiff("repair", repairID, candCommitA, candOp);
+  controller.closeRepairDiff();
+  controller.openRepairDiff(repairID);
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "read", "close and reopen keep the unknown result");
+  controller.readRestoredDiff("repair", repairID, candCommitA, replacementOp);
+  assert.equal(calls.length, beforeLostReply + 1, "neither a stale read button nor retrying restore can replay the write");
+  responses.push({ ok: true, result: {
+    candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "saved before the reply was lost\n",
+  } });
+  controller.readRestoredDiff("repair", repairID, candCommitA, candOp);
+  await settleDiff();
+  assert.deepEqual(calls.slice(beforeLostReply).map(({ op }) => op), ["recover_repository_diff", "get_test_repair_diff"]);
+  assert.equal(calls.at(-1).payload.cursor, undefined);
+  assert.equal(controller.state.diff.text, "saved before the reply was lost\n");
+  assert.equal(controller.candidateDiffProblem("repair", repairID), undefined, "a lagging overview cannot bring back Restore");
+  assert.equal(controller.canOpenCandidateDiff("repair", repairID), true, "the verified diff stays reachable");
+  controller.closeRepairDiff();
+  responses.push({ ok: true, result: {
+    candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "reopened on the same check\n",
+  } });
+  controller.openRepairDiff(repairID);
+  await settleDiff();
+  assert.equal(controller.state.diff.text, "reopened on the same check\n");
+
+  // The patch can disappear again before any overview reports it available.
+  controller.closeRepairDiff();
+  responses.push(missingDiff);
+  controller.openRepairDiff(repairID);
+  await settleDiff();
+  assert.equal(controller.canOpenCandidateDiff("repair", repairID), false);
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "restore");
+  assert.equal(currentRepair.diff_available, false);
+  responses.push(lostReply, lostReply, missingDiff);
+  await controller.restoreCandidateDiff("repair", repairID, candCommitA, candOp);
+  controller.readRestoredDiff("repair", repairID, candCommitA, candOp);
+  await settleDiff();
+  assert.equal(controller.state.diff.error?.message, lostReply.message);
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "read",
+    "a read connection failure cannot turn the unknown write into a missing diff");
+  controller.retryRepairDiff();
+  await settleDiff();
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "restore",
+    "a fresh typed missing result permits an explicit restore");
 
   // RepairDiffDialog hides Load more diff and offers Reload current diff when stale.
   const staleDiffHtml = renderToStaticMarkup(React.createElement(RepairDiffDialog, {
@@ -3098,7 +3268,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       subjectID: repairID,
       candidateCommit: candCommitA,
       checkOpID: candOp,
-      fileNames: { moduleDirectory: ".", headings: "exact" },
+      moduleDirectory: ".",
       files: [],
       source: null,
       loading: false,
@@ -3125,7 +3295,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const diffDialog = (kind, text, nextCursor) => renderToStaticMarkup(React.createElement(RepairDiffDialog, {
     diff: {
       open: true, kind, subjectID: repairID, candidateCommit: candCommitA, checkOpID: candOp,
-      fileNames: { moduleDirectory: ".", headings: "exact" },
+      moduleDirectory: ".",
       files: [], source: null, loading: false, text, nextCursor, error: null, staleCandidate: false,
     },
     canReload: false, disabled: false, onClose: () => {}, onLoadMore: () => {}, onReload: () => {},
@@ -3225,7 +3395,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const settle = () => new Promise((resolve) => setImmediate(resolve));
   sheet.openRepairDiff(repairID);
   sheetReads.shift().resolve({ ok: true, result: {
-    candidate_commit: candCommitA, check_op_id: candOp, module_directory: "svc", file_headings: "exact", text: nestedPatch,
+    candidate_commit: candCommitA, check_op_id: candOp, module_directory: "svc", text: nestedPatch,
     next_cursor: "cur-2",
   } });
   await settle();
@@ -3239,43 +3409,11 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   ], "only the module's folder comes off, once, and only saved files open");
   assert.equal(sheet.state.diff.text, nestedPatch, "the saved diff keeps Git's repository paths");
   assert.deepEqual(headings(renderToStaticMarkup(React.createElement(RepairDiffDialog, {
-    diff: { ...sheet.state.diff, fileNames: { moduleDirectory: ".", headings: "exact" } }, canReload: true, disabled: false,
+    diff: { ...sheet.state.diff, moduleDirectory: "." }, canReload: true, disabled: false,
     onClose: () => {}, onLoadMore: () => {}, onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
   }))).slice(0, 2), [["svc/svc/a.go", null], ["svc/a.go", "svc/a.go"]], "a root module keeps the repository path");
   // A diff an earlier build saved proves no file names, so each file keeps
   // the line Git wrote as its heading, with all of its lines, and opens nothing.
-  const earlierReads = [];
-  const earlierSheet = createAdoptionController({
-    closeReference: () => {},
-    getCheckedReviews: () => ({ repair: nestedRepair, cleanup: undefined }),
-    request: (op, payload) => new Promise((resolve) => earlierReads.push({ op, payload, resolve })),
-    refresh: async () => true,
-    render: () => {},
-    canAct: () => true,
-    announceStatus: () => {},
-  });
-  earlierSheet.openRepairDiff(repairID);
-  earlierReads.shift().resolve({ ok: true, result: {
-    candidate_commit: candCommitA, check_op_id: candOp, module_directory: "svc", file_headings: "unproven", text: nestedPatch,
-  } });
-  await settle();
-  const earlierMarkup = renderToStaticMarkup(React.createElement(RepairDiffDialog, {
-    diff: earlierSheet.state.diff, canReload: true, disabled: false, onClose: () => {}, onLoadMore: () => {},
-    onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
-  }));
-  const gitHeadings = nestedPatch.split("\n").filter((line) => line.startsWith("diff --git "));
-  assert.deepEqual(headings(earlierMarkup), gitHeadings.map((line) => [line, null]));
-  assert.equal(JSDOM.fragment(earlierMarkup).querySelectorAll(".saved-patch-file pre code").length, gitHeadings.length);
-  // Above that diff the sheet lists the candidate's saved files, taken from
-  // the review rather than the headings; an exact diff lists none.
-  const listedFiles = (html) => Array.from(JSDOM.fragment(html).querySelectorAll(".repair-file-group"), (group) => [
-    group.querySelector("h3")?.textContent,
-    Array.from(group.querySelectorAll(".repair-file-row button"), (button) => button.getAttribute("aria-label")).sort(),
-  ]);
-  assert.deepEqual(listedFiles(earlierMarkup), [["Changed files (4)",
-    nestedRepair.candidate.changed_files.map((file) => `Open ${file.path}`).sort()]]);
-  assert.deepEqual(listedFiles(sheetMarkup()), [], "an exact diff opens files from its headings only");
-
   // The file opens in the same sheet at the patch's commit, with Back in place
   // of the patch's own actions; the patch stays loaded behind it.
   const nestedOpen = sheet.openDiffFile("svc/a.go");
@@ -3372,7 +3510,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   // A read the server refuses because the candidate moved makes the sheet stale.
   sheet.reloadRepairDiff();
   sheetReads.shift().resolve({ ok: true, result: {
-    candidate_commit: candCommitA, check_op_id: replacementOp, module_directory: "svc", file_headings: "exact", text: nestedPatch,
+    candidate_commit: candCommitA, check_op_id: replacementOp, module_directory: "svc", text: nestedPatch,
   } });
   await settle();
   assert.equal(sheet.state.diff.staleCandidate, false);
@@ -3389,8 +3527,10 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const selectedFile = { repair_id: repairID, candidate_commit: candCommitA, path: "internal/orders/price.go" };
   const secondFile = { ...selectedFile, path: "internal/orders/price_test.go" };
   const repairFileReads = [];
+  let visibleRepair = readyRepair;
   const files = createAdoptionController({
     closeReference: () => {},
+    getCheckedReviews: () => ({ repair: visibleRepair, cleanup: undefined }),
     request: (op, payload) => new Promise((resolve) => repairFileReads.push({ op, payload, resolve })),
     refresh: async () => true,
     render: () => {},
@@ -3426,7 +3566,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     ["hunk", "removed", "added"]);
   assert.match(paneMarkup({ selected: selectedFile, status: "ready", comparison: {
     ...comparison, content: { type: "omitted", value: "too_large" },
-  } }), /This file is too large to compare here\..*Open saved diff/);
+  } }), /Check source in the fix.*The diff is too large to show here\..*Open saved diff/);
 
   assert.equal(repairFileReads.length, 3, "opening a diff does not fetch whole-file text");
   const entireFile = "package orders\n\n// many lines away from the change\n";
@@ -3456,6 +3596,55 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   await files.reopenCheckedReview();
   assert.equal(files.state.evidence, null);
 
+  const firstFileFailure = files.openRepairFile(selectedFile);
+  repairFileReads[5].resolve(readRefusal);
+  await firstFileFailure;
+  assert.match(paneMarkup(files.state.evidence.file), /Try again/);
+  files.retryCheckedFile();
+  assert.equal(repairFileReads[6].op, "get_test_repair_file");
+  assert.deepEqual(repairFileReads[6].payload, selectedFile);
+  repairFileReads[6].resolve({ ok: true, result: comparison });
+  await settleDiff();
+  const firstSourceFailure = files.openRepairSource();
+  repairFileReads[7].resolve(readRefusal);
+  await firstSourceFailure;
+  files.retryCheckedFile();
+  assert.equal(repairFileReads[8].op, "get_test_repair_file_source");
+  assert.deepEqual(repairFileReads[8].payload, selectedFile);
+  files.showRepairComparison();
+  repairFileReads[8].resolve({ ok: true, result: {
+    commit: candCommitA, path: selectedFile.path, content: { type: "text", value: entireFile },
+  } });
+  await settleDiff();
+  assert.equal(files.state.evidence.source, undefined, "returning to the comparison ignores a late retry");
+
+  files.openReviewFiles("repair", repairID);
+  const { finder } = files.state.evidence;
+  assert.equal(repairFileReads.length, 9, "opening a finder reads only the paths already in workspace state");
+  files.openFileFromReview(finder, "missing.go");
+  assert.equal(repairFileReads.length, 9);
+  files.openFileFromReview(finder, selectedFile.path);
+  assert.deepEqual(JSON.parse(JSON.stringify(repairFileReads[9].payload)), selectedFile);
+  visibleRepair = { ...readyRepair, message: "An unrelated refresh." };
+  files.reconcileWorkspace(undefined, visibleRepair, undefined);
+  assert.equal(files.state.evidence.finder, finder);
+  repairFileReads[9].resolve({ ok: true, result: comparison });
+  await settleDiff();
+  assert.equal(files.state.evidence.file.status, "ready");
+  const replacedRead = files.openRepairSource();
+  visibleRepair = { ...readyRepair, candidate: { ...editedTestsCandidate,
+    candidate_check: { ...editedTestsCandidate.candidate_check, op_id: "4".repeat(32) },
+  } };
+  files.reconcileWorkspace(undefined, visibleRepair, undefined);
+  repairFileReads[10].resolve({ ok: true, result: {
+    commit: candCommitA, path: selectedFile.path, content: { type: "text", value: entireFile },
+  } });
+  await replacedRead;
+  assert.equal(files.currentReviewFiles(finder), undefined, "a new check replaces the finder even for the same commit");
+  assert.equal(files.state.evidence.file.status, "stale");
+  files.openFileFromReview(finder, selectedFile.path);
+  assert.equal(repairFileReads.length, 11, "a stale finder cannot read against the replacement check");
+
   // Discover links to the Test repair terminal only when the worker needs attention.
   assert.equal(unconfirmedHtml.includes("Open Test repair terminal"), false,
     "quiet running/review repair cards must not add an extra terminal button");
@@ -3470,7 +3659,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -3553,9 +3742,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const { createAgentsController } = bundleModule("src/workspace-agents-controller.ts");
   const { BriefComposer } = bundleModule("src/features/brief/brief-composer.tsx");
   const { StrategyChoiceSection } = bundleModule("src/features/project/adoption-panel.tsx");
-  const {
-    RepositoryMigrationPanel, CleanupStoryReportDialog,
-  } = bundleModule("src/features/project/migration-panel.tsx");
+  const { RepositoryMigrationPanel, CleanupStoryReportDialog } = bundleModule("src/features/project/migration-panel.tsx");
+  const { ReviewFilesPane } = bundleModule("src/features/project/review-files-pane.tsx");
   const { WorkspaceAdoptionCards, WorkspaceBriefStage } = bundleModule("src/workspace-adoption-cards.tsx");
   const { WorkspaceStageBody } = bundleModule("src/workspace-stage-body.tsx");
 
@@ -3687,7 +3875,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -3696,10 +3884,12 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(preCleanupHtml.includes("Clean up legacy code"));
   assert.ok(preCleanupHtml.includes("Keep legacy code"));
 
-  // Ready cleanup with retired tests and workflows puts View diff before evidence,
+  // Ready cleanup with retired tests and workflows puts Review files before evidence,
   // lists both sensitive groups, links to the Story report, and gates Approve on exact commit confirmation.
-  const renderCleanupReview = (migration) => renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+  const renderCleanupReview = (migration, diffProblem, diffOpen = false) => renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
     migration,
+    diffProblem,
+    diffOpen,
     disabled: false,
     pending: null,
     error: null,
@@ -3709,20 +3899,67 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
     onRefresh: () => {},
   }));
   const unconfirmedCleanupHtml = renderCleanupReview(cleanupMigration);
+  const cleanupWithMissingDiff = renderCleanupReview({ ...cleanupMigration, cleanup: { ...readyCleanup,
+    diff_available: false, approval: { type: "unavailable", value: { reason: "The saved diff is unavailable." } },
+  } });
+  assert.match(cleanupWithMissingDiff, /The saved diff is unavailable\.[\s\S]*>Refresh review<\/button>/);
+  assert.doesNotMatch(cleanupWithMissingDiff, />Check again<\/button>/);
+  const recoveryCalls = [];
+  let savedCleanup = { ...readyCleanup, state: "merged", worker_action: "none", diff_available: false };
+  const cleanupRecovery = createAdoptionController({
+    getCheckedReviews: () => ({ repair: undefined, cleanup: savedCleanup }),
+    request: async (op, payload) => {
+      recoveryCalls.push({ op, payload });
+      if (op === "recover_repository_diff") {
+        savedCleanup = { ...savedCleanup, diff_available: true };
+        return { ok: true, result: undefined };
+      }
+      return { ok: true, result: {
+        candidate_commit: cleanupCommitA, check_op_id: modOp, module_directory: ".", text: "restored deletion\n",
+      } };
+    },
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    announceStatus: () => {},
+  });
+  const retainedDiffProblem = cleanupRecovery.candidateDiffProblem("cleanup", cleanupID);
+  const retainedDiffHtml = renderCleanupReview({
+    ...cleanupMigration, state: "checkout_changed", cleanup: savedCleanup,
+  }, retainedDiffProblem);
+  assert.match(retainedDiffHtml, /The saved diff is unavailable\.[\s\S]*>Restore diff<\/button>/);
+  assert.match(retainedDiffHtml, />Review files<\/button>/);
+  const corruptDiffHtml = renderCleanupReview(cleanupMigration, retainedDiffProblem);
+  assert.equal(Array.from(corruptDiffHtml.matchAll(/The saved diff is unavailable\./g)).length, 1);
+  assert.doesNotMatch(corruptDiffHtml, /Ready to review|Approve and apply cleanup/);
+  const sheetOwnsRecovery = renderCleanupReview(cleanupMigration, retainedDiffProblem, true);
+  const sheetRecovery = JSDOM.fragment(sheetOwnsRecovery);
+  const restoreFromCard = Array.from(sheetRecovery.querySelectorAll("button"))
+    .find((button) => button.textContent === "Restore diff");
+  assert.ok(restoreFromCard?.closest("[data-hide-behind-diff]"), "only the sheet shows its recovery action");
+  assert.doesNotMatch(sheetOwnsRecovery, /Approve and apply cleanup/);
+  assert.match(sheetOwnsRecovery, />Review files<\/button>/);
+  await cleanupRecovery.restoreCandidateDiff("cleanup", cleanupID, cleanupCommitA, modOp);
+  assert.deepEqual(JSON.parse(JSON.stringify(recoveryCalls)), [
+    { op: "recover_repository_diff",
+      payload: { review: { type: "cleanup", value: cleanupID }, candidate_commit: cleanupCommitA, check_op_id: modOp } },
+    { op: "get_legacy_cleanup_diff", payload: { cleanup_id: cleanupID } },
+  ], "a retained cleanup still restores and reads without a worker");
+  assert.equal(cleanupRecovery.state.diff.text, "restored deletion\n");
   const runningCleanup = {
     ...readyCleanup, state: "checking", approval: { type: "unavailable", value: { reason: "Checks in progress" } },
     candidate: { ...sensitiveCandidate, module_check: { ...sensitiveCandidate.module_check, state: "running" } },
   };
-  assert.match(renderCleanupReview({ ...cleanupMigration, cleanup: runningCleanup }), /View diff/);
-  assert.doesNotMatch(renderCleanupReview({ ...cleanupMigration, cleanup: { ...runningCleanup, diff_available: false } }), /View diff/);
-  assert.ok(unconfirmedCleanupHtml.includes("View diff"));
+  assert.match(renderCleanupReview({ ...cleanupMigration, cleanup: runningCleanup }), /Review files/);
+  assert.match(renderCleanupReview({ ...cleanupMigration, cleanup: { ...runningCleanup, diff_available: false } }), /Review files/);
+  assert.ok(unconfirmedCleanupHtml.includes("Review files"));
   assert.ok(unconfirmedCleanupHtml.includes("View module test output"));
   assert.ok(unconfirmedCleanupHtml.includes("View Story verification report"));
   assert.ok(unconfirmedCleanupHtml.includes("Tests and fixtures to delete"));
@@ -3731,12 +3968,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(unconfirmedCleanupHtml, /Review the retired files and diff before applying the cleanup to main\./);
   assert.equal(Array.from(unconfirmedCleanupHtml.matchAll(/\bReview the (?:retired files|list|diff)\b/g)).length, 1);
   assert.doesNotMatch(unconfirmedCleanupHtml, /Both Go module tests and the accepted migration Story passed/);
-  assert.match(unconfirmedCleanupHtml, /removes pre-migration tests or fixtures/);
-  assert.match(unconfirmedCleanupHtml, /removed workflows and README files should cover only retired legacy code/);
-  assert.match(unconfirmedCleanupHtml, /Only pre-migration files outside protected Golden Path paths can be removed/);
-  for (const file of sensitiveFiles) {
-    assert.ok(unconfirmedCleanupHtml.includes(`aria-label="Open ${file}"`), `the listed deletion ${file} can open its saved source`);
-  }
+  assert.match(unconfirmedCleanupHtml, /The migration Story report records the checks that ran after removal/);
+  assert.match(unconfirmedCleanupHtml, /Check that these files cover only the retired legacy code/);
   const manyRetiredWorkflows = Array.from({ length: 2_000 }, (_, index) => `.github/workflows/example${index}.yaml`);
   const largeCleanup = JSDOM.fragment(renderCleanupReview({
     ...cleanupMigration,
@@ -3744,23 +3977,23 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   }));
   const largeWorkflowGroup = largeCleanup.querySelector('.repair-file-group[data-tone="warning"]');
   assert.match(largeWorkflowGroup.querySelector("h3").textContent, /Workflows and docs to delete.*2,?000/);
-  assert.match(largeWorkflowGroup.textContent, /should cover only retired legacy code/);
-  assert.equal(largeWorkflowGroup.querySelectorAll('.repair-file-row').length, 5);
-  assert.ok(largeWorkflowGroup.querySelector('.repair-file-row .ui-badge') === null,
-    "the retired workflow rows have no modification badge");
-  assert.equal(largeWorkflowGroup.querySelector('button[aria-expanded="false"]').textContent, "Browse files");
+  assert.match(largeWorkflowGroup.textContent, /cover only the retired legacy code/);
+  assert.equal(largeCleanup.querySelectorAll("[data-file-key]").length, 0);
+  assert.equal(largeCleanup.querySelectorAll("[data-checked-diff-action]").length, 1);
   assert.match(largeCleanup.textContent, /Approve and apply cleanup/);
   const significantNames = ["docs/notes one.md", "docs/notes\tone.md", String.raw`docs/notes\tone.md`];
-  const pathLabels = JSDOM.fragment(renderCleanupReview({
-    ...cleanupMigration,
-    cleanup: { ...readyCleanup, candidate: { ...pureCodeCandidate, retired_files: significantNames } },
-  }));
-  assert.deepEqual(Array.from(pathLabels.querySelectorAll(".repair-file-row button"), (row) => row.getAttribute("aria-label")), [
+  const pathLabels = JSDOM.fragment(renderToStaticMarkup(React.createElement(ReviewFilesPane, {
+    title: "Files in the cleanup", returnTo: "cleanup review", disabled: false,
+    files: significantNames.map((path) => ({ path, change: "deleted" })),
+    onClose: () => {}, onReopen: () => {}, onOpenFile: () => {},
+  })));
+  assert.deepEqual(Array.from(pathLabels.querySelectorAll("[data-file-key]"), (row) => row.getAttribute("aria-label")), [
     "Open docs/notes one.md", String.raw`Open docs/notes\tone.md`, String.raw`Open docs/notes\\tone.md`,
   ]);
   const retiredReads = [];
   const retired = createAdoptionController({
     closeReference: () => {},
+    getCheckedReviews: () => ({ repair: undefined, cleanup: readyCleanup }),
     request: (op, payload) => new Promise((resolve) => retiredReads.push({ op, payload, resolve })),
     refresh: async () => true,
     render: () => {},
@@ -3778,11 +4011,35 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     content: { type: "text", value: "package main\n" } } });
   await readingRetired;
   assert.equal(retired.state.evidence.source.status, "stale", "late source from an earlier cleanup stays hidden");
+  const cleanupRefusal = { ok: false, status: 503, kind: "server", message: "The saved version is unavailable." };
+  const retryRetired = retired.openCleanupSource(deletion, migrationCommit);
+  retiredReads[1].resolve(cleanupRefusal);
+  await retryRetired;
+  assert.equal(retired.state.evidence.source.retryable, true, "a temporary read failure offers recovery without reopening the review");
+  retired.retryCheckedFile();
+  assert.equal(retiredReads[2].op, "get_legacy_cleanup_file_source");
+  assert.deepEqual(retiredReads[2].payload, deletion);
+  retiredReads[2].resolve({ ok: true, result: { commit: migrationCommit, path: deletion.path,
+    content: { type: "text", value: "package main\n" } } });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(retired.state.evidence.source.file.commit, migrationCommit);
+  retired.openReviewFiles("cleanup", cleanupID);
+  const cleanupFinder = retired.state.evidence.finder;
+  assert.equal(retiredReads.length, 3, "the cleanup finder uses the checked path list");
+  retired.openFileFromReview(cleanupFinder, deletion.path);
+  assert.equal(retiredReads[3].op, "get_legacy_cleanup_file_source");
+  assert.deepEqual(JSON.parse(JSON.stringify(retiredReads[3].payload)), deletion);
+  retiredReads[3].resolve({ ok: true, result: { commit: migrationCommit, path: deletion.path,
+    content: { type: "text", value: "package main\n" } } });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(retired.state.evidence.source.file.commit, migrationCommit);
+  retired.backToReviewFiles(cleanupFinder);
+  assert.equal(retired.state.evidence.finder, cleanupFinder);
   assertAppearsBefore(
     unconfirmedCleanupHtml,
-    "View diff",
+    "Review files",
     "Module tests",
-    "View diff must appear immediately below status, before evidence",
+    "Review files must appear before evidence",
   );
   assertAppearsBefore(
     unconfirmedCleanupHtml,
@@ -3803,7 +4060,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -3811,6 +4068,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   }));
   assert.match(confirmedCleanupHtml, /<button(?![^>]*disabled)[^>]*>Approve and apply cleanup<\/button>/);
 
+  assert.notEqual(cleanupConfirmationKey(readyCleanup), cleanupConfirmationKey({
+    ...readyCleanup,
+    candidate: { ...sensitiveCandidate, module_check: { ...sensitiveCandidate.module_check, op_id: "4".repeat(32) } },
+  }), "checking the same cleanup commit again invalidates confirmation");
   // Moving candidate commit resets confirmation; pure code deletions need no checkbox.
   const movedCleanupHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
     migration: {
@@ -3826,7 +4087,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -3845,7 +4106,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -3866,7 +4127,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -3887,14 +4148,14 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
     onRefresh: () => {},
   }));
   assert.ok(readmeOnlyCleanupHtml.includes("Workflows and docs to delete"));
-  assert.ok(readmeOnlyCleanupHtml.includes("README-legacy.md"));
+  assert.doesNotMatch(readmeOnlyCleanupHtml, /README-legacy\.md/, "the cleanup card has one route to its paths");
   assert.ok(readmeOnlyCleanupHtml.includes('type="checkbox"'));
   assert.match(readmeOnlyCleanupHtml, /<button[^>]*disabled=""[^>]*>Approve and apply cleanup<\/button>/);
 
@@ -3913,7 +4174,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -3937,7 +4198,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -3960,7 +4221,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -3986,7 +4247,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -4000,7 +4261,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     "checkout_changed must show the branch checkout instruction once alongside Check again");
   assert.ok(movedCheckoutHtml.includes(`<code title="${migrationCommit}">${migrationCommit.slice(0, 7)}</code>`));
   assert.ok(movedCheckoutHtml.includes("Check again"));
-  assert.ok(movedCheckoutHtml.includes("View diff"));
+  assert.ok(movedCheckoutHtml.includes("Review files"));
   assert.equal(movedCheckoutHtml.includes("Approve and apply cleanup"), false);
 
   const restoredFolderMarkup = (cleanup) => renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
@@ -4010,7 +4271,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const blockedApproval = restoredFolderMarkup(readyCleanup);
   assert.match(blockedApproval, /Original folder required[\s\S]*highbay stop[\s\S]*put the original folder back[\s\S]*<code>highbay<\/code>/);
   assert.doesNotMatch(blockedApproval, /Continue this migration on branch|Approve and apply cleanup|Keep legacy code/);
-  assert.ok(blockedApproval.includes("View diff"));
+  assert.ok(blockedApproval.includes("Review files"));
   const blockedDecision = restoredFolderMarkup({ ...readyCleanup, state: "discarded", message: "Retained folder for recovery." });
   assert.ok(blockedDecision.includes("Retained folder for recovery."));
   assert.doesNotMatch(blockedDecision, /Continue this migration on branch|Clean up legacy code|Keep legacy code/);
@@ -4056,6 +4317,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     messages: [],
     adoption: createAdoptionController({
       closeReference: () => {},
+      getCheckedReviews: () => ({ repair: undefined, cleanup: readyMigration.cleanup }),
       request: async () => ({ ok: true, result: {} }),
       refresh: async () => true,
       render: () => {},
@@ -4883,7 +5145,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -5028,7 +5290,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -5110,7 +5372,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -5472,8 +5734,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // Controller routes cleanup diff and Story verification report through the generated operations.
   const ctrlCalls = [];
   const ctrlResponses = [
-    { ok: true, result: { candidate_commit: cleanupCommitA, check_op_id: modOp, text: "diff --git a/cmd/legacy/main.go b/cmd/legacy/main.go\n", next_cursor: "cur-1" } },
+    { ok: true, result: { candidate_commit: cleanupCommitA, check_op_id: modOp, module_directory: ".", text: "diff --git a/cmd/legacy/main.go b/cmd/legacy/main.go\n", next_cursor: "cur-1" } },
     { ok: false, status: 404, kind: "server", message: "this cleanup no longer exists" },
+    cleanupRefusal,
     {
       ok: true,
       result: {
@@ -5541,7 +5804,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
   cleanupSheet.openCleanupDiff(cleanupID);
   cleanupReads.shift().resolve({ ok: true, result: {
-    candidate_commit: cleanupCommitA, check_op_id: modOp, module_directory: ".", file_headings: "exact",
+    candidate_commit: cleanupCommitA, check_op_id: modOp, module_directory: ".",
     text: "diff --git a/cmd/legacy/main.go b/cmd/legacy/main.go\ndeleted file mode 100644\n@@ -1 +0,0 @@\n-package main\n",
   } });
   await new Promise((resolve) => setImmediate(resolve));
@@ -5550,22 +5813,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
   }));
   assert.equal(JSDOM.fragment(cleanupMarkup()).querySelector("button[data-patch-file]")?.dataset.patchFile, "cmd/legacy/main.go");
-  // A cleanup diff an earlier build saved lists the files to delete instead.
-  const cleanupGroups = (html) => Array.from(JSDOM.fragment(html).querySelectorAll(".repair-file-group"), (group) => [
-    group.querySelector("h3")?.textContent,
-    Array.from(group.querySelectorAll(".repair-file-row button"), (button) => button.getAttribute("aria-label")),
-    Array.from(group.querySelectorAll("button:not(.repair-file-row button)"), (button) => button.textContent),
-  ]);
-  assert.deepEqual(cleanupGroups(cleanupMarkup()), []);
-  const earlierCleanup = renderToStaticMarkup(React.createElement(RepairDiffDialog, {
-    diff: { ...cleanupSheet.state.diff, fileNames: { moduleDirectory: ".", headings: "unproven" } }, canReload: true,
-    disabled: false, onClose: () => {}, onLoadMore: () => {}, onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
-  }));
-  const retiredFiles = readyCleanup.candidate.retired_files;
-  assert.deepEqual(cleanupGroups(earlierCleanup), [[`Files to delete (${retiredFiles.length})`,
-    retiredFiles.map((file) => `Open ${file}`), []]]);
-  assert.ok(JSDOM.fragment(earlierCleanup).querySelector("button[data-patch-file]") === null,
-    "the earlier cleanup uses the authoritative file list");
   const cleanupOpen = cleanupSheet.openDiffFile("cmd/legacy/main.go");
   assert.equal(cleanupReads[0].op, "get_legacy_cleanup_file_source");
   assert.deepEqual({ ...cleanupReads[0].payload },
@@ -5580,12 +5827,28 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   await ctrl.openCleanupStoryReport(storyRunID);
   assert.equal(ctrlCalls[2].op, "get_verification");
   assert.equal(ctrlCalls[2].payload.run_id, storyRunID);
+  assert.match(renderToStaticMarkup(React.createElement(CleanupStoryReportDialog, {
+    report: ctrl.state.storyReport, disabled: false, onClose: () => {}, onRetry: () => {},
+  })), /The saved version is unavailable\.[\s\S]*Try again/);
+  ctrl.retryCleanupStoryReport();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(ctrlCalls[3], ctrlCalls[2], "Story retry repeats the exact saved run read");
   const reportHtml = renderToStaticMarkup(React.createElement(CleanupStoryReportDialog, {
     report: ctrl.state.storyReport,
     onClose: () => {},
   }));
   assert.ok(reportHtml.includes("All Story scenarios passed"));
   assert.ok(reportHtml.includes("create-order"));
+  ctrlResponses.push(cleanupRefusal);
+  await ctrl.openCleanupStoryReport(storyRunID);
+  let finishReport;
+  ctrlResponses.push(new Promise((resolve) => { finishReport = resolve; }));
+  ctrl.retryCleanupStoryReport();
+  ctrl.reconcileWorkspace(undefined, undefined, { ...readyCleanup, candidate: { ...readyCleanup.candidate, story_run_id: "new-run" } });
+  finishReport({ ok: true, result: { run_id: storyRunID } });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(ctrl.state.storyReport.run, null, "replaced cleanup ignores a late Story reply");
+  assert.equal(ctrl.state.storyReport.error.retryable, false);
 
   // CleanupStoryReportDialog aligns with Validate outcome semantics: only failed is destructive;
   // not_run ("Did not run") and harness_error ("Could not run") render neutral outline badges.
@@ -9737,7 +10000,8 @@ test("adopted programs share one files pane that pages, opens a file, and return
     const root = createRoot(document.getElementById("root"));
     const button = (name) => [...document.querySelectorAll("button")].find((item) => item.textContent === name);
     const heading = () => document.querySelector(".dp h2")?.textContent;
-    const range = () => document.querySelector(".file-review-pager [role=status]")?.textContent;
+    const pageRange = () => document.querySelector(".file-review-pager [role=status]");
+    const range = () => pageRange()?.textContent;
     const rows = () => [...document.querySelectorAll('[aria-label="Existing command files"] button')];
     await React.act(async () => root.render(React.createElement(ProposalAgreement, agreement)));
     try {
@@ -9766,8 +10030,8 @@ test("adopted programs share one files pane that pages, opens a file, and return
       });
       assert.equal(range(), "File 51 of 51");
       assert.equal(rows().length, 1);
-      assert.ok(document.activeElement === next, "Next keeps focus after the page changes");
       assert.equal(next.getAttribute("aria-disabled"), "true", "the last page has no next page");
+      assert.ok(document.activeElement === pageRange(), "focus moves to the range when Next reaches the last page");
 
       await React.act(async () => rows()[0].click());
       assert.equal(heading(), "file_51.go");
@@ -9795,7 +10059,7 @@ test("adopted programs share one files pane that pages, opens a file, and return
         releaseList();
       });
       assert.equal(range(), "Files 1–50 of 51");
-      assert.ok(document.activeElement === back, "Previous keeps focus after the page changes");
+      assert.ok(document.activeElement === pageRange(), "focus moves to the range when Previous reaches the first page");
 
       failNextList = true;
       await React.act(async () => button("Next files").click());
@@ -11362,7 +11626,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
         repair: { pending: null, error: null }, confirmedRepairKey: null,
         cleanup: { pending: null, error: null }, confirmedCleanupKey: null,
         evidence: null,
-        diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, fileNames: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
+        diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, moduleDirectory: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
         storyReport: { open: false, runID: null, loading: false, run: null, error: null },
       },
       checkChangeFor: () => undefined,
@@ -13642,9 +13906,11 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   // WorkspaceAdoptionCards stays quiet when the worker's status is unavailable.
   const { WorkspaceAdoptionCards } = bundleModule("src/workspace-adoption-cards.tsx");
   const adoptionStub = {
-    state: { repair: { pending: null, error: null } },
+    state: { repair: { pending: null, error: null }, diff: { open: false } },
     checkChangeFor: () => undefined,
     checkNotice: () => null,
+    candidateDiffProblem: () => undefined,
+    canOpenCandidateDiff: () => false,
     runBaseline: async () => {},
     startTestRepair: async () => {},
     stopTestRepair: async () => {},
@@ -13730,7 +13996,10 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   assert.equal(reopenedDiscard(undefined), "", "a completed discard without a leftover stays quiet");
   assert.equal(reopenedDiscard(discardNotice).split(discardNotice).length - 1, 1,
     "a reopened discard reports the leftover once, even without a repository readiness card");
-  for (const reason of [baseRepair.reason, { type: "dependency_floor", value: { modules: [] } }]) {
+  for (const [reason, label] of [
+    [baseRepair.reason, "Open Test repair terminal"],
+    [{ type: "dependency_floor", value: { modules: [] } }, "Open dependency update terminal"],
+  ]) {
     const blockedRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
       testRepair: { ...baseRepair, reason },
       roles: [{ role: "test_repair", handle: "repair-1", state: "needs_you", attention: "permission", terminal_managed: true, availability: "running", has_terminal: true }],
@@ -13743,7 +14012,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       onNavigate: () => {},
       onRefresh: () => {},
     }));
-    assert.match(blockedRepairHtml, /Open Test repair terminal/, `the ${reason.type} card names the worker it opens`);
+    assert.ok(blockedRepairHtml.includes(`>${label}</button>`), `the ${reason.type} card names the worker it opens`);
   }
 
   // team.css constrains .channel-body grid track so long quoted parents ellipsize instead of overflowing.
@@ -20249,7 +20518,7 @@ test("person-facing copy removes internal plumbing words", () => {
     state: "verifying_story",
     base_commit: "1111111111111111111111111111111111111111",
     candidate: { commit: "2222222222222222222222222222222222222222" },
-  }, "main");
+  }, "main", false);
   assert.ok(!verifying.detail.includes("evaluation suite"), verifying.detail);
   assert.ok(verifying.detail.includes("test suite"), verifying.detail);
   const passed = cleanupStoryCheckSummary({ story_state: "passed" });
@@ -20258,7 +20527,6 @@ test("person-facing copy removes internal plumbing words", () => {
 
   const readSource = (relative) => fs.readFileSync(path.join(dirname, relative), "utf8");
   const repairPanel = readSource("src/features/project/test-repair-panel.tsx");
-  assert.ok(repairPanel.includes("This fix also changed the project's dependency list."));
   assert.ok(!repairPanel.includes("Module manifest files changed"));
   const buildDetail = readSource("src/features/build/build-detail.tsx");
   assert.ok(buildDetail.includes("once the updated services are checked."));
@@ -20476,9 +20744,8 @@ test("a saved patch's Raw view shows the loaded text exactly, and Files keeps ea
     const root = createRoot(dom.window.document.getElementById("root"));
     // A page that ends inside a line: Files waits for the rest, Raw shows it.
     const text = "diff --git a/go.mod b/go.mod\nindex 1111111..2222222 100644\n--- a/go.mod\n+++ b/go.mod\n@@ -1 +1 @@\n-go 1.24\n+go 1.2";
-    const allExact = { moduleDirectory: ".", headings: "exact" };
     ReactDOM.flushSync(() => root.render(React.createElement(patchModule.exports.SavedPatch, {
-      title: "Changes in the fix", text, complete: false, fileNames: allExact, files: new Set(), onOpenFile: () => {},
+      title: "Changes in the fix", text, complete: false, moduleDirectory: ".", files: new Set(), onOpenFile: () => {},
     })));
     const document = dom.window.document;
     const section = document.querySelector(".saved-patch-file");
@@ -20507,7 +20774,7 @@ test("a saved patch's Raw view shows the loaded text exactly, and Files keeps ea
     ].join("\n");
     ReactDOM.flushSync(() => root.render(React.createElement(patchModule.exports.SavedPatch, {
       key: "distinct-paths", title: "Changes in the fix", text: distinctPaths, complete: true,
-      fileNames: allExact, files: new Set(), onOpenFile: () => {},
+      moduleDirectory: ".", files: new Set(), onOpenFile: () => {},
     })));
     const headings = Array.from(document.querySelectorAll(".saved-patch-path"), (heading) => heading.textContent);
     assert.deepEqual(headings, [
@@ -20525,28 +20792,21 @@ test("a saved patch's Raw view shows the loaded text exactly, and Files keeps ea
     const { cases } = JSON.parse(fs.readFileSync(path.join(dirname, "testing/saved_patch_headings.json"), "utf8"));
     const fixed = cases.map(({ heading }) => `${heading}\n@@ -1 +1 @@\n-before\n+after\n`).join("");
     const opened = [];
-    const showFixed = (key, fileNames, files) => ReactDOM.flushSync(() => root.render(React.createElement(
+    const showFixed = (key, moduleDirectory, files) => ReactDOM.flushSync(() => root.render(React.createElement(
       patchModule.exports.SavedPatch, {
-        key, title: "Changes in the fix", text: fixed, complete: true, fileNames, files: new Set(files),
+        key, title: "Changes in the fix", text: fixed, complete: true, moduleDirectory, files: new Set(files),
         onOpenFile: (file) => opened.push(file),
       })));
     const links = () => Array.from(document.querySelectorAll(".saved-patch-file"),
       (section) => section.querySelector("button[data-patch-file]")?.dataset.patchFile ?? null);
     const savedPaths = cases.map(({ path: file }) => file);
-    showFixed("fixed", allExact, savedPaths);
+    showFixed("fixed", ".", savedPaths);
     assert.deepEqual(links(), savedPaths);
-    showFixed("module", { moduleDirectory: String.raw`svc\v2`, headings: "exact" }, ["foo.go"]);
+    showFixed("module", String.raw`svc\v2`, ["foo.go"]);
     assert.deepEqual(links(), savedPaths.map((file) => file === String.raw`svc\v2/foo.go` ? "foo.go" : null),
       "a module folder with a backslash comes off its own files only");
     ReactDOM.flushSync(() => document.querySelector("button[data-patch-file]").click());
     assert.deepEqual(opened, ["foo.go"]);
-    // The same bytes from an earlier build prove nothing: with configured
-    // prefixes a/x/ and b/x/, "a/x/foo.go b/x/foo.go" named foo.go.
-    showFixed("earlier", { moduleDirectory: ".", headings: "unproven" }, savedPaths);
-    assert.deepEqual(links(), savedPaths.map(() => null));
-    assert.deepEqual(Array.from(document.querySelectorAll(".saved-patch-path"), (heading) => heading.textContent),
-      cases.map(({ heading }) => heading), "each file keeps the line Git wrote");
-    assert.equal(document.querySelectorAll(".saved-patch-file pre code").length, cases.length);
     ReactDOM.flushSync(() => root.unmount());
   } finally {
     Object.assign(globalThis, previous);
@@ -22065,8 +22325,9 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
     const next = button("Next files");
     next.focus();
     await React.act(async () => next.click());
-    assert.equal(document.activeElement, next, "paging keeps focus on its control");
     assert.equal(next.getAttribute("aria-disabled"), "true");
+    assert.ok(document.activeElement === document.querySelector(".file-review-pager [role=status]"),
+      "focus moves to the range when Next reaches the last page");
     assert.deepEqual(texts(".file-review-name"), ["g.go"], "only the current page is shown");
     await React.act(async () => button("Previous files").click());
     assert.deepEqual(texts(".file-review-name"), ["c.go"]);

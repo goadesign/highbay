@@ -1,9 +1,10 @@
 // Pure presentation helpers for isolated baseline test repairs in Discover.
 import type {
-  BaselineCheck, CheckedFileSource, GetTestRepairFileRequest, RepairCandidate, RepairCheck, RepairDiffPage, RepairFileChange,
+  BaselineCheck, CheckedFileSource, GetTestRepairFileRequest, RepairCandidate, RepairCheck, RepairFileChange,
   RepairFileComparison, TestRepair, WorkspaceAdoption,
 } from "../types";
 import { checkoutSetupStep, shortCommit, type AdoptionBadgeVariant } from "./adoption";
+import { retryableRead, type Failure, type Outcome } from "../transport";
 
 export interface RepairDiffState {
   open: boolean;
@@ -11,10 +12,9 @@ export interface RepairDiffState {
   subjectID: string | null;
   candidateCommit: string | null;
   checkOpID: string | null;
-  // fileNames says how the loaded pages name files: the checked module's
-  // folder, and whether each "diff --git" line names its file exactly. It is
-  // null before the first page arrives.
-  fileNames: { moduleDirectory: string; headings: RepairDiffPage["file_headings"] } | null;
+  opener?: HTMLElement;
+  // moduleDirectory gives the checked module's folder once the first page arrives.
+  moduleDirectory: string | null;
   // files are the candidate's saved files the owner can open from the patch.
   files: readonly ReviewedFile[];
   // source is the file open in place of the patch, read at the patch's commit.
@@ -22,8 +22,36 @@ export interface RepairDiffState {
   loading: boolean;
   text: string;
   nextCursor: string | undefined;
-  error: string | null;
+  error: ReviewReadFailure | null;
   staleCandidate: boolean;
+}
+
+// ReviewDiffProblem is the action available when the checked patch cannot be read.
+export interface ReviewDiffProblem {
+  message: string;
+  action: "restore" | "restoring" | "read" | "refresh" | "files";
+}
+
+// ReviewReadFailure gives a reader the server's reason and whether it can
+// repeat the same read without changing the review.
+export interface ReviewReadFailure {
+  message: string;
+  retryable: boolean;
+  details?: string;
+}
+
+// checkedSourceRead keeps a stale selection distinct from a Git read failure.
+export function checkedSourceRead(result: Outcome<CheckedFileSource>): CheckedFileSourceRead {
+  if (result.ok) return { status: "ready", file: result.result };
+  if (result.status === 404 || result.status === 409) return { status: "stale" };
+  return { status: "unavailable", ...reviewReadFailure(result) };
+}
+
+// reviewReadFailure preserves the reason and lets the owner repeat an I/O
+// failure through the same read-only contract.
+export function reviewReadFailure(result: Failure): ReviewReadFailure {
+  const temporary = result.body !== undefined && "temporary" in result.body && result.body.temporary;
+  return { message: result.message, retryable: retryableRead(result) || result.status === 500 || temporary };
 }
 
 // ReviewedFile is one file a checked candidate saved, by its module-relative
@@ -33,6 +61,7 @@ export interface ReviewedFile {
   path: string;
   deleted: boolean;
   commit: string;
+  change: RepairFileChange["change"];
 }
 
 // CheckedFileSourceRead stays attached to the selected file while its bytes load.
@@ -40,13 +69,13 @@ export type CheckedFileSourceRead =
   | { status: "loading" }
   | { status: "ready"; file: CheckedFileSource }
   | { status: "stale" }
-  | { status: "unavailable"; message: string };
+  | ({ status: "unavailable" } & ReviewReadFailure);
 
 // RepairFileState keeps each response attached to the exact file the owner selected.
 export type RepairFileState = { selected: GetTestRepairFileRequest } & (
   | { status: "loading" | "stale" }
   | { status: "ready"; comparison: RepairFileComparison }
-  | { status: "unavailable"; message: string }
+  | ({ status: "unavailable" } & ReviewReadFailure)
 );
 
 export interface RepairStatusSummary {
@@ -186,10 +215,10 @@ export function requiresDeliberateRepairConfirmation(candidate: RepairCandidate)
 }
 
 // repairConfirmationKey binds the owner's deliberate acknowledgement checkbox
-// to one exact repair attempt and candidate commit so a new candidate resets it.
+// to one exact check, so a recheck of the same commit resets it.
 export function repairConfirmationKey(repair: TestRepair): string | null {
   if (repair.candidate === undefined) return null;
-  return `${repair.repair_id}:${repair.candidate.commit}`;
+  return `${repair.repair_id}:${repair.candidate.commit}:${repair.candidate.candidate_check.op_id}`;
 }
 
 // repairConfirmationLabel explains exactly what the owner is confirming before
@@ -206,9 +235,11 @@ export function repairConfirmationLabel(candidate: RepairCandidate): string {
   return "I reviewed the diff and why the original tests did not pass.";
 }
 
-// repairStatusSummary describes the overall lifecycle state of a TestRepair.
-export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
+// repairStatusSummary describes the repair and uses the review's current approval eligibility.
+export function repairStatusSummary(repair: TestRepair, canApprove: boolean): RepairStatusSummary {
   const dependencyUpdate = repair.reason.type === "dependency_floor";
+  const workName = dependencyUpdate ? "update" : "repair";
+  const mergeName = dependencyUpdate ? "update" : "fix";
   const baseShort = shortCommit(repair.base_commit) ?? repair.base_commit;
   const candidateShort = shortCommit(repair.candidate?.commit);
   switch (repair.state) {
@@ -224,7 +255,7 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
           badgeVariant: "warning",
           badgeLabel: "Worker stopped",
           detail: repair.message ??
-            "The repair worker stopped before finishing. Resume repair to continue from the isolated worktree, or discard it to clean up.",
+            `The ${workName} worker stopped before finishing. Resume the ${workName} to continue from the isolated worktree, or discard it to clean up.`,
         };
       }
       return {
@@ -239,13 +270,13 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
         badgeVariant: "accent",
         badgeLabel: dependencyUpdate ? "Checking update" : "Checking fix",
         detail: repair.candidate?.original_test_proof?.state === "running"
-          ? `Tests in the fix passed on commit ${candidateShort ?? "latest"}. Highbay is now running the original tests and fixtures against the fix.`
+          ? `Tests in the ${mergeName} passed on commit ${candidateShort ?? "latest"}. Highbay is now running the original tests and fixtures against the ${mergeName}.`
           : dependencyUpdate
             ? `Highbay evaluates the committed design before running tests on commit ${candidateShort ?? "latest"}.`
             : `Running the tests in the fix on isolated commit ${candidateShort ?? "latest"} and saving the full diff.`,
       };
     case "ready_for_approval":
-      if (repair.approval.type === "available") {
+      if (canApprove) {
         return {
           badgeVariant: "success",
           badgeLabel: "Ready to review",
@@ -260,26 +291,26 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
     case "merging":
       return {
         badgeVariant: "accent",
-        badgeLabel: "Merging fix",
+        badgeLabel: `Merging ${mergeName}`,
         detail: `Fast-forwarding ${repair.target_branch} to commit ${candidateShort ?? ""} and recording its passing baseline.`,
       };
     case "discarding":
       return {
         badgeVariant: "outline",
         badgeLabel: "Discarding",
-        detail: "Stopping the repair worker and removing its isolated branch and worktree.",
+        detail: `Stopping the ${workName} worker and removing its isolated branch and worktree.`,
       };
     case "interrupted":
       return {
         badgeVariant: "warning",
         badgeLabel: "Interrupted",
-        detail: repair.message ?? "The server stopped while this repair was running. Resume or discard the repair.",
+        detail: repair.message ?? `The server stopped while this ${workName} was running. Resume or discard the ${workName}.`,
       };
     case "setup_failed":
       return {
         badgeVariant: "warning",
         badgeLabel: "Setup failed",
-        detail: repair.message ?? "Highbay could not prepare the repair worker. Retry or discard this repair.",
+        detail: repair.message ?? `Highbay could not prepare the ${workName} worker. Retry or discard this ${workName}.`,
       };
     case "merged":
       return {
@@ -291,7 +322,7 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
       return {
         badgeVariant: "outline",
         badgeLabel: "Discarded",
-        detail: "This repair was discarded without modifying your branch.",
+        detail: `This ${workName} was discarded without modifying your branch.`,
       };
   }
 }
@@ -352,9 +383,7 @@ export function repairHeadingForBrief(repair: TestRepair): string {
   const update = repair.reason.type === "dependency_floor";
   switch (repair.state) {
     case "ready_for_approval":
-      return repair.approval.type === "available"
-        ? update ? "Review the dependency update before starting" : "Review the baseline test fix before starting"
-        : update ? "Dependency update cannot be approved yet" : "Baseline test fix cannot be approved yet";
+      return update ? "Review the dependency update before starting" : "Review the baseline test fix before starting";
     case "merging":
       return update ? "Applying the dependency update" : "Applying the baseline test fix";
     case "discarding":

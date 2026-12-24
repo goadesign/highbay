@@ -128,8 +128,12 @@ func (c *ControlPlane) legacyCleanupResult(ctx context.Context, feature briefRec
 	if message != "" {
 		result.Message = &message
 	}
-	if err := c.requireLegacyCleanupApproval(ctx, feature, state, candidate); err != nil {
-		result.Approval.SetUnavailable(&genhighbay.RepairApprovalUnavailable{Reason: err.Error()})
+	approvalErr := c.requireLegacyCleanupApproval(ctx, feature, state, candidate)
+	if approvalErr == nil && !result.DiffAvailable {
+		approvalErr = errRepositoryDiffMissing
+	}
+	if approvalErr != nil {
+		result.Approval.SetUnavailable(&genhighbay.RepairApprovalUnavailable{Reason: approvalErr.Error()})
 	} else {
 		result.Approval.SetAvailable(&genhighbay.RepairApprovalAvailable{})
 	}
@@ -148,6 +152,9 @@ func (c *ControlPlane) requireLegacyCleanupApproval(
 	}
 	migration := *feature.Delivery.Migration
 	cleanup := *migration.Cleanup
+	if c.serverCtx.Err() != nil {
+		return genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
+	}
 	if err := c.requireCleanCleanupBase(ctx, migration); err != nil {
 		return err
 	}
@@ -206,7 +213,8 @@ func (c *ControlPlane) admitLegacyCleanupApproval(
 		return briefRecord{}, false, err
 	}
 	cleanup := feature.Delivery.Migration.Cleanup
-	if cleanup.Candidate == nil || cleanup.Candidate.Commit != p.CandidateCommit {
+	if cleanup.Candidate == nil || cleanup.Candidate.Commit != p.CandidateCommit ||
+		cleanup.Candidate.ModuleCheck == nil || cleanup.Candidate.ModuleCheck.OpID != p.CheckOpID {
 		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("the checked cleanup commit changed; open its current changes"))
 	}
 	if cleanup.State == "merged" || cleanup.State == "merging" {
@@ -214,6 +222,9 @@ func (c *ControlPlane) admitLegacyCleanupApproval(
 	}
 	state, candidate := c.legacyCleanupProof(feature)
 	if err := c.requireLegacyCleanupApproval(ctx, feature, state, candidate); err != nil {
+		return briefRecord{}, false, err
+	}
+	if err := c.verifyRepositoryDiff(cleanup.diffOperation()); err != nil {
 		return briefRecord{}, false, err
 	}
 	cleanup.State, cleanup.Message = "merging", ""

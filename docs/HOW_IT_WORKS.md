@@ -168,8 +168,9 @@ observed repository class, module path, commit, and any readiness findings:
   Story before owner approval, with explicit confirmation whenever legacy tests,
   fixtures, workflows, or README files are removed) or **Keep legacy code**,
   after which you start your saved feature request on the landed commit. Select
-  a retired file to read its complete text at the migration commit, before
-  cleanup deleted it.
+  **Review files** and open a retired file to read its complete text at the
+  migration commit, before cleanup deleted it. **Back to files** returns to the
+  same list position. **View full diff** opens the complete saved comparison.
 - **Service target:** When no server or worker entrypoint is detected
   automatically, Discover lets you choose per request whether to adopt an
   existing `main` package or add a new Goa service (pure libraries default
@@ -213,12 +214,20 @@ observed repository class, module path, commit, and any readiness findings:
   tests and verifies that the starting commit's test packages were checked
   against the fix. One execution supplies both results when the tests and fixtures
   are identical. Changed tests or fixtures require a separate run with the
-  originals. Discover shows the evidence and lists changed files by category.
-  Select a file path to compare that file with the starting commit
-  beside the review. Select **Open complete file** to read the checked version,
+  originals. Discover shows the evidence and counts changed files by category.
+  Select **Review files** to search the checked paths. Open a file to compare it
+  with the starting commit. **Back to files** returns to the same search and
+  row. Select **Open complete file** to read the checked version,
   including lines outside the changes. For a deleted file, this opens the
-  starting version. Select **View diff** to read the full saved patch with a
-  heading for each file. Select **Raw** to read the loaded patch text.
+  starting version. A large diff can still have a readable complete file.
+  From the file list, select **View full diff** to read the full saved patch
+  with a heading for each file. Select **Raw** to read the loaded patch text.
+  When a repair, dependency update, or legacy cleanup review has a missing or
+  unreadable diff, select **Restore diff**. Highbay recreates the comparison
+  from the checked commits and reopens it using the saved test and Story
+  results. If the commits are unavailable, restore access to them and retry.
+  If Highbay couldn’t confirm the restore, select **Check restored diff**.
+  You can still review individual files while the saved diff is unavailable.
   Approve the fix to fast-forward your local branch. Confirm that you reviewed
   the changes whenever tests or fixtures changed or original tests did not pass.
   Discover returns to your saved request and keeps the original test output

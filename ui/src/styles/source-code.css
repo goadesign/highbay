@@ -19,6 +19,8 @@
 .source-code-line {
   display: block;
   min-block-size: 1.65em;
+  padding-inline-start: var(--source-wrap-indent);
+  text-indent: calc(0px - var(--source-wrap-indent));
 }
 
 .source-code-line[data-line]::before {
@@ -45,6 +47,7 @@
 
 .source-code:where(:has(> code > [data-mark="hunk"])) .source-code-line {
   border-inline-start: 3px solid transparent;
+  padding-inline-start: calc(var(--source-wrap-indent) + var(--s2));
 }
 
 .source-code-line[data-mark="added"] {

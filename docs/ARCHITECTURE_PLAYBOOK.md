@@ -1486,6 +1486,14 @@ directory as cleaned up only after it verifies the original parent.
 The server stages evidence in the locked operation directory. The helper reads
 the import scan there and records the log and test failures in that same
 directory. Cleanup reports when the directory's name now points elsewhere.
+Repair and cleanup patches store the capture ID, byte length, and checksum
+with the patch in one file. Highbay publishes it by atomic rename after Git
+finishes. To recover missing or damaged evidence, the owner selects the
+exact settled check. The server checks its saved file list against the
+recorded Git commits and writes a new capture under the operation lock.
+Older page cursors cannot address the new capture. See
+[Recover a repository diff](REFERENCE.md#recover_repository_diff).
+
 Each start that fails before opening a log can leave one
 empty operation directory. Startup recovery inspects that entry along with
 the other operation directories. The project state owner removes it on

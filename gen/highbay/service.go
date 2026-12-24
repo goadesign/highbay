@@ -702,6 +702,11 @@ type Service interface {
 	// Highbay fast-forwards only from the saved starting commit, then records the
 	// candidate's passing baseline.
 	ApproveTestRepair(context.Context, *ApproveTestRepairPayload) (res *TestRepair, err error)
+	// Recreate the complete patch for the exact settled repair or cleanup review
+	// from its recorded Git commits when its saved patch is unavailable. The owner
+	// reopens the diff to read it. An available patch is kept. The check, test
+	// results and Story verification are unchanged.
+	RecoverRepositoryDiff(context.Context, *RecoverRepositoryDiffPayload) (err error)
 	// Stop the repair worker and discard the attempt. If a checkout replacement
 	// prevents verification of the isolated copy, the result reports where Highbay
 	// left its files. The project branch and any saved feature request are
@@ -1004,7 +1009,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [149]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [150]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -1268,6 +1273,8 @@ type ApproveLegacyCleanupPayload struct {
 	CleanupID LegacyCleanupID
 	// Exact cleanup commit the owner inspected.
 	CandidateCommit RepositoryCommit
+	// Exact module check whose deletions the owner reviewed.
+	CheckOpID string
 }
 
 // ApproveMergePayload is the payload type of the highbay service approve_merge
@@ -1305,6 +1312,8 @@ type ApproveTestRepairPayload struct {
 	RepairID TestRepairID
 	// Exact checked commit reviewed with its diff and test evidence.
 	CandidateCommit RepositoryCommit
+	// Exact candidate check the owner reviewed.
+	CheckOpID string
 }
 
 // ArchitectBrief is the result type of the highbay service get_brief method.
@@ -5557,6 +5566,17 @@ type RecoverBriefSubmissionPayload struct {
 	SubmissionKey string
 }
 
+// RecoverRepositoryDiffPayload is the payload type of the highbay service
+// recover_repository_diff method.
+type RecoverRepositoryDiffPayload struct {
+	// The owner's repair or cleanup whose checked changes need a readable patch.
+	Review RepositoryReview
+	// Exact commit displayed in the selected review.
+	CandidateCommit RepositoryCommit
+	// Exact repository check displayed in the selected review.
+	CheckOpID string
+}
+
 // RefreshDesignUpdatePayload is the payload type of the highbay service
 // refresh_design_update method.
 type RefreshDesignUpdatePayload struct {
@@ -5661,18 +5681,11 @@ type RepairDiffPage struct {
 	// to the repository root; the review's file lists and file reads name them
 	// relative to this folder.
 	ModuleDirectory string
-	// Whether each file's "diff --git" line names its file exactly. exact: Highbay
-	// saved this diff in its fixed format, in which every file, a submodule
-	// included, starts with its own "diff --git a/<path> b/<path>" line naming it
-	// from the repository root, whatever the repository's diff settings. unproven:
-	// an earlier Highbay build saved this diff with the repository's diff
-	// settings, which can change the prefixes or summarize a submodule without
-	// that line, so a file line only shows the text Git wrote.
-	FileHeadings string
-	// Page of the saved diff from the starting commit as UTF-8 text. Each saved
-	// byte that is not valid UTF-8 reads as U+FFFD.
+	// Page of the saved diff as UTF-8 text. Each file starts with its own diff
+	// --git heading with repository-relative paths, quoted outside printable
+	// ASCII. Invalid UTF-8 reads as U+FFFD.
 	Text string
-	// Cursor for the next page of the diff captured by this same check.
+	// Cursor for the next page of this exact saved rendering of the checked diff.
 	NextCursor *string
 }
 
@@ -23214,18 +23227,11 @@ type jsonRepairDiffPageTransport struct {
 	// to the repository root; the review's file lists and file reads name them
 	// relative to this folder.
 	ModuleDirectory *string `json:"module_directory"`
-	// Whether each file's "diff --git" line names its file exactly. exact: Highbay
-	// saved this diff in its fixed format, in which every file, a submodule
-	// included, starts with its own "diff --git a/<path> b/<path>" line naming it
-	// from the repository root, whatever the repository's diff settings. unproven:
-	// an earlier Highbay build saved this diff with the repository's diff
-	// settings, which can change the prefixes or summarize a submodule without
-	// that line, so a file line only shows the text Git wrote.
-	FileHeadings *string `json:"file_headings"`
-	// Page of the saved diff from the starting commit as UTF-8 text. Each saved
-	// byte that is not valid UTF-8 reads as U+FFFD.
+	// Page of the saved diff as UTF-8 text. Each file starts with its own diff
+	// --git heading with repository-relative paths, quoted outside printable
+	// ASCII. Invalid UTF-8 reads as U+FFFD.
 	Text *string `json:"text"`
-	// Cursor for the next page of the diff captured by this same check.
+	// Cursor for the next page of this exact saved rendering of the checked diff.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
@@ -23243,9 +23249,6 @@ func validatejsonRepairDiffPageTransport(value *jsonRepairDiffPageTransport) (er
 	if value.ModuleDirectory == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("module_directory", "body"))
 	}
-	if value.FileHeadings == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("file_headings", "body"))
-	}
 	if value.Text == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
 	}
@@ -23258,11 +23261,6 @@ func validatejsonRepairDiffPageTransport(value *jsonRepairDiffPageTransport) (er
 	if value.ModuleDirectory != nil {
 		if utf8.RuneCountInString(*value.ModuleDirectory) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.module_directory", *value.ModuleDirectory, utf8.RuneCountInString(*value.ModuleDirectory), 1, true))
-		}
-	}
-	if value.FileHeadings != nil {
-		if !(*value.FileHeadings == "exact" || *value.FileHeadings == "unproven") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.file_headings", *value.FileHeadings, []any{"exact", "unproven"}))
 		}
 	}
 	return err
@@ -43304,9 +43302,6 @@ func validateRepairDiffPageOriginal(value *RepairDiffPage) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.check_op_id", value.CheckOpID, "^[0-9a-f]{32}$"))
 	if utf8.RuneCountInString(value.ModuleDirectory) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.module_directory", value.ModuleDirectory, utf8.RuneCountInString(value.ModuleDirectory), 1, true))
-	}
-	if !(value.FileHeadings == "exact" || value.FileHeadings == "unproven") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.file_headings", value.FileHeadings, []any{"exact", "unproven"}))
 	}
 	return err
 }
@@ -95383,7 +95378,6 @@ func EncodeRepairDiffPage(in *RepairDiffPage) ([]byte, error) {
 		body = &jsonRepairDiffPageTransport{
 			CheckOpID:       &in.CheckOpID,
 			ModuleDirectory: &in.ModuleDirectory,
-			FileHeadings:    &in.FileHeadings,
 			Text:            &in.Text,
 			NextCursor:      in.NextCursor,
 		}
@@ -95420,7 +95414,6 @@ func ValidateRepairDiffPageValue(in *RepairDiffPage) error {
 		body = &jsonRepairDiffPageTransport{
 			CheckOpID:       &in.CheckOpID,
 			ModuleDirectory: &in.ModuleDirectory,
-			FileHeadings:    &in.FileHeadings,
 			Text:            &in.Text,
 			NextCursor:      in.NextCursor,
 		}
@@ -95462,7 +95455,6 @@ func DecodeRepairDiffPage(data []byte) (out *RepairDiffPage, err error) {
 			CandidateCommit: RepositoryCommit(*body.CandidateCommit),
 			CheckOpID:       *body.CheckOpID,
 			ModuleDirectory: *body.ModuleDirectory,
-			FileHeadings:    *body.FileHeadings,
 			Text:            *body.Text,
 			NextCursor:      body.NextCursor,
 		}
@@ -173843,13 +173835,6 @@ func validateRepairDiffPageJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
-		case "file_headings":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether each file's \"diff --git\" line names its file exactly. exact: Highbay saved this diff in its fixed format, in which every file, a submodule included, starts with its own \"diff --git a/<path> b/<path>\" line naming it from the repository root, whatever the repository's diff settings. unproven: an earlier Highbay build saved this diff with the repository's diff settings, which can change the prefixes or summarize a submodule without that line, so a file line only shows the text Git wrote.",
-			); err != nil {
-				return err
-			}
 		case "module_directory":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -173860,14 +173845,14 @@ func validateRepairDiffPageJSONValue(path string, value any, description string)
 		case "next_cursor":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Cursor for the next page of the diff captured by this same check.",
+				typed[key], "Cursor for the next page of this exact saved rendering of the checked diff.",
 			); err != nil {
 				return err
 			}
 		case "text":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Page of the saved diff from the starting commit as UTF-8 text. Each saved byte that is not valid UTF-8 reads as U+FFFD.",
+				typed[key], "Page of the saved diff as UTF-8 text. Each file starts with its own diff --git heading with repository-relative paths, quoted outside printable ASCII. Invalid UTF-8 reads as U+FFFD.",
 			); err != nil {
 				return err
 			}
@@ -173875,7 +173860,6 @@ func validateRepairDiffPageJSONValue(path string, value any, description string)
 			return unknownJSONFieldError(path, key, []string{
 				"candidate_commit",
 				"check_op_id",
-				"file_headings",
 				"module_directory",
 				"next_cursor",
 				"text",
@@ -204233,9 +204217,6 @@ func checkRepairDiffPageRepairDiffPageValue(in *RepairDiffPage, active map[any]b
 		}
 		if !utf8.ValidString(string(in.ModuleDirectory)) {
 			return generatedJSONChildPath("", "module_directory", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.FileHeadings)) {
-			return generatedJSONChildPath("", "file_headings", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Text)) {
 			return generatedJSONChildPath("", "text", false), fmt.Errorf("invalid UTF-8")
