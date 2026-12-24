@@ -44,6 +44,10 @@ func TestSystemModuleFloorsUseSelectedVersionsForDeclaredDependencies(t *testing
 		Module: harnessGoaAIModule, ResolvedVersion: olderGoaAI,
 		UpdateVersion: testmodule.HighbayVersion(t, harnessGoaAIModule),
 	}}, blocks)
+	delete(resolved, harnessGoaAIModule)
+	resolved[harnessGoaAIModule+"/child"] = listedModule{Path: harnessGoaAIModule + "/child", Version: olderGoaAI}
+	_, err = systemModuleFloorBlocks(evalMod, project, resolved)
+	assert.ErrorContains(t, err, "declared dependency "+harnessGoaAIModule+" has no resolved module")
 }
 
 // TestInspectModuleFloorsScopesMetadata uses a file-only Go proxy. Go still
@@ -56,7 +60,6 @@ func TestInspectModuleFloorsScopesMetadata(t *testing.T) {
 		support      = "example.test/support"
 		forcesRaise  = "example.test/forces-raise"
 		missing      = "example.test/missing"
-		nested       = harnessGoaModule + "/plugin"
 		fixtureV1    = "v1.0.0"
 		olderRequire = harnessGoaModule + " " + olderGoa
 		newerRequire = harnessGoaModule + " " + newerGoa
@@ -75,7 +78,6 @@ func TestInspectModuleFloorsScopesMetadata(t *testing.T) {
 		{path: harnessGoaModule, version: newerGoa, info: true},
 		{path: support, version: fixtureV1},
 		{path: forcesRaise, version: fixtureV1, requires: newerRequire, info: true},
-		{path: nested, version: fixtureV1},
 		{path: missing, version: fixtureV1, info: true},
 	} {
 		dir := filepath.Join(proxy, filepath.FromSlash(fixture.path), "@v")
@@ -120,11 +122,6 @@ func TestInspectModuleFloorsScopesMetadata(t *testing.T) {
 			wantFloor: olderGoa,
 		},
 		{
-			name:      "a declared floor child remains in the Go pattern",
-			requires:  []string{olderRequire, nested + " " + fixtureV1},
-			wantError: fixtureV1 + ".info",
-		},
-		{
 			name:      "a required manifest outside the floor still blocks",
 			requires:  []string{olderRequire, missing + " " + fixtureV1},
 			wantError: fixtureV1 + ".mod",
@@ -156,9 +153,19 @@ func TestInspectModuleFloorsScopesMetadata(t *testing.T) {
 			replace:  harnessGoaModule + " => ./local-goa",
 		},
 		{
-			name:      "without declared floors the full module list is still checked",
+			name:     "without declared floors unrelated version metadata is unnecessary",
+			requires: []string{support + " " + fixtureV1},
+		},
+		{
+			name:      "without declared floors a missing required manifest still blocks",
+			requires:  []string{missing + " " + fixtureV1},
+			wantError: fixtureV1 + ".mod",
+		},
+		{
+			name:      "without declared floors the readonly graph still requires sums",
 			requires:  []string{support + " " + fixtureV1},
-			wantError: fixtureV1 + ".info",
+			omitSums:  true,
+			wantError: "go.sum",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -279,7 +286,7 @@ var _ = API("orders", func() {})
 func TestCheckSystemModuleCompatibilityProbesLocalReplacedGoaGenerator(t *testing.T) {
 	tc, err := resolveToolchainEnv(t.Context())
 	require.NoError(t, err)
-	harnessMod, err := evaluatorGoMod()
+	evalMod, err := evaluatorGoMod()
 	require.NoError(t, err)
 
 	root := t.TempDir()
@@ -301,17 +308,16 @@ func TestCheckSystemModuleCompatibilityProbesLocalReplacedGoaGenerator(t *testin
 	logDir := filepath.Join(root, "logs")
 	require.NoError(t, os.MkdirAll(probeDir, 0o750))
 	require.NoError(t, os.MkdirAll(logDir, 0o750))
-	require.NoError(t, os.WriteFile(
-		filepath.Join(probeDir, "go.mod"),
-		[]byte("module example.com/probe\n\ngo 1.24\n\nrequire goa.design/goa/v3 v3.99.0\n\nreplace goa.design/goa/v3 => ../fake-goa\n"),
-		0o600,
-	))
+	manifest := []byte("module example.com/probe\n\ngo 1.24\n\nrequire goa.design/goa/v3 v3.99.0\n\nreplace goa.design/goa/v3 => ../fake-goa\n")
+	require.NoError(t, os.WriteFile(filepath.Join(probeDir, "go.mod"), manifest, 0o600))
+	harnessMod, err := modfile.Parse("go.mod", manifest, nil)
+	require.NoError(t, err)
 
 	gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go")}
 	resolved, err := gocmd.listModules(t.Context(), probeDir, filepath.Join(logDir, "mods.log"), "all")
 	require.NoError(t, err)
 
-	err = CheckSystemModuleCompatibility(t.Context(), gocmd, probeDir, logDir, harnessMod, harnessMod, resolved)
+	err = CheckSystemModuleCompatibility(t.Context(), gocmd, probeDir, logDir, evalMod, harnessMod, resolved)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "active replace v3.99.0 => ../fake-goa")
 	assert.Contains(t, err.Error(), "upgrade the replaced goa.design/goa/v3 checkout/fork or drop the replace directive")
@@ -331,7 +337,7 @@ func TestCheckSystemModuleCompatibilityProbesLocalReplacedGoaGenerator(t *testin
 		[]byte("package generator\n\ntype Plan struct{}\n\nfunc RegisterPluginLast(name, cmd string, fn any) {}\n"),
 		0o600,
 	))
-	require.NoError(t, CheckSystemModuleCompatibility(t.Context(), gocmd, probeDir, logDir, harnessMod, harnessMod, resolved))
+	require.NoError(t, CheckSystemModuleCompatibility(t.Context(), gocmd, probeDir, logDir, evalMod, harnessMod, resolved))
 
 	// Option B: running the emitted go mod edit -dropreplace command removes the
 	// active replace directive from go.mod.

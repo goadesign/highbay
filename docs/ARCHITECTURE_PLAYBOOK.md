@@ -752,6 +752,26 @@ design once and connects its parts in this order:
 4. **Story**: each Area bound to its container, and each step's `Calls`, `Publishes`, `Dispatches`, `Processes` and `ByAgent` resolved against the contracts and the model.
 5. **Design doc**: each `@` anchor resolved, and the required files present.
 
+Go loads the authored packages with the supplied `go.mod` and `go.sum`.
+Highbay resolves the generated evaluator's own requirements in compiler
+scratch and loads both module graphs in read-only mode. Go still rejects
+missing required module checksums and inconsistent version selections.
+Highbay requests version metadata for the modules needed to compare the
+two builds and check the generators. The first-use compatibility check
+validates the graph even when the project declares none of the modules with
+a minimum supported version; it then queries the project's own module path.
+Go's module patterns also match modules nested under a queried path, such
+as `example.com/orders/integration` under `example.com/orders`, and Go reads
+their version metadata too, even when no loaded package uses them. A nested
+module replaced by a local directory needs none. When Go cannot fetch that
+metadata, for example offline or from a file proxy without the module's
+`.info` file, the check fails.
+
+For a test suite, Highbay loads the agreed system's authored packages under
+the suite's module settings before comparing selected versions and archive
+checksums. The suite's own checksum entries take precedence over
+entries copied from the agreed system.
+
 The evaluator reports `succeeded` when there are no findings,
 `succeeded_with_diagnostics` when the design compiles with findings, and
 `failed` when evaluation fails. Each diagnostic names its file, line, flow
@@ -1262,7 +1282,16 @@ the command packages recorded in the base commit's `gen/highbay_imports.json`
 and the test program `eval/gen/cmd/<system>-evals` from the tests commit.
 For example, a service whose existing main is in `services/orders-api/cmd/run`
 keeps that command path. A configured evaluator supplies its own build and
-startup commands.
+startup commands. Before Highbay compiles the project's test program, it
+downloads the modules that the base and the test module each require. It
+then loads the agreed design's packages offline in both modules. The run
+fails when the test module loads one of those packages, or a package they
+import, from a different module, or when a module that both load has a
+different version, replacement or archive checksum. For example, a test
+module that selects a newer `example.com/lib` from which `lib/feature` moved
+to its own module is refused, even though `example.com/lib` itself provides
+none of the loaded packages there. A test module that does not require the
+project loads none of the design's packages, so nothing is compared.
 
 For project-owned commands, the Tester cites the files that define how to
 start the service and proposed dependencies. The owner approves that setup in
