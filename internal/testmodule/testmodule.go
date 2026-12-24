@@ -72,20 +72,22 @@ const (
 	KRTextVersion = "v0.2.0"
 )
 
-// Snapshot returns the files of a tidy module named example.com/design whose
-// design/ package holds design (as design/design.go), with Module's
-// requirements.
+// Snapshot returns a module named example.com/design whose design package
+// contains design, with the committed requirements selected by Module.
 func Snapshot(t testing.TB, goaVersion, design string) map[string]string {
 	t.Helper()
 	return Module(t, "example.com/design", goaVersion, map[string]string{"design/design.go": design})
 }
 
-// Module returns a fixture whose dependencies are resolved for the supplied
-// files. Callers that add imports or requirements before resolving the
-// fixture use ModuleSeed and call Tidy once the inputs are complete.
+// Module adds the committed Goa design manifests to a set of test sources.
+// Tests with extra dependencies use their own declared fixture manifests.
 func Module(t testing.TB, modulePath, goaVersion string, files map[string]string) map[string]string {
 	t.Helper()
-	return Tidy(t, ModuleSeed(t, modulePath, goaVersion, files))
+	fixture := designFixture(t, goaVersion, files)
+	out := maps.Clone(files)
+	maps.Copy(out, FixtureManifests(t, fixture))
+	out["go.mod"] = strings.Replace(out["go.mod"], "module example.com/design\n", "module "+modulePath+"\n", 1)
+	return out
 }
 
 // ModuleSeed copies the fixture files and adds its initial go.mod. The
@@ -455,6 +457,39 @@ func syntheticVersionNewestModTime(cacheDir, version string) (time.Time, error) 
 		}
 	}
 	return newest, nil
+}
+
+// designFixture matches the design's selected version and imports to the
+// manifests Baseline prepares before turning off module downloads.
+func designFixture(t testing.TB, goaVersion string, files map[string]string) string {
+	t.Helper()
+	root, err := repoRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixtures := filepath.Join(root, "internal", "testmodule", "testdata")
+	switch goaVersion {
+	case CompleteSourcesGoaVersion:
+		return filepath.Join(fixtures, "goa-design-complete-sources")
+	case MinimumGoaAIGoaVersion:
+		return filepath.Join(fixtures, "goa-design-minimum")
+	case StarterPreCompleteSourcesGoaVersion:
+		return filepath.Join(root, "internal", "designeval", "testdata", "starter-pre-complete-sources")
+	case "", HighbayVersion(t, "goa.design/goa/v3"):
+		if importsModule(files, "goa.design/model") {
+			if importsModule(files, "goa.design/goa-ai") {
+				return filepath.Join(fixtures, "goa-ai-model-design")
+			}
+			return filepath.Join(fixtures, "goa-model-design")
+		}
+		if importsModule(files, "goa.design/goa-ai") {
+			return filepath.Join(fixtures, "goa-goaai-dsl")
+		}
+		return filepath.Join(fixtures, "goa-design")
+	default:
+		t.Fatalf("no declared design fixture for Goa %s", goaVersion)
+		return ""
+	}
 }
 
 // moduleGoMod returns the initial go.mod content for Module. It always

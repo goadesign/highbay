@@ -121,7 +121,6 @@ func TestBuildAdoptedAgentWorkerKeepsItsCommand(t *testing.T) {
 		t.Skip("runs the staged Go generator")
 	}
 	repo := t.TempDir()
-	goMod, _ := studioManifests(t)
 	const worker = "cmd/report-worker"
 	const implementation = "services/reports"
 	const ledgerCommand = "cmd/ledger"
@@ -171,12 +170,8 @@ var _ = Design("Reports", "Report worker.", func() {
 `,
 		"docs/design/index.md": "# Reports\n\n@service:reports summarizes reports.\n@service:ledger records entries.\n",
 	}
-	authored["go.mod"] = goMod + "\nrequire goa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n"
-	tidied := testmodule.Tidy(t, authored)
-	delete(authored, "go.mod")
-	manifests := map[string]string{"go.mod": tidied["go.mod"], "go.sum": tidied["go.sum"]}
-	files := maps.Clone(authored)
-	maps.Copy(files, manifests)
+	files := testmodule.Module(t, "example.com/studiobuild", "", authored)
+	manifests := map[string]string{"go.mod": files["go.mod"], "go.sum": files["go.sum"]}
 	files[worker+"/main.go"] = `package main
 import (
 	"example.com/studiobuild/gen/reports/agents/summarizer"

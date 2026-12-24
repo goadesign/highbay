@@ -265,10 +265,7 @@ var _ = API("orders", func() {})
 
 	// The archive selected by a replace sets the effective floor even when
 	// the declared require version already meets Highbay's minimum.
-	replaced := testmodule.Tidy(t, map[string]string{
-		"go.mod":           validSnap["go.mod"] + "\nreplace goa.design/goa/v3 => goa.design/goa/v3 " + preCompleteSourcesGoa + "\n",
-		"design/design.go": minimalDesign,
-	})
+	replaced := withGoaReplace(t, updateVersion, preCompleteSourcesGoa)
 	blocks, err = testEvaluator.InspectModuleFloors(t.Context(), map[string]string{
 		"go.mod": replaced["go.mod"], "go.sum": replaced["go.sum"],
 	}, nil)

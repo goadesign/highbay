@@ -34,21 +34,7 @@ func evaluateMutatedIncidents(t *testing.T, mutate func(t *testing.T, model stri
 	require.NoError(t, err)
 	authored["diagram/model/model.go"] = mutate(t, authored["diagram/model/model.go"])
 
-	files := make(map[string]string, len(authored)+1)
-	for k, v := range authored {
-		files[k] = v
-	}
-	files["go.mod"] = "module example.com/incidents\n\ngo 1.24\n\nrequire (\n" +
-		"\tgithub.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story") + "\n" +
-		"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
-		"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
-		"\tgoa.design/model " + testmodule.HighbayVersion(t, "goa.design/model") + "\n" +
-		")\n"
-	tidied := testmodule.Tidy(t, files)
-	manifests := map[string]string{
-		"go.mod": tidied["go.mod"],
-		"go.sum": tidied["go.sum"],
-	}
+	manifests := testmodule.FixtureManifests(t, "../../cmd/highbay/testdata/studio-gen")
 
 	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
 	require.NoError(t, err)
