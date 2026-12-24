@@ -1,6 +1,6 @@
 // Migrate-first workflow status, owner-approved isolated legacy cleanup review,
 // and exact accepted-migration Story verification report sheet for Discover.
-import React, { useId } from "react";
+import React, { useId, useRef } from "react";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { ReviewDiffProblem } from "../../domain/test-repair";
@@ -476,6 +476,7 @@ export function CleanupStoryReportDialog({ report, disabled, onClose, onRetry }:
   const run = report.run;
   const candidateShort = shortCommit(run?.candidate_commit);
   const suiteShort = shortCommit(run?.suite_commit);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   return (
     <ModalDialog
@@ -484,6 +485,7 @@ export function CleanupStoryReportDialog({ report, disabled, onClose, onRetry }:
       title="Migration Story verification"
       variant="sheet"
       onClose={onClose}
+      headingRef={headingRef}
     >
       {report.loading ? (
         <p role="status">Loading verification report…</p>
@@ -492,7 +494,10 @@ export function CleanupStoryReportDialog({ report, disabled, onClose, onRetry }:
           <p className="workspace-error" role="alert">{report.error.message}</p>
           {report.error.retryable ? (
             <div className="adoption-actions">
-              <Button variant="secondary" disabled={disabled} onClick={onRetry}>Try again</Button>
+              <Button variant="secondary" disabled={disabled} onClick={() => {
+                headingRef.current?.focus({ preventScroll: true });
+                onRetry();
+              }}>Try again</Button>
             </div>
           ) : null}
         </>

@@ -462,6 +462,7 @@ export function RepairDiffDialog({
   const continuationFailed = !stale && source === null && error !== null && diff.nextCursor !== undefined;
   const files = useMemo(() => new Set(diff.files.map((file) => file.path)), [diff.files]);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const patchPlace = useRef<{ opener: Element | null; scrollTop: number } | undefined>(undefined);
   const returnReview = useRef<string | null>(null);
@@ -514,6 +515,11 @@ export function RepairDiffDialog({
 
   const title = diff.kind === "cleanup" ? "Changes in the cleanup" : dependencyUpdate ? "Changes in the update" : "Changes in the fix";
 
+  function retryDiff() {
+    headingRef.current?.focus({ preventScroll: true });
+    onRetry();
+  }
+
   return (
     <ModalDialog
       id="workspace-repair-diff"
@@ -523,10 +529,11 @@ export function RepairDiffDialog({
       onClose={onClose}
       returnFocusTo={reviewReturnFocus}
       bodyRef={bodyRef}
+      headingRef={headingRef}
       footer={continuationFailed ? (
         <div className="adoption-actions">
           {errorMessage}
-          {canRetry ? <Button variant="secondary" disabled={disabled} onClick={onRetry}>Try again</Button> : null}
+          {canRetry ? <Button variant="secondary" disabled={disabled} onClick={retryDiff}>Try again</Button> : null}
         </div>
       ) : undefined}
     >
@@ -552,7 +559,7 @@ export function RepairDiffDialog({
           {errorMessage}
           {canRetry ? (
             <div className="adoption-actions">
-              <Button variant="secondary" disabled={disabled || diff.loading} onClick={onRetry}>Try again</Button>
+              <Button variant="secondary" disabled={disabled || diff.loading} onClick={retryDiff}>Try again</Button>
             </div>
           ) : null}
         </>

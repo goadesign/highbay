@@ -337,6 +337,7 @@ export function WorkspaceOverlays({
   const reviewed = finder === undefined ? undefined : adoption.currentReviewFiles(finder);
   const backToFiles = finder === undefined ? undefined : () => adoption.backToReviewFiles(finder);
   const cleanupBack = useRef<HTMLButtonElement>(null);
+  const cleanupHeading = useRef<HTMLHeadingElement>(null);
   const openFullDiff = finder === undefined || reviewed === undefined ||
     !adoption.canOpenCandidateDiff(finder.kind, finder.id, finder.commit) ? undefined :
     (opener: HTMLElement) => {
@@ -365,10 +366,13 @@ export function WorkspaceOverlays({
   } else if (evidence?.kind === "cleanup_source") {
     filePane = <DetailPane key={JSON.stringify(evidence.selected)} place="side" title={displayFilePath(evidence.selected.path)}
       returnTo={finder === undefined ? "cleanup review" : "files"} onClose={backToFiles ?? adoption.closeEvidence}
-      back={backToFiles === undefined ? undefined : { onClick: backToFiles, ref: cleanupBack }}>
+      headingRef={cleanupHeading} back={backToFiles === undefined ? undefined : { onClick: backToFiles, ref: cleanupBack }}>
       <CheckedFileSourceContent read={evidence.source} commit={evidence.baseCommit}
         versionLabel="Migration version before deletion" disabled={disabled} onReopen={adoption.reopenCheckedReview}
-        onRetry={adoption.retryCheckedFile}
+        onRetry={() => {
+          (cleanupBack.current ?? cleanupHeading.current)?.focus({ preventScroll: true });
+          adoption.retryCheckedFile();
+        }}
         onOpenSavedDiff={adoption.canOpenCandidateDiff("cleanup", evidence.selected.cleanup_id, evidence.selected.candidate_commit)
           ? (opener) => adoption.openCleanupDiff(evidence.selected.cleanup_id, opener)
           : undefined} />

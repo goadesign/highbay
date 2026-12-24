@@ -6895,9 +6895,45 @@ async function checkRepairFileFinder(tab, captureDirectory) {
     "The seventeenth file was missing.");
   await captureBriefScreens(tab, captureDirectory, "repair-file-finder-page-three");
   await setViewport(tab, 390, 844, true);
-  await activate(seventeenth);
-  await wait(compare("orders/price.go", "The orders package inside the orders module."), "File 17 opened a different comparison.");
-  await activate(`document.querySelector('.dp button[aria-label="Back to files"]')`);
+  const backToFiles = `document.querySelector('.dp button[aria-label="Back to files"]')`;
+  const fileHeading = `document.querySelector('.dp h2')`;
+  await evaluate(tab, `(() => {
+    const fetchFile = window.fetch;
+    const retry = { fetchFile, failed: false };
+    window.__repairComparisonRetry = retry;
+    window.fetch = async (route, options) => {
+      const url = new URL(route, location.origin);
+      if (url.pathname.endsWith('/file') && url.searchParams.get('path') === 'orders/price.go') {
+        if (!retry.failed) {
+          retry.failed = true;
+          return new Response('{}', { status: 502 });
+        }
+        await new Promise(resolve => { retry.release = resolve; });
+      }
+      return fetchFile(route, options);
+    };
+    return true;
+  })()`);
+  try {
+    await activate(seventeenth);
+    await activate(reviewFilesAction("Try again"));
+    await wait("typeof window.__repairComparisonRetry.release === 'function'", "The file retry did not start.");
+    await wait(`document.activeElement === (${backToFiles})`, "Retry lost focus when it removed the focused button.");
+    await evaluate(tab, `(${fileHeading}).focus(), true`);
+    assert.ok(await evaluate(tab, `document.activeElement === (${fileHeading})`));
+    await evaluate(tab, "window.__repairComparisonRetry.release(), true");
+    await wait(compare("orders/price.go", "The orders package inside the orders module."), "File 17 opened a different comparison.");
+    assert.ok(await evaluate(tab, `document.activeElement === (${fileHeading})`), "Completing the retry moved the reader's focus.");
+  } finally {
+    await evaluate(tab, `(() => {
+      const retry = window.__repairComparisonRetry;
+      retry.release?.();
+      window.fetch = retry.fetchFile;
+      delete window.__repairComparisonRetry;
+      return true;
+    })()`);
+  }
+  await activate(backToFiles);
   await wait(`document.activeElement === (${seventeenth}) && ${status} === 'Files 17–18 of 18'`,
     "Back on the phone lost the seventeenth row or its page.");
   await captureBriefScreens(tab, captureDirectory, "repair-file-finder-back");

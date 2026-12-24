@@ -47,6 +47,7 @@ export function RepairFilePane({ file, source, dependencyUpdate = false, disable
   const versionLabel = dependencyUpdate ? "Checked update" : "Checked repair";
   const body = useRef<HTMLDivElement | null>(null);
   const backButton = useRef<HTMLButtonElement | null>(null);
+  const heading = useRef<HTMLHeadingElement | null>(null);
   const fullFileButton = useRef<HTMLButtonElement | null>(null);
   const comparisonScroll = useRef<number | undefined>(undefined);
 
@@ -61,13 +62,18 @@ export function RepairFilePane({ file, source, dependencyUpdate = false, disable
     }
   }, [showingSource]);
 
+  function retryFile() {
+    (backButton.current ?? heading.current)?.focus({ preventScroll: true });
+    onRetry();
+  }
+
   return (
     <DetailPane place="side" title={displayFilePath(file.selected.path)}
       returnTo={showingSource ? "file changes" : onBackToFiles === undefined ? "repair review" : "files"}
-      bodyRef={body} back={showingSource ? { onClick: onBackToComparison, ref: backButton } :
+      bodyRef={body} headingRef={heading} back={showingSource ? { onClick: onBackToComparison, ref: backButton } :
         onBackToFiles === undefined ? undefined : { onClick: onBackToFiles, ref: backButton }} onClose={onClose}>
       {source !== undefined ? (
-        <CheckedFileSourceContent read={source} disabled={disabled} onReopen={onReopen} onRetry={onRetry}
+        <CheckedFileSourceContent read={source} disabled={disabled} onReopen={onReopen} onRetry={retryFile}
           onOpenSavedDiff={onOpenSavedDiff}
           commit={deleted ? comparison?.base_commit : comparison?.candidate_commit}
           versionLabel={deleted ? "Starting version before deletion" : versionLabel} />
@@ -107,7 +113,7 @@ export function RepairFilePane({ file, source, dependencyUpdate = false, disable
             ) : null}
             {file.status === "unavailable" ? <p className="workspace-error" role="alert">{file.message}</p> : null}
             {file.status === "unavailable" && file.retryable ? (
-              <Button variant="secondary" disabled={disabled} onClick={onRetry}>Try again</Button>
+              <Button variant="secondary" disabled={disabled} onClick={retryFile}>Try again</Button>
             ) : null}
             {onOpenSavedDiff !== undefined && (file.status === "unavailable" || comparison?.content.type === "omitted") ? (
               <Button variant="secondary" disabled={disabled}

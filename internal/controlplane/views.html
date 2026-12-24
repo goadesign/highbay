@@ -39117,7 +39117,8 @@ returnFocusTo,
 onClose,
 children,
 footer,
-bodyRef
+bodyRef,
+headingRef
 }) {
 let dialogRef = (0, import_react.useRef)(null), [portalContainer, setPortalContainer] = (0, import_react.useState)(), pressedOutsideRef = (0, import_react.useRef)(!1), notifiedCloseRef = (0, import_react.useRef)(!0), wasOpenRef = (0, import_react.useRef)(!1), openerRef = (0, import_react.useRef)(null), onCloseRef = (0, import_react.useRef)(onClose), returnFocusToRef = (0, import_react.useRef)(returnFocusTo);
 onCloseRef.current = onClose, returnFocusToRef.current = returnFocusTo;
@@ -39197,7 +39198,16 @@ pressedOutsideRef.current = !1, shouldClose && onClose();
 children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(DialogPortalContext.Provider, { value: portalContainer, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "highbay-modal-surface", children: [
 /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "highbay-modal-header", children: [
 /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
-/* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { id: titleId, className: "highbay-modal-title", children: title }),
+/* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+"h2",
+{
+ref: headingRef,
+id: titleId,
+className: "highbay-modal-title",
+tabIndex: headingRef === void 0 ? void 0 : -1,
+children: title
+}
+),
 description !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { id: descId, className: "highbay-muted", children: description }) : null
 ] }),
 dismissible ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
@@ -128379,7 +128389,7 @@ onRefresh,
 onOpenFile,
 onCloseFile
 }) {
-let commitLabel = diff.kind === "cleanup" ? "Cleanup commit" : dependencyUpdate ? "Update commit" : "Repair commit", commitShort = shortCommit(diff.candidateCommit ?? void 0), stale = diff.staleCandidate, error62 = diff.error, source = diff.source, problem = !stale && !diff.loading && error62 === null && diff.text === "" ? diffProblem : void 0, canRetry = error62?.retryable === !0, errorMessage = error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { className: "workspace-error", role: "alert", children: error62.message }), continuationFailed = !stale && source === null && error62 !== null && diff.nextCursor !== void 0, files = (0, import_react47.useMemo)(() => new Set(diff.files.map((file2) => file2.path)), [diff.files]), bodyRef = (0, import_react47.useRef)(null), backRef = (0, import_react47.useRef)(null), patchPlace = (0, import_react47.useRef)(void 0), returnReview = (0, import_react47.useRef)(null), returnOpener = (0, import_react47.useRef)(void 0), openPath = diff.source?.file.path;
+let commitLabel = diff.kind === "cleanup" ? "Cleanup commit" : dependencyUpdate ? "Update commit" : "Repair commit", commitShort = shortCommit(diff.candidateCommit ?? void 0), stale = diff.staleCandidate, error62 = diff.error, source = diff.source, problem = !stale && !diff.loading && error62 === null && diff.text === "" ? diffProblem : void 0, canRetry = error62?.retryable === !0, errorMessage = error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { className: "workspace-error", role: "alert", children: error62.message }), continuationFailed = !stale && source === null && error62 !== null && diff.nextCursor !== void 0, files = (0, import_react47.useMemo)(() => new Set(diff.files.map((file2) => file2.path)), [diff.files]), bodyRef = (0, import_react47.useRef)(null), headingRef = (0, import_react47.useRef)(null), backRef = (0, import_react47.useRef)(null), patchPlace = (0, import_react47.useRef)(void 0), returnReview = (0, import_react47.useRef)(null), returnOpener = (0, import_react47.useRef)(void 0), openPath = diff.source?.file.path;
 (0, import_react47.useLayoutEffect)(() => {
 diff.open && diff.subjectID !== null && (returnReview.current = diff.kind + "-" + diff.subjectID, returnOpener.current = diff.opener);
 }, [diff.open, diff.kind, diff.subjectID, diff.opener]);
@@ -128403,6 +128413,9 @@ let place = patchPlace.current;
 patchPlace.current = void 0, place !== void 0 && (body !== null && (body.scrollTop = place.scrollTop), place.opener instanceof HTMLElement && place.opener.focus({ preventScroll: !0 }));
 }, [openPath]);
 let title = diff.kind === "cleanup" ? "Changes in the cleanup" : dependencyUpdate ? "Changes in the update" : "Changes in the fix";
+function retryDiff() {
+headingRef.current?.focus({ preventScroll: !0 }), onRetry();
+}
 return /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(
 ModalDialog,
 {
@@ -128413,9 +128426,10 @@ variant: "sheet",
 onClose,
 returnFocusTo: reviewReturnFocus,
 bodyRef,
+headingRef,
 footer: continuationFailed ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "adoption-actions", children: [
 errorMessage,
-canRetry ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Button, { variant: "secondary", disabled, onClick: onRetry, children: "Try again" }) : null
+canRetry ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Button, { variant: "secondary", disabled, onClick: retryDiff, children: "Try again" }) : null
 ] }) : void 0,
 children: [
 stale || commitShort === void 0 || diff.source !== null ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("p", { className: "adoption-output-meta", children: [
@@ -128429,7 +128443,7 @@ canReload ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Button, { variant: "se
 ] }) }) : null,
 error62 !== null && !stale && source === null && diff.nextCursor === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
 errorMessage,
-canRetry ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Button, { variant: "secondary", disabled: disabled || diff.loading, onClick: onRetry, children: "Try again" }) }) : null
+canRetry ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Button, { variant: "secondary", disabled: disabled || diff.loading, onClick: retryDiff, children: "Try again" }) }) : null
 ] }) : null,
 problem === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(ReviewDiffNotice, { problem, disabled, onRestore, onRead, onRefresh }),
@@ -128772,7 +128786,7 @@ children: pending === "discard" ? "Discarding\u2026" : "Discard cleanup"
 );
 }
 function CleanupStoryReportDialog({ report, disabled, onClose, onRetry }) {
-let run = report.run, candidateShort = shortCommit(run?.candidate_commit), suiteShort = shortCommit(run?.suite_commit);
+let run = report.run, candidateShort = shortCommit(run?.candidate_commit), suiteShort = shortCommit(run?.suite_commit), headingRef = (0, import_react48.useRef)(null);
 return /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
 ModalDialog,
 {
@@ -128781,9 +128795,12 @@ open: report.open,
 title: "Migration Story verification",
 variant: "sheet",
 onClose,
+headingRef,
 children: report.loading ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { role: "status", children: "Loading verification report\u2026" }) : report.error !== null ? /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(import_jsx_runtime73.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "workspace-error", role: "alert", children: report.error.message }),
-report.error.retryable ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Button, { variant: "secondary", disabled, onClick: onRetry, children: "Try again" }) }) : null
+report.error.retryable ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Button, { variant: "secondary", disabled, onClick: () => {
+headingRef.current?.focus({ preventScroll: !0 }), onRetry();
+}, children: "Try again" }) }) : null
 ] }) : run === null ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "adoption-baseline-copy", children: "No verification report was returned for this run." }) : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "repair-evidence", children: [
 /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "adoption-meta", children: [
 candidateShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("span", { children: [
@@ -128896,16 +128913,21 @@ onOpenSource,
 onBackToComparison,
 onOpenSavedDiff
 }) {
-let comparison = file2.status === "ready" ? file2.comparison : void 0, showingSource = source !== void 0, deleted = comparison?.change === "deleted", versionLabel = dependencyUpdate ? "Checked update" : "Checked repair", body = (0, import_react49.useRef)(null), backButton = (0, import_react49.useRef)(null), fullFileButton = (0, import_react49.useRef)(null), comparisonScroll = (0, import_react49.useRef)(void 0);
-return (0, import_react49.useLayoutEffect)(() => {
+let comparison = file2.status === "ready" ? file2.comparison : void 0, showingSource = source !== void 0, deleted = comparison?.change === "deleted", versionLabel = dependencyUpdate ? "Checked update" : "Checked repair", body = (0, import_react49.useRef)(null), backButton = (0, import_react49.useRef)(null), heading = (0, import_react49.useRef)(null), fullFileButton = (0, import_react49.useRef)(null), comparisonScroll = (0, import_react49.useRef)(void 0);
+(0, import_react49.useLayoutEffect)(() => {
 showingSource ? (backButton.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = 0)) : comparisonScroll.current !== void 0 && (fullFileButton.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = comparisonScroll.current), comparisonScroll.current = void 0);
-}, [showingSource]), /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
+}, [showingSource]);
+function retryFile() {
+(backButton.current ?? heading.current)?.focus({ preventScroll: !0 }), onRetry();
+}
+return /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
 DetailPane,
 {
 place: "side",
 title: displayFilePath(file2.selected.path),
 returnTo: showingSource ? "file changes" : onBackToFiles === void 0 ? "repair review" : "files",
 bodyRef: body,
+headingRef: heading,
 back: showingSource ? { onClick: onBackToComparison, ref: backButton } : onBackToFiles === void 0 ? void 0 : { onClick: onBackToFiles, ref: backButton },
 onClose,
 children: source !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
@@ -128914,7 +128936,7 @@ CheckedFileSourceContent,
 read: source,
 disabled,
 onReopen,
-onRetry,
+onRetry: retryFile,
 onOpenSavedDiff,
 commit: deleted ? comparison?.base_commit : comparison?.candidate_commit,
 versionLabel: deleted ? "Starting version before deletion" : versionLabel
@@ -128947,7 +128969,7 @@ comparisonScroll.current = body.current?.scrollTop ?? 0, onOpenSource();
 comparison.content.type === "patch" ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(RepairPatch, { path: comparison.path, patch: comparison.content.value }) : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { children: omissionMessage[comparison.content.value] })
 ] }) : null,
 file2.status === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "workspace-error", role: "alert", children: file2.message }) : null,
-file2.status === "unavailable" && file2.retryable ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "secondary", disabled, onClick: onRetry, children: "Try again" }) : null,
+file2.status === "unavailable" && file2.retryable ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "secondary", disabled, onClick: retryFile, children: "Try again" }) : null,
 onOpenSavedDiff !== void 0 && (file2.status === "unavailable" || comparison?.content.type === "omitted") ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
 Button,
 {
@@ -131911,7 +131933,7 @@ isConfigurableAgentRole(role.role) && agents.startModelRole(role.role, role.serv
 },
 pending: agentsState.pendingModelAction,
 failure: agentsState.modelActionFailure
-}, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, proposalStatusKey = address.kind === "change" ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved]) : session.draft_scope, canSendInspectionQuestion = !disabled && newerProposal === void 0 && !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "", evidence = adoption.state.evidence, finder = evidence !== null && "finder" in evidence ? evidence.finder : void 0, reviewed = finder === void 0 ? void 0 : adoption.currentReviewFiles(finder), backToFiles = finder === void 0 ? void 0 : () => adoption.backToReviewFiles(finder), cleanupBack = (0, import_react62.useRef)(null), openFullDiff = finder === void 0 || reviewed === void 0 || !adoption.canOpenCandidateDiff(finder.kind, finder.id, finder.commit) ? void 0 : (opener) => {
+}, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, proposalStatusKey = address.kind === "change" ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved]) : session.draft_scope, canSendInspectionQuestion = !disabled && newerProposal === void 0 && !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "", evidence = adoption.state.evidence, finder = evidence !== null && "finder" in evidence ? evidence.finder : void 0, reviewed = finder === void 0 ? void 0 : adoption.currentReviewFiles(finder), backToFiles = finder === void 0 ? void 0 : () => adoption.backToReviewFiles(finder), cleanupBack = (0, import_react62.useRef)(null), cleanupHeading = (0, import_react62.useRef)(null), openFullDiff = finder === void 0 || reviewed === void 0 || !adoption.canOpenCandidateDiff(finder.kind, finder.id, finder.commit) ? void 0 : (opener) => {
 finder.kind === "repair" ? adoption.openRepairDiff(finder.id, opener) : adoption.openCleanupDiff(finder.id, opener);
 }, update = workspace.test_repair?.reason.type === "dependency_floor", filePane;
 return evidence?.kind === "repair_file" ? filePane = /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
@@ -131937,6 +131959,7 @@ place: "side",
 title: displayFilePath(evidence.selected.path),
 returnTo: finder === void 0 ? "cleanup review" : "files",
 onClose: backToFiles ?? adoption.closeEvidence,
+headingRef: cleanupHeading,
 back: backToFiles === void 0 ? void 0 : { onClick: backToFiles, ref: cleanupBack },
 children: /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
 CheckedFileSourceContent,
@@ -131946,7 +131969,9 @@ commit: evidence.baseCommit,
 versionLabel: "Migration version before deletion",
 disabled,
 onReopen: adoption.reopenCheckedReview,
-onRetry: adoption.retryCheckedFile,
+onRetry: () => {
+(cleanupBack.current ?? cleanupHeading.current)?.focus({ preventScroll: !0 }), adoption.retryCheckedFile();
+},
 onOpenSavedDiff: adoption.canOpenCandidateDiff("cleanup", evidence.selected.cleanup_id, evidence.selected.candidate_commit) ? (opener) => adoption.openCleanupDiff(evidence.selected.cleanup_id, opener) : void 0
 }
 )
