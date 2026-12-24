@@ -361,6 +361,45 @@ func TestLateReviewOfSupersededProposalReachesNextDraft(t *testing.T) {
 	assert.True(t, next.ProposedRevision.SkepticFindings[0].StaleTarget)
 }
 
+// TestReopeningLegacyWaiverKeepsItsAcceptedReport verifies that assigning an
+// identity at startup preserves the waived proposal and its accepted findings.
+func TestReopeningLegacyWaiverKeepsItsAcceptedReport(t *testing.T) {
+	t.Parallel()
+	cp, proposal, agreed := agreementBeforeReviewFixture(t, studioOwner)
+	skeptic := asCaller(studioOwner, CallerSkeptic)
+	report := &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision,
+		Findings: []*genhighbay.ReportedSkepticFinding{{
+			TargetKey: "commander", Kind: "defect", Title: "Queued rollback can reuse expired approval",
+			SkepticView: "The receiver checks approval expiry before it queues the rollback.",
+		}},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	}
+	_, err := submitDesignReviewFixture(t, cp, skeptic, report)
+	require.NoError(t, err)
+	record := loadMetadataRecord(t, cp, agreed.ChangeID)
+	legacy := record.earlyAgreementReview
+	legacy.ReviewID, legacy.AgreedRevision, legacy.DraftSeq, legacy.Evidence = "", "", 0, nil
+	record.earlyAgreementReview = legacy
+	saveMetadataRecord(t, cp, record)
+
+	opts := Options{CardsDir: cp.cards.dir, WorkspaceDir: cp.currentWorkspaceDir(), Team: &TeamBinding{
+		Owner: studioOwner, Service: &teamServiceFixture{},
+	}}
+	require.NoError(t, cp.Close())
+	reopened := pageControlPlane(t, opts)
+	recovered := loadMetadataRecord(t, reopened, agreed.ChangeID).earlyAgreementReview
+	require.NotEmpty(t, recovered.ReviewID)
+	assert.Equal(t, agreed.RequestRevision, recovered.AgreedRevision)
+	assert.Equal(t, proposal.RequestRevision, recovered.ProposalRevision)
+	assert.Equal(t, legacy.ReportDigest, recovered.ReportDigest)
+	assert.Equal(t, legacy.Findings, recovered.Findings)
+
+	report.ReviewID = genhighbay.ReviewID(recovered.ReviewID)
+	_, err = reopened.SubmitDesignReview(skeptic, report)
+	require.NoError(t, err)
+}
+
 // agreementBeforeReviewFixture saves a complete proposal and accepts it while
 // its independent review is still pending.
 func agreementBeforeReviewFixture(
@@ -368,6 +407,16 @@ func agreementBeforeReviewFixture(
 ) (*ControlPlane, *genhighbay.ChangeCard, *genhighbay.ChangeCard) {
 	t.Helper()
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: owner, Service: &teamServiceFixture{}}})
+	proposal, agreed := waiveStudioAgreementFixture(t, cp, owner)
+	return cp, proposal, agreed
+}
+
+// waiveStudioAgreementFixture adopts a Studio proposal while its assigned
+// Skeptic review is still pending in the caller's project.
+func waiveStudioAgreementFixture(
+	t *testing.T, cp *ControlPlane, owner string,
+) (*genhighbay.ChangeCard, *genhighbay.ChangeCard) {
+	t.Helper()
 	guide := asCaller(owner, CallerGuide)
 	user := asCaller(owner, CallerUser)
 	design := baseStudioSystemEval()
@@ -386,5 +435,5 @@ func agreementBeforeReviewFixture(
 	require.NotEqual(t, proposal.RequestRevision, agreed.RequestRevision)
 	require.NotNil(t, agreed.EarlyAgreementReview)
 	assert.Equal(t, proposal.RequestRevision, agreed.EarlyAgreementReview.ProposalRevision)
-	return cp, proposal, agreed
+	return proposal, agreed
 }

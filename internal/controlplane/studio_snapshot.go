@@ -473,16 +473,8 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	targetRev, subjectKind := selected.revision, selected.subjectKind
 	isLatest, adopting, historical := selected.isLatest, selected.adopting, selected.historical
 
-	if !historical && subjectKind == "confirmed" && len(record.earlyAgreementReview.Findings) > 0 {
-		targetRev.skepticFindings = slices.Concat(targetRev.skepticFindings, record.earlyAgreementReview.Findings)
-	}
-	if historical && subjectKind == "confirmed" {
-		for _, id := range slices.Sorted(maps.Keys(record.waivedReviewHistory)) {
-			waived := record.waivedReviewHistory[id]
-			if waived.AgreedRevision == targetRev.card.RequestRevision {
-				targetRev.skepticFindings = append(targetRev.skepticFindings, waived.Findings...)
-			}
-		}
+	if subjectKind == "confirmed" {
+		targetRev.skepticFindings = record.agreementSkepticFindings(targetRev)
 	}
 	agreedPredecessors, earlierRequests, err := c.designPredecessors(record.owner, targetRev.card.BasedOn)
 	if err != nil {

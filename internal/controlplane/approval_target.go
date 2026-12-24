@@ -185,11 +185,7 @@ func (c *ControlPlane) targetWaitingProposals(
 		proposal := &genhighbay.WorkspaceProposal{
 			ChangeID: agreement.ChangeID, RequestRevision: waiting.RequestRevision, Summary: waiting.Summary,
 		}
-		findings := revision.skepticFindings
-		if record.agreedRevision() == agreement.RequestRevision {
-			findings = slices.Concat(findings, record.earlyAgreementReview.Findings)
-		}
-		if slices.ContainsFunc(findings, func(finding *genhighbay.SkepticFinding) bool {
+		if slices.ContainsFunc(record.agreementSkepticFindings(revision), func(finding *genhighbay.SkepticFinding) bool {
 			return !finding.StaleTarget && openDefect(finding)
 		}) {
 			fixes = append(fixes, proposal)

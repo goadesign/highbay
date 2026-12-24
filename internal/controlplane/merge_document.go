@@ -61,9 +61,7 @@ func (c *ControlPlane) mergedDesignEvidence(
 		if !exists {
 			return mergedDesignEvidence{}, fmt.Errorf("the merged agreement %q is missing its approved revision", agreement.ChangeID)
 		}
-		if record.agreedRevision() == agreement.RequestRevision {
-			revision.skepticFindings = slices.Concat(revision.skepticFindings, record.earlyAgreementReview.Findings)
-		}
+		revision.skepticFindings = record.agreementSkepticFindings(revision)
 		evidence.revisions = append(evidence.revisions, revision)
 	}
 	return evidence, nil

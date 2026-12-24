@@ -333,6 +333,45 @@ func TestWaivedReviewReadsItsOwnBaseline(t *testing.T) {
 		require.NotNil(t, actual.BaseCommit)
 		require.Equal(t, waiver.Evidence.BaselineCommit, string(*actual.BaseCommit))
 	}
+
+	const findingTitle = "Queued rollbacks can reuse an expired approval"
+	outcome, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: agreed.ChangeID, ReviewedRevision: first.ProposalRevision, ReviewID: genhighbay.ReviewID(first.ReviewID),
+		Findings: []*genhighbay.ReportedSkepticFinding{{
+			TargetKey: "commander", Kind: "defect", Title: findingTitle,
+			SkepticView: "The receiver checks approval expiry before it queues the rollback.",
+		}},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	})
+	require.NoError(t, err)
+	owed, ok := outcome.Work.AsEarlyAgreementOwed()
+	require.True(t, ok)
+	require.Equal(t, second.ReviewID, string(owed.ReviewID))
+
+	user := asCaller(studioOwner, CallerUser)
+	snapshot := &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &agreed.ChangeID, RequestRevision: &agreed.RequestRevision,
+	}
+	view, err := cp.GetStudioSnapshot(user, snapshot)
+	require.NoError(t, err)
+	require.Len(t, view.SkepticFindings, 1)
+	require.Equal(t, findingTitle, view.SkepticFindings[0].Title)
+
+	// A repeated Agreement can already carry the rechecked finding in its
+	// own design. The archived report still contains the original observation.
+	record = loadMetadataRecord(t, cp, agreed.ChangeID)
+	carried := cloneSingleSkepticFinding(view.SkepticFindings[0])
+	carried.Rechecks = []*genhighbay.SkepticRecheck{{
+		ReviewedRevision: agreed.RequestRevision, Outcome: "passed",
+		Observation: "The receiver checks approval expiry before starting the rollback.",
+	}}
+	record.skepticFindings = []*genhighbay.SkepticFinding{carried}
+	saveMetadataRecord(t, cp, record)
+
+	view, err = cp.GetStudioSnapshot(user, snapshot)
+	require.NoError(t, err)
+	require.Len(t, view.SkepticFindings, 1)
+	require.Equal(t, carried.Rechecks, view.SkepticFindings[0].Rechecks)
 }
 
 // TestReviewReuseRequiresTheSameAuthoredDesign covers an actual authored

@@ -2,9 +2,12 @@
 package controlplane
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -115,6 +118,52 @@ func (record storedChangeCard) waivedSkepticReview(reviewID string) (savedEarlyA
 		return record.earlyAgreementReview, true
 	}
 	return record.waivedReviewHistory[reviewID], false
+}
+
+// identifiedActiveWaiver binds an older waiver to the Agreement that owns it.
+// The caller saves the result before offering work or replacing the Agreement.
+func (record storedChangeCard) identifiedActiveWaiver() savedEarlyAgreementReview {
+	waived := record.earlyAgreementReview
+	if waived.ProposalRevision != "" && waived.ReviewID == "" {
+		waived.ReviewID = newSkepticPass(record.draftSeq).ReviewID
+		waived.AgreedRevision = record.agreedRevision()
+		waived.DraftSeq = cmp.Or(record.skepticPass.DraftSeq, record.draftSeq)
+	}
+	return waived
+}
+
+// agreementSkepticFindings reads the design's own findings and every waiver
+// that belongs to this exact Agreement. The design keeps any rechecks of a
+// carried finding. Distinct waived findings follow in stable order.
+func (record storedChangeCard) agreementSkepticFindings(
+	revision storedRevision,
+) []*genhighbay.SkepticFinding {
+	agreed := revision.card.RequestRevision
+	sources := [][]*genhighbay.SkepticFinding{revision.skepticFindings}
+	active := record.earlyAgreementReview
+	legacyActive := active.ReviewID == "" && active.AgreedRevision == "" &&
+		agreed == record.agreedRevision()
+	if len(active.Findings) > 0 && (active.AgreedRevision == agreed || legacyActive) {
+		sources = append(sources, active.Findings)
+	}
+	for _, id := range slices.Sorted(maps.Keys(record.waivedReviewHistory)) {
+		waived := record.waivedReviewHistory[id]
+		if waived.AgreedRevision == agreed && len(waived.Findings) > 0 {
+			sources = append(sources, waived.Findings)
+		}
+	}
+	if len(sources) == 1 {
+		return revision.skepticFindings
+	}
+	findings := slices.Concat(sources...)
+	seen := make(map[string]bool, len(findings))
+	return slices.DeleteFunc(findings, func(finding *genhighbay.SkepticFinding) bool {
+		if seen[finding.ID] {
+			return true
+		}
+		seen[finding.ID] = true
+		return false
+	})
 }
 
 // submitEarlyAgreementReview saves the report on the agreement that waived it.

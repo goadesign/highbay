@@ -709,9 +709,7 @@ func (c *ControlPlane) recoverSkepticPasses() (bool, error) {
 			record.setProposalReview(skepticStatusPending, newSkepticPass(latest.draftSeq))
 		}
 		if needsWaiver {
-			waived.ReviewID = newSkepticPass(record.draftSeq).ReviewID
-			waived.AgreedRevision = record.card.RequestRevision
-			waived.DraftSeq = cmp.Or(record.skepticPass.DraftSeq, record.draftSeq)
+			record.earlyAgreementReview = record.identifiedActiveWaiver()
 		}
 		if err := c.cards.saveAt(record, record.savedAt); err != nil {
 			failures = append(failures, err)
