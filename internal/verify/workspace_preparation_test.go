@@ -37,7 +37,7 @@ func TestModuleDownloadKeepsDiagnosticsPrivate(t *testing.T) {
 				t.Setenv("PATH", fake+string(os.PathListSeparator)+os.Getenv("PATH"))
 				t.Setenv("GOPROXY", proxy)
 				t.Setenv("GOFLAGS", flags)
-				r := &runner{evidenceDir: t.TempDir()}
+				r := &runner{evidenceDir: t.TempDir(), download: runDownload}
 				_, err := r.prepareBuild(t.Context(), label, module, t.TempDir())
 				require.Error(t, err)
 				assert.ErrorContains(t, err, "download "+label+" modules")
