@@ -1,16 +1,35 @@
-// This file holds the project server's one connection to herdr-core and its
-// resolved Chorus client, replacing either when it stops working.
+// This file holds the project server's one connection to herdr-core, which
+// shows the server only the terminals on its own machine, and its resolved
+// Chorus client, replacing either when it stops working.
 package project
 
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 
+	"github.com/goadesign/highbay/internal/hc"
 	"go.opentelemetry.io/otel/trace"
 )
 
 type (
+	// thisMachine is the herdr-core connection as the project server uses
+	// it: it shows only the terminals on the server's own machine. Highbay
+	// starts every agent there, and a session attaches only from a terminal
+	// there, because it reaches the server on 127.0.0.1 and names the
+	// terminal its own core runs it in. A terminal on a machine added with
+	// `hc machine add` is never this server's, even when it carries the
+	// project's labels, for example in a copy of the project on that
+	// machine, so the server never shows, opens, labels or ends it. The
+	// server labels, ends and attaches to only addresses that List returned
+	// in the same operation, and asks Get only about a saved binding, which
+	// managedTerminalLocked holds to this machine, so filtering List and the
+	// event subscription keeps other machines out.
+	thisMachine struct {
+		TeamTerminals
+	}
+
 	// terminalLink holds the one connection to herdr-core that every team
 	// operation and the supervisor share. A connection that ended is closed
 	// and replaced on the next use.
@@ -42,8 +61,51 @@ type (
 // that is shutting down.
 var errTeamClosed = errors.New("the project server is stopping")
 
-// client returns the live connection to herdr-core, dialing one when none is
-// open or the last one ended.
+// List returns the listed terminals that are on this machine.
+func (c thisMachine) List(ctx context.Context, req hc.ListRequest) ([]hc.Terminal, error) {
+	terminals, err := c.TeamTerminals.List(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return localTerminals(terminals), nil
+}
+
+// SubscribeEvents passes on what happens to this machine's terminals. A
+// snapshot keeps only them, so an empty one still says none is here; an
+// event about another machine's terminal is not passed on, and heartbeats
+// pass unchanged.
+func (c thisMachine) SubscribeEvents(
+	ctx context.Context, labels map[string]string, emit func(hc.StreamUpdate),
+) error {
+	return c.TeamTerminals.SubscribeEvents(ctx, labels, func(update hc.StreamUpdate) {
+		switch update := update.(type) {
+		case hc.Snapshot:
+			update.Terminals = localTerminals(update.Terminals)
+			emit(update)
+		case hc.Missed:
+			update.Terminals = localTerminals(update.Terminals)
+			emit(update)
+		case hc.Event:
+			if hc.IsLocal(update.Terminal) {
+				emit(update)
+			}
+		default:
+			emit(update)
+		}
+	})
+}
+
+// localTerminals keeps the terminals on this machine, in their order. It
+// filters in place: hc decodes a new slice for every list, snapshot and
+// missed update, and nothing else holds it.
+func localTerminals(terminals []hc.Terminal) []hc.Terminal {
+	return slices.DeleteFunc(terminals, func(terminal hc.Terminal) bool {
+		return !hc.IsLocal(terminal.Address)
+	})
+}
+
+// client returns the live connection to herdr-core, limited to this
+// machine's terminals, dialing one when none is open or the last one ended.
 func (l *terminalLink) client(ctx context.Context, dial func(context.Context) (TeamTerminals, error)) (TeamTerminals, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -68,8 +130,8 @@ func (l *terminalLink) client(ctx context.Context, dial func(context.Context) (T
 		// How the previous connection ended explains the reconnect.
 		trace.SpanFromContext(ctx).RecordError(ended)
 	}
-	l.current = client
-	return client, nil
+	l.current = thisMachine{client}
+	return l.current, nil
 }
 
 // connected lets a passive read use the supervisor's existing connection

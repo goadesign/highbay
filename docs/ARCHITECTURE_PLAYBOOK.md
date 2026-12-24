@@ -204,7 +204,10 @@ The team of coding agents that builds it runs on two more:
   starts the agent's next turn depends on its coding client.
 - **[Herdr Core](https://herdr.dev/core/)** owns interactive terminals. The
   server asks its `hc` API to start an agent, and the browser connects through
-  Highbay to see and interact with its terminal.
+  Highbay to see and interact with its terminal. The server starts, shows,
+  labels, opens, and ends only terminals on its own machine. Terminals on
+  machines added with `hc machine add` are left alone, even when they carry
+  the project's labels.
 
 ---
 

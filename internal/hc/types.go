@@ -46,7 +46,8 @@ type (
 	// as null decode to their zero value unless zero is itself meaningful, in
 	// which case the field is a pointer.
 	Terminal struct {
-		// Address names the terminal on its core forever, such as "t7".
+		// Address names the terminal on its core forever, such as "t7", or
+		// "studio/t7" for one on a machine the core added (see IsLocal).
 		Address string `json:"address"`
 		// Name is its optional unique name among live terminals.
 		Name string `json:"name"`
