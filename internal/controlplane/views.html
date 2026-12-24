@@ -45694,6 +45694,15 @@ function useSetAsideDetail() {
 return (0, import_react7.useSyncExternalStore)(subscribe2, () => setAside, () => {
 });
 }
+function waitingDetailReturnFocus() {
+let waiting = waitingDetail;
+if (waiting !== void 0)
+return () => {
+if (shown === "agents" || details.at(-1)?.id !== waiting.id) return !1;
+let heading = waiting.heading();
+return heading === null ? !1 : (heading.focus({ preventScroll: !0 }), heading.ownerDocument.activeElement === heading);
+};
+}
 function restoreFromOpener(event) {
 let opener = waitingDetail?.opener;
 setAside === void 0 || opener === null || opener === void 0 || !opener.isConnected || !(event.target instanceof Node) || !opener.contains(event.target) || (event.preventDefault(), event.stopPropagation(), setAside.restore());
@@ -46245,7 +46254,7 @@ inert: !open2 || hidden,
 "data-dragging": drag !== void 0 || void 0,
 style: panelStyle,
 onKeyDown: (event) => {
-event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element) || !event.currentTarget.contains(event.target) || event.target.closest("[data-terminal-input]") === null && onClose();
+event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element) || !event.currentTarget.contains(event.target) || event.target.closest("[data-terminal-input]") === null && (event.preventDefault(), event.stopPropagation(), onClose());
 },
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
@@ -94140,9 +94149,7 @@ sourcePositionKey,
 readingFooter,
 children
 }) {
-let asideRef = (0, import_react25.useRef)(null), ownHeading = (0, import_react25.useRef)(null), headingRef = hostHeading ?? ownHeading, openerRef = (0, import_react25.useRef)(null), onCloseRef = (0, import_react25.useRef)(onClose);
-onCloseRef.current = onClose;
-let slotRef = (0, import_react25.useRef)(null), remainingHeading = (0, import_react25.useRef)(void 0), headingID2 = "dp-h-" + import_react25.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay", sideFits = (0, import_react25.useSyncExternalStore)(subscribeToUsableWidth, sideFitsBesideStage, () => !0), shown2 = place === "side" && !sideFits ? "sheet" : place, expand = shown2 !== place ? void 0 : onExpand, collapse = place === "sheet" && !sideFits ? void 0 : onCollapse;
+let asideRef = (0, import_react25.useRef)(null), ownHeading = (0, import_react25.useRef)(null), headingRef = hostHeading ?? ownHeading, openerRef = (0, import_react25.useRef)(null), slotRef = (0, import_react25.useRef)(null), remainingHeading = (0, import_react25.useRef)(void 0), headingID2 = "dp-h-" + import_react25.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay", sideFits = (0, import_react25.useSyncExternalStore)(subscribeToUsableWidth, sideFitsBesideStage, () => !0), shown2 = place === "side" && !sideFits ? "sheet" : place, expand = shown2 !== place ? void 0 : onExpand, collapse = place === "sheet" && !sideFits ? void 0 : onCollapse;
 return (0, import_react25.useLayoutEffect)(() => {
 if (sourcePositionKey === void 0 || typeof ResizeObserver > "u") return;
 let body = asideRef.current?.querySelector(":scope > .dp-body");
@@ -94180,12 +94187,7 @@ document.activeElement === previousFocus && restore();
 });
 } else
 restore();
-}), []), (0, import_react25.useEffect)(() => {
-let handleKeyDown = (event) => {
-event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open], [role=menu][data-state=open]") !== null || onCloseRef.current();
-};
-return document.addEventListener("keydown", handleKeyDown), () => document.removeEventListener("keydown", handleKeyDown);
-}, []), (0, import_react25.useLayoutEffect)(() => {
+}), []), (0, import_react25.useLayoutEffect)(() => {
 if (place !== "rail") return;
 let aside = asideRef.current;
 if (aside === null || typeof window > "u") return;
@@ -94216,6 +94218,9 @@ className: "dp",
 "data-reading-footer": readingFooter === void 0 ? void 0 : !0,
 "data-has-parent": back === void 0 ? void 0 : !0,
 "aria-labelledby": headingID2,
+onKeyDown: (event) => {
+event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Node) || !event.currentTarget.contains(event.target) || document.querySelector("dialog[open], [role=menu][data-state=open]") !== null || (event.preventDefault(), event.stopPropagation(), onClose());
+},
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("header", { className: "dp-head", children: [
 readingFooter === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(
@@ -123734,9 +123739,9 @@ function collapse() {
 reading.release(), state.open = !1, state.opener = null, state.focusTerminalHandle = null, terminalOpener = void 0, saveStoredValue(activityPreferenceKey, "closed"), host.render();
 }
 function close(opener = state.opener) {
-let previousFocus = document.activeElement;
+let previousFocus = document.activeElement, returnToDetail = previousFocus?.closest("#highbay-agents") != null ? waitingDetailReturnFocus() : void 0;
 collapse(), window.requestAnimationFrame(() => {
-if (state.open || !stillOwnsFocus(previousFocus)) return;
+if (state.open || !stillOwnsFocus(previousFocus) || returnToDetail?.()) return;
 ((opener?.isConnected ? opener : opener?.id === "highbay-news-toggle" ? document.getElementById(opener.id) : null) ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: !0 });
 });
 }

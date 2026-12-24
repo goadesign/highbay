@@ -106,8 +106,9 @@ func checkTestRepairInBrowser(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(module, "internal/calc/testdata"), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "go.mod"), []byte("module example.com/orders\n\ngo 1.27\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "cmd/orders/main.go"), []byte("package main\nimport \"net/http\"\nfunc main() { _ = http.ListenAndServe(\":0\", nil) }\n"), 0o600))
-	const unchangedSource = "\n// The checked file also keeps this surrounding source.\n\n" +
-		"func Zero() int {\n\treturn 0\n}\n"
+	unchangedSource := "\n// The checked file also keeps this surrounding source.\n\n" +
+		"func Zero() int {\n\treturn 0\n}\n" +
+		strings.Repeat("// Keep this source line available for reading.\n", 180)
 	require.NoError(t, os.WriteFile(filepath.Join(module, "internal/calc/calc.go"),
 		[]byte("package calc\nfunc Total(a, b int) int { return a - b }\n"+unchangedSource), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "internal/calc/legacy.go"),

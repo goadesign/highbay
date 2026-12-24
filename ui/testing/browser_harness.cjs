@@ -6538,6 +6538,58 @@ async function checkRepositoryFindingInDiscover(tab, input) {
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
 }
 
+// checkAgentsEscapeKeepsRepairFile reads the same checked source while Agents
+// shares the desktop side slot or sits beneath the laptop's reader. Escape in
+// Agents must leave the saved file mounted at the same scroll position.
+async function checkAgentsEscapeKeepsRepairFile(tab) {
+  const dock = "#highbay-agents[data-state=open]:not([hidden])";
+  for (const [width, sharesSide] of [[1440, true], [1280, false]]) {
+    await setViewport(tab, width, 900);
+    if (await evaluate(tab, `document.querySelector(${JSON.stringify(dock)}) !== null`)) {
+      await evaluate(tab, "document.querySelector('#highbay-dock-close').click(), true");
+    }
+    const ready = await until(tab, "document.querySelector('#highbay-agents-toggle')?.checkVisibility()");
+    if (ready.timed_out) throw new Error(`The Agents opener did not return at ${width}px.`);
+    const scrollTop = await evaluate(tab, `(() => {
+      const reader = document.querySelector('.dp');
+      const body = reader.querySelector('.dp-body');
+      body.scrollTop = 900;
+      window.__checkedFileWhileAgentsOpen = { reader, body, top: body.scrollTop, source: reader.querySelector('pre') };
+      const toggle = document.querySelector('#highbay-agents-toggle');
+      toggle.focus();
+      toggle.click();
+      return window.__checkedFileWhileAgentsOpen.top;
+    })()`);
+    if (scrollTop <= 0) throw new Error("The checked file did not have enough source to scroll.");
+    const offered = await until(tab, `(() => {
+      const reader = window.__checkedFileWhileAgentsOpen.reader;
+      const dock = document.querySelector(${JSON.stringify(dock)});
+      return dock !== null && reader.isConnected &&
+        reader.checkVisibility({ visibilityProperty: true }) === ${!sharesSide};
+    })()`);
+    if (offered.timed_out) throw new Error(`Agents did not open beside the checked file at ${width}px.`);
+    await evaluate(tab, "document.querySelector('#highbay-dock-close').focus(), true");
+    await tab.dt.send("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+    }, tab.sessionId);
+    await tab.dt.send("Input.dispatchKeyEvent", {
+      type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+    }, tab.sessionId);
+    const returned = await until(tab, `(() => {
+      const saved = window.__checkedFileWhileAgentsOpen;
+      const target = ${sharesSide ? "saved.reader.querySelector('h2')" : "document.querySelector('#highbay-agents-toggle')"};
+      return document.querySelector('#highbay-agents[data-state=open]') === null &&
+        saved.reader === document.querySelector('.dp') && saved.source === saved.reader.querySelector('pre') &&
+        saved.reader.checkVisibility({ visibilityProperty: true }) &&
+        Math.abs(saved.body.scrollTop - saved.top) < 1 && document.activeElement === target;
+    })()`);
+    if (returned.timed_out) throw new Error(`Escape from Agents lost the checked file or its return focus at ${width}px.`);
+    await evaluate(tab, "delete window.__checkedFileWhileAgentsOpen, true");
+  }
+  // The caller resumes reading and closing this file after the dock check.
+  await evaluate(tab, "document.querySelector('.dp h2').focus({ preventScroll: true }), true");
+}
+
 // runTestRepairScenario drives Discover from a failed baseline through starting
 // an isolated repair, inspecting dual test outputs and the candidate diff sheet,
 // checking deliberate confirmation, and fast-forwarding the approved fix.
@@ -6738,6 +6790,7 @@ async function runTestRepairScenario(dt, input, facts) {
     document.querySelectorAll('.dp').length === 1 && document.querySelector('.dp')?.textContent.includes('Checked repair')`;
   await evaluate(tab, `(${openComplete}).click()`);
   if ((await until(tab, fullSource)).timed_out) throw new Error("The complete checked version omitted text outside the changed hunk.");
+  await checkAgentsEscapeKeepsRepairFile(tab);
   await captureBriefScreens(tab, input.capture_directory, "repair-complete-checked-file");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);

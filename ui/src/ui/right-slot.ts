@@ -125,6 +125,21 @@ export function useSetAsideDetail(): SetAsideDetail | undefined {
   return useSyncExternalStore(subscribe, () => setAside, () => undefined);
 }
 
+// waitingDetailReturnFocus captures the exact reader behind Agents. A close
+// can return focus to that reader once it is shown, while a newer detail or
+// a reopened Agents panel keeps its own focus.
+export function waitingDetailReturnFocus(): (() => boolean) | undefined {
+  const waiting = waitingDetail;
+  if (waiting === undefined) return undefined;
+  return () => {
+    if (shown === "agents" || details.at(-1)?.id !== waiting.id) return false;
+    const heading = waiting.heading();
+    if (heading === null) return false;
+    heading.focus({ preventScroll: true });
+    return heading.ownerDocument.activeElement === heading;
+  };
+}
+
 // restoreFromOpener brings a waiting detail back when the person presses the
 // control that opened it, before that control's own handler can close it.
 function restoreFromOpener(event: MouseEvent) {

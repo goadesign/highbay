@@ -101,8 +101,6 @@ export function DetailPane({
   const ownHeading = useRef<HTMLHeadingElement | null>(null);
   const headingRef = hostHeading ?? ownHeading;
   const openerRef = useRef<HTMLElement | null>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
   const slotRef = useRef<number | null>(null);
   const remainingHeading = useRef<(() => HTMLElement | null) | undefined>(undefined);
   const headingID = "dp-h-" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -190,19 +188,6 @@ export function DetailPane({
     };
   }, []);
 
-  // Escape closes the pane, the same as ×, unless a modal dialog
-  // is open above it: Escape belongs to the top layer (the dialog's native
-  // cancel closes it and returns focus into this pane).
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented ||
-          document.querySelector("dialog[open], [role=menu][data-state=open]") !== null) return;
-      onCloseRef.current();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
   // A rail pane runs from its host column's left edge to the stage's right
   // edge (the window's, or the left edge of the Agents panel docked at the
   // right, --workspace-dock-w), and from the stage body's top edge down: it
@@ -274,7 +259,17 @@ export function DetailPane({
   return (
     <aside ref={asideRef} className="dp" data-place={shown} data-detail-pane=""
       data-reading-footer={readingFooter === undefined ? undefined : true}
-      data-has-parent={back === undefined ? undefined : true} aria-labelledby={headingID}>
+      data-has-parent={back === undefined ? undefined : true} aria-labelledby={headingID}
+      onKeyDown={(event) => {
+        // Only the focused pane dismisses itself. A native dialog or an open
+        // menu still owns Escape and the focus it returns to.
+        if (event.key !== "Escape" || event.defaultPrevented ||
+            !(event.target instanceof Node) || !event.currentTarget.contains(event.target) ||
+            document.querySelector("dialog[open], [role=menu][data-state=open]") !== null) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}>
       <header className="dp-head">
         {readingFooter === undefined ? <button type="button" className="dp-back" aria-label={"Back to " + returnTo}
           ref={back?.ref} onClick={() => (back?.onClick ?? onClose)()}>
