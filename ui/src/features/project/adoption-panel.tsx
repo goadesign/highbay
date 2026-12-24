@@ -611,7 +611,7 @@ export function ServiceBoundaryReview({
             <Button variant="secondary" disabled={disabled} onClick={() => onChoose("migrate_first")}>
               Fix imports first
             </Button>
-            <p>Highbay opens a separate migration change for your review. Your request waits until it merges.</p>
+            <p>Review a separate migration first. Your request waits until it merges.</p>
           </div>
         ) : null}
       </div>

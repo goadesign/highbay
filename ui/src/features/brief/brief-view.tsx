@@ -264,9 +264,12 @@ export function BriefView({
     previousBaseline.op_id !== repairStartingBaseline(activeRepair)?.op_id;
   const showRepairHistory = !repairLeads && settledRepair !== undefined;
   const showEarlierRepair = showRepairHistory || earlierStartingCheck !== undefined;
-  const original = <OriginalBrief brief={brief} stale={staleDelivery}
-    repairView={underway !== undefined || repairLeads}
-    showHeading={blockedByTests || underway !== undefined || repairLeads || savedDecision} />;
+  const repairView = underway !== undefined || repairLeads;
+  // The boundary review names the commit it checked, so the request names its
+  // commit only when that differs.
+  const reviewNamesCommit = importReview !== undefined && delivery?.commit === adoption?.repository.commit;
+  const original = <OriginalBrief brief={brief} stale={staleDelivery} repairView={repairView}
+    showCommit={!repairView && !reviewNamesCommit} showHeading={blockedByTests || repairView || savedDecision} />;
   const commitMoveNotice = staleDelivery && (!blockedByTests || underway !== undefined) && settledRepair === undefined &&
     check === undefined && !migrationRestart && !migrationCheckoutChanged && !heldImportReview &&
     delivery !== undefined && currentCommitShort !== undefined ? (
@@ -629,11 +632,12 @@ export function BriefView({
 }
 
 // OriginalBrief keeps the submitted words and files available while the design changes around them.
-export function OriginalBrief({ brief, stale, repairView = false, showHeading = repairView }: {
+export function OriginalBrief({ brief, stale, repairView = false, showHeading = repairView, showCommit = !repairView }: {
   brief: SubmittedBrief;
   stale?: boolean;
   repairView?: boolean;
   showHeading?: boolean;
+  showCommit?: boolean;
 }) {
   const delivery = brief.delivery;
   const kept = stale ? undefined : delivery?.kept_service_imports;
@@ -652,10 +656,10 @@ export function OriginalBrief({ brief, stale, repairView = false, showHeading = 
           ))}
         </ul>
       ) : null}
-      {delivery !== undefined && (!repairView || delivery.strategy === "migrate_first" || kept !== undefined ||
+      {delivery !== undefined && (showCommit || delivery.strategy === "migrate_first" || kept !== undefined ||
         delivery.service !== undefined) ? (
         <div className="brief-scope">
-          {repairView ? null : <span>Commit <code>{shortCommit(delivery.commit)}</code></span>}
+          {showCommit ? <span>Commit <code>{shortCommit(delivery.commit)}</code></span> : null}
           {delivery.strategy === "migrate_first" ? <span>Separate migration first</span> : null}
           {kept === undefined ? null : <span>{kept} boundary {kept === 1 ? "exception" : "exceptions"} kept at last review</span>}
           {delivery.service?.type === "existing" ? (

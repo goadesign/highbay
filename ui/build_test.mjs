@@ -4636,7 +4636,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // review, so the card doesn't.
   const reviewLead = reviewHtml.slice(0, reviewHtml.indexOf("<aside"));
   assert.match(reviewHtml, /^<main class="workspace-main" data-layout="split"/);
-  assert.match(reviewLead, /<h1>Review existing service boundaries<\/h1>[\s\S]*Read your submitted request[\s\S]*Design is waiting because this commit breaks Highbay’s service boundary rules\.[\s\S]*Review affected files[\s\S]*Keep and start design<\/button><p>Only these exceptions may stay\. Highbay blocks new violations\.<\/p>[\s\S]*Fix imports first[\s\S]*View check output[\s\S]*Examples by policy[\s\S]*services\/orders\/service\.go/);
+  assert.match(reviewLead, /<h1>Review existing service boundaries<\/h1>[\s\S]*Read your submitted request[\s\S]*Design is waiting because this commit breaks Highbay’s service boundary rules\.[\s\S]*Review affected files[\s\S]*Keep and start design<\/button><p>Only these exceptions may stay\. Highbay blocks new violations\.<\/p>[\s\S]*Fix imports first<\/button><p>Review a separate migration first\. Your request waits until it merges\.<\/p>[\s\S]*View check output[\s\S]*Examples by policy[\s\S]*services\/orders\/service\.go/);
   assert.doesNotMatch(reviewLead, /Add refund alerts|<strong>Service boundary exceptions<\/strong>/);
   assert.match(reviewHtml.slice(reviewLead.length), /<h2 id="highbay-saved-request"[^>]*>Your request<\/h2><p>Add refund alerts/);
   // A file no service owns leaves only Leave as is, names the file and says
@@ -4678,6 +4678,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // The rail says how far the request reached and names the earlier keep once, as history.
   assert.match(renewedReviewHtml, /<aside[\s\S]*1 boundary exception kept at last review[\s\S]*The Architect read this request\./);
   assert.equal(renewedReviewHtml.match(/kept at last review/g).length, 1);
+  // The review names the checked commit; the request repeats it only when it differs.
+  assert.doesNotMatch(renewedReviewHtml.slice(renewedReviewHtml.indexOf("<aside")), /Commit <code>/);
+  assert.match(reviewHtml.slice(reviewHtml.indexOf("<aside")), /Commit <code>aaaaaaa<\/code>/);
   assert.doesNotMatch(renewedReviewHtml, /Keep and start design|Design your request now|Fix imports first|Open Models/);
   needsRenewedReview.props.importReview.props.onChoose("leave_as_is");
   assert.deepEqual(startedPayloads.pop(), [
