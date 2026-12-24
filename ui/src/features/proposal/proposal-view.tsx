@@ -91,7 +91,6 @@ interface ProposalViewProps {
   overviewAddress: WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress, comparisonRevision?: string) => void;
   onOpenChannel?: () => void;
-  onOpenUpdate: (id: string) => void;
   onDecision: (key: string | undefined) => void;
   reviewOpen: boolean;
   onToggleReview: () => void;
@@ -216,7 +215,7 @@ export function ProposalView({
   questionsToAnswer, deferred, original, feedback,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   disabled, error, errorDetails, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
-  agreement, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel, onOpenUpdate,
+  agreement, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel,
   onDecision, reviewOpen, onToggleReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
 }: ProposalViewProps) {
@@ -589,7 +588,7 @@ export function ProposalView({
         const choice = receiptChoices.get(key);
         const unsent = loadDraft(answerStorage(key, choice?.updateID));
         setAnswerEdit({ scope: editScope, key, previous: unsent.previous ?? (hasProposalAnswerDraft(unsent) ? undefined : choice?.accepted) });
-      }} onOpenChannel={onOpenChannel} onOpenUpdate={onOpenUpdate} onNavigate={onNavigate} />
+      }} onOpenChannel={onOpenChannel} onNavigate={onNavigate} />
   );
   const receiptNotice = savedReceipt === null ? undefined : updateNotice;
 

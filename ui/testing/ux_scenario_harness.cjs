@@ -7894,6 +7894,113 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
   return before;
 }
 
+// checkAppliedDesignLinks opens the results from the receipt and checks that
+// Escape restores keyboard focus without leaving the saved answer.
+async function checkAppliedDesignLinks(tab, viewports, themes, captureDir) {
+  const trigger = '.answer-receipt-result[data-outcome="applied"] button';
+  const links = 'nav[aria-label="Applied design changes"]';
+  const url = await evaluate(tab, "location.href");
+  const compactPhone = { name: "compact-phone", width: 320, height: 844, mobile: true };
+  if (captureDir !== "") {
+    for (const theme of themes) {
+      await setViewportAndTheme(tab, compactPhone, theme);
+      await capturePNG(tab, path.join(captureDir, "answer-receipt", `applied-design-links-closed-320x844-${theme}.png`));
+    }
+    await setViewportAndTheme(tab, viewports[0], themes[0]);
+  }
+  await evaluate(tab, `document.querySelector(${JSON.stringify(trigger)}).focus()`);
+  const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+  await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyDown", text: "\r" }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyUp" }, tab.sessionId);
+  const result = await until(tab, `Array.from(document.querySelectorAll(${JSON.stringify(links + " a")}))
+    .some(link => link.textContent.includes("Reservation holds") &&
+      new URL(link.href).searchParams.get("file") === "docs/design/reservation-holds.md")`);
+  if (result.timed_out) throw new Error("answer-receipt: View changes did not open the exact saved design link");
+  if (captureDir !== "") {
+    const captureViewports = [...viewports, compactPhone];
+    await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "applied-design-links", captureViewports, themes);
+  }
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
+  await tab.dt.send("Input.dispatchKeyEvent", { ...escape, type: "keyDown" }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { ...escape, type: "keyUp" }, tab.sessionId);
+  const closed = await until(tab, `document.querySelector(${JSON.stringify(links)}) === null &&
+    document.activeElement === document.querySelector(${JSON.stringify(trigger)}) && location.href === ${JSON.stringify(url)}`);
+  if (closed.timed_out) throw new Error("answer-receipt: Escape did not close the changes and return to their receipt control");
+}
+
+// checkLongAppliedDesignLinks expands the real receipt in a separate tab with
+// a larger first result. It scrolls the result without moving the design behind it.
+async function checkLongAppliedDesignLinks(reader, captureDir) {
+  const address = new URL(await evaluate(reader, "location.href"));
+  const change = address.searchParams.get("change");
+  const update = await evaluate(reader, 'document.querySelector(".answer-receipt").dataset.answerUpdate');
+  const tab = await openTab(reader.dt);
+  const send = (method, params) => tab.dt.send(method, params, tab.sessionId);
+  const documentPath = "docs/design/reservation-holds.md";
+  try {
+    await setViewportAndTheme(tab, { name: "compact-phone", width: 320, height: 420, mobile: true }, "dark");
+    await send("Fetch.enable", { patterns: [{
+      urlPattern: `${address.origin}/changes/${encodeURIComponent(change)}`, requestStage: "Response",
+    }] });
+    const [response] = await Promise.all([
+      tab.dt.waitForEvent(event => event.sessionId === tab.sessionId && event.method === "Fetch.requestPaused",
+        "the long receipt's saved Change Card"),
+      navigate(tab, address.href),
+    ]);
+    const { requestId, responseStatusCode } = response.params;
+    if (responseStatusCode !== 200) throw new Error("answer-receipt: the long result's Change Card request failed");
+    const body = await send("Fetch.getResponseBody", { requestId });
+    const card = JSON.parse(Buffer.from(body.body, body.base64Encoded ? "base64" : "utf8").toString("utf8"));
+    const saved = card.design_updates.items.find(item => item.update_id === update);
+    const designDoc = saved?.status.state === "applied"
+      ? saved.status.changes.find(item => item.kind === "doc" && item.key === documentPath) : undefined;
+    if (designDoc === undefined) throw new Error("answer-receipt: the long result has no saved reservation document");
+    const more = Array.from({ length: 16 }, (_, i) => ({ ...designDoc,
+      key: `docs/design/reservation-policy-${i + 1}.md`, title: `Reservation policy ${i + 1} for library pickup and expiry`,
+    }));
+    saved.status.changes.push(...more);
+    await send("Fetch.fulfillRequest", {
+      requestId, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: "application/json" }],
+      body: Buffer.from(JSON.stringify(card)).toString("base64"),
+    });
+    await send("Fetch.disable", {});
+    const trigger = 'document.querySelector(\'.answer-receipt-result[data-outcome="applied"] button\')';
+    if ((await until(tab, `${trigger}?.textContent.includes("View ${saved.status.changes.length} changes")`)).timed_out) {
+      throw new Error("answer-receipt: the long result did not show its actual number of changed places");
+    }
+    await evaluate(tab, `${trigger}.scrollIntoView({ block: "center" }); ${trigger}.click()`);
+    const menu = 'document.querySelector(".answer-receipt-links")';
+    if ((await until(tab, `${menu}?.querySelectorAll("a").length === ${saved.status.changes.length}`)).timed_out) {
+      throw new Error("answer-receipt: the long result did not show every changed place");
+    }
+    const retained = await evaluate(tab, `(() => {
+      const panel = ${menu}.closest(".ui-popover");
+      const page = document.scrollingElement;
+      const before = page.scrollTop;
+      const last = ${menu}.querySelector("a:last-child");
+      last.focus();
+      const link = last.getBoundingClientRect();
+      const hit = document.elementFromPoint(link.left + link.width / 2, link.top + link.height / 2);
+      return { width: innerWidth, height: visualViewport.height, scroll: panel.scrollTop,
+        pageStill: page.scrollTop === before, reachable: last.contains(hit), title: last.innerText.trim() };
+    })()`);
+    if (retained.width !== 320 || retained.height !== 420 || retained.scroll <= 0 || !retained.pageStill || !retained.reachable ||
+        !retained.title.includes("Reservation policy 16 for library pickup and expiry")) {
+      throw new Error(`answer-receipt: the last applied link cannot be read in the short phone result: ${JSON.stringify(retained)}`);
+    }
+    if (captureDir !== "") await capturePNG(tab, path.join(captureDir, "answer-receipt", "applied-design-links-long-320x420-dark.png"));
+    await evaluate(tab, `Array.from(${menu}.querySelectorAll("a")).find(link =>
+      new URL(link.href).searchParams.get("file") === ${JSON.stringify(documentPath)}).click()`);
+    if ((await until(tab, `new URL(location.href).searchParams.get("file") === ${JSON.stringify(documentPath)} &&
+      ${menu} === null && document.body.innerText.includes("Reservation holds")`)).timed_out) {
+      throw new Error("answer-receipt: the action did not close the links and open the saved reservation document");
+    }
+  } finally {
+    await closeTab(tab);
+  }
+}
+
 // checkAppliedReceiptBack follows a separate question after the live
 // proposal checks, then returns to the saved answers without sending a choice.
 async function checkAppliedReceiptBack(tab, receiptAddress, showsApplied, captureDir) {
@@ -9255,17 +9362,17 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     await checkAddToBuildRail(tab, viewports, themes, captureDir);
   }
   if (scenarioName === "answer-receipt") {
-    const showsApplied = `document.querySelector(".answer-receipt-result")?.innerText.includes("Applied") &&
-      Array.from(document.querySelectorAll(".answer-receipt-links a")).some(link => link.textContent.includes("Reservation holds") &&
-        new URL(link.href).searchParams.get("file") === "docs/design/reservation-holds.md")`;
+    const showsApplied = `document.querySelector('.answer-receipt-result[data-outcome="applied"] button')
+      ?.textContent.includes("View 3 changes")`;
     const applied = await until(tab, showsApplied);
-    if (applied.timed_out) throw new Error("answer-receipt: the exact update did not show its applied design link");
-    // Measure the live proposal, then restore desktop so the receipt's
-    // document link is visible alongside both answered questions.
+    if (applied.timed_out) throw new Error("answer-receipt: the exact update did not offer its applied design changes");
+    // Measure the live proposal while the changes are still closed.
     const [receipt, details] = await elementAnchors(tab, viewports, themes, ".answer-receipt", ".walk-foot");
     sameAnchors(answerBefore, receipt, "The question");
     sameAnchors(answerDetailsBefore, details, "Design details");
     await setViewportAndTheme(tab, primaryVP, primaryTheme);
+    await checkAppliedDesignLinks(tab, viewports, themes, captureDir);
+    await checkLongAppliedDesignLinks(tab, captureDir);
     const activityWasOpen = await evaluate(tab, `Boolean(document.querySelector('#highbay-agents[data-state=open][data-tab=activity]'))`);
     await setQuestionActivity(tab, true);
     const simultaneous = await evaluate(tab, `(() => {

@@ -448,8 +448,7 @@ immediately. Your answer notifies the Architect. The post quotes the question
 and a chosen option as text, so a mention in them notifies nobody; a mention in
 your own words notifies that agent.
 The answer appears where the question was, and the next open question appears
-below it. The activity panel shows when the Architect can take the work. When
-the updated design is ready, the answer links to the parts that changed.
+below it. The activity panel shows when the Architect can take the work.
 
 Use **Change** beside a waiting answer, edit it in place, and select
 **Save answer**. If another tab saved a different answer while you were
@@ -458,9 +457,11 @@ editing, compare both answers and choose **Keep saved answer** or
 question was answered, use **Review saved answer** to compare it with yours.
 If the Architect has already taken the answer, Highbay asks whether you want
 to send another answer after that work.
-When several parts of the design changed, follow their links from the receipt
-or open the full result in **History**. Use **Unsent change · Open** to
-recover words you closed without sending. If the current proposal still asks
+After the Architect applies the answer, open the changes from its receipt.
+For example, **View 3 changes** opens links to three places in the saved
+design. You can also open the full result in **History**. Use
+**Unsent change · Open** to recover words you closed without sending.
+If the current proposal still asks
 the same question, **Send as a new answer** submits those words as a new update.
 If the question changed, you can read and copy your original words.
 

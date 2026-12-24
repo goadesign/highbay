@@ -5,7 +5,7 @@ import type { AnswerReceiptAddress, WorkspaceAddress } from "../../domain/journe
 import type { Outcome } from "../../transport";
 import { isAnswerChangeConflict } from "../../types";
 import type { AcceptedDecisionAnswer, AnswerChangeConflict, AnswerDecisionsResponseBody, DecisionSubmission, DesignUpdate, StudioChange, StudioSnapshot } from "../../types";
-import { Button, Icon, ModalDialog, Textarea, WorkspaceLink, renderMessageMarkdown, useNarrowViewport } from "../../ui";
+import { Button, Icon, ModalDialog, Popover, Textarea, WorkspaceLink, renderMessageMarkdown } from "../../ui";
 import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
 import {
   decisionRemovalLabel, hasProposalAnswerDraft, proposalDecisionStorageKey, readProposalAnswer, reviewableUpdateAnswers, savedUpdateAnswers, saveProposalAnswer,
@@ -240,15 +240,13 @@ interface AnswerReceiptProps {
   draftActions?: ReceiptDraftActions;
   onChange: (key: string) => void;
   onOpenChannel?: () => void;
-  onOpenUpdate: (id: string) => void;
   onNavigate: (address: WorkspaceAddress) => void;
 }
 
 // AnswerReceipt shows accepted words and results after the question is sent.
 export function AnswerReceipt({
-  draftScope, draftRevision, changeID, update, choices, decisions = [], compact, disabled, editor, draftActions, onChange, onOpenChannel, onOpenUpdate, onNavigate,
+  draftScope, draftRevision, changeID, update, choices, decisions = [], compact, disabled, editor, draftActions, onChange, onOpenChannel, onNavigate,
 }: AnswerReceiptProps) {
-  const narrow = useNarrowViewport();
   const questionID = useId();
   const editorRef = useRef<HTMLDivElement>(null);
   const editing = editor?.key;
@@ -262,9 +260,6 @@ export function AnswerReceipt({
   const applied = status?.state === "applied" ? status : undefined;
   const waiting = status?.state === "pending" || status?.state === "applying";
   const links = applied?.changes ?? [];
-  const linkSlots = narrow ? 2 : 3;
-  const visibleLinks = links.length > linkSlots ? links.slice(0, linkSlots - 1) : links;
-  const remaining = links.length - visibleLinks.length;
   const failure = status?.state === "needs_attention" && status.attention.kind === "cannot_apply"
     ? status.attention.reason : undefined;
   const canChange = status === undefined || status.state === "pending" || status.state === "applying";
@@ -392,29 +387,26 @@ export function AnswerReceipt({
       </ul>
       {applied !== undefined || (waiting && !compact) ? (
         <div className="answer-receipt-result" data-outcome={applied === undefined ? "waiting" : "applied"}>
-          <strong role="status">{applied !== undefined ? appliedSummary(links) : status?.state === "applying"
+          <strong role="status">{applied !== undefined ? "Applied" : status?.state === "applying"
             ? "The Architect has taken your answers" : "Saved · waiting for the Architect to pick it up"}</strong>
           {status?.state === "pending" && onOpenChannel !== undefined ? (
             <Button variant="ghost" onClick={onOpenChannel}>Ask in Project channel</Button>
           ) : null}
           {applied !== undefined && links.length > 0 ? (
-            <nav className="answer-receipt-links" aria-label="Applied design changes">
-              {visibleLinks.map((change) => {
-                const title = change.kind === "doc" ? formatChangedDocTitle(change.title) : change.title;
-                return <WorkspaceLink key={JSON.stringify([change.kind, change.parent_key, change.key])} title={title}
-                  address={{ kind: "change", id: changeID, proposal: {
-                    revision: applied.request_revision, saved: true, design: designChangePosition(change),
-                  } }}
-                  onNavigate={onNavigate}>
-                  <span>{title}</span><Icon name="arrow" />
-                </WorkspaceLink>;
-              })}
-              {remaining === 0 || update === undefined ? null : (
-                <Button variant="ghost" aria-haspopup="dialog" onClick={() => onOpenUpdate(update.update_id)}>
-                  {remaining} more in Design updates
-                </Button>
-              )}
-            </nav>
+            <Popover label={links.length === 1 ? "View 1 change" : `View ${links.length} changes`} triggerVariant="secondary" align="end">
+              <p className="answer-receipt-changes-summary">{appliedSummary(links)}</p>
+              <nav className="answer-receipt-links" aria-label="Applied design changes">
+                {links.map((change) => (
+                  <WorkspaceLink variant="accent" key={JSON.stringify([change.kind, change.parent_key, change.key])}
+                    address={{ kind: "change", id: changeID, proposal: {
+                      revision: applied.request_revision, saved: true, design: designChangePosition(change),
+                    } }}
+                    onNavigate={onNavigate}>
+                    {change.kind === "doc" ? formatChangedDocTitle(change.title) : change.title} <Icon name="arrow" />
+                  </WorkspaceLink>
+                ))}
+              </nav>
+            </Popover>
           ) : null}
         </div>
       ) : null}
@@ -489,7 +481,6 @@ function appliedSummary(changes: readonly StudioChange[]): string {
     keys.add(target);
     counts.set(kind, keys);
   }
-  if (counts.size === 0) return "Applied";
   const labels = [...counts].map(([kind, keys]) => `${keys.size} ${kind}${keys.size === 1 ? "" : "s"}`);
-  return "Applied · changed " + new Intl.ListFormat(undefined, { type: "conjunction" }).format(labels);
+  return "Changed " + new Intl.ListFormat(undefined, { type: "conjunction" }).format(labels);
 }
