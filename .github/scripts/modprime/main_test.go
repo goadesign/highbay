@@ -52,7 +52,6 @@ func TestPrimeProfilesCoverAllFixtureVersionsWithoutInitialGoSum(t *testing.T) {
 		"goa.design/goa/v3 " + testmodule.CompleteSourcesGoaVersion,
 		"goa.design/goa/v3 " + testmodule.StarterPreCompleteSourcesGoaVersion,
 		"goa.design/goa/v3 " + testmodule.MinimumGoaAIGoaVersion,
-		"goa.design/goa/v3 " + testmodule.OlderThanGoaAIGoaVersion,
 		"goa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai"),
 		"goa.design/model " + testmodule.HighbayVersion(t, "goa.design/model"),
 		"rsc.io/binaryregexp " + testmodule.BinaryRegexpVersion,

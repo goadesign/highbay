@@ -328,7 +328,6 @@ func PrimeProfiles() ([]PrimeProfile, error) {
 		withGoaCmd bool
 	}{
 		{label: "complete-sources-goa", version: CompleteSourcesGoaVersion, withGoaCmd: true},
-		{label: "starter-pre-complete-sources-goa", version: StarterPreCompleteSourcesGoaVersion},
 		{label: "minimum-goa-ai-goa", version: MinimumGoaAIGoaVersion},
 	} {
 		var extra [][]string
@@ -375,10 +374,10 @@ func PrimeProfiles() ([]PrimeProfile, error) {
 			},
 		},
 		PrimeProfile{
-			Name: "older-than-goa-ai-goa",
+			Name: "starter-pre-complete-sources-goa",
 			Files: map[string]string{
 				"go.mod": "module example.com/design\n\ngo 1.24\n\nrequire goa.design/goa/v3 " +
-					OlderThanGoaAIGoaVersion + "\n",
+					StarterPreCompleteSourcesGoaVersion + "\n",
 				"design/design.go": blankImports("goa.design/goa/v3/dsl"),
 			},
 		},
