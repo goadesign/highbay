@@ -553,6 +553,82 @@ func TestWorkspaceReportsCardWithMissingOriginalBrief(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, card.ChangeID, status.ChangeID, "the status still names the saved change")
 	assert.Empty(t, status.Attention, "the workspace cannot open the proposal, so the status asks for no review")
+
+	// A queued Design update makes the failed Architect owe work only on a
+	// card the workspace shows. The unreadable card is saved last, so the
+	// status still selects it and names its stage, but none of its steps.
+	for _, tc := range []struct {
+		name               string
+		queuedOnUnreadable bool
+		want               string
+	}{
+		{name: "update queued on the unreadable card", queuedOnUnreadable: true},
+		{name: "update queued on a readable card", want: "The Architect session failed."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			const owner = "alice"
+			cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: owner, Service: &teamServiceFixture{
+				snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
+					{Role: "guide", Handle: "architect", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
+				}},
+			}}})
+			guide := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "architect", Kind: CallerGuide})
+			user := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "browser", Kind: CallerUser})
+			agree := func(changeID, words string, queued bool) *genhighbay.ChangeCard {
+				card := mustPropose(t, cp, guide, changeID, words, refundAnalysis(words))
+				agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+					ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+					Answers: map[string]string{}, Examples: card.Examples,
+				})
+				require.NoError(t, err)
+				if queued {
+					cp.mu.Lock()
+					defer cp.mu.Unlock()
+					record, found, err := cp.cards.load(changeID)
+					require.NoError(t, err)
+					require.True(t, found)
+					record.designUpdates = []savedDesignUpdate{{
+						RetryKey: "retry-upd-1",
+						Item: genhighbay.DesignUpdate{
+							UpdateID: "upd-1", Source: "document",
+							Base: &genhighbay.DesignTextOrigin{
+								From: genhighbay.NewDesignTextSourceUpdate(&genhighbay.DesignTextSourceBranchUpdate{UpdateID: "upd-0"}),
+							},
+							Input:  genhighbay.NewDesignUpdateEditUndo(&genhighbay.DesignUpdateEditBranchUndo{TargetUpdateID: "upd-0"}),
+							Status: genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{}),
+						},
+					}}
+					require.NoError(t, cp.cards.save(record))
+				}
+				return agreed
+			}
+			agree("refunds", "Cap refunds.", !tc.queuedOnUnreadable)
+			unreadable := agree("credits", "Issue credits.", tc.queuedOnUnreadable)
+			require.NoError(t, os.Remove(filepath.Join(cp.cards.dir, briefsDirectory, briefDirectoryName(unreadable.ChangeID), briefManifest)))
+
+			view, err := cp.GetWorkspace(user)
+			require.NoError(t, err)
+			require.Len(t, view.Unreadable, 1)
+			assert.Equal(t, unreadable.ChangeID, derefStr(view.Unreadable[0].ChangeID))
+			var recovery []string
+			for _, item := range view.Waiting {
+				if request, ok := item.Request.AsAgent(); ok && request.Role == "guide" {
+					recovery = append(recovery, request.Kind)
+				}
+			}
+			status, err := cp.ProjectStatus(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, unreadable.ChangeID, status.ChangeID, "the status selects the most recently saved card")
+			assert.Equal(t, "build", status.Stage, "an unreadable card keeps its stage")
+			if tc.want == "" {
+				assert.Empty(t, recovery, "Needs you offers no Architect recovery")
+			} else {
+				assert.Equal(t, []string{"error"}, recovery, "Needs you offers the Architect's recovery")
+			}
+			assert.Equal(t, tc.want, status.Attention, "the status offers the recovery Needs you offers")
+		})
+	}
 }
 
 // TestWorkspaceKeepsOpenBuildReplacementProposalsInDesigning verifies that a

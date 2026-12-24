@@ -20,12 +20,13 @@ import (
 // projectStatusSelection holds the selected card, its build placement, and
 // the work roles owe at the same read of project state. readable are the
 // owner's cards whose original brief can be read, the cards GetWorkspace
-// shows. They are read only when the selected card has a Design update
-// awaiting the owner or a proposal waiting for confirmation, and the status
-// names such a request only for a card among them.
+// shows; shown reports whether the selected card is among them. Every status
+// decision drawn from cards uses readable, so the status names a next step or
+// a role's recovery only when the workspace offers it.
 type projectStatusSelection struct {
 	record   storedChangeCard
 	readable []storedChangeCard
+	shown    bool
 	build    *buildFile
 	merged   bool
 	setAside bool
@@ -58,14 +59,18 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 		Directory:   c.initialWorkspaceRoot,
 		Team:        team.Team,
 		Stage:       stage,
-		Attention:   attention,
 		Roles:       make([]*genproject.RoleStatus, 0, len(team.Roles)),
 	}
 	if record := selected.record; record.card != nil {
 		status.ChangeID = record.card.ChangeID
 		status.ChangeTitle = record.card.Summary
-		if attention := c.projectStatusCardAttention(ctx, selected); attention != "" {
+		// The workspace cannot open a card whose brief is unreadable, so
+		// the status names none of its steps; the stage stays.
+		if selected.shown {
 			status.Attention = attention
+			if request := c.projectStatusCardAttention(ctx, selected); request != "" {
+				status.Attention = request
+			}
 		}
 	}
 	for _, role := range team.Roles {
@@ -118,7 +123,10 @@ func projectSavedChoice(choice *genhighbay.SavedAgentChoice) *genproject.SavedAg
 // projectStatusCard reads the selected card, its build placement, and owed-work
 // facts under the same lock. It selects the usable owned open build's card or
 // the owner's most recently saved card, breaking saved-time ties by ascending
-// change ID as ListChanges does. Without owned cards it selects no record.
+// change ID as ListChanges does. Without owned cards it selects no record. The
+// selection includes cards whose brief is unreadable, as the stage does; the
+// Architect's owed work and the build's pause come only from readable cards,
+// as GetWorkspace derives them.
 func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -140,9 +148,7 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 	if err != nil {
 		return projectStatusSelection{}, err
 	}
-	selected := projectStatusSelection{work: roleAttentionContext{
-		architectOwesWork: architectOwesWork(briefs.pending, ownedRecords),
-	}}
+	var selected projectStatusSelection
 	if build := state.Current; build != nil {
 		active, err := c.activeBuildFound(*build, true)
 		if err != nil {
@@ -159,10 +165,6 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 			if record.owner == c.team.Owner && c.usableBuild(*build) {
 				selected.record = record
 				selected.build = build
-				selected.work.buildPaused = build.Paused
-				if target := build.newestAcceptedTarget(); target != nil {
-					selected.work.activeTargetID = genhighbay.BuildTargetID(target.ID)
-				}
 			}
 		}
 	}
@@ -176,15 +178,25 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 			}
 		}
 	}
+	// From here on the owned cards are the ones GetWorkspace shows: those
+	// whose original brief can be read. ownedRecords is this read's own copy.
+	ownedRecords = slices.DeleteFunc(ownedRecords, func(record storedChangeCard) bool {
+		_, err := c.cards.originalBrief(record)
+		if err == nil && selected.record.card != nil &&
+			record.card.ChangeID == selected.record.card.ChangeID {
+			selected.shown = true
+		}
+		return err != nil
+	})
+	selected.readable = ownedRecords
+	selected.work.architectOwesWork = architectOwesWork(briefs.pending, ownedRecords)
 	if record := selected.record; record.card != nil {
-		// Only a card that can ask its owner something needs the brief reads.
-		latest := record.latest().card
-		if len(record.designUpdatesAwaitingOwner()) > 0 ||
-			latest.Status == StatusNeedsConfirmation && !record.proposalDeferred() {
-			for _, owned := range ownedRecords {
-				if _, err := c.cards.originalBrief(owned); err == nil {
-					selected.readable = append(selected.readable, owned)
-				}
+		// GetWorkspace shows no open build for an unreadable card, so its
+		// pause and target do not quiet the roles there.
+		if build := selected.build; build != nil && selected.shown {
+			selected.work.buildPaused = build.Paused
+			if target := build.newestAcceptedTarget(); target != nil {
+				selected.work.activeTargetID = genhighbay.BuildTargetID(target.ID)
 			}
 		}
 		revision := record.agreedRevision()
@@ -199,22 +211,17 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 	return selected, nil
 }
 
-// projectStatusCardAttention names what the selected card asks of its owner
-// in Needs you: first a Design update awaiting the owner's decision, then its
-// proposal's questions or agreement from the proposalRequest GetWorkspace
-// lists. A card GetWorkspace cannot show asks nothing. A deferred proposal
-// waits on its Work row and asks nothing, nor does one blocked on the team's
-// work. A failed agreement read is recorded on ctx's span, and questions found
-// before it are still named, as Needs you lists them.
+// projectStatusCardAttention names what the selected card, which GetWorkspace
+// shows, asks of its owner in Needs you: first a Design update awaiting the
+// owner's decision, then its proposal's questions or agreement from the
+// proposalRequest GetWorkspace lists. A deferred proposal waits on its Work
+// row and asks nothing, nor does one blocked on the team's work. A failed
+// agreement read is recorded on ctx's span, and questions found before it are
+// still named, as Needs you lists them.
 func (c *ControlPlane) projectStatusCardAttention(
 	ctx context.Context, selected projectStatusSelection,
 ) string {
 	record := selected.record
-	if !slices.ContainsFunc(selected.readable, func(readable storedChangeCard) bool {
-		return readable.card.ChangeID == record.card.ChangeID
-	}) {
-		return ""
-	}
 	if len(record.designUpdatesAwaitingOwner()) > 0 {
 		return "A design update needs your decision."
 	}
