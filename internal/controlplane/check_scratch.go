@@ -144,80 +144,87 @@ func ownedCheckScratch(st unix.Stat_t) bool {
 
 // removeRecordedCheckScratch removes only a matching owned directory. The
 // caller holds the operation lock and has confirmed no process can use it.
-func removeRecordedCheckScratch(dir string, operationFD int) (retErr error) {
+// removed reports that this call verified and removed the directory the
+// receipt records. Without a receipt, or with nothing at the recorded name,
+// there is nothing to remove and no error, but removed stays false: a
+// directory that moved away is not proven gone.
+func removeRecordedCheckScratch(dir string, operationFD int) (removed bool, retErr error) {
 	raw, found, err := readAtNoFollow(operationFD, checkScratchFile)
 	if err != nil || !found {
-		return err
+		return false, err
 	}
 	var record checkScratchRecord
 	if err := decodeObject(raw, &record); err != nil {
-		return err
+		return false, err
 	}
 	id := filepath.Base(dir)
 	if !opIDPattern.MatchString(id) {
-		return fmt.Errorf("invalid check operation ID %q", id)
+		return false, fmt.Errorf("invalid check operation ID %q", id)
 	}
 	parent, err := abspath.Eval(tempLinkRoot)
 	if err != nil {
-		return fmt.Errorf("locate the system temporary directory for recovery: %w", err)
+		return false, fmt.Errorf("locate the system temporary directory for recovery: %w", err)
 	}
 	parentFD, err := unix.Open(parent, openDirFlags, 0)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer func() { retErr = errors.Join(retErr, unix.Close(parentFD)) }()
 	var st unix.Stat_t
 	if err := unix.Fstat(parentFD, &st); err != nil {
-		return err
+		return false, err
 	}
 	liveDevice := uint64(st.Dev)
 	liveVolume, err := volumeIDForFD(parentFD)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if st.Ino != record.ParentInode || !samePersistedVolume(record.Device, record.VolumeID, liveDevice, liveVolume) {
-		return fmt.Errorf("the check execution parent %s has changed; inspect the original volume before retrying cleanup", parent)
+		return false, fmt.Errorf("the check execution parent %s has changed; inspect the original volume before retrying cleanup", parent)
 	}
 	leaf := checkScratchLeaf(id)
 	fd, err := unix.Openat(parentFD, leaf, openDirFlags, 0)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil
+		return false, nil
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer func() { retErr = errors.Join(retErr, unix.Close(fd)) }()
 	if err := verifyCheckScratch(fd, liveDevice, record.Inode); err != nil {
-		return err
+		return false, err
+	}
+	owner, found, err := readAtNoFollow(fd, checkScratchOwner)
+	if err != nil {
+		return false, err
+	}
+	// If cleanup was interrupted after unlinking the owner, only an empty
+	// directory with the recorded identity remains safe to remove. Nothing
+	// inside it is touched: rmdir removes it only while it is empty.
+	if !found {
+		if err := recheckCheckScratch(parentFD, leaf, liveDevice, record.Inode); err != nil {
+			return false, err
+		}
+		err := unix.Unlinkat(parentFD, leaf, unix.AT_REMOVEDIR)
+		if errors.Is(err, unix.ENOTEMPTY) || errors.Is(err, unix.EEXIST) {
+			return false, errors.New("the check execution directory lost its owner record")
+		}
+		return err == nil, err
+	}
+	if string(owner) != id {
+		return false, errors.New("the check execution directory belongs to another operation")
 	}
 	root, err := os.OpenRoot(filepath.Join(parent, leaf))
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
 	rootFile, err := root.Open(".")
 	if err != nil {
-		return err
+		return false, err
 	}
 	if err := errors.Join(verifyCheckScratch(int(rootFile.Fd()), liveDevice, record.Inode), rootFile.Close()); err != nil {
-		return err
-	}
-	owner, found, err := readAtNoFollow(fd, checkScratchOwner)
-	if err != nil {
-		return err
-	}
-	// If cleanup was interrupted after unlinking the owner, only an empty
-	// directory with the recorded identity remains safe to remove.
-	if !found {
-		entries, err := fs.ReadDir(root.FS(), ".")
-		if err != nil {
-			return err
-		}
-		if len(entries) != 0 {
-			return errors.New("the check execution directory lost its owner record")
-		}
-	} else if string(owner) != id {
-		return errors.New("the check execution directory belongs to another operation")
+		return false, err
 	}
 	// Go can leave read-only temporary directories. Restore their write
 	// permission within the held root before removing its contents.
@@ -227,30 +234,63 @@ func removeRecordedCheckScratch(dir string, operationFD int) (retErr error) {
 		}
 		return err
 	}); err != nil {
-		return err
+		return false, err
 	}
 	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
-		return err
+		return false, err
 	}
 	for _, entry := range entries {
 		if entry.Name() == checkScratchOwner {
 			continue
 		}
 		if err := root.RemoveAll(entry.Name()); err != nil {
-			return err
+			return false, err
 		}
 	}
+	if err := recheckCheckScratch(parentFD, leaf, liveDevice, record.Inode); err != nil {
+		return false, err
+	}
+	if err := removeOwnedCheckScratch(parentFD, fd, leaf, id); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// recheckCheckScratch confirms that leaf still names the recorded directory
+// just before it is removed by name.
+func recheckCheckScratch(parentFD int, leaf string, device, inode uint64) error {
+	var st unix.Stat_t
 	if err := unix.Fstatat(parentFD, leaf, &st, unix.AT_SYMLINK_NOFOLLOW); err != nil {
 		return err
 	}
-	if uint64(st.Dev) != liveDevice || st.Ino != record.Inode || !ownedCheckScratch(st) {
+	if uint64(st.Dev) != device || st.Ino != inode || !ownedCheckScratch(st) {
 		return errors.New("the check execution directory was replaced during cleanup")
 	}
-	if err := unix.Unlinkat(fd, checkScratchOwner, 0); err != nil && !errors.Is(err, os.ErrNotExist) {
+	return nil
+}
+
+// removeOwnedCheckScratch removes leaf, the emptied directory fd holds, once
+// the caller verified it as the check's own except for its owner record.
+// The record must go first, because only an empty directory can be removed.
+// If the removal then fails, as when a late writer added a file, the record
+// this call unlinked is written back through fd, so a later attempt still
+// verifies the directory as this operation's instead of refusing it as one
+// that lost its owner. A record this call did not unlink is never created.
+func removeOwnedCheckScratch(parentFD, fd int, leaf, id string) error {
+	err := unix.Unlinkat(fd, checkScratchOwner, 0)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	return unix.Unlinkat(parentFD, leaf, unix.AT_REMOVEDIR)
+	unlinked := err == nil
+	if err := unix.Unlinkat(parentFD, leaf, unix.AT_REMOVEDIR); err != nil {
+		if !unlinked {
+			return err
+		}
+		_, restoreErr := writeAtomic(fd, checkScratchOwner, []byte(id), true)
+		return errors.Join(err, restoreErr)
+	}
+	return nil
 }
 
 // verifyCheckExecution checks the inherited handle before the helper can run.

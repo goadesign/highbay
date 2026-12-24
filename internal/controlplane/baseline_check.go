@@ -585,9 +585,9 @@ func interruptedBaseline(reason genhighbay.BaselineFailureReason, message string
 	return &baselineOutcome{State: "interrupted", FailureReason: &reason, Message: message}
 }
 
-// baselineResult finishes the check and describes only the selected module.
+// baselineResult completes the check and describes only the selected module.
 func (op *checkOperation) baselineResult(state string, failure *moduleOutcome) (*baselineOutcome, error) {
-	if err := op.finish(nil); err != nil {
+	if err := op.complete(); err != nil {
 		return nil, err
 	}
 	if failure == nil {
