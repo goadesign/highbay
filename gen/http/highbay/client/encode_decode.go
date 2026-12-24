@@ -9018,6 +9018,9 @@ func EncodeListRepositoryFindingFilesRequest(encoder func(*http.Request) goahttp
 		}
 		values := req.URL.Query()
 		values.Add("selection", string(p.Selection))
+		if p.Query != nil {
+			values.Add("query", *p.Query)
+		}
 		if p.Cursor != nil {
 			values.Add("cursor", *p.Cursor)
 		}
@@ -9328,6 +9331,12 @@ func EncodeListServiceImportFilesRequest(encoder func(*http.Request) goahttp.Enc
 		values := req.URL.Query()
 		values.Add("op_id", p.OpID)
 		values.Add("commit", string(p.Commit))
+		if p.Query != nil {
+			values.Add("query", *p.Query)
+		}
+		if p.Category != nil {
+			values.Add("category", string(*p.Category))
+		}
 		if p.Cursor != nil {
 			values.Add("cursor", *p.Cursor)
 		}
@@ -25338,18 +25347,29 @@ func unmarshalCurrentLocalFileResponseBodyToHighbayCurrentLocalFile(v *CurrentLo
 	return res
 }
 
-// unmarshalServiceImportFileGroupResponseBodyToHighbayServiceImportFileGroup
-// builds a value of type *highbay.ServiceImportFileGroup from a value of type
-// *ServiceImportFileGroupResponseBody.
-func unmarshalServiceImportFileGroupResponseBodyToHighbayServiceImportFileGroup(v *ServiceImportFileGroupResponseBody) *highbay.ServiceImportFileGroup {
-	res := &highbay.ServiceImportFileGroup{
+// unmarshalServiceImportPathResponseBodyToHighbayServiceImportPath builds a
+// value of type *highbay.ServiceImportPath from a value of type
+// *ServiceImportPathResponseBody.
+func unmarshalServiceImportPathResponseBodyToHighbayServiceImportPath(v *ServiceImportPathResponseBody) *highbay.ServiceImportPath {
+	res := &highbay.ServiceImportPath{
+		Path: *v.Path,
+	}
+	res.Categories = make([]highbay.ServiceImportCategory, len(v.Categories))
+	for i, val := range v.Categories {
+		res.Categories[i] = highbay.ServiceImportCategory(val)
+	}
+
+	return res
+}
+
+// unmarshalServiceImportRuleResponseBodyToHighbayServiceImportRule builds a
+// value of type *highbay.ServiceImportRule from a value of type
+// *ServiceImportRuleResponseBody.
+func unmarshalServiceImportRuleResponseBodyToHighbayServiceImportRule(v *ServiceImportRuleResponseBody) *highbay.ServiceImportRule {
+	res := &highbay.ServiceImportRule{
 		Category: highbay.ServiceImportCategory(*v.Category),
 		Policy:   *v.Policy,
 		Total:    *v.Total,
-	}
-	res.Files = make([]string, len(v.Files))
-	for i, val := range v.Files {
-		res.Files[i] = val
 	}
 
 	return res

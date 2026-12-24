@@ -7776,7 +7776,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("check")},
 		JSONType:    "string",
-		Description: "The work Highbay must settle: dependencies for the design dependency check or baseline for baseline tests.",
+		Description: "Which check holds the slot: dependencies for the design dependency check, or baseline for the baseline check, while its tests run or, after they pass, while Highbay checks the committed design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
@@ -7825,7 +7825,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("accepts_requests")},
 		JSONType:    "boolean",
-		Description: "Whether the owner can save a request for the checked-out commit while it waits.",
+		Description: "Whether start_repository_brief saves a new request on the checked-out commit now, while the step waits. False when blocked_step itself refuses a new request, as prepare_dependency_update does, or while an earlier baseline's tests run.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
@@ -9411,7 +9411,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("check")},
 		JSONType:    "string",
-		Description: "The work Highbay must settle: dependencies for the design dependency check or baseline for baseline tests.",
+		Description: "Which check holds the slot: dependencies for the design dependency check, or baseline for the baseline check, while its tests run or, after they pass, while Highbay checks the committed design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
@@ -9460,7 +9460,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("accepts_requests")},
 		JSONType:    "boolean",
-		Description: "Whether the owner can save a request for the checked-out commit while it waits.",
+		Description: "Whether start_repository_brief saves a new request on the checked-out commit now, while the step waits. False when blocked_step itself refuses a new request, as prepare_dependency_update does, or while an earlier baseline's tests run.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
@@ -18534,7 +18534,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("check")},
 		JSONType:    "string",
-		Description: "The work Highbay must settle: dependencies for the design dependency check or baseline for baseline tests.",
+		Description: "Which check holds the slot: dependencies for the design dependency check, or baseline for the baseline check, while its tests run or, after they pass, while Highbay checks the committed design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
@@ -18583,7 +18583,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("accepts_requests")},
 		JSONType:    "boolean",
-		Description: "Whether the owner can save a request for the checked-out commit while it waits.",
+		Description: "Whether start_repository_brief saves a new request on the checked-out commit now, while the step waits. False when blocked_step itself refuses a new request, as prepare_dependency_update does, or while an earlier baseline's tests run.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
@@ -85464,7 +85464,7 @@ func validateBeginChangeResultRepositoryCheckWaitTransportJSONValue(path string,
 		case "accepts_requests":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the owner can save a request for the checked-out commit while it waits.",
+				typed[key], "Whether start_repository_brief saves a new request on the checked-out commit now, while the step waits. False when blocked_step itself refuses a new request, as prepare_dependency_update does, or while an earlier baseline's tests run.",
 			); err != nil {
 				return err
 			}
@@ -85553,7 +85553,7 @@ func validateBeginChangeResultEarlierRepositoryCheckTransportJSONValue(path stri
 		case "check":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The work Highbay must settle: dependencies for the design dependency check or baseline for baseline tests.",
+				typed[key], "Which check holds the slot: dependencies for the design dependency check, or baseline for the baseline check, while its tests run or, after they pass, while Highbay checks the committed design.",
 			); err != nil {
 				return err
 			}

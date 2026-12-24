@@ -2227,9 +2227,13 @@ type GetBaselineTestSourceResponseBody struct {
 type ListRepositoryFindingFilesResponseBody struct {
 	// Paths in this page, in the same order as the finding preview.
 	Files []*RepositoryFindingPathResponseBody `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
-	// Number of distinct paths in the selected finding across all pages.
+	// Number of matching paths before this page.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty" xml:"offset,omitempty"`
+	// Number of distinct paths in the finding that match the applied query.
 	Total *int `form:"total,omitempty" json:"total,omitempty" xml:"total,omitempty"`
-	// Cursor for the next page of the same finding. Absent after the last page.
+	// Cursor for the preceding page of the same finding and search.
+	PreviousCursor *string `form:"previous_cursor,omitempty" json:"previous_cursor,omitempty" xml:"previous_cursor,omitempty"`
+	// Cursor for the following page of the same finding and search.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
 
@@ -2251,9 +2255,18 @@ type ListServiceImportFilesResponseBody struct {
 	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
 	// The commit that check tested.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
-	// This page's files by rule family.
-	Groups []*ServiceImportFileGroupResponseBody `form:"groups,omitempty" json:"groups,omitempty" xml:"groups,omitempty"`
-	// Cursor for the next page of the same check's files. Absent on the last page.
+	// Matching files on this page.
+	Files []*ServiceImportPathResponseBody `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
+	// Every rule reported by the check, with unfiltered counts.
+	Rules []*ServiceImportRuleResponseBody `form:"rules,omitempty" json:"rules,omitempty" xml:"rules,omitempty"`
+	// Number of matching files before this page.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty" xml:"offset,omitempty"`
+	// Number of distinct files matching the applied query and rule across the
+	// check.
+	Total *int `form:"total,omitempty" json:"total,omitempty" xml:"total,omitempty"`
+	// Cursor for the preceding page of the same check, search and rule.
+	PreviousCursor *string `form:"previous_cursor,omitempty" json:"previous_cursor,omitempty" xml:"previous_cursor,omitempty"`
+	// Cursor for the following page of the same check, search and rule.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
 
@@ -16894,17 +16907,24 @@ type RepositoryFindingPathResponseBody struct {
 type CurrentLocalFileResponseBody struct {
 }
 
-// ServiceImportFileGroupResponseBody is used to define fields on response body
+// ServiceImportPathResponseBody is used to define fields on response body
 // types.
-type ServiceImportFileGroupResponseBody struct {
-	// The rule family these files break.
+type ServiceImportPathResponseBody struct {
+	// The exact module-relative path to pass to get_service_import_file.
+	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
+	// Distinct rule families reported for the file.
+	Categories []string `form:"categories,omitempty" json:"categories,omitempty" xml:"categories,omitempty"`
+}
+
+// ServiceImportRuleResponseBody is used to define fields on response body
+// types.
+type ServiceImportRuleResponseBody struct {
+	// The rule this check reported.
 	Category *string `form:"category,omitempty" json:"category,omitempty" xml:"category,omitempty"`
 	// The rule family in the owner's words.
 	Policy *string `form:"policy,omitempty" json:"policy,omitempty" xml:"policy,omitempty"`
-	// Number of files with findings in this category across every page.
+	// Number of distinct files with findings under this rule.
 	Total *int `form:"total,omitempty" json:"total,omitempty" xml:"total,omitempty"`
-	// Module-relative paths of this page's files in the category.
-	Files []string `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
 }
 
 // ServiceImportFindingResponseBody is used to define fields on response body
@@ -17981,16 +18001,19 @@ type RepositoryCheckWaitResponseBody struct {
 	// The selected checkout's step whose operation must wait. A stopped check or
 	// failed baseline still owns its existing evidence.
 	BlockedStep *string `form:"blocked_step,omitempty" json:"blocked_step,omitempty" xml:"blocked_step,omitempty"`
-	// Whether the owner can save a request for the checked-out commit while it
-	// waits.
+	// Whether start_repository_brief saves a new request on the checked-out commit
+	// now, while the step waits. False when blocked_step itself refuses a new
+	// request, as prepare_dependency_update does, or while an earlier baseline's
+	// tests run.
 	AcceptsRequests *bool `form:"accepts_requests,omitempty" json:"accepts_requests,omitempty" xml:"accepts_requests,omitempty"`
 }
 
 // EarlierRepositoryCheckResponseBody is used to define fields on response body
 // types.
 type EarlierRepositoryCheckResponseBody struct {
-	// The work Highbay must settle: dependencies for the design dependency check
-	// or baseline for baseline tests.
+	// Which check holds the slot: dependencies for the design dependency check, or
+	// baseline for the baseline check, while its tests run or, after they pass,
+	// while Highbay checks the committed design.
 	Check *string `form:"check,omitempty" json:"check,omitempty" xml:"check,omitempty"`
 	// Exact commit read by the earlier check.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
@@ -46804,8 +46827,10 @@ func NewGetBaselineTestSourceUnavailable(body *GetBaselineTestSourceUnavailableR
 // response.
 func NewListRepositoryFindingFilesRepositoryFindingFilePageOK(body *ListRepositoryFindingFilesResponseBody) *highbay.RepositoryFindingFilePage {
 	v := &highbay.RepositoryFindingFilePage{
-		Total:      *body.Total,
-		NextCursor: body.NextCursor,
+		Offset:         *body.Offset,
+		Total:          *body.Total,
+		PreviousCursor: body.PreviousCursor,
+		NextCursor:     body.NextCursor,
 	}
 	v.Files = make([]*highbay.RepositoryFindingPath, len(body.Files))
 	for i, val := range body.Files {
@@ -47003,17 +47028,28 @@ func NewGetRepositoryFindingFileForbidden(body *GetRepositoryFindingFileForbidde
 // "list_service_import_files" endpoint result from a HTTP "OK" response.
 func NewListServiceImportFilesServiceImportFilePageOK(body *ListServiceImportFilesResponseBody) *highbay.ServiceImportFilePage {
 	v := &highbay.ServiceImportFilePage{
-		OpID:       *body.OpID,
-		Commit:     highbay.RepositoryCommit(*body.Commit),
-		NextCursor: body.NextCursor,
+		OpID:           *body.OpID,
+		Commit:         highbay.RepositoryCommit(*body.Commit),
+		Offset:         *body.Offset,
+		Total:          *body.Total,
+		PreviousCursor: body.PreviousCursor,
+		NextCursor:     body.NextCursor,
 	}
-	v.Groups = make([]*highbay.ServiceImportFileGroup, len(body.Groups))
-	for i, val := range body.Groups {
+	v.Files = make([]*highbay.ServiceImportPath, len(body.Files))
+	for i, val := range body.Files {
 		if val == nil {
-			v.Groups[i] = nil
+			v.Files[i] = nil
 			continue
 		}
-		v.Groups[i] = unmarshalServiceImportFileGroupResponseBodyToHighbayServiceImportFileGroup(val)
+		v.Files[i] = unmarshalServiceImportPathResponseBodyToHighbayServiceImportPath(val)
+	}
+	v.Rules = make([]*highbay.ServiceImportRule, len(body.Rules))
+	for i, val := range body.Rules {
+		if val == nil {
+			v.Rules[i] = nil
+			continue
+		}
+		v.Rules[i] = unmarshalServiceImportRuleResponseBodyToHighbayServiceImportRule(val)
 	}
 
 	return v
@@ -58728,14 +58764,14 @@ func ValidateListRepositoryFindingFilesResponseBody(body *ListRepositoryFindingF
 	if body.Files == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
 	}
+	if body.Offset == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("offset", "body"))
+	}
 	if body.Total == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
 	}
-	if len(body.Files) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", body.Files, len(body.Files), 1, true))
-	}
-	if len(body.Files) > 40 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", body.Files, len(body.Files), 40, false))
+	if len(body.Files) > 15 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", body.Files, len(body.Files), 15, false))
 	}
 	for _, e := range body.Files {
 		if e != nil {
@@ -58744,9 +58780,14 @@ func ValidateListRepositoryFindingFilesResponseBody(body *ListRepositoryFindingF
 			}
 		}
 	}
+	if body.Offset != nil {
+		if *body.Offset < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.offset", *body.Offset, 0, true))
+		}
+	}
 	if body.Total != nil {
-		if *body.Total < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *body.Total, 1, true))
+		if *body.Total < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *body.Total, 0, true))
 		}
 	}
 	return
@@ -58812,20 +58853,49 @@ func ValidateListServiceImportFilesResponseBody(body *ListServiceImportFilesResp
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
-	if body.Groups == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("groups", "body"))
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if body.Rules == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rules", "body"))
+	}
+	if body.Offset == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("offset", "body"))
+	}
+	if body.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
 	}
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
-	if len(body.Groups) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.groups", body.Groups, len(body.Groups), 1, true))
+	if len(body.Files) > 15 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", body.Files, len(body.Files), 15, false))
 	}
-	for _, e := range body.Groups {
+	for _, e := range body.Files {
 		if e != nil {
-			if err2 := validateServiceImportFileGroupResponseBody(e, "body.groups[*]"); err2 != nil {
+			if err2 := validateServiceImportPathResponseBody(e, "body.files[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if len(body.Rules) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.rules", body.Rules, len(body.Rules), 1, true))
+	}
+	for _, e := range body.Rules {
+		if e != nil {
+			if err2 := validateServiceImportRuleResponseBody(e, "body.rules[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Offset != nil {
+		if *body.Offset < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.offset", *body.Offset, 0, true))
+		}
+	}
+	if body.Total != nil {
+		if *body.Total < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *body.Total, 0, true))
 		}
 	}
 	return
@@ -85564,9 +85634,49 @@ func validateRepositoryFindingPathResponseBody(body *RepositoryFindingPathRespon
 	return
 }
 
-// ValidateServiceImportFileGroupResponseBody runs the validations defined on
-// ServiceImportFileGroup
-func ValidateServiceImportFileGroupResponseBody(body *ServiceImportFileGroupResponseBody) (err error) {
+// ValidateServiceImportPathResponseBody runs the validations defined on
+// ServiceImportPath
+func ValidateServiceImportPathResponseBody(body *ServiceImportPathResponseBody) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Categories == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("categories", "body"))
+	}
+	if len(body.Categories) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.categories", body.Categories, len(body.Categories), 1, true))
+	}
+	for _, e := range body.Categories {
+		if !(e == "other_service" || e == "shared_package" || e == "direct_pulse" || e == "outside_service" || e == "ignored_source" || e == "client_files") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.categories[*]", e, []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+		}
+	}
+	return
+}
+
+// validateServiceImportPathResponseBody checks ServiceImportPath and reports
+// errors using the path supplied by its caller
+func validateServiceImportPathResponseBody(body *ServiceImportPathResponseBody, path string) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", path))
+	}
+	if body.Categories == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("categories", path))
+	}
+	if len(body.Categories) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".categories", body.Categories, len(body.Categories), 1, true))
+	}
+	for _, e := range body.Categories {
+		if !(e == "other_service" || e == "shared_package" || e == "direct_pulse" || e == "outside_service" || e == "ignored_source" || e == "client_files") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".categories[*]", e, []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+		}
+	}
+	return
+}
+
+// ValidateServiceImportRuleResponseBody runs the validations defined on
+// ServiceImportRule
+func ValidateServiceImportRuleResponseBody(body *ServiceImportRuleResponseBody) (err error) {
 	if body.Category == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("category", "body"))
 	}
@@ -85575,9 +85685,6 @@ func ValidateServiceImportFileGroupResponseBody(body *ServiceImportFileGroupResp
 	}
 	if body.Total == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
-	}
-	if body.Files == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
 	}
 	if body.Category != nil {
 		if !(*body.Category == "other_service" || *body.Category == "shared_package" || *body.Category == "direct_pulse" || *body.Category == "outside_service" || *body.Category == "ignored_source" || *body.Category == "client_files") {
@@ -85589,15 +85696,12 @@ func ValidateServiceImportFileGroupResponseBody(body *ServiceImportFileGroupResp
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *body.Total, 1, true))
 		}
 	}
-	if len(body.Files) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", body.Files, len(body.Files), 1, true))
-	}
 	return
 }
 
-// validateServiceImportFileGroupResponseBody checks ServiceImportFileGroup and
-// reports errors using the path supplied by its caller
-func validateServiceImportFileGroupResponseBody(body *ServiceImportFileGroupResponseBody, path string) (err error) {
+// validateServiceImportRuleResponseBody checks ServiceImportRule and reports
+// errors using the path supplied by its caller
+func validateServiceImportRuleResponseBody(body *ServiceImportRuleResponseBody, path string) (err error) {
 	if body.Category == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("category", path))
 	}
@@ -85606,9 +85710,6 @@ func validateServiceImportFileGroupResponseBody(body *ServiceImportFileGroupResp
 	}
 	if body.Total == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("total", path))
-	}
-	if body.Files == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("files", path))
 	}
 	if body.Category != nil {
 		if !(*body.Category == "other_service" || *body.Category == "shared_package" || *body.Category == "direct_pulse" || *body.Category == "outside_service" || *body.Category == "ignored_source" || *body.Category == "client_files") {
@@ -85619,9 +85720,6 @@ func validateServiceImportFileGroupResponseBody(body *ServiceImportFileGroupResp
 		if *body.Total < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".total", *body.Total, 1, true))
 		}
-	}
-	if len(body.Files) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".files", body.Files, len(body.Files), 1, true))
 	}
 	return
 }

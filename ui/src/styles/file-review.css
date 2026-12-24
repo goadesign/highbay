@@ -28,7 +28,7 @@
   grid-column: 1 / -1;
 }
 
-.file-review-row:has(.file-review-kind) {
+.file-review-row:has(.file-review-kind:not([data-file-detail])) {
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
@@ -52,6 +52,10 @@
   text-decoration: underline;
   text-decoration-color: var(--border-strong);
   text-underline-offset: 3px;
+}
+
+.file-review-name[data-non-regular] {
+  text-decoration: none;
 }
 
 .file-review-row > .ui-link-button:hover:not(:disabled) .file-review-name {

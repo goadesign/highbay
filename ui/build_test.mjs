@@ -1854,8 +1854,10 @@ test("Discover views derive manual actions strictly from server brief.action and
       delivery: { commit: commitA, state: "sent" },
     },
   }));
-  assert.ok(staleHtml.includes("Repository moved to a newer commit"));
-  assert.ok(staleHtml.includes("Start designing"), "start action on newer commit must show Start designing");
+  assert.ok(staleHtml.includes("Repository is at a different commit"));
+  // With nothing to choose but the start, the request keeps leading.
+  assert.match(staleHtml, /^<main class="workspace-main" data-layout="solo"[\s\S]*Add refund webhooks\.[\s\S]*Start designing/);
+  assert.ok(staleHtml.includes("Start designing"), "start action on a different commit must show Start designing");
   assert.equal(staleHtml.includes("Send to Architect"), false);
 
   const failedCommit = {
@@ -2018,7 +2020,8 @@ test("Discover views derive manual actions strictly from server brief.action and
     onChange: () => {},
   }));
   assert.ok(libHtml.includes("Add a new service around this module"));
-  assert.equal(libHtml.includes("Adopt existing entrypoint"), false);
+  assert.ok(libHtml.includes("Highbay found no main package to use, so it will add a new Goa service."));
+  assert.equal(libHtml.includes("Use an existing main package"), false);
   assert.equal(libHtml.includes("<select"), false);
 
   // Non-Go folder notifies and stops without baseline controls.
@@ -2059,7 +2062,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     onRunBaseline: () => {}, onOpenOutput: () => {}, onRefresh: () => {}, renderFindingFiles: () => null, ...extra,
   }));
   const goWork = {
-    code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present",
+    code: "go_work_present", severity: "blocker", title: "Go workspace files",
     detail: "Highbay tests this module on its own. Stop tracking these files in Git, then commit. You can keep local copies.",
     files: { type: "listed", value: { selection: "go-work-selection", total: 1, preview: [{ path: "go.work", regular: true }] } },
   };
@@ -4123,6 +4126,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(retryMarkup, /locally to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*>Check again</);
   assert.match(retryMarkup, />View baseline test output</);
   assert.doesNotMatch(retryMarkup, />View check output<|Design my change|Send to Architect/);
+  // The heading names the failed check, so the repository card doesn't repeat it as a badge.
+  assert.deepEqual(retryMarkup.match(/>Service boundary check failed</g), [">Service boundary check failed<"]);
+  assert.match(retryMarkup, /<h1[^>]*>Service boundary check failed<\/h1>/);
   retry.props.onStartSaved();
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "adopt_with_request"]);
 
@@ -4224,14 +4230,28 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       next_action: "run_baseline",
     },
   }));
-  assert.match(staleGoaMarkup, /This request was saved for commit/);
-  assert.ok(staleGoaMarkup.includes(`the repository is now at <code>${cleanupCommitA.slice(0, 7)}</code>`));
+  // The notice names the shown action, which sends the checked-out commit.
+  assert.ok(staleGoaMarkup.includes(`This request was saved on <code>${migrationCommit.slice(0, 7)}</code>. ` +
+    `Start designing uses the current commit, <code>${cleanupCommitA.slice(0, 7)}</code>.`));
+  assert.doesNotMatch(staleGoaMarkup, /the repository is now at/);
   assert.match(staleGoaMarkup, />Start designing</);
   assert.match(staleGoaMarkup, /Runs your tests locally\.[\s\S]*>Test this commit</);
   assert.doesNotMatch(staleGoaMarkup, /before sending your saved request to the Architect/);
   assert.doesNotMatch(staleGoaMarkup, /Your request is saved\.|Saved\. Choose Start designing|run baseline checks and notify|Docker/);
   assert.match(staleGoaMarkup, /class="brief-submit-note"[^>]*>Highbay runs your tests locally to catch existing failures before design\. If they fail, your request stays saved and design waits\./);
   assert.equal(staleGoaMarkup.match(/catch existing failures/g)?.length, 1);
+  // A legacy request saved to migrate first names the migration action it shows.
+  const staleMigrateMarkup = renderToStaticMarkup(WorkspaceBriefStage({
+    ...checkedCommit,
+    brief: { ...checkedCommit.brief, delivery: { ...checkedCommit.brief.delivery, strategy: "migrate_first" } },
+    workspaceAdoption: {
+      repository: { ...reviewAdoption.repository, commit: cleanupCommitA }, baseline: undefined, next_action: "run_baseline",
+    },
+  }));
+  assert.ok(staleMigrateMarkup.includes(
+    `. Start migration uses the current commit, <code>${cleanupCommitA.slice(0, 7)}</code>.`));
+  assert.match(staleMigrateMarkup, />Start migration</);
+  assert.doesNotMatch(staleMigrateMarkup, /Start designing uses/);
 
   const dependencyRetry = renderToStaticMarkup(WorkspaceBriefStage({
     ...checkedCommit,
@@ -4246,6 +4266,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     },
   }));
   assert.match(dependencyRetry, /role="alert"[^>]*>Could not resolve the design dependencies\.</);
+  // The heading names the failed check, so the repository card doesn't repeat it as a badge.
+  assert.deepEqual(dependencyRetry.match(/>Dependency check failed</g), [">Dependency check failed<"]);
+  assert.match(dependencyRetry, /<h1[^>]*>Dependency check failed<\/h1>/);
   assert.match(dependencyRetry, /checks the committed Go dependencies\. It runs any needed repository tests and Goa design checks locally\.[\s\S]*>Retry dependency check</);
   assert.doesNotMatch(dependencyRetry, />Test this commit</);
 
@@ -4271,6 +4294,11 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       type: "earlier_check",
       value: { check: "dependencies", commit: lostCheck.commit, module_path: lostCheck.module_path },
     }, `Highbay needs to finish the dependency check for ${lostCheck.module_path} at commit ${lostCheck.commit.slice(0, 7)} before you can run baseline tests here.`],
+    [{
+      // An earlier baseline can hold the slot after its tests pass.
+      type: "earlier_check",
+      value: { check: "baseline", commit: lostCheck.commit, module_path: lostCheck.module_path },
+    }, `Highbay needs to finish checking ${lostCheck.module_path} at commit ${lostCheck.commit.slice(0, 7)} before you can run baseline tests here.`],
     [{
       type: "reading_saved_check", value: {},
     }, "Highbay is recovering its saved repository check before you can run baseline tests here."],
@@ -4684,6 +4712,21 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(reviewHtml, /Fix imports first/);
   assert.match(reviewHtml, /Keep and start design/);
   assert.doesNotMatch(reviewHtml, />Start designing<|>Start migration<|Design my change/);
+  // The saved request moves beside the review, so the page leads with why
+  // design waits, then the affected files and each choice with its effect, and
+  // only then the check output and example files. The page heading names the
+  // review, so the card doesn't.
+  const reviewLead = reviewHtml.slice(0, reviewHtml.indexOf("<aside"));
+  assert.match(reviewHtml, /^<main class="workspace-main" data-layout="split"/);
+  assert.match(reviewLead, /<h1>Review existing service boundaries<\/h1>[\s\S]*Read your submitted request[\s\S]*Design is waiting because this commit breaks Highbay’s service boundary rules\.[\s\S]*Review affected files[\s\S]*Keep and start design<\/button><p>Only these exceptions may stay\. Highbay blocks new violations\.<\/p>[\s\S]*Fix imports first<\/button><p>Review a separate migration first\. Your request waits until it merges\.<\/p>[\s\S]*View check output[\s\S]*Examples by policy[\s\S]*services\/orders\/service\.go/);
+  assert.doesNotMatch(reviewLead, /Add refund alerts|<strong>Service boundary exceptions<\/strong>/);
+  // The count names the same items the choices keep: exceptions.
+  assert.match(reviewLead, />2 exceptions in commit /);
+  const oneException = renderToStaticMarkup(WorkspaceBriefStage({ ...pending, workspaceAdoption: {
+    ...reviewAdoption, service_imports: { ...reviewAdoption.service_imports, total: 1 },
+  } }));
+  assert.match(oneException, />1 exception in commit /);
+  assert.match(reviewHtml.slice(reviewLead.length), /<h2 id="highbay-saved-request"[^>]*>Your request<\/h2><p>Add refund alerts/);
   // A file no service owns leaves only Leave as is, names the file and says
   // what makes a migration possible.
   const unownedHtml = renderToStaticMarkup(WorkspaceBriefStage({
@@ -4695,7 +4738,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.doesNotMatch(unownedHtml, /Fix imports first/);
   assert.match(unownedHtml, /Keep and start design/);
   assert.match(unownedHtml, /3 Go files are outside every service in your design, so a migration can&#x27;t fix them/);
-  assert.match(unownedHtml, /Choose how to handle the existing service boundaries/);
+  assert.match(unownedHtml, /<aside[\s\S]*Your request is saved\./);
   assert.match(unownedHtml, /move each one into a service or delete it, commit your changes,[\s\S]*Check commit/);
   assert.equal(deliveryRowLabel({ ...pending.brief, state: "brief_saved" }, reviewAdoption), "Review existing service boundaries");
   queued.props.importReview.props.onChoose("leave_as_is");
@@ -4719,7 +4762,13 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
   const renewedReviewHtml = renderToStaticMarkup(needsRenewedReview);
   assert.match(renewedReviewHtml, />Keep existing exceptions</);
-  assert.match(renewedReviewHtml, /Review the exceptions found this time before continuing the saved request\./);
+  assert.match(renewedReviewHtml, /Design continues with only these exceptions\. Highbay blocks new violations\./);
+  // The rail says how far the request reached and names the earlier keep once, as history.
+  assert.match(renewedReviewHtml, /<aside[\s\S]*1 boundary exception kept at last review[\s\S]*The Architect read this request\./);
+  assert.equal(renewedReviewHtml.match(/kept at last review/g).length, 1);
+  // The review names the checked commit; the request repeats it only when it differs.
+  assert.doesNotMatch(renewedReviewHtml.slice(renewedReviewHtml.indexOf("<aside")), /Commit <code>/);
+  assert.match(reviewHtml.slice(reviewHtml.indexOf("<aside")), /Commit <code>aaaaaaa<\/code>/);
   assert.doesNotMatch(renewedReviewHtml, /Keep and start design|Design your request now|Fix imports first|Open Models/);
   needsRenewedReview.props.importReview.props.onChoose("leave_as_is");
   assert.deepEqual(startedPayloads.pop(), [
@@ -4958,7 +5007,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const heldHtml = renderToStaticMarkup(heldElement);
   assert.match(heldHtml, /Give every Go file a service before migrating/);
   assert.doesNotMatch(heldHtml, /Migrate to Golden Path first/);
-  assert.match(heldHtml, /Your request is saved\.[\s\S]*Service boundary exceptions/);
+  assert.match(heldHtml, /Give every Go file a service before migrating[\s\S]*Design is waiting because this commit breaks Highbay’s service boundary rules\.[\s\S]*<aside[\s\S]*Your request is saved\./);
   assert.doesNotMatch(heldHtml, /Fix imports first|Restart migration|Start migration/);
   assert.match(heldHtml, /Keep and start design/);
   assert.match(heldHtml, /One Go file is outside every service in your design, so a migration can&#x27;t fix it\. To migrate instead, move it into a service or delete it/);
@@ -5110,6 +5159,29 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(startedPayloads[3][1], repairedCommit);
   assert.deepEqual(startedPayloads[3][2], { type: "existing", value: { package_dir: "cmd/legacy" } });
   assert.equal(startedPayloads[3][3], undefined);
+  // Every saved start that asks the owner to choose moves the request beside
+  // the choice, below it on narrow screens, with a link to it.
+  const savedStrategyElement = WorkspaceBriefStage({
+    ...briefStageProps, migration: undefined,
+    brief: { ...briefStageProps.brief, delivery: { commit: startCommit, state: "queued" } },
+    workspaceAdoption: {
+      repository: { class: "go", source: "committed_tree", commit: startCommit, dirty: false, module_path: "example.com/orders",
+        main_packages: ["cmd/legacy"], findings: [] },
+      next_action: "send_request",
+    },
+  });
+  assert.notEqual(savedStrategyElement.props.savedStrategySelector, undefined);
+  for (const [name, element, choice] of [
+    ["service", restartWithServiceElement, "Main package"],
+    ["strategy", savedStrategyElement, "Where should Highbay start?"],
+  ]) {
+    const html = renderToStaticMarkup(element);
+    const lead = html.slice(0, html.indexOf("<aside"));
+    assert.match(html, /^<main class="workspace-main" data-layout="split"/, name);
+    assert.match(lead, new RegExp(`Read your submitted request[\\s\\S]*${choice.replace("?", "\\?")}`), name);
+    assert.doesNotMatch(lead, /Add refund alerts/, name);
+    assert.match(html.slice(lead.length), /<h2 id="highbay-saved-request"[^>]*>Your request<\/h2><p>Add refund alerts/, name);
+  }
 
   // ProjectHome hides the new-request composer while a repository migration is active
   // so Start designing never competes with migration or legacy cleanup actions.
@@ -5212,7 +5284,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       class: "go", source: "committed_tree", commit: "c".repeat(40), dirty: false,
       module_path: "example.com/orders", main_packages: ["cmd/orders"],
       findings: [{
-        code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present",
+        code: "go_work_present", severity: "blocker", title: "Go workspace files",
         detail: "Highbay tests this module on its own.",
         files: { type: "listed", value: { selection: "selected-commit", preview: [{ path: "go.work", regular: true }], total: 1 } },
       }],
@@ -16556,8 +16628,11 @@ test("Project channel and live workspace rows preserve reading and focus", async
     "a window too short for the stage and the panel's height fits the panel to what is left");
   assert.ok(/\.channel-jump\{[^}]*flex:none/.test(css) && !/\.channel-jump\{[^}]*position:absolute/.test(css),
     "Jump to latest is a row under the messages, never a layer over them");
-  assert.equal(css.match(/body:has\(#highbay-workspace-view>\.workspace-activity-panel\)\{[^}]*scroll-padding-block-end:/g)?.length, 2,
-    "body, which scrolls while the Agents box shows, stops focused controls clear of the box at every width");
+  const activityBodyScrollPadding = [...css.matchAll(
+    /body:has\(#highbay-workspace-view>\.workspace-activity-panel\)\{[^}]*scroll-padding-block-end:([^;}]+)/g,
+  )].map(([, value]) => value);
+  assert.deepEqual(activityBodyScrollPadding, ["calc(var(--workspace-activity-h)+var(--s6))"],
+    "the body leaves space for the Agents box and focus outlines at every width");
   assert.equal(/\.agent-you-callout/.test(css), false,
     "deleted .agent-you-callout must not linger in compiled views.html CSS");
   assert.ok(/\.arrival-toast::?before\{[^}]*inline-size:3px[^}]*background:var\(--accent\)/.test(css),
@@ -21344,7 +21419,7 @@ test("Check again on a blocked commit says so once its own read still finds the 
       repository: {
         class: "go", source: "committed_tree", commit, dirty: false, module_path: "example.com/orders",
         main_packages: [],
-        findings: [{ code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present", detail: "Found go.work.", files: noFindingFiles }],
+        findings: [{ code: "go_work_present", severity: "blocker", title: "Go workspace files", detail: "Found go.work.", files: noFindingFiles }],
       },
       next_action: "resolve_findings",
     });
@@ -21395,14 +21470,14 @@ test("Check again on a blocked commit says so once its own read still finds the 
   }
 });
 
-test("repository finding paths page from the selected finding and offer a recheck when it changes", async () => {
+test("repository finding pages keep the selected row and refuse replaced evidence", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
   const built = buildSync({
-    entryPoints: [path.join(dirname, "src/features/project/repository-finding-files.tsx")],
+    entryPoints: [path.join(dirname, "src/features/project/affected-files-pane.tsx")],
     bundle: true, format: "cjs", platform: "node", write: false,
     external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*"],
   });
@@ -21410,58 +21485,97 @@ test("repository finding paths page from the selected finding and offer a rechec
   vm.runInNewContext(built.outputFiles[0].text, {
     module: view, exports: view.exports, AbortController, URL, URLSearchParams, Intl, TextEncoder,
     window: dom.window, document: dom.window.document, require: uiRequire,
+    HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
   });
   const globals = { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true };
   const previous = Object.fromEntries(Object.keys(globals).map((name) => [name, globalThis[name]]));
   Object.assign(globalThis, globals);
   const root = createRoot(dom.window.document.getElementById("root"));
   try {
+    const document = dom.window.document;
     const paths = Array.from({ length: 82 }, (_, index) => `gen/orders/hand-${String(index).padStart(2, "0")}.go`);
-    const entries = paths.map((path) => ({ path, regular: true }));
+    const entries = paths.map((path, index) => ({ path, regular: index !== 28 && index !== 29 }));
     const requests = [];
-    const opened = [];
+    let failNext = true;
     let rechecked = false;
+    const onClose = () => root.render(null);
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
     const props = {
-      files: { selection: "warn-gen", preview: entries.slice(0, 5), total: paths.length },
-      selected: paths[0],
-      disabled: false,
+      selection: { kind: "finding", selection: "warn-gen", title: "Unmarked generated files", opening: { kind: "list" }, opener },
+      disabled: false, onClose, onRecheck: () => { rechecked = true; },
       request: async (operation, payload) => {
         requests.push({ operation, ...payload });
-        if (payload.cursor === undefined) {
-          return { ok: true, result: { files: entries.slice(0, 40), total: paths.length, next_cursor: "page-two" } };
+        if (operation === "get_repository_finding_file" && payload.path === paths[2]) {
+          return { ok: false, status: 409, message: "The finding was replaced while reading the file." };
         }
-        if (payload.cursor === "page-two") {
-          return { ok: true, result: { files: entries.slice(40, 80), total: paths.length, next_cursor: "page-three" } };
+        if (operation === "get_repository_finding_file") return {
+          ok: true, result: { path: payload.path, version: { type: "local", value: {} },
+            content: { type: "text", value: "package orders\n" } },
+        };
+        if (payload.cursor === "third") return { ok: false, status: 409, message: "The finding changed." };
+        if (payload.cursor === "second") {
+          if (failNext) {
+            failNext = false;
+            return { ok: false, status: 503, message: "Could not load the next page." };
+          }
+          return { ok: true, result: { files: entries.slice(15, 30), offset: 15, total: paths.length,
+            previous_cursor: "first", next_cursor: "third" } };
         }
-        return { ok: false, status: 409, message: "stale selection" };
+        return { ok: true, result: { files: entries.slice(0, 15), offset: 0, total: paths.length, next_cursor: "second" } };
       },
-      onOpen: (selection) => opened.push(selection),
-      onRecheck: () => { rechecked = true; },
     };
-    await React.act(async () => root.render(React.createElement(view.exports.RepositoryFindingFiles, props)));
-    const fileRows = () => Array.from(dom.window.document.querySelectorAll(".adoption-file-list button"));
-    const more = () => dom.window.document.querySelector(".adoption-actions button");
-    const first = fileRows()[0];
-    assert.deepEqual(fileRows().map((row) => row.textContent), paths.slice(0, 5));
-    assert.equal(requests.length, 0, "Discover only loads the file preview until the owner asks for more");
-    first.click();
-    assert.deepEqual(opened.map(({ selection, path }) => ({ selection, path })), [{ selection: "warn-gen", path: paths[0] }]);
-    await React.act(async () => more().click());
-    assert.deepEqual(fileRows().map((row) => row.textContent), paths.slice(0, 40));
-    assert.equal(fileRows()[0], first, "the same file row survives when the first page replaces the preview");
-    await React.act(async () => more().click());
-    assert.deepEqual(fileRows().map((row) => row.textContent), paths.slice(0, 80));
-    await React.act(async () => more().click());
-    assert.deepEqual(requests, [
-      { operation: "list_repository_finding_files", selection: "warn-gen", cursor: undefined },
-      { operation: "list_repository_finding_files", selection: "warn-gen", cursor: "page-two" },
-      { operation: "list_repository_finding_files", selection: "warn-gen", cursor: "page-three" },
-    ]);
-    assert.match(dom.window.document.querySelector('[role="alert"]').textContent, /The repository changed/);
-    assert.ok(fileRows().every((row) => row.disabled));
-    assert.equal(more().textContent, "Check again");
-    more().click();
+    await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, props)));
+    const fileRows = () => Array.from(document.querySelectorAll(".file-review-rows button"));
+    const button = (text) => Array.from(document.querySelectorAll("button")).find((item) => item.textContent === text);
+    const pagePaths = () => fileRows().map((item) => item.dataset.fileKey);
+    const availabilityNotes = () => Array.from(document.querySelectorAll(".file-review-list p"), (note) => note.textContent)
+      .filter((note) => note === "Highbay can show text from regular files only.");
+    assert.deepEqual(pagePaths(), paths.slice(0, 15));
+    assert.deepEqual(availabilityNotes(), [], "an openable page needs no availability note");
+    await React.act(async () => button("Next paths").click());
+    assert.deepEqual(pagePaths(), paths.slice(0, 15), "a failed page read keeps the last usable list");
+    assert.match(document.querySelector('[role="alert"]').textContent, /next page/);
+    await React.act(async () => button("Try again").click());
+    const openablePaths = paths.slice(15, 28);
+    const unavailable = Array.from(document.querySelectorAll("[data-non-regular]"));
+    assert.deepEqual(unavailable.map((path) => path.textContent), paths.slice(28, 30));
+    assert.deepEqual(unavailable.map((path) => path.lastChild.textContent), ["hand-28.go", "hand-29.go"],
+      "an unavailable path in a folder group shows its name under the folder label");
+    assert.deepEqual(unavailable.map((path) => path.nextElementSibling.textContent), ["Unavailable", "Unavailable"]);
+    assert.equal(availabilityNotes().length, 1, "the mixed page explains all unavailable paths once");
+    assert.deepEqual(pagePaths(), openablePaths, "only the regular paths open");
+    const row = fileRows()[5];
+    const body = document.querySelector(".dp-body");
+    body.scrollTop = 147;
+    await React.act(async () => row.click());
+    assert.equal(document.querySelector(".dp h2").textContent, paths[20]);
+    assert.match(document.querySelector(".dp-body").textContent, /Current local file/);
+    assert.equal(document.querySelector(".file-review-list").hidden, true);
+    assert.equal(body.scrollTop, 0);
+    await React.act(async () => document.querySelector('button[aria-label="Back to affected paths"]').click());
+    assert.equal(document.activeElement === row, true, "Back focuses the original row");
+    assert.equal(body.scrollTop, 147);
+    assert.deepEqual(pagePaths(), openablePaths);
+    assert.equal(requests.filter(({ operation }) => operation === "list_repository_finding_files").length, 3);
+    await React.act(async () => button("Previous paths").click());
+    assert.deepEqual(pagePaths(), paths.slice(0, 15));
+    assert.deepEqual(availabilityNotes(), [], "the reason leaves with the unavailable paths");
+    await React.act(async () => button("Next paths").click());
+    await React.act(async () => button("Next paths").click());
+    assert.match(document.querySelector('[role="alert"]').textContent, /finding changed/);
+    assert.deepEqual(pagePaths(), []);
+    button("Check again").click();
     assert.equal(rechecked, true);
+    await React.act(async () => document.querySelector(".dp-close").click());
+    assert.equal(document.activeElement === opener, true, "Close returns to the Discover action");
+    await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, props)));
+    await React.act(async () => fileRows()[2].click());
+    assert.match(document.querySelector('.dp-body > .adoption-file-content > [role="alert"]').textContent, /replaced while reading/);
+    await React.act(async () => document.querySelector('button[aria-label="Back to affected paths"]').click());
+    assert.deepEqual(pagePaths(), [], "a stale file read invalidates its parent list");
+    assert.equal(document.activeElement === button("Check again"), true, "Back focuses the recovery action for the replaced list");
   } finally {
     await React.act(async () => root.unmount());
     Object.assign(globalThis, previous);
@@ -21472,8 +21586,8 @@ test("repository finding paths page from the selected finding and offer a rechec
 test("file path labels keep look-alike names apart in every Build and Discover list", async () => {
   const entry = `
     export { displayFilePath } from "./src/domain/file-paths.ts";
-    export { RepositoryFindingFiles, RepositoryFindingFilePane } from "./src/features/project/repository-finding-files.tsx";
-    export { ServiceImportFiles } from "./src/features/project/service-import-files.tsx";
+    export { RepositoryFindingFiles } from "./src/features/project/repository-finding-files.tsx";
+    export { AffectedFilesPane } from "./src/features/project/affected-files-pane.tsx";
     export { BaselineTestSourceView } from "./src/features/project/baseline-test-source.tsx";
     export { BuildView } from "./src/features/build/build-view.tsx";
     export { BuildDetailPane } from "./src/features/build/build-detail.tsx";
@@ -21585,34 +21699,50 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     })));
     assert.equal(document.querySelector(".build-copy-missing-match code").textContent, labelOf[edge]);
 
-    // Discover: a finding's files, the refused imports, and the starting test source.
+    // Discover: a concrete example keeps its original path while the source
+    // title and the search list show the printable label.
+    const reopen = document.createElement("button");
+    document.body.append(reopen);
+    const selection = { kind: "finding", selection: "warn-gen", title: "Unmarked generated files", opening: { kind: "file", path: trailing }, opener: reopen };
+    const fileProps = { disabled: false, onClose: () => {}, onRecheck: () => {} };
     await React.act(async () => root.render(React.createElement(React.Fragment, null,
       React.createElement(labels.RepositoryFindingFiles, {
-        files: { selection: "warn-gen", preview: [{ path: trailing, regular: true }, { path: edge, regular: false }], total: 2 },
-        selected: undefined, disabled: false, request: async () => ({ ok: false, status: 503, message: "unused" }),
-        onOpen: () => {}, onRecheck: () => {},
+        files: { selection: "warn-gen", preview: [{ path: trailing, regular: true }], total: 1 },
+        disabled: false, onOpen: () => {},
       }),
-      React.createElement(labels.RepositoryFindingFilePane, {
-        read: { selected: { selection: "warn-gen", path: trailing }, status: "ready",
-          file: { path: trailing, version: { type: "committed", value: "b".repeat(40) }, content: { type: "text", value: "package a\n" } } },
-        disabled: false, onClose: () => {}, onRetry: () => {}, onRecheck: () => {},
+      React.createElement(labels.AffectedFilesPane, {
+        ...fileProps, selection,
+        request: async (_operation, payload) => {
+          assert.equal(payload.path, trailing);
+          return { ok: true, result: { path: trailing, version: { type: "committed", value: "b".repeat(40) },
+            content: { type: "text", value: "package a\n" } } };
+        },
       }),
     )));
-    assert.deepEqual(texts(document, ".adoption-file-list code"), [trailingLabel, labelOf[edge]]);
+    assert.deepEqual(texts(document, ".adoption-file-group code"), [trailingLabel]);
     assert.equal(document.querySelector(".dp-head h2")?.textContent, trailingLabel);
     assert.equal(document.querySelector(".source-code").getAttribute("aria-label"), trailingLabel);
 
-    await React.act(async () => root.render(React.createElement(labels.ServiceImportFiles, {
-      opID: "op-1", commit: "c".repeat(40), selected: trailing, disabled: false,
-      summary: [{ policy: "Services import only their own packages", file: plain, count: 1, detail: "" },
-        { policy: "Generated code stays generated", file: trailing, count: 1, detail: "" }],
-      request: async (operation) => operation === "get_service_import_file"
-        ? { ok: true, result: { op_id: "op-1", commit: "c".repeat(40), path: trailing, findings: [],
-          content: { type: "source", value: { text: "package a\n", refused_lines: [] } } } }
-        : { ok: true, result: { groups: [] } },
-      onOpen: () => {}, onClose: () => {},
+    const unavailableExample = JSDOM.fragment(renderToStaticMarkup(React.createElement(labels.RepositoryFindingFiles, {
+      files: { selection: "warn-gen", preview: [{ path: trailing, regular: false }], total: 1 },
+      disabled: false, onOpen: () => {},
     })));
-    assert.deepEqual(texts(document, ".adoption-file-list code"), [plainLabel, trailingLabel]);
+    assert.deepEqual(texts(unavailableExample, ".adoption-file-group code"), [trailingLabel]);
+    assert.deepEqual(texts(unavailableExample, ".adoption-baseline-copy"), [
+      "Unavailable", "Highbay can show text from regular files only.",
+    ]);
+    assert.equal(unavailableExample.querySelector("button"), null, "a lone unavailable example has no list or source action");
+
+    await React.act(async () => root.render(React.createElement(labels.AffectedFilesPane, {
+      ...fileProps, key: "service", selection: { kind: "imports", opID: "op-1", commit: "c".repeat(40),
+        opening: { kind: "file", path: trailing }, opener: reopen },
+      request: async (operation, payload) => {
+        assert.equal(operation, "get_service_import_file");
+        assert.equal(payload.path, trailing);
+        return { ok: true, result: { op_id: "op-1", commit: "c".repeat(40), path: trailing, findings: [],
+          content: { type: "source", value: { text: "package a\n", refused_lines: [] } } } };
+      },
+    })));
     assert.equal(document.querySelector(".dp-head h2")?.textContent, trailingLabel);
     assert.equal(document.querySelector(".source-code").getAttribute("aria-label"), trailingLabel);
 

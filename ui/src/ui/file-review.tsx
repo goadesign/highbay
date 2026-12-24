@@ -9,9 +9,13 @@ export interface FileReviewEntry {
   key: string;
   name: string;
   status?: string;
+  nonRegular?: boolean;
+  detail?: string;
 }
 
 // FileReviewRows labels consecutive files in the same folder while keeping page order.
+// A grouped path that cannot open shows its name under that folder label, and
+// keeps its full path as text for assistive technology.
 export function FileReviewRows({ label, files, disabled, onOpen }: {
   label: string;
   files: readonly FileReviewEntry[];
@@ -25,18 +29,25 @@ export function FileReviewRows({ label, files, disabled, onOpen }: {
       const sameAsNext = parent !== "" && parentPath(files[index + 1]?.name) === parent;
       const basename = file.name.slice(parent.length);
       const dot = basename.lastIndexOf(".");
+      const name = <>
+        <code className="file-review-name">
+          {dot <= 0 ? basename : <>{basename.slice(0, dot)}<span>{basename.slice(dot)}</span></>}
+        </code>
+        {parent === "" || sameAsPrevious || sameAsNext
+          ? null : <code className="file-review-parent" aria-hidden="true">{parent}</code>}
+      </>;
       return <li className="file-review-row" key={file.key}>
         {!sameAsPrevious && sameAsNext
           ? <code className="file-review-parent file-review-folder" aria-hidden="true">{parent}</code> : null}
-        <LinkButton variant="text" data-file-key={file.key} aria-label={`Open ${file.name}`} disabled={disabled}
-          onClick={(event) => onOpen(file.key, event.currentTarget)}>
-          <code className="file-review-name">
-            {dot <= 0 ? basename : <>{basename.slice(0, dot)}<span>{basename.slice(dot)}</span></>}
-          </code>
-          {parent === "" || sameAsPrevious || sameAsNext
-            ? null : <code className="file-review-parent" aria-hidden="true">{parent}</code>}
-        </LinkButton>
+        {file.nonRegular ? <code className="file-review-name" data-non-regular>
+          {sameAsPrevious || sameAsNext
+            ? <><span className="highbay-visually-hidden">{parent}</span>{basename}</> : file.name}
+        </code> : (
+          <LinkButton variant="text" data-file-key={file.key} aria-label={`Open ${file.name}`} disabled={disabled}
+            onClick={(event) => onOpen(file.key, event.currentTarget)}>{name}</LinkButton>
+        )}
         {file.status === undefined ? null : <span className="file-review-kind">{file.status}</span>}
+        {file.detail === undefined ? null : <span className="file-review-kind" data-file-detail>{file.detail}</span>}
       </li>;
     })}
   </ul>;
@@ -44,11 +55,12 @@ export function FileReviewRows({ label, files, disabled, onOpen }: {
 
 // FileReviewPager keeps navigation buttons mounted for any multi-page list,
 // even while a read leaves neither direction available.
-export function FileReviewPager({ offset, shown, total, matching = false, navigation }: {
+export function FileReviewPager({ offset, shown, total, matching = false, unit = "file", navigation }: {
   offset: number;
   shown: number;
   total: number;
   matching?: boolean;
+  unit?: "file" | "path";
   navigation?: {
     busy: boolean;
     onPrevious?: () => void;
@@ -58,13 +70,13 @@ export function FileReviewPager({ offset, shown, total, matching = false, naviga
   const first = (offset + 1).toLocaleString();
   const last = (offset + shown).toLocaleString();
   const count = total.toLocaleString();
-  const files = matching ? "matching files" : "files";
-  const oneFile = matching ? "matching file" : "file";
-  let range = `${count} ${total === 1 ? oneFile : files}`;
+  const singular = matching ? "matching " + unit : unit;
+  const plural = singular + "s";
+  let range = `${count} ${total === 1 ? singular : plural}`;
   if (shown > 0 && shown < total) {
-    range = shown === 1
-      ? `${matching ? "Matching file" : "File"} ${first} of ${count}`
-      : `${matching ? "Matching files" : "Files"} ${first}–${last} of ${count}`;
+    const label = shown === 1 ? singular : plural;
+    const position = shown === 1 ? first : `${first}–${last}`;
+    range = `${label[0].toUpperCase()}${label.slice(1)} ${position} of ${count}`;
   }
   const previousDisabled = navigation?.busy === true || navigation?.onPrevious === undefined;
   const nextDisabled = navigation?.busy === true || navigation?.onNext === undefined;
@@ -72,9 +84,9 @@ export function FileReviewPager({ offset, shown, total, matching = false, naviga
     <p role="status">{range}</p>
     {navigation === undefined ? null : <div className="workspace-actions">
       <Button variant="secondary" aria-disabled={previousDisabled} tabIndex={previousDisabled ? -1 : undefined}
-        onClick={() => { if (!previousDisabled) navigation.onPrevious?.(); }}>Previous files</Button>
+        onClick={() => { if (!previousDisabled) navigation.onPrevious?.(); }}>Previous {unit}s</Button>
       <Button variant="secondary" aria-disabled={nextDisabled} tabIndex={nextDisabled ? -1 : undefined}
-        onClick={() => { if (!nextDisabled) navigation.onNext?.(); }}>Next files</Button>
+        onClick={() => { if (!nextDisabled) navigation.onNext?.(); }}>Next {unit}s</Button>
     </div>}
   </div>;
 }

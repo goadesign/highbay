@@ -4752,8 +4752,9 @@ func ValidateBeginChangeResultDependencyFloorBlockTransport(value *BeginChangeRe
 
 // BeginChangeResultEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
 type BeginChangeResultEarlierRepositoryCheckTransport struct {
-	// The work Highbay must settle: dependencies for the design dependency check
-	// or baseline for baseline tests.
+	// Which check holds the slot: dependencies for the design dependency check, or
+	// baseline for the baseline check, while its tests run or, after they pass,
+	// while Highbay checks the committed design.
 	Check *string `json:"check"`
 	// Exact commit read by the earlier check.
 	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
@@ -4969,8 +4970,10 @@ type BeginChangeResultRepositoryCheckWaitTransport struct {
 	// The selected checkout's step whose operation must wait. A stopped check or
 	// failed baseline still owns its existing evidence.
 	BlockedStep *string `json:"blocked_step"`
-	// Whether the owner can save a request for the checked-out commit while it
-	// waits.
+	// Whether start_repository_brief saves a new request on the checked-out commit
+	// now, while the step waits. False when blocked_step itself refuses a new
+	// request, as prepare_dependency_update does, or while an earlier baseline's
+	// tests run.
 	AcceptsRequests *bool `json:"accepts_requests"`
 }
 
@@ -6229,8 +6232,9 @@ func ValidateBeginMigrationChangeResultDependencyFloorBlockTransport(value *Begi
 
 // BeginMigrationChangeResultEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultEarlierRepositoryCheckTransport struct {
-	// The work Highbay must settle: dependencies for the design dependency check
-	// or baseline for baseline tests.
+	// Which check holds the slot: dependencies for the design dependency check, or
+	// baseline for the baseline check, while its tests run or, after they pass,
+	// while Highbay checks the committed design.
 	Check *string `json:"check"`
 	// Exact commit read by the earlier check.
 	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
@@ -6446,8 +6450,10 @@ type BeginMigrationChangeResultRepositoryCheckWaitTransport struct {
 	// The selected checkout's step whose operation must wait. A stopped check or
 	// failed baseline still owns its existing evidence.
 	BlockedStep *string `json:"blocked_step"`
-	// Whether the owner can save a request for the checked-out commit while it
-	// waits.
+	// Whether start_repository_brief saves a new request on the checked-out commit
+	// now, while the step waits. False when blocked_step itself refuses a new
+	// request, as prepare_dependency_update does, or while an earlier baseline's
+	// tests run.
 	AcceptsRequests *bool `json:"accepts_requests"`
 }
 
@@ -14443,8 +14449,9 @@ func ValidateGetBriefResultDependencyFloorBlockTransport(value *GetBriefResultDe
 
 // GetBriefResultEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
 type GetBriefResultEarlierRepositoryCheckTransport struct {
-	// The work Highbay must settle: dependencies for the design dependency check
-	// or baseline for baseline tests.
+	// Which check holds the slot: dependencies for the design dependency check, or
+	// baseline for the baseline check, while its tests run or, after they pass,
+	// while Highbay checks the committed design.
 	Check *string `json:"check"`
 	// Exact commit read by the earlier check.
 	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
@@ -14698,8 +14705,10 @@ type GetBriefResultRepositoryCheckWaitTransport struct {
 	// The selected checkout's step whose operation must wait. A stopped check or
 	// failed baseline still owns its existing evidence.
 	BlockedStep *string `json:"blocked_step"`
-	// Whether the owner can save a request for the checked-out commit while it
-	// waits.
+	// Whether start_repository_brief saves a new request on the checked-out commit
+	// now, while the step waits. False when blocked_step itself refuses a new
+	// request, as prepare_dependency_update does, or while an earlier baseline's
+	// tests run.
 	AcceptsRequests *bool `json:"accepts_requests"`
 }
 

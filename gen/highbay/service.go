@@ -565,9 +565,9 @@ type Service interface {
 	// Read an exact file named by the current repository finding. Return its text
 	// and source, or the reason its text cannot be shown.
 	GetRepositoryFindingFile(context.Context, *GetRepositoryFindingFilePayload) (res *RepositoryFindingFile, err error)
-	// List the files that the service source findings of the current passing
-	// baseline check name, grouped by rule family, one bounded page at a time. The
-	// project owner opens one with get_service_import_file.
+	// List one page of distinct matching files named by the current passing
+	// baseline check, with all the check's rule counts. The project owner opens a
+	// file with get_service_import_file.
 	ListServiceImportFiles(context.Context, *ListServiceImportFilesPayload) (res *ServiceImportFilePage, err error)
 	// Open one file named by the current baseline check's service source findings.
 	// Highbay reads it from the commit that check tested and returns its findings
@@ -609,9 +609,9 @@ type Service interface {
 	// choices returns the saved brief.
 	StartRepositoryBrief(context.Context, *StartRepositoryBriefPayload) (res *SubmittedBrief, err error)
 	// Start design for a saved request, retry a failed dependency or service
-	// check, or choose a newer commit before the first proposal. Starting design
-	// authorizes Highbay to run the committed design with the owner's file and
-	// network access to check services without a committed inventory. Highbay
+	// check, or choose a different commit before the first proposal. Starting
+	// design authorizes Highbay to run the committed design with the owner's file
+	// and network access to check services without a committed inventory. Highbay
 	// retains the words and files. To restart a saved migration before the
 	// Architect opens its separate request, pass the current commit with a passing
 	// baseline and omit strategy. Highbay keeps the original migrate-first choice
@@ -3692,8 +3692,9 @@ type EarlierProposal struct {
 // on the selected checkout. Its commands may still run, or its outcome or
 // follow-up may still be pending.
 type EarlierRepositoryCheck struct {
-	// The work Highbay must settle: dependencies for the design dependency check
-	// or baseline for baseline tests.
+	// Which check holds the slot: dependencies for the design dependency check, or
+	// baseline for the baseline check, while its tests run or, after they pass,
+	// while Highbay checks the committed design.
 	Check string
 	// Exact commit read by the earlier check.
 	Commit RepositoryCommit
@@ -4389,7 +4390,11 @@ type ListProposalCommandFilesPayload struct {
 type ListRepositoryFindingFilesPayload struct {
 	// The selection in the repository finding's file summary.
 	Selection RepositoryFindingFileSelection
-	// Cursor returned for the next page of these files. Omit for the first page.
+	// Case-insensitive substring of a path or its printable label. Omit to list
+	// all paths.
+	Query *string
+	// Cursor returned for an adjacent page of this finding and search. Omit for
+	// the first page.
 	Cursor *string
 }
 
@@ -4401,7 +4406,13 @@ type ListServiceImportFilesPayload struct {
 	OpID string
 	// The commit that check tested.
 	Commit RepositoryCommit
-	// Next cursor from an earlier page of the same check. Omit for the first page.
+	// Case-insensitive substring of a path or its printable label. Omit to list
+	// all paths in the selected rule or check.
+	Query *string
+	// The rule to search. Omit to search all rules.
+	Category *ServiceImportCategory
+	// Cursor for an adjacent page of the same check, search and rule. Omit for the
+	// first page.
 	Cursor *string
 }
 
@@ -5718,8 +5729,10 @@ type RepositoryCheckWait struct {
 	// The selected checkout's step whose operation must wait. A stopped check or
 	// failed baseline still owns its existing evidence.
 	BlockedStep string
-	// Whether the owner can save a request for the checked-out commit while it
-	// waits.
+	// Whether start_repository_brief saves a new request on the checked-out commit
+	// now, while the step waits. False when blocked_step itself refuses a new
+	// request, as prepare_dependency_update does, or while an earlier baseline's
+	// tests run.
 	AcceptsRequests bool
 }
 
@@ -5795,9 +5808,13 @@ type RepositoryFindingFileContentBranchText string
 type RepositoryFindingFilePage struct {
 	// Paths in this page, in the same order as the finding preview.
 	Files []*RepositoryFindingPath
-	// Number of distinct paths in the selected finding across all pages.
+	// Number of matching paths before this page.
+	Offset int
+	// Number of distinct paths in the finding that match the applied query.
 	Total int
-	// Cursor for the next page of the same finding. Absent after the last page.
+	// Cursor for the preceding page of the same finding and search.
+	PreviousCursor *string
+	// Cursor for the following page of the same finding and search.
 	NextCursor *string
 }
 
@@ -6339,19 +6356,6 @@ type ServiceImportFile struct {
 	Content CheckedSourceContent
 }
 
-// Files with findings in one category, in the order the check found them. A
-// category can continue on the next page.
-type ServiceImportFileGroup struct {
-	// The rule family these files break.
-	Category ServiceImportCategory
-	// The rule family in the owner's words.
-	Policy string
-	// Number of files with findings in this category across every page.
-	Total int
-	// Module-relative paths of this page's files in the category.
-	Files []string
-}
-
 // ServiceImportFilePage is the result type of the highbay service
 // list_service_import_files method.
 type ServiceImportFilePage struct {
@@ -6359,9 +6363,18 @@ type ServiceImportFilePage struct {
 	OpID string
 	// The commit that check tested.
 	Commit RepositoryCommit
-	// This page's files by rule family.
-	Groups []*ServiceImportFileGroup
-	// Cursor for the next page of the same check's files. Absent on the last page.
+	// Matching files on this page.
+	Files []*ServiceImportPath
+	// Every rule reported by the check, with unfiltered counts.
+	Rules []*ServiceImportRule
+	// Number of matching files before this page.
+	Offset int
+	// Number of distinct files matching the applied query and rule across the
+	// check.
+	Total int
+	// Cursor for the preceding page of the same check, search and rule.
+	PreviousCursor *string
+	// Cursor for the following page of the same check, search and rule.
 	NextCursor *string
 }
 
@@ -6390,6 +6403,15 @@ type ServiceImportGroup struct {
 	Detail string
 }
 
+// A module-relative file named by service source findings, with each rule the
+// check found in it.
+type ServiceImportPath struct {
+	// The exact module-relative path to pass to get_service_import_file.
+	Path string
+	// Distinct rule families reported for the file.
+	Categories []ServiceImportCategory
+}
+
 // Service source findings on the passing baseline commit. Read the baseline
 // check output for every affected file and import.
 type ServiceImportReview struct {
@@ -6400,6 +6422,17 @@ type ServiceImportReview struct {
 	// Whether choosing migrate_first can assign every finding to a service. The
 	// server derives it from the exact findings.
 	Migration BoundaryMigration
+}
+
+// One service boundary rule reported by a baseline check, with its total
+// affected files before path filtering.
+type ServiceImportRule struct {
+	// The rule this check reported.
+	Category ServiceImportCategory
+	// The rule family in the owner's words.
+	Policy string
+	// Number of distinct files with findings under this rule.
+	Total int
 }
 
 // How to start a compiled project service command for one verification
@@ -18279,8 +18312,9 @@ func validatejsonEarlierProposalTransport(value *jsonEarlierProposalTransport) (
 
 // jsonEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
 type jsonEarlierRepositoryCheckTransport struct {
-	// The work Highbay must settle: dependencies for the design dependency check
-	// or baseline for baseline tests.
+	// Which check holds the slot: dependencies for the design dependency check, or
+	// baseline for the baseline check, while its tests run or, after they pass,
+	// while Highbay checks the committed design.
 	Check *string `json:"check"`
 	// Exact commit read by the earlier check.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
@@ -23182,8 +23216,10 @@ type jsonRepositoryCheckWaitTransport struct {
 	// The selected checkout's step whose operation must wait. A stopped check or
 	// failed baseline still owns its existing evidence.
 	BlockedStep *string `json:"blocked_step"`
-	// Whether the owner can save a request for the checked-out commit while it
-	// waits.
+	// Whether start_repository_brief saves a new request on the checked-out commit
+	// now, while the step waits. False when blocked_step itself refuses a new
+	// request, as prepare_dependency_update does, or while an earlier baseline's
+	// tests run.
 	AcceptsRequests *bool `json:"accepts_requests"`
 }
 
@@ -23363,9 +23399,13 @@ func validatejsonRepositoryFindingFileContentBranchTextTransport(value jsonRepos
 type jsonRepositoryFindingFilePageTransport struct {
 	// Paths in this page, in the same order as the finding preview.
 	Files []*jsonRepositoryFindingPathTransport `json:"files"`
-	// Number of distinct paths in the selected finding across all pages.
+	// Number of matching paths before this page.
+	Offset *repositoryFindingFilePageIntTransport `json:"offset"`
+	// Number of distinct paths in the finding that match the applied query.
 	Total *repositoryFindingFilePageIntTransport `json:"total"`
-	// Cursor for the next page of the same finding. Absent after the last page.
+	// Cursor for the preceding page of the same finding and search.
+	PreviousCursor *string `json:"previous_cursor,omitempty"`
+	// Cursor for the following page of the same finding and search.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
@@ -23377,14 +23417,14 @@ func validatejsonRepositoryFindingFilePageTransport(value *jsonRepositoryFinding
 	if value.Files == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
 	}
+	if value.Offset == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("offset", "body"))
+	}
 	if value.Total == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
 	}
-	if len(value.Files) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", value.Files, len(value.Files), 1, true))
-	}
-	if len(value.Files) > 40 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", value.Files, len(value.Files), 40, false))
+	if len(value.Files) > 15 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", value.Files, len(value.Files), 15, false))
 	}
 	for _, e := range value.Files {
 		if e != nil {
@@ -23393,9 +23433,14 @@ func validatejsonRepositoryFindingFilePageTransport(value *jsonRepositoryFinding
 			}
 		}
 	}
+	if value.Offset != nil {
+		if int(*value.Offset) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.offset", int(*value.Offset), 0, true))
+		}
+	}
 	if value.Total != nil {
-		if int(*value.Total) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", int(*value.Total), 1, true))
+		if int(*value.Total) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", int(*value.Total), 0, true))
 		}
 	}
 	return err
@@ -24815,60 +24860,24 @@ func validatejsonServiceImportCheckFailureTransport(value *jsonServiceImportChec
 	return err
 }
 
-// jsonServiceImportFileGroupTransport stores JSON fields until they have been validated.
-type jsonServiceImportFileGroupTransport struct {
-	// The rule family these files break.
-	Category *jsonServiceImportCategoryTransport `json:"category"`
-	// The rule family in the owner's words.
-	Policy *string `json:"policy"`
-	// Number of files with findings in this category across every page.
-	Total *serviceImportFileGroupIntTransport `json:"total"`
-	// Module-relative paths of this page's files in the category.
-	Files []string `json:"files"`
-}
-
-// validatejsonServiceImportFileGroupTransport checks decoded JSON before it becomes a service value.
-func validatejsonServiceImportFileGroupTransport(value *jsonServiceImportFileGroupTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Category == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("category", "body"))
-	}
-	if value.Policy == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("policy", "body"))
-	}
-	if value.Total == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
-	}
-	if value.Files == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
-	}
-	if value.Category != nil {
-		if !(string(*value.Category) == "other_service" || string(*value.Category) == "shared_package" || string(*value.Category) == "direct_pulse" || string(*value.Category) == "outside_service" || string(*value.Category) == "ignored_source" || string(*value.Category) == "client_files") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.category", string(*value.Category), []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
-		}
-	}
-	if value.Total != nil {
-		if int(*value.Total) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", int(*value.Total), 1, true))
-		}
-	}
-	if len(value.Files) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", value.Files, len(value.Files), 1, true))
-	}
-	return err
-}
-
 // jsonServiceImportFilePageTransport stores JSON fields until they have been validated.
 type jsonServiceImportFilePageTransport struct {
 	// The baseline check whose findings name these files.
 	OpID *string `json:"op_id"`
 	// The commit that check tested.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
-	// This page's files by rule family.
-	Groups []*jsonServiceImportFileGroupTransport `json:"groups"`
-	// Cursor for the next page of the same check's files. Absent on the last page.
+	// Matching files on this page.
+	Files []*jsonServiceImportPathTransport `json:"files"`
+	// Every rule reported by the check, with unfiltered counts.
+	Rules []*jsonServiceImportRuleTransport `json:"rules"`
+	// Number of matching files before this page.
+	Offset *serviceImportFilePageIntTransport `json:"offset"`
+	// Number of distinct files matching the applied query and rule across the
+	// check.
+	Total *serviceImportFilePageIntTransport `json:"total"`
+	// Cursor for the preceding page of the same check, search and rule.
+	PreviousCursor *string `json:"previous_cursor,omitempty"`
+	// Cursor for the following page of the same check, search and rule.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
@@ -24883,20 +24892,49 @@ func validatejsonServiceImportFilePageTransport(value *jsonServiceImportFilePage
 	if value.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
-	if value.Groups == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("groups", "body"))
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if value.Rules == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rules", "body"))
+	}
+	if value.Offset == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("offset", "body"))
+	}
+	if value.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
 	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
-	if len(value.Groups) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.groups", value.Groups, len(value.Groups), 1, true))
+	if len(value.Files) > 15 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", value.Files, len(value.Files), 15, false))
 	}
-	for _, e := range value.Groups {
+	for _, e := range value.Files {
 		if e != nil {
-			if err2 := validatejsonServiceImportFileGroupTransport(e); err2 != nil {
+			if err2 := validatejsonServiceImportPathTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if len(value.Rules) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.rules", value.Rules, len(value.Rules), 1, true))
+	}
+	for _, e := range value.Rules {
+		if e != nil {
+			if err2 := validatejsonServiceImportRuleTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Offset != nil {
+		if int(*value.Offset) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.offset", int(*value.Offset), 0, true))
+		}
+	}
+	if value.Total != nil {
+		if int(*value.Total) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", int(*value.Total), 0, true))
 		}
 	}
 	return err
@@ -25065,6 +25103,36 @@ func validatejsonServiceImportGroupTransport(value *jsonServiceImportGroupTransp
 	return err
 }
 
+// jsonServiceImportPathTransport stores JSON fields until they have been validated.
+type jsonServiceImportPathTransport struct {
+	// The exact module-relative path to pass to get_service_import_file.
+	Path *string `json:"path"`
+	// Distinct rule families reported for the file.
+	Categories []jsonServiceImportCategoryTransport `json:"categories"`
+}
+
+// validatejsonServiceImportPathTransport checks decoded JSON before it becomes a service value.
+func validatejsonServiceImportPathTransport(value *jsonServiceImportPathTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Categories == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("categories", "body"))
+	}
+	if len(value.Categories) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.categories", value.Categories, len(value.Categories), 1, true))
+	}
+	for _, e := range value.Categories {
+		if !(string(e) == "other_service" || string(e) == "shared_package" || string(e) == "direct_pulse" || string(e) == "outside_service" || string(e) == "ignored_source" || string(e) == "client_files") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.categories[*]", string(e), []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+		}
+	}
+	return err
+}
+
 // jsonServiceImportReviewTransport stores JSON fields until they have been validated.
 type jsonServiceImportReviewTransport struct {
 	// Total number of service source findings.
@@ -25121,6 +25189,43 @@ func validatejsonServiceImportReviewTransport(value *jsonServiceImportReviewTran
 			}
 		}
 
+	}
+	return err
+}
+
+// jsonServiceImportRuleTransport stores JSON fields until they have been validated.
+type jsonServiceImportRuleTransport struct {
+	// The rule this check reported.
+	Category *jsonServiceImportCategoryTransport `json:"category"`
+	// The rule family in the owner's words.
+	Policy *string `json:"policy"`
+	// Number of distinct files with findings under this rule.
+	Total *serviceImportFilePageIntTransport `json:"total"`
+}
+
+// validatejsonServiceImportRuleTransport checks decoded JSON before it becomes a service value.
+func validatejsonServiceImportRuleTransport(value *jsonServiceImportRuleTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Category == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("category", "body"))
+	}
+	if value.Policy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("policy", "body"))
+	}
+	if value.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if value.Category != nil {
+		if !(string(*value.Category) == "other_service" || string(*value.Category) == "shared_package" || string(*value.Category) == "direct_pulse" || string(*value.Category) == "outside_service" || string(*value.Category) == "ignored_source" || string(*value.Category) == "client_files") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.category", string(*value.Category), []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+		}
+	}
+	if value.Total != nil {
+		if int(*value.Total) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", int(*value.Total), 1, true))
+		}
 	}
 	return err
 }
@@ -35412,22 +35517,22 @@ func ValidatesendTeamMessagePayloadIntTransport(value sendTeamMessagePayloadIntT
 	return err
 }
 
-// serviceImportFileGroupIntTransport stores JSON fields until they have been validated.
-type serviceImportFileGroupIntTransport int
+// serviceImportFilePageIntTransport stores JSON fields until they have been validated.
+type serviceImportFilePageIntTransport int
 
 // UnmarshalJSON reads an exact whole JSON number and stores it within this type's
 // declared range. Decimal and exponent spellings do not change its value.
-func (value *serviceImportFileGroupIntTransport) UnmarshalJSON(data []byte) error {
+func (value *serviceImportFilePageIntTransport) UnmarshalJSON(data []byte) error {
 	number, err := rawjson.DecodeInteger[int](data)
 	if err != nil {
-		return fmt.Errorf("decode serviceImportFileGroupIntTransport integer: %w", err)
+		return fmt.Errorf("decode serviceImportFilePageIntTransport integer: %w", err)
 	}
-	*value = serviceImportFileGroupIntTransport(number)
+	*value = serviceImportFilePageIntTransport(number)
 	return nil
 }
 
-// ValidateserviceImportFileGroupIntTransport checks decoded JSON before it becomes a service value.
-func ValidateserviceImportFileGroupIntTransport(value serviceImportFileGroupIntTransport) (err error) {
+// ValidateserviceImportFilePageIntTransport checks decoded JSON before it becomes a service value.
+func ValidateserviceImportFilePageIntTransport(value serviceImportFilePageIntTransport) (err error) {
 
 	return err
 }
@@ -42529,11 +42634,8 @@ func validateRepositoryFindingFilePageOriginal(value *RepositoryFindingFilePage)
 	if value.Files == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "value"))
 	}
-	if len(value.Files) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.files", value.Files, len(value.Files), 1, true))
-	}
-	if len(value.Files) > 40 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.files", value.Files, len(value.Files), 40, false))
+	if len(value.Files) > 15 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.files", value.Files, len(value.Files), 15, false))
 	}
 	for _, e := range value.Files {
 		if e != nil {
@@ -42542,8 +42644,11 @@ func validateRepositoryFindingFilePageOriginal(value *RepositoryFindingFilePage)
 			}
 		}
 	}
-	if value.Total < 1 {
-		err = goa.MergeErrors(err, goa.InvalidRangeError("value.total", value.Total, 1, true))
+	if value.Offset < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.offset", value.Offset, 0, true))
+	}
+	if value.Total < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.total", value.Total, 0, true))
 	}
 	return err
 }
@@ -43003,38 +43108,67 @@ func validateServiceImportFindingOriginal(value *ServiceImportFinding) (err erro
 	return err
 }
 
-// validateServiceImportFileGroupOriginal checks the original typed value before JSON conversion.
-func validateServiceImportFileGroupOriginal(value *ServiceImportFileGroup) (err error) {
+// validateServiceImportFilePageOriginal checks the original typed value before JSON conversion.
+func validateServiceImportFilePageOriginal(value *ServiceImportFilePage) (err error) {
 	if value.Files == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "value"))
 	}
+	if value.Rules == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rules", "value"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if len(value.Files) > 15 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.files", value.Files, len(value.Files), 15, false))
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := validateServiceImportPathOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if len(value.Rules) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.rules", value.Rules, len(value.Rules), 1, true))
+	}
+	for _, e := range value.Rules {
+		if e != nil {
+			if err2 := validateServiceImportRuleOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Offset < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.offset", value.Offset, 0, true))
+	}
+	if value.Total < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.total", value.Total, 0, true))
+	}
+	return err
+}
+
+// validateServiceImportPathOriginal checks the original typed value before JSON conversion.
+func validateServiceImportPathOriginal(value *ServiceImportPath) (err error) {
+	if value.Categories == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("categories", "value"))
+	}
+	if len(value.Categories) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.categories", value.Categories, len(value.Categories), 1, true))
+	}
+	for _, e := range value.Categories {
+		if !(string(e) == "other_service" || string(e) == "shared_package" || string(e) == "direct_pulse" || string(e) == "outside_service" || string(e) == "ignored_source" || string(e) == "client_files") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.categories[*]", string(e), []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+		}
+	}
+	return err
+}
+
+// validateServiceImportRuleOriginal checks the original typed value before JSON conversion.
+func validateServiceImportRuleOriginal(value *ServiceImportRule) (err error) {
 	if !(string(value.Category) == "other_service" || string(value.Category) == "shared_package" || string(value.Category) == "direct_pulse" || string(value.Category) == "outside_service" || string(value.Category) == "ignored_source" || string(value.Category) == "client_files") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.category", string(value.Category), []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
 	}
 	if value.Total < 1 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.total", value.Total, 1, true))
-	}
-	if len(value.Files) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.files", value.Files, len(value.Files), 1, true))
-	}
-	return err
-}
-
-// validateServiceImportFilePageOriginal checks the original typed value before JSON conversion.
-func validateServiceImportFilePageOriginal(value *ServiceImportFilePage) (err error) {
-	if value.Groups == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("groups", "value"))
-	}
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	if len(value.Groups) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.groups", value.Groups, len(value.Groups), 1, true))
-	}
-	for _, e := range value.Groups {
-		if e != nil {
-			if err2 := validateServiceImportFileGroupOriginal(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
 	}
 	return err
 }
@@ -94802,8 +94936,11 @@ func EncodeRepositoryFindingFilePage(in *RepositoryFindingFilePage) ([]byte, err
 	var body *jsonRepositoryFindingFilePageTransport
 	{
 		body = &jsonRepositoryFindingFilePageTransport{
-			NextCursor: in.NextCursor,
+			PreviousCursor: in.PreviousCursor,
+			NextCursor:     in.NextCursor,
 		}
+		offset := repositoryFindingFilePageIntTransport(in.Offset)
+		body.Offset = &offset
 		total := repositoryFindingFilePageIntTransport(in.Total)
 		body.Total = &total
 		body.Files = make([]*jsonRepositoryFindingPathTransport, len(in.Files))
@@ -94843,8 +94980,11 @@ func ValidateRepositoryFindingFilePageValue(in *RepositoryFindingFilePage) error
 	var body *jsonRepositoryFindingFilePageTransport
 	{
 		body = &jsonRepositoryFindingFilePageTransport{
-			NextCursor: in.NextCursor,
+			PreviousCursor: in.PreviousCursor,
+			NextCursor:     in.NextCursor,
 		}
+		offset := repositoryFindingFilePageIntTransport(in.Offset)
+		body.Offset = &offset
 		total := repositoryFindingFilePageIntTransport(in.Total)
 		body.Total = &total
 		body.Files = make([]*jsonRepositoryFindingPathTransport, len(in.Files))
@@ -94888,8 +95028,10 @@ func DecodeRepositoryFindingFilePage(data []byte) (out *RepositoryFindingFilePag
 	}
 	{
 		out = &RepositoryFindingFilePage{
-			Total:      int(*body.Total),
-			NextCursor: body.NextCursor,
+			Offset:         int(*body.Offset),
+			Total:          int(*body.Total),
+			PreviousCursor: body.PreviousCursor,
+			NextCursor:     body.NextCursor,
 		}
 		out.Files = make([]*RepositoryFindingPath, len(body.Files))
 		for i, val := range body.Files {
@@ -98829,111 +98971,6 @@ func DecodeServiceImportFile(data []byte) (out *ServiceImportFile, err error) {
 	return out, nil
 }
 
-// EncodeServiceImportFileGroup turns a service value into JSON using the field names in the Goa design.
-func EncodeServiceImportFileGroup(in *ServiceImportFileGroup) ([]byte, error) {
-	if err := checkServiceImportFileGroupValue(in); err != nil {
-		return nil, fmt.Errorf("encode ServiceImportFileGroup JSON: %w", err)
-	}
-	if err := validateServiceImportFileGroupOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate ServiceImportFileGroup value: %w", err)
-	}
-	var body *jsonServiceImportFileGroupTransport
-	{
-		body = &jsonServiceImportFileGroupTransport{
-			Policy: &in.Policy,
-		}
-		category := jsonServiceImportCategoryTransport(in.Category)
-		body.Category = &category
-		total := serviceImportFileGroupIntTransport(in.Total)
-		body.Total = &total
-		body.Files = make([]string, len(in.Files))
-		for i, val := range in.Files {
-			body.Files[i] = val
-		}
-	}
-	if err := validatejsonServiceImportFileGroupTransport(body); err != nil {
-		return nil, fmt.Errorf("validate ServiceImportFileGroup JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode ServiceImportFileGroup JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateServiceImportFileGroupValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateServiceImportFileGroupValue(in *ServiceImportFileGroup) error {
-	if err := checkServiceImportFileGroupValue(in); err != nil {
-		return fmt.Errorf("validate ServiceImportFileGroup value: %w", err)
-	}
-	if err := validateServiceImportFileGroupOriginal(in); err != nil {
-		return fmt.Errorf("validate ServiceImportFileGroup value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "ServiceImportFileGroup")
-	}
-
-	var body *jsonServiceImportFileGroupTransport
-	{
-		body = &jsonServiceImportFileGroupTransport{
-			Policy: &in.Policy,
-		}
-		category := jsonServiceImportCategoryTransport(in.Category)
-		body.Category = &category
-		total := serviceImportFileGroupIntTransport(in.Total)
-		body.Total = &total
-		body.Files = make([]string, len(in.Files))
-		for i, val := range in.Files {
-			body.Files[i] = val
-		}
-	}
-	if err := validatejsonServiceImportFileGroupTransport(body); err != nil {
-		return fmt.Errorf("validate ServiceImportFileGroup value: %w", err)
-	}
-	return nil
-}
-
-// DecodeServiceImportFileGroup checks JSON field names from the Goa design and returns a service value.
-func DecodeServiceImportFileGroup(data []byte) (out *ServiceImportFileGroup, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode ServiceImportFileGroup JSON: %w", err)
-	}
-	if err := validateServiceImportFileGroupJSONValue("", root, ""); err != nil {
-		return out, fmt.Errorf("decode ServiceImportFileGroup JSON: %w", err)
-	}
-	var body *jsonServiceImportFileGroupTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode ServiceImportFileGroup JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode ServiceImportFileGroup JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode ServiceImportFileGroup JSON after first value: %w", err)
-	}
-	if err := validatejsonServiceImportFileGroupTransport(body); err != nil {
-		return out, fmt.Errorf("validate ServiceImportFileGroup JSON: %w", err)
-	}
-	{
-		out = &ServiceImportFileGroup{
-			Category: ServiceImportCategory(*body.Category),
-			Policy:   *body.Policy,
-			Total:    int(*body.Total),
-		}
-		out.Files = make([]string, len(body.Files))
-		for i, val := range body.Files {
-			out.Files[i] = val
-		}
-	}
-	return out, nil
-}
-
 // EncodeServiceImportFilePage turns a service value into JSON using the field names in the Goa design.
 func EncodeServiceImportFilePage(in *ServiceImportFilePage) ([]byte, error) {
 	if err := checkServiceImportFilePageValue(in); err != nil {
@@ -98945,18 +98982,31 @@ func EncodeServiceImportFilePage(in *ServiceImportFilePage) ([]byte, error) {
 	var body *jsonServiceImportFilePageTransport
 	{
 		body = &jsonServiceImportFilePageTransport{
-			OpID:       &in.OpID,
-			NextCursor: in.NextCursor,
+			OpID:           &in.OpID,
+			PreviousCursor: in.PreviousCursor,
+			NextCursor:     in.NextCursor,
 		}
 		commit := jsonRepositoryCommitTransport(in.Commit)
 		body.Commit = &commit
-		body.Groups = make([]*jsonServiceImportFileGroupTransport, len(in.Groups))
-		for i, val := range in.Groups {
+		offset := serviceImportFilePageIntTransport(in.Offset)
+		body.Offset = &offset
+		total := serviceImportFilePageIntTransport(in.Total)
+		body.Total = &total
+		body.Files = make([]*jsonServiceImportPathTransport, len(in.Files))
+		for i, val := range in.Files {
 			if val == nil {
-				body.Groups[i] = nil
+				body.Files[i] = nil
 				continue
 			}
-			body.Groups[i] = encodeServiceImportFileGroupToServiceImportFileGroupTransport(val)
+			body.Files[i] = encodeServiceImportPathToServiceImportPathTransport(val)
+		}
+		body.Rules = make([]*jsonServiceImportRuleTransport, len(in.Rules))
+		for i, val := range in.Rules {
+			if val == nil {
+				body.Rules[i] = nil
+				continue
+			}
+			body.Rules[i] = encodeServiceImportRuleToServiceImportRuleTransport(val)
 		}
 	}
 	if err := validatejsonServiceImportFilePageTransport(body); err != nil {
@@ -98987,18 +99037,31 @@ func ValidateServiceImportFilePageValue(in *ServiceImportFilePage) error {
 	var body *jsonServiceImportFilePageTransport
 	{
 		body = &jsonServiceImportFilePageTransport{
-			OpID:       &in.OpID,
-			NextCursor: in.NextCursor,
+			OpID:           &in.OpID,
+			PreviousCursor: in.PreviousCursor,
+			NextCursor:     in.NextCursor,
 		}
 		commit := jsonRepositoryCommitTransport(in.Commit)
 		body.Commit = &commit
-		body.Groups = make([]*jsonServiceImportFileGroupTransport, len(in.Groups))
-		for i, val := range in.Groups {
+		offset := serviceImportFilePageIntTransport(in.Offset)
+		body.Offset = &offset
+		total := serviceImportFilePageIntTransport(in.Total)
+		body.Total = &total
+		body.Files = make([]*jsonServiceImportPathTransport, len(in.Files))
+		for i, val := range in.Files {
 			if val == nil {
-				body.Groups[i] = nil
+				body.Files[i] = nil
 				continue
 			}
-			body.Groups[i] = encodeServiceImportFileGroupToServiceImportFileGroupTransport(val)
+			body.Files[i] = encodeServiceImportPathToServiceImportPathTransport(val)
+		}
+		body.Rules = make([]*jsonServiceImportRuleTransport, len(in.Rules))
+		for i, val := range in.Rules {
+			if val == nil {
+				body.Rules[i] = nil
+				continue
+			}
+			body.Rules[i] = encodeServiceImportRuleToServiceImportRuleTransport(val)
 		}
 	}
 	if err := validatejsonServiceImportFilePageTransport(body); err != nil {
@@ -99033,17 +99096,28 @@ func DecodeServiceImportFilePage(data []byte) (out *ServiceImportFilePage, err e
 	}
 	{
 		out = &ServiceImportFilePage{
-			OpID:       *body.OpID,
-			Commit:     RepositoryCommit(*body.Commit),
-			NextCursor: body.NextCursor,
+			OpID:           *body.OpID,
+			Commit:         RepositoryCommit(*body.Commit),
+			Offset:         int(*body.Offset),
+			Total:          int(*body.Total),
+			PreviousCursor: body.PreviousCursor,
+			NextCursor:     body.NextCursor,
 		}
-		out.Groups = make([]*ServiceImportFileGroup, len(body.Groups))
-		for i, val := range body.Groups {
+		out.Files = make([]*ServiceImportPath, len(body.Files))
+		for i, val := range body.Files {
 			if val == nil {
-				out.Groups[i] = nil
+				out.Files[i] = nil
 				continue
 			}
-			out.Groups[i] = decodeServiceImportFileGroupTransportToServiceImportFileGroup(val)
+			out.Files[i] = decodeServiceImportPathTransportToServiceImportPath(val)
+		}
+		out.Rules = make([]*ServiceImportRule, len(body.Rules))
+		for i, val := range body.Rules {
+			if val == nil {
+				out.Rules[i] = nil
+				continue
+			}
+			out.Rules[i] = decodeServiceImportRuleTransportToServiceImportRule(val)
 		}
 	}
 	return out, nil
@@ -99298,6 +99372,101 @@ func DecodeServiceImportGroup(data []byte) (out *ServiceImportGroup, err error) 
 	return out, nil
 }
 
+// EncodeServiceImportPath turns a service value into JSON using the field names in the Goa design.
+func EncodeServiceImportPath(in *ServiceImportPath) ([]byte, error) {
+	if err := checkServiceImportPathValue(in); err != nil {
+		return nil, fmt.Errorf("encode ServiceImportPath JSON: %w", err)
+	}
+	if err := validateServiceImportPathOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ServiceImportPath value: %w", err)
+	}
+	var body *jsonServiceImportPathTransport
+	{
+		body = &jsonServiceImportPathTransport{
+			Path: &in.Path,
+		}
+		body.Categories = make([]jsonServiceImportCategoryTransport, len(in.Categories))
+		for i, val := range in.Categories {
+			body.Categories[i] = jsonServiceImportCategoryTransport(val)
+		}
+	}
+	if err := validatejsonServiceImportPathTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ServiceImportPath JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ServiceImportPath JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateServiceImportPathValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateServiceImportPathValue(in *ServiceImportPath) error {
+	if err := checkServiceImportPathValue(in); err != nil {
+		return fmt.Errorf("validate ServiceImportPath value: %w", err)
+	}
+	if err := validateServiceImportPathOriginal(in); err != nil {
+		return fmt.Errorf("validate ServiceImportPath value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ServiceImportPath")
+	}
+
+	var body *jsonServiceImportPathTransport
+	{
+		body = &jsonServiceImportPathTransport{
+			Path: &in.Path,
+		}
+		body.Categories = make([]jsonServiceImportCategoryTransport, len(in.Categories))
+		for i, val := range in.Categories {
+			body.Categories[i] = jsonServiceImportCategoryTransport(val)
+		}
+	}
+	if err := validatejsonServiceImportPathTransport(body); err != nil {
+		return fmt.Errorf("validate ServiceImportPath value: %w", err)
+	}
+	return nil
+}
+
+// DecodeServiceImportPath checks JSON field names from the Goa design and returns a service value.
+func DecodeServiceImportPath(data []byte) (out *ServiceImportPath, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ServiceImportPath JSON: %w", err)
+	}
+	if err := validateServiceImportFilePageJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ServiceImportPath JSON: %w", err)
+	}
+	var body *jsonServiceImportPathTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ServiceImportPath JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ServiceImportPath JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ServiceImportPath JSON after first value: %w", err)
+	}
+	if err := validatejsonServiceImportPathTransport(body); err != nil {
+		return out, fmt.Errorf("validate ServiceImportPath JSON: %w", err)
+	}
+	{
+		out = &ServiceImportPath{
+			Path: *body.Path,
+		}
+		out.Categories = make([]ServiceImportCategory, len(body.Categories))
+		for i, val := range body.Categories {
+			out.Categories[i] = ServiceImportCategory(val)
+		}
+	}
+	return out, nil
+}
+
 // EncodeServiceImportReview turns a service value into JSON using the field names in the Goa design.
 func EncodeServiceImportReview(in *ServiceImportReview) ([]byte, error) {
 	if err := checkServiceImportReviewValue(in); err != nil {
@@ -99464,6 +99633,99 @@ func DecodeServiceImportReview(data []byte) (out *ServiceImportReview, err error
 			u := out.Migration
 			u.SetUnownedFiles((*ServiceFilesWithoutOwner)(obj))
 			out.Migration = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeServiceImportRule turns a service value into JSON using the field names in the Goa design.
+func EncodeServiceImportRule(in *ServiceImportRule) ([]byte, error) {
+	if err := checkServiceImportRuleValue(in); err != nil {
+		return nil, fmt.Errorf("encode ServiceImportRule JSON: %w", err)
+	}
+	if err := validateServiceImportRuleOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ServiceImportRule value: %w", err)
+	}
+	var body *jsonServiceImportRuleTransport
+	{
+		body = &jsonServiceImportRuleTransport{
+			Policy: &in.Policy,
+		}
+		category := jsonServiceImportCategoryTransport(in.Category)
+		body.Category = &category
+		total := serviceImportFilePageIntTransport(in.Total)
+		body.Total = &total
+	}
+	if err := validatejsonServiceImportRuleTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ServiceImportRule JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ServiceImportRule JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateServiceImportRuleValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateServiceImportRuleValue(in *ServiceImportRule) error {
+	if err := checkServiceImportRuleValue(in); err != nil {
+		return fmt.Errorf("validate ServiceImportRule value: %w", err)
+	}
+	if err := validateServiceImportRuleOriginal(in); err != nil {
+		return fmt.Errorf("validate ServiceImportRule value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ServiceImportRule")
+	}
+
+	var body *jsonServiceImportRuleTransport
+	{
+		body = &jsonServiceImportRuleTransport{
+			Policy: &in.Policy,
+		}
+		category := jsonServiceImportCategoryTransport(in.Category)
+		body.Category = &category
+		total := serviceImportFilePageIntTransport(in.Total)
+		body.Total = &total
+	}
+	if err := validatejsonServiceImportRuleTransport(body); err != nil {
+		return fmt.Errorf("validate ServiceImportRule value: %w", err)
+	}
+	return nil
+}
+
+// DecodeServiceImportRule checks JSON field names from the Goa design and returns a service value.
+func DecodeServiceImportRule(data []byte) (out *ServiceImportRule, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ServiceImportRule JSON: %w", err)
+	}
+	if err := validateServiceImportFilePageJSONValue6("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ServiceImportRule JSON: %w", err)
+	}
+	var body *jsonServiceImportRuleTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ServiceImportRule JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ServiceImportRule JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ServiceImportRule JSON after first value: %w", err)
+	}
+	if err := validatejsonServiceImportRuleTransport(body); err != nil {
+		return out, fmt.Errorf("validate ServiceImportRule JSON: %w", err)
+	}
+	{
+		out = &ServiceImportRule{
+			Category: ServiceImportCategory(*body.Category),
+			Policy:   *body.Policy,
+			Total:    int(*body.Total),
 		}
 	}
 	return out, nil
@@ -128829,20 +129091,6 @@ func decodeServiceImportCheckFailureTransportToServiceImportCheckFailure(v *json
 	return res
 }
 
-func decodeServiceImportFileGroupTransportToServiceImportFileGroup(v *jsonServiceImportFileGroupTransport) *ServiceImportFileGroup {
-	res := &ServiceImportFileGroup{
-		Category: ServiceImportCategory(*v.Category),
-		Policy:   *v.Policy,
-		Total:    int(*v.Total),
-	}
-	res.Files = make([]string, len(v.Files))
-	for i, val := range v.Files {
-		res.Files[i] = val
-	}
-
-	return res
-}
-
 func decodeServiceImportFindingTransportToServiceImportFinding(v *jsonServiceImportFindingTransport) *ServiceImportFinding {
 	res := &ServiceImportFinding{
 		Category: ServiceImportCategory(*v.Category),
@@ -128884,6 +129132,18 @@ func decodeServiceImportGroupTransportToServiceImportGroup(v *jsonServiceImportG
 	return res
 }
 
+func decodeServiceImportPathTransportToServiceImportPath(v *jsonServiceImportPathTransport) *ServiceImportPath {
+	res := &ServiceImportPath{
+		Path: *v.Path,
+	}
+	res.Categories = make([]ServiceImportCategory, len(v.Categories))
+	for i, val := range v.Categories {
+		res.Categories[i] = ServiceImportCategory(val)
+	}
+
+	return res
+}
+
 func decodeServiceImportReviewTransportToServiceImportReview(v *jsonServiceImportReviewTransport) *ServiceImportReview {
 	res := &ServiceImportReview{
 		Total: int(*v.Total),
@@ -128915,6 +129175,16 @@ func decodeServiceImportReviewTransportToServiceImportReview(v *jsonServiceImpor
 		u := res.Migration
 		u.SetUnownedFiles((*ServiceFilesWithoutOwner)(obj))
 		res.Migration = u
+	}
+
+	return res
+}
+
+func decodeServiceImportRuleTransportToServiceImportRule(v *jsonServiceImportRuleTransport) *ServiceImportRule {
+	res := &ServiceImportRule{
+		Category: ServiceImportCategory(*v.Category),
+		Policy:   *v.Policy,
+		Total:    int(*v.Total),
 	}
 
 	return res
@@ -138261,22 +138531,6 @@ func encodeServiceImportCheckFailureToServiceImportCheckFailureTransport(v *Serv
 	return res
 }
 
-func encodeServiceImportFileGroupToServiceImportFileGroupTransport(v *ServiceImportFileGroup) *jsonServiceImportFileGroupTransport {
-	res := &jsonServiceImportFileGroupTransport{
-		Policy: &v.Policy,
-	}
-	category := jsonServiceImportCategoryTransport(v.Category)
-	res.Category = &category
-	total := serviceImportFileGroupIntTransport(v.Total)
-	res.Total = &total
-	res.Files = make([]string, len(v.Files))
-	for i, val := range v.Files {
-		res.Files[i] = val
-	}
-
-	return res
-}
-
 func encodeServiceImportFindingToServiceImportFindingTransport(v *ServiceImportFinding) *jsonServiceImportFindingTransport {
 	res := &jsonServiceImportFindingTransport{
 		Policy:  &v.Policy,
@@ -138322,6 +138576,18 @@ func encodeServiceImportGroupToServiceImportGroupTransport(v *ServiceImportGroup
 	return res
 }
 
+func encodeServiceImportPathToServiceImportPathTransport(v *ServiceImportPath) *jsonServiceImportPathTransport {
+	res := &jsonServiceImportPathTransport{
+		Path: &v.Path,
+	}
+	res.Categories = make([]jsonServiceImportCategoryTransport, len(v.Categories))
+	for i, val := range v.Categories {
+		res.Categories[i] = jsonServiceImportCategoryTransport(val)
+	}
+
+	return res
+}
+
 func encodeServiceImportReviewToServiceImportReviewTransport(v *ServiceImportReview) *jsonServiceImportReviewTransport {
 	res := &jsonServiceImportReviewTransport{}
 	total := architectBriefIntTransport(v.Total)
@@ -138356,6 +138622,18 @@ func encodeServiceImportReviewToServiceImportReviewTransport(v *ServiceImportRev
 		migrationValue = u
 	}
 	res.Migration = &migrationValue
+
+	return res
+}
+
+func encodeServiceImportRuleToServiceImportRuleTransport(v *ServiceImportRule) *jsonServiceImportRuleTransport {
+	res := &jsonServiceImportRuleTransport{
+		Policy: &v.Policy,
+	}
+	category := jsonServiceImportCategoryTransport(v.Category)
+	res.Category = &category
+	total := serviceImportFilePageIntTransport(v.Total)
+	res.Total = &total
 
 	return res
 }
@@ -145262,7 +145540,7 @@ func validateArchitectBriefJSONValue11(path string, value any, description strin
 		case "accepts_requests":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the owner can save a request for the checked-out commit while it waits.",
+				typed[key], "Whether start_repository_brief saves a new request on the checked-out commit now, while the step waits. False when blocked_step itself refuses a new request, as prepare_dependency_update does, or while an earlier baseline's tests run.",
 			); err != nil {
 				return err
 			}
@@ -145350,7 +145628,7 @@ func validateArchitectBriefJSONValue14(path string, value any, description strin
 		case "check":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The work Highbay must settle: dependencies for the design dependency check or baseline for baseline tests.",
+				typed[key], "Which check holds the slot: dependencies for the design dependency check, or baseline for the baseline check, while its tests run or, after they pass, while Highbay checks the committed design.",
 			); err != nil {
 				return err
 			}
@@ -170655,14 +170933,28 @@ func validateRepositoryFindingFilePageJSONValue(path string, value any, descript
 		case "next_cursor":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Cursor for the next page of the same finding. Absent after the last page.",
+				typed[key], "Cursor for the following page of the same finding and search.",
+			); err != nil {
+				return err
+			}
+		case "offset":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of matching paths before this page.",
+			); err != nil {
+				return err
+			}
+		case "previous_cursor":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Cursor for the preceding page of the same finding and search.",
 			); err != nil {
 				return err
 			}
 		case "total":
 			if err := validateAgentPolicyJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Number of distinct paths in the selected finding across all pages.",
+				typed[key], "Number of distinct paths in the finding that match the applied query.",
 			); err != nil {
 				return err
 			}
@@ -170670,6 +170962,8 @@ func validateRepositoryFindingFilePageJSONValue(path string, value any, descript
 			return unknownJSONFieldError(path, key, []string{
 				"files",
 				"next_cursor",
+				"offset",
+				"previous_cursor",
 				"total",
 			})
 		}
@@ -172222,90 +172516,6 @@ func validateServiceImportFileJSONValue5(path string, value any, description str
 	}
 }
 
-// validateServiceImportFileGroupJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateServiceImportFileGroupJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "category":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The rule family these files break.",
-			); err != nil {
-				return err
-			}
-		case "files":
-			if err := validateServiceImportFileGroupJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Module-relative paths of this page's files in the category.",
-			); err != nil {
-				return err
-			}
-		case "policy":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The rule family in the owner's words.",
-			); err != nil {
-				return err
-			}
-		case "total":
-			if err := validateAgentPolicyJSONValue3(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Number of files with findings in this category across every page.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"category",
-				"files",
-				"policy",
-				"total",
-			})
-		}
-	}
-	return nil
-}
-
-// validateServiceImportFileGroupJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateServiceImportFileGroupJSONValue2(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // validateServiceImportFilePageJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateServiceImportFilePageJSONValue(path string, value any, description string) error {
 	field := path
@@ -172333,17 +172543,24 @@ func validateServiceImportFilePageJSONValue(path string, value any, description 
 			); err != nil {
 				return err
 			}
-		case "groups":
+		case "files":
 			if err := validateServiceImportFilePageJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "This page's files by rule family.",
+				typed[key], "Matching files on this page.",
 			); err != nil {
 				return err
 			}
 		case "next_cursor":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Cursor for the next page of the same check's files. Absent on the last page.",
+				typed[key], "Cursor for the following page of the same check, search and rule.",
+			); err != nil {
+				return err
+			}
+		case "offset":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of matching files before this page.",
 			); err != nil {
 				return err
 			}
@@ -172354,12 +172571,37 @@ func validateServiceImportFilePageJSONValue(path string, value any, description 
 			); err != nil {
 				return err
 			}
+		case "previous_cursor":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Cursor for the preceding page of the same check, search and rule.",
+			); err != nil {
+				return err
+			}
+		case "rules":
+			if err := validateServiceImportFilePageJSONValue5(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Every rule reported by the check, with unfiltered counts.",
+			); err != nil {
+				return err
+			}
+		case "total":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of distinct files matching the applied query and rule across the check.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"commit",
-				"groups",
+				"files",
 				"next_cursor",
+				"offset",
 				"op_id",
+				"previous_cursor",
+				"rules",
+				"total",
 			})
 		}
 	}
@@ -172383,11 +172625,158 @@ func validateServiceImportFilePageJSONValue2(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateServiceImportFileGroupJSONValue(
+		if err := validateServiceImportFilePageJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// validateServiceImportFilePageJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateServiceImportFilePageJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "categories":
+			if err := validateServiceImportFilePageJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Distinct rule families reported for the file.",
+			); err != nil {
+				return err
+			}
+		case "path":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact module-relative path to pass to get_service_import_file.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"categories",
+				"path",
+			})
+		}
+	}
+	return nil
+}
+
+// validateServiceImportFilePageJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateServiceImportFilePageJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateServiceImportFilePageJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateServiceImportFilePageJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateServiceImportFilePageJSONValue6(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateServiceImportFilePageJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateServiceImportFilePageJSONValue6(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "category":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The rule this check reported.",
+			); err != nil {
+				return err
+			}
+		case "policy":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The rule family in the owner's words.",
+			); err != nil {
+				return err
+			}
+		case "total":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of distinct files with findings under this rule.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"category",
+				"policy",
+				"total",
+			})
 		}
 	}
 	return nil
@@ -200222,6 +200611,11 @@ func checkRepositoryFindingFilePageRepositoryFindingFilePageValue(in *Repository
 				return generatedJSONChildPath(generatedJSONChildPath("", "files", false), strconv.Itoa(index1), true) + suffix, err
 			}
 		}
+		if in.PreviousCursor != nil {
+			if !utf8.ValidString(string(*in.PreviousCursor)) {
+				return generatedJSONChildPath("", "previous_cursor", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
 		if in.NextCursor != nil {
 			if !utf8.ValidString(string(*in.NextCursor)) {
 				return generatedJSONChildPath("", "next_cursor", false), fmt.Errorf("invalid UTF-8")
@@ -201348,46 +201742,6 @@ func checkServiceImportFileServiceImportFindingValue(in *ServiceImportFinding, a
 	return "", nil
 }
 
-// checkServiceImportFileGroupValue checks text and cycles before conversion.
-func checkServiceImportFileGroupValue(in *ServiceImportFileGroup) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if suffix, err := checkServiceImportFileGroupServiceImportFileGroupValue(in, active); err != nil {
-		return fmt.Errorf("%s%s: %w", "$", suffix, err)
-	}
-	return nil
-}
-
-// checkServiceImportFileGroupServiceImportFileGroupValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkServiceImportFileGroupServiceImportFileGroupValue(in *ServiceImportFileGroup, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if suffix, err := checkServiceImportCategoryServiceImportCategoryValue(in.Category, active); err != nil {
-			return generatedJSONChildPath("", "category", false) + suffix, err
-		}
-		if !utf8.ValidString(string(in.Policy)) {
-			return generatedJSONChildPath("", "policy", false), fmt.Errorf("invalid UTF-8")
-		}
-		for index1, item1 := range in.Files {
-			_ = index1
-			_ = item1
-			if !utf8.ValidString(string(item1)) {
-				return generatedJSONChildPath(generatedJSONChildPath("", "files", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
-			}
-		}
-	}
-	return "", nil
-}
-
 // checkServiceImportFilePageValue checks text and cycles before conversion.
 func checkServiceImportFilePageValue(in *ServiceImportFilePage) error {
 	if in == nil {
@@ -201417,17 +201771,75 @@ func checkServiceImportFilePageServiceImportFilePageValue(in *ServiceImportFileP
 		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
 			return generatedJSONChildPath("", "commit", false) + suffix, err
 		}
-		for index1, item1 := range in.Groups {
+		for index1, item1 := range in.Files {
 			_ = index1
 			_ = item1
-			if suffix, err := checkServiceImportFileGroupServiceImportFileGroupValue(item1, active); err != nil {
-				return generatedJSONChildPath(generatedJSONChildPath("", "groups", false), strconv.Itoa(index1), true) + suffix, err
+			if suffix, err := checkServiceImportFilePageServiceImportPathValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "files", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+		for index1, item1 := range in.Rules {
+			_ = index1
+			_ = item1
+			if suffix, err := checkServiceImportFilePageServiceImportRuleValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "rules", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+		if in.PreviousCursor != nil {
+			if !utf8.ValidString(string(*in.PreviousCursor)) {
+				return generatedJSONChildPath("", "previous_cursor", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		if in.NextCursor != nil {
 			if !utf8.ValidString(string(*in.NextCursor)) {
 				return generatedJSONChildPath("", "next_cursor", false), fmt.Errorf("invalid UTF-8")
 			}
+		}
+	}
+	return "", nil
+}
+
+// checkServiceImportFilePageServiceImportPathValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkServiceImportFilePageServiceImportPathValue(in *ServiceImportPath, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Path)) {
+			return generatedJSONChildPath("", "path", false), fmt.Errorf("invalid UTF-8")
+		}
+		for index1, item1 := range in.Categories {
+			_ = index1
+			_ = item1
+			if suffix, err := checkServiceImportCategoryServiceImportCategoryValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "categories", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkServiceImportFilePageServiceImportRuleValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkServiceImportFilePageServiceImportRuleValue(in *ServiceImportRule, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkServiceImportCategoryServiceImportCategoryValue(in.Category, active); err != nil {
+			return generatedJSONChildPath("", "category", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.Policy)) {
+			return generatedJSONChildPath("", "policy", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
 	return "", nil
@@ -201457,6 +201869,18 @@ func checkServiceImportGroupValue(in *ServiceImportGroup) error {
 	return nil
 }
 
+// checkServiceImportPathValue checks text and cycles before conversion.
+func checkServiceImportPathValue(in *ServiceImportPath) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkServiceImportFilePageServiceImportPathValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkServiceImportReviewValue checks text and cycles before conversion.
 func checkServiceImportReviewValue(in *ServiceImportReview) error {
 	if in == nil {
@@ -201464,6 +201888,18 @@ func checkServiceImportReviewValue(in *ServiceImportReview) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkArchitectBriefServiceImportReviewValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkServiceImportRuleValue checks text and cycles before conversion.
+func checkServiceImportRuleValue(in *ServiceImportRule) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkServiceImportFilePageServiceImportRuleValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil

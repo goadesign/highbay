@@ -115,7 +115,7 @@ export function createBriefController(host: BriefControllerHost) {
     }
     // The saved request must be mounted before moving focus out of its composer.
     flushSync(() => host.onBriefAccepted(brief));
-    const heading = document.getElementById("highbay-saved-repair-request");
+    const heading = document.getElementById("highbay-saved-request");
     if (heading?.dataset.changeId === brief.change_id) heading.focus();
   }
 
@@ -339,9 +339,7 @@ export function createBriefController(host: BriefControllerHost) {
         reviewActions={review === undefined ? undefined : (inactive) => (
           <ServiceBoundaryReview review={review} continuingRequest={false} disabled={inactive}
             outputOpen={host.adoption.isOutputOpen(review.baseline.op_id)}
-            request={host.request} onOpenOutput={host.adoption.openOutput}
-            openFile={host.adoption.openImportPath(review.baseline.op_id)}
-            onOpenFile={host.adoption.openImportFile} onCloseFile={host.adoption.closeEvidence}
+            onOpenOutput={host.adoption.openOutput} onOpenFiles={host.adoption.openAffectedFiles}
             onChoose={(strategy) => void submitDraft(adoption, { strategy, importCheckOpID: review.baseline.op_id })} />
         )}
         strategySelector={strategyRepository === undefined ? undefined : (

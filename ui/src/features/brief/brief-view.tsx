@@ -250,6 +250,13 @@ export function BriefView({
       ? "Dependency update discarded" : "Test repair discarded"
       : undefined;
   const repairLeads = setupHeading === undefined && requestLeads && !hasArchitectProgress && repairResult !== undefined;
+  // A saved request whose start asks the owner to choose (the boundary
+  // review, the strategy or the service) moves to the side, below the choice
+  // on narrow screens, so the choice leads at every width. Repair views keep
+  // their order.
+  const savedDecision = canStartSaved && !blockedByTests && underway === undefined && !repairLeads &&
+    (importReview !== undefined || savedStrategySelector !== undefined || savedServiceSelector !== undefined);
+  const requestInLead = requestLeads && !savedDecision;
   const earlierStartingCheck = hasDesign ? undefined
     : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline);
   const previousBaseline = hasDesign ? undefined : adoption?.previous_baseline;
@@ -258,15 +265,32 @@ export function BriefView({
     previousBaseline.op_id !== repairStartingBaseline(activeRepair)?.op_id;
   const showRepairHistory = !repairLeads && settledRepair !== undefined;
   const showEarlierRepair = showRepairHistory || earlierStartingCheck !== undefined;
-  const original = <OriginalBrief brief={brief} stale={staleDelivery}
-    repairView={underway !== undefined || repairLeads}
-    showHeading={blockedByTests || underway !== undefined || repairLeads} />;
+  const repairView = underway !== undefined || repairLeads;
+  // The boundary review names the commit it checked, so the request names its
+  // commit only when that differs.
+  const reviewNamesCommit = importReview !== undefined && delivery?.commit === adoption?.repository.commit;
+  const original = <OriginalBrief brief={brief} stale={staleDelivery} repairView={repairView}
+    showCommit={!repairView && !reviewNamesCommit} showHeading={blockedByTests || repairView || savedDecision} />;
+  // The start action always sends the checked-out commit, so the notice names
+  // that action when it is shown. A boundary review's choices use the commit
+  // the review checked, and a held request offers no action: both keep the
+  // neutral wording.
+  const startShown = canStartSaved && importReview === undefined;
   const commitMoveNotice = staleDelivery && (!blockedByTests || underway !== undefined) && settledRepair === undefined &&
     check === undefined && !migrationRestart && !migrationCheckoutChanged && !heldImportReview &&
     delivery !== undefined && currentCommitShort !== undefined ? (
     <p className="stage-subtitle">
-      This request was saved for commit <code>{shortCommit(delivery.commit)}</code>, and the repository is now at{" "}
-      <code>{currentCommitShort}</code>.
+      {startShown ? (
+        <>
+          This request was saved on <code>{shortCommit(delivery.commit)}</code>. {startSavedLabel} uses the current
+          commit, <code>{currentCommitShort}</code>.
+        </>
+      ) : (
+        <>
+          This request was saved for commit <code>{shortCommit(delivery.commit)}</code>, and the repository is now at{" "}
+          <code>{currentCommitShort}</code>.
+        </>
+      )}
     </p>
   ) : null;
   const startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline";
@@ -288,7 +312,7 @@ export function BriefView({
     : brief.architect_read_at !== undefined ? "The Architect read this request."
       : direction !== undefined ? "The Architect reported the scope and outcomes."
       : sent ? "Sent to the Architect. It hasn’t been opened yet."
-        : importReview !== undefined ? "Your request is saved. Choose how to handle the existing service boundaries."
+        : importReview !== undefined ? "Your request is saved."
         : canStartSaved ? "Saved. Choose Start designing to send it to the Architect."
           : waitingOnAdoption ? "Saved. Waiting for the repository checks."
             : architectStopped || showManualRetry || architect?.first_turn_without_tools === true
@@ -313,7 +337,7 @@ export function BriefView({
       ? importReview !== undefined ? "Review existing service boundaries"
         : hasArchitectProgress && !staleDelivery ? "Your request"
         : staleDelivery
-        ? "Repository moved to a newer commit"
+        ? "Repository is at a different commit"
         : needsServiceChoice(adoption)
           ? "Choose what Highbay should design"
           : "Ready to start design"
@@ -458,14 +482,14 @@ export function BriefView({
   }
 
   return (
-    <WorkspaceStage layout={requestLeads ? "solo" : "split"} view="brief">
+    <WorkspaceStage layout={requestInLead ? "solo" : "split"} view="brief">
       <StageLead>
         <h1>{heading}</h1>
         {showDeliveryStatus ? <p className="stage-subtitle brief-delivery-status">{deliveryStatus}</p> : null}
         {repairLeads && settledRepair?.state === "merged" ? (
           <p className="stage-subtitle">On branch <code>{settledRepair.target_branch}</code>.</p>
         ) : null}
-        {requestLeads && setupHeading === undefined ? <>{original}{requestStatus}</> : null}
+        {requestInLead && setupHeading === undefined ? <>{original}{requestStatus}</> : null}
         {commitMoveNotice}
         {check?.import_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.import_check_failure.message}</p>}
         {dependencyFailure === undefined ? null : <p role="alert" className="workspace-error">{dependencyFailure}</p>}
@@ -473,16 +497,19 @@ export function BriefView({
           ? <p className="stage-subtitle" role="status">{notice}</p> : null}
         {canStartSaved ? null : checkNotice}
         {waitingOnAdoption && !canStartSaved ? adoptionPanel : null}
-        {requestLeads && setupHeading !== undefined ? <>{original}{requestStatus}</> : null}
-        {blockedByTests && direction !== undefined ? (
+        {requestInLead && setupHeading !== undefined ? <>{original}{requestStatus}</> : null}
+        {(blockedByTests && direction !== undefined) || savedDecision ? (
           <div className="brief-request-jump">
-            <LinkButton variant="text" onClick={() => document.getElementById("highbay-saved-repair-request")?.focus()}>
+            <LinkButton variant="text" onClick={() => document.getElementById("highbay-saved-request")?.focus()}>
               Read your submitted request
             </LinkButton>
           </div>
         ) : null}
         {canStartSaved && currentCommitShort !== undefined ? (
           <div className="brief-delivery">
+            {importReview === undefined ? null : (
+              <p>Design is waiting because this commit breaks Highbay’s service boundary rules.</p>
+            )}
             {checkNotice}
             {migrationRestart ? (
               <p>
@@ -608,8 +635,9 @@ export function BriefView({
           </div>
         ) : null}
       </StageLead>
-      {requestLeads ? null : (
-        <StageRail title={blockedByTests || underway !== undefined ? undefined : "Your request"} label="Submitted request">
+      {requestInLead ? null : (
+        <StageRail title={blockedByTests || underway !== undefined || savedDecision ? undefined : "Your request"}
+          label="Submitted request">
           {original}
           {requestStatus}
         </StageRail>
@@ -619,18 +647,19 @@ export function BriefView({
 }
 
 // OriginalBrief keeps the submitted words and files available while the design changes around them.
-export function OriginalBrief({ brief, stale, repairView = false, showHeading = repairView }: {
+export function OriginalBrief({ brief, stale, repairView = false, showHeading = repairView, showCommit = !repairView }: {
   brief: SubmittedBrief;
   stale?: boolean;
   repairView?: boolean;
   showHeading?: boolean;
+  showCommit?: boolean;
 }) {
   const delivery = brief.delivery;
   const kept = stale ? undefined : delivery?.kept_service_imports;
   return (
     <section className="brief-original" aria-label="Submitted request">
       {showHeading ? (
-        <h2 id="highbay-saved-repair-request" data-change-id={brief.change_id} tabIndex={-1}>Your request</h2>
+        <h2 id="highbay-saved-request" data-change-id={brief.change_id} tabIndex={-1}>Your request</h2>
       ) : null}
       <p>{brief.brief}</p>
       {brief.attachments.length > 0 ? (
@@ -642,10 +671,10 @@ export function OriginalBrief({ brief, stale, repairView = false, showHeading = 
           ))}
         </ul>
       ) : null}
-      {delivery !== undefined && (!repairView || delivery.strategy === "migrate_first" || kept !== undefined ||
+      {delivery !== undefined && (showCommit || delivery.strategy === "migrate_first" || kept !== undefined ||
         delivery.service !== undefined) ? (
         <div className="brief-scope">
-          {repairView ? null : <span>Commit <code>{shortCommit(delivery.commit)}</code></span>}
+          {showCommit ? <span>Commit <code>{shortCommit(delivery.commit)}</code></span> : null}
           {delivery.strategy === "migrate_first" ? <span>Separate migration first</span> : null}
           {kept === undefined ? null : <span>{kept} boundary {kept === 1 ? "exception" : "exceptions"} kept at last review</span>}
           {delivery.service?.type === "existing" ? (

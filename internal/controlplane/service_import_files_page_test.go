@@ -42,7 +42,11 @@ func TestViewsPageOpensServiceImportFile(t *testing.T) {
 			Message: "imports billing's rates package from another service",
 		}
 	}
-	saveServiceImportCheck(t, cp, target, []importguard.SourceFinding{finding(refundsPath), finding(quotePath)})
+	const missingPath = "services/outside/missing.go"
+	saveServiceImportCheck(t, cp, target, []importguard.SourceFinding{finding(refundsPath), finding(quotePath), {
+		SourceIssue: importguard.SourceIssue{Rule: importguard.RuleUnknownService, File: missingPath, Content: "digest"},
+		Message:     "package belongs to a service absent from the system design",
+	}})
 	view, err := cp.GetWorkspace(owner)
 	require.NoError(t, err)
 	require.NotNil(t, view.Adoption)
@@ -50,22 +54,25 @@ func TestViewsPageOpensServiceImportFile(t *testing.T) {
 	ps := startPageServer(t, cp)
 
 	runPageScript(t, ps, map[string]any{
-		"refundsPath": refundsPath, "quotePath": quotePath, "refunds": refunds, "quote": quote, "rates": rates,
+		"refundsPath": refundsPath, "quotePath": quotePath, "missingPath": missingPath,
+		"refunds": refunds, "quote": quote, "rates": rates,
 	}, `
 const page = await openPage(origin, { link: input.link });
-const row = (path) => page.$$(".adoption-service button")
-  .find((button) => button.textContent.trim() === path);
+const button = (label) => page.$$("button").find((button) => button.textContent.trim() === label);
+const example = () => button(input.refundsPath);
+const review = () => button("Review affected files");
+const row = (path) => page.$$(".file-review-rows button").find((button) => button.dataset.fileKey === path);
 // A browser focuses a button when it is clicked; jsdom's click does not.
 const open = (element) => { element.focus(); element.click(); };
 const panes = () => page.$$(".dp");
 try {
-  await until(() => row(input.refundsPath) && row(input.quotePath), "the boundary review did not list both files");
+  await until(() => example() && review(), "the boundary review did not retain its example and list action");
 } catch (error) {
   throw new Error(error.message + ": " + page.status() + " " + page.text("main").slice(0, 600));
 }
 
 // One file opens with its refused import marked on its own line.
-open(row(input.refundsPath));
+open(example());
 await until(() => page.$('.source-code-line[data-mark="finding"]'), "the refused import was not marked");
 const marked = page.$$('.source-code-line[data-mark="finding"]');
 expect(marked.length === 1 && marked[0].dataset.line === "3" && marked[0].textContent.includes(input.rates),
@@ -74,19 +81,46 @@ expect(page.text(".source-code") === input.refunds, "the shown source differs fr
 expect(page.text(".service-import-findings").includes("Imports billing's rates package from another service"),
   "the pane does not say why the check refused the file");
 
-// Opening a second file while one is open replaces it, and closing returns
-// focus to the row that opened the file now shown.
+// Opening the full list replaces the example. A file inside it goes back to
+// the exact row, then closing returns to the Discover action.
+open(review());
+await until(() => row(input.refundsPath) && row(input.quotePath), "the list did not include both checked files");
+expect(panes().length === 1, "the full list did not replace the separate example");
+const search = page.$('input[aria-label="Find a file"]');
+page.type(search, "QUOTE");
+open(button("Search"));
+await until(() => row(input.quotePath) && !row(input.refundsPath), "the whole-file list did not apply search");
 open(row(input.quotePath));
 await until(() => page.text(".dp h2").trim() === input.quotePath && page.$(".source-code"),
   "the second file did not replace the first");
 expect(page.text(".source-code") === input.quote, "a file without a final newline gained one");
-page.$$("button").find((button) => button.getAttribute("aria-label") === "Close " + input.quotePath).click();
+page.$('button[aria-label="Back to affected files"]').click();
+await until(() => page.doc.activeElement === row(input.quotePath), "Back did not return to the exact file row");
+expect(search.value === "QUOTE" && !row(input.refundsPath), "Back lost the applied search");
+open(button("Clear search"));
+await until(() => row(input.missingPath), "Clear search did not restore the full list");
+const rule = page.$('button[aria-label="Rule"]');
+rule.focus();
+rule.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+const outside = () => page.$$("[role=option]").find((option) => option.textContent === "Go files outside a declared service (1)");
+await until(() => outside(), "the full rule list did not include the outside-service rule and its count");
+outside().focus();
+outside().dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+await until(() => row(input.missingPath) && !row(input.refundsPath), "the rule did not go directly to its affected file");
+open(row(input.missingPath));
+await until(() => page.$('.dp [role="alert"]') && button("Try again"), "the unavailable file did not show a specific failure");
+expect(page.$('.dp [role="alert"]').textContent === "Highbay could not read this file from the checked commit.",
+  "the read failure is not the server's complete sentence");
+expect(!page.$(".source-code"), "the missing file showed another file’s text");
+page.$('button[aria-label="Back to affected files"]').click();
+await until(() => page.doc.activeElement === row(input.missingPath), "Back lost the selected rule and file");
+page.$('button[aria-label="Close Affected files"]').click();
 await until(() => panes().length === 0, "closing did not remove the pane");
-expect(page.doc.activeElement === row(input.quotePath), "focus did not return to the second file's row");
+expect(page.doc.activeElement === review(), "focus did not return to the Discover review action");
 
 // The check output and a file share one evidence place: opening either
 // closes the other, so one pane answers Escape.
-open(row(input.refundsPath));
+open(example());
 await until(() => page.$(".source-code"), "the file did not reopen");
 const output = page.$$(".adoption-service button").find((button) => button.textContent.trim() === "View check output");
 expect(output, "the review has no check output action");
@@ -94,20 +128,20 @@ open(output);
 await until(() => page.$("[data-baseline-output] .dp") && !page.$(".source-code"),
   "opening the check output did not replace the file");
 expect(panes().length === 1, "two evidence panes are open");
-open(row(input.quotePath));
+open(example());
 await until(() => page.$(".source-code") && !page.$("[data-baseline-output] .dp"),
   "opening a file did not replace the check output");
 expect(panes().length === 1, "two evidence panes are open");
 page.doc.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 await until(() => panes().length === 0, "Escape did not close the file");
-expect(page.doc.activeElement === row(input.quotePath), "Escape did not return focus to the file's row");
+expect(page.doc.activeElement === example(), "Escape did not return focus to the example");
 
 // Reference shares the same side place.
-open(row(input.refundsPath));
+open(example());
 await until(() => page.$(".source-code"), "the file did not reopen");
 page.$('button[title="Reference"]').click();
 await until(() => panes().length === 1 && !page.$(".source-code"), "Reference did not replace the file");
-open(row(input.quotePath));
+open(example());
 await until(() => page.$(".source-code") && panes().length === 1, "opening a file did not replace Reference");
 
 // A file belongs to the page it was opened on: leaving and coming back
@@ -117,7 +151,7 @@ page.win.dispatchEvent(new page.win.PopStateEvent("popstate"));
 await until(() => panes().length === 0, "leaving the review left the file open");
 page.win.history.pushState(null, "", "/views");
 page.win.dispatchEvent(new page.win.PopStateEvent("popstate"));
-await until(() => row(input.refundsPath), "the review did not return");
+await until(() => example(), "the review did not return");
 await new Promise((resolve) => setTimeout(resolve, 200));
 expect(panes().length === 0, "returning to the review reopened the file");
 `)

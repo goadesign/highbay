@@ -1300,7 +1300,7 @@ func (c *Client) GetBaselineTestSource(ctx context.Context, p *GetBaselineTestSo
 // endpoint of the "highbay" service.
 // ListRepositoryFindingFiles may return the following errors:
 //   - "conflict" (type *goa.ServiceError): The finding changed. Select Check again to read the current files.
-//   - "unprocessable" (type *goa.ServiceError): The cursor is invalid or belongs to a different selection.
+//   - "unprocessable" (type *goa.ServiceError): The cursor is invalid, belongs to another finding or search, or is past the end.
 //   - "unavailable" (type *goa.ServiceError): Highbay could not check the current files.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -1336,7 +1336,7 @@ func (c *Client) GetRepositoryFindingFile(ctx context.Context, p *GetRepositoryF
 // ListServiceImportFiles may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The workspace has no passing baseline check with service source findings.
 //   - "conflict" (type *goa.ServiceError): A different baseline check replaced the one under review. Open the current review again.
-//   - "unprocessable" (type *goa.ServiceError): The cursor is invalid or belongs to another check.
+//   - "unprocessable" (type *goa.ServiceError): The cursor is invalid, belongs to another check, search or rule, or is past the end.
 //   - "unavailable" (type *goa.ServiceError): The check's saved findings could not be read.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error

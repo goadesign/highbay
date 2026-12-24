@@ -659,7 +659,6 @@ body:has(#highbay-workspace-view > .workspace-activity-panel) {
 @media (max-width: 600px) {
   body:has(#highbay-workspace-view > .workspace-activity-panel) {
     --workspace-activity-h: 64px;
-    scroll-padding-block-end: var(--workspace-activity-h);
   }
 
   .workspace-activity-panel,

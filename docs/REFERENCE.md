@@ -1513,9 +1513,13 @@ repair, `get_workspace` and saved requests report
 or says Highbay is still reconciling its saved check. The `blocked_step`
 identifies the checkout's own step whose operation must wait. A stopped
 check or saved failure remains available for review. The `accepts_requests`
-field says whether the owner can save a request for the current checkout
-while Highbay waits to start its baseline. Once a check needs the owner's
-confirmation, Discover presents that step instead.
+field says whether [`start_repository_brief`](#start_repository_brief) saves
+a request for the current checkout while it waits. It depends on the blocked
+step: it is false when that step itself refuses a new request, as
+`prepare_dependency_update` does, or while an earlier baseline's tests run.
+A baseline whose tests passed can keep the check slot while Highbay checks
+the committed design. Once a check needs the owner's confirmation, Discover
+presents that step instead.
 If setup fails because Go cannot fetch a private module, see
 [Using a local Go module proxy](#local-go-proxy).
 If the project has a saved failure on the same module and commit but its
@@ -1703,10 +1707,14 @@ output remains available. An unknown check or failure returns `not_found`
 The project owner passes a finding's `files.value.selection` from the workspace
 overview to `GET /workspace/adoption/repository-findings/files`. A finding with
 `files.type` equal to `listed` also includes the first five paths or fewer and the
-total. The response lists up to 40 paths in the same order as the preview. Each
-row contains `path` and `regular`. Discover shows non-regular paths as text and
-offers to open regular files. Pass `next_cursor` as `cursor` with the same
-selection to continue. Paths are relative
+total. Pass `query` to match a case-insensitive literal substring of any path
+or its printable label. The response lists up to 15 matches in the same order
+as the preview. Each row contains `path` and `regular`. Discover shows
+non-regular paths as text and offers to open regular files. `total` counts all
+matching paths, and `offset` counts matches before this page. Pass either
+available `previous_cursor` or `next_cursor` as `cursor` with the same
+selection and query. A search with no matches returns an empty list, zero total,
+and no cursors. Paths are relative
 to the Git root for a committed inspection or to the selected folder before its
 first commit.
 
@@ -1735,16 +1743,18 @@ outside the finding returns `not_found` (`404`). An invalid path returns
 `GET /workspace/adoption/service-imports/files?op_id=...&commit=...`, the
 project owner. When a passing baseline check found existing service boundary
 exceptions, pass that check's `op_id` and full `commit` from the workspace
-baseline. Returns `ServiceImportFilePage` (`200 OK`): the files the check's
-findings name, grouped by rule family (for example `other_service` for imports
-of another service's packages), in the order the check found them. Each group
-gives its family's wording and how many files it holds in total. A long list
-continues: pass the page's `next_cursor` as `cursor` for the next page of the
-same check.
+baseline. `ServiceImportFilePage` lists up to 15 distinct module-relative files
+in order of their first finding, with every rule each file broke. Use `category`
+to limit the list to one rule, such as `other_service`. Use `query` to match a
+case-insensitive literal substring of a path or its printable label. The page's
+`total` counts distinct matching paths, and `offset` counts matches before this
+page. `rules` gives the check's full rule list and unfiltered distinct file
+counts, including when the search has zero matches. Pass either available
+`previous_cursor` or `next_cursor` as `cursor` with the same check, query, and rule.
 
 A workspace with no such check returns `not_found` (`404`). A check that a newer
 baseline check replaced returns `conflict` (`409`); open the current review
-again. A cursor from another check, or past the end, returns `unprocessable`
+again. A cursor from another check, query or rule, or past the end, returns `unprocessable`
 (`422`). If the check's saved findings cannot be read, it returns `unavailable`
 (`503`).
 
@@ -2036,7 +2046,7 @@ through `begin_change` in an attached coding session, a queued request whose
 commit passed baseline checks with `adoption.next_action` set to
 `review_service_imports`—where `SubmittedBrief.action` is `start` until the
 owner chooses `migrate_first` or `leave_as_is`—a previously started request
-after `HEAD` moved to a newer commit, a held `migrate_first` request whose
+after `HEAD` moved to a different commit, a held `migrate_first` request whose
 baseline repair landed a newer passing commit before a separate migration card
 opened—where `strategy` is omitted and the server keeps `migrate_first` while
 delivering only the migration notice—or a held feature request after a
@@ -5985,7 +5995,7 @@ returns to **Work** with a merge confirmation banner linking to the merged
 design doc. **Start designing** uses [`submit_brief`](#submit_brief) in a new or
 established project and [`start_repository_brief`](#start_repository_brief) in
 an existing Go or Goa repository; saved requests needing a service scope or a
-newer commit use [`start_saved_repository_brief`](#start_saved_repository_brief).
+different commit use [`start_saved_repository_brief`](#start_saved_repository_brief).
 **Check service boundaries** and **Retry boundary check** use
 [`start_saved_repository_brief`](#start_saved_repository_brief) with the tested
 commit. **Test this commit** uses [`run_baseline_check`](#run_baseline_check).
