@@ -22,6 +22,7 @@ import (
 // edits and an outside edit while the Architect holds the first assignment.
 // It reopens the server, resolves an overlap, and reads the earlier designs.
 func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
+	t.Parallel()
 	const document = "docs/design/notes.md"
 	const original = "# Order notes\n\nTimeout 5 minutes.\n\nRetry once.\n\nThe owner keeps receipts.\n"
 	var options Options
@@ -191,6 +192,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 // TestDesignUpdatesHoldRestoreAfterInterveningEdit checks that a queued
 // restore cannot erase an edit the owner had not reviewed when requesting it.
 func TestDesignUpdatesHoldRestoreAfterInterveningEdit(t *testing.T) {
+	t.Parallel()
 	const path = "docs/design/notes.md"
 	const initial = "# Order notes\n\nKeep receipts for five days.\n"
 	const original = "# Order notes\n\nKeep receipts for seven days.\n"
@@ -313,6 +315,7 @@ func TestDesignUpdateKeepsLaterEditAfterCancellation(t *testing.T) {
 // TestDecisionAnswerWaitsForAnEarlierDocumentEdit shows a saved answer entering
 // the same queue while an agreed design remains available to the active build.
 func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
+	t.Parallel()
 	const document = "docs/design/notes.md"
 	const decision = "where_to_send_receipt"
 	const words = "Send the receipt to both teams."
@@ -538,6 +541,7 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 // entry, and applying an own-words answer transitions to options_updated so the
 // person can confirm the finalized commitment in one click.
 func TestOwnWordsDecisionHandoffAndStarterBaselineReadiness(t *testing.T) {
+	t.Parallel()
 	const decision = "where_to_send_receipt"
 	const words = "Send the receipt to both teams."
 	team := &teamServiceFixture{}
