@@ -242,9 +242,14 @@ func TestViewsPageResetsScrollAcrossStageTransitions(t *testing.T) {
 		assert.NoError(t, outErr)
 	})
 	ps.act("propose", func() {
+		brief, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: changeID})
+		if !assert.NoError(t, err) || !assert.NotNil(t, brief.Outcomes) {
+			return
+		}
 		_, propErr := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
 			ChangeID:         changeID,
 			StoryRefreshOpID: new(operationID),
+			OutcomesRevision: brief.Outcomes.Revision,
 			Analysis:         studioCP1Analysis(),
 		})
 		assert.NoError(t, propErr)

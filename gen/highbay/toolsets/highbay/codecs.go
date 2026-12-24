@@ -41509,7 +41509,7 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes_revision")},
 		JSONType:    "integer",
-		Description: "Revision of the scope, outcomes and corrections the Architect used in the analysis. Use zero for a brief without reported outcomes. Older callers may omit it for a brief with no accepted corrections.",
+		Description: "Revision of the scope, outcomes and corrections the Architect used in the analysis. Use the saved direction revision from the brief or the result that saved it. Send zero for a brief without saved direction.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("story_refresh_op_id")},
@@ -69917,7 +69917,7 @@ func MarshalProposeChangePayload(v *ProposeChangePayload) ([]byte, error) {
 	var out *toolhttp.ProposeChangePayloadTransport
 	out = &toolhttp.ProposeChangePayloadTransport{
 		ChangeID:         &in.ChangeID,
-		OutcomesRevision: in.OutcomesRevision,
+		OutcomesRevision: &in.OutcomesRevision,
 		StoryRefreshOpID: in.StoryRefreshOpID,
 	}
 	out.Analysis = encodeCP1AnalysisToCP1AnalysisTransport(in.Analysis)
@@ -69946,7 +69946,7 @@ func UnmarshalProposeChangePayload(data []byte) (*ProposeChangePayload, error) {
 	var out *ProposeChangePayload
 	out = &ProposeChangePayload{
 		ChangeID:         *in.ChangeID,
-		OutcomesRevision: in.OutcomesRevision,
+		OutcomesRevision: *in.OutcomesRevision,
 		StoryRefreshOpID: in.StoryRefreshOpID,
 	}
 	out.Analysis = decodeCP1AnalysisTransportToCP1Analysis(in.Analysis)
@@ -74409,7 +74409,7 @@ func validateProposeChangePayloadJSONValue(path string, value any, description s
 		case "outcomes_revision":
 			if err := validateInt64JSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Revision of the scope, outcomes and corrections the Architect used in the analysis. Use zero for a brief without reported outcomes. Older callers may omit it for a brief with no accepted corrections.",
+				typed[key], "Revision of the scope, outcomes and corrections the Architect used in the analysis. Use the saved direction revision from the brief or the result that saved it. Send zero for a brief without saved direction.",
 			); err != nil {
 				return err
 			}

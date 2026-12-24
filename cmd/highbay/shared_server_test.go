@@ -227,7 +227,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	}))
 	require.NoError(t, err)
 	proposedRaw := s1.callTool("6", "propose_change", map[string]any{
-		"change_id": vipBrief.ChangeID,
+		"change_id": vipBrief.ChangeID, "outcomes_revision": 0,
 		"analysis": map[string]any{
 			"summary": "Give VIP customers instant store credit up to $150.",
 			"ambiguities": []map[string]any{{
@@ -348,7 +348,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	}))
 	require.NoError(t, err)
 	aliceCardRaw := s3.callTool("22", "propose_change", map[string]any{
-		"change_id": aliceBrief.ChangeID,
+		"change_id": aliceBrief.ChangeID, "outcomes_revision": 0,
 		"analysis": map[string]any{
 			"summary":     "Export receipts as JSON.",
 			"ambiguities": []map[string]any{},

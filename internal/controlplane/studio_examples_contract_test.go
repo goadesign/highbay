@@ -64,6 +64,7 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	proposeRaw, err := json.Marshal(map[string]any{
 		"change_id":           "studio-empty-examples",
 		"story_refresh_op_id": opID,
+		"outcomes_revision":   0,
 		"analysis": map[string]any{
 			"summary":             "Correlate alerts and roll back faulty canaries with responder confirmation.",
 			"ambiguities":         []any{},
@@ -405,17 +406,17 @@ func TestLegacyCardStillRequiresAtLeastOneExample(t *testing.T) {
 	}{
 		{
 			name:       "null examples",
-			body:       `{"change_id":"http-null","analysis":{"summary":"S","ambiguities":[],"examples":null,"preserved_behaviors":[]}}`,
+			body:       `{"change_id":"http-null","outcomes_revision":0,"analysis":{"summary":"S","ambiguities":[],"examples":null,"preserved_behaviors":[]}}`,
 			wantStatus: http.StatusBadRequest,
 		},
 		{
 			name:       "omitted examples",
-			body:       `{"change_id":"http-omit","analysis":{"summary":"S","ambiguities":[],"preserved_behaviors":[]}}`,
+			body:       `{"change_id":"http-omit","outcomes_revision":0,"analysis":{"summary":"S","ambiguities":[],"preserved_behaviors":[]}}`,
 			wantStatus: http.StatusBadRequest,
 		},
 		{
 			name:       "legacy empty examples",
-			body:       `{"change_id":"http-empty","analysis":{"summary":"S","ambiguities":[],"examples":[],"preserved_behaviors":[]}}`,
+			body:       `{"change_id":"http-empty","outcomes_revision":0,"analysis":{"summary":"S","ambiguities":[],"examples":[],"preserved_behaviors":[]}}`,
 			wantStatus: http.StatusUnprocessableEntity,
 		},
 	} {

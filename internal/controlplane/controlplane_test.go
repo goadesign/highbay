@@ -233,13 +233,13 @@ func TestChangeAnalysisIsRejectedAtTheBoundary(t *testing.T) {
 
 	const example = `{"scenario":"Refund at the limit","input_summary":"Order total $50.00","expected_outcome":"Instant store credit","verification_kind":"deterministic"}`
 	analysis := func(fields string) string {
-		return `{"change_id":"chg","analysis":{` + fields + `}}`
+		return `{"change_id":"chg","outcomes_revision":0,"analysis":{` + fields + `}}`
 	}
 	valid := `"summary":"Refunds up to $50 are instant.","ambiguities":[],"examples":[` + example + `],"preserved_behaviors":[]`
 	structural := []struct {
 		name, payload, want string
 	}{
-		{"missing analysis", `{"change_id":"chg"}`, "analysis"},
+		{"missing analysis", `{"change_id":"chg","outcomes_revision":0}`, "analysis"},
 		{"blank summary", analysis(strings.Replace(valid, `"summary":"Refunds up to $50 are instant."`, `"summary":" \n\t"`, 1)), "summary"},
 		{"missing summary", analysis(strings.Replace(valid, `"summary":"Refunds up to $50 are instant.",`, ``, 1)), "summary"},
 		{"missing ambiguities", analysis(strings.Replace(valid, `"ambiguities":[],`, ``, 1)), "ambiguities"},

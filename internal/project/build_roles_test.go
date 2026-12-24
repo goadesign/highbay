@@ -270,11 +270,12 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 		assert.NotContains(t, first, "starting with @You", "%s first message must not use the @You paragraph convention", role)
 		assert.True(t, controlplane.OperationAllowed(controlplane.CallerKind(role), "golden_path"))
 		for _, operation := range names.FindAllString(files.ReplaceAllString(message, ""), -1) {
-			// Result fields and variants describe data. All remaining
-			// snake-case words must remain permitted operations for this role.
+			// Argument names, result fields, and variants describe data. The
+			// remaining snake-case words must name operations this role can call.
 			if role == "guide" && (operation == "draft_option" || operation == "draft_answers" ||
 				operation == "pending_answers" || operation == "worked_example" ||
-				operation == "change_id" || operation == "proposed_revision" || operation == "request_revision" ||
+				operation == "change_id" || operation == "outcomes_revision" ||
+				operation == "proposed_revision" || operation == "request_revision" ||
 				operation == "needs_decision" || operation == "last_merge" ||
 				operation == "reply_to" || operation == "input_directory" ||
 				operation == "next_action" ||

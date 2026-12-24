@@ -23,8 +23,8 @@ type ProposeChangeRequestBody struct {
 	// Server-issued identifier of the submitted brief this proposal addresses.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Revision of the scope, outcomes and corrections the Architect used in the
-	// analysis. Use zero for a brief without reported outcomes. Older callers may
-	// omit it for a brief with no accepted corrections.
+	// analysis. Use the saved direction revision from the brief or the result that
+	// saved it. Send zero for a brief without saved direction.
 	OutcomesRevision *int64 `form:"outcomes_revision,omitempty" json:"outcomes_revision,omitempty" xml:"outcomes_revision,omitempty"`
 	// op_id of a succeeded refresh_story operation whose evaluated draft this card
 	// adopts: its design, Stories, architecture, go.mod and made-from list.
@@ -57041,7 +57041,7 @@ func NewReportDesignUpdateAttentionForbiddenResponseBody(res *goa.ServiceError) 
 func NewProposeChangePayload(body *ProposeChangeRequestBody) *highbay.ProposeChangePayload {
 	v := &highbay.ProposeChangePayload{
 		ChangeID:         *body.ChangeID,
-		OutcomesRevision: body.OutcomesRevision,
+		OutcomesRevision: *body.OutcomesRevision,
 		StoryRefreshOpID: body.StoryRefreshOpID,
 	}
 	v.Analysis = unmarshalCP1AnalysisRequestBodyToHighbayCP1Analysis(body.Analysis)
@@ -58790,6 +58790,9 @@ func NewReportDesignUpdateAttentionPayload(body *ReportDesignUpdateAttentionRequ
 func ValidateProposeChangeRequestBody(body *ProposeChangeRequestBody) (err error) {
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.OutcomesRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcomes_revision", "body"))
 	}
 	if body.Analysis == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "body"))

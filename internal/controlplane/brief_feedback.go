@@ -425,20 +425,18 @@ func (brief briefRecord) hasOpenCorrection() bool {
 	return slices.ContainsFunc(brief.Corrections, briefCorrection.open)
 }
 
-// checkProposalOutcomes requires corrected proposals to declare the current saved input revision.
-// Legacy callers can still propose from briefs whose direction has never received a correction.
-func (brief briefRecord) checkProposalOutcomes(expected *int64) error {
+// checkProposalOutcomes checks that the proposal uses the saved direction
+// and that no correction still needs a response. Zero names a brief without
+// saved direction.
+func (brief briefRecord) checkProposalOutcomes(expected int64) error {
 	if brief.hasOpenCorrection() {
 		return genhighbay.MakeConflict(errors.New("a brief correction still needs a response; reopen it with get_brief"))
-	}
-	if len(brief.Corrections) == 0 && expected == nil {
-		return nil
 	}
 	var current int64
 	if brief.Outcomes != nil {
 		current = brief.Outcomes.Revision
 	}
-	if expected == nil || *expected != current {
+	if expected != current {
 		return genhighbay.MakeConflict(errors.New("the proposal must use the current outcomes revision from get_brief"))
 	}
 	return nil

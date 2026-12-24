@@ -475,7 +475,7 @@ func (c *ControlPlane) lookupOwnedBrief(owner, changeID string) (briefRecord, bo
 // checkProposalBrief verifies the scope the Architect read before publishing
 // the proposal. The caller holds the card lock through the proposal write.
 func (c *ControlPlane) checkProposalBrief(
-	before briefRecord, snapshot refreshedSnapshot, authored map[string]string, outcomesRevision *int64,
+	before briefRecord, snapshot refreshedSnapshot, authored map[string]string, outcomesRevision int64,
 ) error {
 	current, found, err := c.cards.loadBrief(before.ChangeID)
 	if err != nil {

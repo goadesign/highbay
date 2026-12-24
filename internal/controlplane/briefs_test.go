@@ -382,9 +382,13 @@ func TestBriefOutcomesFollowAndReopen(t *testing.T) {
 	require.NoError(t, err)
 	assert.EqualValues(t, 2, replacement.Revision)
 
-	_, err = reopened.ProposeChange(guide, &genhighbay.ProposeChangePayload{
-		ChangeID: id, Analysis: refundAnalysis(words),
-	})
+	proposal := &genhighbay.ProposeChangePayload{
+		ChangeID: id, Analysis: refundAnalysis(words), OutcomesRevision: saved.Revision,
+	}
+	_, err = reopened.ProposeChange(guide, proposal)
+	assertServiceError(t, err, "conflict")
+	proposal.OutcomesRevision = replacement.Revision
+	_, err = reopened.ProposeChange(guide, proposal)
 	require.NoError(t, err)
 	replayed, err = reopened.RecordBriefOutcomes(guide, corrected)
 	require.NoError(t, err, "a lost reply can still be recovered after the proposal is saved")
@@ -464,7 +468,7 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 	assert.Equal(t, 1, added.Added)
 	// A proposal may have read the brief before the new observation was saved.
 	cp.mu.Lock()
-	err = cp.checkProposalBrief(beforeRead, refreshedSnapshot{}, map[string]string{document: lateLocator}, &covered.Revision)
+	err = cp.checkProposalBrief(beforeRead, refreshedSnapshot{}, map[string]string{document: lateLocator}, covered.Revision)
 	cp.mu.Unlock()
 	assertServiceError(t, err, "unprocessable")
 	require.ErrorContains(t, err, document+" includes a private source reference")
@@ -494,7 +498,7 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 		}
 	}
 	proposal := &genhighbay.ProposeChangePayload{
-		ChangeID: brief.ChangeID, OutcomesRevision: &covered.Revision,
+		ChangeID: brief.ChangeID, OutcomesRevision: covered.Revision,
 		StoryRefreshOpID: new(operationID), Analysis: studioCP1Analysis(),
 	}
 	for _, privateLocator := range []string{locator, correctionLocator, lateLocator} {
