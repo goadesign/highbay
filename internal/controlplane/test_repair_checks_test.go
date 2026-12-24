@@ -14,6 +14,7 @@ import (
 // TestRepairVerdictRetainsCompletedOutcome distinguishes late cancellation
 // from an interruption that prevented the helper from returning a verdict.
 func TestRepairVerdictRetainsCompletedOutcome(t *testing.T) {
+	t.Parallel()
 	const opID = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	const refusalText = "Go could not start in the selected module."
 	refusal := genhighbay.MakeUnprocessable(errors.New(refusalText))

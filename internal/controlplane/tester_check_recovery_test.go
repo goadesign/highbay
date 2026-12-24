@@ -58,6 +58,7 @@ func TestTesterCopyUsesItsOwnOperationWhileRepositoryCheckIsHeld(t *testing.T) {
 // same saved report starts a distinct check and keeps that check's evidence
 // until the owner confirms the new operation.
 func TestTesterCheckRetryRejectsEarlierConfirmation(t *testing.T) {
+	t.Parallel()
 	firstStarted, finishFirst := make(chan struct{}), make(chan struct{})
 	copy := &standInCopy{check: func(ctx context.Context, call int) (testwriter.Verdict, error) {
 		if call == 1 {
@@ -151,6 +152,7 @@ func TestTesterCheckRetryRejectsEarlierConfirmation(t *testing.T) {
 // verdict, another wake, a server restart and a replacement folder. Only a
 // durable confirmation followed by a fresh report starts another check.
 func TestTesterCheckRecoveryAfterFailedSave(t *testing.T) {
+	t.Parallel()
 	checks := make(chan int, 2)
 	finishFirst := make(chan struct{})
 	copy := &standInCopy{check: func(ctx context.Context, call int) (testwriter.Verdict, error) {
@@ -312,6 +314,7 @@ func TestTesterCheckRecoveryAfterFailedSave(t *testing.T) {
 // assignment after the owner finishes that exact operation, including when
 // the installed server saved the verdict before removing the marker.
 func TestTesterConfirmationResumesQueuedReport(t *testing.T) {
+	t.Parallel()
 	t.Run("queued report", func(t *testing.T) { testTesterConfirmationAfterRestart(t, false) })
 	t.Run("interrupted confirmation", func(t *testing.T) { testTesterConfirmationAfterRestart(t, true) })
 }
@@ -319,6 +322,7 @@ func TestTesterConfirmationResumesQueuedReport(t *testing.T) {
 // TestTesterCleanupAssignmentMatchesTheConfirmedOperation keeps unrelated
 // stopped verdicts out of cleanup and preserves the stopped report's facts.
 func TestTesterCleanupAssignmentMatchesTheConfirmedOperation(t *testing.T) {
+	t.Parallel()
 	started := time.Date(2026, time.March, 4, 10, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {
 		name      string
@@ -534,6 +538,7 @@ func testTesterConfirmationAfterRestart(t *testing.T, interrupted bool) {
 // TestTesterCheckRecoveryAfterDrop shows the exact recovery in Project after
 // the build no longer accepts work, and confirms it without starting a build.
 func TestTesterCheckRecoveryAfterDrop(t *testing.T) {
+	t.Parallel()
 	copy := &standInCopy{check: failing(unconfirmedTesterFixtureError())}
 	cp, revision := newReportFixture(t, Options{}, copy)
 	readBothAssignments(t, cp)

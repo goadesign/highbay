@@ -206,6 +206,7 @@ func init() {
 
 // TestServiceCheckFailureKeepsTheStep explains an ordinary service check failure.
 func TestServiceCheckFailureKeepsTheStep(t *testing.T) {
+	t.Parallel()
 	expired, cancel := context.WithDeadlineCause(t.Context(), time.Now().Add(-time.Second), errCheckTimeLimit)
 	t.Cleanup(cancel)
 	const step = "Code generation failed while compiling the design. Commit any fixes to the design module."
@@ -217,6 +218,7 @@ func TestServiceCheckFailureKeepsTheStep(t *testing.T) {
 // queued request reaches after a finished service check unlocks the cards.
 // It must find the slot and the operation directory free together.
 func TestServiceImportSettlementReleasesTheOperation(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	dir := realTempDir(t)
 	lock, held, err := lockCheckOperation(dir)

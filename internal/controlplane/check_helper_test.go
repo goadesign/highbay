@@ -266,6 +266,7 @@ func newCommittedDesignModule(t *testing.T) string {
 // TestCheckHelperWithoutASpecStartsNoGoCommand covers invalid operation input
 // before the helper can touch its source or run a command.
 func TestCheckHelperWithoutASpecStartsNoGoCommand(t *testing.T) {
+	t.Parallel()
 	checkGo := newFakeCheckGo(t)
 	id := strings.Repeat("ab", 16)
 	evidence := filepath.Join(realTempDir(t), id)
@@ -291,6 +292,7 @@ func TestCheckHelperWithoutASpecStartsNoGoCommand(t *testing.T) {
 // TestCheckReclaimsScratchWhenTheHelperExitsBeforeStarting covers the gap
 // between the server exporting a commit and the helper accepting its files.
 func TestCheckReclaimsScratchWhenTheHelperExitsBeforeStarting(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{
 		CardsDir: filepath.Join(realTempDir(t), "project data", "cards"),
 		CheckHelper: func() *exec.Cmd {

@@ -161,6 +161,7 @@ func TestBuilderCopyCheckRefusesBeforeStarting(t *testing.T) {
 
 // TestBuilderCopyCheckTurnCoversCleanup holds the real helper during a native command; neither another tool nor cancellation can release its builder turn.
 func TestBuilderCopyCheckTurnCoversCleanup(t *testing.T) {
+	t.Parallel()
 
 	for _, canceled := range []bool{false, true} {
 		t.Run(fmt.Sprintf("canceled=%t", canceled), func(t *testing.T) {
@@ -423,6 +424,7 @@ func TestBuilderCopyCheckSpanOutcomes(t *testing.T) {
 // is still held, and the next check, of the later start's copy, is recorded
 // on that start.
 func TestBuilderCheckVerdictStaysWithTheCheckedBuild(t *testing.T) {
+	t.Parallel()
 
 	_, cp, _, assignment := builderCheckCopyFixture(t, ".")
 	daemon := newFakeCheckGo(t)

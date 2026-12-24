@@ -223,6 +223,7 @@ func TestCheckProjectKeepsPrivateGoSetupFailure(t *testing.T) {
 // TestUpdateDependenciesLifecycle keeps partial changes in the disposable
 // source when Go cannot resolve a Studio slice's dependencies.
 func TestUpdateDependenciesLifecycle(t *testing.T) {
+	t.Parallel()
 	goFixture := newFakeCheckGo(t)
 	const before = "existing-checksum\n"
 	project := newShopModule(t, map[string]string{"go.sum": before})

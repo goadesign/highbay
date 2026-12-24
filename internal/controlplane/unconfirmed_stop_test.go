@@ -151,6 +151,7 @@ func TestRepairCheckSavesTheStop(t *testing.T) {
 // as one does after a stop it could not confirm, gives a setup failure that
 // says the Go commands may still run, not an interrupted check to retry.
 func TestRepairCheckReadsAKeptMarker(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{
 		CardsDir: filepath.Join(realTempDir(t), "cards"), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 	})
