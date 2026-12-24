@@ -1584,10 +1584,11 @@ For an acceptance-test check, Project and Build show the operation, build and
 report number from `tester_check_recovery` in `get_workspace`. Use **How to
 check** to identify the commands on the machine running Highbay. Confirm once
 they have ended. Highbay records the confirmation before releasing the Tester
-copy. A storage failure returns `fault` (`500`). If Project or Build still
-shows the check, confirm it again. If the warning says the Tester's working
-copy is available again, the Tester can send a fresh report. A computer restart before
-the final save reaches disk can bring back the confirmation step. If someone
+copy. Once cleanup finishes, the current Tester's assignment becomes unread
+again. The Tester receives the complete assignment and sends a fresh report
+when ready. A storage failure returns `fault` (`500`). If Project or Build still
+shows the check, confirm it again. A computer restart before the final save
+reaches disk can bring back the confirmation step. If someone
 else operates the computer running Highbay, share the build, report, start
 time, and operation ID from **How to check** and ask them to verify the
 commands ended. If the earlier Build was closed, start a Build with a Tester
@@ -5172,8 +5173,9 @@ even during shutdown. The earlier operation still holds the Tester copy if
 the verdict could not be saved or another report or Build replaced it. An
 automatic retry can reuse the copy once Highbay has established that the
 earlier commands stopped. Otherwise the owner uses
-[Confirm commands stopped](#confirm_check_stopped), then asks the Tester for
-a fresh report.
+[Confirm commands stopped](#confirm_check_stopped). After cleanup, Highbay
+offers the current Tester their assignment again. The Tester submits a fresh
+report to start the next check.
 
 Highbay never shows the output of the dependency download, which may hold
 proxy settings, so it decides whose failure a failed download is from what it
@@ -5376,7 +5378,7 @@ when it joins.
 
 | `work.state` | Meaning |
 | --- | --- |
-| `assigned` | New assignment material in `work.assignment`. `next_actions`: `report_tests_finished`, `report_progress`. |
+| `assigned` | The complete assignment in `work.assignment`, including when the owner has confirmed a stopped check and cleanup has finished. `next_actions`: `report_tests_finished`, `report_progress`. |
 | `findings` | The assignment material again, with `progress` `needs_changes` and the findings text. Same `next_actions` as `assigned`. |
 | `reported` | Highbay recorded the latest report and is checking it. `next_actions` is empty. |
 | `accepted` | The check accepted the tests: `commit` and `checked_at`. `next_actions`: `report_progress`. |

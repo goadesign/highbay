@@ -28654,7 +28654,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("read")},
 		JSONType:    "boolean",
-		Description: "True once the test writer read this assignment in full with get_test_writer_assignment.",
+		Description: "True once the test writer read this assignment in full with get_test_writer_assignment. Completing the owner's confirmation of stopped commands makes the assignment unread again.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -37277,7 +37277,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
-		Description: "Highbay assigned the tests for this build and the test writer has not reported them finished, or has yet to read a new build's assignment. The assignment carries everything the test-writing step needs.",
+		Description: "The test writer can write and submit tests for the build. Highbay also returns this assignment when the project owner confirms that a stopped check's commands ended and cleanup frees the working copy. The assignment carries the agreed test material and any coverage from the last report.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -37582,7 +37582,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("read")},
 		JSONType:    "boolean",
-		Description: "True once the test writer read this assignment in full with get_test_writer_assignment.",
+		Description: "True once the test writer read this assignment in full with get_test_writer_assignment. Completing the owner's confirmation of stopped commands makes the assignment unread again.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -38635,7 +38635,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("read")},
 		JSONType:    "boolean",
-		Description: "True once the test writer read this assignment in full with get_test_writer_assignment.",
+		Description: "True once the test writer read this assignment in full with get_test_writer_assignment. Completing the owner's confirmation of stopped commands makes the assignment unread again.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -50054,7 +50054,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
-		Description: "Highbay assigned the tests for this build and the test writer has not reported them finished, or has yet to read a new build's assignment. The assignment carries everything the test-writing step needs.",
+		Description: "The test writer can write and submit tests for the build. Highbay also returns this assignment when the project owner confirms that a stopped check's commands ended and cleanup frees the working copy. The assignment carries the agreed test material and any coverage from the last report.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -50359,7 +50359,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("read")},
 		JSONType:    "boolean",
-		Description: "True once the test writer read this assignment in full with get_test_writer_assignment.",
+		Description: "True once the test writer read this assignment in full with get_test_writer_assignment. Completing the owner's confirmation of stopped commands makes the assignment unread again.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -51412,7 +51412,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("read")},
 		JSONType:    "boolean",
-		Description: "True once the test writer read this assignment in full with get_test_writer_assignment.",
+		Description: "True once the test writer read this assignment in full with get_test_writer_assignment. Completing the owner's confirmation of stopped commands makes the assignment unread again.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -91608,7 +91608,7 @@ func validateGetBuildResultTestWriterProgressTransportJSONValue(path string, val
 		case "read":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True once the test writer read this assignment in full with get_test_writer_assignment.",
+				typed[key], "True once the test writer read this assignment in full with get_test_writer_assignment. Completing the owner's confirmation of stopped commands makes the assignment unread again.",
 			); err != nil {
 				return err
 			}

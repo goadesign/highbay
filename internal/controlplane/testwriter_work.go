@@ -63,7 +63,7 @@ func (s testerCycleSnapshot) concluded() bool {
 func (s testerCycleSnapshot) work(waitReason string) testWriterWorkSnapshot {
 	var kind genhighbay.TestWriterWorkKind
 	switch s.state {
-	case testsAssigned, testsNeedChanges:
+	case testsAssigned, testsNeedChanges, testsReadyToResubmit:
 		if waitReason != "" {
 			return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: waitReason}
 		}
@@ -75,7 +75,7 @@ func (s testerCycleSnapshot) work(waitReason string) testWriterWorkSnapshot {
 		kind = genhighbay.TestWriterWorkKindReported
 	case testsAccepted:
 		kind = genhighbay.TestWriterWorkKindAccepted
-	case testsCouldNotRun:
+	case testsCouldNotRun, testsAwaitingCheckCleanup:
 		kind = genhighbay.TestWriterWorkKindCouldNotRun
 	default:
 		return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindNoWork}
@@ -131,7 +131,7 @@ func (s testWriterWorkSnapshot) needsDelivery() bool {
 // and never leaves the server.
 func (s testWriterWorkSnapshot) fingerprint() string {
 	c := s.cycle
-	return fmt.Sprintf("%s|%s|%s|%d|%d|%t|%t|%d|%d|%s|%s|%s", s.kind, c.changeID, c.revision,
+	return fmt.Sprintf("%s|%s|%s|%s|%d|%d|%t|%t|%d|%d|%s|%s|%s", s.kind, c.state, c.changeID, c.revision,
 		c.startedAt.UnixNano(), c.report, c.read, c.outcomeRead, c.checkedAt.UnixNano(), c.finishedIndex,
 		s.replacementChangeID, s.replacementRevision, s.waitingReason)
 }
@@ -143,12 +143,15 @@ func (s testWriterWorkSnapshot) fingerprint() string {
 // it wait server-side instead of spinning. Reported and accepted use the
 // cycle's read marker. Dropped and could_not_run use outcomeRead because
 // the Tester may have read its assignment before receiving either verdict.
+// A resubmission assignment becomes news once when the copy is freed.
 func (s testWriterWorkSnapshot) waiting() bool {
 	switch s.kind {
 	case genhighbay.TestWriterWorkKindNoWork, genhighbay.TestWriterWorkKindWaiting:
 		return true
 	case genhighbay.TestWriterWorkKindReported, genhighbay.TestWriterWorkKindAccepted:
 		return s.cycle.read
+	case genhighbay.TestWriterWorkKindAssigned:
+		return s.cycle.state == testsReadyToResubmit && s.cycle.read
 	case genhighbay.TestWriterWorkKindCouldNotRun, genhighbay.TestWriterWorkKindDropped:
 		return s.cycle.outcomeRead
 	}
@@ -156,7 +159,8 @@ func (s testWriterWorkSnapshot) waiting() bool {
 }
 
 // notice identifies an unread outcome or a cycle that still needs the Tester.
-// Reading a checkout leaves its generation in place until the Tester reports.
+// The initial checkout keeps its generation until the Tester reports.
+// A resubmission assignment uses one notice to reopen the same checkout.
 func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
 	if s.startup != nil {
 		generation, err := assignmentGeneration(s.startup)
@@ -172,6 +176,9 @@ func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
 			return AssignmentGeneration{}, nil
 		}
 	case genhighbay.TestWriterWorkKindAssigned, genhighbay.TestWriterWorkKindFindings:
+		if s.waiting() {
+			return AssignmentGeneration{}, nil
+		}
 		delivery = AssignmentUnreadWork
 		if s.cycle.read {
 			delivery = AssignmentOpenedWork
@@ -205,7 +212,7 @@ func cycleFromBuild(saved buildFile) testerCycleSnapshot {
 		state: saved.TestWriter.State, report: saved.ReportNumber, read: saved.TestWriter.Read,
 		outcomeRead: saved.TestWriter.OutcomeRead,
 		checkedAt:   saved.TestWriter.CheckedAt, commit: saved.TestWriter.Commit,
-		reason: saved.TestWriter.Reason, step: saved.TestWriter.Step, finishedIndex: -1,
+		reason: saved.TestWriter.Reason, step: saved.TestWriter.recoveryStep(), finishedIndex: -1,
 	}
 }
 

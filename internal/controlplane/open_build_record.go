@@ -260,7 +260,8 @@ type (
 	testWriterAssignment struct {
 		// State selects exactly the verdict fields permitted below.
 		State string `json:"state"`
-		// Read records that the writer read this assignment in full.
+		// Read records delivery of the current assignment material or verdict.
+		// Finishing confirmation issues the assignment again with Read false.
 		Read bool `json:"read"`
 		// OutcomeRead records that a dropped or could_not_run outcome of
 		// this cycle was already served, so repeat reads wait for the next
@@ -275,10 +276,11 @@ type (
 		// CoverageStatements belong to this report, retained for correction
 		// and exposed to the user as accepted only in the accepted state.
 		CoverageStatements []*genhighbay.TestCoverageStatement `json:"coverage_statements,omitempty"`
-		// Reason and Step are populated exactly when State is could_not_run.
+		// Reason records why a stopped check could not run. Step is saved for
+		// could_not_run; confirmation states derive the next step from State.
 		Reason string `json:"reason,omitzero"`
 		Step   string `json:"step,omitzero"`
-		// CheckedAt is nonzero exactly in one of the three verdict states.
+		// CheckedAt records when Highbay determined the report's verdict.
 		CheckedAt time.Time `json:"checked_at,omitzero"`
 	}
 )
@@ -370,6 +372,10 @@ func validateOpenBuild(saved buildFile) error {
 		valid = len(tw.Findings) == 0 && tw.Commit == "" &&
 			boundedText(tw.Reason, maxCheckReason) && boundedText(tw.Step, maxCheckStep)
 		verdict = true
+	case testsAwaitingCheckCleanup, testsReadyToResubmit:
+		valid = len(tw.Findings) == 0 && tw.Commit == "" && tw.Step == "" &&
+			boundedText(tw.Reason, maxCheckReason) && saved.ReportNumber > 0
+		verdict = true
 	default:
 		return errors.New("open build has an unknown test-writer state")
 	}
@@ -381,6 +387,30 @@ func validateOpenBuild(saved buildFile) error {
 		return errors.New("open build report number does not match its test-writer state")
 	}
 	return nil
+}
+
+// verdictState keeps a stopped check visible while the owner frees the
+// working copy and after the Tester can resubmit. Finished builds keep that
+// verdict without carrying forward a resubmission.
+func (tw testWriterAssignment) verdictState() string {
+	switch tw.State {
+	case testsAwaitingCheckCleanup, testsReadyToResubmit:
+		return testsCouldNotRun
+	default:
+		return tw.State
+	}
+}
+
+// recoveryStep gives the next step for a stopped check at its saved stage.
+func (tw testWriterAssignment) recoveryStep() string {
+	switch tw.State {
+	case testsAwaitingCheckCleanup:
+		return stepFinishTesterCheckCleanup
+	case testsReadyToResubmit:
+		return stepTesterReportAgain
+	default:
+		return tw.Step
+	}
 }
 
 // validateStudioOpenBuild checks Studio slice and base_generation invariants.
@@ -592,6 +622,10 @@ func validateProjectBuilds(state projectBuilds) error {
 	if err := validateOpenBuild(*state.Current); err != nil {
 		return err
 	}
+	if state.Current.TestWriter.State == testsAwaitingCheckCleanup &&
+		(state.TesterCheck == nil || !state.TesterCheck.Confirmed) {
+		return errors.New("the open build is waiting for cleanup without a confirmed Tester check")
+	}
 	if err := validateStoredCoverageShape(*state.Current); err != nil {
 		return err
 	}
@@ -618,12 +652,12 @@ func (state *projectBuilds) finishCurrentBuild(merge *buildMerge) {
 		build := finishedBuild{
 			Number: current.Number, ChangeID: current.ChangeID, StartedAt: current.StartedAt,
 			Merge: merge, ChecksOnly: current.TestWriterOnly,
-			TestWriterState: current.TestWriter.State, TestWriterRevision: current.RequestRevision,
+			TestWriterState: current.TestWriter.verdictState(), TestWriterRevision: current.RequestRevision,
 			TestWriterReport: current.ReportNumber,
 			TestWriterRead:   current.TestWriter.Read, TestWriterOutcomeRead: current.TestWriter.OutcomeRead,
 			TestWriterCheckedAt: current.TestWriter.CheckedAt,
 			TestWriterCommit:    current.TestWriter.Commit, TestWriterReason: current.TestWriter.Reason,
-			TestWriterStep: current.TestWriter.Step,
+			TestWriterStep: current.TestWriter.recoveryStep(),
 		}
 		if handles := builderHandles(*current); len(handles) > 0 {
 			build.Builders = &closedBuilderWork{

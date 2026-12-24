@@ -243,12 +243,12 @@ func (c *ControlPlane) confirmTesterCheckStopped(ctx context.Context, id string)
 		if current := state.Current; current != nil {
 			switch {
 			case current.TestWriter.State == testsReported:
-				current.TestWriter.State = testsCouldNotRun
+				current.TestWriter.State = testsAwaitingCheckCleanup
 				current.TestWriter.CheckedAt = time.Now().UTC()
 				current.TestWriter.Reason = "Highbay had no saved verdict for this report when the owner confirmed the earlier commands ended."
-				current.TestWriter.Step = stepTesterReportAgain
 			case current.TestWriter.State == testsCouldNotRun && reportIdentityOf(*current) == op.Report:
-				current.TestWriter.Step = stepTesterReportAgain
+				current.TestWriter.State = testsAwaitingCheckCleanup
+				current.TestWriter.Step = ""
 			}
 		}
 	}
@@ -276,6 +276,11 @@ func (c *ControlPlane) confirmTesterCheckStopped(ctx context.Context, id string)
 // already saved, so a crash can only restore an operation safe to retire.
 func (c *ControlPlane) retireTesterConfirmation(ctx context.Context, state projectBuilds) error {
 	state.TesterCheck = nil
+	if current := state.Current; current != nil && current.TestWriter.State == testsAwaitingCheckCleanup {
+		current.TestWriter.State = testsReadyToResubmit
+		current.TestWriter.Read = false
+		current.TestWriter.OutcomeRead = false
+	}
 	err := c.cards.saveProjectBuilds(state)
 	if err == nil {
 		return nil

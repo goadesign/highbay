@@ -134,6 +134,9 @@ const (
 	// stepConfirmTesterCheckStop points the Tester to the owner's confirmation
 	// for an admitted test check whose Go commands may still use their files.
 	stepConfirmTesterCheckStop = "Ask the project owner to open How to check in Project or Build and confirm that the earlier commands ended."
+	// stepFinishTesterCheckCleanup applies while the confirmed operation
+	// still owns the copy and the project owner can retry its cleanup.
+	stepFinishTesterCheckCleanup = "Ask the project owner to finish confirmation in How to check in Project or Build."
 	// stepTesterReportAgain tells the Tester how to resume after the owner
 	// has confirmed the earlier commands ended.
 	stepTesterReportAgain = "The project owner confirmed the earlier commands ended. Report the tests again when they are ready."

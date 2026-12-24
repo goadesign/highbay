@@ -769,24 +769,26 @@ type Service interface {
 	// Return the test writer's current work outcome and the calls valid from it,
 	// derived by Highbay from the caller's authenticated test writer session; it
 	// takes no payload. The call returns at once when the outcome needs action or
-	// carries news this session has not read, and otherwise waits up to about 30
-	// seconds before returning the current outcome. If the build is paused or
-	// still preparing its working copies after that wait, the read returns waiting
-	// with the reason and no next calls. Assigned and findings outcomes carry the
-	// assignment in full (the working folder, the design and Story as agreed at
-	// the built revision, the user's confirmed answers, confirmation examples and
-	// preserved behaviors of that revision, the required tests with their
-	// candidate coverage IDs, and the findings text) and record that the test
-	// writer read it. Later revisions do not change what the build saved. A new
-	// build replaces the assignment, which then counts as unread, and so does each
-	// verdict of Highbay's check. The first material read of a new build joins the
-	// working copy to the build's branch, highbay/tests-<n> at the build's base,
-	// and writes the required tests' generated folder into the copy. A copy with
-	// uncommitted work on an earlier tests build branch first gets that work
-	// committed there; a clean copy joins from any branch. Other uncommitted work
-	// or a Git operation is refused with copy_off_branch; nothing is marked read
-	// then. Serving assignment material, a verdict, a drop, or a replacement
-	// records the read for that cycle.
+	// carries unread news, and otherwise waits up to about 30 seconds before
+	// returning the current outcome. If the build is paused or still preparing its
+	// working copies after that wait, the read returns waiting with the reason and
+	// no next calls. Assigned and findings outcomes carry the assignment in full
+	// (the working folder, the design and Story as agreed at the built revision,
+	// the user's confirmed answers, confirmation examples and preserved behaviors
+	// of that revision, the required tests with their candidate coverage IDs, and
+	// the findings text) and record that the test writer read it. Later revisions
+	// do not change what the build saved. A new build replaces the assignment,
+	// which then counts as unread, and so does each verdict of Highbay's check.
+	// When the owner confirms a stopped check and its cleanup finishes, the same
+	// assignment becomes unread again with its stopped verdict and saved coverage.
+	// The first material read of a new build joins the working copy to the build's
+	// branch, highbay/tests-<n> at the build's base, and writes the required
+	// tests' generated folder into the copy. A copy with uncommitted work on an
+	// earlier tests build branch first gets that work committed there; a clean
+	// copy joins from any branch. Other uncommitted work or a Git operation is
+	// refused with copy_off_branch; nothing is marked read then. Serving
+	// assignment material, a verdict, a drop, or a replacement records the read
+	// for that cycle.
 	GetTestWriterAssignment(context.Context) (res *TestWriterAssignmentOutcome, err error)
 	// The test writer reports that its tests for a change at the build's revision
 	// are finished. An accepted report raises the report number by one, clears the
@@ -8650,9 +8652,10 @@ type TestWriterAccepted struct {
 	CheckedAt string
 }
 
-// Highbay assigned the tests for this build and the test writer has not
-// reported them finished, or has yet to read a new build's assignment. The
-// assignment carries everything the test-writing step needs.
+// The test writer can write and submit tests for the build. Highbay also
+// returns this assignment when the project owner confirms that a stopped
+// check's commands ended and cleanup frees the working copy. The assignment
+// carries the agreed test material and any coverage from the last report.
 type TestWriterAssigned struct {
 	// The test writer's assignment for this build in full.
 	Assignment *TestWriterAssignment
@@ -8803,7 +8806,8 @@ type TestWriterProgress struct {
 	// time Highbay reached it.
 	Tests WrittenTestProgress
 	// True once the test writer read this assignment in full with
-	// get_test_writer_assignment.
+	// get_test_writer_assignment. Completing the owner's confirmation of stopped
+	// commands makes the assignment unread again.
 	Read bool
 	// Number of the test writer's latest report of this build: 0 until its first
 	// report, and one more with each report_tests_finished.
@@ -32292,7 +32296,8 @@ type jsonTestWriterProgressTransport struct {
 	// time Highbay reached it.
 	Tests *jsonWrittenTestProgressTransport `json:"tests"`
 	// True once the test writer read this assignment in full with
-	// get_test_writer_assignment.
+	// get_test_writer_assignment. Completing the owner's confirmation of stopped
+	// commands makes the assignment unread again.
 	Read *bool `json:"read"`
 	// Number of the test writer's latest report of this build: 0 until its first
 	// report, and one more with each report_tests_finished.
@@ -159638,7 +159643,7 @@ func validateChangeBuildJSONValue9(path string, value any, description string) e
 		case "read":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True once the test writer read this assignment in full with get_test_writer_assignment.",
+				typed[key], "True once the test writer read this assignment in full with get_test_writer_assignment. Completing the owner's confirmation of stopped commands makes the assignment unread again.",
 			); err != nil {
 				return err
 			}
