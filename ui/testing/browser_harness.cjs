@@ -855,6 +855,33 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       if (!checksPaneText.includes("Highbay hasn't checked the design yet.")) {
         throw new Error("detail-checks: the pane did not show the person's sentence for the unevaluated design");
       }
+      const selection = await evaluate(geometryTab, `(() => {
+        const text = document.querySelector('.dp-body');
+        const nodes = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+        for (let node = nodes.nextNode(); node !== null; node = nodes.nextNode()) {
+          const start = node.data.indexOf("Highbay hasn't checked");
+          if (start < 0) continue;
+          const word = document.createRange();
+          word.setStart(node, start);
+          word.setEnd(node, start + "Highbay".length);
+          const rect = word.getBoundingClientRect();
+          return { left: rect.left + 0.25, right: rect.right - 0.25, y: rect.top + rect.height / 2 };
+        }
+        return null;
+      })()`);
+      if (selection === null) throw new Error(name + ": the checks sentence had no selectable text");
+      await geometryTab.dt.send("Input.dispatchMouseEvent", {
+        type: "mousePressed", x: selection.left, y: selection.y, button: "left", buttons: 1, clickCount: 1,
+      }, geometryTab.sessionId);
+      await geometryTab.dt.send("Input.dispatchMouseEvent", {
+        type: "mouseMoved", x: selection.right, y: selection.y, buttons: 1,
+      }, geometryTab.sessionId);
+      await geometryTab.dt.send("Input.dispatchMouseEvent", {
+        type: "mouseReleased", x: selection.right, y: selection.y, button: "left", clickCount: 1,
+      }, geometryTab.sessionId);
+      if (!await evaluate(geometryTab, "window.getSelection()?.toString() === 'Highbay'")) {
+        throw new Error(name + ": the checks pane no longer lets the reader select its text");
+      }
       const blankPoint = await evaluate(geometryTab, `(() => {
         const body = document.querySelector('.dp-body');
         const rect = body.getBoundingClientRect();
@@ -5078,7 +5105,12 @@ async function checkBaselineLogReadingPlace(tab, output) {
 
   try {
     await checkWidths(search, [823, 600, 824], "after scrolling away from the focused search");
-    await evaluate(tab, `document.querySelector('[data-baseline-output] [aria-label="Close find"]').click(), true`);
+    for (const type of ["keyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+    }
+    if ((await until(tab, `(${search}) === null && document.activeElement === (${output})`)).timed_out) {
+      throw new Error("Escape in Find did not leave the saved log open and focused");
+    }
     await checkWidths(output, [823, 390, 824], "with Find closed");
   } finally {
     await evaluate(tab, `delete window.highbayCheckReadingPlace; true`);
