@@ -6486,6 +6486,11 @@ the C4 client fixture declares Redis because the test compiles a mock using
 `redis.Options`. To check the fixture, prepare the declared modules in an
 empty module cache, then run the test with `GOPROXY=off`.
 
+CI reads the same declaration when it builds a module archive or starts a
+root test group that uses declared fixtures without the exact archive. Go
+downloads the modules using private copies of the manifests, so preparation
+leaves the checkout clean.
+
 After changing a root dependency, run the fixture version check to identify
 the affected manifests.
 

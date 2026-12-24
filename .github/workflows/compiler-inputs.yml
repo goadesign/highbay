@@ -7,6 +7,7 @@ on:
     paths:
       - '**/go.mod'
       - '**/go.sum'
+      - 'go.test.modules'
       - 'internal/scaffold/templates/**'
       - 'internal/testmodule/testmodule.go'
       - 'internal/testmodule/prime.go'

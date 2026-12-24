@@ -141,6 +141,7 @@ jobs:
           go-version-file: go.mod
           cache: false
       - uses: ./.github/actions/go-cache
+        id: compiler-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
@@ -159,19 +160,11 @@ jobs:
           matrix.group == 'pages' ||
           matrix.group == 'other-concurrency'
         run: npm ci --prefix ui --no-audit --no-fund </dev/null
-      - name: Prefetch fixed compiler fixture inputs
-        if: startsWith(matrix.group, 'controlplane-') || matrix.group == 'other-concurrency'
+      - name: Prepare fixture inputs when the exact module archive is unavailable
+        if: steps.compiler-cache.outputs.modules-hit != 'true'
         env:
           ROOT_GROUP: ${{ matrix.group }}
-        run: |
-          GOWORK=off go mod download </dev/null
-          if [[ "$ROOT_GROUP" == controlplane-* ]]; then
-            GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod download all </dev/null
-            GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod download all </dev/null
-          else
-            GOWORK=off go -C internal/project/testdata/story-fixture mod download all </dev/null
-            GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null
-          fi
+        run: bash .github/scripts/test-root.sh --prepare-fixtures "$ROOT_GROUP" </dev/null
       - name: Run the full root group
         env:
           ROOT_GROUP: ${{ matrix.group }}
