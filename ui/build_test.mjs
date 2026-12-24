@@ -5860,7 +5860,8 @@ test("a check Highbay lost track of names its start time and confirms only the c
     { name: "Tester guide confirmed elsewhere", tester: true,
       next: (c) => c.reconcileWorkspace(undefined, undefined, undefined),
       announced: "This test check changed. Check Project or Build for the current state." },
-    { name: "another page", next: (c) => c.followAddress("discover", "work") },
+    // A page's own evidence closes even when the next page shows the open Build.
+    { name: "another page", next: (c) => c.followAddress("discover", "work", true) },
     { name: "confirmed here", next: (c) => c.confirmCheckStopped(opID), announced: "Highbay removed the check’s temporary files." },
   ]) {
     const statuses = [];
@@ -7020,6 +7021,54 @@ test("starting test source cancels when the check is replaced, but a repair can 
   assert.equal(controller.state.evidence.output.failures.page.capture, "partial");
   assert.equal(controller.state.evidence.output.failures.page.failures[0].test, failure.test);
   assert.equal(logReads, priorLogReads, "opening an incomplete check reads its failure index without fetching its log");
+});
+
+test("a Build files pane closes when another build replaces the one it was opened in", () => {
+  const built = buildSync({
+    stdin: {
+      contents: `export { createAdoptionController } from "./src/workspace-adoption-controller.ts";`,
+      resolveDir: dirname, loader: "ts", sourcefile: "build-files-lifetime-test.ts",
+    },
+    bundle: true, format: "cjs", platform: "node", write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module, exports: module.exports, AbortController, document: { activeElement: null }, HTMLElement: class {},
+  });
+  const { createAdoptionController } = module.exports;
+  const controller = createAdoptionController({
+    request: () => assert.fail("reconciling a Build files pane reads nothing"),
+    refresh: async () => true, render() {}, canAct: () => true, announceStatus() {}, closeReference() {},
+  });
+  // A successor target names the last agreement as the Build's design source.
+  const openBuild = (startedAt, targetID, changeID = "chg-orders") => ({
+    change_id: changeID, request_revision: "rev-1", started_at: startedAt,
+    target_progress: { target: { id: targetID, agreements: [], project_commit: "c".repeat(40) } },
+  });
+  const firstStart = "2026-12-23T20:00:00Z";
+  const selection = { target_id: "tgt-1", service_key: "orders", source: { type: "working_copy" } };
+  controller.openServiceFiles(selection, firstStart);
+  const shown = controller.state.evidence;
+  controller.reconcileOpenBuild(openBuild(firstStart, "tgt-2"));
+  assert.equal(controller.state.evidence, shown, "a dependency update keeps the pane");
+  controller.reconcileOpenBuild(openBuild(firstStart, "tgt-3", "chg-returns"));
+  assert.equal(controller.state.evidence, shown, "adding a change, which changes the design source, keeps the pane");
+  controller.reconcileOpenBuild(openBuild(firstStart, "tgt-4"));
+  assert.equal(controller.state.evidence, shown, "setting that change aside keeps the pane");
+  // Adding to a one-change Build moves ?change= to the Build address; any
+  // address that still shows the open Build keeps the pane.
+  controller.followAddress("?change=chg-orders", "?view=build", true);
+  assert.equal(controller.state.evidence, shown, "the Build address after Add keeps the pane");
+  controller.followAddress("?view=build", "?view=build", false);
+  assert.equal(controller.state.evidence, shown, "the same address changes nothing");
+  controller.followAddress("?view=build", "?change=chg-returns&proposal=r2", false);
+  assert.equal(controller.state.evidence, null, "leaving Build closes the pane");
+  controller.openServiceFiles(selection, firstStart);
+  controller.reconcileOpenBuild(openBuild("2026-12-23T21:00:00Z", "tgt-5"));
+  assert.equal(controller.state.evidence, null, "a rebuild or new check closes it");
+  controller.openServiceFiles(selection, firstStart);
+  controller.reconcileOpenBuild(undefined);
+  assert.equal(controller.state.evidence, null, "a merged or dropped build closes it");
 });
 
 test("diagram legend, compact mode, terminal top bar, and clickable auto-advancing design answers", () => {
@@ -14640,6 +14689,8 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       URLSearchParams,
       Intl,
       Date,
+      // Mounted renders below install their page on globalThis.
+      get document() { return globalThis.document; },
       require(name) {
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsxRuntime;
@@ -14761,7 +14812,14 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     onRefresh: () => {},
     onUpdateBuild: (op) => sentBuildOps.push(op),
   };
-  const stageEl = buildStage.WorkspaceBuildStage(stageProps);
+  // stageElement calls the stage inside a render, where its hooks run, and
+  // returns the BuildView element it produced.
+  const stageElement = (props) => {
+    let element;
+    renderToStaticMarkup(React.createElement(() => { element = buildStage.WorkspaceBuildStage(props); return element; }));
+    return element;
+  };
+  const stageEl = stageElement(stageProps);
   assert.equal(stageEl.props.recovery.action, "Run verification now");
   assert.ok(stageEl.props.recovery.reason.includes("Automatic verification could not start: Docker daemon is not running"));
   stageEl.props.recovery.recover();
@@ -14776,7 +14834,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const unreadableTarget = {
     ...failedAutoVerifyTarget, phase: "verification_unreadable", auto_verify_failure: undefined,
   };
-  const unreadableStage = buildStage.WorkspaceBuildStage({
+  const unreadableStage = stageElement({
     ...stageProps,
     workspace: { ...stageProps.workspace, open_build: { ...openBuild, target_progress: unreadableTarget } },
     heading: buildModel.buildHeading(openBuild, unreadableTarget),
@@ -17568,7 +17626,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   );
 });
 
-test("BuildView List-Detail supports sticky click selection, keyboard tablist navigation, target reset, and motionless needs_you checklists", async () => {
+test("BuildView List-Detail supports sticky click selection, keyboard tablist navigation, build reset, and motionless needs_you checklists", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const esbuild = uiRequire("esbuild");
   const React = uiRequire("react");
@@ -17655,7 +17713,9 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         steps: [{ title: "Add loan validation", status: "in_progress" }],
       },
     };
+    // The stage keys BuildView by its numbered Build's start time.
     const baseProps = {
+      key: "2026-12-09T12:00:00Z",
       targetID: "tgt-1",
       heading: "0 of 2 services checked",
       phase: "implementing",
@@ -17712,11 +17772,13 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     });
     assert.equal(detail().getAttribute("data-build-row"), "service:catalog", "Home key returns to first row");
 
-    // 4. Changing targetID resets manual selection back to auto-follow, and failure flow keys render human labels.
+    // 4. A new build (a rebuild or new check) resets manual selection back to
+    // auto-follow, and failure flow keys render human labels.
     React.act(() => {
       root.render(React.createElement(BuildView, {
         ...baseProps,
         targetID: "tgt-2",
+        key: "2026-12-09T13:00:00Z",
         phase: "verification_failed",
         serviceTitles: new Map([["catalog", "Library"], ["loans", "Library"]]),
         flowLabels: new Map([
@@ -17740,7 +17802,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       }));
     });
     assert.equal(detail().getAttribute("data-build-row"), "verify",
-      "new targetID resets sticky manual selection to defaultSelectedBuildRow");
+      "a new build resets sticky manual selection to defaultSelectedBuildRow");
     const failureRows = [...detail().querySelectorAll(".build-failure-list li")];
     assert.equal(failureRows.length, 2, "the same diagnostic is printed once for consecutive recorded targets");
     assert.deepEqual([...failureRows[0].querySelectorAll(".build-failure-meta .ui-badge")].map(item => item.textContent),
@@ -17752,7 +17814,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       "raw snake_case flow_key never leaks into Build verification attempts");
     React.act(() => {
       root.render(React.createElement(BuildView, {
-        ...baseProps, targetID: "tgt-checked-failures", phase: "verification_failed",
+        ...baseProps, targetID: "tgt-checked-failures", key: "tgt-checked-failures", phase: "verification_failed",
         serviceTitles: new Map([["catalog", "Catalog"], ["loans", "Loans"]]),
         flowLabels: new Map([
           ["catalog_flow_2", { title: "Check book availability", qualifier: "Catalog" }],
@@ -17793,7 +17855,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     assert.equal(detail().querySelector('.build-attempt-title [role="alert"]').textContent, "Run #1 failed");
     React.act(() => {
       root.render(React.createElement(BuildView, {
-        ...baseProps, targetID: "tgt-bounded-failures", phase: "verification_failed",
+        ...baseProps, targetID: "tgt-bounded-failures", key: "tgt-bounded-failures", phase: "verification_failed",
         verification: {
           latest_attempt: {
             number: 1, run_id: "run-bounded", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
@@ -17815,7 +17877,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       "Verify preserves separate truncated summaries and the safe unattributed failure in order");
     React.act(() => {
       root.render(React.createElement(BuildView, {
-        ...baseProps, targetID: "tgt-unattributed-failures", phase: "verification_failed",
+        ...baseProps, targetID: "tgt-unattributed-failures", key: "tgt-unattributed-failures", phase: "verification_failed",
         verification: {
           latest_attempt: {
             number: 1, run_id: "run-unattributed", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
@@ -17843,7 +17905,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     React.act(() => {
       root.render(React.createElement(BuildView, {
         ...baseProps,
-        targetID: "tgt-loading-fail",
+        targetID: "tgt-loading-fail", key: "tgt-loading-fail",
         loadingSlices: true,
         services: [],
         phase: "verification_failed",
@@ -17873,7 +17935,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     };
     React.act(() => {
       root.render(React.createElement(BuildView, {
-        ...baseProps, targetID: "tgt-waiting", phase: "verification_failed",
+        ...baseProps, targetID: "tgt-waiting", key: "tgt-waiting", phase: "verification_failed",
         services: [baseProps.services[0], waitingLoans], verification: { latest_attempt: waitingAttempt },
       }));
     });
@@ -17895,7 +17957,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     };
     React.act(() => {
       root.render(React.createElement(BuildView, {
-        ...baseProps, targetID: "tgt-waiting-repair", phase: "repairing",
+        ...baseProps, targetID: "tgt-waiting-repair", key: "tgt-waiting-repair", phase: "repairing",
         recovery: { reason: "Builder · Catalog stopped before finishing.", action: "Start the agents", recover: () => {} },
         services: [stoppedCatalog, waitingLoans],
         verification: { latest_attempt: waitingAttempt, repair_attempt: waitingAttempt },
@@ -17919,7 +17981,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const terminalActions = { restarting: false, message: () => {}, terminal: () => {}, restart: () => {} };
     const renderLoans = (blocker, builder = loansRole) => React.act(() => {
       root.render(React.createElement(BuildView, {
-        ...baseProps, targetID: "tgt-waiting-terminal", phase: "implementing", workerActions: terminalActions,
+        ...baseProps, targetID: "tgt-waiting-terminal", key: "tgt-waiting-terminal", phase: "implementing", workerActions: terminalActions,
         services: [baseProps.services[0], { ...waitingLoans, builder, activity: loansActivity, report: loansActivity, blocker }],
       }));
     });
@@ -17947,7 +18009,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const stoppedActivity = agentActivityFixture("builder-loans", "stopped").actor.value;
     React.act(() => {
       root.render(React.createElement(BuildView, {
-        ...baseProps, targetID: "tgt-waiting-terminal", phase: "implementing", workerActions: terminalActions,
+        ...baseProps, targetID: "tgt-waiting-terminal", key: "tgt-waiting-terminal", phase: "implementing", workerActions: terminalActions,
         services: [baseProps.services[0], {
           ...waitingLoans, builder: { ...loansRole, state: "error", availability: "stopped" }, activity: stoppedActivity,
           blocker: { ...waitingLoans.blocker, blocker: { kind: "needs_attention", reason: "error" } },
@@ -17962,7 +18024,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     React.act(() => {
       root.render(React.createElement(BuildView, {
         ...baseProps,
-        targetID: "tgt-blockers",
+        targetID: "tgt-blockers", key: "tgt-blockers",
         phase: "verification_blocked",
         recovery: { reason: "Automatic verification could not start: docker unreachable", action: "Run verification now", recover: () => {} },
         autoVerifyFailure: { reason: "docker unreachable", failed_at: "2026-12-09T12:06:00Z" },
@@ -17986,14 +18048,14 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       ],
     };
     const repairBuild = {
-      ...baseProps, targetID: "tgt-repair", phase: "repairing",
+      ...baseProps, targetID: "tgt-repair", key: "tgt-repair", phase: "repairing",
       verification: { latest_attempt: repairAttempt, repair_attempt: repairAttempt },
       flowServices: new Map([["catalog-flow", new Set(["catalog"])]]),
       verdict: { kind: "verdict", id: "chg-lib", runID: "another-run" },
       onFocusAgent: () => {},
     };
     React.act(() => { root.render(React.createElement(BuildView, {
-      ...repairBuild, targetID: "tgt-repair-notices",
+      ...repairBuild, targetID: "tgt-repair-notices", key: "tgt-repair-notices",
       services: [{ id: "notices", title: "Notices", detail: "Repairing", checked: false, active: true, conflicts: [] }],
     })); });
     assert.ok(detail().querySelector(".build-failure-list") === null,
@@ -18022,7 +18084,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     React.act(() => {
       root.render(React.createElement(BuildView, {
         ...baseProps,
-        targetID: "tgt-repair",
+        targetID: "tgt-repair", key: "tgt-repair",
         phase: "verifying",
         services: [
           { id: "catalog", title: "Catalog", detail: "Checked", checked: true, active: false, conflicts: [], builder: catalogRole },
@@ -18046,7 +18108,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     React.act(() => {
       root.render(React.createElement(BuildView, {
         ...baseProps,
-        targetID: "tgt-repair",
+        targetID: "tgt-repair", key: "tgt-repair",
         phase: "review_ready",
         services: [
           { id: "catalog", title: "Catalog", detail: "Checked", checked: true, active: false, conflicts: [], builder: catalogRole },
@@ -18072,7 +18134,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     React.act(() => {
       root.render(React.createElement(BuildView, {
         ...baseProps,
-        targetID: "tgt-repair",
+        targetID: "tgt-repair", key: "tgt-repair",
         phase: "review_ready",
         services: [
           { id: "catalog", title: "Catalog", detail: "Checked", checked: true, active: false, conflicts: [], builder: undefined },
@@ -18115,7 +18177,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     React.act(() => {
       root.render(React.createElement(BuildView, {
         ...baseProps,
-        targetID: "tgt-paused-repair",
+        targetID: "tgt-paused-repair", key: "tgt-paused-repair",
         phase: "repairing",
         paused: true,
         services: [{ id: "catalog", title: "Catalog", detail: "Checked", checked: true, conflicts: [] }],
@@ -21780,7 +21842,7 @@ test("file path labels keep look-alike names apart in every Build and Discover l
         } } } };
     const copyPane = (lastCheckPath) => React.createElement(labels.ServiceFilesPane, {
       selection: { target_id: "target", service_key: "orders", source: { type: "working_copy", lastCheckPath } },
-      title: "Orders Builder’s files", available: true,
+      builder: "Orders Builder", available: true,
       request: copyRequest, onClose: () => {},
     });
     await React.act(async () => root.render(copyPane(trailing)));
@@ -21897,14 +21959,17 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
   const requests = [];
   let workingLists = 0;
   const checkedCommit = "a".repeat(40);
+  let nextCheckedListing;
+  const checkedListing = (commit, name = "checked.go") => ({ ok: true, result: {
+    base: "d".repeat(40), commit, total: 1, files: [{ key: name, name, status: "A" }],
+  } });
   const unchanged = { content: { type: "unchanged", value: {} } };
   const request = async (operation, payload) => {
     requests.push({ operation, payload });
     if (operation === "list_service_commit_files") {
-      return { ok: true, result: {
-        base: "d".repeat(40), commit: checkedCommit, total: 1,
-        files: [{ key: "checked.go", name: "checked.go", status: "A" }],
-      } };
+      const listing = nextCheckedListing;
+      nextCheckedListing = undefined;
+      return listing ?? checkedListing(checkedCommit);
     }
     if (operation === "get_service_commit_file") {
       assert.equal(payload.commit, checkedCommit);
@@ -21942,7 +22007,7 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
   buildOpener.focus();
   let openedSource;
   const props = (available) => ({
-    selection, title: "Orders Builder’s files", available, request, onClose: () => {},
+    selection, builder: "Orders Builder", available, request, onClose: () => {}, serviceLeft: false,
     nextSource: available ? undefined : checked, returnFocusTo: buildOpener,
     onOpenSource: (source) => { openedSource = source; },
   });
@@ -21994,7 +22059,7 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
     await React.act(async () => currentTab.focus());
     const beforeFinished = requests.length;
     await React.act(async () => root.render(React.createElement(view.exports.ServiceFilesPane, props(false))));
-    assert.match(texts(".build-copy-note")[0], /^Highbay checked this service\. You’re viewing the earlier working files\./);
+    assert.match(texts(".build-copy-note").join("\n"), /^Highbay checked this service\. You’re viewing the earlier working files\./m);
     assert.match(document.querySelector(".source-code").textContent, /package live/);
     assert.equal(document.activeElement, currentTab);
     assert.equal(currentTab.textContent, "Earlier working copy");
@@ -22026,6 +22091,399 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
       "Back focuses the heading when no replacement source is available");
     await React.act(async () => root.render(null));
     assert.equal(document.activeElement, buildOpener, "closing checked files returns to the original Build opener");
+
+    const ownerOnly = "Only the project owner can read a service's commits.";
+    const refusedRefreshes = [
+      { response: checkedListing("b".repeat(40), "new.go"),
+        message: "Highbay checked a newer version of this service. Reopen its files from Build." },
+      { response: { ok: false, status: 403, message: ownerOnly, body: { name: "forbidden" } }, message: ownerOnly },
+    ];
+    for (const { response, message } of refusedRefreshes) {
+      await React.act(async () => root.render(React.createElement(view.exports.ServiceFilesPane, {
+        ...props(true), key: checkedCommit, selection: checkedSelection,
+      })));
+      nextCheckedListing = response;
+      await React.act(async () => button("Refresh").click());
+      assert.deepEqual(texts('.dp [role="status"]'), ["1 file", message]);
+      assert.deepEqual(texts(".file-review-row > code.file-review-name"), ["checked.go"],
+        "a refused refresh keeps the last successful listing as text");
+      assert.equal(button("Refresh"), undefined);
+      assert.equal(button("Search"), undefined);
+      await React.act(async () => root.render(null));
+    }
+  } finally {
+    await React.act(async () => root.unmount());
+    dom.window.close();
+    Object.assign(globalThis, previous);
+  }
+});
+
+test("Build keeps the owner's files, selected row and keyboard focus through a successor target of the same build", async () => {
+  const built = buildSync({
+    stdin: {
+      contents: `export { WorkspaceBuildStage } from "./src/workspace-build-stage.tsx";
+export { buildStageWork } from "./src/features/build/build-model.ts";`,
+      resolveDir: dirname, loader: "tsx", sourcefile: "build-stage-files-test.tsx",
+    },
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+  });
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { pretendToBeVisual: true });
+  dom.window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  // React can load before JSDOM and use its fallback input event setup.
+  dom.window.HTMLInputElement.prototype.attachEvent = () => {};
+  dom.window.HTMLInputElement.prototype.detachEvent = () => {};
+  // The server renderer's portal is not needed: the pane renders in place here.
+  const testRequire = (id) => {
+    if (id === "react-dom") return { ...uiRequire("react-dom"), createPortal: (node) => node };
+    if (id === "@goadesign/model-viewer") return { ModelViewer: () => null };
+    if (id === "@xterm/xterm") return { Terminal: class {} };
+    if (id === "@xterm/addon-fit") return { FitAddon: class {} };
+    return uiRequire(id);
+  };
+  const view = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: view, exports: view.exports, require: testRequire, console, AbortController, URL, URLSearchParams, Intl,
+    TextEncoder, window: dom.window, document: dom.window.document, setTimeout, clearTimeout, queueMicrotask,
+    HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
+    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+    requestAnimationFrame: (callback) => setTimeout(callback, 0), cancelAnimationFrame: clearTimeout,
+  });
+  const { WorkspaceBuildStage, buildStageWork } = view.exports;
+
+  // A successor target keeps the numbered Build's start time. Adding a change
+  // also makes it the Build's design source: the workspace names the last
+  // agreement as open_build.change_id. The workspace reports a successor
+  // before the change's details are read again.
+  const orders = { change_id: "chg-orders", request_revision: "rev-1" };
+  const returns = { change_id: "chg-returns", request_revision: "rev-2" };
+  let agreements = [orders];
+  const firstStart = "2026-12-23T20:00:00Z";
+  // A recorded verification keeps the Verify row while services are read.
+  let verification;
+  const progress = (id) => ({
+    target: { id, agreements, project_commit: "c".repeat(40) }, paused: false,
+    setup: { progress: { state: "ready" } }, phase: "implementing", worker_blockers: [], running_attached_workers: [],
+    ...(verification === undefined ? {} : { verification }),
+  });
+  const slice = (key, adopted) => ({
+    service_key: key, state: "active", worker_handle: `builder-${key}`, conflict_paths: [], finding_count: 0,
+    base_generation: 0, branch: `highbay/build-1/${key}`, adopted_target_id: adopted,
+  });
+  const details = (id, keys = ["orders", "shipments"]) => ({
+    state: "started", target_progress: progress(id), slices: keys.map((key) => slice(key, id)),
+    test_writer: { tests: { state: "assigned" } },
+  });
+  const role = (key) => ({
+    role: "builder", handle: `builder-${key}`, service_key: key, active_change_id: "chg-orders",
+    state: "working", attention: "none", assignment: "read", has_terminal: true, terminal_managed: true, availability: "running",
+  });
+  const roles = [role("orders"), role("shipments")];
+  const workspace = (id, startedAt) => ({
+    version: id,
+    open_build: {
+      ...agreements.at(-1), started_at: startedAt, total_slices: 2, checked_slices: 0,
+      target_progress: progress(id),
+    },
+    team: {
+      team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 2, saved_choices: {},
+      dismissed_notices: [], recent_messages: [], roles,
+    },
+    designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
+    waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] },
+    agreement_summaries: [], checkable_merges: [],
+  });
+
+  // The server serves only its current target; any other gets target_changed.
+  // refuseNext makes the next read on the current target fail with that name.
+  let serverTarget = "tgt-1";
+  let refuseNext;
+  const requests = [];
+  const row = { key: "rate.go", name: "rate.go", committed_status: " ", index_status: "?", worktree_status: "?" };
+  const unchanged = { content: { type: "unchanged", value: {} } };
+  const request = async (operation, payload) => {
+    requests.push({ operation, target: payload.target_id, query: payload.query });
+    if (refuseNext !== undefined) {
+      const name = refuseNext;
+      refuseNext = undefined;
+      return { ok: false, status: 409, message: `Highbay refused the read (${name}).`, body: { name } };
+    }
+    if (payload.target_id !== serverTarget) {
+      return {
+        ok: false, status: 409, message: "Review the current build before trying this action again.",
+        body: { name: "target_changed" },
+      };
+    }
+    if (operation === "get_build_working_copy_file") {
+      return { ok: true, result: {
+        head: "f".repeat(40), file: row, current: { content: { type: "text", value: "package shipments\n" } },
+        committed: { content: { type: "not_compared", value: {} } },
+        index: { type: "resolved", value: { staged: unchanged, unstaged: unchanged } },
+      } };
+    }
+    assert.equal(operation, "list_build_working_copy_files");
+    return { ok: true, result: {
+      builder: "builder-shipments", committed: { state: { type: "compared", value: {} } }, files: [row],
+      branch: "highbay/build-1/shipments", base: "d".repeat(40), head: "f".repeat(40),
+      read_at: "2026-12-23T20:01:00Z", revision: "e".repeat(64), total: 1, last_check_matches: [],
+    } };
+  };
+
+  let evidence = null;
+  const opened = [];
+  const adoption = {
+    // Like the controller, an opener Build does not name is the focused control.
+    openServiceFiles: (selection, build, opener) => {
+      opened.push({ selection, build });
+      const active = document.activeElement;
+      evidence = { kind: "service_files", selection, build, opener: opener ?? (active instanceof dom.window.HTMLElement ? active : undefined) };
+    },
+    closeEvidence: () => { evidence = null; },
+    checkNotice: () => null,
+  };
+  const agents = {
+    state: { open: false, tab: "channel", visibleTerminalHandle: undefined },
+    openChannel() {}, focusAgentInChannel() {}, toggleTerminal() {}, openTerminal() {}, replyToMessage() {},
+  };
+  const stage = (targetID, saved, startedAt = firstStart) => React.createElement(WorkspaceBuildStage, {
+    adoption: { ...adoption, state: { evidence } }, request,
+    draftScope: "build-files", heading: "Building the services", buildTitle: "Cap shipment refunds",
+    buildAddress: { kind: "change", id: "chg-orders" }, missingAgreementTitle: false,
+    agreementRow: () => ({ id: "k1", title: "Cap shipment refunds", address: { kind: "change", id: "chg-orders" } }),
+    included: [{ id: "k1", title: "Cap shipment refunds", address: { kind: "change", id: "chg-orders" } }],
+    waitingAgreements: [], work: buildStageWork(progress(targetID), saved, roles, []),
+    buildDesign: null, testFindings: null, subjectError: null, buildBusy: false, disconnected: false,
+    workspace: workspace(targetID, startedAt), serviceTitles: new Map([["orders", "Orders"], ["shipments", "Shipments"]]),
+    agents, onNavigate() {}, onRefresh() {}, onUpdateBuild() {},
+  });
+
+  const globals = {
+    window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true,
+    getComputedStyle: dom.window.getComputedStyle, MutationObserver: dom.window.MutationObserver,
+    requestAnimationFrame: dom.window.requestAnimationFrame, cancelAnimationFrame: dom.window.cancelAnimationFrame,
+  };
+  const previous = Object.fromEntries(Object.keys(globals).map((name) => [name, globalThis[name]]));
+  Object.assign(globalThis, globals);
+  const document = dom.window.document;
+  const root = createRoot(document.getElementById("root"));
+  const selectedRow = () => document.querySelector('.build-list [aria-selected="true"]')?.getAttribute("aria-label");
+  const paneTitle = () => document.querySelector(".dp h2")?.textContent;
+  const notes = () => Array.from(document.querySelectorAll(".dp .build-copy-note"), (note) => note.textContent);
+  const fileText = () => document.querySelector('.dp [role="tabpanel"]:not([hidden]) pre code')?.textContent;
+  const paneButton = (label) => Array.from(document.querySelectorAll(".dp button")).find((item) => item.textContent === label);
+  const reads = (target) => requests.filter((item) => item.target === target).length;
+  const tab = (key) => document.getElementById(`build-tab-${key}`);
+  // A pointer click on a button focuses it, as in the browser.
+  const press = (control) => { control.focus(); control.click(); };
+  const closePane = () => press(document.querySelector(".dp .dp-close"));
+  try {
+    await React.act(async () => root.render(stage("tgt-1", details("tgt-1"))));
+    await React.act(async () => press(tab("service:shipments")));
+    const reviewFiles = Array.from(document.querySelectorAll("main button")).find((item) => item.textContent.trim() === "Review files");
+    await React.act(async () => press(reviewFiles));
+    assert.deepEqual(opened.map(({ selection, build }) => [selection.target_id, selection.service_key, build]),
+      [["tgt-1", "shipments", firstStart]]);
+    await React.act(async () => root.render(stage("tgt-1", details("tgt-1"))));
+    // While the opener remains, Back returns to it, not to the row.
+    await React.act(async () => closePane());
+    await React.act(async () => root.render(stage("tgt-1", details("tgt-1"))));
+    assert.equal(document.activeElement === reviewFiles, true, "Back returns to an opener that remains");
+    await React.act(async () => press(reviewFiles));
+    await React.act(async () => root.render(stage("tgt-1", details("tgt-1"))));
+    await React.act(async () => document.querySelector('.dp [aria-label="Open rate.go"]').click());
+    assert.equal(fileText(), "package shipments\n");
+
+    // The owner adds a change: the first update names tgt-2, with the added
+    // change as the design source, while the services are still tgt-1's. The
+    // file stays as earlier evidence and nothing claims what tgt-2 holds.
+    serverTarget = "tgt-2";
+    agreements = [orders, returns];
+    await React.act(async () => root.render(stage("tgt-2", details("tgt-1"))));
+    assert.equal(paneTitle(), "Shipments Builder’s earlier files", "a successor target keeps the reader and says so");
+    assert.equal(fileText(), "package shipments\n", "the file read under tgt-1 stays visible");
+    assert.deepEqual(notes(), ["These files are from an earlier state of this service."],
+      "unread services neither offer a source nor report the service gone");
+    const note = document.querySelector(".dp .build-copy-note");
+    assert.equal(document.querySelector(".dp .build-copy-file-detail").lastElementChild === note, true,
+      "the note ends the open file's section, so its lines stay in place");
+    assert.equal(document.activeElement?.getAttribute("aria-label"), "Back to files", "the update leaves focus in place");
+
+    // Once tgt-2's services are read, the person's row returns and the pane
+    // offers tgt-2's files without reading them.
+    await React.act(async () => root.render(stage("tgt-2", details("tgt-2"))));
+    assert.equal(selectedRow(), "shipments", "the selected service survives the successor target");
+    assert.equal(reads("tgt-2"), 0, "Build reads the new target only when the person asks");
+    assert.equal(paneButton("Open working files") === undefined, false, "tgt-2's files are offered");
+    await React.act(async () => paneButton("Open working files").click());
+    assert.deepEqual(JSON.parse(JSON.stringify(opened.at(-1).selection)),
+      { target_id: "tgt-2", service_key: "shipments", source: { type: "working_copy" } });
+    assert.equal(opened.at(-1).build, firstStart, "files opened after an Add belong to the same Build");
+    await React.act(async () => root.render(stage("tgt-2", details("tgt-2"))));
+
+    // A change on the same target still recovers: after the Builder's copy
+    // moved under the list, Back reads the current list again.
+    const fileRow = () => document.querySelector('.dp [aria-label="Open rate.go"]');
+    const refusalShown = (text) => Array.from(document.querySelectorAll('.dp [role="status"]')).some((node) =>
+      node.textContent === text);
+    refuseNext = "conflict";
+    await React.act(async () => fileRow().click());
+    assert.equal(refusalShown("Highbay refused the read (conflict)."), true, "the refused file says why");
+    const beforeBack = reads("tgt-2");
+    await React.act(async () => document.querySelector('.dp [aria-label="Back to files"]').click());
+    assert.equal(reads("tgt-2"), beforeBack + 1, "Back after a same-target change reads the current list");
+    assert.equal(fileRow()?.disabled, false, "the current list's rows open files again");
+    // A service between states on the same target keeps Refresh, so a
+    // service that returns to work can be read again.
+    refuseNext = "service_not_in_progress";
+    await React.act(async () => paneButton("Refresh").click());
+    assert.equal(refusalShown("Highbay refused the read (service_not_in_progress)."), true);
+    assert.equal(paneButton("Refresh") === undefined, false, "a service between states keeps Refresh");
+    await React.act(async () => paneButton("Refresh").click());
+    assert.equal(refusalShown("Highbay refused the read (service_not_in_progress)."), false,
+      "reading again once the service works clears the refusal");
+
+    // tgt-2 replaced the Review files button that opened the pane. With
+    // Orders selected beside it, closing returns focus to Shipments' row and
+    // keeps Orders selected.
+    await React.act(async () => press(tab("service:orders")));
+    await React.act(async () => root.render(stage("tgt-2", details("tgt-2"))));
+    await React.act(async () => closePane());
+    await React.act(async () => root.render(stage("tgt-2", details("tgt-2"))));
+    assert.equal(paneTitle(), undefined);
+    assert.equal(document.activeElement?.id, "build-tab-service:shipments", "Back returns to the replaced opener's row");
+    assert.equal(selectedRow(), "orders", "returning focus leaves the selection alone");
+    await React.act(async () => press(tab("service:shipments")));
+    await React.act(async () => press(Array.from(document.querySelectorAll("main button"))
+      .find((item) => item.textContent.trim() === "Review files")));
+    await React.act(async () => root.render(stage("tgt-2", details("tgt-2"))));
+
+    const searchInput = () => document.querySelector('.dp [aria-label="Search files"]');
+    const typeSearch = async (value) => React.act(async () => {
+      const input = searchInput();
+      input.focus();
+      const { set } = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value");
+      set.call(input, value);
+      input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+      input.dispatchEvent(new dom.window.KeyboardEvent("keyup", { bubbles: true }));
+    });
+    await typeSearch("rate");
+    await React.act(async () => paneButton("Search").click());
+    assert.equal(requests.at(-1).query, "rate", "Search reads the live files with the submitted term");
+    await typeSearch("unsubmitted");
+
+    // The owner sets the added change aside on the server, and a file read
+    // races that target: tgt-2 has ended, so no read of it can succeed. Back
+    // returns to the list already read without reading tgt-2 again, the
+    // refusal stays, and no control offers another read of tgt-2. When Build
+    // sees tgt-3, its note replaces the refusal, and tgt-3's services can
+    // prove the service left this build.
+    serverTarget = "tgt-3";
+    agreements = [orders];
+    const ended = "The build changed. Reopen files from Build.";
+    await React.act(async () => fileRow().click());
+    assert.equal(refusalShown(ended), true, "the refused file says what changed and where to reopen it");
+    const beforeEnded = requests.length;
+    await React.act(async () => document.querySelector('.dp [aria-label="Back to files"]').click());
+    assert.equal(requests.length, beforeEnded, "Back reads nothing from a target that ended");
+    assert.equal(document.querySelector(".dp .file-review-rows")?.closest("[hidden]") === null, true,
+      "Back shows the list already read");
+    assert.equal(document.activeElement === document.querySelector(".dp h2"), true,
+      "Back gives focus to the pane heading, not a control that cannot read");
+    assert.equal(searchInput() === null, true, "earlier files have no editable search field");
+    assert.equal(refusalShown(ended), true, "the refusal stays beside the list and says how to return");
+    assert.equal(paneTitle(), "Shipments Builder’s earlier files");
+    assert.deepEqual(notes(), ["Earlier search for rate"], "the list names the completed search and leaves out the draft");
+    assert.equal(paneButton("Refresh"), undefined);
+    assert.equal(paneButton("Search"), undefined);
+    assert.equal(fileRow(), null);
+    assert.equal(document.querySelector(".dp .file-review-rows code")?.textContent, "rate.go",
+      "the last successful listing keeps the filename as text");
+    await React.act(async () => root.render(stage("tgt-3", details("tgt-2"))));
+    assert.deepEqual(notes(), ["These files are from an earlier state of this service.", "Earlier search for rate"]);
+    assert.equal(refusalShown(ended), false, "the earlier-state note replaces the refusal");
+    await React.act(async () => root.render(stage("tgt-3", details("tgt-3", ["orders"]))));
+    assert.deepEqual(notes(), ["This service is no longer in this build. You’re viewing its earlier files.", "Earlier search for rate"]);
+    assert.equal(paneButton("Open working files") === undefined, true, "a service that left offers no source");
+
+    // With no Shipments row left, Back lands on the selected row.
+    await React.act(async () => closePane());
+    await React.act(async () => root.render(stage("tgt-3", details("tgt-3", ["orders"]))));
+    assert.equal(document.activeElement?.id, "build-tab-service:orders", "Back without a replacement focuses the selected row");
+    assert.equal(selectedRow(), "orders");
+
+    // A row tab with keyboard focus leaves while tgt-4's services are read,
+    // then gets focus back.
+    tab("service:orders").focus();
+    await React.act(async () => root.render(stage("tgt-4", details("tgt-3", ["orders"]))));
+    assert.equal(document.activeElement === document.body, true, "the waiting rows removed the focused tab");
+    await React.act(async () => root.render(stage("tgt-4", details("tgt-4", ["orders"]))));
+    assert.equal(document.activeElement?.id, "build-tab-service:orders", "the displaced row gets focus back");
+
+    // A row the owner focused and then clicked away from keeps no claim.
+    tab("service:orders").focus();
+    tab("service:orders").blur();
+    await new Promise((resolve) => setImmediate(resolve));
+    await React.act(async () => root.render(stage("tgt-5", details("tgt-4", ["orders"]))));
+    await React.act(async () => root.render(stage("tgt-5", details("tgt-5", ["orders"]))));
+    assert.equal(document.activeElement === document.body, true, "a row the owner left does not take focus back");
+
+    // Focus the owner moves meanwhile stays where they put it.
+    tab("service:orders").focus();
+    await React.act(async () => root.render(stage("tgt-6", details("tgt-5", ["orders"]))));
+    document.querySelector("main h1").focus();
+    await React.act(async () => root.render(stage("tgt-6", details("tgt-6", ["orders"]))));
+    assert.equal(document.activeElement?.tagName, "H1", "the row does not take focus the owner moved");
+
+    // Selecting another row meanwhile, even by a click that leaves focus on
+    // the page, cancels the return.
+    verification = { latest_attempt: {
+      number: 1, run_id: "run-1", state: "failed", accepted_at: "2026-12-23T20:30:00Z", inputs_current: true,
+      failure_reasons: [],
+    } };
+    await React.act(async () => root.render(stage("tgt-6", details("tgt-6", ["orders"]))));
+    tab("service:orders").focus();
+    await React.act(async () => root.render(stage("tgt-7", details("tgt-6", ["orders"]))));
+    await React.act(async () => tab("verify").click());
+    await React.act(async () => root.render(stage("tgt-7", details("tgt-7", ["orders"]))));
+    assert.equal(selectedRow(), "Verify");
+    assert.equal(document.activeElement === document.body, true, "a row the owner switched away from keeps no claim");
+
+    // A rebuild starts another numbered Build while the owner reads
+    // Shipments' files with Shipments selected. The controller closes the
+    // pane (its reconcileOpenBuild test owns that); nothing of the earlier
+    // Build takes focus, and the new Build's heading does.
+    verification = undefined;
+    serverTarget = "tgt-8";
+    await React.act(async () => root.render(stage("tgt-8", details("tgt-8"))));
+    await React.act(async () => press(tab("service:shipments")));
+    await React.act(async () => press(Array.from(document.querySelectorAll("main button"))
+      .find((item) => item.textContent.trim() === "Review files")));
+    await React.act(async () => root.render(stage("tgt-8", details("tgt-8"))));
+    assert.equal(document.activeElement?.closest(".dp") === null, false, "the open pane holds focus");
+    const rebuilt = "2026-12-23T21:00:00Z";
+    serverTarget = "tgt-9";
+    evidence = null;
+    await React.act(async () => root.render(stage("tgt-9", details("tgt-9"), rebuilt)));
+    assert.equal(paneTitle(), undefined);
+    assert.equal(document.activeElement === document.querySelector("main h1"), true,
+      "the new Build's heading takes the focus the earlier Build's pane held");
+    // A row focused in a Build that a new one replaces does not take focus
+    // in the new Build either.
+    const rebuiltAgain = "2026-12-23T22:00:00Z";
+    tab("service:orders").focus();
+    await React.act(async () => root.render(stage("tgt-10", details("tgt-9"), rebuiltAgain)));
+    assert.equal(document.activeElement === document.querySelector("main h1"), true,
+      "the new Build's heading takes the focus the earlier Build's row held");
+    // Focus the owner already moved off Build stays where they put it.
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    outside.focus();
+    await React.act(async () => root.render(stage("tgt-11", details("tgt-10"), "2026-12-23T23:00:00Z")));
+    assert.equal(document.activeElement === outside, true, "a new Build leaves focus the owner moved elsewhere");
   } finally {
     await React.act(async () => root.unmount());
     dom.window.close();
