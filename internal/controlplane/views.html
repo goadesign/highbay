@@ -12097,7 +12097,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: grid;
     gap: var(--s2);
   }
-  .adoption-baseline:not([data-recovery]) {
+  .adoption-baseline:not(:first-child, [data-recovery]) {
     padding-block-start: var(--s3);
     border-block-start: 1px solid var(--border);
   }
@@ -125312,7 +125312,7 @@ finding.files.type === "listed" ? renderFindingFiles(finding.files.value, findin
 ), openOutput = canViewOutput ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
 Button,
 {
-variant: recovery && !discoverOpening ? "primary" : next === "fix_tests" ? "secondary" : "ghost",
+variant: recovery && !discoverOpening ? "primary" : "secondary",
 disabled,
 "aria-pressed": outputOpen || void 0,
 onClick: (event) => openCheckOutput(baseline.op_id, outputPaneTitle, event.currentTarget, checkDetails),
@@ -133234,7 +133234,7 @@ return "Starting";
 case "reading":
 return "Reading your request";
 case "waiting_to_open":
-return "Your request is waiting to be opened";
+return step.title ?? "Your request is waiting to be opened";
 case "between_steps":
 return "Between steps";
 default:
@@ -133400,7 +133400,7 @@ startSavedLabel,
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("code", { children: currentCommitShort }),
 "."
-] }) }) : null, startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", showSavedStatus = check2 !== void 0 || heldImportReview || confirmHeld || stopHeld || canStartSaved && (startingBaseline || notice !== void 0), commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !hasArchitectProgress), showDeliveryStatus = requestLeads && setupHeading === void 0 && !waitingOnAdoption && !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend, waitsToOpen = guideWork?.state.type === "current" && guideWork.state.value.status === "waiting_to_open", architectReport = guideWork === void 0 || waitsToOpen && (showDeliveryStatus || staleDelivery || waitingOnAdoption) ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(ArchitectWork, { work: guideWork }), reachedArchitect = sent || brief.architect_read_at !== void 0 || direction !== void 0, deliveryStatus = showSavedStatus && !waitsOnCheck || incompleteCheck !== void 0 && !staleDelivery && !canStartSaved ? "Your request is saved." : brief.architect_read_at !== void 0 ? "The Architect read this request." : direction !== void 0 ? "The Architect reported the scope and outcomes." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved." : canStartSaved ? "Saved. Choose ".concat(startSavedLabel, " to continue.") : waitingOnAdoption ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect.", requestStatus = blockedByTests ? null : architectNeedsStart ? /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)(import_jsx_runtime93.Fragment, { children: [
+] }) }) : null, startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", showSavedStatus = check2 !== void 0 || heldImportReview || confirmHeld || stopHeld || canStartSaved && (startingBaseline || notice !== void 0), commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !hasArchitectProgress), showDeliveryStatus = requestLeads && setupHeading === void 0 && !waitingOnAdoption && !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend, guideState = guideWork?.state, waitingWithoutProgress = guideState?.type === "current" && guideState.value.status === "waiting_to_open" && guideState.value.headline === void 0 && guideState.value.steps.length === 0, architectReport = guideWork === void 0 || waitingWithoutProgress && (showDeliveryStatus || staleDelivery || waitingOnAdoption) ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(ArchitectWork, { work: guideWork }), reachedArchitect = sent || brief.architect_read_at !== void 0 || direction !== void 0, deliveryStatus = showSavedStatus && !waitsOnCheck || incompleteCheck !== void 0 && !staleDelivery && !canStartSaved ? "Your request is saved." : brief.architect_read_at !== void 0 ? "The Architect read this request." : direction !== void 0 ? "The Architect reported the scope and outcomes." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved." : canStartSaved ? "Saved. Choose ".concat(startSavedLabel, " to continue.") : waitingOnAdoption ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect.", requestStatus = blockedByTests ? null : architectNeedsStart ? /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)(import_jsx_runtime93.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("p", { className: "stage-subtitle", children: "The Architect read this request. Open Models, then choose Start Architect." }),
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(Button, { variant: "primary", disabled, onClick: (event) => onOpenModels(event.currentTarget), children: "Open Models" }) })
 ] }) : settledRepair !== void 0 ? null : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || waitsOnCheck && !reachedArchitect || landedMigrationReady && canStartSaved || heldByMigration && !showSavedStatus ? null : /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("p", { className: "stage-subtitle", children: deliveryStatus })), heading = setupHeading ?? (repairLeads ? repairResult : canStartSaved ? importReview !== void 0 ? "Review existing service boundaries" : hasArchitectProgress && !staleDelivery ? "Your request" : staleDelivery ? "Repository is at a different commit" : needsServiceChoice(adoption) ? "Choose what Highbay should design" : "Ready to start design" : hasDesign ? direction !== void 0 ? "What the design covers" : "Your request" : direction !== void 0 ? "What the proposal will cover" : "Your request");

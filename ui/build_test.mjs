@@ -1712,22 +1712,28 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   assert.match(newProjectHtml, /Add refund webhooks/);
   assert.doesNotMatch(newProjectHtml, /adds the starter files/);
-  const attachedHtml = renderToStaticMarkup(React.createElement(BriefView, {
+  const attachedBrief = {
     ...baseBriefProps,
-    brief: { ...sentBrief, action: "start", delivery: undefined, architect_read_at: sentBrief.submitted_at },
+    brief: { ...sentBrief, action: "start", delivery: undefined },
     adoption: {
       ...passingAdoption,
       repository: { ...passingAdoption.repository, class: "goa_golden_path" },
       next_action: "prepare_service_imports",
     },
+  };
+  const renderWithArchitect = (steps, headline) => renderToStaticMarkup(React.createElement(BriefView, {
+    ...attachedBrief,
     guideWork: {
       role: { role: "guide", handle: "guide-1" },
       subject: { type: "change", value: sentBrief.change_id },
-      state: agentActivityFixture("guide-1", "working", [], "Trace how reservations expire").actor.value.state,
+      state: agentActivityFixture("guide-1", "waiting_to_open", steps, headline).actor.value.state,
     },
   }));
-  assert.match(attachedHtml, /class="architect-work"[\s\S]+>Trace how reservations expire</);
+  const attachedHtml = renderWithArchitect([{ title: "Trace how reservations expire", status: "in_progress" }]);
+  assert.match(attachedHtml, /class="architect-work"[\s\S]+>Trace how reservations expire · 1 of 1</);
   assert.match(attachedHtml, /runs the committed Goa design locally to check service boundaries[\s\S]*>Start designing</);
+  assert.match(renderWithArchitect([], "Checking the reservation rules"), /class="architect-work"[\s\S]+>Checking the reservation rules</);
+  assert.doesNotMatch(renderWithArchitect([]), /class="architect-work"|Your request is waiting to be opened/);
   const startingHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     brief: sentBrief,

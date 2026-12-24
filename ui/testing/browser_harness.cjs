@@ -1398,6 +1398,14 @@ async function runUnconfirmedCheckScenario(dt, input, facts) {
     throw new Error("Discover did not show the repository step: " + JSON.stringify(await read()));
   }
   await capture("waiting-for-earlier-check");
+  const requestGoal = discoverGoal("Request a change");
+  if (!(await evaluate(tab, `Boolean(${requestGoal}) && !${control(UNCONFIRMED_CHECK_LABELS.save)}`))) {
+    throw new Error("Discover did not ask what to do before offering the request form: " + JSON.stringify(await read()));
+  }
+  await evaluate(tab, `(${requestGoal}).click()`);
+  if ((await until(tab, `Boolean(${control(UNCONFIRMED_CHECK_LABELS.save)})`)).timed_out) {
+    throw new Error("Request a change did not offer Save request: " + JSON.stringify(await read()));
+  }
   const waiting = await evaluate(tab, `(${readiness}).innerText`);
   const check = `Highbay needs to finish the dependency check for ${input.waiting_check_module} at commit ${input.waiting_check_commit.slice(0, 7)}`;
   const offered = await evaluate(tab, `({
@@ -1406,7 +1414,8 @@ async function runUnconfirmedCheckScenario(dt, input, facts) {
     confirm: Boolean(${control(UNCONFIRMED_CHECK_LABELS.confirm)}),
   })`);
   if (!waiting.includes(check) || !offered.save || offered.test || offered.confirm) {
-    throw new Error("Discover did not show the earlier check as the only repository step: " + waiting);
+    throw new Error("Discover did not offer to save while the earlier check occupied the repository step: " +
+      JSON.stringify({ waiting, offered }));
   }
   await act("publish-check-outcome");
 
@@ -1637,7 +1646,7 @@ async function runUnconfirmedCheckScenario(dt, input, facts) {
 
 // CHECK_STOP_LABELS are the visible words the Stop journey reads and drives.
 const CHECK_STOP_LABELS = {
-  start: "Test this commit",
+  start: "Run tests now",
   stop: "Stop tests",
   stopping: "Stopping…",
   restart: "Restart tests",
@@ -1680,12 +1689,18 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
     .find((item) => item.textContent.trim() === ${JSON.stringify(label)})`;
   const status = `document.getElementById('highbay-workspace-status')`;
   const section = `document.querySelector('.adoption-baseline')`;
+  const shownCommit = `(() => {
+    const opening = document.querySelector('.discover-repository code[title]');
+    const readiness = Array.from(document.querySelectorAll('.adoption-meta span'))
+      .find((item) => item.textContent.startsWith('Commit'))?.querySelector('code');
+    return (opening ?? readiness)?.textContent.trim() ?? '';
+  })()`;
   const read = () => evaluate(tab, `(() => {
     const section = ${section};
     const actions = Array.from(section?.querySelectorAll('.adoption-actions button') ?? []);
     return {
       heading: document.querySelector('main h1')?.textContent.trim() ?? '',
-      commit: document.querySelector('.adoption-meta code + code, .adoption-meta span code')?.textContent.trim() ?? '',
+      commit: ${shownCommit},
       checked: section?.querySelector('.adoption-baseline-head')?.textContent.trim() ?? '',
       copy: section?.querySelector('.adoption-baseline-copy')?.textContent.trim() ?? '',
       actions: actions.map((item) => item.textContent.trim() + (item.disabled ? ' (disabled)' : '')),
@@ -1733,16 +1748,13 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   const running = `actions.includes(${JSON.stringify(CHECK_STOP_LABELS.stop)}) && head.includes('Running')`;
   const stopped = `head.includes(${JSON.stringify(CHECK_STOP_LABELS.stopped)}) &&
     actions.includes(${JSON.stringify(CHECK_STOP_LABELS.restart)}) && !actions.includes(${JSON.stringify(CHECK_STOP_LABELS.stop)})`;
-  const startable = `actions.includes(${JSON.stringify(CHECK_STOP_LABELS.start)})`;
-  const shownCommit = () => evaluate(tab, `Array.from(document.querySelectorAll('.adoption-meta span'))
-    .find((item) => item.textContent.startsWith('Commit'))?.querySelector('code')?.textContent.trim() ?? ''`);
-
   // The fixture holds the dependency download until the owner stops the check.
   if ((await until(tab, `Boolean(${button(CHECK_STOP_LABELS.start)})`)).timed_out) {
     throw new Error("Discover did not offer " + CHECK_STOP_LABELS.start + ": " +
       await evaluate(tab, "document.querySelector('main')?.innerText ?? ''"));
   }
-  const first = await shownCommit();
+  const first = await evaluate(tab, shownCommit);
+  if (first === "") throw new Error("Discover did not show the first checked commit");
   await click(CHECK_STOP_LABELS.start);
   await act("wait-download-start");
   facts.check_stop = { running: await waitFor("The held download did not show Running with Stop", running) };
@@ -1766,8 +1778,8 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   await act("advance");
   await waitFor("The next commit did not offer its own tests",
     `actions.some((label) => label.startsWith('Check commit '))`);
-  const second = await shownCommit();
-  if (second === first) throw new Error("Discover still shows commit " + first);
+  const second = await evaluate(tab, shownCommit);
+  if (second === "" || second === first) throw new Error("Discover did not show the next commit: " + JSON.stringify(await read()));
   facts.check_stop.next_commit = await read();
   if (!facts.check_stop.next_commit.copy.startsWith("The check on earlier commit " + first + " was stopped.")) {
     throw new Error("The next commit misnamed the earlier stop: " + JSON.stringify(facts.check_stop.next_commit));
@@ -1779,8 +1791,7 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
 
   // Back on the first commit, its own stop is shown, and nothing ran.
   await act("return");
-  if ((await until(tab, `Array.from(document.querySelectorAll('.adoption-meta span'))
-    .some((item) => item.textContent.startsWith('Commit') && item.textContent.includes(${JSON.stringify(first)}))`)).timed_out) {
+  if ((await until(tab, `${shownCommit} === ${JSON.stringify(first)}`)).timed_out) {
     throw new Error("Discover did not return to commit " + first + ": " + JSON.stringify(await read()));
   }
   facts.check_stop.returned = await waitFor("The first commit lost its stop", stopped);
@@ -1788,6 +1799,10 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   await capture("check-stop-returned");
 
   // A request saved on the stopped commit waits there, through a reload.
+  await activateLogControl(tab, discoverGoal("Request a change"));
+  if ((await until(tab, `Boolean(document.querySelector('form[data-brief-form] textarea'))`)).timed_out) {
+    throw new Error("Request a change did not open the form after tests stopped: " + JSON.stringify(await read()));
+  }
   await evaluate(tab, `document.querySelector('form[data-brief-form] textarea').focus(), true`);
   await tab.dt.send("Input.insertText", { text: CHECK_STOP_LABELS.request }, tab.sessionId);
   const save = `Array.from(document.querySelectorAll('button'))
@@ -1811,7 +1826,7 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   await act("check-saved-request");
   // The request names its commit, so the card leaves it out and says the
   // stop holds this request's design.
-  if (facts.check_stop.saved.copy !== CHECK_STOP_LABELS.holdsRequest || await shownCommit() !== "") {
+  if (facts.check_stop.saved.copy !== CHECK_STOP_LABELS.holdsRequest || await evaluate(tab, shownCommit) !== "") {
     throw new Error("The saved request's card misnamed what its stop holds: " + JSON.stringify(facts.check_stop.saved));
   }
   await capture("check-stop-saved");
@@ -1820,8 +1835,7 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   // commit's stopped tests under its own commit. Restarting them cannot
   // advance or move this request.
   await act("revisit");
-  const otherCommit = `Array.from(document.querySelectorAll('.adoption-meta span'))
-    .some((item) => item.textContent.startsWith('Commit') && item.textContent.includes(${JSON.stringify(second)}))`;
+  const otherCommit = `(${shownCommit} === ${JSON.stringify(second)})`;
   facts.check_stop.saved_elsewhere = await waitFor("The saved request did not show the second commit's stop",
     `${stopped} && ${otherCommit}`);
   const requestWait = `document.querySelector('main').innerText.includes(${JSON.stringify(CHECK_STOP_LABELS.holdsRequest)})`;
@@ -4728,6 +4742,12 @@ async function pressEnter(tab) {
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, tab.sessionId);
 }
 
+// Find the name of a Discover goal separately from the description in its button.
+function discoverGoal(label) {
+  return `Array.from(document.querySelectorAll('.discover-goals button')).find(button =>
+    button.querySelector('strong')?.textContent.trim() === ${JSON.stringify(label)})`;
+}
+
 // Opening the log menu through pointer input exercises Radix's focus transfer.
 async function chooseLogOption(tab, label) {
   const option = `Array.from(document.querySelectorAll('[role=menuitem]'))
@@ -7185,10 +7205,8 @@ async function runMigrationScenario(dt, input, facts) {
   await setViewport(tab, 1440, 900, false);
   await navigate(tab, input.origin + "/views#link=" + input.link);
 
-  const goal = (label) => `Array.from(document.querySelectorAll('.discover-goals button')).find((button) =>
-    button.querySelector('strong')?.textContent.trim() === ${JSON.stringify(label)})`;
-  const strategyShown = await until(tab, `Boolean(${goal("Request a change")} &&
-    ${goal("Plan a move to the Golden Path")} &&
+  const strategyShown = await until(tab, `Boolean(${discoverGoal("Request a change")} &&
+    ${discoverGoal("Plan a move to the Golden Path")} &&
     document.querySelector('.discover-finding code')?.textContent === 'design/' &&
     !document.querySelector('textarea[name="brief"]'))`);
   if (strategyShown.timed_out) throw new Error("Discover did not show the reason and launch choices");
@@ -7204,7 +7222,7 @@ async function runMigrationScenario(dt, input, facts) {
   if (!await evaluate(tab, "document.activeElement === document.querySelector('.discover-finding button')")) {
     throw new Error("Closing Compare layouts did not return to its opener");
   }
-  await activateLogControl(tab, goal("Request a change"));
+  await activateLogControl(tab, discoverGoal("Request a change"));
   await captureBriefScreens(tab, input.capture_directory, "discover-feature-entry");
   await setViewport(tab, 1440, 900, false);
   const requestText = "Add overdue refund alerts for accounts payable.";
@@ -7215,7 +7233,7 @@ async function runMigrationScenario(dt, input, facts) {
     field.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
   await evaluate(tab, "document.querySelector('.discover-return button').click()");
-  if (!await evaluate(tab, `document.activeElement === ${goal("Request a change")}`)) {
+  if (!await evaluate(tab, `document.activeElement === ${discoverGoal("Request a change")}`)) {
     throw new Error("Back did not return focus to Request a change");
   }
 
@@ -7223,7 +7241,7 @@ async function runMigrationScenario(dt, input, facts) {
     .find(button => button.textContent.trim() === 'Run tests now').click()`);
   const baseline = await until(tab, `document.querySelector('.adoption-baseline')?.textContent.includes('Passed')`);
   if (baseline.timed_out) throw new Error("The migration fixture did not save a passing baseline");
-  await evaluate(tab, `${goal("Plan a move to the Golden Path")}.click()`);
+  await evaluate(tab, `${discoverGoal("Plan a move to the Golden Path")}.click()`);
   await captureBriefScreens(tab, input.capture_directory, "discover-standalone-preview");
   await setViewport(tab, 1440, 900, false);
   const migrationOverview = `fetch('/workspace/overview', { headers: { Authorization: ${JSON.stringify(tab.session)} } })
@@ -7244,6 +7262,14 @@ async function runMigrationScenario(dt, input, facts) {
       standaloneState.designing.length !== 0) {
     throw new Error("Standalone migration created a feature or a premature brief");
   }
+  if (!await evaluate(tab, `(() => {
+    const baseline = document.querySelector('.adoption-card > .adoption-head ~ .adoption-baseline');
+    const output = baseline?.querySelector('button[data-variant="secondary"]');
+    return output?.textContent.trim() === 'View check output' &&
+      getComputedStyle(baseline).borderBlockStartWidth === '1px';
+  })()`)) {
+    throw new Error("A baseline below the repository heading did not keep its divider and secondary output button");
+  }
   await captureBriefScreens(tab, input.capture_directory, "discover-standalone-started");
   await setViewport(tab, 1440, 900, false);
   await evaluate(tab, `Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Open your unsent feature draft').click()`);
@@ -7252,11 +7278,11 @@ async function runMigrationScenario(dt, input, facts) {
     throw new Error("The unrelated draft was lost or could start while migration was active");
   }
   await evaluate(tab, `Array.from(document.querySelectorAll('.repair-card button')).find((b) => b.textContent.trim() === 'Stop migration').click()`);
-  const returned = await until(tab, `Boolean(${goal("Request a change")})`);
+  const returned = await until(tab, `Boolean(${discoverGoal("Request a change")})`);
   if (returned.timed_out) throw new Error("Stopping migration did not return to the opening choices");
 
   await checkStandaloneBoundaryPreview(tab, input, migrationOverview);
-  await evaluate(tab, `${goal("Request a change")}.click()`);
+  await evaluate(tab, `${discoverGoal("Request a change")}.click()`);
   await evaluate(tab, "document.querySelector('.discover-migration-timing input[type=checkbox]').click()");
   const jointAction = `Array.from(document.querySelectorAll('button[type="submit"]')).find((b) =>
     b.textContent.trim() === 'Migrate first, then design')`;
@@ -7410,8 +7436,6 @@ async function checkMigrationRerunCommit(tab, input, originalCommit) {
 async function checkStandaloneBoundaryPreview(tab, input, overview) {
   const button = (label) => `Array.from(document.querySelectorAll('main button')).find(button =>
     button.textContent.trim() === ${JSON.stringify(label)})`;
-  const goal = (label) => `Array.from(document.querySelectorAll('.discover-goals button')).find(button =>
-    button.querySelector('strong')?.textContent.trim() === ${JSON.stringify(label)})`;
   const checkBranch = async (path) => {
     const switched = await fetch(input.origin + "/__test/migration-branch/" + path, { method: "POST" });
     if (!switched.ok) throw new Error("Could not switch the migration fixture: " + await switched.text());
@@ -7423,7 +7447,7 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
   };
 
   await checkBranch("import-opening");
-  const fixImports = goal("Fix imports first");
+  const fixImports = discoverGoal("Fix imports first");
   const settled = await until(tab, `(${overview}).then(state => state.adoption.next_action === 'review_service_imports' && state)`);
   if (settled.timed_out) {
     const { adoption, migration, designing } = await evaluate(tab, overview);
@@ -7433,7 +7457,7 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
       requests: designing.length,
     }));
   }
-  if ((await until(tab, `Boolean(${fixImports} && ${goal("Keep and describe a change")}) &&
+  if ((await until(tab, `Boolean(${fixImports} && ${discoverGoal("Keep and describe a change")}) &&
     document.querySelector('main')?.textContent.includes('Examples by policy')`)).timed_out) {
     const state = await evaluate(tab, overview);
     throw new Error("Discover did not offer the reviewed import choices and evidence: " +
@@ -7445,6 +7469,7 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
   const importOutput = `Array.from(document.querySelectorAll('main button')).filter(button =>
     button.textContent.trim() === 'View check output' && button.getClientRects().length > 0)`;
   if (!await evaluate(tab, `(${importOutput}).length === 1 &&
+    (${importOutput})[0].dataset.variant === 'secondary' &&
     (${importOutput})[0].closest('.adoption-boundary-review') !== null && !document.querySelector('.adoption-baseline')`)) {
     throw new Error("Discover did not show the reviewed check's output once, with its import evidence");
   }
@@ -7461,25 +7486,45 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
     throw new Error("Opening the preview with a pointer did not quietly focus its heading");
   }
   if ((await evaluate(tab, overview)).migration !== undefined) throw new Error("Previewing the import plan authorized a migration");
-  if (!await evaluate(tab, `(${importOutput}).length === 1 &&
-    (${importOutput})[0].closest('.adoption-baseline') !== null &&
-    !Array.from(document.querySelectorAll('.discover-return button')).some(button => button.textContent === 'Compare layouts')`)) {
-    throw new Error("The import preview did not provide a single baseline output without a layout detour");
+  if (!await evaluate(tab, `(() => {
+    const controls = ${importOutput};
+    const output = controls[0];
+    const baseline = output?.closest('.adoption-baseline');
+    if (controls.length !== 1 || output.dataset.variant !== 'secondary' || baseline === null) return false;
+    const style = getComputedStyle(baseline);
+    return style.borderBlockStartWidth === '0px' && style.paddingBlockStart === '0px' &&
+      !Array.from(document.querySelectorAll('.discover-return button')).some(button => button.textContent === 'Compare layouts');
+  })()`)) {
+    throw new Error("The import preview did not provide one secondary output button in a baseline card without a top divider or layout detour");
   }
   await captureBriefScreens(tab, input.capture_directory, "discover-import-migration-preview");
   await setViewport(tab, 1440, 900, false);
   await activateLogControl(tab, "document.querySelector('.discover-return button')");
   if (!await evaluate(tab, `document.activeElement === ${fixImports}`)) throw new Error("Back did not return to the import goal");
-  for (const type of ["keyDown", "keyUp"]) {
-    await tab.dt.send("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, tab.sessionId);
+  for (const modifiers of [8, 0]) {
+    for (const type of ["keyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers }, tab.sessionId);
+    }
   }
+  if (!await evaluate(tab, `document.activeElement === ${fixImports} && document.activeElement.matches(':focus-visible')`)) {
+    throw new Error("Tab did not return visible keyboard focus to the import goal");
+  }
+  await pressEnter(tab);
   if ((await until(tab, `(() => {
     const heading = ${previewHeading};
     if (document.activeElement !== heading || !heading.matches(':focus-visible')) return false;
     const style = getComputedStyle(heading);
     return style.outlineStyle === 'solid' && style.outlineWidth === '2px' &&
       heading.getBoundingClientRect().width < heading.parentElement.getBoundingClientRect().width;
-  })()`)).timed_out) throw new Error("Opening the preview with Enter did not visibly focus the heading");
+  })()`)).timed_out) {
+    const appearance = await evaluate(tab, `(() => {
+      const heading = ${previewHeading};
+      const style = heading === null ? null : getComputedStyle(heading);
+      return { focused: document.activeElement === heading, focusVisible: heading?.matches(':focus-visible'),
+        outline: style?.outlineStyle, width: style?.outlineWidth };
+    })()`);
+    throw new Error("Opening the preview with Enter did not visibly focus the heading: " + JSON.stringify(appearance));
+  }
   await captureBriefScreens(tab, input.capture_directory, "discover-import-migration-preview-keyboard");
   await setViewport(tab, 1440, 900, false);
   await evaluate(tab, `(${importOutput})[0].click()`);
@@ -7500,7 +7545,8 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
   await evaluate(tab, `(${button("Stop migration")}).click()`);
   if ((await until(tab, `Boolean(${fixImports})`)).timed_out) throw new Error("Stopping returned no import review choices");
   await checkBranch("main");
-  if ((await until(tab, `document.querySelector('.adoption-baseline')?.textContent.includes('Passed') && Boolean(${goal("Request a change")})`)).timed_out) {
+  if ((await until(tab, `document.querySelector('.adoption-baseline')?.textContent.includes('Passed') &&
+    Boolean(${discoverGoal("Request a change")})`)).timed_out) {
     throw new Error("Returning from the import plan did not recover Discover on the original branch");
   }
 }

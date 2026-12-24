@@ -119,7 +119,7 @@
   display: grid;
   gap: var(--s2);
 }
-.adoption-baseline:not([data-recovery]) {
+.adoption-baseline:not(:first-child, [data-recovery]) {
   padding-block-start: var(--s3);
   border-block-start: 1px solid var(--border);
 }

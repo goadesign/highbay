@@ -269,7 +269,7 @@ export function AdoptionPanel({
   );
   const openOutput = canViewOutput ? (
     <Button
-      variant={recovery && !discoverOpening ? "primary" : next === "fix_tests" ? "secondary" : "ghost"}
+      variant={recovery && !discoverOpening ? "primary" : "secondary"}
       disabled={disabled}
       aria-pressed={outputOpen || undefined}
       onClick={(event) => openCheckOutput(baseline.op_id, outputPaneTitle, event.currentTarget, checkDetails)}

@@ -312,9 +312,14 @@ export function BriefView({
     (showSavedStatus || (canStartSaved && !hasArchitectProgress));
   const showDeliveryStatus = requestLeads && setupHeading === undefined && !waitingOnAdoption &&
     !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend;
-  const waitsToOpen = guideWork?.state.type === "current" && guideWork.state.value.status === "waiting_to_open";
-  const architectReport = guideWork === undefined || (waitsToOpen && (showDeliveryStatus || staleDelivery || waitingOnAdoption))
-    ? undefined : <ArchitectWork work={guideWork} />;
+  // The request already explains why it waits. Keep any progress the
+  // Architect reported for this request, which Agents leaves to this page.
+  const guideState = guideWork?.state;
+  const waitingWithoutProgress = guideState?.type === "current" && guideState.value.status === "waiting_to_open" &&
+    guideState.value.headline === undefined && guideState.value.steps.length === 0;
+  const architectReport = guideWork === undefined ||
+    (waitingWithoutProgress && (showDeliveryStatus || staleDelivery || waitingOnAdoption)) ? undefined
+    : <ArchitectWork work={guideWork} />;
   // A request that waits on its commit's check says only how far it reached
   // the Architect, since the check's card says what waits. A start while the
   // check runs can deliver the request early.

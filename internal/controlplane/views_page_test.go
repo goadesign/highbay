@@ -99,12 +99,20 @@ const page = await openPage(origin, { link: input.link });
 await until(() => page.$$(".repair-discard-notice").filter((notice) => notice.textContent.endsWith("\n" + input.retained)).length === 1,
   "reopening the project did not show exactly one saved recovery notice");
 expect(page.$(".recovery-banner") === null, "the reopened project was still disconnected");
-const form = page.$("[data-brief-form]");
-const baseline = page.$$("button").find((button) => button.textContent.trim() === "Test this commit");
-expect(form !== null && baseline !== undefined &&
-  Boolean(form.compareDocumentPosition(baseline) & page.win.Node.DOCUMENT_POSITION_FOLLOWING),
-  "the old discard result put optional repository readiness ahead of the request");
+expect(!page.$$("button").some((button) => button.textContent.trim() === "Discard repair") &&
+  !page.text("main").includes("The check could not start."), "the reopened checkout still shows the old repair as current");
+const goal = await until(() => page.$$(".discover-goals button")
+  .find((button) => button.querySelector("strong")?.textContent.trim() === "Request a change"),
+  "reopening the project did not offer to request a change");
+const baseline = page.$$("button").find((button) => button.textContent.trim() === "Run tests now");
+expect(baseline !== undefined && Boolean(goal.compareDocumentPosition(baseline) & page.win.Node.DOCUMENT_POSITION_FOLLOWING),
+  "optional repository readiness appeared ahead of the Discover goals");
+expect(page.$("[data-brief-form]") === null, "Discover opened the request form before the owner chose it");
 expect(!baseline.disabled, "the previous discard still disabled the baseline check");
+goal.click();
+const form = await until(() => page.$("[data-brief-form]"), "choosing Request a change did not open the form");
+expect(Boolean(form.compareDocumentPosition(baseline) & page.win.Node.DOCUMENT_POSITION_FOLLOWING),
+  "optional repository readiness appeared ahead of the selected request form");
 page.type(form.querySelector("textarea[name=brief]"), "Track parcels.");
 await until(() => !form.querySelector("button[type=submit]").disabled,
   "the previous discard still prevented starting a new request");
