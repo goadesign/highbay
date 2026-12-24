@@ -5,6 +5,7 @@ package controlplane
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
 // TestApproveAndMerge covers the three outcomes the page distinguishes: both
@@ -188,11 +190,38 @@ func TestApproveAndMerge(t *testing.T) {
 		require.NoError(t, err)
 		card.RequestRevision, draft.card = revision, &card
 		record.proposed = &draft
-		record.skepticFindings = []*genhighbay.SkepticFinding{{
-			ID: "refund-confirmation", TargetKey: "refund", Kind: "defect", Title: "Refund confirmation can be lost",
-			SkepticView:      "The owner cannot see an accepted refund after reconnecting.",
-			ReviewedRevision: f.payload.RequestRevision, Rechecks: []*genhighbay.SkepticRecheck{},
-		}}
+		record.skepticFindings = []*genhighbay.SkepticFinding{
+			{
+				ID: "refund-confirmation", TargetKey: "refund", Kind: "defect", Title: "Refund confirmation can be lost",
+				SkepticView:      "The owner cannot see an accepted refund after reconnecting.",
+				ReviewedRevision: f.payload.RequestRevision, Rechecks: []*genhighbay.SkepticRecheck{},
+			},
+			{
+				ID: "refund-total", TargetKey: "refund", Kind: "defect", Title: "The refund total can include a duplicate",
+				SkepticView:      "The history counts a retried refund twice.",
+				ReviewedRevision: f.payload.RequestRevision, Rechecks: []*genhighbay.SkepticRecheck{},
+			},
+		}
+		draft.skepticFindings = cloneSkepticFindings(record.skepticFindings)
+		saveMetadataRecord(t, f.cp, record)
+		completeFixtureDefectRechecks(t, f.cp, card.ChangeID, "refund-total")
+
+		// Editing only the summary preserves the review inputs and the pass.
+		record = loadMetadataRecord(t, f.cp, card.ChangeID)
+		reviewed := *record.proposed
+		reworded := reviewed
+		summary := *reviewed.card
+		summary.Summary = `Show the "Refund accepted" receipt in history`
+		revision, err = computeCanonicalRevision(&summary, record.owner, reworded.designCommit)
+		require.NoError(t, err)
+		require.NotEqual(t, reviewed.card.RequestRevision, revision)
+		summary.RequestRevision = revision
+		reworded.card = &summary
+		reused, err := f.cp.cards.sameSkepticInputs(f.ctx, reviewed, reworded)
+		require.NoError(t, err)
+		require.True(t, reused)
+		record.proposed = &reworded
+		record.rememberDesign(reviewed)
 		saveMetadataRecord(t, f.cp, record)
 
 		_, err = f.cp.DeferProposal(f.ctx, &genhighbay.ChangeRevision{
@@ -201,7 +230,7 @@ func TestApproveAndMerge(t *testing.T) {
 		require.NoError(t, err)
 		_, err = f.cp.ApproveMerge(f.ctx, approvalFromMerge(&f.payload))
 		requireMergeRefusal(t, err, "conflict",
-			`A confirmed defect blocks approval of this result. The required fix is “Show the "Refund accepted" receipt”.`)
+			`A confirmed defect blocks approval of this result. The required fix is “Show the "Refund accepted" receipt in history”.`)
 		assert.Empty(t, f.savedApprovalDigest(t))
 
 		_, err = f.cp.DeclineRevision(f.ctx, &genhighbay.DeclineRevisionPayload{
@@ -320,6 +349,15 @@ func TestApproveAndMerge(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, genhighbay.RunApprovalObservationKindAvailable, review.Review.Approval.Kind())
 		assert.Empty(t, f.savedApprovalDigest(t))
+
+		restored, err := f.cp.RestoreSetAsideChange(f.ctx, fix)
+		require.NoError(t, err)
+		require.NotNil(t, restored.WaitingAgreementDetails)
+		assert.Equal(t, []*genhighbay.BuildAgreement{fix}, restored.WaitingAgreementDetails.ApprovalBlockers)
+		_, err = f.cp.ApproveMerge(f.ctx, approvalFromMerge(&f.payload))
+		requireMergeRefusal(t, err, "conflict", reason)
+		_, err = setAside(fix)
+		require.NoError(t, err)
 
 		completed, ok := review.State.AsCompleted()
 		require.True(t, ok)
@@ -472,130 +510,157 @@ func TestOpenBuildMergedInGit(t *testing.T) {
 	assert.Nil(t, list.Changes[0].LastMerge)
 }
 
-// TestLateWaivedDefectBlocksTheVerifiedAgreement checks the real assigned
-// late report after a new Agreement has already superseded the reviewed one.
-func TestLateWaivedDefectBlocksTheVerifiedAgreement(t *testing.T) {
+// TestAddingAnUnrelatedAgreementKeepsTheLateDefectVisible confirms that a
+// revision with an unrelated change remains optional, then includes and merges
+// it. The merged design records the earlier review's still-open defect.
+func TestAddingAnUnrelatedAgreementKeepsTheLateDefectVisible(t *testing.T) {
 	t.Parallel()
-	f := newUnapprovedStudioMergeFixture(t)
-	require.NoError(t, os.MkdirAll(filepath.Join(f.repo, "docs", "design"), 0o755))
-	f.write(t, "docs/design/index.md", "# Rollback design\n")
-	productionBuildGit(t, f.repo, "add", "docs/design/index.md")
-	productionBuildGit(t, f.repo, "commit", "-m", "Record project design")
-	cp, owner := f.cp, f.cp.team.Owner
-	skeptic, guide := asCaller(owner, CallerSkeptic), asCaller(owner, CallerGuide)
-	proposal, agreed := waiveStudioAgreementFixture(t, cp, owner)
-	f.build.Targets[0].Agreements = append([]buildAgreement{{
-		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision,
-	}}, f.build.Targets[0].Agreements...)
-	saveProjectTargetFixture(t, cp, projectBuilds{Current: &f.build})
-	f.writeReport(t, passingReport)
+	cfg := verificationConfig(t)
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.Team.Owner = "alice@example.com"
+		opts.Verification = cfg
+	})
+	const designPath = "docs/design/index.md"
+	writeWorkspaceFiles(t, repo, map[string]string{designPath: "# Ping and expiry\n"})
+	productionBuildGit(t, repo, "add", "--", designPath)
+	productionBuildGit(t, repo, "commit", "-m", "Describe the project design")
+
+	owner := cp.team.Owner
+	user, guide, skeptic := asCaller(owner, CallerUser), asCaller(owner, CallerGuide), asCaller(owner, CallerSkeptic)
+	first := confirmTwoServiceBuild(t, cp, repo, "chg")
+	actualFirst := &genhighbay.BuildAgreement{ChangeID: first.ChangeID, RequestRevision: first.RequestRevision}
 	assignment, err := cp.GetSkepticAssignment(skeptic)
 	require.NoError(t, err)
-	first, ok := assignment.Work.AsEarlyAgreementOwed()
+	firstReview, ok := assignment.Work.AsEarlyAgreementOwed()
 	require.True(t, ok)
-	require.Equal(t, proposal.RequestRevision, first.ProposalRevision)
+	require.Equal(t, first.ChangeID, firstReview.ChangeID)
 
-	eval := baseStudioSystemEval()
-	eval.Decisions = nil
-	step := eval.Flows[0].Steps[0]
-	step.RequiresConfirmation = !step.RequiresConfirmation
-	op := seedStudioRefreshOp(t, cp, owner, strings.Repeat("b", 32), "approval moved", eval)
-	analysis := studioCP1RevisionAnalysis(agreed.Examples)
-	analysis.Summary = "Record the outcome before queuing the rollback"
-	updated, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
-		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
-		RevisionNote: analysis.Summary, StoryRefreshOpID: &op, Analysis: analysis,
-	})
+	started, err := addSingleAgreement(cp, user, actualFirst)
 	require.NoError(t, err)
-	require.NotNil(t, updated.ProposedRevision)
-	next := updated.ProposedRevision
-	secondID := fixtureReviewID(t, cp, agreed.ChangeID, next.RequestRevision)
-	require.NotEqual(t, first.ReviewID, secondID)
-	successor, err := cp.ConfirmIntent(f.ctx, &genhighbay.ConfirmIntentPayload{
-		ChangeID: agreed.ChangeID, RequestRevision: next.RequestRevision, Examples: next.Examples,
-		Answers: map[string]string{}, WaiveSkeptic: true, WaiveReviewID: &secondID,
-	})
-	require.NoError(t, err)
-	fix := &genhighbay.BuildAgreement{ChangeID: successor.ChangeID, RequestRevision: successor.RequestRevision}
-
-	selected := &genhighbay.ReviewVerificationPayload{RunID: f.payload.RunID}
-	before, err := cp.ReviewVerification(f.ctx, selected)
-	require.NoError(t, err)
-	if blocked, ok := before.Review.Approval.AsBlocked(); ok {
-		t.Fatal(blocked.Reason)
+	require.Equal(t, genhighbay.BuildSetupStateKindReady, started.Progress.Setup.Progress.Kind())
+	initialTarget := started.Progress.Target.ID
+	savePass := func(content string) verifyrun.Request {
+		t.Helper()
+		// Simulate passing slice checks. A successor can retain findings
+		// even while a slice is still queued for a worker.
+		saved := mustOpenBuildFile(t, cp)
+		var changed bool
+		for i := range saved.Slices {
+			slice := &saved.Slices[i]
+			if slice.openFindingCount() == 0 {
+				continue
+			}
+			if slice.State == "needs_changes" {
+				slice.State = "active"
+			}
+			slice.FindingCount = 0
+			slice.Findings = nil
+			slice.LatestCheckFailure = nil
+			slice.RepairNoticeKind = ""
+			changed = true
+		}
+		if changed {
+			saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+		}
+		build := assembleCheckedStudioFixture(t, cp, repo, content)
+		report := passingReport(t, build.RequestRevision, build.AssembledCommit, reportSpec{
+			SuiteID: "studiobuild_acceptance", SuiteCommit: cfg.Plan.SuiteCommit, Environment: "sim",
+			Artifacts: map[string]string{"alpha": strings.Repeat("a", 64), "beta": strings.Repeat("b", 64)},
+		})
+		return writeTargetVerificationFixture(t, cp, build, report)
 	}
-	require.Equal(t, genhighbay.RunApprovalObservationKindAvailable, before.Review.Approval.Kind())
-	prepare := &genhighbay.PrepareMergeReviewPayload{RunID: f.payload.RunID}
-	comparison, err := cp.PrepareMergeReview(f.ctx, prepare)
-	require.NoError(t, err)
+	firstPass := savePass("Fixture output before the changed example.")
+	require.Equal(t, string(initialTarget), firstPass.StoryContext.TargetID)
 
-	const findingTitle = "Expired approval is reused during rollback"
-	late, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
-		ChangeID: first.ChangeID, ReviewedRevision: first.ProposalRevision, ReviewID: first.ReviewID,
+	files := studioTwoServiceModule(t)
+	const stories = "design/stories/flows.go"
+	const basicPing = "\t\tExample(\"basic_ping\""
+	require.Contains(t, files[stories], basicPing)
+	files[stories] = strings.Replace(files[stories], basicPing, "\t\tExample(\"another_ping\", \"A second ping succeeds\", func() {\n"+
+		"\t\t\tInput(\"hello again\")\n\t\t\tExpect(\"Alpha recorded the second item\")\n"+
+		"\t\t\tKind(\"deterministic\")\n\t\t})\n"+basicPing, 1)
+	writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), files)
+	refresh := mustRefreshStory(t, cp, guide)
+	analysis := studioCP1RevisionAnalysis(first.Examples)
+	analysis.Summary = "Record a second ping"
+	analysis.Examples = append(analysis.Examples, &genhighbay.CP1RevisionAnalysisExample{
+		Scenario: "A second ping succeeds", InputSummary: "hello again",
+		ExpectedOutcome: "Alpha recorded the second item", VerificationKind: "deterministic",
+	})
+	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision, Prompt: first.Prompt,
+		RevisionNote: analysis.Summary, StoryRefreshOpID: refresh.OpID, Analysis: analysis,
+	})
+	require.NoError(t, err)
+	proposal := revised.ProposedRevision
+	require.NotNil(t, proposal)
+	secondReview := fixtureReviewID(t, cp, first.ChangeID, proposal.RequestRevision)
+	require.NotEqual(t, firstReview.ReviewID, secondReview)
+	second, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: first.ChangeID, RequestRevision: proposal.RequestRevision, Examples: proposal.Examples,
+		Answers: map[string]string{}, WaiveSkeptic: true, WaiveReviewID: &secondReview,
+	})
+	require.NoError(t, err)
+	actualSecond := &genhighbay.BuildAgreement{ChangeID: second.ChangeID, RequestRevision: second.RequestRevision}
+
+	const defectTitle = "Beta accepts an expired request"
+	outcome, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: firstReview.ChangeID, ReviewedRevision: firstReview.ProposalRevision, ReviewID: firstReview.ReviewID,
 		Findings: []*genhighbay.ReportedSkepticFinding{{
-			TargetKey: "commander", Kind: "defect", Title: findingTitle,
-			SkepticView: "Approval expiry is verified before a rollback is queued.",
+			TargetKey: "beta", Kind: "defect", Title: defectTitle,
+			SkepticView: "Beta processes the request without validating its expiry.",
 		}},
 		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	})
 	require.NoError(t, err)
-	second, ok := late.Work.AsEarlyAgreementOwed()
+	secondOwed, ok := outcome.Work.AsEarlyAgreementOwed()
 	require.True(t, ok)
-	assert.Equal(t, secondID, second.ReviewID)
-
-	workspace, err := cp.GetWorkspace(f.ctx)
+	require.Equal(t, secondReview, secondOwed.ReviewID)
+	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.WaitingAgreementDetails)
-	assert.Equal(t, []*genhighbay.BuildAgreement{fix}, workspace.WaitingAgreementDetails.ApprovalBlockers)
-	view, err := cp.GetStudioSnapshot(f.ctx, &genhighbay.GetStudioSnapshotPayload{
-		ChangeID: &agreed.ChangeID, RequestRevision: &agreed.RequestRevision,
-	})
+	assert.Empty(t, workspace.WaitingAgreementDetails.ApprovalBlockers)
+	require.Equal(t, []*genhighbay.BuildAgreement{actualSecond}, workspace.ReadyAgreements)
+	before, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: firstPass.RunID})
 	require.NoError(t, err)
-	require.Len(t, view.SkepticFindings, 1)
-	assert.Equal(t, findingTitle, view.SkepticFindings[0].Title)
-	replacement, err := cp.GetStudioSnapshot(f.ctx, &genhighbay.GetStudioSnapshotPayload{
-		ChangeID: &successor.ChangeID, RequestRevision: &successor.RequestRevision,
-	})
-	require.NoError(t, err)
-	assert.Empty(t, replacement.SkepticFindings)
+	require.Equal(t, genhighbay.RunApprovalObservationKindAvailable, before.Review.Approval.Kind())
 
-	review, err := cp.ReviewVerification(f.ctx, selected)
-	require.NoError(t, err)
-	blocked, ok := review.Review.Approval.AsBlocked()
-	require.True(t, ok)
-	assert.Contains(t, blocked.Reason, successor.Summary)
-	_, err = cp.ApproveMerge(f.ctx, approvalFromMerge(&f.payload))
-	requireMergeRefusal(t, err, "conflict", successor.Summary)
-	_, err = cp.ApproveAndMerge(f.ctx, &genhighbay.ApproveAndMergePayload{
-		ChangeID: f.payload.ChangeID, RunID: f.payload.RunID, ReviewID: comparison.ID,
+	changed, err := cp.AddToBuild(user, &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{actualSecond},
+		Base:       genhighbay.NewActiveBuildStateCurrentTarget(&genhighbay.ActiveBuildStateBranchCurrentTarget{TargetID: initialTarget}),
 	})
-	requireMergeRefusal(t, err, "stale_merge_review", "Reopen Review changes")
-	assert.Empty(t, f.savedApprovalDigest(t))
+	require.NoError(t, err)
+	require.NotEqual(t, initialTarget, changed.Target.ID)
+	require.Equal(t, []*genhighbay.BuildAgreement{actualSecond}, changed.Target.Agreements)
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		view, err := cp.GetWorkspace(user)
+		if !assert.NoError(c, err) || !assert.NotNil(c, view.OpenBuild) {
+			return
+		}
+		assert.Equal(c, changed.Target, view.OpenBuild.TargetProgress.Target)
+		assert.Equal(c, genhighbay.BuildSetupStateKindReady, view.OpenBuild.TargetProgress.Setup.Progress.Kind())
+	}, time.Minute, 100*time.Millisecond)
+	secondPass := savePass("Fixture output after changing only the Alpha example.")
+	require.Equal(t, string(changed.Target.ID), secondPass.StoryContext.TargetID)
+	require.Equal(t, second.RequestRevision, secondPass.Plan.RequestRevision)
 
-	setAside := &genhighbay.SetAsideChangePayload{
-		Agreement: fix, From: genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
+	after, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: secondPass.RunID})
+	require.NoError(t, err)
+	if blocked, ok := after.Review.Approval.AsBlocked(); ok {
+		t.Fatalf("unexpected blocker for the successor's passing run: %s", blocked.Reason)
 	}
-	_, err = cp.SetAsideChange(f.ctx, setAside)
+	require.Equal(t, genhighbay.RunApprovalObservationKindAvailable, after.Review.Approval.Kind())
+	review, err := cp.PrepareMergeReview(user, &genhighbay.PrepareMergeReviewPayload{RunID: secondPass.RunID})
 	require.NoError(t, err)
-	comparison, err = cp.PrepareMergeReview(f.ctx, prepare)
+	landed, err := cp.ApproveAndMerge(user, &genhighbay.ApproveAndMergePayload{
+		ChangeID: second.ChangeID, RunID: secondPass.RunID, ReviewID: review.ID,
+	})
 	require.NoError(t, err)
-	_, err = cp.ApproveMerge(f.ctx, approvalFromMerge(&f.payload))
-	require.NoError(t, err)
-	_, err = cp.RestoreSetAsideChange(f.ctx, fix)
-	require.NoError(t, err)
-	merge := &genhighbay.MergeChangePayload{
-		ChangeID: f.payload.ChangeID, RunID: f.payload.RunID, ReviewID: comparison.ID,
-	}
-	_, err = cp.MergeChange(f.ctx, merge)
-	requireMergeRefusal(t, err, "stale_merge_review", "Reopen Review changes")
-	assert.Equal(t, comparison.Destination.HeadCommit, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
-
-	_, err = cp.SetAsideChange(f.ctx, setAside)
-	require.NoError(t, err)
-	landing, err := cp.MergeChange(f.ctx, merge)
-	require.NoError(t, err)
-	require.NotNil(t, landing.DesignDocPath)
-	assert.Contains(t, productionBuildGit(t, f.repo, "show", landing.HeadCommit+":"+*landing.DesignDocPath), findingTitle)
+	require.Len(t, landed.MergedAgreements, 1)
+	require.Equal(t, second.RequestRevision, landed.MergedAgreements[0].RequestRevision)
+	require.NotNil(t, landed.DesignDocPath)
+	doc := productionBuildGit(t, repo, "show", landed.HeadCommit+":"+*landed.DesignDocPath)
+	assert.Contains(t, doc, defectTitle)
 }
 
 // TestWaitingFixesBeforeApproval checks that each agreed required fix is
@@ -614,6 +679,7 @@ func TestWaitingFixesBeforeApproval(t *testing.T) {
 		markRequiredFix(t, f.cp, agreement.reference())
 		change := proposeRevision(t, f.cp, agreement.ChangeID, agreement.RequestRevision, summary)
 		require.NotNil(t, change.ProposedRevision)
+		completeFixtureDefectRechecks(t, f.cp, agreement.ChangeID)
 		return change.ProposedRevision
 	}
 	first := proposeFix(earlier, "Keep the refund receipt")
@@ -743,6 +809,7 @@ func waitingFixMergeFixture(
 	require.NoError(t, err)
 	proposed := proposeRevision(t, f.cp, included.ChangeID, included.RequestRevision, "Keep every accepted refund in account history")
 	require.NotNil(t, proposed.ProposedRevision)
+	completeFixtureDefectRechecks(t, f.cp, included.ChangeID)
 	fixed := adoptProposal(t, f.cp, included.ChangeID, proposed.ProposedRevision)
 	fix = &genhighbay.BuildAgreement{ChangeID: fixed.ChangeID, RequestRevision: fixed.RequestRevision}
 
@@ -770,6 +837,48 @@ func markRequiredFix(t *testing.T, cp *ControlPlane, agreement *genhighbay.Build
 			SkepticView: "The account history can lose an accepted refund.", Rechecks: []*genhighbay.SkepticRecheck{},
 		}},
 	}
+	saveMetadataRecord(t, cp, record)
+}
+
+// completeFixtureDefectRechecks saves the reviewed proposal that placement
+// fixtures need to model a waiting repair. Studio review tests exercise report
+// admission through the real Skeptic assignment.
+func completeFixtureDefectRechecks(
+	t *testing.T, cp *ControlPlane, changeID string, failed ...string,
+) {
+	t.Helper()
+	record := loadMetadataRecord(t, cp, changeID)
+	proposal := record.proposed
+	require.NotNil(t, proposal)
+	pass := newSkepticPass(proposal.draftSeq)
+	report := &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: changeID, ReviewedRevision: proposal.card.RequestRevision, ReviewID: genhighbay.ReviewID(pass.ReviewID),
+		Findings: []*genhighbay.ReportedSkepticFinding{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	}
+	for _, finding := range proposal.skepticFindings {
+		if finding.Kind != "defect" {
+			continue
+		}
+		require.Empty(t, finding.Rechecks)
+		outcome := genhighbay.SkepticRecheckOutcome("passed")
+		observation := "The revised design records each accepted refund."
+		if slices.Contains(failed, finding.ID) {
+			outcome, observation = "failed", "The same error remains in the proposed design."
+		}
+		report.Rechecks = append(report.Rechecks, &genhighbay.ReportedSkepticRecheck{
+			FindingID: finding.ID, Outcome: outcome, Observation: observation,
+		})
+		finding.Rechecks = []*genhighbay.SkepticRecheck{{
+			ReviewedRevision: report.ReviewedRevision, ReviewID: new(report.ReviewID),
+			Outcome: outcome, Observation: observation,
+		}}
+	}
+	require.NotEmpty(t, report.Rechecks)
+	digest, err := skepticReviewDigest(report)
+	require.NoError(t, err)
+	pass.ReportDigest = digest
+	record.setProposalReview(skepticStatusReviewed, pass)
 	saveMetadataRecord(t, cp, record)
 }
 
