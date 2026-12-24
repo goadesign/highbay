@@ -1290,8 +1290,9 @@ import, from a different module, or when a module that both load has a
 different version, replacement or archive checksum. For example, a test
 module that selects a newer `example.com/lib` from which `lib/feature` moved
 to its own module is refused, even though `example.com/lib` itself provides
-none of the loaded packages there. A test module that does not require the
-project loads none of the design's packages, so nothing is compared.
+none of the loaded packages there. A test module that loads none of the
+design's packages has nothing to compare. A test module that imports one of
+them must require the project and replace it with the local copy.
 
 For project-owned commands, the Tester cites the files that define how to
 start the service and proposed dependencies. The owner approves that setup in
