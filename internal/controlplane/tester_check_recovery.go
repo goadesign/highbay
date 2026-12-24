@@ -293,6 +293,24 @@ func (c *ControlPlane) retireTesterConfirmation(ctx context.Context, state proje
 	return testerConfirmationError(ctx, err)
 }
 
+// deriveTesterCleanupAssignment recognizes a stopped report the owner already
+// settled while the confirmed operation still holds cleanup. The installed
+// server recorded the report-again step before removing evidence, for either
+// the checked report or a later report queued against the same target.
+func (build *buildFile) deriveTesterCleanupAssignment(op *testerCheckOperation) {
+	if op == nil || !op.Confirmed || op.BuildNumber != build.Number ||
+		build.TestWriter.State != testsCouldNotRun || build.TestWriter.Step != stepTesterReportAgain {
+		return
+	}
+	report := op.Report
+	report.Report = build.ReportNumber
+	if build.ReportNumber < op.Report.Report || reportIdentityOf(*build) != report {
+		return
+	}
+	build.TestWriter.State = testsAwaitingCheckCleanup
+	build.TestWriter.Step = ""
+}
+
 // testerConfirmationError keeps filesystem details in the server trace and
 // gives the owner a way to repeat the same confirmation after recovery.
 func testerConfirmationError(ctx context.Context, err error) error {

@@ -535,6 +535,7 @@ func (s *cardStore) loadProjectBuilds() (projectBuilds, error) {
 	}
 	if state.Current != nil {
 		state.Current.startup = state.Startup
+		state.Current.deriveTesterCleanupAssignment(state.TesterCheck)
 	}
 	return state, nil
 }

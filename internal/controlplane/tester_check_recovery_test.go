@@ -22,6 +22,17 @@ import (
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
+// testerConfirmationRestartCase describes the stopped report and evidence
+// left after the owner confirms the check and a filesystem write fails.
+type testerConfirmationRestartCase struct {
+	name        string
+	queued      bool
+	keepMarker  bool
+	savedStep   string
+	replacement bool
+	unrelated   bool
+}
+
 // TestTesterCopyUsesItsOwnOperationWhileRepositoryCheckIsHeld verifies the
 // report checker can use its copy while an earlier check of a different
 // resource still owns a separate operation and its files.
@@ -291,8 +302,26 @@ func TestTesterCheckRecoveryAfterFailedSave(t *testing.T) {
 
 // TestTesterConfirmationResumesQueuedReport keeps the second report stopped
 // while the first check's cleanup fails, then reissues the second report's
-// assignment after the owner finishes that exact operation.
+// assignment after the owner finishes that exact operation. It also reopens
+// a saved confirmation for the checked report or a newer queued report.
 func TestTesterConfirmationResumesQueuedReport(t *testing.T) {
+	for _, tc := range []testerConfirmationRestartCase{
+		{name: "queued report", queued: true},
+		{name: "interrupted confirmation of checked report", keepMarker: true, savedStep: stepTesterReportAgain},
+		{name: "interrupted confirmation of queued report", queued: true, savedStep: stepTesterReportAgain},
+		{name: "unrelated stopped verdict", savedStep: "Check the project's Go environment.", unrelated: true},
+		{name: "replacement build", savedStep: stepTesterReportAgain, replacement: true, unrelated: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			testTesterConfirmationAfterRestart(t, tc)
+		})
+	}
+}
+
+// testTesterConfirmationAfterRestart saves a confirmed stop while evidence
+// cleanup fails. A new server must recover only work owed by that operation.
+func testTesterConfirmationAfterRestart(t *testing.T, scenario testerConfirmationRestartCase) {
+	t.Helper()
 	firstStarted, finishFirst := make(chan struct{}), make(chan struct{})
 	copy := &standInCopy{check: func(ctx context.Context, call int) (testwriter.Verdict, error) {
 		if call > 1 {
@@ -314,19 +343,26 @@ func TestTesterConfirmationResumesQueuedReport(t *testing.T) {
 		Team: &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}},
 	}
 	cp, revision := newReportFixture(t, opts, copy)
-	second := testerConfirmationReport(t, cp, revision)
+	payload := testerConfirmationReport(t, cp, revision)
 	readBothAssignments(t, cp)
 	user := asCaller("alice@example.com", CallerUser)
 	writer := asCaller("alice@example.com", CallerTestWriter)
-	reportTests(t, cp, revision)
-	receive(t, firstStarted)
-	queued, err := cp.ReportTestsFinished(writer, second)
+	reportNumber := 1
+	if scenario.queued {
+		reportTests(t, cp, revision)
+		receive(t, firstStarted)
+		reportNumber = 2
+	}
+	submitted, err := cp.ReportTestsFinished(writer, payload)
 	require.NoError(t, err)
-	report, ok := queued.Work.AsReported()
+	report, ok := submitted.Work.AsReported()
 	require.True(t, ok)
-	require.Equal(t, 2, report.Report)
+	require.Equal(t, reportNumber, report.Report)
+	if !scenario.queued {
+		receive(t, firstStarted)
+	}
 	close(finishFirst)
-	waitForTesterJudgments(t, exporter, 2)
+	waitForTesterJudgments(t, exporter, reportNumber)
 
 	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
@@ -334,30 +370,71 @@ func TestTesterConfirmationResumesQueuedReport(t *testing.T) {
 	require.Equal(t, 1, workspace.TesterCheckRecovery.ReportNumber)
 	confirm := &genhighbay.ConfirmCheckStoppedPayload{OpID: workspace.TesterCheckRecovery.OpID}
 	dir := cp.testerCheckDir(confirm.OpID)
+	failingDirectory, fault := dir, "A disk error interrupted temporary file cleanup"
+	if scenario.keepMarker {
+		failingDirectory, fault = cp.cards.dir, "A disk error interrupted saving it"
+	}
+	var failSync atomic.Bool
+	failSync.Store(true)
 	cp.mu.Lock()
 	cp.cards.syncBuildDir = func(open *os.File) error {
-		if open.Name() == dir {
+		if open.Name() == failingDirectory && failSync.Swap(false) {
 			return errors.New("injected check evidence sync failure")
 		}
 		return open.Sync()
 	}
 	cp.mu.Unlock()
-	require.ErrorContains(t, cp.ConfirmCheckStopped(user, confirm), "A disk error interrupted temporary file cleanup")
+	require.ErrorContains(t, cp.ConfirmCheckStopped(user, confirm), fault)
+	marker := filepath.Join(dir, activeCheckFile)
+	if scenario.keepMarker {
+		require.FileExists(t, marker)
+	} else {
+		require.NoFileExists(t, marker)
+	}
+	if scenario.savedStep != "" {
+		// The installed server saved could_not_run and the recovery step
+		// before removing evidence. Preserve its exact interrupted record.
+		func() {
+			cp.mu.Lock()
+			defer cp.mu.Unlock()
+			state, err := cp.cards.loadProjectBuilds()
+			require.NoError(t, err)
+			require.True(t, state.TesterCheck.Confirmed)
+			state.Current.TestWriter.State = testsCouldNotRun
+			state.Current.TestWriter.Step = scenario.savedStep
+			if scenario.replacement {
+				state.Current.Number++
+				state.Current.StartedAt = state.Current.StartedAt.Add(time.Second)
+			}
+			require.NoError(t, cp.cards.saveProjectBuilds(state))
+		}()
+	}
 	require.NoError(t, cp.Close())
 
 	// Restart while the confirmation remains saved but cleanup still owns
-	// the copy. Neither the old check nor a wake may judge report 2.
+	// the copy. Neither the old check nor a wake may judge the stopped report.
 	reopened := newControlPlane(t, opts)
 	workspace, err = reopened.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.TesterCheckRecovery)
 	assert.Equal(t, confirm.OpID, workspace.TesterCheckRecovery.OpID)
 	require.Equal(t, 1, workspace.TesterCheckRecovery.ReportNumber)
-	before := mustStartedBuild(t, reopened, user, second.ChangeID)
+	if scenario.unrelated {
+		require.NoError(t, reopened.ConfirmCheckStopped(user, confirm))
+		state, err := reopened.cards.loadProjectBuilds()
+		require.NoError(t, err)
+		assert.Nil(t, state.TesterCheck)
+		assert.Equal(t, testsCouldNotRun, state.Current.TestWriter.State)
+		assert.Equal(t, scenario.savedStep, state.Current.TestWriter.Step)
+		return
+	}
+	before := mustStartedBuild(t, reopened, user, payload.ChangeID)
 	stopped, ok := before.TestWriter.Tests.AsCouldNotRun()
 	require.True(t, ok)
-	assert.Equal(t, 2, before.TestWriter.Report)
+	assert.Equal(t, reportNumber, before.TestWriter.Report)
 	assert.Equal(t, stepFinishTesterCheckCleanup, stopped.Step)
+	_, err = reopened.ReportTestsFinished(writer, payload)
+	assertRefused(t, err, "conflict")
 	old, err := reopened.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	var stoppedNotice AssignmentGeneration
@@ -369,6 +446,11 @@ func TestTesterConfirmationResumesQueuedReport(t *testing.T) {
 	require.NotEmpty(t, stoppedNotice.Generation)
 	assert.False(t, stoppedNotice.Owed())
 	assert.Empty(t, reopened.reports.reported(t.Context()), "a blocked cleanup leaves no report to check")
+	stoppedWork, err := reopened.GetTestWriterAssignment(writer)
+	require.NoError(t, err)
+	stoppedForTester, ok := stoppedWork.Work.AsCouldNotRun()
+	require.True(t, ok)
+	assert.Equal(t, stepFinishTesterCheckCleanup, stoppedForTester.Step)
 
 	require.NoError(t, reopened.ConfirmCheckStopped(user, confirm))
 	ready, err := reopened.assignmentGenerations(t.Context())
@@ -382,7 +464,7 @@ func TestTesterConfirmationResumesQueuedReport(t *testing.T) {
 	require.Len(t, resumed, 1)
 	assert.Equal(t, AssignmentUnreadWork, resumed[0].Delivery)
 	assert.NotEqual(t, stoppedNotice.Generation, resumed[0].Generation)
-	stale := *second
+	stale := *payload
 	stale.CoverageStatements = []*genhighbay.TestCoverageStatement{}
 	_, err = reopened.ReportTestsFinished(writer, &stale)
 	assertRefused(t, err, "assignment_unread")
@@ -394,8 +476,8 @@ func TestTesterConfirmationResumesQueuedReport(t *testing.T) {
 	require.NoError(t, err)
 	assignment, ok := work.Work.AsAssigned()
 	require.True(t, ok)
-	assert.Equal(t, 2, assignment.Assignment.Progress.Report)
-	assert.Equal(t, second.CoverageStatements, assignment.Assignment.CoverageStatements)
+	assert.Equal(t, reportNumber, assignment.Assignment.Progress.Report)
+	assert.Equal(t, payload.CoverageStatements, assignment.Assignment.CoverageStatements)
 	recovered, ok := assignment.Assignment.Progress.Tests.AsCouldNotRun()
 	require.True(t, ok)
 	assert.Equal(t, stopped.CheckedAt, recovered.CheckedAt)
@@ -413,14 +495,14 @@ func TestTesterConfirmationResumesQueuedReport(t *testing.T) {
 	assert.Equal(t, resumed[0].Generation, openedNotices[0].Generation, "the read keeps its existing generation")
 
 	_, err = reopened.DropBuild(user, &genhighbay.DropBuildPayload{
-		ChangeID: second.ChangeID, StartedAt: before.StartedAt,
+		ChangeID: payload.ChangeID, StartedAt: before.StartedAt,
 	})
 	require.NoError(t, err)
 	work, err = reopened.GetTestWriterAssignment(read)
 	require.NoError(t, err)
 	dropped, ok := work.Work.AsDropped()
 	require.True(t, ok, "reading the resumed assignment does not acknowledge a later drop")
-	assert.Equal(t, 2, dropped.Report)
+	assert.Equal(t, reportNumber, dropped.Report)
 }
 
 // TestTesterCheckRecoveryAfterDrop shows the exact recovery in Project after

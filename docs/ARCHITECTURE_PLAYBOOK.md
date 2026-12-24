@@ -1282,6 +1282,12 @@ entered with the current reissue and the Tester has read that assignment. The
 save checks those facts again after inspecting Git. A newer target and a
 replacement directory do not release the copy.
 
+An interrupted confirmation can leave a stopped verdict with a step that
+tells the Tester to report again. While the saved confirmation still holds
+cleanup for that build and target, the build reader gives the Tester the
+cleanup step instead. Retrying the same owner confirmation frees the copy and
+reissues the stopped report's assignment, even if the marker is already gone.
+
 When a Builder or Tester reads an assignment, the control plane prepares the
 reply, then reloads and validates the target under the card lock before it
 records delivery. It checks the original caller's context before publishing
