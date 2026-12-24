@@ -1,6 +1,6 @@
 // The owner's actions on repository and Tester checks, and the server's
 // answer that stays readable after the corresponding control leaves the page.
-import { restartableCheck, stoppableCheck, type CheckAction, type RepositoryCheck } from "./domain/adoption";
+import { restartableCheck, stoppableCheck, type CheckAction, type RepositoryCheck, type RepositoryCheckChange } from "./domain/adoption";
 import type { Failure, Outcome } from "./transport";
 import type { TesterCheckRecovery, WorkspaceAdoption } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
@@ -60,8 +60,12 @@ function inlineRefusal<Step>(
 }
 
 // offeredCheck identifies the operation that still offers this exact action.
-function offeredCheck(step: "stop" | "restart", adoption: WorkspaceAdoption | undefined) {
-  return step === "stop" ? stoppableCheck(adoption) : restartableCheck(adoption);
+function offeredCheck(step: RepositoryCheckChange, adoption: WorkspaceAdoption | undefined): string | undefined {
+  switch (step) {
+    case "stop": return stoppableCheck(adoption)?.opID;
+    case "restart": return restartableCheck(adoption)?.opID;
+    case "retry_cleanup": return adoption?.next_action === "retry_check_cleanup" ? adoption.baseline?.op_id : undefined;
+  }
 }
 
 // createCheckActions owns the actions for one page session. closeCheckGuide
@@ -71,9 +75,9 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
   // restartFocus names the check the owner stopped from this page, whose
   // Restart takes the focus once when it appears; see takeRestartFocus.
   let restartFocus: string | undefined;
-  // checkChange is the owner's latest Stop or Restart, bound to its check;
+  // checkChange is the owner's latest action, bound to its check;
   // see checkChangeFor.
-  let checkChange: TrackedCheckAction<"stop" | "restart"> | undefined;
+  let checkChange: TrackedCheckAction<RepositoryCheckChange> | undefined;
   // actionSeq numbers the owner's repository check actions, so only the
   // latest one's reply can show its notice.
   let actionSeq = 0;
@@ -128,7 +132,7 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
       confirmation = undefined;
     }
     if (checkChange?.pending === null &&
-        checkChange.opID !== offeredCheck(checkChange.step, adoption)?.opID) {
+        checkChange.opID !== offeredCheck(checkChange.step, adoption)) {
       moveInlineAnswer(checkChange);
       checkChange = undefined;
     }
@@ -180,14 +184,14 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     host.render();
   }
 
-  // checkChangeFor gives a check only the Stop or Restart of its own
+  // checkChangeFor gives a check only the action for its own
   // operation, so another check's request in flight or refusal never disables
   // or labels it.
-  function checkChangeFor(opID: string): CheckAction<"stop" | "restart"> | undefined {
+  function checkChangeFor(opID: string): CheckAction<RepositoryCheckChange> | undefined {
     return checkChange?.opID === opID ? checkChange : undefined;
   }
 
-  // Stop the running check, or restart the stopped one, that the owner sees.
+  // Stop or restart a repository check, or retry cleanup of its saved result.
   // A refusal shows beside the check only while the refreshed workspace still
   // offers the same action on that check. Otherwise a declared conflict means
   // another tab, or the check itself, changed it first, and the page announces
@@ -195,15 +199,16 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
   // stop saved but not flushed, becomes the check notice. A change to another
   // check while this one is on its way replaces it, and this reply then
   // changes nothing on the page.
-  async function changeCheck(step: "stop" | "restart", check: RepositoryCheck) {
+  async function changeCheck(step: RepositoryCheckChange, check: RepositoryCheck) {
     if ((checkChangeFor(check.opID)?.pending ?? null) !== null || !host.canAct()) return;
-    const action: TrackedCheckAction<"stop" | "restart"> = { opID: check.opID, step, pending: step, error: null };
+    if (step === "retry_cleanup" && offeredCheck(step, host.getAdoption()) !== check.opID) return;
+    const action: TrackedCheckAction<RepositoryCheckChange> = { opID: check.opID, step, pending: step, error: null };
     checkChange = action;
     const seq = beginAction();
     if (step === "stop") restartFocus = check.opID;
     host.render();
     const payload = { op_id: check.opID };
-    const result = step === "stop"
+    const result = step === "retry_cleanup" ? await host.request("retry_check_cleanup", payload) : step === "stop"
       ? await host.request("stop_repository_check", payload)
       : await host.request("retry_repository_check", payload);
     if (checkChange !== action) return;
@@ -213,8 +218,13 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     const offered = offeredCheck(step, host.getAdoption());
     const subject = check.check === "dependencies" ? "dependency check" : "tests";
     if (step === "stop" && !result.ok && restartFocus === check.opID) restartFocus = undefined;
-    if (result.ok) host.announceStatus(step === "stop" ? `Stopping the ${subject}.` : `Restarted the ${subject}.`);
-    else if (offered?.opID === check.opID) checkChange = inlineRefusal(action, result, seq);
+    if (result.ok) {
+      const message = step === "retry_cleanup"
+        ? result.result?.state === "cleanup_unverified" ? "Highbay couldn’t verify cleanup. Run a fresh check."
+          : "Highbay removed the temporary files and can now use the check result."
+        : step === "stop" ? `Stopping the ${subject}.` : `Restarted the ${subject}.`;
+      host.announceStatus(message);
+    } else if (offered === check.opID) checkChange = inlineRefusal(action, result, seq);
     else if (serverAnswerAfterChange(result)) showNotice(seq, result.message);
     else host.announceStatus(changedCheckStatus("repository"));
     host.render();
@@ -248,6 +258,7 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     confirmCheckStopped,
     stopCheck: (check: RepositoryCheck) => changeCheck("stop", check),
     restartCheck: (check: RepositoryCheck) => changeCheck("restart", check),
+    retryCleanup: (opID: string) => changeCheck("retry_cleanup", { opID, check: "baseline" }),
     takeRestartFocus,
     // checkNotice reads the server's answer the page shows, if any.
     checkNotice: () => notice,
