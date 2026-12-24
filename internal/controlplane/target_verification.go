@@ -328,6 +328,9 @@ func runFlowAgreements(agreements []verifyrun.AgreementEvidence) ([]string, map[
 // targetVerificationRefusal maps builder-only preflight errors into the
 // owner's declared refusal and records storage and process failures on the span.
 func targetVerificationRefusal(span trace.Span, err error) error {
+	if fault, ok := err.(*goa.ServiceError); ok && fault.Fault {
+		return fault
+	}
 	var refusal goa.GoaErrorNamer
 	if errors.As(err, &refusal) {
 		switch refusal.GoaErrorName() {

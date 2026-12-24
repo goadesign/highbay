@@ -1,22 +1,20 @@
 // Baseline check execution, captured check-output reading, isolated baseline
 // test repair, and migrate-first legacy cleanup orchestration for Discover.
-import { baselineEvidenceForOperation, type BaselineLogSelection, type BaselineOutputState, type CheckDetails } from "./domain/adoption";
+import {
+  baselineEvidenceForOperation, type BaselineLogSelection, type BaselineOutputState, type CheckDetails,
+} from "./domain/adoption";
 import { appendCheckOutput } from "./domain/check-log";
 import type { CleanupStoryReportState } from "./domain/migration";
 import type { CheckedFileSourceRead, RepairDiffState, RepairFileState, ReviewedFile } from "./domain/test-repair";
 import type { Outcome } from "./transport";
 import type {
   BaselineTestFailure, CheckedFileSource, GetLegacyCleanupFileSourceRequest, GetRepositoryFindingFileRequest,
-  GetTestRepairFileRequest, LegacyCleanup, Operations, RepositoryFindingFile, TestRepair, WorkspaceAdoption, WorkspaceOverview,
+  GetTestRepairFileRequest, LegacyCleanup, Operations, RepositoryFindingFile, TestRepair, WorkspaceAdoption,
+  WorkspaceOverview,
 } from "./types";
-import type { WorkspaceRequest } from "./workspace-route";
+import { changedCheckStatus, createCheckActions, type CheckActionsHost } from "./workspace-check-actions";
 
-export interface AdoptionControllerHost {
-  request: WorkspaceRequest;
-  refresh: () => Promise<boolean>;
-  render: () => void;
-  canAct: () => boolean;
-  announceStatus: (text: string) => void;
+export interface AdoptionControllerHost extends CheckActionsHost {
   acceptDiscard: (attempt: TestRepair | LegacyCleanup) => void;
   // closeReference closes the Reference pane, which shares the side place
   // with check output and review files; only one of them is open at a time.
@@ -64,7 +62,9 @@ export type Evidence =
   | { kind: "import_file"; opID: string; path: string }
   | { kind: "repair_file"; file: RepairFileState; source?: CheckedFileSourceRead }
   | { kind: "cleanup_source"; selected: GetLegacyCleanupFileSourceRequest; baseCommit: string; source: CheckedFileSourceRead }
-  | { kind: "working_copy"; review: WorkingCopySelection };
+  | { kind: "working_copy"; review: WorkingCopySelection }
+  // check_guide is How to check for the unconfirmed check opID.
+  | { kind: "check_guide"; opID: string };
 
 // checkedSourceRead keeps a stale selection distinct from a Git read failure.
 function checkedSourceRead(result: Outcome<CheckedFileSource>): CheckedFileSourceRead {
@@ -159,12 +159,18 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     diff: emptyDiff(),
     storyReport: emptyStoryReport(),
   };
+  // checks owns Confirm, Stop and Restart for one repository check and their
+  // notice. A confirmation closes How to check for its check.
+  const checks = createCheckActions(host, (opID) => {
+    if (isCheckGuideOpen(opID)) clearEvidence();
+  });
 
   function resetSession() {
     diffSeq += 1;
     reportSeq += 1;
     clearEvidence();
     state.baseline = actionState();
+    checks.reset();
     state.repair = actionState();
     state.confirmedRepairKey = null;
     state.cleanup = actionState();
@@ -234,6 +240,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   ) {
     const action: ActionState<typeof step> = state[group];
     if (action.pending !== null || !host.canAct()) return;
+    if (group === "baseline") checks.beginAction();
     action.pending = step;
     action.error = null;
     host.render();
@@ -256,6 +263,16 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   function rerunBaseline(opID: string) {
     return runAction("baseline", "start", () => host.request("rerun_baseline_check", { op_id: opID }),
       () => "Baseline check started.");
+  }
+
+  // How to check opens in the side place it shares with check output and
+  // Reference. It stays open only while the workspace still shows its check.
+  function openCheckGuide(opID: string) {
+    showEvidence({ kind: "check_guide", opID });
+  }
+
+  function isCheckGuideOpen(opID: string): boolean {
+    return state.evidence?.kind === "check_guide" && state.evidence.opID === opID;
   }
 
   // Admit the view and its requested output together. Only the admitted
@@ -512,16 +529,23 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     if (await host.refresh() && seq === evidenceSeq) closeEvidence();
   }
 
-  // reconcileWorkspace keeps the side pane on evidence the latest workspace
-  // still owns. The caller renders after accepting the workspace.
+  // reconcileWorkspace clears the refusal and side pane when the latest
+  // workspace no longer owns them. The caller renders after accepting it.
   function reconcileWorkspace(
     adoption: WorkspaceAdoption | undefined,
     repair: TestRepair | undefined,
     cleanup: LegacyCleanup | undefined,
   ) {
+    const checkOpID = adoption?.unconfirmed_check?.op_id;
+    checks.reconcile(adoption);
     const output = shownOutput();
     if (output?.failures !== undefined && baselineEvidenceForOperation(output.opID, adoption, repair) === undefined) {
       clearEvidence();
+    }
+    const guide = state.evidence;
+    if (guide?.kind === "check_guide" && checkOpID !== guide.opID) {
+      clearEvidence();
+      host.announceStatus(changedCheckStatus);
     }
     reconcileRepositoryFindings(adoption);
     reconcileRepairReview(repair);
@@ -820,6 +844,17 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     followAddress,
     runBaseline,
     rerunBaseline,
+    beginCheckAction: checks.beginAction,
+    confirmationFor: checks.confirmationFor,
+    confirmCheckStopped: checks.confirmCheckStopped,
+    stopCheck: checks.stopCheck,
+    restartCheck: checks.restartCheck,
+    takeRestartFocus: checks.takeRestartFocus,
+    checkNotice: checks.checkNotice,
+    takeCheckNoticeFocus: checks.takeCheckNoticeFocus,
+    checkChangeFor: checks.checkChangeFor,
+    openCheckGuide,
+    isCheckGuideOpen,
     openOutput,
     openBaselineOutput,
     returnToBaselineFailures,

@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -139,6 +140,94 @@ func TestCheckHelperFinishesTheOperationWhenItsServerIsKilled(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(dir, checkScratchFile))
 	assert.FileExists(t, filepath.Join(dir, outputFile))
 	assert.FileExists(t, filepath.Join(dir, outputMetaFile))
+}
+
+// TestSavedDependencyCheckStopsGoWhenItsServerIsKilled verifies that the Go
+// command resolving a saved request's dependencies stops when the project
+// server dies mid-check, and that it leaves the check's folder idle for the
+// next server to read.
+func TestSavedDependencyCheckStopsGoWhenItsServerIsKilled(t *testing.T) {
+	checkGo, bin := newFakeEvaluatorGo(t)
+	started, stopped := make(chan struct{}), make(chan struct{})
+	checkGo.setBeforeRun(func(ctx context.Context, verb string) {
+		if verb == "list" {
+			close(started)
+			<-ctx.Done()
+			close(stopped)
+		}
+	})
+	repo := newCommittedDesignModule(t)
+	self, err := os.Executable()
+	require.NoError(t, err)
+	cards := filepath.Join(realTempDir(t), "cards")
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitTimeout)
+	defer cancel()
+	reports := checkHelperRaceReports(t)
+	host := exec.CommandContext(ctx, self, "dependency-check-host", cards, repo)
+	host.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
+		"GORACE="+checkRaceOptions(reports), checkHelperExitReportEnv+"="+reports)
+	var hostLog bytes.Buffer
+	host.Stdout, host.Stderr = &hostLog, &hostLog
+	require.NoError(t, host.Start())
+	done := make(chan error, 1)
+	go func() { done <- host.Wait() }()
+	select {
+	case <-started:
+	case err := <-done:
+		t.Fatalf("the server exited before Go resolved the dependencies: %v\n%s", err, hostLog.String())
+	case <-ctx.Done():
+		t.Fatalf("Go did not start resolving the dependencies\n%s", hostLog.String())
+	}
+	require.NoError(t, host.Process.Kill())
+	require.Error(t, <-done)
+	select {
+	case <-stopped:
+	case <-ctx.Done():
+		t.Fatal("the Go command outlived its server")
+	}
+	// The helper releases the check's folder only after its Go commands
+	// stopped, and leaves no marker that they may still run.
+	dir := onlyOperationDir(t, cards)
+	waitForUnlock(t, ctx, reports)
+	waitForUnlock(t, ctx, dir)
+	assert.NoFileExists(t, filepath.Join(dir, activeCheckFile))
+	assert.NoFileExists(t, filepath.Join(dir, checkScratchFile))
+}
+
+// newFakeEvaluatorGo installs the controlled Go command as the go a design
+// evaluator finds on the returned PATH folder and as the go of the GOROOT that
+// go env reports. Any command other than go env fails unless the test holds
+// it with setBeforeRun.
+func newFakeEvaluatorGo(t *testing.T) (*fakeCheckGo, string) {
+	t.Helper()
+	checkGo := newFakeCheckGo(t)
+	goroot, bin, modCache := filepath.Join(realTempDir(t), "goroot"), realTempDir(t), realTempDir(t)
+	// The evaluator runs Go without TMPDIR, which the controlled command needs.
+	script := "#!/bin/sh\nTMPDIR=" + shellQuoteForTest(realTempDir(t)) + " exec " +
+		shellQuoteForTest(os.Getenv(testGoExecutableEnv)) + " \"$@\"\n"
+	require.NoError(t, os.MkdirAll(filepath.Join(goroot, "bin"), 0o700))
+	for _, dir := range []string{bin, filepath.Join(goroot, "bin")} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "go"), []byte(script), 0o700))
+	}
+	checkGo.setOnRun(func(command *checkGoCommand) (string, string, int) {
+		if command.Args[0] == "env" {
+			return goroot + "\n" + modCache + "\n", "", 0
+		}
+		return "", "unexpected go " + command.Args[0], 2
+	})
+	return checkGo, bin
+}
+
+// newCommittedDesignModule returns a Git checkout whose one commit holds a Goa
+// design module with resolved manifests.
+func newCommittedDesignModule(t *testing.T) string {
+	t.Helper()
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, testmodule.Module(t, "example.com/shop", "", map[string]string{
+		"design/design.go": "package design\nimport . \"goa.design/goa/v3/dsl\"\nvar _ = API(\"shop\", func() {})\n",
+	}))
+	require.NoError(t, initCommittedFixtureGit(repo))
+	return repo
 }
 
 // TestCheckHelperWithoutASpecStartsNoGoCommand covers invalid operation input
@@ -395,8 +484,11 @@ func readExportedSpans(t *testing.T, path string) []exportedSpan {
 // native Go runner, recording spans to checkHelperSpansEnv, joining the helper
 // gates of checkHelperPublishGateEnv and checkHelperGoSettingsGateEnv, and
 // failing to read the Go settings for checkHelperGoUnavailableEnv, when they
-// are set.
+// are set. With checkHelperStandInEnv set, it is standInCheckHelper's stand-in.
 func runTestCheckHelper() int {
+	if result := os.Getenv(checkHelperStandInEnv); result != "" {
+		return runStandInCheckHelper(result)
+	}
 	if dir := os.Getenv(checkHelperExitReportEnv); dir != "" {
 		if err := holdCheckHelperExitReport(dir); err != nil {
 			fmt.Fprintln(os.Stderr, "hold check helper exit report:", err)
@@ -469,6 +561,40 @@ func checkHost(cardsDir, workspace, tool string) int {
 		_, err = cp.CheckProject(ctx)
 	case checkToolDependencies:
 		_, err = cp.UpdateDependencies(ctx)
+	}
+	fmt.Println("result:", errors.Join(err, cp.Close()))
+	return 0
+}
+
+// dependencyCheckHost is TestMain's dependency-check-host role: a server on
+// cardsDir bound to the committed module in workspace that starts the saved
+// dependency check, as saving a request in Discover does. Tests kill it while
+// Go resolves the module graph.
+func dependencyCheckHost(cardsDir, workspace string) int {
+	self, err := os.Executable()
+	if err != nil {
+		fmt.Println("executable:", err)
+		return 2
+	}
+	team := testTeamBinding()
+	cp, err := newControlPlaneFixture(Options{
+		Team: team, CardsDir: cardsDir, WorkspaceDir: workspace, ObserveWorkspace: ObserveLocalWorkspace,
+		CheckHelper:  func() *exec.Cmd { return checkRunCommand(self, raceOptionsWithoutExitPause()) },
+		CheckTimeout: time.Minute,
+	})
+	if err != nil {
+		fmt.Println("new:", err)
+		return 2
+	}
+	user := WithPrincipal(context.Background(), Principal{ID: team.Owner, Kind: CallerUser})
+	insp, target, err := cp.inspectAdoption(user)
+	if err == nil {
+		cp.workspaceMu.RLock()
+		cp.mu.Lock()
+		err = cp.claimAdoptionDependencyCheck(user, insp, target, "")
+		cp.mu.Unlock()
+		cp.workspaceMu.RUnlock()
+		cp.work.wait(checkWork)
 	}
 	fmt.Println("result:", errors.Join(err, cp.Close()))
 	return 0

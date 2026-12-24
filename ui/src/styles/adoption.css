@@ -140,11 +140,34 @@
   overflow-wrap: anywhere;
 }
 
+/* A Restart pressed from the keyboard leaves the focus on its check's notice. */
+.adoption-baseline-copy:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
 .adoption-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s2);
+}
+
+/* The Detail pane steps for checking that a check's commands ended. */
+.adoption-check-guide {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding-inline-start: 22px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.adoption-check-guide code {
+  font-family: var(--mono);
+  font-size: 12.5px;
 }
 
 .adoption-policies {

@@ -93,7 +93,11 @@ func (c *ControlPlane) addToOpenBuild(
 		finish()
 		return nil, err
 	}
-	go c.prepareAcceptedTargets(accepted, finish, team)
+	if saved.canPreparePendingSetup() {
+		go c.prepareAcceptedTargets(accepted, finish, team)
+	} else {
+		finish()
+	}
 	return saved.targetProgress(WorkspaceTeam{}), nil
 }
 
@@ -130,8 +134,7 @@ func (c *ControlPlane) acceptAddedAgreements(
 		},
 		PredecessorID: base.ID,
 	}
-	saved.PendingTargets = append(saved.PendingTargets, target)
-	saved.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
+	saved.queueTarget(target)
 	if err := c.cards.saveOpenBuild(saved); err != nil {
 		return buildFile{}, genhighbay.MakeUnavailable(err)
 	}

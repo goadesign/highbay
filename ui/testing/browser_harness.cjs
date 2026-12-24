@@ -1305,6 +1305,614 @@ async function runMilestonesScenario(dt, input, facts) {
   await captureBriefScreens(tab, input.capture_directory, "milestones-verification-running", expandPanel);
 }
 
+// UNCONFIRMED_CHECK_LABELS are the visible words of the notice for a check
+// Highbay lost track of.
+const UNCONFIRMED_CHECK_LABELS = {
+  heading: "Check whether the earlier commands stopped",
+  guide: "How to check",
+  guideTitle: "How to check that the earlier commands stopped",
+  confirm: "Confirm commands stopped",
+  stale: "This check changed. Discover shows its current state.",
+  request: "Let staff look up an order by its number.",
+  save: "Save request",
+  wait: "Your request will wait for confirmation.",
+  saved: "Your request is saved.",
+  // unflushed is the server's whole answer to a confirmation whose save it
+  // could not flush, and unflushedStart is how it begins.
+  unflushed: "You confirmed the earlier commands stopped. You can continue now. A disk error means Highbay may " +
+    "ask you again after this computer restarts.",
+  unflushedStart: "You confirmed the earlier commands stopped.",
+  retry: "Retry dependency check",
+};
+
+// runUnconfirmedCheckScenario opens Discover on a check Highbay lost track
+// of. The confirmation is never focused on its own and the notice shows no
+// folder or command. Keyboard users open How to check and return to it with
+// Escape. Another tab confirming the check while the guide is open closes the
+// guide with an announcement. A confirmation that reaches the server after
+// another tab confirmed first is refused and announced the same way. A request
+// saved while a check waits opens, and reopens, as the saved request that the
+// paused step names. A confirmation from that request whose save cannot be
+// flushed takes effect: its notice leaves, and the server's answer stays
+// readable on the smallest phone and on a laptop, holds the focus, and is
+// followed by the request's retry. A workspace read keeps that answer. Retrying
+// replaces it with the new action, whether the server refuses or starts it.
+async function runUnconfirmedCheckScenario(dt, input, facts) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views#link=" + input.link);
+  const fixture = async (name, body) => {
+    const response = await fetch(input.origin + "/__test/" + name, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error("The unconfirmed-check fixture " + name + " failed with " + response.status);
+  };
+  const act = (key) => fixture("act", { key });
+  const control = (label) => `Array.from(document.querySelectorAll('button'))
+    .find((item) => item.textContent.trim() === ${JSON.stringify(label)})`;
+  const notice = `Array.from(document.querySelectorAll('section.adoption-card'))
+    .find((item) => item.querySelector('h2')?.textContent.trim() === ${JSON.stringify(UNCONFIRMED_CHECK_LABELS.heading)})`;
+  const guide = `document.querySelector('.adoption-check-guide')`;
+  const status = `document.getElementById('highbay-workspace-status')`;
+  const startedLabel = `(${notice})?.querySelector('time')?.textContent ?? ''`;
+  const read = () => evaluate(tab, `(() => ({
+    notice: (${notice})?.innerText ?? '',
+    guide: Boolean(${guide}),
+    focused: document.activeElement === document.body ? 'body' : document.activeElement?.id === 'highbay-workspace-view'
+      ? 'stage' : document.activeElement?.textContent.trim().slice(0, 80) ?? '',
+    status: ${status}?.textContent ?? '',
+    main: document.querySelector('main')?.innerText.slice(0, 600) ?? '',
+  }))()`);
+  const fits = async () => {
+    const overflow = await evaluate(tab, "document.documentElement.scrollWidth - innerWidth");
+    if (overflow > 0) throw new Error("The page overflows by " + overflow + "px");
+  };
+  const capture = async (name) => {
+    await captureBriefScreens(tab, input.capture_directory, name, fits);
+    await setViewport(tab, 1440, 900);
+    await tab.dt.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-color-scheme", value: "light" }],
+    }, tab.sessionId);
+  };
+  // Enter carries its text so that it activates the focused button.
+  const press = async (key, code, windowsVirtualKeyCode) => {
+    const text = key === "Enter" ? { text: "\r", unmodifiedText: "\r" } : {};
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode, ...text }, tab.sessionId);
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode }, tab.sessionId);
+  };
+  const openGuide = async () => {
+    await evaluate(tab, `(${control(UNCONFIRMED_CHECK_LABELS.guide)}).focus(), true`);
+    await press("Enter", "Enter", 13);
+    const pane = await until(tab, `document.activeElement?.textContent.trim() === ${JSON.stringify(UNCONFIRMED_CHECK_LABELS.guideTitle)}`);
+    if (pane.timed_out) throw new Error("How to check did not open its pane: " + JSON.stringify(await read()));
+  };
+  // A notice that leaves the page hands focus to the page stage.
+  const changed = `${status}?.textContent === ${JSON.stringify(UNCONFIRMED_CHECK_LABELS.stale)} && !(${notice}) && !(${guide})
+    && document.activeElement?.id === 'highbay-workspace-view'`;
+
+  // The notice names the check and nothing from its folder or commands, and
+  // a check from an earlier day shows its date.
+  if ((await until(tab, `Boolean(${notice})`)).timed_out) {
+    throw new Error("Discover did not show the unconfirmed check: " + JSON.stringify(await read()));
+  }
+  facts.unconfirmed_check = { opened: await read() };
+  if (facts.unconfirmed_check.opened.focused === UNCONFIRMED_CHECK_LABELS.confirm) {
+    throw new Error("The confirmation took focus on its own");
+  }
+  const page = await evaluate(tab, "document.body.innerText");
+  for (const text of input.forbidden_text) {
+    if (page.includes(text)) throw new Error("The page shows " + JSON.stringify(text));
+  }
+  facts.unconfirmed_check.started_earlier = await evaluate(tab, startedLabel);
+  if (!facts.unconfirmed_check.started_earlier.includes(",")) {
+    throw new Error("A check from an earlier day did not show its date: " + facts.unconfirmed_check.started_earlier);
+  }
+  await capture("unconfirmed-check-earlier");
+
+  // How to check opens the Detail pane; Escape returns to the link.
+  await openGuide();
+  facts.unconfirmed_check.guide = await evaluate(tab, `${guide}?.innerText ?? ''`);
+  await capture("unconfirmed-check-guide");
+  await press("Escape", "Escape", 27);
+  if ((await until(tab, `document.activeElement === (${control(UNCONFIRMED_CHECK_LABELS.guide)})`)).timed_out) {
+    throw new Error("Escape did not return focus to How to check: " + JSON.stringify(await read()));
+  }
+
+  // Another tab confirms the check while this tab reads the guide.
+  await openGuide();
+  await act("confirm-elsewhere");
+  if ((await until(tab, changed)).timed_out) {
+    throw new Error("The guide outlived its check: " + JSON.stringify(await read()));
+  }
+  facts.unconfirmed_check.replaced = await read();
+  await capture("unconfirmed-check-replaced");
+
+  // A check that started today shows its time alone.
+  await evaluate(tab, `${status}.textContent = '', true`);
+  await act("lose-check-today");
+  if ((await until(tab, `Boolean(${notice}) && !(${startedLabel}).includes(',')`)).timed_out) {
+    throw new Error("Discover did not show today's start time: " + JSON.stringify(await read()));
+  }
+  facts.unconfirmed_check.started_today = await evaluate(tab, startedLabel);
+  await capture("unconfirmed-check-today");
+
+  // Another tab confirms while this tab's confirmation is on its way.
+  await act("hold-confirm");
+  await evaluate(tab, `(${control(UNCONFIRMED_CHECK_LABELS.confirm)}).click(), true`);
+  await act("wait-confirm-held");
+  await act("confirm-elsewhere");
+  await act("release-confirm");
+  if ((await until(tab, changed)).timed_out) {
+    throw new Error("The late confirmation was not announced: " + JSON.stringify(await read()));
+  }
+  facts.unconfirmed_check.stale = await read();
+  await capture("unconfirmed-check-after");
+
+  // While a third check waits, typed words are saved to wait for it.
+  await evaluate(tab, `${status}.textContent = '', true`);
+  await act("lose-check-again");
+  if ((await until(tab, `Boolean(${notice})`)).timed_out) {
+    throw new Error("Discover did not show the third check: " + JSON.stringify(await read()));
+  }
+  await evaluate(tab, `document.querySelector('form[data-brief-form] textarea').focus(), true`);
+  await tab.dt.send("Input.insertText", { text: UNCONFIRMED_CHECK_LABELS.request }, tab.sessionId);
+  const save = control(UNCONFIRMED_CHECK_LABELS.save);
+  if ((await until(tab, `(${save})?.disabled === false &&
+    document.body.innerText.includes(${JSON.stringify(UNCONFIRMED_CHECK_LABELS.wait)})`)).timed_out) {
+    throw new Error("Save request was not offered: " + JSON.stringify(await read()));
+  }
+  await capture("unconfirmed-check-save");
+  await evaluate(tab, `(${save}).click(), true`);
+  const savedRequest = `Array.from(document.querySelectorAll('h1'))
+    .some((item) => item.textContent.trim() === ${JSON.stringify(UNCONFIRMED_CHECK_LABELS.heading)}) &&
+    document.body.innerText.includes(${JSON.stringify(UNCONFIRMED_CHECK_LABELS.saved)})`;
+  if ((await until(tab, savedRequest)).timed_out) {
+    throw new Error("The saved request did not open: " + JSON.stringify(await read()));
+  }
+  await act("check-saved-request");
+  await reload(tab);
+  if ((await until(tab, savedRequest)).timed_out) {
+    throw new Error("The saved request did not reopen: " + JSON.stringify(await read()));
+  }
+  await act("check-saved-request");
+  facts.unconfirmed_check.saved = await read();
+  await capture("unconfirmed-check-saved");
+
+  // The confirmation's save is in place but its flush fails. On the smallest
+  // phone, the owner scrolls Confirm as far up the screen as it goes and
+  // presses it. The notice leaves, and the server's answer takes the focus in
+  // a visible alert that the page brings into view.
+  await act("fail-flush");
+  await setViewport(tab, 320, 844, true);
+  await evaluate(tab, `(() => {
+    const confirm = ${control(UNCONFIRMED_CHECK_LABELS.confirm)};
+    confirm.scrollIntoView({ block: "start" });
+    confirm.focus({ preventScroll: true });
+    return true;
+  })()`);
+  await press("Enter", "Enter", 13);
+  const answer = `Array.from(document.querySelectorAll('p.workspace-error[role="alert"]'))
+    .find((item) => item.textContent.startsWith(${JSON.stringify(UNCONFIRMED_CHECK_LABELS.unflushedStart)}))`;
+  const answered = await until(tab, `Boolean(${answer}) && !(${control(UNCONFIRMED_CHECK_LABELS.confirm)}) &&
+    document.activeElement === (${answer})`);
+  if (answered.timed_out) {
+    throw new Error("The unflushed confirmation left no readable answer: " + JSON.stringify(await read()));
+  }
+  const answerText = await evaluate(tab, `(${answer}).textContent`);
+  if (answerText !== UNCONFIRMED_CHECK_LABELS.unflushed) {
+    throw new Error("The answer is not the server's whole message: " + JSON.stringify(answerText));
+  }
+  const answeredPage = await evaluate(tab, "document.body.innerText");
+  for (const text of input.unflushed_forbidden_text) {
+    if (answeredPage.includes(text)) throw new Error("The answer shows " + JSON.stringify(text));
+  }
+  if ((await read()).status === UNCONFIRMED_CHECK_LABELS.stale) {
+    throw new Error("The unflushed confirmation was announced as a changed check");
+  }
+  await act("check-request-after-confirm");
+  await act("restore-flush");
+  // readAnswer reads the answer's place in the viewport and its reading size.
+  const readAnswer = () => evaluate(tab, `(() => {
+    const node = ${answer};
+    const rect = node.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+      fontSize: parseFloat(getComputedStyle(node).fontSize), overflow: document.documentElement.scrollWidth - innerWidth,
+      innerWidth, innerHeight };
+  })()`);
+  // tabFromAnswer reports the control that Tab reaches from the answer.
+  const tabFromAnswer = async () => {
+    await press("Tab", "Tab", 9);
+    return evaluate(tab, "document.activeElement?.textContent.trim() ?? ''");
+  };
+  // At each size the answer is readable in view where the page left it, and
+  // Tab leaves it for the step the saved request offers next. The laptop
+  // layout gets the focus back on the answer, as the browser places it.
+  facts.unconfirmed_check.unflushed = { text: answerText, sizes: {} };
+  for (const [width, height, viewport] of [[320, 844, "small-phone"], [1280, 820, "laptop"]]) {
+    if (viewport === "laptop") {
+      await setViewport(tab, width, height);
+      await evaluate(tab, `(${answer}).focus(), true`);
+    }
+    const box = await readAnswer();
+    if (box.left < 0 || box.right > box.innerWidth || box.top < 0 || box.bottom > box.innerHeight ||
+        box.fontSize < 14 || box.overflow > 0) {
+      throw new Error(`The answer is not readable in view on the ${viewport}: ` + JSON.stringify(box));
+    }
+    if (!(await evaluate(tab, `document.activeElement === (${answer})`))) {
+      throw new Error(`The answer lost the focus on the ${viewport}: ` + JSON.stringify(await read()));
+    }
+    const next = await tabFromAnswer();
+    if (next !== UNCONFIRMED_CHECK_LABELS.retry) {
+      throw new Error(`Tab from the answer on the ${viewport} reached ` + JSON.stringify(next) + ", not the request's retry");
+    }
+    facts.unconfirmed_check.unflushed.sizes[viewport] = { ...box, next };
+  }
+  await evaluate(tab, `(${answer}).focus(), true`);
+  await capture("unconfirmed-check-unflushed");
+
+  const retry = control(UNCONFIRMED_CHECK_LABELS.retry);
+  const changeID = await evaluate(tab, "new URLSearchParams(location.search).get('change')");
+  if (!changeID) throw new Error("The confirmation did not leave the saved request open");
+  const retryPath = "/workspace/adoption/briefs/" + encodeURIComponent(changeID) + "/start";
+  const isRetry = ({ method, url }) => method === "POST" && new URL(url).pathname === retryPath;
+  const isOverview = ({ method, url }) => method === "GET" && new URL(url).pathname === "/workspace/overview";
+  const beforeDiscover = new Set(tab.requests.filter(isOverview).map(({ id }) => id));
+  const refreshedDiscover = (entry) => isOverview(entry) && !beforeDiscover.has(entry.id);
+  const retries = tab.requests.filter(isRetry).length;
+
+  // Open Discover within the same page session. Its fresh workspace read
+  // leaves the answer and the saved request's Retry available.
+  await evaluate(tab, "document.querySelector('.workspace-where > a').click(), true");
+  if (!await settle(tab, refreshedDiscover, 1) ||
+      !tab.requests.some((entry) => refreshedDiscover(entry) && entry.status === 200) ||
+      (await until(tab, `document.querySelector('main[data-view="project"]') &&
+        Boolean(${answer}) && (${retry})?.disabled === false`)).timed_out ||
+      tab.requests.filter(isRetry).length !== retries) {
+    const newReads = tab.requests.filter(refreshedDiscover).map(({ status, failure }) => ({ status, failure }));
+    throw new Error("Reading Discover should keep the confirmation answer and start no check: " +
+      JSON.stringify({ newReads, page: await read() }));
+  }
+  const retryKey = "POST " + retryPath;
+  const refusal = "The workspace cannot start this dependency check.";
+  await fixture("hold", { key: retryKey });
+  await fixture("reply", {
+    key: retryKey, status: 422,
+    body: { name: "unprocessable", id: "retry-refused", message: refusal, temporary: false, timeout: false, fault: false },
+  });
+  await evaluate(tab, `(${retry}).click(), true`);
+  await fixture("wait-held", { key: retryKey });
+  const starting = control("Starting…");
+  if (!await evaluate(tab, `(${starting})?.disabled === true && !(${answer})`)) {
+    throw new Error("Discover's retry kept the previous answer or let the owner start it again: " + JSON.stringify(await read()));
+  }
+  await evaluate(tab, `(${starting}).click(), true`);
+  await fixture("release", { key: retryKey });
+  if ((await until(tab, `document.body.innerText.includes(${JSON.stringify(refusal)}) &&
+      !(${answer}) && (${retry})?.disabled === false`)).timed_out ||
+      tab.requests.filter(isRetry).length !== retries + 1) {
+    throw new Error("Discover did not show just the new retry refusal: " + JSON.stringify(await read()));
+  }
+
+  // Recreate the held check so the saved request can also start a retry while
+  // it shows the confirmation's answer. This call reaches the real server.
+  await act("lose-check-again");
+  await evaluate(tab, "history.back(), true");
+  if ((await until(tab, savedRequest)).timed_out) {
+    throw new Error("Back did not reopen the saved request with the check to confirm: " + JSON.stringify(await read()));
+  }
+  await act("fail-flush");
+  await evaluate(tab, `(${control(UNCONFIRMED_CHECK_LABELS.confirm)}).click(), true`);
+  if ((await until(tab, `Boolean(${answer}) && (${retry})?.disabled === false`)).timed_out) {
+    throw new Error("The saved request has no answer before retrying: " + JSON.stringify(await read()));
+  }
+  await act("restore-flush");
+  await evaluate(tab, `(${retry}).click(), true`);
+  await act("check-retry-running");
+  if (!await settle(tab, isRetry, retries + 2) ||
+      tab.requests.filter(isRetry).at(-1).status !== 202 ||
+      (await until(tab, `Boolean(${control("Stop dependency check")}) && !(${retry}) && !(${answer})`)).timed_out) {
+    throw new Error("The saved request's retry did not replace the old warning with the running check: " + JSON.stringify(await read()));
+  }
+}
+
+// CHECK_STOP_LABELS are the visible words the Stop journey reads and drives.
+const CHECK_STOP_LABELS = {
+  start: "Test this commit",
+  stop: "Stop tests",
+  stopping: "Stopping…",
+  restart: "Restart tests",
+  restarting: "Restarting…",
+  stopped: "Tests stopped",
+  request: "Let staff look up an order by its number.",
+  save: "Save request",
+  wait: "Your request will wait until you restart the tests.",
+  heading: "Your request is saved",
+  holdsRequest: "Design for your request waits until you restart the tests.",
+  otherCommit: "Restarting the tests won’t move your request to this commit.",
+  stale: "This check changed. Discover shows its current state.",
+};
+
+// runRepositoryCheckStopScenario stops baseline tests whose dependency
+// download outlives the local test budget. The person reaches Stop with Tab,
+// stops with Enter and lands on Restart. Reload keeps the stop. A second
+// commit's tests run at once and are stopped too; checking out the first
+// commit again shows its own stop. A request saved there waits, through a
+// reload. With the second commit checked out again, the request's page shows
+// that commit's stop and says restarting it won't move the request there.
+// Restarted from that page, those tests pass, the page offers the request's
+// start, and the request stays saved for the first commit. Its Restart reaches the server after another tab restarted the
+// tests and only announces the change. The stopping state shows while the
+// server ends the download. A Restart pressed from the keyboard leaves the
+// focus on the tests' notice, from which Tab reaches Stop. A Stop that reaches
+// the server after the tests passed is refused with an announcement, leaving
+// the result and the request's single delivery in place.
+async function runRepositoryCheckStopScenario(dt, input, facts) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views#link=" + input.link);
+  const act = async (key) => {
+    const response = await fetch(input.origin + "/__test/act", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
+    });
+    if (!response.ok) throw new Error("The check-stop action " + key + " failed with " + response.status);
+  };
+  const button = (label) => `Array.from(document.querySelectorAll('main button'))
+    .find((item) => item.textContent.trim() === ${JSON.stringify(label)})`;
+  const status = `document.getElementById('highbay-workspace-status')`;
+  const section = `document.querySelector('.adoption-baseline')`;
+  const read = () => evaluate(tab, `(() => {
+    const section = ${section};
+    const actions = Array.from(section?.querySelectorAll('.adoption-actions button') ?? []);
+    return {
+      heading: document.querySelector('main h1')?.textContent.trim() ?? '',
+      commit: document.querySelector('.adoption-meta code + code, .adoption-meta span code')?.textContent.trim() ?? '',
+      checked: section?.querySelector('.adoption-baseline-head')?.textContent.trim() ?? '',
+      copy: section?.querySelector('.adoption-baseline-copy')?.textContent.trim() ?? '',
+      actions: actions.map((item) => item.textContent.trim() + (item.disabled ? ' (disabled)' : '')),
+      alert: section?.querySelector('[role=alert]')?.textContent.trim() ?? '',
+      status: ${status}?.textContent ?? '',
+      focused: document.activeElement === document.body ? 'body' : document.activeElement?.textContent.trim().slice(0, 80) ?? '',
+    };
+  })()`);
+  const waitFor = async (label, predicate) => {
+    const shown = await until(tab, `(() => {
+      const section = ${section};
+      const head = section?.querySelector('.adoption-baseline-head')?.textContent ?? '';
+      const actions = Array.from(section?.querySelectorAll('.adoption-actions button') ?? [])
+        .map((item) => item.textContent.trim());
+      return ${predicate};
+    })()`);
+    if (shown.timed_out) throw new Error(label + ": " + JSON.stringify(await read()));
+    return read();
+  };
+  // Every capture fits its viewport: no horizontal overflow at any size.
+  const fits = async () => {
+    const overflow = await evaluate(tab, "document.documentElement.scrollWidth - innerWidth");
+    if (overflow > 0) throw new Error("The page overflows by " + overflow + "px");
+  };
+  const capture = async (name) => {
+    await captureBriefScreens(tab, input.capture_directory, name, fits);
+    await setViewport(tab, 1440, 900);
+    await tab.dt.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-color-scheme", value: "light" }],
+    }, tab.sessionId);
+  };
+  const tabTo = async (label) => {
+    for (let presses = 0; presses < 80; presses++) {
+      if (await evaluate(tab, `document.activeElement === (${button(label)})`)) return presses;
+      await tab.dt.send("Input.dispatchKeyEvent", {
+        type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+      }, tab.sessionId);
+      await tab.dt.send("Input.dispatchKeyEvent", {
+        type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+      }, tab.sessionId);
+    }
+    throw new Error("Tab never reached " + label + ": " + JSON.stringify(await read()));
+  };
+  const click = (label) => evaluate(tab, `(${button(label)}).click(), true`);
+  const running = `actions.includes(${JSON.stringify(CHECK_STOP_LABELS.stop)}) && head.includes('Running')`;
+  const stopped = `head.includes(${JSON.stringify(CHECK_STOP_LABELS.stopped)}) &&
+    actions.includes(${JSON.stringify(CHECK_STOP_LABELS.restart)}) && !actions.includes(${JSON.stringify(CHECK_STOP_LABELS.stop)})`;
+  const startable = `actions.includes(${JSON.stringify(CHECK_STOP_LABELS.start)})`;
+  const shownCommit = () => evaluate(tab, `Array.from(document.querySelectorAll('.adoption-meta span'))
+    .find((item) => item.textContent.startsWith('Commit'))?.querySelector('code')?.textContent.trim() ?? ''`);
+
+  // The fixture holds the dependency download until the owner stops the check.
+  if ((await until(tab, `Boolean(${button(CHECK_STOP_LABELS.start)})`)).timed_out) {
+    throw new Error("Discover did not offer " + CHECK_STOP_LABELS.start + ": " +
+      await evaluate(tab, "document.querySelector('main')?.innerText ?? ''"));
+  }
+  const first = await shownCommit();
+  await click(CHECK_STOP_LABELS.start);
+  await act("wait-download-start");
+  facts.check_stop = { running: await waitFor("The held download did not show Running with Stop", running) };
+  await capture("check-stop-running");
+
+  // Tab reaches Stop, Enter stops the check, and focus lands on Restart.
+  facts.check_stop.tab_presses = await tabTo(CHECK_STOP_LABELS.stop);
+  await pressEnter(tab);
+  facts.check_stop.stopped = await waitFor("Stop did not end the check", stopped);
+  if ((await until(tab, `document.activeElement === (${button(CHECK_STOP_LABELS.restart)})`)).timed_out) {
+    throw new Error("Focus did not move to " + CHECK_STOP_LABELS.restart + ": " + JSON.stringify(await read()));
+  }
+  await capture("check-stop-stopped");
+
+  // A reload keeps the stopped check and starts nothing.
+  await reload(tab);
+  facts.check_stop.reloaded = await waitFor("The reloaded page lost the stopped check", stopped);
+
+  // Another commit offers its own tests, named by its commit since the
+  // stopped check is on an earlier one; the owner stops them too.
+  await act("advance");
+  await waitFor("The next commit did not offer its own tests",
+    `actions.some((label) => label.startsWith('Check commit '))`);
+  const second = await shownCommit();
+  if (second === first) throw new Error("Discover still shows commit " + first);
+  facts.check_stop.next_commit = await read();
+  if (!facts.check_stop.next_commit.copy.startsWith("The check on earlier commit " + first + " was stopped.")) {
+    throw new Error("The next commit misnamed the earlier stop: " + JSON.stringify(facts.check_stop.next_commit));
+  }
+  await click("Check commit " + second);
+  await waitFor("The next commit's tests did not run", running);
+  await click(CHECK_STOP_LABELS.stop);
+  facts.check_stop.second = await waitFor("The next commit's tests did not stop", stopped);
+
+  // Back on the first commit, its own stop is shown, and nothing ran.
+  await act("return");
+  if ((await until(tab, `Array.from(document.querySelectorAll('.adoption-meta span'))
+    .some((item) => item.textContent.startsWith('Commit') && item.textContent.includes(${JSON.stringify(first)}))`)).timed_out) {
+    throw new Error("Discover did not return to commit " + first + ": " + JSON.stringify(await read()));
+  }
+  facts.check_stop.returned = await waitFor("The first commit lost its stop", stopped);
+  await act("check-no-run");
+  await capture("check-stop-returned");
+
+  // A request saved on the stopped commit waits there, through a reload.
+  await evaluate(tab, `document.querySelector('form[data-brief-form] textarea').focus(), true`);
+  await tab.dt.send("Input.insertText", { text: CHECK_STOP_LABELS.request }, tab.sessionId);
+  const save = `Array.from(document.querySelectorAll('button'))
+    .find((item) => item.textContent.trim() === ${JSON.stringify(CHECK_STOP_LABELS.save)})`;
+  if ((await until(tab, `(${save})?.disabled === false &&
+    document.body.innerText.includes(${JSON.stringify(CHECK_STOP_LABELS.wait)})`)).timed_out) {
+    throw new Error("Save request was not offered: " + JSON.stringify(await read()));
+  }
+  await capture("check-stop-save");
+  await evaluate(tab, `(${save}).click(), true`);
+  const savedRequest = `document.querySelector('main h1')?.textContent.trim() === ${JSON.stringify(CHECK_STOP_LABELS.heading)}`;
+  if ((await until(tab, savedRequest)).timed_out) {
+    throw new Error("The saved request did not open: " + JSON.stringify(await read()));
+  }
+  await act("check-saved-request");
+  await reload(tab);
+  if ((await until(tab, savedRequest)).timed_out) {
+    throw new Error("The saved request did not reopen: " + JSON.stringify(await read()));
+  }
+  facts.check_stop.saved = await waitFor("The saved request lost the stopped check's Restart", stopped);
+  await act("check-saved-request");
+  // The request names its commit, so the card leaves it out and says the
+  // stop holds this request's design.
+  if (facts.check_stop.saved.copy !== CHECK_STOP_LABELS.holdsRequest || await shownCommit() !== "") {
+    throw new Error("The saved request's card misnamed what its stop holds: " + JSON.stringify(facts.check_stop.saved));
+  }
+  await capture("check-stop-saved");
+
+  // With the second commit checked out, the request's page shows that
+  // commit's stopped tests under its own commit. Restarting them cannot
+  // advance or move this request.
+  await act("revisit");
+  const otherCommit = `Array.from(document.querySelectorAll('.adoption-meta span'))
+    .some((item) => item.textContent.startsWith('Commit') && item.textContent.includes(${JSON.stringify(second)}))`;
+  facts.check_stop.saved_elsewhere = await waitFor("The saved request did not show the second commit's stop",
+    `${stopped} && ${otherCommit}`);
+  const requestWait = `document.querySelector('main').innerText.includes(${JSON.stringify(CHECK_STOP_LABELS.holdsRequest)})`;
+  if (facts.check_stop.saved_elsewhere.copy !== CHECK_STOP_LABELS.otherCommit || await evaluate(tab, requestWait)) {
+    throw new Error("The second commit's stop misnamed what it means for the request: " +
+      JSON.stringify(facts.check_stop.saved_elsewhere));
+  }
+  await act("check-no-run");
+  await capture("check-stop-saved-elsewhere");
+  // Restarting the second commit's tests from the request's page, which then
+  // pass, leaves the request saved and unsent, and offers its start there.
+  await act("pass-next");
+  await click(CHECK_STOP_LABELS.restart);
+  await act("wait-next-passed");
+  const startOffered = `Array.from(document.querySelectorAll('main button'))
+    .some((item) => item.textContent.trim().startsWith('Start ')) &&
+    !Array.from(document.querySelectorAll('main button')).some((item) => /^(Stop|Restart) tests$/.test(item.textContent.trim()))`;
+  if ((await until(tab, startOffered)).timed_out) {
+    throw new Error("The passed tests did not offer the request's start: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText ?? ''"));
+  }
+  facts.check_stop.start_elsewhere = await evaluate(tab, `({
+    heading: document.querySelector('main h1')?.textContent.trim() ?? '',
+    starts: Array.from(document.querySelectorAll('main button')).map((item) => item.textContent.trim())
+      .filter((label) => label.startsWith('Start ')),
+  })`);
+  await act("check-saved-request");
+  await capture("check-stop-start-elsewhere");
+  await act("return");
+  facts.check_stop.saved_returned = await waitFor("The saved request did not return to its own stop",
+    `${stopped} && !${otherCommit} && section.querySelector('.adoption-baseline-copy')?.textContent.trim() ===
+      ${JSON.stringify(CHECK_STOP_LABELS.holdsRequest)}`);
+  await act("check-no-run");
+  await act("check-saved-request");
+
+  // A Restart that reaches the server after another tab restarted the tests
+  // changes nothing: the page shows the running tests and says the check
+  // changed, with no error.
+  await evaluate(tab, `${status}.textContent = '', true`);
+  await act("hold-restart");
+  await click(CHECK_STOP_LABELS.restart);
+  await act("wait-restart-held");
+  await waitFor("The pending Restart did not show its progress",
+    `actions.includes(${JSON.stringify(CHECK_STOP_LABELS.restarting)})`);
+  await act("restart-elsewhere");
+  await act("release-restart");
+  if ((await until(tab, `${status}?.textContent === ${JSON.stringify(CHECK_STOP_LABELS.stale)}`)).timed_out) {
+    throw new Error("The late Restart was not announced: " + JSON.stringify(await read()));
+  }
+  facts.check_stop.stale_restart = await waitFor("The page did not show the tests another tab restarted", running);
+  if (facts.check_stop.stale_restart.alert !== "") {
+    throw new Error("The late Restart showed an error: " + JSON.stringify(facts.check_stop.stale_restart));
+  }
+  await capture("check-stop-stale-restart");
+
+  // While the server ends the download of a stop, the page shows the stop
+  // under way, with no Stop or Restart.
+  await act("stop-window");
+  facts.check_stop.stopping = await waitFor("The page did not show the stop under way",
+    `head.includes('Stopping') && actions.length === 0`);
+  await capture("check-stop-stopping");
+  await act("end-stop-window");
+  await waitFor("The stop under way did not end in a stopped check", stopped);
+
+  // A Restart pressed from the keyboard leaves the focus on the tests'
+  // notice, where a repeated Enter does nothing and Tab reaches Stop.
+  facts.check_stop.restart_tab_presses = await tabTo(CHECK_STOP_LABELS.restart);
+  await pressEnter(tab);
+  await waitFor("The second restart did not run the tests", running);
+  const onNotice = `(() => {
+    const notice = (${button(CHECK_STOP_LABELS.stop)})?.getAttribute('aria-describedby') ?? '';
+    return notice !== '' && document.activeElement?.id === notice;
+  })()`;
+  if ((await until(tab, onNotice)).timed_out) {
+    throw new Error("A keyboard Restart did not leave the focus on the tests' notice: " + JSON.stringify(await read()));
+  }
+  await pressEnter(tab);
+  await sleep(300);
+  facts.check_stop.keyboard_restart = await waitFor("A repeated Enter changed the restarted tests", running);
+  if (!(await evaluate(tab, onNotice))) {
+    throw new Error("A repeated Enter moved the focus: " + JSON.stringify(facts.check_stop.keyboard_restart));
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+  }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+  }, tab.sessionId);
+  if (!(await evaluate(tab, `document.activeElement === (${button(CHECK_STOP_LABELS.stop)})`))) {
+    throw new Error("Tab from the notice did not reach Stop: " + JSON.stringify(await read()));
+  }
+
+  // A Stop that reaches the server after the tests passed changes nothing,
+  // and the page says the check changed.
+  await evaluate(tab, `${status}.textContent = '', true`);
+  await act("hold-stop");
+  await click(CHECK_STOP_LABELS.stop);
+  await act("wait-stop-held");
+  await waitFor("The pending Stop did not show its progress",
+    `actions.some((label) => label === ${JSON.stringify(CHECK_STOP_LABELS.stopping)})`);
+  await act("pass-download");
+  await act("wait-passed");
+  await act("release-stop");
+  if ((await until(tab, `${status}?.textContent === ${JSON.stringify(CHECK_STOP_LABELS.stale)}`)).timed_out) {
+    throw new Error("The late Stop was not announced: " + JSON.stringify(await read()));
+  }
+  facts.check_stop.stale = await read();
+  await act("check-delivered");
+  await capture("check-stop-stale");
+}
+
 async function main() {
   const input = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
   const dt = await DevTools.connect(input.devtools);
@@ -1326,6 +1934,8 @@ async function main() {
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
     else if (input.dependency_update) await runDesignUpdateScenario(dt, input);
     else if (input.adoption_guide) await runRepositoryAdoptionScenario(dt, input, facts);
+    else if (input.unconfirmed_check) await runUnconfirmedCheckScenario(dt, input, facts);
+    else if (input.repository_check_stop) await runRepositoryCheckStopScenario(dt, input, facts);
     else if (input.brief_guide) await runFirstBriefScenario(dt, input, facts);
     else if (input.obligations) await runObligationsScenario(dt, input, facts);
     else await runSessionAndSecurityScenario(dt, input, facts);
@@ -4217,7 +4827,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Test this commit')?.click(), true`);
   try {
     const running = await until(tab,
-      `document.querySelector('.adoption-baseline')?.textContent.includes('Checking for existing test failures so you can spot new ones after a change.')`);
+      `document.querySelector('.adoption-baseline')?.textContent.includes('These tests show which failures were already present before your change.')`);
     if (running.timed_out) {
       throw new Error("Standalone baseline check did not show running guidance");
     }
@@ -5216,7 +5826,7 @@ async function checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedC
     if (retained.timed_out) throw new Error("The other tab's open log lost its earlier check identity");
     await evaluate(tab, "window.__releaseBaselineRerun(), true");
     const rejected = await until(tab, `Boolean(document.querySelector('.adoption-baseline [role=alert]')) &&
-      document.querySelector('main h1')?.textContent === 'Checking baseline tests before starting' &&
+      document.querySelector('main h1')?.textContent === 'Your request is saved' &&
       !Array.from(document.querySelectorAll('main button')).some((button) => button.textContent.trim() === 'Start designing') &&
       !(${rerun}) && (${openedLog})`);
     if (rejected.timed_out || posts(tab).length !== 1 || posts(tab)[0].status !== 409) {

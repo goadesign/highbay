@@ -14,6 +14,8 @@
 // that only read a repository and need none of those settings drop every
 // GIT_* variable instead (the control plane's runGitRead and verification's
 // repository queries).
+//
+// The package also supplies command-scoped Git settings for Go module downloads.
 package gitenv
 
 import (
@@ -50,4 +52,15 @@ func WithoutRedirects(environ []string, also ...string) []string {
 		}
 	}
 	return kept
+}
+
+// WithPackedFetches asks Git children of Go module downloads to store
+// incoming objects as a pack. A stopped fetch can leave a temporary pack.
+// The caller supplies an explicit environment with no Git runtime config.
+func WithPackedFetches(env []string) []string {
+	return append(env,
+		"GIT_CONFIG_COUNT=1",
+		"GIT_CONFIG_KEY_0=fetch.unpackLimit",
+		"GIT_CONFIG_VALUE_0=1",
+	)
 }

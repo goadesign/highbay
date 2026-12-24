@@ -72,7 +72,10 @@ func TestAdoptedDraftWithoutPublishedVersionRefusesBeforeWriting(t *testing.T) {
 	cp := newControlPlane(t, Options{WorkspaceDir: project})
 	require.NoError(t, cp.cards.saveAdoption(savedAdoption{
 		BaselineTarget: adoptionTarget{Directory: cp.activeWorkspaceDir},
-		Baseline:       &genhighbay.BaselineCheck{State: "passed"},
+		Baseline: &genhighbay.BaselineCheck{
+			OpID: newOperationID(), Commit: genhighbay.RepositoryCommit(strings.Repeat("1", 40)),
+			ModulePath: "example.com/orders", State: "passed",
+		},
 	}))
 	guide := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerGuide})
 

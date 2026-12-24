@@ -28,6 +28,11 @@ export interface MigrationServiceCheckState {
   starting?: boolean;
   retryError?: string | null;
   onRetry?: () => void;
+  // onStop stops the running dependency check, stopping reports that stop
+  // still in flight, and stopError its refusal while the check still runs.
+  onStop?: () => void;
+  stopping?: boolean;
+  stopError?: string | null;
 }
 
 export interface RepositoryMigrationPanelProps {
@@ -138,9 +143,10 @@ export function RepositoryMigrationPanel({
   const checkingDesign = serviceCheck?.action === "checking_service_imports" ||
     serviceCheck?.action === "checking_design_dependencies";
   const showServiceAction = !inFeatureBrief && serviceCheck?.onRetry !== undefined && !checkingDesign;
+  const showStop = !inFeatureBrief && checkingDesign && serviceCheck.onStop !== undefined;
   const showRetryButton = !inFeatureBrief && migration.state === "retry_architect" && onRetryArchitect !== undefined;
   const showTopActions = showCleanupChoice || showTopResume || canOpenCleanupDiff ||
-    showTopDiscard || showMigrationLink || showFeatureLink || showServiceAction || showRetryButton;
+    showTopDiscard || showMigrationLink || showFeatureLink || showServiceAction || showStop || showRetryButton;
 
   const storySummary = candidate === undefined ? null : cleanupStoryCheckSummary(candidate);
   const storyRunID = candidate?.story_run_id;
@@ -190,6 +196,9 @@ export function RepositoryMigrationPanel({
 
       {serviceCheck?.retryError !== undefined && serviceCheck.retryError !== null ? (
         <p className="workspace-error" role="alert">{serviceCheck.retryError}</p>
+      ) : null}
+      {showStop && serviceCheck.stopError !== undefined && serviceCheck.stopError !== null ? (
+        <p className="workspace-error" role="alert">{serviceCheck.stopError}</p>
       ) : null}
 
       {showCheckoutMoved ? (
@@ -258,6 +267,16 @@ export function RepositoryMigrationPanel({
                 : serviceCheck.action === "retry_design_dependencies" ? "Retry dependency check"
                   : serviceCheck.action === "check_design_dependencies" ? "Check design dependencies"
                     : serviceCheck.action === "retry_service_imports" ? "Retry boundary check" : "Check service boundaries"}
+            </Button>
+          ) : null}
+          {showStop && serviceCheck.onStop !== undefined ? (
+            <Button
+              variant="secondary"
+              aria-describedby={serviceCheck.notice === undefined ? undefined : serviceNoticeID}
+              disabled={busy || serviceCheck.stopping === true}
+              onClick={serviceCheck.onStop}
+            >
+              {serviceCheck.stopping === true ? "Stopping…" : "Stop dependency check"}
             </Button>
           ) : null}
           {showFeatureLink ? (

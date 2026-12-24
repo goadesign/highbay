@@ -2372,11 +2372,16 @@ type (
 		Commit *RepositoryCommitTransport `json:"commit"`
 		// Import path of the selected Go module at that commit.
 		ModulePath *string `json:"module_path"`
-		// Progress or outcome of the selected module's check.
+		// Progress or outcome of the selected module's check. Only a running check can
+		// be stopped, with stop_repository_check. stopping: the owner stopped it and
+		// Highbay is ending its commands.
 		State *string `json:"state"`
-		// A confirmed cause of an incomplete check. time_limit requires interrupted.
-		// The other causes require setup_failed. Absent for older records and outcomes
-		// without a confirmed cause.
+		// A confirmed cause of an incomplete check. time_limit, stopped,
+		// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
+		// starts again only with retry_repository_check, and a cleanup_confirmed check
+		// only with run_baseline_check, while a saved request on its checkout waits.
+		// The other causes require setup_failed. Absent for outcomes without a
+		// confirmed cause.
 		FailureReason *BaselineFailureReasonTransport `json:"failure_reason,omitempty"`
 		// Original diagnostic or result from the operation, available beside its saved
 		// output.
@@ -3246,6 +3251,26 @@ type (
 		Source *ChangeRevisionTransport `json:"source"`
 		// Name of the change where this Decision belongs.
 		Summary *string `json:"summary"`
+	}
+	// DependencyCheckTransport is the internal JSON transport type for DependencyCheckTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DependencyCheckTransport struct {
+		// Server-issued operation ID. Pass it to stop_repository_check while the check
+		// is running, or to retry_repository_check once it is stopped.
+		OpID *string `json:"op_id"`
+		// Exact commit whose dependencies Go selects.
+		Commit *RepositoryCommitTransport `json:"commit"`
+		// running: Go is selecting the dependencies; only a running check can be
+		// stopped. stopping: the owner stopped it and Highbay is ending its commands.
+		// stopped: the owner stopped it, and it starts again only with
+		// retry_repository_check. failed: Go could not select the dependencies.
+		// passed: the dependencies are selected and the next check is starting.
+		State *string `json:"state"`
+		// Why Go could not select the dependencies and what the owner can do before
+		// retrying. Present exactly when the state is failed.
+		Message *string `json:"message,omitempty"`
 	}
 	// DependencyFloorBlockTransport is the internal JSON transport type for DependencyFloorBlockTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5739,6 +5764,29 @@ type (
 	// the public tool type.
 	UnavailableBuildWorkerTransport struct {
 	}
+	// UnconfirmedCheckTransport is the internal JSON transport type for UnconfirmedCheckTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	UnconfirmedCheckTransport struct {
+		// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
+		OpID *string `json:"op_id"`
+		// Which check it was: dependencies, the design dependency check that downloads
+		// and selects modules, or baseline, the check that downloads modules and runs
+		// the module's tests.
+		Check *string `json:"check"`
+		// Exact commit the check read.
+		Commit *RepositoryCommitTransport `json:"commit"`
+		// Import path of the Go module the check read.
+		ModulePath *string `json:"module_path"`
+		// When Highbay started the check.
+		StartedAt *string `json:"started_at"`
+		// Whether start_repository_brief saves a new request on the checked-out commit
+		// now, to take its turn once the owner confirms. False when the checkout's own
+		// setup refuses a new request, or asks the owner to review service imports
+		// first, which saving a request never answers.
+		AcceptsRequests *bool `json:"accepts_requests"`
+	}
 	// UnreadableWorkspaceChangeTransport is the internal JSON transport type for UnreadableWorkspaceChangeTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -6084,9 +6132,10 @@ type (
 		// Earlier failed baseline on the same commit when the owner starts a fresh
 		// check. Its operation ID still opens the original logs and test source.
 		PreviousBaseline *BaselineCheckTransport `json:"previous_baseline,omitempty"`
-		// Why committing or resolving the design dependencies stopped before Go could
-		// select them. Present when the owner can retry the check.
-		DependencyCheckFailure *string `json:"dependency_check_failure,omitempty"`
+		// The design dependency check of the inspected commit. Present exactly when
+		// the next action is checking_design_dependencies or
+		// retry_design_dependencies, or restart_check for a stopped dependency check.
+		DependencyCheck *DependencyCheckTransport `json:"dependency_check,omitempty"`
 		// Why the service check stopped. Present when the next action is
 		// retry_service_imports.
 		ImportCheckFailure *ServiceImportCheckFailureTransport `json:"import_check_failure,omitempty"`
@@ -6094,6 +6143,10 @@ type (
 		// review_service_imports, choose whether to migrate or leave them in place
 		// before design.
 		ServiceImports *ServiceImportReviewTransport `json:"service_imports,omitempty"`
+		// The check whose commands Highbay could not confirm ended, which can name an
+		// earlier commit. Present exactly when the next action is
+		// confirm_check_stopped, whatever commit is checked out.
+		UnconfirmedCheck *UnconfirmedCheckTransport `json:"unconfirmed_check,omitempty"`
 		// The one next step for this workspace, derived by the server from the
 		// inspection and baseline.
 		NextAction *WorkspaceNextActionTransport `json:"next_action"`

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/importguard"
@@ -23,8 +24,9 @@ import (
 type baselineOutcome struct {
 	State   string `json:"state"`
 	Message string `json:"message"`
-	// FailureReason belongs to the parent server, outside the helper protocol.
-	FailureReason *genhighbay.BaselineFailureReason `json:"-"`
+	// FailureReason carries a confirmed interruption from the helper. The
+	// parent also uses it for failures it discovers outside the helper.
+	FailureReason *genhighbay.BaselineFailureReason `json:"failure_reason,omitempty"`
 }
 
 // RunBaselineCheck accepts testing of the currently selected Go module and
@@ -43,7 +45,7 @@ func (c *ControlPlane) RunBaselineCheck(
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.admitBaselineCheck(ctx, insp, target, p.Commit, true)
+	return c.admitBaselineCheck(ctx, insp, target, p.Commit, true, "")
 }
 
 // RerunBaselineCheck replaces exactly the current failed check shown to the
@@ -81,7 +83,7 @@ func (c *ControlPlane) RerunBaselineCheck(
 	}
 	next := savedAdoption{
 		BaselineTarget: target, PreviousBaseline: saved.Baseline, Rerun: true,
-		Dependencies: c.adoptionDependencyResult(saved, target),
+		Dependencies: c.adoptionDependencyResult(saved, target), Stopped: saved.Stopped,
 	}
 	return c.startBaselineCheck(ctx, insp, next)
 }
@@ -90,11 +92,19 @@ func (c *ControlPlane) RerunBaselineCheck(
 // The owner's Test this commit and a request saved for this exact checkout,
 // module and commit are its callers; each passes the inspection it already
 // made. Only a direct owner action can retry an explicit rerun that stopped
-// before a test verdict. The caller holds the workspace lock across the
-// inspection and this admission, and the card lock.
+// before a test verdict, or a baseline whose Go commands the owner confirmed
+// ended (cleanup_confirmed): a saved request's admission returns that
+// baseline and starts nothing. Both last while that baseline is the saved
+// one; a baseline of another checkout replaces it. On a checkout the owner
+// stopped a check of, a saved
+// request's admission returns the stopped baseline and the owner's Test this
+// commit is refused: only the owner's retry, with that stop's operation ID as
+// resume, starts it again, and the save that records the new check removes
+// the stop. The caller holds the workspace lock across the inspection and
+// this admission, and the card lock.
 func (c *ControlPlane) admitBaselineCheck(
 	ctx context.Context, insp repoclass.Inspection, target adoptionTarget,
-	commit genhighbay.RepositoryCommit, ownerAction bool,
+	commit genhighbay.RepositoryCommit, ownerAction bool, resume string,
 ) (*genhighbay.BaselineCheck, error) {
 	if err := validateAdoptionCommit(insp, target, commit); err != nil {
 		return nil, err
@@ -107,8 +117,17 @@ func (c *ControlPlane) admitBaselineCheck(
 		return nil, err
 	}
 	state := c.workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
+	c.presentUnconfirmedCheck(state, saved)
+	if entry, stopped := c.stoppedCheckOf(saved, target); stopped && entry.OpID != resume {
+		if ownerAction {
+			return nil, genhighbay.MakeConflict(errors.New("You stopped this commit's check. Restart it from Discover."))
+		}
+		return state.Baseline, nil
+	}
 	if c.sameAdoptionTarget(saved.BaselineTarget, target) && state.Baseline != nil {
-		if saved.Rerun && !ownerAction {
+		confirmed := saved.Baseline != nil && saved.Baseline.FailureReason != nil &&
+			*saved.Baseline.FailureReason == "cleanup_confirmed"
+		if !ownerAction && (saved.Rerun || confirmed) {
 			return state.Baseline, nil
 		}
 		if saved.needsImportScan() {
@@ -126,10 +145,17 @@ func (c *ControlPlane) admitBaselineCheck(
 			return state.Baseline, nil
 		}
 	}
-	if state.NextAction != "run_baseline" {
+	ready := "run_baseline"
+	if resume != "" {
+		ready = "restart_check"
+	}
+	if state.NextAction != genhighbay.WorkspaceNextAction(ready) {
 		return nil, genhighbay.MakeUnprocessable(errors.New("resolve the repository setup shown in Discover before running the baseline check"))
 	}
-	next := savedAdoption{BaselineTarget: target, Dependencies: c.adoptionDependencyResult(saved, target)}
+	next := savedAdoption{
+		BaselineTarget: target, Dependencies: c.adoptionDependencyResult(saved, target),
+		Stopped: c.withoutStoppedCheck(saved.Stopped, target),
+	}
 	if c.sameAdoptionTarget(saved.BaselineTarget, target) {
 		next.PreviousBaseline, next.Rerun = saved.PreviousBaseline, saved.Rerun
 	} else if ownerAction && saved.Baseline != nil && saved.Baseline.State == "tests_failed" &&
@@ -166,7 +192,13 @@ func (c *ControlPlane) requireBaselineRunner() error {
 }
 
 // startBaselineCheck saves the operation before handing it to the runner.
-// Both locks are held through the target recheck and the active-slot claim.
+// Both locks are held through the target recheck and the active-slot claim,
+// which also lets the owner stop the check until its outcome is decided. It
+// starts the runner only once that save is flushed: recovery after a crash
+// reads the saved operation, and a crash of the machine can bring back the
+// record before an unflushed one. A save whose rename published the new
+// record but whose flush failed therefore starts nothing; Discover shows that
+// record, which no runner holds, as interrupted, and the fault says so.
 func (c *ControlPlane) startBaselineCheck(
 	ctx context.Context, insp repoclass.Inspection, next savedAdoption,
 ) (*genhighbay.BaselineCheck, error) {
@@ -185,38 +217,67 @@ func (c *ControlPlane) startBaselineCheck(
 	result := genhighbay.BaselineCheck{
 		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "running",
 	}
-	next.Baseline = &result
+	next.Baseline, next.BaselineStartedAt = &result, time.Now().UTC()
 	if err := c.cards.saveAdoption(next); err != nil {
+		if savePublished(err) {
+			return nil, unflushedAdoptionFault(ctx, err, "Highbay did not start the baseline tests because of a "+
+				"disk error. Retry the check to run them.")
+		}
 		return nil, err
 	}
-	c.activeAdoptionBaseline = result.OpID
+	operation, stop := context.WithCancelCause(context.WithoutCancel(ctx))
+	c.activeAdoptionBaseline, c.stopActiveCheck = result.OpID, stop
 	c.work.begin(checkWork)
-	go c.finishBaselineCheck(context.WithoutCancel(ctx), result, insp.GitRoot, insp.ModulePrefix)
+	go func() {
+		defer stop(nil)
+		c.finishBaselineCheck(operation, result, insp.GitRoot, insp.ModulePrefix)
+	}()
 	return &result, nil
 }
 
 // finishBaselineCheck owns the running check and records its result under the
-// accepted operation ID, even when the browser or current branch changes.
+// accepted operation ID, even when the browser or current branch changes. ctx
+// is the operation the owner can stop (StopRepositoryCheck).
 func (c *ControlPlane) finishBaselineCheck(
 	ctx context.Context, accepted genhighbay.BaselineCheck, repo, prefix string,
 ) {
 	defer c.work.finish(checkWork)
 	defer c.advanceBriefsAfterCheckoutChange(accepted.Commit)
 	deliveryCtx := ctx
-	ctx, cancel := c.checkDeadline(ctx)
-	defer cancel()
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(c.serverCtx, cancel)
+	defer func() {
+		stop()
+		cancel()
+	}()
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.run_baseline_check",
 		trace.WithAttributes(attribute.String("highbay.check.op_id", accepted.OpID)))
 	outcome, err := c.runBaselineHelper(ctx, accepted, repo, prefix)
-	endCheckSpan(span, err)
+	traceErr := err
+	if err == nil && outcome.FailureReason != nil {
+		traceErr = errors.New(outcome.Message)
+	}
+	endCheckSpan(span, traceErr)
 	outcome = settleBaselineOutcome(ctx, outcome, err)
 	if err := c.saveBaselineFailureSource(accepted.OpID, repo, prefix, outcome.State); err != nil {
 		otel.Handle(fmt.Errorf("save baseline source for %s: %w", accepted.OpID, err))
 	}
-	if err := c.saveBaselineOutcome(accepted, outcome); err != nil {
+	err = c.saveBaselineOutcome(accepted, outcome)
+	if err != nil {
 		otel.Handle(err)
+		if reason := outcome.FailureReason; !savePublished(err) && reason != nil && *reason == "cleanup_failed" {
+			// The check keeps the slot; saving it is retried until the
+			// owner can be asked to confirm. A published save, flushed or
+			// not, already asks, and the owner's confirmation alone frees
+			// the slot.
+			c.work.start(checkWork, func() { c.awaitSavedDependencyCheck(true) })
+		}
+	}
+	if !savePublished(err) {
 		return
 	}
+	// A verdict whose save was published but not flushed is the one every
+	// later read returns, so the requests waiting for it move on too.
 	if outcome.State == "passed" || outcome.State == "tests_failed" {
 		c.notifyQueuedBriefs(deliveryCtx, accepted.Commit)
 	}
@@ -225,6 +286,9 @@ func (c *ControlPlane) finishBaselineCheck(
 // settleBaselineOutcome keeps a completed verdict or explicit refusal even
 // if the owner context ends afterward. The helper sees its input close when
 // the check ends, so only the owner context can name its own time limit.
+// Go commands that may still run outrank every other cause: the check is
+// interrupted with cleanup_failed, which keeps the slot until the owner
+// confirms they ended (confirm_check_stopped).
 func settleBaselineOutcome(ctx context.Context, outcome *baselineOutcome, err error) *baselineOutcome {
 	if err == nil {
 		// A fresh helper's only setup_failed result is dependency preparation.
@@ -233,6 +297,9 @@ func settleBaselineOutcome(ctx context.Context, outcome *baselineOutcome, err er
 			outcome.FailureReason = new(genhighbay.BaselineFailureReason("dependency_preparation"))
 		}
 		return outcome
+	}
+	if message, mayRun := stopUnconfirmed(err, "baseline check"); mayRun {
+		return interruptedBaseline("cleanup_failed", message)
 	}
 	failure := &baselineOutcome{State: "setup_failed", Message: err.Error()}
 	var source *importguard.UnparsableSourceError
@@ -257,7 +324,7 @@ func validBaselineFailureReason(state string, reason *genhighbay.BaselineFailure
 		return true
 	}
 	switch *reason {
-	case "time_limit":
+	case "time_limit", "stopped", "cleanup_failed", "cleanup_confirmed":
 		return state == "interrupted"
 	case "dependency_preparation", "service_imports_unreadable":
 		return state == "setup_failed"
@@ -267,16 +334,31 @@ func validBaselineFailureReason(state string, reason *genhighbay.BaselineFailure
 }
 
 // saveBaselineOutcome settles the check before any Architect can be notified.
+// Deciding it ends the owner's chance to stop the check, under the card lock
+// the stop takes: a stop accepted before then saves stopped in place of any
+// verdict the check reached since, so the import review and the migration,
+// which read the saved baseline rather than Discover, never act on a stopped
+// pass. It never replaces the helper's report that it could not confirm its
+// Go commands exited, which may still run whoever ended the check. That
+// outcome keeps the slot, even when its save fails, until the owner confirms
+// the commands ended; any other frees it.
 func (c *ControlPlane) saveBaselineOutcome(accepted genhighbay.BaselineCheck, outcome *baselineOutcome) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	defer func() { c.activeAdoptionBaseline = "" }()
+	c.stopActiveCheck = nil
+	unconfirmed := outcome.FailureReason != nil && *outcome.FailureReason == "cleanup_failed"
+	if !unconfirmed {
+		defer func() { c.activeAdoptionBaseline = "" }()
+	}
 	saved, err := c.cards.loadAdoption()
 	if err != nil {
 		return err
 	}
 	if saved.Baseline == nil || saved.Baseline.OpID != accepted.OpID {
 		return errors.New("baseline operation lost its saved identity")
+	}
+	if entry, stopped := c.stoppedCheckOf(saved, saved.BaselineTarget); stopped && entry.OpID == accepted.OpID && !unconfirmed {
+		outcome = interruptedBaseline("stopped", baselineStoppedMessage)
 	}
 	accepted.State, accepted.Message = outcome.State, &outcome.Message
 	accepted.FailureReason = outcome.FailureReason
@@ -293,18 +375,36 @@ func (c *ControlPlane) saveBaselineOutcome(accepted genhighbay.BaselineCheck, ou
 func (c *ControlPlane) runBaselineHelper(
 	ctx context.Context, accepted genhighbay.BaselineCheck, repo, prefix string,
 ) (*baselineOutcome, error) {
+	prepare, cancelPreparation := context.WithTimeoutCause(ctx, c.checkTimeout, errCheckTimeLimit)
+	defer cancelPreparation()
 	var unparsable error
-	result, err := c.runExportedModuleCheck(ctx, accepted.OpID, checkToolBaseline, func(snapshot string, evidence *os.Root) (string, error) {
+	op, lock, _, err := c.stageExportedModuleCheck(accepted.OpID, func(snapshot string, evidence *os.Root) (string, error) {
 		commit := string(accepted.Commit)
-		if err := exportBaselineModule(ctx, repo, prefix, commit, snapshot); err != nil {
+		if err := exportBaselineModule(prepare, repo, prefix, commit, snapshot); err != nil {
 			return "", err
 		}
 		var err error
-		if unparsable, err = captureServiceImports(ctx, snapshot, evidence); err != nil {
+		if unparsable, err = captureServiceImports(prepare, snapshot, evidence); err != nil {
 			return "", err
 		}
 		return "", nil
 	})
+	if err != nil {
+		if errors.Is(context.Cause(prepare), errCheckTimeLimit) && errors.Is(err, context.DeadlineExceeded) {
+			return interruptedBaseline("time_limit", err.Error()), nil
+		}
+		return nil, err
+	}
+	deadline, _ := prepare.Deadline()
+	remaining := time.Until(deadline)
+	if canceled := ctx.Err(); canceled != nil || remaining <= 0 {
+		if err := errors.Join(canceled, op.closeLive(), discardUnstartedCheck(lock)); err != nil {
+			return nil, err
+		}
+		return interruptedBaseline("time_limit", "The baseline reached its time limit while preparing the committed source."), nil
+	}
+	cancelPreparation()
+	result, err := c.runBoundModuleCheck(ctx, op, checkToolBaseline, lock, "", remaining)
 	if err == nil && unparsable != nil && result.Baseline != nil && result.Baseline.State == "passed" {
 		return nil, incompleteImportReview(unparsable)
 	}
@@ -317,59 +417,79 @@ func incompleteImportReview(unparsable error) error {
 	return fmt.Errorf("the tests passed, but Highbay could not check this commit's service imports: %w", unparsable)
 }
 
-// runExportedModuleCheck writes the committed input directly into the
-// operation's private source and saves evidence under the held operation
-// directory before starting its supervisor.
+// runExportedModuleCheck prepares the committed source and starts the check
+// supervisor under the caller's operation context.
 func (c *ControlPlane) runExportedModuleCheck(
 	ctx context.Context, operationID, tool string, export func(source string, evidence *os.Root) (string, error),
 ) (checkHelperResult, error) {
+	op, lock, originalModule, err := c.stageExportedModuleCheck(operationID, export)
+	if err != nil {
+		return checkHelperResult{}, err
+	}
+	return c.runBoundModuleCheck(ctx, op, tool, lock, originalModule, c.checkTimeout)
+}
+
+// stageExportedModuleCheck writes the committed input directly into private
+// source, saves evidence, and opens the descriptors the supervisor will use.
+func (c *ControlPlane) stageExportedModuleCheck(
+	operationID string, export func(source string, evidence *os.Root) (string, error),
+) (*checkOperation, *os.File, string, error) {
 	op := &checkOperation{id: operationID, grantFD: -1, workspaceFD: -1}
 	op.dir = filepath.Join(c.checkWorkDir, op.id)
 	lock, err := lockNewOperationDir(op.dir)
 	if err != nil {
-		return checkHelperResult{}, err
+		return nil, nil, "", err
 	}
 	if err := op.prepareScratch(lock, ""); err != nil {
-		return checkHelperResult{}, errors.Join(err, discardUnstartedCheck(lock))
+		return nil, nil, "", errors.Join(err, discardUnstartedCheck(lock))
 	}
 	source := op.workPath("src")
 	if err := os.Mkdir(source, 0o700); err != nil {
-		return checkHelperResult{}, errors.Join(err, discardUnstartedCheck(lock))
+		return nil, nil, "", errors.Join(err, discardUnstartedCheck(lock))
 	}
 	evidence, err := openCheckEvidence(lock)
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, discardUnstartedCheck(lock))
+		return nil, nil, "", errors.Join(err, discardUnstartedCheck(lock))
 	}
 	originalModule, err := export(source, evidence)
 	if err := errors.Join(err, evidence.Close()); err != nil {
-		return checkHelperResult{}, errors.Join(err, discardUnstartedCheck(lock))
+		return nil, nil, "", errors.Join(err, discardUnstartedCheck(lock))
 	}
-	return c.runBoundModuleCheck(ctx, op, tool, lock, originalModule)
+	if err := op.openExportedSliceTree(source, ""); err != nil {
+		return nil, nil, "", errors.Join(err, op.closeLive(), discardUnstartedCheck(lock))
+	}
+	return op, lock, originalModule, nil
 }
 
 // runBoundModuleCheck hands the helper the source written for this operation.
 func (c *ControlPlane) runBoundModuleCheck(
 	ctx context.Context, op *checkOperation, tool string, lock *os.File, originalModule string,
+	checkTimeout time.Duration,
 ) (_ checkHelperResult, retErr error) {
-	if err := op.openExportedSliceTree(op.workPath("src"), ""); err != nil {
-		return checkHelperResult{}, errors.Join(err, op.closeLive(), discardUnstartedCheck(lock))
-	}
 	defer func() { retErr = errors.Join(retErr, op.closeLive()) }()
 	spec := checkHelperSpec{
 		Tool: tool, OpID: op.id, Dir: op.dir,
 		GrantRoot: op.grantRoot, WorkspaceRel: op.workspaceRel,
 		WorkspaceDev: op.workspaceID.dev, WorkspaceIno: op.workspaceID.ino,
-		CheckTimeout: c.checkTimeout, TraceContext: map[string]string{},
+		CheckTimeout: checkTimeout, TraceContext: map[string]string{},
 		OriginalTestModule: originalModule,
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
 	return c.startCheckHelper(ctx, spec, lock, op)
 }
 
-// checkBaseline prepares dependencies with a network connection, then runs the
-// selected module's packages offline. GOWORK=off is set by the shared runner.
-func (op *checkOperation) checkBaseline(ctx context.Context) (*baselineOutcome, error) {
-	if err := op.start(ctx); err != nil {
+// checkBaseline spends the local budget on preparation and offline tests. The
+// dependency download uses only the operation's cancellation context.
+func (op *checkOperation) checkBaseline(
+	ctx, prepare context.Context, cancelPreparation context.CancelFunc,
+) (_ *baselineOutcome, retErr error) {
+	local := prepare
+	defer func() {
+		if errors.Is(context.Cause(local), errCheckTimeLimit) && errors.Is(retErr, context.DeadlineExceeded) {
+			retErr = errors.Join(errCheckTimeLimit, retErr)
+		}
+	}()
+	if err := op.start(prepare); err != nil {
 		return nil, err
 	}
 	if !slices.Contains(op.copy.modules, ".") {
@@ -378,14 +498,33 @@ func (op *checkOperation) checkBaseline(ctx context.Context) (*baselineOutcome, 
 	if err := op.reportServiceImports(); err != nil {
 		return nil, op.finish(err)
 	}
-	setup, ok, err := op.downloadModuleManifest(ctx, ".")
+	manifest, err := op.stageCheckModuleManifest(prepare, ".")
+	if err != nil {
+		return nil, op.finish(err)
+	}
+	if err := op.prepareCheckGoHome(prepare); err != nil {
+		return nil, op.finish(err)
+	}
+	deadline, _ := prepare.Deadline()
+	remaining := time.Until(deadline)
+	if remaining <= 0 {
+		if cause := context.Cause(ctx); cause != nil {
+			return nil, op.finish(cause)
+		}
+		return nil, op.finish(errCheckTimeLimit)
+	}
+	cancelPreparation()
+	local = ctx
+	setup, ok, err := op.runGoCommand(ctx, ".", "download", manifest, "mod", "download")
 	if err != nil {
 		return nil, op.finish(err)
 	}
 	if !ok {
 		return op.baselineResult("setup_failed", &setup)
 	}
-	needs, err := op.checkModuleToolRequirements(ctx, ".")
+	local, cancelTests := context.WithTimeoutCause(ctx, remaining, errCheckTimeLimit)
+	defer cancelTests()
+	needs, err := op.checkModuleToolRequirements(local, ".")
 	if err != nil {
 		return nil, op.finish(err)
 	}
@@ -394,7 +533,7 @@ func (op *checkOperation) checkBaseline(ctx context.Context) (*baselineOutcome, 
 	}
 	capture := baselineTestCapture{output: op.out, source: op.workPath("src")}
 	op.commandOutput = &capture
-	failure, ok, err := op.runGo(ctx, ".", "test",
+	failure, ok, err := op.runGo(local, ".", "test",
 		"test", "-count=1", "-json", "-fullpath", "./...")
 	op.commandOutput = nil
 	// Evidence capture does not decide whether the tests passed. A lost
@@ -411,6 +550,11 @@ func (op *checkOperation) checkBaseline(ctx context.Context) (*baselineOutcome, 
 		return op.baselineResult("tests_failed", &failure)
 	}
 	return op.baselineResult("passed", nil)
+}
+
+// interruptedBaseline records an incomplete operation and its confirmed cause.
+func interruptedBaseline(reason genhighbay.BaselineFailureReason, message string) *baselineOutcome {
+	return &baselineOutcome{State: "interrupted", FailureReason: &reason, Message: message}
 }
 
 // baselineResult finishes the check and describes only the selected module.

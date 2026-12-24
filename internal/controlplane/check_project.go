@@ -117,6 +117,10 @@ type (
 		// start and end delimit the failing command's output in output.log.
 		start, end int64
 	}
+
+	// checkOperationState is what an operation folder says about the Go
+	// commands its check started.
+	checkOperationState int
 )
 
 const (
@@ -130,6 +134,18 @@ const (
 	outputFile = "output.log"
 	// outputMetaFile records captured and dropped byte counts.
 	outputMetaFile = "output.json"
+)
+
+const (
+	// checkOperationIdle: no helper holds the folder and no marker remains,
+	// so none of the check's Go commands can still be running.
+	checkOperationIdle checkOperationState = iota
+	// checkOperationHeld: a helper still holds the folder's lock.
+	checkOperationHeld
+	// checkOperationUnconfirmed: the folder's active marker remains, or the
+	// folder or its marker could not be read, so the check's Go commands
+	// were never confirmed stopped.
+	checkOperationUnconfirmed
 )
 
 // CheckOperationsInUse recovers registered idle scratch and protects project
@@ -162,29 +178,83 @@ func CheckOperationsInUse(cardsDir string) (bool, error) {
 // recoverIdleCheck uses the operation lock to clean a registered directory
 // that a server or helper left before starting a Go command.
 func recoverIdleCheck(dir string) (bool, error) {
-	fd, err := unix.Open(dir, openDirFlags, 0)
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	lock := os.NewFile(uintptr(fd), dir)
-	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
-		if errors.Is(err, unix.EWOULDBLOCK) {
-			return true, lock.Close()
-		}
-		return false, errors.Join(err, lock.Close())
+	state, err := readCheckOperation(dir)
+	return state != checkOperationIdle, err
+}
+
+// readCheckOperation reads the operation folder dir without waiting for its
+// lock, and while it holds the lock removes scratch a stopped check left. A
+// missing folder is idle: no helper ever started there. A folder that cannot
+// be opened or locked is unconfirmed, with the error that kept Highbay from
+// reading it. An unconfirmed folder that still records its scratch comes with
+// the error naming the marker the person clears once they verified the
+// commands exited. An idle folder's error says only that its scratch remains.
+func readCheckOperation(dir string) (checkOperationState, error) {
+	lock, held, err := lockCheckOperation(dir)
+	switch {
+	case held:
+		return checkOperationHeld, err
+	case lock == nil && err == nil:
+		return checkOperationIdle, nil
+	case lock == nil:
+		return checkOperationUnconfirmed, err
 	}
 	inUse, err := recoverHeldCheck(lock)
-	return inUse, errors.Join(err, releaseCheckLock(lock))
+	err = errors.Join(err, releaseCheckLock(lock))
+	if inUse {
+		return checkOperationUnconfirmed, err
+	}
+	return checkOperationIdle, err
+}
+
+// clearConfirmedCheck removes the active marker and the recorded scratch of
+// the operation folder dir once its owner confirmed that the check's commands
+// ended. removeOperationScratch removes the marker first, so a crash leaves
+// only scratch that recovery removes. A folder a check helper still holds is
+// refused before anything is removed, and a missing folder has nothing left.
+func clearConfirmedCheck(dir string) error {
+	lock, held, err := lockCheckOperation(dir)
+	switch {
+	case held:
+		return errors.Join(genhighbay.MakeConflict(errors.New(
+			"a check helper still holds this check's files; confirm again once it exits")), err)
+	case lock == nil:
+		return err
+	}
+	if err := verifyCheckEvidenceName(lock); err != nil {
+		return errors.Join(err, releaseCheckLock(lock))
+	}
+	return errors.Join(removeOperationScratch(lock), releaseCheckLock(lock))
+}
+
+// lockCheckOperation opens the operation folder dir and takes its lock without
+// waiting. It returns no lock for a missing folder, and held when a check
+// helper holds the lock.
+func lockCheckOperation(dir string) (lock *os.File, held bool, err error) {
+	fd, err := unix.Open(dir, openDirFlags, 0)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	lock = os.NewFile(uintptr(fd), dir)
+	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		if errors.Is(err, unix.EWOULDBLOCK) {
+			return nil, true, lock.Close()
+		}
+		return nil, false, errors.Join(err, lock.Close())
+	}
+	return lock, false, nil
 }
 
 // recoverHeldCheck uses the original operation directory held by the server
-// or acquired by recovery. An active marker keeps its cleanup out of scope.
+// or acquired by recovery, and reports whether the check's Go commands may
+// still be running. An active marker keeps its cleanup out of scope, and so
+// does a folder whose name or marker cannot be read.
 func recoverHeldCheck(lock *os.File) (bool, error) {
 	if err := verifyCheckEvidenceName(lock); err != nil {
-		return false, err
+		return true, err
 	}
 	fd := int(lock.Fd())
 	var entryStat unix.Stat_t
@@ -196,7 +266,7 @@ func recoverHeldCheck(lock *os.File) (bool, error) {
 				"check %s did not confirm its Go commands stopped; verify they have exited before clearing %s and retrying cleanup",
 				filepath.Base(lock.Name()), filepath.Join(lock.Name(), activeCheckFile))
 		}
-		return activeErr == nil, activeErr
+		return true, activeErr
 	}
 	if receiptErr == nil {
 		return false, removeOperationScratch(lock)
@@ -718,6 +788,8 @@ func summarizeCheckFailure(request, span trace.Span, name string, operation cont
 }
 
 // checkFailureSummary names why a check operation that ran its helper failed.
+// An unconfirmed stop takes precedence over the deadline: a caller must
+// verify the commands ended before retrying.
 // A refusal whose tool error is the caller's instruction, such as a busy
 // working copy or a machine without Go, is the outcome the caller received,
 // even when the operation's context ended after it: it returns "" for such a
@@ -727,6 +799,9 @@ func summarizeCheckFailure(request, span trace.Span, name string, operation cont
 // as text. Only the limit checkDeadline set names the configured duration; a
 // deadline the caller brought is reported as the caller's.
 func checkFailureSummary(operation context.Context, err error, timeout time.Duration) string {
+	if reason, stopped := stopUnconfirmed(err, "check"); stopped {
+		return reason
+	}
 	if err == nil || expectedRequestRefusal(err) {
 		return ""
 	}

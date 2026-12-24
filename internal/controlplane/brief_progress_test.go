@@ -176,7 +176,13 @@ func TestStartedRequestReachesArchitectWhileChecksRun(t *testing.T) {
 		started := p.start(t, "be624490-7f90-4ba2-834e-5f6071829304")
 		p.awaitWakes(t, "wake:"+started, 1)
 		assert.Zero(t, p.wakes("wake:"+recovered), "recovery delivers only after its test")
+		// The passing verdict is published but not flushed; it is what every
+		// later read returns, so the request moves on.
+		restore := failAdoptionFlushes(t, p.cp, func(saved savedAdoption) bool {
+			return saved.Baseline != nil && saved.Baseline.State == "passed"
+		})
 		p.pass()
+		restore()
 		assert.Equal(t, 1, p.wakes("wake:"+recovered))
 		assert.Equal(t, 1, p.wakes("wake:"+started))
 	})
@@ -297,8 +303,9 @@ func (p *heldBaselineProject) setWakeErr(err error) {
 // TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck checks the claim against the
 // saved record of the operation holding the check slot: a check of the
 // request's own checkout counts, including one that moved on to its next
-// check, while another module or folder on the same commit, a free slot, or a
-// request saved earlier with a migration strategy does not.
+// check, while another module or folder on the same commit, a free slot, a
+// check that waits for the owner to confirm its commands ended, or a request
+// saved earlier with a migration strategy does not.
 func TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck(t *testing.T) {
 	t.Parallel()
 	const commit genhighbay.RepositoryCommit = "1111111111111111111111111111111111111111"
@@ -316,8 +323,18 @@ func TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck(t *testing.T) {
 	otherFolder := bound
 	otherFolder.Directory, otherFolder.Inode = "/work/copy", bound.Inode+1
 	dependencies, baseline := newOperationID(), newOperationID()
-	passedDependencies := &adoptionDependencies{Target: design, OpID: dependencies, State: "passed"}
+	passedDependencies := &adoptionDependencies{
+		Target: design, Policy: cp.moduleFloorPolicy, OpID: dependencies, State: "passed",
+	}
+	checkingDependencies := *passedDependencies
+	checkingDependencies.State, checkingDependencies.StartedAt = "checking", dependencyCheckStart
+	unconfirmedDependencies := checkingDependencies
+	unconfirmedDependencies.State = "cleanup_failed"
 	running := &genhighbay.BaselineCheck{OpID: baseline, Commit: commit, ModulePath: design.Module, State: "running"}
+	// runningOn is the running baseline on target as the server saves it.
+	runningOn := func(target adoptionTarget) savedAdoption {
+		return savedAdoption{Baseline: running, BaselineStartedAt: dependencyCheckStart, BaselineTarget: target}
+	}
 	for i, tc := range []struct {
 		name     string
 		target   *adoptionTarget
@@ -327,19 +344,24 @@ func TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck(t *testing.T) {
 		claims   bool
 	}{
 		{name: "the design's dependency check", target: &design, slot: dependencies, claims: true,
-			saved: savedAdoption{Dependencies: &adoptionDependencies{Target: design, OpID: dependencies, State: "checking"}}},
+			saved: savedAdoption{Dependencies: &checkingDependencies}},
+		{name: "a dependency check waiting for the owner's confirmation", target: &design, slot: dependencies,
+			saved: savedAdoption{Dependencies: &unconfirmedDependencies}},
 		{name: "the baseline that check handed the slot to", target: &design, slot: baseline, claims: true,
-			saved: savedAdoption{Dependencies: passedDependencies, Baseline: running, BaselineTarget: design}},
+			saved: savedAdoption{
+				Dependencies: passedDependencies, Baseline: running, BaselineStartedAt: dependencyCheckStart,
+				BaselineTarget: design,
+			}},
 		{name: "another module's baseline on the same commit", target: &design, slot: baseline,
-			saved: savedAdoption{Baseline: running, BaselineTarget: otherModule}},
+			saved: runningOn(otherModule)},
 		{name: "a free slot", target: &design,
-			saved: savedAdoption{Baseline: running, BaselineTarget: design}},
+			saved: runningOn(design)},
 		{name: "a migration first", target: &design, strategy: "migrate_first", slot: baseline,
-			saved: savedAdoption{Baseline: running, BaselineTarget: design}},
+			saved: runningOn(design)},
 		{name: "the bound folder's check for a service without a design", slot: baseline, claims: true,
-			saved: savedAdoption{Baseline: running, BaselineTarget: bound}},
+			saved: runningOn(bound)},
 		{name: "another folder's check for a service without a design", slot: baseline,
-			saved: savedAdoption{Baseline: running, BaselineTarget: otherFolder}},
+			saved: runningOn(otherFolder)},
 	} {
 		changeID := "request-" + string(rune('a'+i))
 		delivery := queuedRepositoryDelivery(commit, genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}))

@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -272,6 +272,15 @@ func ParseEndpoint(
 
 		highbayRerunBaselineCheckFlags    = flag.NewFlagSet("rerun-baseline-check", flag.ExitOnError)
 		highbayRerunBaselineCheckBodyFlag = new(cliStringFlag)
+
+		highbayConfirmCheckStoppedFlags    = flag.NewFlagSet("confirm-check-stopped", flag.ExitOnError)
+		highbayConfirmCheckStoppedOpIDFlag = new(cliStringFlag)
+
+		highbayStopRepositoryCheckFlags    = flag.NewFlagSet("stop-repository-check", flag.ExitOnError)
+		highbayStopRepositoryCheckOpIDFlag = new(cliStringFlag)
+
+		highbayRetryRepositoryCheckFlags    = flag.NewFlagSet("retry-repository-check", flag.ExitOnError)
+		highbayRetryRepositoryCheckOpIDFlag = new(cliStringFlag)
 
 		highbayGetBaselineTestFailuresFlags          = flag.NewFlagSet("get-baseline-test-failures", flag.ExitOnError)
 		highbayGetBaselineTestFailuresOpIDFlag       = new(cliStringFlag)
@@ -654,6 +663,9 @@ func ParseEndpoint(
 	highbayGetMergeReviewFileFlags.Var(highbayGetMergeReviewFileFileFlag, "file", "")
 	highbayRunBaselineCheckFlags.Var(highbayRunBaselineCheckBodyFlag, "body", "")
 	highbayRerunBaselineCheckFlags.Var(highbayRerunBaselineCheckBodyFlag, "body", "")
+	highbayConfirmCheckStoppedFlags.Var(highbayConfirmCheckStoppedOpIDFlag, "op-id", "Operation ID of the unconfirmed_check Discover shows.")
+	highbayStopRepositoryCheckFlags.Var(highbayStopRepositoryCheckOpIDFlag, "op-id", "Operation ID of the dependency_check or baseline whose state is running.")
+	highbayRetryRepositoryCheckFlags.Var(highbayRetryRepositoryCheckOpIDFlag, "op-id", "Operation ID of the stopped dependency_check, or of the baseline whose failure_reason is stopped.")
 	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresOpIDFlag, "op-id", "Operation ID from the selected baseline.")
 	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresCursorFlag, "cursor", "")
 	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresLogDetailsFlag, "log-details", "")
@@ -868,6 +880,9 @@ func ParseEndpoint(
 	highbayGetMergeReviewFileFlags.Usage = highbayGetMergeReviewFileUsage
 	highbayRunBaselineCheckFlags.Usage = highbayRunBaselineCheckUsage
 	highbayRerunBaselineCheckFlags.Usage = highbayRerunBaselineCheckUsage
+	highbayConfirmCheckStoppedFlags.Usage = highbayConfirmCheckStoppedUsage
+	highbayStopRepositoryCheckFlags.Usage = highbayStopRepositoryCheckUsage
+	highbayRetryRepositoryCheckFlags.Usage = highbayRetryRepositoryCheckUsage
 	highbayGetBaselineTestFailuresFlags.Usage = highbayGetBaselineTestFailuresUsage
 	highbayGetBaselineTestSourceFlags.Usage = highbayGetBaselineTestSourceUsage
 	highbayListRepositoryFindingFilesFlags.Usage = highbayListRepositoryFindingFilesUsage
@@ -1192,6 +1207,15 @@ func ParseEndpoint(
 
 			case "rerun-baseline-check":
 				epf = highbayRerunBaselineCheckFlags
+
+			case "confirm-check-stopped":
+				epf = highbayConfirmCheckStoppedFlags
+
+			case "stop-repository-check":
+				epf = highbayStopRepositoryCheckFlags
+
+			case "retry-repository-check":
+				epf = highbayRetryRepositoryCheckFlags
 
 			case "get-baseline-test-failures":
 				epf = highbayGetBaselineTestFailuresFlags
@@ -1657,6 +1681,15 @@ func ParseEndpoint(
 			case "rerun-baseline-check":
 				endpoint = c.RerunBaselineCheck()
 				data, err = highbayc.BuildRerunBaselineCheckPayload(highbayRerunBaselineCheckBodyFlag.value)
+			case "confirm-check-stopped":
+				endpoint = c.ConfirmCheckStopped()
+				data, err = highbayc.BuildConfirmCheckStoppedPayload(highbayConfirmCheckStoppedOpIDFlag.value)
+			case "stop-repository-check":
+				endpoint = c.StopRepositoryCheck()
+				data, err = highbayc.BuildStopRepositoryCheckPayload(highbayStopRepositoryCheckOpIDFlag.value)
+			case "retry-repository-check":
+				endpoint = c.RetryRepositoryCheck()
+				data, err = highbayc.BuildRetryRepositoryCheckPayload(highbayRetryRepositoryCheckOpIDFlag.value)
 			case "get-baseline-test-failures":
 				endpoint = c.GetBaselineTestFailures()
 				data, err = highbayc.BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpIDFlag.value, highbayGetBaselineTestFailuresCursorFlag.value, highbayGetBaselineTestFailuresLogDetailsFlag.value)
@@ -2179,6 +2212,9 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    get-merge-review-file: Read the exact before and proposed after text and patch of one changed path in the selected comparison. The server never reads an unchanged path or a working-tree file.`)
 	fmt.Fprintln(os.Stderr, `    run-baseline-check: Start or rejoin a baseline check for the selected module and observed commit. The server runs the committed module’s Go tests and reads any committed service inventory without evaluating the design. Read the workspace for progress and the outcome, even after disconnecting.`)
 	fmt.Fprintln(os.Stderr, `    rerun-baseline-check: Rerun the project owner's displayed test failure against the same committed Go module. An accepted action starts a new server-owned operation and keeps the previous check's output and source. Read get_workspace for progress and the new result.`)
+	fmt.Fprintln(os.Stderr, `    confirm-check-stopped: Record the project owner's confirmation that the commands of the unconfirmed check Discover shows have ended. Highbay removes that check's temporary files and records the check as unfinished, so its commit offers a retry, then lets queued work on the current commit continue. It stops no process and keeps every saved request. Read get_workspace for the next action.`)
+	fmt.Fprintln(os.Stderr, `    stop-repository-check: Stop the repository check Discover shows as running: the design dependency check or the baseline check, named by its operation ID. Highbay saves that the owner stopped the check on its commit, then ends its commands; every saved request stays saved. Neither a restart nor a saved request starts that check again: only retry_repository_check does. Read get_workspace for the stopping and stopped states.`)
+	fmt.Fprintln(os.Stderr, `    retry-repository-check: Start again the check the owner stopped on the checked-out commit, named by the stopped check's operation ID: the design dependency check or the baseline check. Highbay starts a new check with a new operation ID under the same conditions as the first one; requests saved on the commit then take their turn. Read get_workspace for progress.`)
 	fmt.Fprintln(os.Stderr, `    get-baseline-test-failures: Read failed test names recorded by the baseline shown in Discover or the baseline pinned to the saved repair. A failure cursor opens retained output from that original operation. Old checks may have no named evidence. This read never runs tests.`)
 	fmt.Fprintln(os.Stderr, `    get-baseline-test-source: Open the reported failure location and outer test declaration for one named failure from the original starting check. Only uniquely located text from the tested commit is returned. This read never starts tests or reads a working copy.`)
 	fmt.Fprintln(os.Stderr, `    list-repository-finding-files: List one page of files the current repository finding names, in path order.`)
@@ -3279,6 +3315,60 @@ func highbayRerunBaselineCheckUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay rerun-baseline-check --body '{\n      \"op_id\": \"6f379bedfdd3c1a82c3f9eb2684626c6\"\n   }'")
+}
+
+func highbayConfirmCheckStoppedUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay confirm-check-stopped", os.Args[0])
+	fmt.Fprint(os.Stderr, " -op-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Record the project owner's confirmation that the commands of the unconfirmed check Discover shows have ended. Highbay removes that check's temporary files and records the check as unfinished, so its commit offers a retry, then lets queued work on the current commit continue. It stops no process and keeps every saved request. Read get_workspace for the next action.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -op-id STRING: Operation ID of the unconfirmed_check Discover shows.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay confirm-check-stopped --op-id \"7ab88f26b376ca8e5b55b4e8854bf520\"")
+}
+
+func highbayStopRepositoryCheckUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay stop-repository-check", os.Args[0])
+	fmt.Fprint(os.Stderr, " -op-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Stop the repository check Discover shows as running: the design dependency check or the baseline check, named by its operation ID. Highbay saves that the owner stopped the check on its commit, then ends its commands; every saved request stays saved. Neither a restart nor a saved request starts that check again: only retry_repository_check does. Read get_workspace for the stopping and stopped states.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -op-id STRING: Operation ID of the dependency_check or baseline whose state is running.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay stop-repository-check --op-id \"a271b4da8e8f40043ad0d4f6cbadc75c\"")
+}
+
+func highbayRetryRepositoryCheckUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay retry-repository-check", os.Args[0])
+	fmt.Fprint(os.Stderr, " -op-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Start again the check the owner stopped on the checked-out commit, named by the stopped check's operation ID: the design dependency check or the baseline check. Highbay starts a new check with a new operation ID under the same conditions as the first one; requests saved on the commit then take their turn. Read get_workspace for progress.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -op-id STRING: Operation ID of the stopped dependency_check, or of the baseline whose failure_reason is stopped.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay retry-repository-check --op-id \"75b3f8e4fb59d50697880166bec37894\"")
 }
 
 func highbayGetBaselineTestFailuresUsage() {

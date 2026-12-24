@@ -119,8 +119,8 @@ var RepositoryScope = Type("RepositoryScope", func() {
 // BaselineFailureReason identifies an incomplete check's recorded cause so a
 // project owner can recover without interpreting the command's diagnostic.
 var BaselineFailureReason = Type("BaselineFailureReason", String, func() {
-	Description("The operation reached its own time limit, could not prepare dependencies, or could not read required service import evidence.")
-	Enum("time_limit", "dependency_preparation", "service_imports_unreadable")
+	Description("The operation reached its own time limit, the owner stopped it, Highbay could not confirm that its Go commands ended, the owner confirmed with confirm_check_stopped that those commands ended, it could not prepare dependencies, or it could not read required service import evidence.")
+	Enum("time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable")
 })
 
 // BaselineCheck reports what Highbay tested before beginning feature design.
@@ -129,19 +129,19 @@ var BaselineCheck = Type("BaselineCheck", func() {
 	Attribute("op_id", String, "Server-issued operation ID. Use it to open the check's recorded output.")
 	Attribute("commit", RepositoryCommit, "Exact commit of the files used by the test runner.")
 	Attribute("module_path", String, "Import path of the selected Go module at that commit.")
-	Attribute("state", String, "Progress or outcome of the selected module's check.", func() {
-		Enum("running", "passed", "tests_failed", "setup_failed", "interrupted")
+	Attribute("state", String, "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.", func() {
+		Enum("running", "stopping", "passed", "tests_failed", "setup_failed", "interrupted")
 	})
-	Attribute("failure_reason", BaselineFailureReason, "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.")
+	Attribute("failure_reason", BaselineFailureReason, "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.")
 	Attribute("message", String, "Original diagnostic or result from the operation, available beside its saved output.")
 	Required("op_id", "commit", "module_path", "state")
 })
 
 // WorkspaceNextAction names the one next step Discover offers for the bound workspace.
 var WorkspaceNextAction = Type("WorkspaceNextAction", String, func() {
-	Description("The single step the owner can take from the current workspace and saved evidence. The server derives it from the repository inspection and baseline; each value is a workspace step, never a per-request one.")
+	Description("The single step the owner can take from the current workspace and saved evidence. The server derives it from the repository inspection and baseline; each value is a workspace step, never a per-request one. restart_check: the owner stopped this commit's dependency check or baseline, and only retry_repository_check starts it again.")
 	Enum("write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update",
-		"check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies",
+		"check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped",
 		"prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request")
 })
 
@@ -269,17 +269,52 @@ var ServiceImportFile = Type("ServiceImportFile", func() {
 	Required("op_id", "commit", "path", "findings", "content")
 })
 
+// DependencyCheck reports the check that selects a committed Goa design's
+// dependencies.
+var DependencyCheck = Type("DependencyCheck", func() {
+	Description("Highbay asks Go to select the dependencies of the committed module before design. On first use Go downloads the modules it needs, which can take a long time: the check runs until Go finishes or the owner stops it. Every saved request on this commit waits for it.")
+	Attribute("op_id", String, "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped.", func() {
+		Pattern("^[0-9a-f]{32}$")
+	})
+	Attribute("commit", RepositoryCommit, "Exact commit whose dependencies Go selects.")
+	Attribute("state", String, "running: Go is selecting the dependencies; only a running check can be stopped. stopping: the owner stopped it and Highbay is ending its commands. stopped: the owner stopped it, and it starts again only with retry_repository_check. failed: Go could not select the dependencies. passed: the dependencies are selected and the next check is starting.", func() {
+		Enum("running", "stopping", "stopped", "failed", "passed")
+	})
+	Attribute("message", String, "Why Go could not select the dependencies and what the owner can do before retrying. Present exactly when the state is failed.", func() {
+		MinLength(1)
+	})
+	Required("op_id", "commit", "state")
+})
+
+// UnconfirmedCheck identifies a repository check whose commands Highbay could
+// not confirm ended, so the owner can check them before confirming.
+var UnconfirmedCheck = Type("UnconfirmedCheck", func() {
+	Description("A design dependency check or baseline check that ended without Highbay confirming that the Go commands it may have started, and the programs they started, exited. Highbay starts no other repository check in the project until the owner confirms with confirm_check_stopped that they ended.")
+	Attribute("op_id", String, "Server-issued operation ID of the check. Pass it to confirm_check_stopped.", func() {
+		Pattern("^[0-9a-f]{32}$")
+	})
+	Attribute("check", String, "Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module's tests.", func() {
+		Enum("dependencies", "baseline")
+	})
+	Attribute("commit", RepositoryCommit, "Exact commit the check read.")
+	Attribute("module_path", String, "Import path of the Go module the check read.")
+	Attribute("started_at", String, "When Highbay started the check.", func() {
+		Format(FormatDateTime)
+	})
+	Attribute("accepts_requests", Boolean, "Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.")
+	Required("op_id", "check", "commit", "module_path", "started_at", "accepts_requests")
+})
+
 // WorkspaceAdoption supplies Discover with repository facts and the next available action.
 var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
 	Description("The repository inspection and baseline evidence before the project's first design.")
 	Attribute("repository", RepositoryInspection, "Facts about the currently bound workspace.")
 	Attribute("baseline", BaselineCheck, "Latest baseline attempt, which can describe an earlier commit.")
 	Attribute("previous_baseline", BaselineCheck, "Earlier failed baseline on the same commit when the owner starts a fresh check. Its operation ID still opens the original logs and test source.")
-	Attribute("dependency_check_failure", String, "Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.", func() {
-		MinLength(1)
-	})
+	Attribute("dependency_check", DependencyCheck, "The design dependency check of the inspected commit. Present exactly when the next action is checking_design_dependencies or retry_design_dependencies, or restart_check for a stopped dependency check.")
 	Attribute("import_check_failure", ServiceImportCheckFailure, "Why the service check stopped. Present when the next action is retry_service_imports.")
 	Attribute("service_imports", ServiceImportReview, "Existing service source findings on this commit. When the next action is review_service_imports, choose whether to migrate or leave them in place before design.")
+	Attribute("unconfirmed_check", UnconfirmedCheck, "The check whose commands Highbay could not confirm ended, which can name an earlier commit. Present exactly when the next action is confirm_check_stopped, whatever commit is checked out.")
 	Attribute("next_action", WorkspaceNextAction, "The one next step for this workspace, derived by the server from the inspection and baseline.")
 	Required("repository", "next_action")
 })
@@ -390,6 +425,63 @@ func adoptionMethods() {
 		HTTP(func() {
 			POST("/workspace/adoption/baseline/rerun")
 			Response(StatusAccepted)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("not_implemented", StatusNotImplemented)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("confirm_check_stopped", func() {
+		Description("Record the project owner's confirmation that the commands of the unconfirmed check Discover shows have ended. Highbay removes that check's temporary files and records the check as unfinished, so its commit offers a retry, then lets queued work on the current commit continue. It stops no process and keeps every saved request. Read get_workspace for the next action.")
+		Payload(func() {
+			Attribute("op_id", String, "Operation ID of the unconfirmed_check Discover shows.", func() {
+				Pattern("^[0-9a-f]{32}$")
+			})
+			Required("op_id")
+		})
+		Error("conflict", ErrorResult, "No check with this operation ID waits for confirmation, a check helper still holds its files, or the restarted server has not read the saved check yet. Read get_workspace for the current step.")
+		Error("unprocessable", ErrorResult, "The project folder no longer matches the folder this server opened.")
+		Error("unavailable", ErrorResult, "The project server is shutting down.")
+		HTTP(func() {
+			POST("/workspace/adoption/checks/{op_id}/confirm-stopped")
+			Response(StatusNoContent)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("stop_repository_check", func() {
+		Description("Stop the repository check Discover shows as running: the design dependency check or the baseline check, named by its operation ID. Highbay saves that the owner stopped the check on its commit, then ends its commands; every saved request stays saved. Neither a restart nor a saved request starts that check again: only retry_repository_check does. Read get_workspace for the stopping and stopped states.")
+		Payload(func() {
+			Attribute("op_id", String, "Operation ID of the dependency_check or baseline whose state is running.", func() {
+				Pattern("^[0-9a-f]{32}$")
+			})
+			Required("op_id")
+		})
+		Error("conflict", ErrorResult, "No running check has this operation ID: it finished, is already stopping, or a different check runs now.")
+		Error("unavailable", ErrorResult, "The project server is shutting down.")
+		HTTP(func() {
+			POST("/workspace/adoption/checks/{op_id}/stop")
+			Response(StatusNoContent)
+			Response("conflict", StatusConflict)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("retry_repository_check", func() {
+		Description("Start again the check the owner stopped on the checked-out commit, named by the stopped check's operation ID: the design dependency check or the baseline check. Highbay starts a new check with a new operation ID under the same conditions as the first one; requests saved on the commit then take their turn. Read get_workspace for progress.")
+		Payload(func() {
+			Attribute("op_id", String, "Operation ID of the stopped dependency_check, or of the baseline whose failure_reason is stopped.", func() {
+				Pattern("^[0-9a-f]{32}$")
+			})
+			Required("op_id")
+		})
+		Error("conflict", ErrorResult, "The checked-out commit has no stopped check with this operation ID, or another repository check holds the project's check slot.")
+		Error("unprocessable", ErrorResult, "The repository no longer meets the conditions for this check. The message states what to resolve.")
+		Error("not_implemented", ErrorResult, "The project server has no configured check runner.")
+		Error("unavailable", ErrorResult, "The project server is shutting down.")
+		HTTP(func() {
+			POST("/workspace/adoption/checks/{op_id}/retry")
+			Response(StatusNoContent)
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 			Response("not_implemented", StatusNotImplemented)

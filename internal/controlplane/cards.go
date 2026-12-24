@@ -85,6 +85,10 @@ type (
 		// a request still running when the lock is released cannot write to
 		// a directory another process may now hold.
 		lock *os.File
+		// syncAdoptionDir flushes dir once saveAdoption has renamed a new
+		// repository setup record into it. It is syncDir; tests replace it to
+		// fail only that flush.
+		syncAdoptionDir func(dir string) error
 	}
 
 	// savedCard is the on-disk JSON representation of one Change Card. It
@@ -415,7 +419,9 @@ func cardStoreDir(dir string) (string, error) {
 // startCardStore serves the cards in physDir under lock, its held writer
 // lock, which the store owns from here on.
 func startCardStore(physDir string, lock *os.File) (*cardStore, error) {
-	store := &cardStore{dir: physDir, lock: lock, assignmentsChanged: make(chan struct{}, 1)}
+	store := &cardStore{
+		dir: physDir, lock: lock, assignmentsChanged: make(chan struct{}, 1), syncAdoptionDir: syncDir,
+	}
 	if err := store.convertInlineEvaluations(); err != nil {
 		return nil, errors.Join(err, store.close())
 	}

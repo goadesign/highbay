@@ -2,6 +2,9 @@ package controlplane
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -100,10 +104,76 @@ func assertWorkspaceBaselineOutcome(
 	assert.Equal(t, []*genhighbay.BuildAgreement{}, current.WaitingAgreementDetails.ApprovalBlockers)
 }
 
+// TestSaveAdoptionSaysWhetherItsRenamePublished fails a repository setup save
+// on each side of the rename that publishes it, as this host's folder
+// permissions do: a folder the owner cannot write refuses the staging file,
+// and a folder the owner cannot list refuses only the flush that opens it.
+// Only a failure after the rename counts as published, and only as the
+// save's own result, not joined with another error.
+func TestSaveAdoptionSaysWhetherItsRenamePublished(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		mode      os.FileMode
+		published bool
+	}{
+		{name: "before the rename", mode: 0o500},
+		{name: "after the rename", mode: 0o300, published: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			store := &cardStore{dir: t.TempDir(), syncAdoptionDir: syncDir}
+			earlier, next := savedAdoption{}, savedAdoption{Rerun: true}
+			require.NoError(t, store.saveAdoption(earlier))
+			require.NoError(t, os.Chmod(store.dir, tc.mode))
+			err := store.saveAdoption(next)
+			require.NoError(t, os.Chmod(store.dir, 0o700))
+			assert.ErrorIs(t, err, fs.ErrPermission)
+			assert.Equal(t, tc.published, savePublished(err))
+			assert.False(t, savePublished(errors.Join(err, errors.New("a later step failed"))))
+			want := earlier
+			if tc.published {
+				want = next
+			}
+			wantRaw, err := json.Marshal(want)
+			require.NoError(t, err)
+			raw, err := os.ReadFile(filepath.Join(store.dir, adoptionFile))
+			require.NoError(t, err)
+			assert.JSONEq(t, string(wantRaw), string(raw), "every later read returns the published record")
+		})
+	}
+}
+
+// failAdoptionFlushes makes the flush after each repository setup save that
+// publishes a record matching when fail, as a disk that refuses it would,
+// until the returned function restores it. Call restore once the server's
+// background checks are done.
+func failAdoptionFlushes(t *testing.T, cp *ControlPlane, when func(savedAdoption) bool) (restore func()) {
+	t.Helper()
+	cp.mu.Lock()
+	cp.cards.syncAdoptionDir = func(dir string) error {
+		if saved, err := cp.cards.loadAdoption(); err != nil || when(saved) {
+			return errors.Join(syscall.EIO, err)
+		}
+		return syncDir(dir)
+	}
+	cp.mu.Unlock()
+	restore = sync.OnceFunc(func() {
+		cp.mu.Lock()
+		cp.cards.syncAdoptionDir = syncDir
+		cp.mu.Unlock()
+	})
+	t.Cleanup(restore)
+	return restore
+}
+
+// everyAdoption matches every saved repository setup.
+func everyAdoption(savedAdoption) bool { return true }
+
 // TestLoadAdoptionRefusesAnImpossibleFailureReason keeps invalid saved
 // outcomes from reaching callers that consume the closed result.
 func TestLoadAdoptionRefusesAnImpossibleFailureReason(t *testing.T) {
-	store := &cardStore{dir: t.TempDir()}
+	store := &cardStore{dir: t.TempDir(), syncAdoptionDir: syncDir}
 	opID := newOperationID()
 	require.NoError(t, store.saveAdoption(savedAdoption{
 		Baseline: &genhighbay.BaselineCheck{

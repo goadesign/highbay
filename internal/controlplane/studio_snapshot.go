@@ -354,24 +354,16 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 			sysEval, err = c.evaluateSystemAt(evaluation, repo, prefix, commit, "", authored, manifests, nil)
 			timedOut := errors.Is(evaluation.Err(), context.DeadlineExceeded) && ctx.Err() == nil
 			cancel()
-			if timedOut {
-				span := trace.SpanFromContext(ctx)
-				span.RecordError(context.DeadlineExceeded)
-				span.SetStatus(codes.Error, "evaluate the committed design before the deadline")
-				return nil, genhighbay.MakeUnavailable(errors.New("The current design evaluation timed out."))
-			}
-			if err == nil {
+			if err == nil && !timedOut {
 				refreshState = sysEval.Outcome
 			} else {
+				var unavailable error
+				floorBlock, extraDiags, unavailable = repositoryHeadEvaluationFailure(ctx, timedOut, err)
+				if unavailable != nil {
+					return nil, unavailable
+				}
 				sysEval = nil
 				refreshState = storyRefreshStateFailed
-				floorBlock = dependencyFloorBlock(designeval.ModuleFloorBlocks(err))
-				if floorBlock == nil {
-					action, remedy, _ := designeval.EvaluationDiagnostic(err)
-					extraDiags = []*genhighbay.StudioDesignDiagnostic{
-						studioFailedDesignAction("System design evaluation failed", action, remedy),
-					}
-				}
 			}
 		}
 	}
@@ -394,6 +386,38 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	// documentation requirements for untouched services stay out of this view.
 	res.Diagnostics = studioPersonDiagnostics(res.Diagnostics, map[string]bool{}, unfinishedFlowKeysOf(sysEval))
 	return &studioDesign{snapshot: res, evaluation: sysEval}, nil
+}
+
+// repositoryHeadEvaluationFailure is what the repository-head snapshot shows
+// when evaluating the committed design failed with err or ran out of time.
+// Go commands that may still run outrank the time limit: the person reads
+// that Highbay kept their files, and the raw cause stays on the span. A time
+// limit alone is unavailable. Otherwise the design failed: a dependency
+// below Goa's floor is shown as its block, anything else as the failed phase.
+func repositoryHeadEvaluationFailure(
+	ctx context.Context, timedOut bool, err error,
+) (*genhighbay.DependencyFloorBlock, []*genhighbay.StudioDesignDiagnostic, error) {
+	span := trace.SpanFromContext(ctx)
+	if stuck, unconfirmed := stopUnconfirmed(err, "design evaluation"); unconfirmed {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, stuck)
+		action, _, _ := designeval.EvaluationDiagnostic(err)
+		return nil, []*genhighbay.StudioDesignDiagnostic{
+			studioFailedDesignAction("System design evaluation failed", action, " "+stuck),
+		}, nil
+	}
+	if timedOut {
+		span.RecordError(context.DeadlineExceeded)
+		span.SetStatus(codes.Error, "evaluate the committed design before the deadline")
+		return nil, nil, genhighbay.MakeUnavailable(errors.New("The current design evaluation timed out."))
+	}
+	if floor := dependencyFloorBlock(designeval.ModuleFloorBlocks(err)); floor != nil {
+		return floor, nil, nil
+	}
+	action, remedy, _ := designeval.EvaluationDiagnostic(err)
+	return nil, []*genhighbay.StudioDesignDiagnostic{
+		studioFailedDesignAction("System design evaluation failed", action, remedy),
+	}, nil
 }
 
 // committedStudioDiagnostic reports whether Current design could read its

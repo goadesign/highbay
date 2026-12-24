@@ -110,11 +110,11 @@ export interface AutoVerifyFailure {
 
 export interface BaselineCheck {
   commit: string;
-  failure_reason?: "time_limit" | "dependency_preparation" | "service_imports_unreadable";
+  failure_reason?: "time_limit" | "stopped" | "cleanup_failed" | "cleanup_confirmed" | "dependency_preparation" | "service_imports_unreadable";
   message?: string;
   module_path: string;
   op_id: string;
-  state: "running" | "passed" | "tests_failed" | "setup_failed" | "interrupted";
+  state: "running" | "stopping" | "passed" | "tests_failed" | "setup_failed" | "interrupted";
 }
 
 export interface BaselineSourceLocation {
@@ -494,6 +494,13 @@ export interface DecisionSubmission {
 export interface DeclineRevisionPayload {
   change_id: string;
   request_revision: string;
+}
+
+export interface DependencyCheck {
+  commit: string;
+  message?: string;
+  op_id: string;
+  state: "running" | "stopping" | "stopped" | "failed" | "passed";
 }
 
 export interface DependencyFloorBlock {
@@ -2092,6 +2099,15 @@ export interface TraceTick {
 
 export type UnchangedFile = Record<string, never>;
 
+export interface UnconfirmedCheck {
+  accepts_requests: boolean;
+  check: "dependencies" | "baseline";
+  commit: string;
+  module_path: string;
+  op_id: string;
+  started_at: string;
+}
+
 export interface UndoDesignUpdateRequestBody {
   idempotency_key: string;
 }
@@ -2314,12 +2330,13 @@ export interface WorkspaceActivityWork {
 
 export interface WorkspaceAdoption {
   baseline?: BaselineCheck;
-  dependency_check_failure?: string;
+  dependency_check?: DependencyCheck;
   import_check_failure?: ServiceImportCheckFailure;
-  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "check_design_dependencies" | "checking_design_dependencies" | "retry_design_dependencies" | "prepare_service_imports" | "checking_service_imports" | "retry_service_imports" | "review_service_imports" | "send_request";
+  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "check_design_dependencies" | "checking_design_dependencies" | "retry_design_dependencies" | "restart_check" | "confirm_check_stopped" | "prepare_service_imports" | "checking_service_imports" | "retry_service_imports" | "review_service_imports" | "send_request";
   previous_baseline?: BaselineCheck;
   repository: RepositoryInspection;
   service_imports?: ServiceImportReview;
+  unconfirmed_check?: UnconfirmedCheck;
 }
 
 export interface WorkspaceAgentActivity {
@@ -2450,6 +2467,18 @@ export type GetWorkspaceRequest = Record<string, never>;
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
 
 export type RerunBaselineCheckRequest = RerunBaselineCheckRequestBody;
+
+export interface ConfirmCheckStoppedRequest {
+  "op_id": string;
+}
+
+export interface StopRepositoryCheckRequest {
+  "op_id": string;
+}
+
+export interface RetryRepositoryCheckRequest {
+  "op_id": string;
+}
 
 export interface GetBaselineTestFailuresRequest {
   "op_id": string;
@@ -2795,6 +2824,9 @@ export interface Operations {
   get_workspace: { request: GetWorkspaceRequest; result: WorkspaceOverview; failure: ServerError };
   run_baseline_check: { request: RunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
   rerun_baseline_check: { request: RerunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
+  confirm_check_stopped: { request: ConfirmCheckStoppedRequest; result: undefined; failure: ServerError };
+  stop_repository_check: { request: StopRepositoryCheckRequest; result: undefined; failure: ServerError };
+  retry_repository_check: { request: RetryRepositoryCheckRequest; result: undefined; failure: ServerError };
   get_baseline_test_failures: { request: GetBaselineTestFailuresRequest; result: BaselineTestFailurePage; failure: ServerError };
   get_baseline_test_source: { request: GetBaselineTestSourceRequest; result: BaselineTestSource; failure: ServerError };
   list_repository_finding_files: { request: ListRepositoryFindingFilesRequest; result: RepositoryFindingFilePage; failure: ServerError };
@@ -2961,6 +2993,18 @@ function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedReques
 
 function encodeRerunBaselineCheck(request: RerunBaselineCheckRequest): EncodedRequest {
   return { path: "/workspace/adoption/baseline/rerun", body: JSON.stringify(request) };
+}
+
+function encodeConfirmCheckStopped(request: ConfirmCheckStoppedRequest): EncodedRequest {
+  return { path: "/workspace/adoption/checks/" + encodeURIComponent(String(request.op_id)) + "/confirm-stopped", body: undefined };
+}
+
+function encodeStopRepositoryCheck(request: StopRepositoryCheckRequest): EncodedRequest {
+  return { path: "/workspace/adoption/checks/" + encodeURIComponent(String(request.op_id)) + "/stop", body: undefined };
+}
+
+function encodeRetryRepositoryCheck(request: RetryRepositoryCheckRequest): EncodedRequest {
+  return { path: "/workspace/adoption/checks/" + encodeURIComponent(String(request.op_id)) + "/retry", body: undefined };
 }
 
 function encodeGetBaselineTestFailures(request: GetBaselineTestFailuresRequest): EncodedRequest {
@@ -3530,6 +3574,18 @@ function decodeRerunBaselineCheckFailure(_status: number, value: unknown): value
   return isServerError(value);
 }
 
+function decodeConfirmCheckStoppedFailure(_status: number, value: unknown): value is Operations["confirm_check_stopped"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeStopRepositoryCheckFailure(_status: number, value: unknown): value is Operations["stop_repository_check"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeRetryRepositoryCheckFailure(_status: number, value: unknown): value is Operations["retry_repository_check"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeGetBaselineTestFailuresFailure(_status: number, value: unknown): value is Operations["get_baseline_test_failures"]["failure"] {
   return isServerError(value);
 }
@@ -3919,6 +3975,9 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
   run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
   rerun_baseline_check: { method: "POST", success: 202, encode: encodeRerunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRerunBaselineCheckFailure },
+  confirm_check_stopped: { method: "POST", success: 204, encode: encodeConfirmCheckStopped, decode: isNoContent, decodeFailure: decodeConfirmCheckStoppedFailure },
+  stop_repository_check: { method: "POST", success: 204, encode: encodeStopRepositoryCheck, decode: isNoContent, decodeFailure: decodeStopRepositoryCheckFailure },
+  retry_repository_check: { method: "POST", success: 204, encode: encodeRetryRepositoryCheck, decode: isNoContent, decodeFailure: decodeRetryRepositoryCheckFailure },
   get_baseline_test_failures: { method: "GET", success: 200, encode: encodeGetBaselineTestFailures, decode: isBaselineTestFailurePage, decodeFailure: decodeGetBaselineTestFailuresFailure },
   get_baseline_test_source: { method: "GET", success: 200, encode: encodeGetBaselineTestSource, decode: isBaselineTestSource, decodeFailure: decodeGetBaselineTestSourceFailure },
   list_repository_finding_files: { method: "GET", success: 200, encode: encodeListRepositoryFindingFiles, decode: isRepositoryFindingFilePage, decodeFailure: decodeListRepositoryFindingFilesFailure },
@@ -4511,6 +4570,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "time_limit",
+          "stopped",
+          "cleanup_failed",
+          "cleanup_confirmed",
           "dependency_preparation",
           "service_imports_unreadable"
         ]
@@ -4528,6 +4590,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "running",
+          "stopping",
           "passed",
           "tests_failed",
           "setup_failed",
@@ -7092,6 +7155,36 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "request_revision": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "DependencyCheck": {
+    "type": "object",
+    "required": [
+      "op_id",
+      "commit",
+      "state"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      },
+      "op_id": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "running",
+          "stopping",
+          "stopped",
+          "failed",
+          "passed"
+        ]
       }
     },
     "additionalProperties": false
@@ -16098,6 +16191,43 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "additionalProperties": false
   },
+  "UnconfirmedCheck": {
+    "type": "object",
+    "required": [
+      "op_id",
+      "check",
+      "commit",
+      "module_path",
+      "started_at",
+      "accepts_requests"
+    ],
+    "properties": {
+      "accepts_requests": {
+        "type": "boolean"
+      },
+      "check": {
+        "type": "string",
+        "enum": [
+          "dependencies",
+          "baseline"
+        ]
+      },
+      "commit": {
+        "type": "string"
+      },
+      "module_path": {
+        "type": "string"
+      },
+      "op_id": {
+        "type": "string"
+      },
+      "started_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "additionalProperties": false
+  },
   "UndoDesignUpdateRequestBody": {
     "type": "object",
     "required": [
@@ -17751,8 +17881,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "baseline": {
         "$ref": "#/$defs/BaselineCheck"
       },
-      "dependency_check_failure": {
-        "type": "string"
+      "dependency_check": {
+        "$ref": "#/$defs/DependencyCheck"
       },
       "import_check_failure": {
         "$ref": "#/$defs/ServiceImportCheckFailure"
@@ -17769,6 +17899,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "check_design_dependencies",
           "checking_design_dependencies",
           "retry_design_dependencies",
+          "restart_check",
+          "confirm_check_stopped",
           "prepare_service_imports",
           "checking_service_imports",
           "retry_service_imports",
@@ -17784,6 +17916,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "service_imports": {
         "$ref": "#/$defs/ServiceImportReview"
+      },
+      "unconfirmed_check": {
+        "$ref": "#/$defs/UnconfirmedCheck"
       }
     },
     "additionalProperties": false

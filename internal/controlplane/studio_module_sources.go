@@ -20,10 +20,13 @@ import (
 // errCommittedModuleManifestMissing means the selected commit must supply a manifest before Go can select its dependencies.
 var errCommittedModuleManifestMissing = errors.New("committed module manifest missing")
 
-// committedModuleFloors checks the exact dependency graph from one committed
-// module, without staging or evaluating its authored design.
-func (c *ControlPlane) committedModuleFloors(
-	ctx context.Context, repo, prefix, commit string,
+// committedModuleFloors checks the exact dependency graph of the module at
+// prefix in commit of repo, without staging or evaluating its authored design.
+// ev runs Go: the server's evaluator for a repair's direct probes, and the
+// check helper's own evaluator for the saved dependency check, so both read
+// the same committed manifests and local replacements and apply one policy.
+func committedModuleFloors(
+	ctx context.Context, ev *designeval.Evaluator, repo, prefix, commit string,
 ) (_ *genhighbay.DependencyFloorBlock, err error) {
 	manifests := make(map[string]string, 2)
 	for _, name := range []string{"go.mod", "go.sum"} {
@@ -38,7 +41,7 @@ func (c *ControlPlane) committedModuleFloors(
 	}
 	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
 	defer func() { err = errors.Join(err, source.Close()) }()
-	floors, err := c.evaluator.InspectModuleFloors(ctx, manifests, source)
+	floors, err := ev.InspectModuleFloors(ctx, manifests, source)
 	if err != nil {
 		return nil, err
 	}

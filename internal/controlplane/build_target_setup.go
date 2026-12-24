@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"go.opentelemetry.io/otel/codes"
+	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -93,6 +94,9 @@ func (c *ControlPlane) startPreparedBuildWorkers(
 		return nil, err
 	}
 	if prepareErr != nil && progress.Setup.Progress.Kind() != genhighbay.BuildSetupStateKindStopped {
+		if fault, ok := prepareErr.(*goa.ServiceError); ok && fault.Fault {
+			return nil, fault
+		}
 		return nil, genhighbay.MakeUnavailable(prepareErr)
 	}
 	if progress.Paused {

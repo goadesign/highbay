@@ -285,8 +285,11 @@ func (c *ControlPlane) applyTestRepair(
 	checkedDependencies := expected != commit && repair.DependencyFloor != nil
 	if checkedDependencies {
 		probe, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
-		block, err := c.committedModuleFloors(probe, repair.Repo, repair.Prefix, string(commit))
+		block, err := committedModuleFloors(probe, c.evaluator, repair.Repo, repair.Prefix, string(commit))
 		cancel()
+		if message, stuck := stopUnconfirmed(err, "dependency check"); stuck {
+			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New(message))
+		}
 		if err != nil {
 			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("Highbay could not confirm the fix's dependency versions. Try applying the update again."))
 		}
@@ -329,16 +332,17 @@ func (c *ControlPlane) applyTestRepair(
 		},
 	}
 	c.mu.Lock()
+	prior, readErr := c.cards.loadAdoption()
+	if readErr != nil {
+		c.mu.Unlock()
+		return testRepairRecord{}, readErr
+	}
+	saved.Stopped = prior.Stopped
 	if checkedDependencies {
 		saved.Dependencies = &adoptionDependencies{
 			Target: target, Policy: c.moduleFloorPolicy, OpID: repair.Candidate.CandidateCheck.OpID, State: "passed",
 		}
 	} else {
-		prior, readErr := c.cards.loadAdoption()
-		if readErr != nil {
-			c.mu.Unlock()
-			return testRepairRecord{}, readErr
-		}
 		saved.Dependencies = c.adoptionDependencyResult(prior, target)
 	}
 	_, err = c.saveCheckedAdoption(saved)

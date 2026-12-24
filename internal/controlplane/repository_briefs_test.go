@@ -632,6 +632,38 @@ var _ = Service("shop", func() {})
 		assert.Empty(t, resume(), "the owner's test settles the request's checks, owing no follow-up")
 	})
 
+	t.Run("a passed dependency check whose save is not flushed admits its baseline", func(t *testing.T) {
+		startFakeGoTests(t, passing, 0)
+		repo, commit := goaRepo(t)
+		cp := newControlPlane(t, Options{
+			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+			CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		})
+		// From the pass on, every save is published but not flushed, so the
+		// baseline it admits runs no tests.
+		restore := failAdoptionFlushes(t, cp, func(saved savedAdoption) bool {
+			return saved.Dependencies != nil && saved.Dependencies.State == "passed"
+		})
+		_, err := cp.StartRepositoryBrief(user, goaRequest(commit))
+		require.NoError(t, err)
+		cp.work.wait(checkWork)
+		restore()
+		recorded, err := cp.cards.loadAdoption()
+		require.NoError(t, err)
+		require.NotNil(t, recorded.Dependencies)
+		assert.Equal(t, "passed", recorded.Dependencies.State)
+		require.NotNil(t, recorded.Baseline, "the pass admitted its baseline")
+		adoption, err := cp.readWorkspaceAdoption(user)
+		require.NoError(t, err)
+		assert.EqualValues(t, "run_baseline", adoption.NextAction)
+		assert.Equal(t, "interrupted", adoption.Baseline.State)
+
+		_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
+		require.NoError(t, err)
+		cp.work.wait(checkWork)
+		assert.Equal(t, "passed", baseline(t, cp).State)
+	})
+
 	t.Run("a repeated submission is accepted while the checkout cannot be read", func(t *testing.T) {
 		repo, commit := newRepo(t)
 		cp := newControlPlane(t, Options{
@@ -708,6 +740,7 @@ var _ = Service("orders", func() {})
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	cp := newControlPlane(t, Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 	})
 	saved, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
 		SubmissionKey: "91fd7b28-c86b-4b8e-9fff-5b8746fa8792", Commit: commit,
@@ -766,7 +799,8 @@ var _ = Service("shop", func() {})
 
 			// Leave the operation live until the person commits a change.
 			pending := adoptionDependencies{
-				Target: original, Policy: cp.moduleFloorPolicy, OpID: newOperationID(), State: "checking",
+				Target: original, Policy: cp.moduleFloorPolicy, OpID: newOperationID(),
+				StartedAt: dependencyCheckStart, State: "checking",
 			}
 			adoption, err := cp.cards.loadAdoption()
 			require.NoError(t, err)
@@ -1221,6 +1255,8 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 		{name: "uncertain follow-up", state: "sent", resume: "retry", next: "send_request", commit: current, read: true, answered: true, action: "retry"},
 		{name: "uncertain follow-up while checks rerun", state: "sent", resume: "retry", next: "wait_for_baseline", commit: current, read: true, answered: true, action: "none", refusal: "Discover"},
 		{name: "workspace blocker", state: "retry", next: "resolve_findings", commit: previous, action: "none", refusal: "commit changed"},
+		{name: "earlier check unconfirmed", state: "queued", next: "confirm_check_stopped", commit: current, action: "none", refusal: "Discover"},
+		{name: "earlier check unconfirmed after the commit changed", state: "sent", next: "confirm_check_stopped", commit: previous, action: "none", refusal: "finish repository setup in Discover"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var brief briefRecord

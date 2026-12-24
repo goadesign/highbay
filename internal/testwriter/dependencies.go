@@ -33,6 +33,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -161,7 +162,8 @@ func (c *Checker) loadFailure(
 // scratch evaluator module. The sibling's committed manifests resolve the
 // one allowed local replacement. The download cannot read files in the copy
 // or user workspace. downloaded is the download's result and err covers
-// scratch setup or cleanup.
+// scratch setup or cleanup. A download whose processes do not stop is err,
+// not a download result, and its scratch folder is kept for them.
 func (c *Checker) downloadLists(
 	ctx context.Context, goBin string, lists dependencyLists, parent designeval.ContractFilesClosure,
 ) (downloaded, err error) {
@@ -172,7 +174,12 @@ func (c *Checker) downloadLists(
 	if err != nil {
 		return nil, fmt.Errorf("create the check folder: %w", err)
 	}
-	defer func() { err = errors.Join(err, os.RemoveAll(dir)) }()
+	var stuck bool
+	defer func() {
+		if !stuck {
+			err = errors.Join(err, os.RemoveAll(dir))
+		}
+	}()
 	for _, name := range []string{"go.mod", "go.sum"} {
 		if content, found := parent.Manifests[name]; found {
 			if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
@@ -197,7 +204,25 @@ func (c *Checker) downloadLists(
 			return nil, fmt.Errorf("write the lists to download: %w", err)
 		}
 	}
-	return c.download(ctx, goBin, module), nil
+	downloaded = c.download(ctx, goBin, module, runInGroup(&stuck, designeval.ModuleCommandStop))
+	if stuck {
+		return nil, fmt.Errorf("download the listed dependencies: %w; the check folder %s is kept because "+
+			"the download's processes may still use it", downloaded, dir)
+	}
+	return downloaded, nil
+}
+
+// downloadDependencies runs go mod download with the go command goBin in
+// the module at dir under designeval.GoEnv: the user's module download
+// settings, with cgo, workspaces, toolchain switching and inherited GOFLAGS
+// off. Its output is discarded and never reaches a finding or a reason: it
+// may print those settings, a proxy's address and credentials among them.
+// run is runInGroup with designeval.ModuleCommandStop, so a canceled
+// download and the git fetches it started stop before it returns.
+func downloadDependencies(ctx context.Context, goBin, dir string, run func(*exec.Cmd) error) error {
+	cmd := exec.CommandContext(ctx, goBin, "mod", "download")
+	cmd.Dir, cmd.Env = dir, designeval.GoEnv()
+	return run(cmd)
 }
 
 // baseDependencyLists returns the go.mod and go.sum that the module at the

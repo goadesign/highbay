@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel/trace"
+
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
@@ -433,13 +435,9 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 		"go.sum": string(goSumBytes),
 	}, nil)
 	if evalErr != nil {
-		if compileCtx.Err() != nil || c.serverCtx.Err() != nil {
-			return fmt.Errorf("system design dependency verification interrupted: %w", evalErr)
-		}
-		return genhighbay.MakeConflict(fmt.Errorf(
-			"candidate commit %s failed system design dependency verification under GOWORK=off: %s",
-			candidateCommit, testwriter.WithoutAbsolutePaths(evalErr.Error()),
-		))
+		return studioDependencyVerificationError(
+			compileCtx, c.serverCtx.Err() != nil, candidateCommit, evalErr,
+		)
 	}
 	if evalRes.Outcome == designeval.OutcomeFailed {
 		return genhighbay.MakeConflict(fmt.Errorf(
@@ -461,6 +459,21 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 		return err
 	}
 	return c.checkStudioCandidateImports(compileCtx, repo, prefix, candidateCommit, inv, replacementPackages, known)
+}
+
+// studioDependencyVerificationError separates a worker whose stop is still
+// unconfirmed from an interruption or a dependency refusal the caller can fix.
+func studioDependencyVerificationError(ctx context.Context, shuttingDown bool, commit string, err error) error {
+	if fault, stopped := unconfirmedStopFault(trace.SpanFromContext(ctx), err, "dependency verification"); stopped {
+		return fault
+	}
+	if ctx.Err() != nil || shuttingDown {
+		return fmt.Errorf("system design dependency verification interrupted: %w", err)
+	}
+	return genhighbay.MakeConflict(fmt.Errorf(
+		"candidate commit %s failed system design dependency verification under GOWORK=off: %s",
+		commit, testwriter.WithoutAbsolutePaths(err.Error()),
+	))
 }
 
 // checkStudioCandidateImports runs importguard.Check on an immutable export

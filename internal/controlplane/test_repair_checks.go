@@ -18,6 +18,8 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/mod/modfile"
 )
 
@@ -68,7 +70,11 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 				return "", err
 			}
 			if repair.DependencyFloor != nil {
-				candidate.DesignCheck, designOutput = c.checkRepairDesign(work, repair, module)
+				var stopped error
+				candidate.DesignCheck, designOutput, stopped = c.checkRepairDesign(work, repair, module)
+				if stopped != nil {
+					return "", stopped
+				}
 				if candidate.DesignCheck.State == "failed" {
 					return "", errors.New(candidate.DesignCheck.Message)
 				}
@@ -160,6 +166,15 @@ func (c *ControlPlane) runRepairVerdict(
 	result, err := run(work)
 	check := result.Repair
 	cause := context.Cause(work)
+	// Go commands that may still run outrank a refusal, the time limit and a
+	// shutdown: the worker and the person read that Highbay kept their files,
+	// and only the span gets the raw cause, which can name a kept folder.
+	if message, stuck := stopUnconfirmed(err, "repair check"); stuck {
+		span := trace.SpanFromContext(ctx)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, message)
+		return checkHelperResult{Repair: repairSetupFailure(opID, message)}
+	}
 	// A returned request refusal is already the check's outcome, even if the
 	// server stops or the deadline expires before it can publish that result.
 	if err != nil && (cause == nil || expectedRequestRefusal(err)) {
@@ -186,9 +201,11 @@ func (c *ControlPlane) runRepairVerdict(
 
 // checkRepairDesign evaluates the committed design and its replacement modules
 // without modifying the test input. The worker generates before committing.
+// stopped is the evaluation's error when Go commands it ran may still be
+// running; the candidate check ends with it, so its verdict says so.
 func (c *ControlPlane) checkRepairDesign(
 	ctx context.Context, repair testRepairRecord, dir string,
-) (*genhighbay.RepairDesignCheck, *string) {
+) (_ *genhighbay.RepairDesignCheck, _ *string, stopped error) {
 	result := &genhighbay.RepairDesignCheck{State: "failed", ExampleLocations: []*genhighbay.RepairExampleLocation{}}
 	commit := string(repair.Candidate.Commit)
 	prefix := repair.Prefix
@@ -198,35 +215,51 @@ func (c *ControlPlane) checkRepairDesign(
 	result.Message = "Highbay could not read the candidate's design files."
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return result, new(err.Error())
+		return result, new(err.Error()), nil
 	}
 	// Keep the module snapshot's source checks, including symlink validation.
 	// Its manifest bytes come from the committed export before any test runs.
 	files, err := designeval.ReadModuleSnapshotFromRoot(ctx, dir, root)
 	if err := errors.Join(err, root.Close()); err != nil {
-		return result, new(err.Error())
+		return result, new(err.Error()), nil
 	}
 	manifests := map[string]string{"go.mod": files["go.mod"], "go.sum": files["go.sum"]}
 	if err := preserveRepairReplacements(ctx, repair, manifests["go.mod"]); err != nil {
 		result.Message = "The dependency update must keep the project's existing replacement modules."
-		return result, new(err.Error())
+		return result, new(err.Error()), nil
 	}
 	authored, err := committedDesignFiles(ctx, repair.Repo, prefix, commit)
 	if err != nil {
-		return result, new(err.Error())
+		return result, new(err.Error()), nil
 	}
 	if _, err := c.evaluateSystemAt(ctx, repair.Repo, prefix, commit, "", authored, manifests, nil); err != nil {
-		result.Message = "Highbay could not evaluate the updated design."
-		output := designeval.GenerationDiagnostic(err)
-		result.ExampleLocations = repairExampleLocations(output, repair.Target.Module, authored)
-		if repair.DependencyFloor != nil && len(result.ExampleLocations) > 0 {
-			result.Message = "Goa rejected examples in the candidate's design. The Architect can correct them in this update."
-		}
-		return result, &output
+		return repairDesignEvaluationFailure(result, repair, authored, err)
 	}
 	result.State = "passed"
 	result.Message = "The committed design evaluated with the updated dependencies."
-	return result, nil
+	return result, nil, nil
+}
+
+// repairDesignEvaluationFailure saves what the failed evaluation err of the
+// repair candidate's design means. Go commands that may still run are the
+// check's own failure, said in place of a design problem and with no design
+// output, and err ends the candidate check. Otherwise the design did not
+// evaluate, and Goa's rejected examples, when the output names them, are the
+// Architect's to correct.
+func repairDesignEvaluationFailure(
+	result *genhighbay.RepairDesignCheck, repair testRepairRecord, authored map[string]string, err error,
+) (_ *genhighbay.RepairDesignCheck, _ *string, stopped error) {
+	if stuck, unconfirmed := stopUnconfirmed(err, "repair check"); unconfirmed {
+		result.Message = stuck
+		return result, nil, err
+	}
+	result.Message = "Highbay could not evaluate the updated design."
+	output := designeval.GenerationDiagnostic(err)
+	result.ExampleLocations = repairExampleLocations(output, repair.Target.Module, authored)
+	if repair.DependencyFloor != nil && len(result.ExampleLocations) > 0 {
+		result.Message = "Goa rejected examples in the candidate's design. The Architect can correct them in this update."
+	}
+	return result, &output, nil
 }
 
 // preserveRepairReplacements requires the same replacement targets. A

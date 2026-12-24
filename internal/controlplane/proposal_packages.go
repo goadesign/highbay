@@ -302,7 +302,7 @@ func (c *ControlPlane) readCommittedServicePackages(
 	if err != nil {
 		return designeval.ProjectServiceLayout{}, err
 	}
-	defer func() { retErr = errors.Join(retErr, os.RemoveAll(module)) }()
+	defer func() { retErr = releaseExport(module, retErr) }()
 	if len(files) > 0 {
 		if err := exportBaselineFiles(ctx, repo, files, module); err != nil {
 			return designeval.ProjectServiceLayout{}, err

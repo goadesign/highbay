@@ -534,18 +534,22 @@ paths:
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: interrupted
-                                    dependency_check_failure: fc
+                                        state: passed
+                                    dependency_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: "0"
+                                        op_id: 174cf681173e4cefb3c5682b4ef56f48
+                                        state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: fix_tests
+                                    next_action: review_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: interrupted
+                                        state: passed
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -624,6 +628,13 @@ paths:
                                                 count: 8792869416836647322
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
+                                    unconfirmed_check:
+                                        accepts_requests: false
+                                        check: baseline
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 agreement_summaries:
                                     - change_id: d
                                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
@@ -1581,18 +1592,22 @@ paths:
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: interrupted
-                                    dependency_check_failure: fc
+                                        state: passed
+                                    dependency_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: "0"
+                                        op_id: 174cf681173e4cefb3c5682b4ef56f48
+                                        state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: fix_tests
+                                    next_action: review_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: interrupted
+                                        state: passed
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -1671,6 +1686,13 @@ paths:
                                                 count: 8792869416836647322
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
+                                    unconfirmed_check:
+                                        accepts_requests: false
+                                        check: baseline
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 agreement_summaries:
                                     - change_id: d
                                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
@@ -8997,18 +9019,22 @@ paths:
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: interrupted
-                                    dependency_check_failure: fc
+                                        state: passed
+                                    dependency_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: "0"
+                                        op_id: 174cf681173e4cefb3c5682b4ef56f48
+                                        state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: fix_tests
+                                    next_action: review_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: interrupted
+                                        state: passed
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -9087,6 +9113,13 @@ paths:
                                                 count: 8792869416836647322
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
+                                    unconfirmed_check:
+                                        accepts_requests: false
+                                        check: baseline
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 agreement_summaries:
                                     - change_id: d
                                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
@@ -14267,18 +14300,22 @@ paths:
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: interrupted
-                                    dependency_check_failure: fc
+                                        state: passed
+                                    dependency_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: "0"
+                                        op_id: 174cf681173e4cefb3c5682b4ef56f48
+                                        state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: fix_tests
+                                    next_action: review_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: interrupted
+                                        state: passed
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -14357,6 +14394,13 @@ paths:
                                                 count: 8792869416836647322
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
+                                    unconfirmed_check:
+                                        accepts_requests: false
+                                        check: baseline
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 change_id: Est ducimus qui ipsum distinctio illo corporis.
                                 next_action:
                                     action:
@@ -15143,18 +15187,22 @@ paths:
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: interrupted
-                                    dependency_check_failure: fc
+                                        state: passed
+                                    dependency_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: "0"
+                                        op_id: 174cf681173e4cefb3c5682b4ef56f48
+                                        state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: fix_tests
+                                    next_action: review_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: interrupted
+                                        state: passed
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -15233,6 +15281,13 @@ paths:
                                                 count: 8792869416836647322
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
+                                    unconfirmed_check:
+                                        accepts_requests: false
+                                        check: baseline
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 attachments:
                                     - name: Iure illo rerum non rerum molestiae et.
                                       path: Sit incidunt ipsa.
@@ -18418,18 +18473,22 @@ paths:
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: interrupted
-                                    dependency_check_failure: fc
+                                        state: passed
+                                    dependency_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: "0"
+                                        op_id: 174cf681173e4cefb3c5682b4ef56f48
+                                        state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: fix_tests
+                                    next_action: review_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: interrupted
+                                        state: passed
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -18508,6 +18567,13 @@ paths:
                                                 count: 8792869416836647322
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
+                                    unconfirmed_check:
+                                        accepts_requests: false
+                                        check: baseline
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 change_id: Fugit facilis voluptas.
                                 next_action:
                                     action:
@@ -29821,7 +29887,7 @@ paths:
                                 message: Quaerat et occaecati quasi iusto.
                                 module_path: Qui et quo et.
                                 op_id: Est incidunt esse ut delectus ad reprehenderit.
-                                state: passed
+                                state: setup_failed
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -30113,7 +30179,7 @@ paths:
                                 message: Quaerat pariatur.
                                 module_path: Ut fugit explicabo deleniti quasi rerum.
                                 op_id: Fuga dolore.
-                                state: tests_failed
+                                state: running
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -30587,6 +30653,225 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The project server is shutting down.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /workspace/adoption/checks/{op_id}/confirm-stopped:
+        post:
+            tags:
+                - highbay
+            summary: confirm_check_stopped highbay
+            description: Record the project owner's confirmation that the commands of the unconfirmed check Discover shows have ended. Highbay removes that check's temporary files and records the check as unfinished, so its commit offers a retry, then lets queued work on the current commit continue. It stops no process and keeps every saved request. Read get_workspace for the next action.
+            operationId: highbay#confirm_check_stopped
+            parameters:
+                - name: op_id
+                  in: path
+                  description: Operation ID of the unconfirmed_check Discover shows.
+                  required: true
+                  schema:
+                    type: string
+                    description: Operation ID of the unconfirmed_check Discover shows.
+                    example: 7ab88f26b376ca8e5b55b4e8854bf520
+                    pattern: ^[0-9a-f]{32}$
+                  example: 7ab88f26b376ca8e5b55b4e8854bf520
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: No check with this operation ID waits for confirmation, a check helper still holds its files, or the restarted server has not read the saved check yet. Read get_workspace for the current step.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The project folder no longer matches the folder this server opened.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The project server is shutting down.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /workspace/adoption/checks/{op_id}/retry:
+        post:
+            tags:
+                - highbay
+            summary: retry_repository_check highbay
+            description: 'Start again the check the owner stopped on the checked-out commit, named by the stopped check''s operation ID: the design dependency check or the baseline check. Highbay starts a new check with a new operation ID under the same conditions as the first one; requests saved on the commit then take their turn. Read get_workspace for progress.'
+            operationId: highbay#retry_repository_check
+            parameters:
+                - name: op_id
+                  in: path
+                  description: Operation ID of the stopped dependency_check, or of the baseline whose failure_reason is stopped.
+                  required: true
+                  schema:
+                    type: string
+                    description: Operation ID of the stopped dependency_check, or of the baseline whose failure_reason is stopped.
+                    example: 75b3f8e4fb59d50697880166bec37894
+                    pattern: ^[0-9a-f]{32}$
+                  example: 75b3f8e4fb59d50697880166bec37894
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The checked-out commit has no stopped check with this operation ID, or another repository check holds the project''s check slot.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The repository no longer meets the conditions for this check. The message states what to resolve.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "501":
+                    description: 'not_implemented: The project server has no configured check runner.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_implemented
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The project server is shutting down.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /workspace/adoption/checks/{op_id}/stop:
+        post:
+            tags:
+                - highbay
+            summary: stop_repository_check highbay
+            description: 'Stop the repository check Discover shows as running: the design dependency check or the baseline check, named by its operation ID. Highbay saves that the owner stopped the check on its commit, then ends its commands; every saved request stays saved. Neither a restart nor a saved request starts that check again: only retry_repository_check does. Read get_workspace for the stopping and stopped states.'
+            operationId: highbay#stop_repository_check
+            parameters:
+                - name: op_id
+                  in: path
+                  description: Operation ID of the dependency_check or baseline whose state is running.
+                  required: true
+                  schema:
+                    type: string
+                    description: Operation ID of the dependency_check or baseline whose state is running.
+                    example: a271b4da8e8f40043ad0d4f6cbadc75c
+                    pattern: ^[0-9a-f]{32}$
+                  example: a271b4da8e8f40043ad0d4f6cbadc75c
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: No running check has this operation ID: it finished, is already stopping, or a different check runs now.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
                                 temporary: false
                                 timeout: false
                 "503":
@@ -32132,7 +32417,7 @@ paths:
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: interrupted
+                                        state: passed
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
                                 state: ready_for_approval
                                 target_branch: Ipsa itaque culpa voluptatem nemo voluptatem autem.
@@ -33616,18 +33901,22 @@ paths:
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: interrupted
-                                    dependency_check_failure: fc
+                                        state: passed
+                                    dependency_check:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: "0"
+                                        op_id: 174cf681173e4cefb3c5682b4ef56f48
+                                        state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: fix_tests
+                                    next_action: review_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: interrupted
+                                        state: passed
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -33706,6 +33995,13 @@ paths:
                                                 count: 8792869416836647322
                                                 file: Et pariatur iure eligendi.
                                         total: 7672735837828766138
+                                    unconfirmed_check:
+                                        accepts_requests: false
+                                        check: baseline
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        module_path: Ut quam.
+                                        op_id: 057333205aeaf1816bf252defd871348
+                                        started_at: "1976-10-29T07:15:57Z"
                                 agreement_summaries:
                                     - change_id: d
                                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
@@ -36266,18 +36562,22 @@ components:
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
-                        state: interrupted
-                    dependency_check_failure: fc
+                        state: passed
+                    dependency_check:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        message: "0"
+                        op_id: 174cf681173e4cefb3c5682b4ef56f48
+                        state: running
                     import_check_failure:
                         message: f
-                    next_action: fix_tests
+                    next_action: review_service_imports
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
-                        state: interrupted
+                        state: passed
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -36356,6 +36656,13 @@ components:
                                 count: 8792869416836647322
                                 file: Et pariatur iure eligendi.
                         total: 7672735837828766138
+                    unconfirmed_check:
+                        accepts_requests: false
+                        check: baseline
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        module_path: Ut quam.
+                        op_id: 057333205aeaf1816bf252defd871348
+                        started_at: "1976-10-29T07:15:57Z"
                 attachments:
                     - name: Iure illo rerum non rerum molestiae et.
                       path: Sit incidunt ipsa.
@@ -36979,10 +37286,11 @@ components:
                     example: Est incidunt esse ut delectus ad reprehenderit.
                 state:
                     type: string
-                    description: Progress or outcome of the selected module's check.
-                    example: passed
+                    description: 'Progress or outcome of the selected module''s check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.'
+                    example: setup_failed
                     enum:
                         - running
+                        - stopping
                         - passed
                         - tests_failed
                         - setup_failed
@@ -36994,7 +37302,7 @@ components:
                 message: Quaerat et occaecati quasi iusto.
                 module_path: Qui et quo et.
                 op_id: Est incidunt esse ut delectus ad reprehenderit.
-                state: passed
+                state: setup_failed
             required:
                 - op_id
                 - commit
@@ -37002,10 +37310,13 @@ components:
                 - state
         BaselineFailureReason:
             type: string
-            description: The operation reached its own time limit, could not prepare dependencies, or could not read required service import evidence.
+            description: The operation reached its own time limit, the owner stopped it, Highbay could not confirm that its Go commands ended, the owner confirmed with confirm_check_stopped that those commands ended, it could not prepare dependencies, or it could not read required service import evidence.
             example: dependency_preparation
             enum:
                 - time_limit
+                - stopped
+                - cleanup_failed
+                - cleanup_confirmed
                 - dependency_preparation
                 - service_imports_unreadable
         BaselineSourceLocation:
@@ -37223,18 +37534,22 @@ components:
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
-                        state: interrupted
-                    dependency_check_failure: fc
+                        state: passed
+                    dependency_check:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        message: "0"
+                        op_id: 174cf681173e4cefb3c5682b4ef56f48
+                        state: running
                     import_check_failure:
                         message: f
-                    next_action: fix_tests
+                    next_action: review_service_imports
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
-                        state: interrupted
+                        state: passed
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -37313,6 +37628,13 @@ components:
                                 count: 8792869416836647322
                                 file: Et pariatur iure eligendi.
                         total: 7672735837828766138
+                    unconfirmed_check:
+                        accepts_requests: false
+                        check: baseline
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        module_path: Ut quam.
+                        op_id: 057333205aeaf1816bf252defd871348
+                        started_at: "1976-10-29T07:15:57Z"
                 change_id: Est ducimus qui ipsum distinctio illo corporis.
                 next_action:
                     action:
@@ -38167,7 +38489,7 @@ components:
                     $ref: '#/components/schemas/WorkspaceNextAction'
             description: The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.
             example:
-                action: fix_tests
+                action: review_service_imports
             required:
                 - action
         BrowserLinkResponseBody:
@@ -46000,6 +46322,41 @@ components:
             required:
                 - change_id
                 - request_revision
+        DependencyCheck:
+            type: object
+            properties:
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                message:
+                    type: string
+                    description: Why Go could not select the dependencies and what the owner can do before retrying. Present exactly when the state is failed.
+                    example: "0"
+                    minLength: 1
+                op_id:
+                    type: string
+                    description: Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped.
+                    example: 174cf681173e4cefb3c5682b4ef56f48
+                    pattern: ^[0-9a-f]{32}$
+                state:
+                    type: string
+                    description: 'running: Go is selecting the dependencies; only a running check can be stopped. stopping: the owner stopped it and Highbay is ending its commands. stopped: the owner stopped it, and it starts again only with retry_repository_check. failed: Go could not select the dependencies. passed: the dependencies are selected and the next check is starting.'
+                    example: running
+                    enum:
+                        - running
+                        - stopping
+                        - stopped
+                        - failed
+                        - passed
+            description: 'Highbay asks Go to select the dependencies of the committed module before design. On first use Go downloads the modules it needs, which can take a long time: the check runs until Go finishes or the owner stops it. Every saved request on this commit waits for it.'
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                message: "0"
+                op_id: 174cf681173e4cefb3c5682b4ef56f48
+                state: running
+            required:
+                - op_id
+                - commit
+                - state
         DependencyFloorBlock:
             type: object
             properties:
@@ -78175,6 +78532,51 @@ components:
             type: object
             description: The two versions have the same text and Git metadata, so there are no changes to display.
             example: {}
+        UnconfirmedCheck:
+            type: object
+            properties:
+                accepts_requests:
+                    type: boolean
+                    description: Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.
+                    example: false
+                check:
+                    type: string
+                    description: 'Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module''s tests.'
+                    example: baseline
+                    enum:
+                        - dependencies
+                        - baseline
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                module_path:
+                    type: string
+                    description: Import path of the Go module the check read.
+                    example: Ut quam.
+                op_id:
+                    type: string
+                    description: Server-issued operation ID of the check. Pass it to confirm_check_stopped.
+                    example: 057333205aeaf1816bf252defd871348
+                    pattern: ^[0-9a-f]{32}$
+                started_at:
+                    type: string
+                    description: When Highbay started the check.
+                    example: "1976-10-29T07:15:57Z"
+                    format: date-time
+            description: A design dependency check or baseline check that ended without Highbay confirming that the Go commands it may have started, and the programs they started, exited. Highbay starts no other repository check in the project until the owner confirms with confirm_check_stopped that they ended.
+            example:
+                accepts_requests: false
+                check: baseline
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                module_path: Ut quam.
+                op_id: 057333205aeaf1816bf252defd871348
+                started_at: "1976-10-29T07:15:57Z"
+            required:
+                - op_id
+                - check
+                - commit
+                - module_path
+                - started_at
+                - accepts_requests
         UndoDesignUpdateRequestBody:
             type: object
             properties:
@@ -81641,11 +82043,8 @@ components:
             properties:
                 baseline:
                     $ref: '#/components/schemas/BaselineCheck'
-                dependency_check_failure:
-                    type: string
-                    description: Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.
-                    example: fc
-                    minLength: 1
+                dependency_check:
+                    $ref: '#/components/schemas/DependencyCheck'
                 import_check_failure:
                     $ref: '#/components/schemas/ServiceImportCheckFailure'
                 next_action:
@@ -81656,6 +82055,8 @@ components:
                     $ref: '#/components/schemas/RepositoryInspection'
                 service_imports:
                     $ref: '#/components/schemas/ServiceImportReview'
+                unconfirmed_check:
+                    $ref: '#/components/schemas/UnconfirmedCheck'
             description: The repository inspection and baseline evidence before the project's first design.
             example:
                 baseline:
@@ -81664,18 +82065,22 @@ components:
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
-                    state: interrupted
-                dependency_check_failure: fc
+                    state: passed
+                dependency_check:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    message: "0"
+                    op_id: 174cf681173e4cefb3c5682b4ef56f48
+                    state: running
                 import_check_failure:
                     message: f
-                next_action: fix_tests
+                next_action: review_service_imports
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
-                    state: interrupted
+                    state: passed
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -81754,6 +82159,13 @@ components:
                             count: 8792869416836647322
                             file: Et pariatur iure eligendi.
                     total: 7672735837828766138
+                unconfirmed_check:
+                    accepts_requests: false
+                    check: baseline
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    module_path: Ut quam.
+                    op_id: 057333205aeaf1816bf252defd871348
+                    started_at: "1976-10-29T07:15:57Z"
             required:
                 - repository
                 - next_action
@@ -82154,8 +82566,8 @@ components:
                 - has_answers
         WorkspaceNextAction:
             type: string
-            description: The single step the owner can take from the current workspace and saved evidence. The server derives it from the repository inspection and baseline; each value is a workspace step, never a per-request one.
-            example: fix_tests
+            description: 'The single step the owner can take from the current workspace and saved evidence. The server derives it from the repository inspection and baseline; each value is a workspace step, never a per-request one. restart_check: the owner stopped this commit''s dependency check or baseline, and only retry_repository_check starts it again.'
+            example: review_service_imports
             enum:
                 - write_request
                 - resolve_findings
@@ -82166,6 +82578,8 @@ components:
                 - check_design_dependencies
                 - checking_design_dependencies
                 - retry_design_dependencies
+                - restart_check
+                - confirm_check_stopped
                 - prepare_service_imports
                 - checking_service_imports
                 - retry_service_imports
@@ -82718,18 +83132,22 @@ components:
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
-                        state: interrupted
-                    dependency_check_failure: fc
+                        state: passed
+                    dependency_check:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        message: "0"
+                        op_id: 174cf681173e4cefb3c5682b4ef56f48
+                        state: running
                     import_check_failure:
                         message: f
-                    next_action: fix_tests
+                    next_action: review_service_imports
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
-                        state: interrupted
+                        state: passed
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -82808,6 +83226,13 @@ components:
                                 count: 8792869416836647322
                                 file: Et pariatur iure eligendi.
                         total: 7672735837828766138
+                    unconfirmed_check:
+                        accepts_requests: false
+                        check: baseline
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        module_path: Ut quam.
+                        op_id: 057333205aeaf1816bf252defd871348
+                        started_at: "1976-10-29T07:15:57Z"
                 agreement_summaries:
                     - change_id: d
                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd

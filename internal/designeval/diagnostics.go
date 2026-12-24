@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/goadesign/highbay/internal/procgroup"
 )
 
 type (
@@ -132,7 +134,7 @@ func GenerationDiagnosticSummary(err error) string {
 func FailedOnModule(err error) bool {
 	// An evaluation that Close ended, or whose processes would not stop,
 	// failed for a reason outside the module, whatever phase it had reached.
-	if stuck := (*stuckGroupError)(nil); errors.Is(err, errEvaluatorClosed) || errors.As(err, &stuck) {
+	if stuck := (*procgroup.StopError)(nil); errors.Is(err, errEvaluatorClosed) || errors.As(err, &stuck) {
 		return false
 	}
 	if validation := (*snapshotValidationError)(nil); errors.As(err, &validation) {

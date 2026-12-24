@@ -8743,6 +8743,207 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /workspace/adoption/checks/{op_id}/confirm-stopped:
+        post:
+            tags:
+                - highbay
+            summary: confirm_check_stopped highbay
+            description: Record the project owner's confirmation that the commands of the unconfirmed check Discover shows have ended. Highbay removes that check's temporary files and records the check as unfinished, so its commit offers a retry, then lets queued work on the current commit continue. It stops no process and keeps every saved request. Read get_workspace for the next action.
+            operationId: highbay#confirm_check_stopped
+            parameters:
+                - name: op_id
+                  in: path
+                  description: Operation ID of the unconfirmed_check Discover shows.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayConfirmCheckStoppedForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: No check with this operation ID waits for confirmation, a check helper still holds its files, or the restarted server has not read the saved check yet. Read get_workspace for the current step.'
+                    schema:
+                        $ref: '#/definitions/HighbayConfirmCheckStoppedConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The project folder no longer matches the folder this server opened.'
+                    schema:
+                        $ref: '#/definitions/HighbayConfirmCheckStoppedUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The project server is shutting down.'
+                    schema:
+                        $ref: '#/definitions/HighbayConfirmCheckStoppedUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/checks/{op_id}/retry:
+        post:
+            tags:
+                - highbay
+            summary: retry_repository_check highbay
+            description: 'Start again the check the owner stopped on the checked-out commit, named by the stopped check''s operation ID: the design dependency check or the baseline check. Highbay starts a new check with a new operation ID under the same conditions as the first one; requests saved on the commit then take their turn. Read get_workspace for progress.'
+            operationId: highbay#retry_repository_check
+            parameters:
+                - name: op_id
+                  in: path
+                  description: Operation ID of the stopped dependency_check, or of the baseline whose failure_reason is stopped.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryRepositoryCheckForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The checked-out commit has no stopped check with this operation ID, or another repository check holds the project''s check slot.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryRepositoryCheckConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The repository no longer meets the conditions for this check. The message states what to resolve.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryRepositoryCheckUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "501":
+                    description: 'not_implemented: The project server has no configured check runner.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryRepositoryCheckNotImplementedResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_implemented
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The project server is shutting down.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryRepositoryCheckUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/checks/{op_id}/stop:
+        post:
+            tags:
+                - highbay
+            summary: stop_repository_check highbay
+            description: 'Stop the repository check Discover shows as running: the design dependency check or the baseline check, named by its operation ID. Highbay saves that the owner stopped the check on its commit, then ends its commands; every saved request stays saved. Neither a restart nor a saved request starts that check again: only retry_repository_check does. Read get_workspace for the stopping and stopped states.'
+            operationId: highbay#stop_repository_check
+            parameters:
+                - name: op_id
+                  in: path
+                  description: Operation ID of the dependency_check or baseline whose state is running.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayStopRepositoryCheckForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: No running check has this operation ID: it finished, is already stopping, or a different check runs now.'
+                    schema:
+                        $ref: '#/definitions/HighbayStopRepositoryCheckConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The project server is shutting down.'
+                    schema:
+                        $ref: '#/definitions/HighbayStopRepositoryCheckUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /workspace/adoption/cleanup-assignment:
         get:
             tags:
@@ -11572,18 +11773,22 @@ definitions:
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
-                    state: interrupted
-                dependency_check_failure: fc
+                    state: passed
+                dependency_check:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    message: "0"
+                    op_id: 174cf681173e4cefb3c5682b4ef56f48
+                    state: running
                 import_check_failure:
                     message: f
-                next_action: fix_tests
+                next_action: review_service_imports
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
-                    state: interrupted
+                    state: passed
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -11662,6 +11867,13 @@ definitions:
                             count: 8792869416836647322
                             file: Et pariatur iure eligendi.
                     total: 7672735837828766138
+                unconfirmed_check:
+                    accepts_requests: false
+                    check: baseline
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    module_path: Ut quam.
+                    op_id: 057333205aeaf1816bf252defd871348
+                    started_at: "1976-10-29T07:15:57Z"
             attachments:
                 - name: Iure illo rerum non rerum molestiae et.
                   path: Sit incidunt ipsa.
@@ -12208,10 +12420,13 @@ definitions:
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             failure_reason:
                 type: string
-                description: A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.
+                description: A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.
                 example: dependency_preparation
                 enum:
                     - time_limit
+                    - stopped
+                    - cleanup_failed
+                    - cleanup_confirmed
                     - dependency_preparation
                     - service_imports_unreadable
             message:
@@ -12228,10 +12443,11 @@ definitions:
                 example: Est incidunt esse ut delectus ad reprehenderit.
             state:
                 type: string
-                description: Progress or outcome of the selected module's check.
-                example: passed
+                description: 'Progress or outcome of the selected module''s check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.'
+                example: setup_failed
                 enum:
                     - running
+                    - stopping
                     - passed
                     - tests_failed
                     - setup_failed
@@ -12243,7 +12459,7 @@ definitions:
             message: Quaerat et occaecati quasi iusto.
             module_path: Qui et quo et.
             op_id: Est incidunt esse ut delectus ad reprehenderit.
-            state: passed
+            state: setup_failed
         required:
             - op_id
             - commit
@@ -12463,18 +12679,22 @@ definitions:
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
-                    state: interrupted
-                dependency_check_failure: fc
+                    state: passed
+                dependency_check:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    message: "0"
+                    op_id: 174cf681173e4cefb3c5682b4ef56f48
+                    state: running
                 import_check_failure:
                     message: f
-                next_action: fix_tests
+                next_action: review_service_imports
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
-                    state: interrupted
+                    state: passed
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -12553,6 +12773,13 @@ definitions:
                             count: 8792869416836647322
                             file: Et pariatur iure eligendi.
                     total: 7672735837828766138
+                unconfirmed_check:
+                    accepts_requests: false
+                    check: baseline
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    module_path: Ut quam.
+                    op_id: 057333205aeaf1816bf252defd871348
+                    started_at: "1976-10-29T07:15:57Z"
             change_id: Est ducimus qui ipsum distinctio illo corporis.
             next_action:
                 action:
@@ -13430,7 +13657,7 @@ definitions:
             action:
                 type: string
                 description: The workspace next step from the brief's adoption.
-                example: fix_tests
+                example: review_service_imports
                 enum:
                     - write_request
                     - resolve_findings
@@ -13441,6 +13668,8 @@ definitions:
                     - check_design_dependencies
                     - checking_design_dependencies
                     - retry_design_dependencies
+                    - restart_check
+                    - confirm_check_stopped
                     - prepare_service_imports
                     - checking_service_imports
                     - retry_service_imports
@@ -13448,7 +13677,7 @@ definitions:
                     - send_request
         description: The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.
         example:
-            action: fix_tests
+            action: review_service_imports
         required:
             - action
     BrowserSession:
@@ -20574,6 +20803,45 @@ definitions:
         required:
             - change_id
             - request_revision
+    DependencyCheck:
+        title: DependencyCheck
+        type: object
+        properties:
+            commit:
+                type: string
+                description: Exact commit whose dependencies Go selects.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            message:
+                type: string
+                description: Why Go could not select the dependencies and what the owner can do before retrying. Present exactly when the state is failed.
+                example: "0"
+                minLength: 1
+            op_id:
+                type: string
+                description: Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped.
+                example: 174cf681173e4cefb3c5682b4ef56f48
+                pattern: ^[0-9a-f]{32}$
+            state:
+                type: string
+                description: 'running: Go is selecting the dependencies; only a running check can be stopped. stopping: the owner stopped it and Highbay is ending its commands. stopped: the owner stopped it, and it starts again only with retry_repository_check. failed: Go could not select the dependencies. passed: the dependencies are selected and the next check is starting.'
+                example: running
+                enum:
+                    - running
+                    - stopping
+                    - stopped
+                    - failed
+                    - passed
+        description: 'Highbay asks Go to select the dependencies of the committed module before design. On first use Go downloads the modules it needs, which can take a long time: the check runs until Go finishes or the owner stops it. Every saved request on this commit waits for it.'
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            message: "0"
+            op_id: 174cf681173e4cefb3c5682b4ef56f48
+            state: running
+        required:
+            - op_id
+            - commit
+            - state
     DependencyFloorBlock:
         title: DependencyFloorBlock
         type: object
@@ -27534,6 +27802,178 @@ definitions:
             message: parameter 'p' must be an integer
             name: bad_request
             temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayConfirmCheckStoppedConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayConfirmCheckStoppedForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayConfirmCheckStoppedUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayConfirmCheckStoppedUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
             timeout: false
         required:
             - name
@@ -41511,6 +41951,221 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayRetryRepositoryCheckConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryRepositoryCheckForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryRepositoryCheckNotImplementedResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryRepositoryCheckUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryRepositoryCheckUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayReviewVerificationForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -45436,6 +46091,135 @@ definitions:
             message: parameter 'p' must be an integer
             name: bad_request
             temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStopRepositoryCheckConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStopRepositoryCheckForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStopRepositoryCheckUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
             timeout: false
         required:
             - name
@@ -77012,6 +77796,55 @@ definitions:
         type: object
         description: The two versions have the same text and Git metadata, so there are no changes to display.
         example: {}
+    UnconfirmedCheck:
+        title: UnconfirmedCheck
+        type: object
+        properties:
+            accepts_requests:
+                type: boolean
+                description: Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.
+                example: false
+            check:
+                type: string
+                description: 'Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module''s tests.'
+                example: baseline
+                enum:
+                    - dependencies
+                    - baseline
+            commit:
+                type: string
+                description: Exact commit the check read.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            module_path:
+                type: string
+                description: Import path of the Go module the check read.
+                example: Ut quam.
+            op_id:
+                type: string
+                description: Server-issued operation ID of the check. Pass it to confirm_check_stopped.
+                example: 057333205aeaf1816bf252defd871348
+                pattern: ^[0-9a-f]{32}$
+            started_at:
+                type: string
+                description: When Highbay started the check.
+                example: "1976-10-29T07:15:57Z"
+                format: date-time
+        description: A design dependency check or baseline check that ended without Highbay confirming that the Go commands it may have started, and the programs they started, exited. Highbay starts no other repository check in the project until the owner confirms with confirm_check_stopped that they ended.
+        example:
+            accepts_requests: false
+            check: baseline
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            module_path: Ut quam.
+            op_id: 057333205aeaf1816bf252defd871348
+            started_at: "1976-10-29T07:15:57Z"
+        required:
+            - op_id
+            - check
+            - commit
+            - module_path
+            - started_at
+            - accepts_requests
     UnreadableRun:
         title: UnreadableRun
         type: object
@@ -79952,17 +80785,14 @@ definitions:
         properties:
             baseline:
                 $ref: '#/definitions/BaselineCheck'
-            dependency_check_failure:
-                type: string
-                description: Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.
-                example: fc
-                minLength: 1
+            dependency_check:
+                $ref: '#/definitions/DependencyCheck'
             import_check_failure:
                 $ref: '#/definitions/ServiceImportCheckFailure'
             next_action:
                 type: string
                 description: The one next step for this workspace, derived by the server from the inspection and baseline.
-                example: fix_tests
+                example: review_service_imports
                 enum:
                     - write_request
                     - resolve_findings
@@ -79973,6 +80803,8 @@ definitions:
                     - check_design_dependencies
                     - checking_design_dependencies
                     - retry_design_dependencies
+                    - restart_check
+                    - confirm_check_stopped
                     - prepare_service_imports
                     - checking_service_imports
                     - retry_service_imports
@@ -79984,6 +80816,8 @@ definitions:
                 $ref: '#/definitions/RepositoryInspection'
             service_imports:
                 $ref: '#/definitions/ServiceImportReview'
+            unconfirmed_check:
+                $ref: '#/definitions/UnconfirmedCheck'
         description: The repository inspection and baseline evidence before the project's first design.
         example:
             baseline:
@@ -79992,18 +80826,22 @@ definitions:
                 message: Provident ullam consequatur quos non ullam.
                 module_path: A suscipit dolores minus.
                 op_id: Perferendis iste suscipit error et magni tenetur.
-                state: interrupted
-            dependency_check_failure: fc
+                state: passed
+            dependency_check:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                message: "0"
+                op_id: 174cf681173e4cefb3c5682b4ef56f48
+                state: running
             import_check_failure:
                 message: f
-            next_action: fix_tests
+            next_action: review_service_imports
             previous_baseline:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 failure_reason: dependency_preparation
                 message: Provident ullam consequatur quos non ullam.
                 module_path: A suscipit dolores minus.
                 op_id: Perferendis iste suscipit error et magni tenetur.
-                state: interrupted
+                state: passed
             repository:
                 class: not_go
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -80082,6 +80920,13 @@ definitions:
                         count: 8792869416836647322
                         file: Et pariatur iure eligendi.
                 total: 7672735837828766138
+            unconfirmed_check:
+                accepts_requests: false
+                check: baseline
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                module_path: Ut quam.
+                op_id: 057333205aeaf1816bf252defd871348
+                started_at: "1976-10-29T07:15:57Z"
         required:
             - repository
             - next_action
@@ -81031,18 +81876,22 @@ definitions:
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
-                    state: interrupted
-                dependency_check_failure: fc
+                    state: passed
+                dependency_check:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    message: "0"
+                    op_id: 174cf681173e4cefb3c5682b4ef56f48
+                    state: running
                 import_check_failure:
                     message: f
-                next_action: fix_tests
+                next_action: review_service_imports
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
-                    state: interrupted
+                    state: passed
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -81121,6 +81970,13 @@ definitions:
                             count: 8792869416836647322
                             file: Et pariatur iure eligendi.
                     total: 7672735837828766138
+                unconfirmed_check:
+                    accepts_requests: false
+                    check: baseline
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    module_path: Ut quam.
+                    op_id: 057333205aeaf1816bf252defd871348
+                    started_at: "1976-10-29T07:15:57Z"
             agreement_summaries:
                 - change_id: d
                   request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd

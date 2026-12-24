@@ -77,9 +77,10 @@ type (
 		build func(context.Context, candidate.BuildSpec, func(*exec.Cmd) error) error
 		list  func(context.Context, candidate.Artifact, candidate.Spec, int, func(*exec.Cmd) error) ([]byte, error)
 		// download downloads, with the go command goBin, the dependencies of
-		// the module in dir: downloadDependencies, for which tests stand in
-		// so that they need no network.
-		download func(ctx context.Context, goBin, dir string) error
+		// the module in dir, running the go command through run:
+		// downloadDependencies, for which tests stand in so that they need no
+		// network.
+		download func(ctx context.Context, goBin, dir string, run func(*exec.Cmd) error) error
 		// buildLimit and listLimit bound those two steps: buildProgramLimit
 		// and listTestsLimit, which tests shorten.
 		buildLimit, listLimit time.Duration
@@ -613,31 +614,22 @@ func publish(
 	return nil
 }
 
-// runInGroup runs a check's build or listing in its own process group, the
-// command's owning boundary: whatever ends it, the processes it started that
-// are still in the group are killed and waited for. A group that does not
-// empty is reported with the command's own error and marked by stuck. A
-// process that leaves the group (setsid) is not stopped.
-func runInGroup(stuck *bool) func(*exec.Cmd) error {
+// runInGroup runs a check's command in its own process group, the command's
+// owning boundary: whatever ends it, the processes it started that are still
+// in the group are killed and waited for. sig is what a cancellation sends the
+// group first: SIGKILL for the build and the listing, which run the author's
+// code, and designeval.ModuleCommandStop for a module download. A group that
+// does not empty is reported with the command's own error and marked by
+// stuck. A process that leaves the group (setsid) is not stopped.
+func runInGroup(stuck *bool, sig syscall.Signal) func(*exec.Cmd) error {
 	return func(cmd *exec.Cmd) error {
-		runErr, stopErr := procgroup.Run(cmd, syscall.SIGKILL, groupStopGrace, groupStopGrace)
+		runErr, stopErr := procgroup.Run(cmd, sig, groupStopGrace, groupStopGrace)
 		if stopErr != nil {
 			*stuck = true
 			return errors.Join(fmt.Errorf("processes did not exit: %w", stopErr), runErr)
 		}
 		return runErr
 	}
-}
-
-// downloadDependencies runs go mod download with the go command goBin in
-// the module at dir under designeval.GoEnv: the user's module download
-// settings, with cgo, workspaces, toolchain switching and inherited GOFLAGS
-// off. Its output is discarded and never reaches a finding or a reason: it
-// may print those settings, a proxy's address and credentials among them.
-func downloadDependencies(ctx context.Context, goBin, dir string) error {
-	cmd := exec.CommandContext(ctx, goBin, "mod", "download")
-	cmd.Dir, cmd.Env = dir, designeval.GoEnv()
-	return cmd.Run()
 }
 
 // forAuthor words message for the test writer: the check's private snapshot
@@ -963,6 +955,11 @@ func (c *Checker) generate(
 			switch {
 			case errors.Is(depErr, ErrDependencies):
 				return nil, depErr
+			case errors.As(depErr, new(*procgroup.StopError)):
+				// The download that decides did not stop: no finding about
+				// the author's code. depErr names the folder kept for its
+				// processes.
+				return nil, errors.Join(err, depErr)
 			case ctx.Err() != nil:
 				return nil, fmt.Errorf("%w: %w", ErrGeneration, err)
 			case depErr != nil:
@@ -1047,8 +1044,10 @@ func (c *Checker) listScenarios(
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := c.download(ctx, tc.goBin(), moduleDir); err != nil {
-		if ctx.Err() != nil {
+	if err := c.download(ctx, tc.goBin(), moduleDir, runInGroup(keep, designeval.ModuleCommandStop)); err != nil {
+		// A download whose processes did not stop is no finding about the
+		// suite module: keep marks the scratch for them.
+		if ctx.Err() != nil || *keep {
 			return nil, nil, fmt.Errorf("download the suite module's dependencies: %w", err)
 		}
 		lists, err := snapshotDependencyLists(moduleDir)
@@ -1093,7 +1092,7 @@ func (c *Checker) listScenarios(
 		return c.build(ctx, candidate.BuildSpec{
 			SourceDir: src, ModuleDir: moduleDir, Package: command, Out: bin,
 			GOROOT: tc.goroot, ModCache: modCache, WorkDir: buildHome, BuildCacheDir: buildCacheDir, LogFile: buildLog,
-		}, runInGroup(keep))
+		}, runInGroup(keep, syscall.SIGKILL))
 	})
 	if reached && !*keep {
 		return nil, finding(FindingBuild, fmt.Sprintf("The test program did not finish building within %s. "+
@@ -1121,7 +1120,7 @@ func (c *Checker) listScenarios(
 		var err error
 		out, err = c.list(ctx, art, candidate.Spec{
 			Args: []string{"--describe"}, StateDir: filepath.Join(tmp, "state"), LogFile: stderrLog,
-		}, maxDeclarationBytes, runInGroup(keep))
+		}, maxDeclarationBytes, runInGroup(keep, syscall.SIGKILL))
 		return err
 	})
 	if reached && !*keep {

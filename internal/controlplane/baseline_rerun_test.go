@@ -256,7 +256,8 @@ func TestRerunBaselineWaitsForOwnerAfterRestart(t *testing.T) {
 		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "running",
 	}
 	require.NoError(t, cp.cards.saveAdoption(savedAdoption{
-		BaselineTarget: target, Baseline: started, PreviousBaseline: failed, Rerun: true,
+		BaselineTarget: target, Baseline: started, BaselineStartedAt: dependencyCheckStart, PreviousBaseline: failed,
+		Rerun: true,
 	}))
 	require.NoError(t, cp.Close())
 

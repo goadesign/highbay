@@ -284,7 +284,8 @@ func confirmedAnswers(card *genhighbay.ChangeCard) []*genhighbay.ConfirmedAnswer
 // preparationFailure returns the reason and the user's step saved when a
 // build's required tests could not be prepared for a cause the test writer
 // cannot fix. ctx is the assignment read's limit and err what preparation returned.
-// The reason says which step failed: the limit or a server stop, a download
+// An unconfirmed Go stop takes precedence over the limit or a server stop.
+// Other reasons include a download
 // of the test module's dependencies that fails for a cause outside the test
 // writer's changes (testwriter.ErrDependencies, whose step has the user run
 // the download where its output can be read), the generator (worded by
@@ -294,6 +295,9 @@ func confirmedAnswers(card *genhighbay.ChangeCard) []*genhighbay.ConfirmedAnswer
 // Any other failure has no text safe to show: its reason points at the server
 // trace of the test writer's assignment read, which records the cause.
 func preparationFailure(ctx context.Context, err error) (reason, step string) {
+	if reason, stopped := stopUnconfirmed(err, "build setup"); stopped {
+		return reason, stepUnconfirmedTestStop
+	}
 	const buildAgain = "Build this change again on the views page."
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
@@ -316,6 +320,9 @@ func preparationFailure(ctx context.Context, err error) (reason, step string) {
 
 // buildStartError preserves named library steps and maps only pre-save refusals.
 func buildStartError(ctx context.Context, workspace string, err error) error {
+	if goCommandsMayRun(err) {
+		return err
+	}
 	if ctx.Err() != nil {
 		return genhighbay.MakeUnavailable(errors.New("The server stopped or the build-start limit ended before saving. Call again on a running server."))
 	}

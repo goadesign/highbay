@@ -8,16 +8,20 @@ import type {
   RepositoryFindingFileSummary, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
 } from "../../types";
 import {
-  adoptionReadinessBadge, baselineRecovery, baselineSummary, canRunFirstBaseline, designStartNotice,
+  adoptionReadinessBadge, baselineRecovery, baselineSummary, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
   findingBadge, hasServiceCheck, isGoRepositoryClass,
-  repositoryBlockers, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
+  heldDesign, repositoryBlockers, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck,
+  shortCommit, stopHoldsDesign, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
-  type BoundaryChoice, type BoundaryReview, type OpenCheckOutput,
+  type BoundaryChoice, type BoundaryReview, type OpenCheckOutput, type OpenRequestCheck,
 } from "../../domain/adoption";
 import type { Transport } from "../../transport";
 import { BaselineTestFailures, CodeIdentifier } from "./baseline-test-failures";
 import { BaselineTestSourceView } from "./baseline-test-source";
 import { CheckOutputLog } from "./check-output-log";
+import {
+  DependencyCheckSection, RepositoryCheckButtons, type RepositoryCheckControls,
+} from "./repository-check-actions";
 import { ServiceImportFiles } from "./service-import-files";
 
 // FindingFilesRenderer receives the bounded list of files the scan can supply.
@@ -36,6 +40,9 @@ interface AdoptionPanelProps {
   disabled: boolean;
   startingBaseline: boolean;
   baselineError: string | null;
+  // checkControls stop the running dependency check or tests and restart the
+  // one the owner stopped. Absent, the panel shows neither Stop nor Restart.
+  checkControls?: RepositoryCheckControls;
   canStartRepair?: boolean;
   startingRepair?: boolean;
   repairError?: string | null;
@@ -51,6 +58,11 @@ interface AdoptionPanelProps {
   placement?: "above" | "below";
   // inFeatureBrief places the panel under a saved request's own page heading.
   inFeatureBrief?: boolean;
+  // openRequest says how the checkout's check bears on the saved request open
+  // on the page. When the request waits on it, the request names the same
+  // commit, so the panel leaves it out. Otherwise the panel names its commit,
+  // and a stopped check says a restart leaves the request where it was saved.
+  openRequest?: OpenRequestCheck;
   onRunBaseline: (commit: string) => void;
   onRerunBaseline: (opID: string) => void;
   onStartRepair?: (commit: string) => void;
@@ -106,6 +118,7 @@ export function AdoptionPanel({
   disabled,
   startingBaseline,
   baselineError,
+  checkControls,
   canStartRepair = false,
   startingRepair = false,
   repairError = null,
@@ -120,6 +133,7 @@ export function AdoptionPanel({
   outputOpen = false,
   placement = "above",
   inFeatureBrief = false,
+  openRequest,
   onRunBaseline,
   onRerunBaseline,
   onStartRepair,
@@ -167,13 +181,24 @@ export function AdoptionPanel({
   const diagnosticExcerpt = incompleteCheck && checkDetails.summary.kind === "diagnostic"
     ? checkDetails.summary.text : undefined;
   const canRunBaseline = showBaseline && currentCommit !== undefined && next === "run_baseline";
+  // Stop appears beside the check it stops, only while the server can stop it,
+  // and Restart beside the check the owner stopped on this commit.
+  const stoppable = checkControls?.onStop === undefined ? undefined : stoppableCheck(adoption);
+  const restartable = checkControls?.onRestart === undefined ? undefined : restartableCheck(adoption);
+  const stopBaseline = stoppable?.check === "baseline" ? stoppable : undefined;
+  const restartBaseline = restartable?.check === "baseline" ? restartable : undefined;
+  const shownBaseline = stopBaseline ?? restartBaseline;
+  const baselineChangeError = shownBaseline === undefined ? null : checkControls?.changeFor(shownBaseline.opID)?.error ?? null;
   const firstCommitTest = canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction;
   const continuesRequest = baselineContinuesRequest
     ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
     : undefined;
+  // Tests that are stopping or stopped on this commit hold its requests.
+  const baselineHeld = restartBaseline !== undefined || (!summary?.stale && baseline?.state === "stopping");
   const baselineDetail = firstCommitTest ? undefined : canRunBaseline
     ? [summary?.detail, incompleteCheck ? undefined : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ")
-    : summary?.detail;
+    : baselineHeld ? heldDesign("baseline", openRequest)
+    : stopBaseline === undefined ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" ");
   const baselineButtonLabel = startingBaseline
     ? "Starting check…"
     : incompleteCheck
@@ -193,8 +218,10 @@ export function AdoptionPanel({
   ) : null;
   const openCheckOutput = baseline?.state === "tests_failed" || checkDetails !== undefined
     ? onOpenBaselineOutput : onOpenOutput;
-  const canViewOutput = baseline !== undefined && baseline.state !== "running" && baseline.op_id !== "" &&
-    openCheckOutput !== undefined;
+  // Output is complete only once the check ends, and the owner's own stop
+  // needs no explanation.
+  const canViewOutput = baseline !== undefined && baseline.state !== "running" && baseline.state !== "stopping" &&
+    baseline.failure_reason !== "stopped" && baseline.op_id !== "" && openCheckOutput !== undefined;
   const baselineOnlyOutput = servicePending && baseline?.state === "passed";
   const outputButtonLabel = baseline?.state === "tests_failed"
     ? "View test results"
@@ -211,7 +238,8 @@ export function AdoptionPanel({
   const quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info");
   const retryDependencies = next === "retry_design_dependencies";
   const showHomeServiceFailure = serviceCheckAction !== undefined && (retryDependencies || next === "retry_service_imports");
-  const checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message;
+  const checkFailure = dependencyCheckFailure(adoption) ?? adoption.import_check_failure?.message;
+  const dependencyRestart = restartable?.check === "dependencies";
   const homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : undefined;
   const retryBrief = serviceCheckAction?.brief;
   const retryStarting = serviceCheckAction?.starting === true;
@@ -256,7 +284,7 @@ export function AdoptionPanel({
           <h2>{repositoryClassLabel(repository.class)}</h2>
           <div className="adoption-meta">
             {repository.module_path === undefined ? null : <code>{repository.module_path}</code>}
-            {commitShort === undefined ? null : (
+            {commitShort === undefined || openRequest === "waits" ? null : (
               <span id={firstCommitTest ? baselineNoticeID : undefined}>Commit <code>{commitShort}</code></span>
             )}
             {repository.dirty && !(committedGo && failedCheck) ? (
@@ -265,7 +293,8 @@ export function AdoptionPanel({
           </div>
         </div>
         {firstCommitTest ? <div className="adoption-actions">{baselineAction}</div> : null}
-        {(showBaseline && !showReview && !servicePending) || (requestSaved && headBadge.label === "Ready")
+        {(showBaseline && !showReview && !servicePending && !dependencyRestart) ||
+          (requestSaved && headBadge.label === "Ready")
           ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
       </header>}
       {compactRecovery ? null : repositoryFindings}
@@ -313,10 +342,16 @@ export function AdoptionPanel({
         </div>
       ) : null}
 
+      {checkControls === undefined ? null : (
+        <DependencyCheckSection
+          adoption={adoption} openRequest={openRequest} controls={checkControls} disabled={disabled}
+        />
+      )}
+
       {showBaseline && (!firstCommitTest || baselineError !== null) ? (
         <div className="adoption-baseline" data-recovery={compactRecovery || undefined}>
           {compactRecovery ? (
-            <p id={baselineNoticeID} className="adoption-baseline-copy">
+            <p id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
               {baseline === undefined ? null : <>Checked commit <code>{shortCommit(baseline.commit)}</code>.{" "}</>}
               {requestSaved ? "Your request is saved. " : null}
               Rerun the tests locally. Commit your fix to test it here. {continuesRequest ?? "Tests must pass before design can continue."}
@@ -333,7 +368,7 @@ export function AdoptionPanel({
                 </div>
               )}
               {baselineDetail === undefined ? null : (
-                <p id={baselineNoticeID} className="adoption-baseline-copy">
+                <p id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
                   {failedCheck && requestSaved ? "Your request is saved. " : null}
                   {diagnosticExcerpt === undefined ? baselineDetail : (
                     <>
@@ -346,6 +381,9 @@ export function AdoptionPanel({
             </>
           )}
           {baselineError === null ? null : <p className="workspace-error" role="alert">{baselineError}</p>}
+          {baselineChangeError === null ? null : (
+            <p className="workspace-error" role="alert">{baselineChangeError}</p>
+          )}
           {canStartRepair && repairError !== null ? <p className="workspace-error" role="alert">{repairError}</p> : null}
           <div className="adoption-actions">
             {recovery ? openOutput : null}
@@ -359,6 +397,12 @@ export function AdoptionPanel({
               </Button>
             ) : null}
             {firstCommitTest ? null : baselineAction}
+            {checkControls === undefined ? null : (
+              <RepositoryCheckButtons
+                stop={stopBaseline} restart={restartBaseline} controls={checkControls} disabled={disabled}
+                describedBy={baselineDetail === undefined ? undefined : baselineNoticeID}
+              />
+            )}
             {recovery ? null : openOutput}
             {rerunnable === undefined ? null : (
               <Button

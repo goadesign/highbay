@@ -1216,6 +1216,9 @@ all act for that owner.
 | [`submit_brief`](#submit_brief) | ✓ |  | | | | | HTTP |
 | [`run_baseline_check`](#run_baseline_check) | ✓ |  | | | | | HTTP |
 | [`rerun_baseline_check`](#rerun_baseline_check) | ✓ |  | | | | | HTTP |
+| [`confirm_check_stopped`](#confirm_check_stopped) | ✓ |  | | | | | HTTP |
+| [`stop_repository_check`](#stop_repository_check) | ✓ |  | | | | | HTTP |
+| [`retry_repository_check`](#retry_repository_check) | ✓ |  | | | | | HTTP |
 | [`get_baseline_test_failures`](#get_baseline_test_failures) | ✓ |  | | | | | HTTP |
 | [`get_baseline_test_source`](#get_baseline_test_source) | ✓ |  | | | | | HTTP |
 | [`list_repository_finding_files`](#list_repository_finding_files) | ✓ |  | | | | | HTTP |
@@ -1417,9 +1420,11 @@ applied the text. Refusals take these shapes:
 | A field the route does not declare, at any depth, or a structurally invalid value | `400`, such as `decode_payload` naming the field (`json: unknown field "id"`), `missing_field` or `invalid_pattern` | A tool error starting with `invalid arguments:` that names the field |
 | A named domain refusal, listed with each operation | The status the route declares, such as `404` `not_found`, `409` `conflict` or `422` `unprocessable` | A tool error result with the same message |
 | An unexpected failure | `500`, with `fault: true` | A JSON-RPC error when the server marks the failure as a fault; otherwise a tool error result |
+| Highbay could not confirm that Go commands it ran for the call stopped, unless the operation's entry names another answer | `500`, with `fault: true` and the message `Highbay could not confirm that the request's Go commands stopped, so it kept their files. The person running Highbay must make sure none of them is still running before the request runs again.` | A JSON-RPC error with the same message |
 
 The first two rows describe the application routes. The management routes
-use the same statuses with their own messages.
+use the same statuses with their own messages. For Go commands that may still
+run, the server trace records the cause, including any folder Highbay kept.
 
 An HTTP error body is Goa's error result:
 
@@ -1498,7 +1503,9 @@ Calling `run_baseline_check` alone never wakes the Architect. Use
 recorded output. Returns `conflict` (`409`) if `HEAD` moved or another baseline
 check is already running, `unprocessable` (`422`) when repository blockers must
 be resolved first, `not_implemented` (`501`) when no check runner is configured,
-or `unavailable` (`503`) during shutdown.
+or `unavailable` (`503`) during shutdown. A check whose save Highbay cannot
+flush returns `fault` (`500`) and runs no tests; see
+[`confirm_check_stopped`](#confirm_check_stopped).
 If setup fails because Go cannot fetch a private module, see
 [Using a local Go module proxy](#local-go-proxy).
 If the project has a saved failure on the same module and commit but its
@@ -1522,6 +1529,120 @@ A replaced operation, changed checkout, or concurrent repository work returns
 `unprocessable` (`422`). The route returns `not_implemented` (`501`) if the
 runner is unavailable and `unavailable` (`503`) during shutdown. An interrupted
 rerun waits for an explicit owner action.
+
+#### `confirm_check_stopped`
+
+`POST /workspace/adoption/checks/{op_id}/confirm-stopped`, the project owner.
+A design dependency check and the baseline tests run Go in a check helper.
+When the project server restarts and finds that the helper started Go but
+cannot confirm that Go and the programs it started have exited, or when a
+check's own stop cannot confirm it, the check becomes unconfirmed. On every
+checkout, `adoption.next_action` is then `confirm_check_stopped`, and
+`adoption.unconfirmed_check` names the check: `op_id`, `check`
+(`dependencies` or `baseline`), `commit`, `module_path`, and `started_at`. Its
+`accepts_requests` says whether
+[`start_repository_brief`](#start_repository_brief) can save a new request on
+the current checkout to wait for the confirmation. Until the owner confirms,
+Highbay starts no other repository check in the project. Saving words and an
+established project's other work stay available.
+
+Once you have checked that those commands ended, send the check's `op_id`.
+Highbay removes the check's temporary files and saves it as a check that did
+not finish. On its checkout, `adoption.next_action` becomes
+`retry_design_dependencies` for a dependency check, which you retry from the
+saved request, or `run_baseline` for the baseline tests, saved as
+`interrupted` with `failure_reason` `cleanup_confirmed`. Only you start that
+check again, with the retry Discover offers: a request saved on that checkout
+waits for it, also after a restart. A check you had
+[stopped](#stop_repository_check) stays stopped: its step is `restart_check`.
+A request saved on another current checkout then takes its next step. The
+project keeps one saved result of each check, so the wait lasts until a check
+on another checkout replaces it. The response is empty (`204 No Content`).
+
+Anyone but the project owner gets `forbidden` (`403`). The call returns
+`conflict` (`409`) and removes nothing when no check with this `op_id` waits
+for confirmation (as from a stale page), when a check helper still holds the
+check's files (confirm again once it exits), or when the server has not yet
+read the saved check since it started. It returns `unprocessable` (`422`)
+when the project folder was replaced, and `unavailable` (`503`) during
+shutdown.
+
+If the project server cannot read its saved repository setup when it starts,
+it starts and serves other work, but no repository check starts until a later
+read succeeds. It reads the file again every minute. Meanwhile,
+[`get_workspace`](#get_workspace) returns the error with the file's path. A
+permission error asks you to restore read access for the user running
+Highbay. A file that does not decode says so instead.
+
+If Highbay records your confirmation or stop but cannot flush that save to
+disk, the call still takes effect: a confirmation frees the slot and Discover
+offers the check's retry, and a stop ends the check's commands. It returns
+`fault` (`500`), saying that a restart of the computer can undo it; only a
+restart before Highbay saves again can. A new check whose save is not flushed
+runs no Go command:
+[`run_baseline_check`](#run_baseline_check),
+[`rerun_baseline_check`](#rerun_baseline_check) and
+[`retry_repository_check`](#retry_repository_check) return `fault` (`500`)
+naming the check that did not start. Discover then shows the baseline as
+`interrupted` with `run_baseline`, or the dependency check with
+`check_design_dependencies`, and you start it again. Each answer says what
+took effect and what to do next, without the folder or the disk's error.
+Discover keeps it on the page through refreshes, after the check's own panel
+is gone, until your next action on a repository check or a new sign-in. The
+server trace records the error, also for a check a saved request starts. A
+dependency or baseline check's verdict that is recorded but not flushed counts
+as recorded: requests waiting for it take their next step. A save that fails
+before Highbay records it changes nothing and returns its error.
+
+#### `stop_repository_check`
+
+`POST /workspace/adoption/checks/{op_id}/stop`, the project owner. Pass the
+`op_id` of the running check that Discover shows: `adoption.dependency_check`
+while its `state` is `running`, or `adoption.baseline` while its `state` is
+`running`. Highbay saves the stop for that commit and module, then ends the
+check's Go commands, including any module download. Until they end, the check
+shows `stopping` and keeps the project's one check slot, so no other check
+starts. Then the check shows `stopped` (a dependency check) or `interrupted`
+with `failure_reason` `stopped` (a baseline), and `adoption.next_action` is
+`restart_check`. A stop that cannot confirm the commands ended makes the check
+[unconfirmed](#confirm_check_stopped).
+
+The stop holds that commit: requests saved on it, before or after the stop,
+stay queued and no check starts for them, after a server restart too. Another
+commit's checks run as usual, and checking out the stopped commit again shows
+the stop. Only [`retry_repository_check`](#retry_repository_check) starts the
+check again; [`run_baseline_check`](#run_baseline_check) on the stopped commit
+returns `conflict` (`409`). A stop accepted before the check saves its own
+outcome replaces that outcome; once the outcome is saved, the stop returns
+`conflict` (`409`) and the outcome stands. The response is empty
+(`204 No Content`).
+
+Anyone but the project owner gets `forbidden` (`403`). An `op_id` of a check
+that finished, is already stopping, or was replaced returns `conflict`
+(`409`). The call returns `unavailable` (`503`) during shutdown, and `fault`
+(`500`) when Highbay records the stop but cannot flush it; see
+[`confirm_check_stopped`](#confirm_check_stopped).
+
+#### `retry_repository_check`
+
+`POST /workspace/adoption/checks/{op_id}/retry`, the project owner. On
+`restart_check`, pass the stopped check's `op_id`: `adoption.dependency_check`
+with `state` `stopped`, or `adoption.baseline` with `failure_reason` `stopped`.
+Highbay starts the same check on the checked-out commit with a new operation
+ID, through the same start as the first check, and removes the stop. Requests
+saved on the commit then take their next step. The response is empty
+(`204 No Content`); read [`get_workspace`](#get_workspace) for progress.
+
+Anyone but the project owner gets `forbidden` (`403`). The call returns
+`conflict` (`409`) and changes nothing when the checked-out commit has no
+stopped check with this `op_id`, as from a stale page after a later stop or
+another checkout, or while another check holds the slot. It returns
+`unprocessable` (`422`) when a repository finding now comes first, for
+example uncommitted files the first draft reads; the stop stays until you
+restart after resolving it. The route returns `not_implemented` (`501`) if the
+runner is unavailable and `unavailable` (`503`) during shutdown. A restart
+whose save Highbay cannot flush removes the stop, starts nothing and returns
+`fault` (`500`); see [`confirm_check_stopped`](#confirm_check_stopped).
 
 #### `get_baseline_test_failures`
 
@@ -1638,8 +1759,16 @@ from the checked commit, it returns `unavailable` (`503`).
 #### `start_test_repair`
 
 `POST /workspace/adoption/repairs`, the browser user. Input is the current
-committed `commit`. The server derives the reason from the Go-selected
-dependency versions or the saved failing baseline at that commit. It binds
+committed `commit`. On a checkout Highbay has not adopted, the reason is the
+repair Discover offers from the saved checks at that commit: the dependency
+update the saved dependency check found, which Discover shows before a failed
+baseline, or the saved failing baseline. After the owner
+[stops](#stop_repository_check) a check at that commit, the call returns
+`unprocessable` without running Go until the owner restarts the check; its
+message names the step Discover shows first. Where Discover offers neither, as
+for the Design stage's dependency update, the server reads the Go-selected
+dependency versions again and refuses the repair if it cannot confirm that
+those Go commands stopped. It binds
 the current local branch and commit, prepares an isolated worktree and repair
 branch, and starts a worker with a credential scoped to that attempt. Returns
 `TestRepair` (`202 Accepted`) with `repair_id`, `base_commit`, `target_branch`,
@@ -1648,7 +1777,11 @@ branch, and starts a worker with a credential scoped to that attempt. Returns
 optional `candidate`, and server-computed `approval` (`available` or
 `unavailable` with `reason`). Repeating `start_test_repair` for the same
 `commit` resumes an interrupted, ended-worker, or setup-failed repair without
-losing checked evidence. Returns `conflict` (`409`),
+losing checked evidence. When Highbay cannot confirm that the Go commands of
+a dependency update's design check stopped, it saves the candidate check as
+`setup_failed` with that reason, even when the check's time limit or a server
+stop ended it, and the person running Highbay checks that the commands ended
+before retrying. Returns `conflict` (`409`),
 `unprocessable` (`422`), `not_implemented` (`501`), or `unavailable` (`503`).
 
 The isolated checkout accepts the same [repository attribute rules](#repository-attribute-rules)
@@ -1805,7 +1938,10 @@ supplies `candidate_check` and `original_test_proof` with one output ID. Highbay
 still discovers the packages at the starting commit and requires complete test
 results for them. If any test inputs differ, Highbay runs the original tests
 separately against the candidate source after the candidate tests pass.
-Returns `TestRepairProgress` (`202 Accepted`), or
+A new check waits for every other repository check, including one that waits
+for the owner's [confirmation](#confirm_check_stopped): until then the call
+returns `conflict`. Calling it again while a check runs, or once the same
+candidate is ready for approval, returns its progress. Returns `TestRepairProgress` (`202 Accepted`), or
 `not_found` (`404`), `conflict` (`409`), or `unprocessable` (`422`).
 
 #### `start_repository_brief`
@@ -1832,7 +1968,14 @@ baseline's `op_id` as `import_check_op_id`. A missing or replaced review
 returns `conflict` (`409`).
 Highbay saves the request and scope atomically. It checks the selected
 commit's Goa dependencies in the background before starting a new baseline
-check. If Go cannot resolve the dependencies, the request remains queued and
+check. While a check waits for the owner's
+[confirmation](#confirm_check_stopped), the request is saved only when
+`adoption.unconfirmed_check.accepts_requests` is true. It then waits, with no
+check started, until the owner confirms. Otherwise the call returns
+`unprocessable` (`422`) and saves nothing. On `restart_check`, the request is
+saved and waits, with no check started, until the owner
+[restarts](#retry_repository_check) the stopped check. If Go cannot resolve the
+dependencies, the request remains queued and
 `adoption.next_action` is `retry_design_dependencies`. If the committed Goa
 system design has no `gen/highbay_imports.json`, starting design authorizes Highbay to run
 the committed design code on the host with the owner's file and network
@@ -2292,8 +2435,19 @@ project. It shows its ordinary reconnect state for a lost connection.
   optional `service_imports` (`ServiceImportReview`), and the single workspace
   step `next_action` (`write_request`, `resolve_findings`, `run_baseline`,
   `wait_for_baseline`, `fix_tests`, `prepare_dependency_update`,
+  `check_design_dependencies`, `checking_design_dependencies`,
+  `retry_design_dependencies`, `restart_check`, `confirm_check_stopped`,
   `prepare_service_imports`, `checking_service_imports`, `retry_service_imports`,
-  `review_service_imports`, or `send_request`). After the baseline passes,
+  `review_service_imports`, or `send_request`). On `confirm_check_stopped`,
+  `unconfirmed_check` names the dependency check or baseline that waits for
+  the [owner's confirmation](#confirm_check_stopped). While the commit's
+  dependency check runs, stops, or after it stopped or failed,
+  `dependency_check` gives its `op_id`, `commit`, `state` (`running`,
+  `stopping`, `stopped`, `failed`, or `passed`) and, when it failed, the
+  `message` to act on. On `restart_check`, the owner
+  [stopped](#stop_repository_check) this commit's dependency check or
+  baseline, and only [`retry_repository_check`](#retry_repository_check)
+  starts it again. After the baseline passes,
   `prepare_service_imports` waits for the owner to start design, and
   `checking_service_imports` means the server is checking the committed design.
   On `retry_service_imports`, `import_check_failure.message` explains why the
@@ -2546,6 +2700,10 @@ Saves the next revision of a change. `request_revision` names the latest
 revision the Architect read: the waiting proposed revision's, when one waits,
 otherwise the card's. It is checked when the call starts and again before the
 save.
+
+When checking a Design update, Highbay keeps the current revision and update
+assignment if it cannot confirm that its Go commands stopped. The call
+returns a [server fault that requires an operator check](#unconfirmed-studio-go-commands).
 
 | The change is | The revision |
 | --- | --- |
@@ -3557,6 +3715,7 @@ error means nothing was written; a warning means the mocks were written.
 | `working_folder_missing` (`409`) | The Builder's working folder is missing or not a directory. |
 | `working_copy_busy` (`409`) | Another operation is using the copy or an owner review is pending. The refusal says when the Builder can retry. |
 | `unprocessable` (`422`) | The working copy's module cannot be opened or read, the base commit's inventory does not list the service, or a client interface cannot be used to generate its mock (for example, a mock path held by a hand-written file). |
+| A server fault (`500`) for Go commands that may still run | Highbay could not confirm that the Go commands of mock generation stopped, even when the call was canceled: `Highbay could not confirm that the mock generation's Go commands stopped, so it kept their files. The person running Highbay must make sure none of them is still running before the mock generation runs again.` The kept folder and the cause are on the server trace only. |
 | A server fault (`500`) | Mock generation fails for another reason; the message states the failed phase and says to call `generate_code` again. |
 
 #### `check_project`
@@ -3649,7 +3808,15 @@ or a separate copy when the original tests need a separate run.
    message names it and asks the Builder to call `get_builder_assignment`.
 
 Checks and dependency updates share the developer's configured Go module
-and build caches. Dependency preparation can fetch modules. Tests reuse the
+and build caches. Dependency preparation can fetch modules. When Go fetches a
+module with Git, as it does for a private module or with `GOPROXY=direct`,
+dependency preparation and design evaluation set `fetch.unpackLimit=1` for
+that Git command only, so Git stores the received objects as one pack. This
+prevents an interrupted transfer from exposing individual objects to the next
+Go command, which would otherwise read them as the downloaded module. Git can
+leave temporary files in the module cache, such as a partial `tmp_pack_*`. This
+does not repair a module cache entry that an earlier interrupted download left
+incomplete. Tests reuse the
 prepared modules and use an operation-specific home and temporary directory
 for Go and test commands. Highbay uses a short physical execution path on
 the same filesystem as its project data when the system temporary folder
@@ -3889,6 +4056,18 @@ other edits aside, and call `check_project` or `get_builder_assignment` to
 move it to the new base. Other Builders' active slices move on their next
 call; checked slices are replayed onto the new base and checked again, and a
 slice that no longer passes returns to the queue with a finding.
+
+If Highbay cannot confirm that the Go commands validating new manifests
+stopped, it keeps the current base and returns a
+[server fault that requires an operator check](#unconfirmed-studio-go-commands).
+The same holds when Highbay cannot confirm that the Go commands rechecking a
+replayed slice stopped. That slice keeps its earlier check, and Highbay saves
+the base transition as stopped with that reason, even while the server is
+stopping, so a restart does not recheck the slice again. If that save fails,
+the transition stays pending, and a restarted server rechecks the slice while
+the earlier commands may still run.
+While a saved base transition has stopped, the project owner must address the
+reason and finish setup before a Builder can continue updating dependencies.
 
 The new base may only add runtime requirements. Highbay refuses, with
 `unprocessable`, a change of the module path; a removed or lowered `go`
@@ -4233,6 +4412,14 @@ design changed outside Highbay is refused as `conflict`):
 | Design dependencies | Evaluated with its own `go.mod` and `go.sum` under `GOWORK=off`, the design no longer compiles or resolves other design module versions (`Studio builds allow adding runtime libraries only while preserving design module versions`). |
 | Import check | The [import check](#import-check) of all services finds a violation unmatched by any [reviewed existing exceptions](#existing-service-import-exceptions) (`… violates Studio package boundaries (…): fix the forbidden imports or external client mocks and verify again`). |
 
+<a id="unconfirmed-studio-go-commands"></a>
+
+If Highbay cannot confirm that Go commands for one of these checks stopped,
+it keeps their files and returns a server fault (`500`). Verification starts
+no run and a live start keeps the current target. The person running Highbay
+checks that the commands have ended before running the operation again. The
+server trace records the cause and any retained folder.
+
 Tests a separate agent wrote run, like the application, as ordinary processes
 with your file and network access. Their program starts with
 only `PATH`, `TMPDIR` (a folder inside the run directory) and
@@ -4408,6 +4595,8 @@ A changed target returns `target_changed` with the accepted target the owner
 can review. A target whose candidate or tests are still being prepared
 returns `conflict`. If verification is unconfigured, Highbay returns
 `not_implemented`. A saved-input or start failure returns `unavailable`.
+Go commands that Highbay could not confirm stopped return a
+[server fault that requires an operator check](#unconfirmed-studio-go-commands).
 
 #### `list_target_verifications`
 
@@ -4694,9 +4883,9 @@ says what failed (the preparation's time limit or a server stop, a download
 of the module's dependencies that fails outside the Tester's changes, the
 generator and its phase, or writing the generated folder into the copy; for
 any other cause, the reason points at the server's trace) and the user's
-step, which ends with building the change again. In a build that is the
-Tester's only, Highbay verifies the base commit `g0` itself once it accepts
-the tests.
+step. If Highbay could not confirm the Go commands stopped, the person
+running Highbay checks that they ended before retrying. When only the Tester
+is assigned, Highbay verifies the base commit `g0` once it accepts the tests.
 
 **Limits and recovery.** Initial setup and preparing required tests each have
 a five-minute limit and continue if the page closes. When a build has already
@@ -4736,13 +4925,26 @@ compares it with the latest accepted target, including one still in setup.
 | Action | Request | Result |
 | --- | --- | --- |
 | `pause_build` | `POST /build/target/{target_id}/pause` | Paused target progress and any attached workers still running. Highbay stops managed workers and keeps their working copies. |
-| `resume_build` | `POST /build/target/{target_id}/resume` | Resumed progress. If the project moved and the design still applies, Highbay prepares a successor for the new project commit. |
+| `resume_build` | `POST /build/target/{target_id}/resume` | Resumed progress. If the project moved and the design still applies, Highbay accepts a successor for the new project commit. |
 | `finish_build_setup` | `POST /build/target/{target_id}/finish-setup` | Progress on the same target after retrying its saved preparation. |
 | `start_build_workers` | `POST /build/target/{target_id}/start-workers` | Target progress after starting missing workers for the ready build. |
 | `set_aside_change` | `POST /build/set-aside` with the exact agreement and its observed placement. | Workspace with the agreement set aside and any dependent designs awaiting reconciliation. |
 | `restore_set_aside_change` | `POST /build/set-aside/restore` with the exact agreement. | Workspace with the agreement waiting again. |
 | `rebuild_from_scratch` | `POST /build/target/{target_id}/rebuild` | A fresh build using the target's agreement list. Highbay checks the project branch and commit again, replaces its managed working copies and keeps committed work on the old branches. |
 | `run_checks_again` | `POST /build/target/{target_id}/check-again` with an ID from `checkable_merges`. | A new checks-only build at the current project commit. The earlier merge stays visible. |
+
+If an earlier target or dependency update stopped during setup, adding or
+setting aside an agreement saves the new selection and keeps the stopped step
+and its reason on the latest target. Resuming a paused build or restarting
+Highbay leaves that work stopped. After addressing the reason, use
+`finish_build_setup` with the latest accepted target ID.
+
+If Highbay could not confirm that its Go commands stopped, it keeps their
+files. The person running Highbay checks that the commands have ended before
+choosing **Retry build setup**. This includes rechecking a checked slice
+carried onto the new target; the slice keeps its earlier check. The stop
+holds only once it is saved: if that save fails, a restarted Highbay continues
+the preparation and runs its Go commands again.
 
 ### `defer_proposal`
 
@@ -4819,6 +5021,16 @@ against the build's saved Story:
      verification once the candidate is assembled;
    - `could_not_run`: a cause the Tester cannot fix, with the user's
      step.
+
+When Highbay cannot confirm that a report's Go commands stopped, it keeps the
+files they may still use and saves `could_not_run` for that report, even
+during shutdown. The person running Highbay checks that the commands ended
+before the Tester reports again: Highbay does not hold that next report, and
+checks it as usual. If saving the verdict also fails, the server trace
+records both failures and the report stays `reported`, so a check already
+queued or a server restart checks it again. That check prepares and builds
+the test module, which can run `go mod download`, while the earlier commands
+may still run.
 
 Highbay never shows the output of the dependency download, which may hold
 proxy settings, so it decides whose failure a failed download is from what it
@@ -6149,8 +6361,9 @@ Developers can opt in with the `herdr` build tag. With `hc`, `chorus`, and
 `redis-server` installed, the tagged test starts its own Redis process.
 
 The separate **Full / browser (Linux)** job runs native browser tests for
-sessions, phone layout, build and test review, keyboard access, and browser
-cleanup. The page-policy journey checks browser session recovery, vertical
+sessions, phone layout, build and test review, keyboard access, browser
+cleanup, stopping and restarting a first-use check, and confirming that a
+lost check's commands ended. The page-policy journey checks browser session recovery, vertical
 Story journeys, and layouts down to 375 pixels. See the exact selections in
 [the integration workflow](../.github/workflows/integration.yml). This job and
 the three UX scenario jobs restore the browser archive that the Linux producer

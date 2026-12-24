@@ -15,6 +15,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/procgroup"
 )
 
 // GenerateExternalMocks stages files in an isolated temporary directory under
@@ -68,6 +69,11 @@ func generateExternalMocks(
 		return nil, fmt.Errorf("create temp dir: %w", err)
 	}
 	defer func() {
+		// A load whose processes remain may still use the folder: keep it.
+		if stuck := (*procgroup.StopError)(nil); errors.As(retErr, &stuck) {
+			retErr = fmt.Errorf("%w; the temporary directory %s is kept because the load's processes may still use it", retErr, tmpDir)
+			return
+		}
 		opErr := retErr
 		if rmErr := os.RemoveAll(tmpDir); rmErr != nil {
 			retErr = errors.Join(retErr, fmt.Errorf("remove temp dir: %w", rmErr))
@@ -111,7 +117,7 @@ func generateExternalMocks(
 		"GOMODCACHE="+tc.modCache, "GOCACHE="+buildCacheDir, "GOENV=off",
 	)
 	loadCmd.Stdout, loadCmd.Stderr = io.Discard, io.Discard
-	if err := loadCmd.Run(); err != nil {
+	if err := runInGroup(loadCmd, ModuleCommandStop); err != nil {
 		return nil, fmt.Errorf("load external client module dependencies: %w", err)
 	}
 	tc.modCache, err = abspath.EvalMissing(tc.modCache)

@@ -6068,6 +6068,303 @@ func EncodeRerunBaselineCheckError(encoder func(context.Context, http.ResponseWr
 	}
 }
 
+// EncodeConfirmCheckStoppedResponse returns an encoder for responses returned
+// by the highbay confirm_check_stopped endpoint.
+func EncodeConfirmCheckStoppedResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+}
+
+// DecodeConfirmCheckStoppedRequest returns a decoder for requests sent to the
+// highbay confirm_check_stopped endpoint.
+func DecodeConfirmCheckStoppedRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.ConfirmCheckStoppedPayload, error) {
+	return func(r *http.Request) (*highbay.ConfirmCheckStoppedPayload, error) {
+		var payload *highbay.ConfirmCheckStoppedPayload
+		var (
+			opID string
+			err  error
+
+			params = mux.Vars(r)
+		)
+		opID = params["op_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("op_id", opID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return payload, err
+		}
+		payload = NewConfirmCheckStoppedPayload(opID)
+
+		return payload, nil
+	}
+}
+
+// EncodeConfirmCheckStoppedError returns an encoder for errors returned by the
+// confirm_check_stopped highbay endpoint.
+func EncodeConfirmCheckStoppedError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewConfirmCheckStoppedConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewConfirmCheckStoppedUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewConfirmCheckStoppedUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewConfirmCheckStoppedForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeStopRepositoryCheckResponse returns an encoder for responses returned
+// by the highbay stop_repository_check endpoint.
+func EncodeStopRepositoryCheckResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+}
+
+// DecodeStopRepositoryCheckRequest returns a decoder for requests sent to the
+// highbay stop_repository_check endpoint.
+func DecodeStopRepositoryCheckRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.StopRepositoryCheckPayload, error) {
+	return func(r *http.Request) (*highbay.StopRepositoryCheckPayload, error) {
+		var payload *highbay.StopRepositoryCheckPayload
+		var (
+			opID string
+			err  error
+
+			params = mux.Vars(r)
+		)
+		opID = params["op_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("op_id", opID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return payload, err
+		}
+		payload = NewStopRepositoryCheckPayload(opID)
+
+		return payload, nil
+	}
+}
+
+// EncodeStopRepositoryCheckError returns an encoder for errors returned by the
+// stop_repository_check highbay endpoint.
+func EncodeStopRepositoryCheckError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStopRepositoryCheckConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStopRepositoryCheckUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStopRepositoryCheckForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeRetryRepositoryCheckResponse returns an encoder for responses returned
+// by the highbay retry_repository_check endpoint.
+func EncodeRetryRepositoryCheckResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+}
+
+// DecodeRetryRepositoryCheckRequest returns a decoder for requests sent to the
+// highbay retry_repository_check endpoint.
+func DecodeRetryRepositoryCheckRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.RetryRepositoryCheckPayload, error) {
+	return func(r *http.Request) (*highbay.RetryRepositoryCheckPayload, error) {
+		var payload *highbay.RetryRepositoryCheckPayload
+		var (
+			opID string
+			err  error
+
+			params = mux.Vars(r)
+		)
+		opID = params["op_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("op_id", opID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return payload, err
+		}
+		payload = NewRetryRepositoryCheckPayload(opID)
+
+		return payload, nil
+	}
+}
+
+// EncodeRetryRepositoryCheckError returns an encoder for errors returned by
+// the retry_repository_check highbay endpoint.
+func EncodeRetryRepositoryCheckError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryRepositoryCheckConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryRepositoryCheckUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "not_implemented":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryRepositoryCheckNotImplementedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotImplemented)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryRepositoryCheckUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryRepositoryCheckForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeGetBaselineTestFailuresResponse returns an encoder for responses
 // returned by the highbay get_baseline_test_failures endpoint.
 func EncodeGetBaselineTestFailuresResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -20700,8 +20997,7 @@ func marshalHighbayServiceStartupApprovedToServiceStartupApprovedResponseBody(v 
 // *highbay.WorkspaceAdoption.
 func marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(v *highbay.WorkspaceAdoption) *WorkspaceAdoptionResponseBody {
 	res := &WorkspaceAdoptionResponseBody{
-		DependencyCheckFailure: v.DependencyCheckFailure,
-		NextAction:             string(v.NextAction),
+		NextAction: string(v.NextAction),
 	}
 	if v.Repository != nil {
 		res.Repository = marshalHighbayRepositoryInspectionToRepositoryInspectionResponseBody(v.Repository)
@@ -20712,11 +21008,17 @@ func marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(v *highbay.W
 	if v.PreviousBaseline != nil {
 		res.PreviousBaseline = marshalHighbayBaselineCheckToBaselineCheckResponseBody(v.PreviousBaseline)
 	}
+	if v.DependencyCheck != nil {
+		res.DependencyCheck = marshalHighbayDependencyCheckToDependencyCheckResponseBody(v.DependencyCheck)
+	}
 	if v.ImportCheckFailure != nil {
 		res.ImportCheckFailure = marshalHighbayServiceImportCheckFailureToServiceImportCheckFailureResponseBody(v.ImportCheckFailure)
 	}
 	if v.ServiceImports != nil {
 		res.ServiceImports = marshalHighbayServiceImportReviewToServiceImportReviewResponseBody(v.ServiceImports)
+	}
+	if v.UnconfirmedCheck != nil {
+		res.UnconfirmedCheck = marshalHighbayUnconfirmedCheckToUnconfirmedCheckResponseBody(v.UnconfirmedCheck)
 	}
 
 	return res
@@ -20899,6 +21201,20 @@ func marshalHighbayBaselineCheckToBaselineCheckResponseBody(v *highbay.BaselineC
 	return res
 }
 
+// marshalHighbayDependencyCheckToDependencyCheckResponseBody builds a value of
+// type *DependencyCheckResponseBody from a value of type
+// *highbay.DependencyCheck.
+func marshalHighbayDependencyCheckToDependencyCheckResponseBody(v *highbay.DependencyCheck) *DependencyCheckResponseBody {
+	res := &DependencyCheckResponseBody{
+		OpID:    v.OpID,
+		Commit:  string(v.Commit),
+		State:   v.State,
+		Message: v.Message,
+	}
+
+	return res
+}
+
 // marshalHighbayServiceImportCheckFailureToServiceImportCheckFailureResponseBody
 // builds a value of type *ServiceImportCheckFailureResponseBody from a value
 // of type *highbay.ServiceImportCheckFailure.
@@ -20985,6 +21301,22 @@ func marshalHighbayServiceFilesWithoutOwnerToServiceFilesWithoutOwnerResponseBod
 	res := &ServiceFilesWithoutOwnerResponseBody{
 		Count: v.Count,
 		File:  v.File,
+	}
+
+	return res
+}
+
+// marshalHighbayUnconfirmedCheckToUnconfirmedCheckResponseBody builds a value
+// of type *UnconfirmedCheckResponseBody from a value of type
+// *highbay.UnconfirmedCheck.
+func marshalHighbayUnconfirmedCheckToUnconfirmedCheckResponseBody(v *highbay.UnconfirmedCheck) *UnconfirmedCheckResponseBody {
+	res := &UnconfirmedCheckResponseBody{
+		OpID:            v.OpID,
+		Check:           v.Check,
+		Commit:          string(v.Commit),
+		ModulePath:      v.ModulePath,
+		StartedAt:       v.StartedAt,
+		AcceptsRequests: v.AcceptsRequests,
 	}
 
 	return res

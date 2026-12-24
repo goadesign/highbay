@@ -64,10 +64,14 @@ var _ = Service("Orders", func() { Method("Get", func() {}) })
 	runBrowserGit(t, repo, paths...)
 	runBrowserGit(t, repo, "commit", "-m", "Set up a Goa design below the dependency floor")
 
+	// The test executable's fixture helper runs the saved dependency check in
+	// the real check helper, which finds the floor this commit is below.
+	self, err := os.Executable()
+	require.NoError(t, err)
 	vp := startViewsProject(t, controlplane.Options{
 		WorkspaceDir: repo, ObserveWorkspace: controlplane.ObserveLocalWorkspace,
 		CheckTimeout: time.Minute,
-		CheckHelper:  func() *exec.Cmd { return exec.Command("false") },
+		CheckHelper:  func() *exec.Cmd { return exec.Command(self, "fixture-check") },
 	})
 	link, err := vp.link()
 	require.NoError(t, err)

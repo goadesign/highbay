@@ -14,7 +14,9 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
+	goa "goa.design/goa/v3/pkg"
 
 	"github.com/goadesign/highbay/internal/procgroup"
 )
@@ -41,6 +43,56 @@ const (
 	checkGoStopTimeout = 5 * time.Second
 )
 
+// errCheckCommandsMayRun is the project server's answer when a check
+// helper exits and leaves its operation's active marker: the helper kept
+// the check's files after a stop it could not confirm, or died while its Go
+// commands ran. Whatever the helper reported is traced, never returned.
+var errCheckCommandsMayRun = errors.New(
+	"the check's Go commands may still be running, so Highbay kept its files")
+
+// goCommandsMayRun reports whether err says Go commands Highbay started may
+// still be running: a process group whose stop could not be confirmed, in
+// this process, or a check helper that left its operation's active marker.
+// It is the one test for that fact; the messages below and every caller that
+// keeps such an error from being saved as an ordinary failure use it.
+func goCommandsMayRun(err error) bool {
+	return errors.As(err, new(*procgroup.StopError)) || errors.Is(err, errCheckCommandsMayRun)
+}
+
+// stopUnconfirmed explains to the person a step, such as "service check",
+// whose Go commands Highbay could not confirm stopped, as goCommandsMayRun
+// reads err. Their files are kept and nothing retries on its own. ok is
+// false for any other err.
+func stopUnconfirmed(err error, step string) (message string, ok bool) {
+	if !goCommandsMayRun(err) {
+		return "", false
+	}
+	return "Highbay could not confirm that the " + step + "'s Go commands stopped, so it kept their files. " +
+		"Make sure none of them is still running, then retry the " + step + ".", true
+}
+
+// unconfirmedStopFault is the one refusal an API caller gets when err, from
+// the Go commands Highbay ran for step (such as "mock generation"), says
+// they may still run, as goCommandsMayRun reads it. Highbay could not
+// confirm those commands stopped and kept their files. It still admits a
+// later run of step, which would work beside them, so the message asks the
+// person running Highbay to make sure they ended and does not suggest
+// calling again. Callers check it first, before a cancellation or a
+// caller-fixable failure, and return the fault unchanged. Its message names
+// no folder or process group; err, which does, goes only to span. ok is
+// false, and span is left alone, for any other err.
+func unconfirmedStopFault(span trace.Span, err error, step string) (fault error, ok bool) {
+	if !goCommandsMayRun(err) {
+		return nil, false
+	}
+	message := "Highbay could not confirm that the " + step + "'s Go commands stopped, so it kept their files. " +
+		"The person running Highbay must make sure none of them is still running before the " + step +
+		" runs again."
+	span.RecordError(err)
+	span.SetStatus(codes.Error, message)
+	return goa.Fault("%s", message), true
+}
+
 // runGo executes a command from its selected module in the operation's source.
 func (op *checkOperation) runGo(
 	ctx context.Context, mod, step string, args ...string,
@@ -49,25 +101,33 @@ func (op *checkOperation) runGo(
 	return op.runGoAt(ctx, mod, step, dir, args...)
 }
 
-// runGoAt prepares the private Go home before the first command that uses
-// the accepted source. Go's telemetry process can outlive its command group
-// and write into that home during cleanup. The setting command runs outside
-// the copied source with the private environment, including for downloads
-// that will use the developer's home to resolve modules.
+// runGoAt runs a command in the named directory after preparing its private home.
 func (op *checkOperation) runGoAt(
 	ctx context.Context, mod, step, dir string, args ...string,
 ) (moduleOutcome, bool, error) {
-	if !op.goHomeReady {
-		failure, ok, err := op.runGoCommand(ctx, ".", "telemetry", op.workPath("."), "telemetry", "off")
-		if err != nil {
-			return moduleOutcome{}, false, err
-		}
-		if !ok {
-			return moduleOutcome{}, false, fmt.Errorf("disable Go telemetry in the check's private home: go telemetry off exited %d", failure.exitCode)
-		}
-		op.goHomeReady = true
+	if err := op.prepareCheckGoHome(ctx); err != nil {
+		return moduleOutcome{}, false, err
 	}
 	return op.runGoCommand(ctx, mod, step, dir, args...)
+}
+
+// prepareCheckGoHome disables telemetry once before commands can use the
+// accepted source. A background telemetry process could write into that home
+// while cleanup removes it. The settings command uses the private home even
+// when the next command will resolve dependencies with the developer's home.
+func (op *checkOperation) prepareCheckGoHome(ctx context.Context) error {
+	if op.goHomeReady {
+		return nil
+	}
+	failure, ok, err := op.runGoCommand(ctx, ".", "telemetry", op.workPath("."), "telemetry", "off")
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("disable Go telemetry in the check's private home: go telemetry off exited %d", failure.exitCode)
+	}
+	op.goHomeReady = true
+	return nil
 }
 
 // runGoCommand supervises one Go invocation, saves its output, and reports

@@ -4,8 +4,11 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +17,95 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestBaselineLocalWorkBudget holds one Go step of a real baseline at a time
+// and checks the result the owner reads from the server: only the dependency
+// download may outlast the local limit. The Go command is a shell script, so
+// starting a command costs the budget almost nothing, as it does for Go. Each
+// command records that it started, the test command with its proxy setting,
+// and a held command records that it ran to the end. A held step that stops
+// honoring the limit ends on its own after holdBound, so the case fails
+// instead of waiting. The limit also covers the check's own work before its
+// first Go command, such as exporting the commit and reading the Go settings:
+// about a second, and up to two and a half on a loaded machine. The limit
+// leaves room for that, so each case reaches the step it holds. The cases run
+// in parallel, each with its own repository and server. Each server names its
+// Go command in its helper's environment, where testGoToolchain reads it, so
+// no case changes the environment of the test process.
+func TestBaselineLocalWorkBudget(t *testing.T) {
+	t.Parallel()
+	const limit, holdBound = 5 * time.Second, 20 * time.Second
+	timeLimit := new(genhighbay.BaselineFailureReason("time_limit"))
+	for _, tc := range []struct {
+		name   string
+		hold   string
+		delay  time.Duration
+		events []string
+		state  string
+		reason *genhighbay.BaselineFailureReason
+	}{
+		{
+			name: "download can take longer than the local limit", hold: "mod", delay: limit + limit/4,
+			events: []string{"start telemetry", "start mod", "done mod", "start test GOPROXY=off"}, state: "passed",
+		},
+		{
+			name: "telemetry setup uses the local limit", hold: "telemetry", delay: holdBound,
+			events: []string{"start telemetry"}, state: "interrupted", reason: timeLimit,
+		},
+		{
+			name: "offline tests use the local limit", hold: "test", delay: holdBound,
+			events: []string{"start telemetry", "start mod", "start test GOPROXY=off"}, state: "interrupted",
+			reason: timeLimit,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			repo := realTempDir(t)
+			writeTree(t, repo, map[string]string{
+				"go.mod":  "module example.com/shop\n\ngo 1.27\n",
+				"main.go": "package main\n\nfunc main() {}\n",
+			})
+			require.NoError(t, initCommittedFixtureGit(repo))
+			commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+			dir := t.TempDir()
+			events := filepath.Join(dir, "events")
+			goCommand := filepath.Join(dir, "go")
+			quoted := "'" + strings.ReplaceAll(events, "'", `'"'"'`) + "'"
+			script := fmt.Sprintf(`#!/bin/sh
+if [ "$1" = test ]; then echo "start $1 GOPROXY=$GOPROXY" >> %[1]s; else echo "start $1" >> %[1]s; fi
+if [ "$1" = %[2]s ]; then sleep %[3]s; echo "done $1" >> %[1]s; fi
+`, quoted, tc.hold, strconv.FormatFloat(tc.delay.Seconds(), 'f', -1, 64))
+			require.NoError(t, os.WriteFile(goCommand, []byte(script), 0o700))
+			helper := testCheckHelper(t)
+			team := testTeamBinding()
+			cp := newControlPlane(t, Options{
+				CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+				CheckHelper: func() *exec.Cmd {
+					cmd := helper()
+					cmd.Env = append(cmd.Env, testGoExecutableEnv+"="+goCommand)
+					return cmd
+				},
+				CheckTimeout: limit,
+			})
+			owner := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+			accepted, err := cp.RunBaselineCheck(owner, &genhighbay.RunBaselineCheckPayload{Commit: commit})
+			require.NoError(t, err)
+			settleChecks(t, cp)
+			view, err := cp.GetWorkspace(owner)
+			require.NoError(t, err)
+			require.NotNil(t, view.Adoption)
+			require.NotNil(t, view.Adoption.Baseline)
+			result := view.Adoption.Baseline
+			assert.Equal(t, accepted.OpID, result.OpID)
+			assert.Equal(t, commit, result.Commit)
+			raw, err := os.ReadFile(events)
+			require.NoError(t, err)
+			assert.Equal(t, tc.events, strings.Split(strings.TrimSpace(string(raw)), "\n"))
+			assert.Equal(t, tc.state, result.State)
+			assert.Equal(t, tc.reason, result.FailureReason)
+		})
+	}
+}
 
 // TestInterruptedBaselineKeepsNamedFailures reopens a canceled check after
 // an earlier failed verdict, then retries without reusing either verdict.
@@ -113,6 +205,21 @@ while :; do sleep 1; done
 	require.Len(t, source.Files, 1)
 	assert.Equal(t, "main_test.go", source.Files[0].Path)
 	assert.Equal(t, testSource, source.Files[0].Text)
+
+	// A retry whose admission is published but not flushed runs no tests,
+	// since a restart of the computer could bring back the record before it.
+	restore := failAdoptionFlushes(t, cp, everyAdoption)
+	_, err = cp.RunBaselineCheck(owner, request)
+	restore()
+	assertRefusalSays(t, err, "fault", "did not start the baseline tests")
+	view, err = cp.GetWorkspace(owner)
+	require.NoError(t, err)
+	unflushed := view.Adoption.Baseline
+	assert.NotEqual(t, accepted.OpID, unflushed.OpID)
+	assert.Equal(t, "interrupted", unflushed.State)
+	assert.Equal(t, new("Highbay has no result for this check."), unflushed.Message)
+	assert.NoDirExists(t, filepath.Join(cp.checkWorkDir, unflushed.OpID), "no helper ran")
+	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), view.Adoption.NextAction)
 
 	retry, err := cp.RunBaselineCheck(owner, request)
 	require.NoError(t, err)
@@ -237,6 +344,13 @@ func TestSettleBaselineOutcomeKeepsTheOwnerCause(t *testing.T) {
 			name: "specific refusal survives deadline", cause: errCheckTimeLimit,
 			err:   genhighbay.MakeUnavailable(errors.New("Go is unavailable")),
 			state: "setup_failed", message: "Go is unavailable",
+		},
+		{
+			name: "Go commands that may still run outrank the deadline", cause: errCheckTimeLimit,
+			err: errCheckCommandsMayRun, state: "interrupted",
+			reason: new(genhighbay.BaselineFailureReason("cleanup_failed")),
+			message: "Highbay could not confirm that the baseline check's Go commands stopped, so it kept their files. " +
+				"Make sure none of them is still running, then retry the baseline check.",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

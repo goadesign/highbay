@@ -18,6 +18,25 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 )
 
+// serviceCheckFailure is what the workspace says about a service check that
+// ended in failure, under the check's ctx, after its step explained it with
+// message. Go commands that may still be running outrank the time limit that
+// usually ended them, since they change what the person checks before a retry.
+func serviceCheckFailure(ctx context.Context, failure error, message string) string {
+	if stuck, unconfirmed := stopUnconfirmed(failure, "service check"); unconfirmed {
+		return stuck
+	}
+	switch {
+	case errors.Is(context.Cause(ctx), errCheckTimeLimit):
+		return "The service check timed out. Retry the check on this commit."
+	case ctx.Err() != nil:
+		return "The service check stopped before it finished. Retry the check on this commit."
+	case message == "":
+		return "Highbay could not finish checking the service inventory. Retry the check on this commit."
+	}
+	return message
+}
+
 // needsDesignCheck keeps evaluation separate from the static baseline scan.
 func (saved savedAdoption) needsDesignCheck() bool {
 	return saved.Baseline != nil && saved.Baseline.State == "passed" &&
@@ -55,7 +74,7 @@ func (c *ControlPlane) acceptDesignCheckRetry(delivery *briefDelivery) error {
 		return err
 	}
 	changed := false
-	if result := c.adoptionDependencyResult(saved, *delivery.DesignTarget); result != nil && result.State == "failed" {
+	if result := c.adoptionDependencyResult(saved, *delivery.DesignTarget); result != nil && result.retriedByPerson() {
 		saved.Dependencies = nil
 		changed = true
 	}
@@ -112,7 +131,22 @@ func (c *ControlPlane) finishDesignImports(
 	defer func() { endCheckRequestSpan(span, retErr) }()
 	dir := filepath.Join(c.checkWorkDir, opID)
 	scan, message, failure := c.generateDesignImports(ctx, insp, target, dir)
+	return c.settleDesignImports(ctx, target, opID, dir, scan, message, failure)
+}
 
+// settleDesignImports saves what the check of opID found, under ctx, the
+// check's own context: its report, or its failure with the step's message.
+// It releases the check's slot. The saved baseline must still be opID's on
+// target, so a replacement is never overwritten. A report or an ordinary
+// failure also needs the checkout and an owner request naming target, read
+// now: during shutdown that read fails and nothing is saved, so the next
+// server runs the check again. A failure whose Go commands may still run is
+// saved without that read, so no server starts the check on its own again
+// while they may still use its files; only an owner's retry clears it.
+func (c *ControlPlane) settleDesignImports(
+	ctx context.Context, target adoptionTarget, opID, dir string,
+	scan serviceImportScan, message string, failure error,
+) error {
 	// A different checkout or a request whose owner chose a new scope
 	// cannot inherit either a report or permission to start design.
 	c.workspaceMu.RLock()
@@ -127,23 +161,17 @@ func (c *ControlPlane) finishDesignImports(
 	if !c.sameAdoptionTarget(current.BaselineTarget, target) || current.Baseline == nil || current.Baseline.OpID != opID {
 		return adoptionNotReady()
 	}
-	if err := c.requireDesignStart(c.serverCtx, target); err != nil {
-		return err
+	if _, unconfirmed := stopUnconfirmed(failure, "service check"); !unconfirmed {
+		if err := c.requireDesignStart(c.serverCtx, target); err != nil {
+			return err
+		}
 	}
 	if failure == nil {
 		failure = scan.publish(dir)
 		message = "Highbay checked the service boundaries but could not save the findings. Retry the service check."
 	}
 	if failure != nil {
-		switch {
-		case errors.Is(context.Cause(ctx), errCheckTimeLimit):
-			message = "The service check timed out. Retry the check on this commit."
-		case ctx.Err() != nil:
-			message = "The service check stopped before it finished. Retry the check on this commit."
-		case message == "":
-			message = "Highbay could not finish checking the service inventory. Retry the check on this commit."
-		}
-		current.ImportCheckFailure = &genhighbay.ServiceImportCheckFailure{Message: message}
+		current.ImportCheckFailure = &genhighbay.ServiceImportCheckFailure{Message: serviceCheckFailure(ctx, failure, message)}
 		return errors.Join(failure, c.cards.saveAdoption(current))
 	}
 	_, err = c.saveCheckedAdoption(current)
@@ -196,7 +224,7 @@ func (c *ControlPlane) generateDesignImports(
 	if err != nil {
 		return serviceImportScan{}, prepare, err
 	}
-	defer func() { retErr = errors.Join(retErr, os.RemoveAll(snapshot)) }()
+	defer func() { retErr = releaseExport(snapshot, retErr) }()
 	if err := exportBaselineModule(ctx, insp.GitRoot, insp.ModulePrefix, string(target.Commit), snapshot); err != nil {
 		return serviceImportScan{}, prepare, err
 	}
@@ -213,7 +241,11 @@ func (c *ControlPlane) generateDesignImports(
 		Files: files, Source: designeval.SourceFromRoot(root),
 	})
 	if err != nil {
-		return serviceImportScan{}, designeval.GenerationDiagnosticSummary(err) + "\nCommit any fixes, then retry.", err
+		remedy := "\nRetry the check on this commit."
+		if designeval.FailedOnModule(err) {
+			remedy = "\nCommit any fixes, then retry."
+		}
+		return serviceImportScan{}, designeval.GenerationDiagnosticSummary(err) + remedy, err
 	}
 	raw, ok := generated[importguard.InventoryPath]
 	if !ok {

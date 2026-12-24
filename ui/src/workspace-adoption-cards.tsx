@@ -5,12 +5,13 @@ import { BriefView } from "./features/brief/brief-view";
 import { AdoptionPanel, ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
 import { RepositoryFindingFiles } from "./features/project/repository-finding-files";
 import { RepositoryMigrationPanel } from "./features/project/migration-panel";
+import { UnconfirmedCheckNotice } from "./features/project/unconfirmed-check";
 import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
-  adoptionReadinessBadge, currentBaselineRecovery, currentServiceImports, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
-  needsAdoptionStrategy, needsServiceChoice,
-  resolveServiceSelection, resolveStrategySelection, serviceCheckStep, shortCommit,
-  type AdoptionService, type AdoptionStrategy,
+  adoptionReadinessBadge, currentBaselineRecovery, currentServiceImports, dependencyCheckFailure, designStartNotice, hasServiceCheck,
+  isUnblockedNewWorkspace, needsAdoptionStrategy, needsServiceChoice, requestWaitsOnCheck,
+  resolveServiceSelection, resolveStrategySelection, serviceCheckStep, shortCommit, stoppableCheck,
+  type AdoptionService, type AdoptionStrategy, type OpenRequestCheck,
 } from "./domain/adoption";
 import type { WorkspaceAddress } from "./domain/journey";
 import { migrationOffersImportReview } from "./domain/migration";
@@ -39,6 +40,8 @@ export interface AdoptionCardsOptions {
   baselineContinuesRequest?: boolean;
   hasUnsavedRequest?: boolean;
   inFeatureBrief?: boolean;
+  // openRequest says how the checkout's check bears on the open saved request.
+  openRequest?: OpenRequestCheck;
   migrationDetailsShown?: boolean;
   placement?: "above" | "below";
 }
@@ -67,6 +70,30 @@ export interface WorkspaceAdoptionCardsProps {
   onOpenTerminal: (role: TeamRoleState) => void;
   onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => Promise<boolean>;
+}
+
+// CheckNotice shows the server's answer to the owner's last Confirm, Stop or
+// Restart of a repository check. Each page places it just before the step it
+// offers next. Focus that fell to the page, or to the stage holding the
+// notice, moves here once, so the next Tab reaches that step; the browser
+// scrolls only to bring the notice into view.
+function CheckNotice({ message, adoption }: { message: string; adoption: AdoptionController }) {
+  return (
+    <p
+      className="workspace-error"
+      role="alert"
+      tabIndex={-1}
+      ref={(node) => {
+        const active = document.activeElement;
+        if (node !== null && adoption.takeCheckNoticeFocus() &&
+            (active === document.body || (active instanceof HTMLElement && active.contains(node)))) {
+          node.focus();
+        }
+      }}
+    >
+      {message}
+    </p>
+  );
 }
 
 function workerAttentionTerminal(
@@ -120,7 +147,12 @@ export function WorkspaceAdoptionCards({
   const discardedNotice = discardedRepairNotice(testRepair);
   const underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== undefined;
   const migrationCheckAction = migration === undefined ? undefined : serviceCheckStep(workspaceAdoption, migration);
-  const showAdoptionPanel = !underway && workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption) &&
+  // A check Highbay lost track of is the one repository step on every commit,
+  // so its notice takes the place of the readiness panel.
+  const unconfirmedCheck = workspaceAdoption?.unconfirmed_check;
+  const confirmation = unconfirmedCheck === undefined ? undefined : adoption.confirmationFor(unconfirmedCheck.op_id);
+  const showAdoptionPanel = unconfirmedCheck === undefined && !underway && workspaceAdoption !== undefined &&
+    !isUnblockedNewWorkspace(workspaceAdoption) &&
     !(migration !== undefined && migrationCheckAction === undefined && hasServiceCheck(workspaceAdoption)) &&
     !(activeRepair !== undefined && activeRepair.reason.type !== "failed_baseline" &&
       workspaceAdoption.next_action === "prepare_dependency_update");
@@ -128,8 +160,12 @@ export function WorkspaceAdoptionCards({
   const showMigrationPanel = migration !== undefined &&
     !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== undefined ||
       migrationOffersImportReview(migration) || (migration.state === "ready" && migration.migration_commit === undefined)));
-  if (!showAdoptionPanel && activeRepair === undefined && !showMigrationPanel &&
-      discardedNotice === undefined && !showEarlierOutput) return null;
+  // The server's answer to the owner's last Confirm, Stop or Restart stays
+  // readable when no panel for that check remains. The saved request page
+  // places it before its own next step instead.
+  const checkNotice = options?.inFeatureBrief ? null : adoption.checkNotice();
+  if (checkNotice === null && unconfirmedCheck === undefined && !showAdoptionPanel && activeRepair === undefined &&
+      !showMigrationPanel && discardedNotice === undefined && !showEarlierOutput) return null;
   const repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal);
   const evidence = adoption.state.evidence;
   const selectedFindingFile = evidence?.kind === "repository_file" ? evidence.read.selected : undefined;
@@ -156,6 +192,11 @@ export function WorkspaceAdoptionCards({
     }
     : undefined;
   const checkedCommit = shortCommit(migrationCheck?.baseline?.commit);
+  // While a migration holds the request, its panel presents the running
+  // dependency check in Discover, with its Stop.
+  const migrationPresentsCheck = showMigrationPanel && migrationCheck !== undefined && !options?.inFeatureBrief;
+  const migrationStop = migrationPresentsCheck ? stoppableCheck(migrationCheck) : undefined;
+  const migrationStopChange = migrationStop === undefined ? undefined : adoption.checkChangeFor(migrationStop.opID);
   const homeServiceAction = !options?.inFeatureBrief && migration === undefined &&
     (workspaceAdoption?.next_action === "retry_service_imports" || workspaceAdoption?.next_action === "retry_design_dependencies")
     ? {
@@ -168,6 +209,7 @@ export function WorkspaceAdoptionCards({
     : undefined;
   return (
     <>
+      {checkNotice === null ? null : <CheckNotice message={checkNotice} adoption={adoption} />}
       {discardedNotice === undefined ? null : <p className="repair-copy repair-discard-notice">{discardedNotice}</p>}
       {activeRepair === undefined ? null : (
         <TestRepairPanel
@@ -208,11 +250,14 @@ export function WorkspaceAdoptionCards({
                 migrationCheckAction === "retry_design_dependencies"
                 ? "Your request stays saved while Highbay checks its design dependencies."
                 : `Tests passed on commit ${checkedCommit}. Your request stays saved while you check its service boundaries.`,
-              failure: migrationCheck.dependency_check_failure ?? migrationCheck.import_check_failure?.message,
+              failure: dependencyCheckFailure(migrationCheck) ?? migrationCheck.import_check_failure?.message,
               notice: designStartNotice(migrationCheck, { commit: checkedCommit }),
               starting: startingSavedBrief,
               retryError: startSavedBriefMessage,
               onRetry: onRetryServiceCheck,
+              onStop: migrationStop === undefined ? undefined : () => void adoption.stopCheck(migrationStop),
+              stopping: migrationStopChange?.pending === "stop",
+              stopError: migrationStopChange?.error ?? null,
             }}
           inFeatureBrief={options?.inFeatureBrief}
           placement={options?.placement}
@@ -231,12 +276,35 @@ export function WorkspaceAdoptionCards({
           onRefresh={onRefresh}
         />
       )}
+      {unconfirmedCheck === undefined ? null : (
+        <UnconfirmedCheckNotice
+          key={unconfirmedCheck.op_id}
+          check={unconfirmedCheck}
+          disabled={disabled}
+          confirming={confirmation?.pending === "confirm"}
+          error={confirmation?.error ?? null}
+          placement={options?.placement}
+          namedByStage={options?.inFeatureBrief}
+          guideOpen={adoption.isCheckGuideOpen(unconfirmedCheck.op_id)}
+          onOpenGuide={() => adoption.openCheckGuide(unconfirmedCheck.op_id)}
+          onCloseGuide={adoption.closeEvidence}
+          onConfirm={(opID) => void adoption.confirmCheckStopped(opID)}
+        />
+      )}
       {showAdoptionPanel ? (
         <AdoptionPanel
           adoption={workspaceAdoption}
           disabled={disabled}
           startingBaseline={adoption.state.baseline.pending === "start"}
           baselineError={adoption.state.baseline.error}
+          checkControls={{
+            changeFor: adoption.checkChangeFor,
+            // While a migration holds the request, its panel presents the
+            // running dependency check, its Stop and that Stop's refusal.
+            onStop: migrationPresentsCheck ? undefined : (check) => void adoption.stopCheck(check),
+            onRestart: (check) => void adoption.restartCheck(check),
+            takeRestartFocus: adoption.takeRestartFocus,
+          }}
           canStartRepair={canStartTestRepair(workspaceAdoption, testRepair)}
           startingRepair={adoption.state.repair.pending === "start"}
           repairError={adoption.state.repair.error}
@@ -251,6 +319,7 @@ export function WorkspaceAdoptionCards({
           outputOpen={workspaceAdoption.baseline !== undefined && adoption.isOutputOpen(workspaceAdoption.baseline.op_id)}
           placement={options?.placement}
           inFeatureBrief={options?.inFeatureBrief}
+          openRequest={options?.openRequest}
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
           onRerunBaseline={(opID) => void adoption.rerunBaseline(opID)}
           onStartRepair={(commit) => void adoption.startTestRepair(commit)}
@@ -367,7 +436,15 @@ export function WorkspaceBriefStage({
     brief.delivery.commit !== currentCommit;
   const originalProof = testRepair?.candidate?.original_test_proof;
   const activeRepair = isActiveTestRepair(testRepair) ? testRepair : undefined;
+  // A request that waits only on a check of its own commit is simply saved:
+  // the check's card owns the state, and the request names the commit.
+  const waitsOnCheck = designAddress === undefined && migrationForBrief === undefined && activeRepair === undefined &&
+    requestWaitsOnCheck(workspaceAdoption, brief.delivery?.commit);
+  // The server advances only the requests saved on the checked-out commit,
+  // so a check of another commit leaves this request where it was saved.
+  const openRequest: OpenRequestCheck | undefined = waitsOnCheck ? "waits" : staleSavedBrief ? "other_commit" : undefined;
   const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption);
+  const checkNotice = adoption.checkNotice();
   const adoptionPanel = !showAdoptionPanel && activeRepair === undefined && migrationForBrief === undefined
     ? undefined
     : (
@@ -390,6 +467,7 @@ export function WorkspaceBriefStage({
           baselineContinuesRequest: migrationForBrief === undefined && brief.action === "none" &&
             brief.delivery?.state === "queued" && brief.delivery.commit === currentCommit,
           inFeatureBrief: true,
+          openRequest,
           migrationDetailsShown: canStartSaved && postMigrationReady && migrationForBrief.migration_commit !== undefined,
           placement: canStartSaved ? "below" : "above",
         }}
@@ -412,6 +490,8 @@ export function WorkspaceBriefStage({
       testRepair={testRepair}
       migration={migrationForBrief}
       adoptionPanel={adoptionPanel}
+      checkNotice={checkNotice === null ? undefined : <CheckNotice message={checkNotice} adoption={adoption} />}
+      waitsOnCheck={waitsOnCheck}
       onOpenStartingOutput={adoption.openBaselineOutput}
       originalRepairEvidence={testRepair !== undefined && originalProof !== undefined && originalProofDiverged(originalProof) ? (
         <RepairCheckCard heading="Original tests against the fix" kind="original" check={originalProof} commit={testRepair.base_commit}

@@ -15,7 +15,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 
+	"github.com/goadesign/highbay/internal/gitenv"
 	"github.com/goadesign/highbay/verify/candidate"
 	"golang.org/x/mod/modfile"
 )
@@ -106,6 +108,11 @@ const (
 	// the exact version the target selects.
 	harnessStoryModule = "github.com/goadesign/highbay/story"
 )
+
+// ModuleCommandStop gives a Go module command and any Git children time to
+// release their fetch locks before a forced stop. The design evaluator and
+// test writer send it to the command's process group on cancellation.
+const ModuleCommandStop = syscall.SIGTERM
 
 // prepareHarnessModule makes buildDir a module that builds the evaluator
 // program against the target module staged in buildDir/target, using exactly
@@ -438,11 +445,12 @@ func (g goCommand) run(ctx context.Context, dir, logPath string, args ...string)
 }
 
 // runTo runs one go command in dir with stdout in outPath and stderr in
-// logPath. The environment is replaced (GoEnv): cgo is off, workspaces
-// and toolchain switching are off, GOFLAGS is fixed to
-// candidate.CompileGOFLAGS rather than inherited, so no caller setting
-// such as -toolexec reaches the command, and only the operator's module
-// download settings are passed through.
+// logPath, in its own process group (runInGroup): a canceled command and the
+// git fetches it started stop before runTo returns. The environment is
+// replaced (GoEnv): cgo is off, workspaces and toolchain switching are off,
+// GOFLAGS is fixed to candidate.CompileGOFLAGS rather than inherited, so no
+// caller setting such as -toolexec reaches the command, and only the
+// operator's module download settings are passed through.
 func (g goCommand) runTo(ctx context.Context, dir, logPath, outPath string, args ...string) error {
 	stdout, err := os.Create(outPath)
 	if err != nil {
@@ -460,7 +468,7 @@ func (g goCommand) runTo(ctx context.Context, dir, logPath, outPath string, args
 	cmd.Dir = dir
 	cmd.Env = GoEnv()
 	cmd.Stdout, cmd.Stderr = stdout, stderr
-	if err := cmd.Run(); err != nil {
+	if err := runInGroup(cmd, ModuleCommandStop); err != nil {
 		return fmt.Errorf("go %s: %w%s", strings.Join(args, " "), err, tail(logPath))
 	}
 	return nil
@@ -474,7 +482,9 @@ func (g goCommand) runTo(ctx context.Context, dir, logPath, outPath string, args
 // the other download settings) when set, but cgo, workspaces and
 // toolchain switching are off, and GOFLAGS is fixed to
 // candidate.CompileGOFLAGS instead of inherited: the same compile flags
-// candidate builds use, so both select the same build-cache entries.
+// candidate builds use, so both select the same build-cache entries. Git keeps
+// incoming fetches packed to avoid storing loose objects from an incomplete
+// transfer.
 func GoEnv() []string {
 	env := []string{
 		"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"),
@@ -486,7 +496,7 @@ func GoEnv() []string {
 			env = append(env, name+"="+v)
 		}
 	}
-	return env
+	return gitenv.WithPackedFetches(env)
 }
 
 // tail returns the end of a log file for an error message.

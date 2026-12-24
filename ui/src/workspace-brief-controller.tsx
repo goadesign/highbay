@@ -8,8 +8,8 @@ import { ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } fr
 import { AgentDiscoveryNotice, LaunchChoicesBox } from "./ui";
 import {
   adoptionBlocksStart, canStartRepositoryBrief, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
-  hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
-  shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
+  checkSubject, hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
+  restartableCheck, serviceCheckStep, shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
 } from "./domain/adoption";
 import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
@@ -31,6 +31,13 @@ export interface BriefControllerHost {
   getAdoption: () => WorkspaceAdoption | undefined;
   adoption: AdoptionController;
   agents: AgentsController;
+}
+
+// stoppedCheckName names the check the owner stopped on the checked-out
+// commit, whose restart a request saved there waits for.
+function stoppedCheckName(adoption: WorkspaceAdoption | undefined): string | undefined {
+  const check = restartableCheck(adoption)?.check;
+  return check === undefined ? undefined : checkSubject(check);
 }
 
 export function createBriefController(host: BriefControllerHost) {
@@ -90,10 +97,13 @@ export function createBriefController(host: BriefControllerHost) {
     const adoption = host.getAdoption();
     host.announceStatus(
       adoption?.next_action === "fix_tests" ? "Request saved."
+        : adoption?.next_action === "confirm_check_stopped" ? "Request saved. It will wait for confirmation."
+        : stoppedCheckName(adoption) !== undefined
+          ? `Request saved. It will wait until you restart ${stoppedCheckName(adoption)}.`
         : brief.delivery?.strategy === "migrate_first"
         ? "Request saved — Highbay will migrate existing behavior to the Golden Path first."
         : brief.delivery?.state === "queued" && !hasServiceCheck(adoption)
-          ? "Request saved. Highbay checks this commit before notifying the Architect."
+          ? "Request saved. Design waits for the checks on this commit."
           : "Request saved.",
     );
     if (adoption?.next_action !== "fix_tests") {
@@ -222,6 +232,12 @@ export function createBriefController(host: BriefControllerHost) {
     importCheckOpID?: string,
   ) {
     if (state.startingSaved || !host.canAct()) return;
+    const adoption = host.getAdoption();
+    const check = serviceCheckStep(adoption);
+    if (adoption?.next_action === "run_baseline" ||
+        (check !== undefined && check !== "checking_design_dependencies" && check !== "checking_service_imports")) {
+      host.adoption.beginCheckAction();
+    }
     state.startingSaved = true;
     state.startSavedMessage = null;
     host.render();
@@ -275,15 +291,28 @@ export function createBriefController(host: BriefControllerHost) {
       ? currentServiceImports(adoption) : undefined;
     const strategyRepository = firstRequestStrategyRepository(adoption);
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
-    const saveOnly = adoption?.next_action === "fix_tests";
+    // While an earlier check waits for the owner's confirmation, a request
+    // is saved with this commit and waits, where the server accepts one. A
+    // request saved on a commit whose check the owner stopped waits for that
+    // check's restart. The hint beside Save is then the form's only note.
+    const stopped = stoppedCheckName(adoption);
+    const waitsFor = adoption?.next_action === "confirm_check_stopped" ? "Your request will wait for confirmation."
+      : stopped !== undefined ? `Your request will wait until you restart ${stopped}.` : undefined;
+    const saveOnly = adoption?.next_action === "fix_tests" || waitsFor !== undefined;
     const selectedStrategy = strategyRepository === undefined ? undefined : resolveStrategySelection(state.draft.strategy);
-    const startNotice = state.draft.attempted
+    const startNotice = state.draft.attempted || waitsFor !== undefined
       ? undefined
       : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" });
     const unavailableChoice = !state.draft.attempted && launch.unavailableRole !== undefined && launch.agents.length > 0
       ? `Choose an installed client for the ${ROLE_TITLES[launch.unavailableRole]} in Design agents.`
       : undefined;
-    const submitHint = blocked
+    // A submission already on its way is checked, not sent again, so the
+    // paused step adds no hint to it.
+    const submitHint = waitsFor !== undefined
+      ? state.draft.attempted ? undefined
+        : blocked ? "You can send this draft once the project checks allow it."
+        : unavailableChoice ?? waitsFor
+      : blocked
       ? undefined
       : unavailableChoice ?? (saveOnly
         ? savingForRepair

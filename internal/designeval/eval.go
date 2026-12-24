@@ -344,15 +344,6 @@ type (
 		// Bytes is the file's content.
 		Bytes []byte `json:"bytes"`
 	}
-
-	// stuckGroupError reports an evaluation command, its build or its design
-	// program, whose process group did not empty after the command ended. Its
-	// processes may still use the evaluation's temporary directory, so
-	// Evaluate keeps it.
-	stuckGroupError struct {
-		// err is procgroup.Run's stop error.
-		err error
-	}
 )
 
 // groupStopGrace bounds how long a canceled build or design program gets to
@@ -455,16 +446,6 @@ func (r Result) Summary() string {
 		"%q: %d container(s), %d boundary edge(s), %d agent policy(s), %d tool contract(s)",
 		r.SystemName, len(r.Containers), len(r.Edges), len(r.AgentPolicies), len(r.Tools),
 	)
-}
-
-// Error describes the processes left running.
-func (e *stuckGroupError) Error() string {
-	return "processes did not exit: " + e.err.Error()
-}
-
-// Unwrap returns procgroup.Run's stop error.
-func (e *stuckGroupError) Unwrap() error {
-	return e.err
 }
 
 // readSources reads the generation program's sources.json from stateDir. The
@@ -733,9 +714,9 @@ func (run *preparedProgram) execute(
 		WorkDir:       workDir,
 		BuildCacheDir: buildCacheDir,
 		LogFile:       buildLog,
-	}, runInGroup); err != nil {
+	}, func(cmd *exec.Cmd) error { return runInGroup(cmd, syscall.SIGKILL) }); err != nil {
 		// A stuck build's processes may still be writing its log.
-		if stuck := (*stuckGroupError)(nil); errors.As(err, &stuck) {
+		if stuck := (*procgroup.StopError)(nil); errors.As(err, &stuck) {
 			return fmt.Errorf("compile Goa design: %w", err)
 		}
 		logBytes, readErr := os.ReadFile(buildLog)
@@ -774,7 +755,7 @@ func (run *preparedProgram) execute(
 				return strings.HasPrefix(entry, "HOME=")
 			})
 		}
-		return runInGroup(cmd)
+		return runInGroup(cmd, syscall.SIGKILL)
 	}
 	spec := candidate.Spec{Args: execution.args(stateDir), StateDir: stateDir, LogFile: logPath}
 	if execution.isGeneration {
@@ -785,7 +766,7 @@ func (run *preparedProgram) execute(
 	}
 	runErr := candidate.Run(ctx, art, spec, evaluate)
 	var exit *exec.ExitError
-	var stuck *stuckGroupError
+	var stuck *procgroup.StopError
 	if execution.isGeneration && ctx.Err() == nil && !errors.As(runErr, &stuck) &&
 		errors.As(runErr, &exit) && exit.ExitCode() == protobufRequiredExit {
 		run.phase = phaseBuildTools
@@ -802,7 +783,7 @@ func (run *preparedProgram) execute(
 	}
 	if err := runErr; err != nil {
 		// A stuck program's processes may still be writing its log.
-		if stuck := (*stuckGroupError)(nil); errors.As(err, &stuck) {
+		if stuck := (*procgroup.StopError)(nil); errors.As(err, &stuck) {
 			return fmt.Errorf("evaluate Goa design: %w", err)
 		}
 		excerpt, _, exErr := candidate.ExcerptFile(logPath, 16<<10)
@@ -872,27 +853,28 @@ func evaluatorGoMod() (*modfile.File, error) {
 	return mod, nil
 }
 
-// runInGroup runs one command of an evaluation, the build or the design
-// program, in its own process group, the owning boundary of that command:
-// whatever ends it, every process it started that is still in the group is
-// killed and waited for before Evaluate continues. A group that does not
-// empty is a *stuckGroupError, reported together with the command's own error.
-// A process that leaves the group (setsid) is not stopped.
-func runInGroup(cmd *exec.Cmd) error {
-	runErr, stopErr := procgroup.Run(cmd, syscall.SIGKILL, groupStopGrace, groupStopGrace)
-	if stopErr != nil {
-		return errors.Join(&stuckGroupError{err: stopErr}, runErr)
-	}
-	return runErr
+// runInGroup runs one command of an evaluation in its own process group, the
+// owning boundary of that command: whatever ends it, every process it started
+// that is still in the group is killed and waited for before the caller
+// continues. sig is what a cancellation sends the group first: SIGKILL for
+// the build and the design program, which get no chance to delay, and
+// ModuleCommandStop for the Go commands that may download modules. A group
+// that does not empty is a *procgroup.StopError, reported together with the
+// command's own error: its processes may still use the command's folder, so
+// the caller keeps it. A process that leaves the group (setsid) is not
+// stopped.
+func runInGroup(cmd *exec.Cmd, sig syscall.Signal) error {
+	runErr, stopErr := procgroup.Run(cmd, sig, groupStopGrace, groupStopGrace)
+	return errors.Join(stopErr, runErr)
 }
 
 // releaseTemp owns the evaluation's temporary directory once Evaluate ends
 // with err. It removes the artifact store and then the whole directory and
-// reports their removal errors with err, unless err contains a
-// *stuckGroupError: processes of the build or the design program may then
-// still use the directory, so it is kept and err names it.
+// reports their removal errors with err, unless err holds a
+// *procgroup.StopError: the processes of one of the evaluation's commands may
+// then still use the directory, so it is kept and err names it.
 func releaseTemp(tmpDir, storeDir string, err error) error {
-	if stuck := (*stuckGroupError)(nil); errors.As(err, &stuck) {
+	if stuck := (*procgroup.StopError)(nil); errors.As(err, &stuck) {
 		return fmt.Errorf("%w; the temporary directory %s is kept because the evaluation's processes may still use it", err, tmpDir)
 	}
 	return errors.Join(err, candidate.RemoveStore(storeDir), os.RemoveAll(tmpDir))
@@ -960,7 +942,7 @@ func (e *Evaluator) admit() (string, error) {
 // its own files and context: a stuck build or program marks the evaluator
 // unsafe for good, and only then does the evaluation stop counting as active.
 func (e *Evaluator) finish(err error) {
-	if stuck := (*stuckGroupError)(nil); errors.As(err, &stuck) {
+	if stuck := (*procgroup.StopError)(nil); errors.As(err, &stuck) {
 		e.mu.Lock()
 		e.unsafe = true
 		e.mu.Unlock()

@@ -483,6 +483,9 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 		canceled  = "Canceled before it finished: the caller went away or the server was stopping."
 		helper    = "The check helper failed before it produced a result. Call it again."
 		outcome   = "Operation ended; consult its result for the outcome."
+		stopped   = "Highbay could not confirm that the check's Go commands stopped, so it kept their files. " +
+			"Make sure none of them is still running, then retry the check."
+		readFault = "Operation failed. Read the tool error for recovery instructions."
 	)
 	for _, tc := range []struct {
 		// state is the failure the operations run into.
@@ -495,6 +498,7 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 		{"canceled", canceled, "error"},
 		{"server stopped reading Go", canceled, "error"},
 		{"helper failed", helper, "error"},
+		{"unconfirmed stop", stopped, "error"},
 		{"busy", outcome, "unset"},
 		{"Go unavailable", outcome, "unset"},
 		{"Go unavailable, then the server stopped", outcome, "unset"},
@@ -542,7 +546,9 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 					WorkspaceDir: newShopModule(t, nil), TracerProvider: provider,
 					CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 				})
-				readCheckBuilderFixture(t, cp)
+				working := readCheckBuilderFixture(t, cp)
+				var manifest []byte
+				var base string
 				switch tc.state {
 				case "time limit":
 					cp.checkTimeout = 500 * time.Millisecond
@@ -550,6 +556,19 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 					cp.checkHelper = func() *exec.Cmd { return exec.Command(filepath.Join(t.TempDir(), "missing-helper")) }
 				case "busy":
 					cp.builderCopyTurn <- struct{}{}
+				case "unconfirmed stop":
+					if name == "check_project" {
+						cp.checkWait = time.Nanosecond
+						standInCheckHelper(t, cp, checkHelperResult{Check: &genhighbay.ProjectCheckCompleted{
+							Passed: true, Message: "private fixture verdict", NextActions: []genhighbay.BuilderNextAction{},
+						}})
+					} else {
+						var err error
+						manifest, err = os.ReadFile(filepath.Join(working, "go.mod"))
+						require.NoError(t, err)
+						base = mustOpenBuildFile(t, cp).CurrentBaseCommit()
+						killCheckHelperDuringGo(t, cp, daemon, "list")
+					}
 				case "server stopped reading Go", "Go unavailable, then the server stopped":
 					gate := newHelperGate(t, checkHelperGoSettingsGateEnv)
 					go func() {
@@ -572,6 +591,13 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 					ctx, cancel = context.WithTimeout(ctx, 400*time.Millisecond)
 				}
 				cancelCall.Store(&cancel)
+				if tc.state == "unconfirmed stop" && name == "check_project" {
+					initial, err := call(ctx, nil)
+					require.NoError(t, err)
+					_, running := initial.(*genhighbay.CheckProjectResult).Outcome.AsRunning()
+					require.True(t, running, "the second caller waits for the original check")
+					cp.checkWait = lifecycleWaitTimeout
+				}
 				_, err := call(ctx, nil)
 				cancel()
 				if tc.state == "busy" {
@@ -583,16 +609,39 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 					require.ErrorAs(t, err, &service, "callers still get the service error")
 					assert.Equal(t, "unavailable", service.Name)
 				}
+				wantSummary := tc.summary
+				if tc.state == "unconfirmed stop" {
+					var service *goa.ServiceError
+					require.ErrorAs(t, err, &service)
+					assert.True(t, service.Fault)
+					assert.Contains(t, service.Message, "Go commands stopped, so it kept their files")
+					assert.Contains(t, service.Message, "must make sure none of them is still running")
+					assert.NotContains(t, service.Message, "private fixture verdict")
+					assert.NotContains(t, service.Message, string(filepath.Separator))
+					dir := onlyOperationDir(t, filepath.Dir(cp.checkWorkDir))
+					assert.FileExists(t, filepath.Join(dir, activeCheckFile))
+					if name == "update_dependencies" {
+						commands := daemon.recorded()
+						require.NotEmpty(t, commands)
+						assert.Equal(t, "list", commands[len(commands)-1].Args[0], "the helper died resolving the update")
+						assertFileContent(t, filepath.Join(working, "go.mod"), string(manifest))
+						assert.Equal(t, base, mustOpenBuildFile(t, cp).CurrentBaseCommit())
+						wantSummary = readFault
+					}
+				}
 				history, err := cp.traces.List("alice@example.com", "all", 50, nil)
 				require.NoError(t, err)
 				saved := map[string]*genhighbay.TraceSpan{}
 				for _, record := range history.Spans {
+					if tc.state == "unconfirmed stop" && record.Status != "error" {
+						continue // The first check call returned running, before the caller reattached.
+					}
 					saved[record.Name] = record
 				}
 				for _, span := range []string{"highbay.request." + name, "highbay.controlplane." + name} {
 					record := saved[span]
 					require.NotNil(t, record, span)
-					assert.Equal(t, tc.summary, record.Summary, span)
+					assert.Equal(t, wantSummary, record.Summary, span)
 					assert.Equal(t, tc.status, record.Status, span)
 					assert.NotContains(t, record.Summary, string(filepath.Separator), span)
 				}

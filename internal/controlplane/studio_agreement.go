@@ -858,8 +858,9 @@ func (c *ControlPlane) authoredAgreementServiceChanges(
 
 // evaluateProjectCommitBaseline evaluates the committed 4-layer system design
 // at commit once during ProposeChange. It propagates actual Git, workspace, or
-// context errors. It keeps the committed authored design when evaluation fails,
-// so recovery can distinguish a new system from one that needs repair.
+// context errors, and Go commands that may still run. It keeps the committed
+// authored design when evaluation fails, so recovery can distinguish a new
+// system from one that needs repair.
 func (c *ControlPlane) evaluateProjectCommitBaseline(
 	ctx context.Context,
 	commit string,
@@ -904,8 +905,8 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 	if hasMod && hasSum {
 		eval, err = c.evaluateSystemAt(ctx, repo, prefix, commit, "", authored, manifests, nil)
 		if err != nil {
-			if ctx.Err() != nil {
-				return nil, preparedDesignCommit{}, ctx.Err()
+			if failure := baselineEvaluationFailure(ctx, err); failure != nil {
+				return nil, preparedDesignCommit{}, failure
 			}
 			eval = nil
 		}
@@ -918,4 +919,16 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 		prepared, err = c.cards.prepareDesignTree(ctx, authored, embeddedDesignInputs{names: names, source: source})
 	}
 	return eval, prepared, errors.Join(err, source.Close())
+}
+
+// baselineEvaluationFailure is the error a failed evaluation of the committed
+// baseline design ends ProposeChange or ReviseChange with, or nil when the
+// committed design itself failed and the call goes on without its evaluation.
+// Go commands that may still run end the call, a cancellation included, so
+// it never saves a change that reads the committed design as needing repair.
+func baselineEvaluationFailure(ctx context.Context, err error) error {
+	if goCommandsMayRun(err) {
+		return err
+	}
+	return ctx.Err()
 }

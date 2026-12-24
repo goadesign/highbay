@@ -4,6 +4,7 @@ package controlplane
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -236,6 +237,73 @@ func TestAddToBuildRefusesNonReadySelection(t *testing.T) {
 			assertNoBuildSaved(t, cp, tc.agreement.ChangeID)
 		})
 	}
+}
+
+// TestBuildMembershipKeepsStoppedPredecessor checks the owner's latest target
+// and its stopped reason after both membership controls and Resume.
+func TestBuildMembershipKeepsStoppedPredecessor(t *testing.T) {
+	cp := newBuildControlPlane(t, Options{})
+	owner := asCaller("alice@example.com", CallerUser)
+	a := orderedAgreementFixture(t, cp, "a-refunds")
+	b := orderedAgreementFixture(t, cp, "b-receipt", a)
+	c := orderedAgreementFixture(t, cp, "c-audit", a, b)
+	card, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: a.ChangeID})
+	require.NoError(t, err)
+	saved := numberedTargetFixture(t, cp, card, 1)
+	failed := saved.Targets[0].buildTarget
+	failed.ID, err = newStudioAttemptID()
+	require.NoError(t, err)
+	failed.Agreements = []buildAgreement{a, b}
+	failed.DesignCommit = loadMetadataRecord(t, cp, b.ChangeID).designCommit
+	saved.PendingTargets = []buildTargetTransition{{buildTarget: failed, PredecessorID: saved.Targets[0].ID}}
+	saved.TargetSetup = buildTargetSetup{State: "stopped", Step: "prepare_base", Reason: "Fixture needs the operator."}
+	saved.Paused = true
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+
+	// No worker may enter the fixture's pending preparation. The calls must
+	// save a stopped outcome before this turn is even available.
+	cp.workingCopyTurn <- struct{}{}
+	releaseTurn := sync.OnceFunc(func() { <-cp.workingCopyTurn })
+	defer releaseTurn()
+	added, err := cp.AddToBuild(owner, &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{c.reference()},
+		Base: genhighbay.NewActiveBuildStateCurrentTarget(&genhighbay.ActiveBuildStateBranchCurrentTarget{
+			TargetID: genhighbay.BuildTargetID(failed.ID),
+		}),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, added)
+	assert.Equal(t, []*genhighbay.BuildAgreement{a.reference(), b.reference(), c.reference()}, added.Target.Agreements)
+	stopped, ok := added.Setup.Progress.AsStopped()
+	require.True(t, ok)
+	assert.Equal(t, saved.TargetSetup.Reason, stopped.Reason)
+
+	view, err := cp.SetAsideChange(owner, &genhighbay.SetAsideChangePayload{
+		Agreement: c.reference(),
+		From: genhighbay.NewAgreementPlacementCurrentTarget(&genhighbay.AgreementPlacementBranchCurrentTarget{
+			TargetID: added.Target.ID,
+		}),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, view.OpenBuild)
+	latest := view.OpenBuild.TargetProgress
+	require.NotNil(t, latest)
+	assert.NotEqual(t, added.Target.ID, latest.Target.ID)
+	assert.Equal(t, []*genhighbay.BuildAgreement{a.reference(), b.reference()}, latest.Target.Agreements)
+	assert.Equal(t, []*genhighbay.BuildAgreement{c.reference()}, view.SetAsideAgreements)
+	assert.Equal(t, added.Setup.Progress, latest.Setup.Progress)
+	releaseTurn()
+	_, err = cp.FinishBuildSetup(owner, &genhighbay.FinishBuildSetupPayload{TargetID: added.Target.ID})
+	var changed *genhighbay.BuildTargetChanged
+	require.ErrorAs(t, err, &changed)
+	assert.Equal(t, latest.Target, changed.Target)
+
+	resumed, err := cp.ResumeBuild(owner, &genhighbay.ResumeBuildPayload{TargetID: latest.Target.ID})
+	require.NoError(t, err)
+	require.NotNil(t, resumed)
+	assert.False(t, resumed.Paused)
+	assert.Equal(t, latest.Setup.Progress, resumed.Setup.Progress)
+	assert.Equal(t, resumed, mustStartedBuild(t, cp, owner, a.ChangeID).TargetProgress)
 }
 
 // orderedAgreementFixture pins prior saved agreements without re-running the

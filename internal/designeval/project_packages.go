@@ -146,6 +146,10 @@ func declaresApplicationCode(
 // ReadProjectPackages lists package metadata from a staged commit without
 // compiling or executing the project. The caller owns moduleDir for the
 // duration of the read. An unreadable in-module package prevents resolution.
+// The listing may download modules; when ctx ends it, the downloads stop
+// before ReadProjectPackages returns. An error holding a *procgroup.StopError
+// means some of its processes may still use moduleDir, which the caller must
+// then keep.
 func ReadProjectPackages(ctx context.Context, moduleDir string) ([]ProjectPackage, error) {
 	// Go reports the physical directory in its package records.
 	moduleDir, err := filepath.Abs(moduleDir)
@@ -160,11 +164,12 @@ func ReadProjectPackages(ctx context.Context, moduleDir string) ([]ProjectPackag
 		"-json=Name,Dir,ImportPath,Imports,GoFiles,CgoFiles,Error", "./...")
 	cmd.Dir = moduleDir
 	cmd.Env = GoEnv()
-	output, err := cmd.Output()
-	if err != nil {
+	var output bytes.Buffer
+	cmd.Stdout = &output
+	if err := runInGroup(cmd, ModuleCommandStop); err != nil {
 		return nil, fmt.Errorf("list Go packages in the selected project commit: %w", err)
 	}
-	decoder := json.NewDecoder(bytes.NewReader(output))
+	decoder := json.NewDecoder(&output)
 	var packages []ProjectPackage
 	mainImports := make(map[string]bool)
 	for {

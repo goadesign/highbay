@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -18,6 +19,52 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestUpdateDependenciesKeepsStoppedBase takes the Builder's copy turn while
+// the target is ready, then saves a stopped base transition before the caller
+// obtains the base-generation lock and can replay it.
+func TestUpdateDependenciesKeepsStoppedBase(t *testing.T) {
+	cp := newBuildControlPlane(t, Options{CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute})
+	card := buildableChange(t, cp, "stopped-dependencies")
+	saved := numberedTargetFixture(t, cp, card, 1)
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+	cp.baseGenMu.Lock()
+	releaseBase := sync.OnceFunc(cp.baseGenMu.Unlock)
+	defer releaseBase()
+	builder := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder})
+	type updateOutcome struct {
+		result *genhighbay.UpdateDependenciesResult
+		err    error
+	}
+	done := make(chan updateOutcome, 1)
+	go func() {
+		result, err := cp.UpdateDependencies(builder)
+		done <- updateOutcome{result: result, err: err}
+	}()
+	require.Eventually(t, func() bool { return len(cp.builderSlotTurns[0]) == 1 }, 5*time.Second, 10*time.Millisecond)
+
+	target := saved.Targets[0].buildTarget
+	id, err := newStudioAttemptID()
+	require.NoError(t, err)
+	target.ID, target.Cause = id, buildTargetDependencies
+	saved.PendingBaseGen = &pendingBaseGeneration{
+		Generation: 1,
+		GoMod:      "module example.com/shop\n\ngo 1.27.3\n",
+		Target:     &target,
+	}
+	saved.TargetSetup = buildTargetSetup{State: "stopped", Step: "carry_work", Reason: "Fixture needs the operator."}
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+
+	releaseBase()
+	outcome := receive(t, done)
+	assert.Nil(t, outcome.result)
+	assertRefusalSays(t, outcome.err, "conflict", "The Build setup is stopped. The project owner must review it")
+	current := mustOpenBuildFile(t, cp)
+	assert.Equal(t, saved.TargetSetup, current.TargetSetup)
+	assert.Equal(t, saved.PendingBaseGen, current.PendingBaseGen)
+	assert.Equal(t, saved.BaseGeneration, current.BaseGeneration)
+	assert.Empty(t, productionBuildGit(t, cp.currentWorkspaceDir(), "branch", "--list", testwriter.BaseBranch(1, 1)))
+}
 
 // TestStudioDropWhileResolvingDependencies observes a Builder resolving root
 // dependencies while the user drops the build. The older caller must stop at
@@ -91,7 +138,7 @@ func TestStudioDropWhileResolvingDependencies(t *testing.T) {
 func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 	newFakeCheckGo(t)
 
-	for _, caseName := range []string{"interrupted check", "already published slice"} {
+	for _, caseName := range []string{"interrupted check", "already published slice", "Go commands that may still run"} {
 		t.Run(caseName, func(t *testing.T) {
 			repo := realTempDir(t)
 			saved := codecOpenBuild()
@@ -128,7 +175,7 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 				Generation: 1,
 				GoMod:      manifest + "// Resolved dependencies\n",
 			}
-			if caseName == "already published slice" {
+			if caseName != "interrupted check" {
 				productionBuildGit(t, repo, "switch", "-c", "project", base)
 				saved.Roles = buildRolesBuilderOnly
 				saved.RequestRevision = strings.Repeat("a", 64)
@@ -154,6 +201,35 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 
 			var previousRef string
 			switch caseName {
+			case "Go commands that may still run":
+				// The server is stopping, and the recheck's helper kept its files.
+				server, stop := context.WithCancel(t.Context())
+				stop()
+				cp.serverCtx = server
+				standInCheckHelper(t, cp, checkHelperResult{Error: &checkHelperError{Message: "/private/kept-slice: group remains"}})
+				var starts atomic.Int32
+				standIn := cp.checkHelper
+				cp.checkHelper = func() *exec.Cmd {
+					starts.Add(1)
+					return standIn()
+				}
+				require.NoError(t, cp.reconcilePendingBaseGeneration(t.Context()), "the saved stop is the outcome")
+				stopped, found, err := cards.loadOpenBuild()
+				require.NoError(t, err)
+				require.True(t, found)
+				assert.Equal(t, buildTargetSetup{
+					State: "stopped", Step: "carry_work",
+					Reason: "Highbay could not confirm that the Build setup's Go commands stopped, so it kept their files. " +
+						"The person running Highbay must make sure none of them is still running before the Build setup runs again.",
+				}, stopped.TargetSetup)
+				assert.Equal(t, saved.PendingBaseGen, stopped.PendingBaseGen)
+				assert.Equal(t, 0, stopped.BaseGeneration)
+				assert.Equal(t, saved.Slices, stopped.Slices, "the slice is not judged by a recheck that did not finish")
+				assert.Equal(t, tip, productionBuildGit(t, repo, "rev-parse", ref))
+				// A restarted server reads the stop and does not replay the recheck.
+				require.NoError(t, cp.reconcilePendingBaseGeneration(t.Context()))
+				assert.EqualValues(t, 1, starts.Load())
+				return
 			case "interrupted check":
 				t.Run("cancel", func(t *testing.T) {
 					cancelStudioTransplant(t, cp)

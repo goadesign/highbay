@@ -788,7 +788,7 @@ func TestRunInGroupStopsTheChildrenOfACommand(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "child.pid")
 	var stuck bool
 	cmd := exec.CommandContext(t.Context(), "/bin/sh", "-c", `/bin/sleep 300 & echo $! > "$1"`, "sh", pidFile)
-	require.NoError(t, runInGroup(&stuck)(cmd))
+	require.NoError(t, runInGroup(&stuck, syscall.SIGKILL)(cmd))
 	assert.False(t, stuck)
 	pids := readPIDs(t, pidFile)
 	require.Len(t, pids, 1)

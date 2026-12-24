@@ -1,0 +1,213 @@
+// This file supplies the check helpers that leave an operation's active
+// marker, so a test can follow the project server's answer when the helper's
+// Go commands may still be running: a helper killed while Go runs, and a
+// stand-in that keeps the marker and returns a result, as a helper that could
+// not confirm a stop does.
+package controlplane
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	goa "goa.design/goa/v3/pkg"
+)
+
+// checkHelperStandInEnv holds the JSON checkHelperResult TestMain's check-run
+// role returns as the stand-in helper, when set.
+const checkHelperStandInEnv = "CONTROLPLANE_TEST_STAND_IN_RESULT"
+
+// killCheckHelperDuringGo kills cp's next check helper with SIGKILL while the
+// fake Go command verb runs, so the helper dies after saving its operation's
+// active marker and before it reports. The test signals only the helper it
+// started; the orphaned Go command waits until the test's cleanup, then exits
+// on its own. The returned channel is closed once the helper was killed.
+func killCheckHelperDuringGo(
+	t *testing.T, cp *ControlPlane, checkGo *fakeCheckGo, verb string,
+) <-chan struct{} {
+	t.Helper()
+	start := cp.checkHelper
+	var (
+		mu     sync.Mutex
+		helper *exec.Cmd
+		once   sync.Once
+	)
+	cp.checkHelper = func() *exec.Cmd {
+		cmd := start()
+		mu.Lock()
+		defer mu.Unlock()
+		if helper == nil {
+			helper = cmd
+		}
+		return cmd
+	}
+	killed, release := make(chan struct{}), make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	checkGo.setBeforeRun(func(_ context.Context, got string) {
+		if got != verb {
+			return
+		}
+		once.Do(func() {
+			mu.Lock()
+			cmd := helper
+			mu.Unlock()
+			assert.NoError(t, cmd.Process.Kill())
+			close(killed)
+		})
+		<-release
+	})
+	return killed
+}
+
+// standInCheckHelper makes every check helper cp starts a stand-in: it reads
+// the operation spec, saves the operation's active marker as a helper does
+// before its Go commands start, writes result as its whole output and exits
+// 0. That is what a helper sends after a stop it could not confirm, which no
+// real Go command can produce here, since one would have to outlive SIGKILL.
+func standInCheckHelper(t *testing.T, cp *ControlPlane, result checkHelperResult) {
+	t.Helper()
+	raw, err := json.Marshal(result)
+	require.NoError(t, err)
+	start := testCheckHelper(t)
+	cp.checkHelper = func() *exec.Cmd {
+		cmd := start()
+		cmd.Env = append(cmd.Env, checkHelperStandInEnv+"="+string(raw))
+		return cmd
+	}
+}
+
+// runStandInCheckHelper is TestMain's check-run role for standInCheckHelper.
+// result is the JSON it returns.
+func runStandInCheckHelper(result string) int {
+	line, err := bufio.NewReader(os.Stdin).ReadBytes('\n')
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "read the check spec:", err)
+		return 1
+	}
+	var spec checkHelperSpec
+	if err := json.Unmarshal(line, &spec); err != nil {
+		fmt.Fprintln(os.Stderr, "decode the check spec:", err)
+		return 1
+	}
+	if err := os.WriteFile(filepath.Join(spec.Dir, activeCheckFile), nil, 0o600); err != nil {
+		fmt.Fprintln(os.Stderr, "save the active marker:", err)
+		return 1
+	}
+	if _, err := fmt.Println(result); err != nil {
+		fmt.Fprintln(os.Stderr, "write the check result:", err)
+		return 1
+	}
+	return 0
+}
+
+// TestKeptActiveMarkerOutranksTheHelpersReport verifies the project server's
+// answer once a check helper exits. A kept active marker means the check's Go
+// commands may still run, whatever the helper sent. Only the trace reads the
+// helper's errors, with what the helper sent, and never its verdict. A check
+// whose Go command stopped keeps its ordinary answer and its marker is gone.
+func TestKeptActiveMarkerOutranksTheHelpersReport(t *testing.T) {
+	const private, verdict = "/private/kept-folder", "a verdict only the result holds"
+	cases := []struct {
+		name string
+		tool string
+		// arrange installs the helper and returns the channel closed once the
+		// test should cancel the check, or nil.
+		arrange func(t *testing.T, cp *ControlPlane, checkGo *fakeCheckGo) <-chan struct{}
+		// report is what the trace says the helper sent; empty for a check
+		// whose Go commands stopped.
+		report string
+	}{
+		{"a helper killed while Go runs", checkToolBaseline, func(t *testing.T, cp *ControlPlane, checkGo *fakeCheckGo) <-chan struct{} {
+			killCheckHelperDuringGo(t, cp, checkGo, "test")
+			return nil
+		}, "none"},
+		{"a kept marker with a passing verdict", checkToolBaseline, func(t *testing.T, cp *ControlPlane, _ *fakeCheckGo) <-chan struct{} {
+			standInCheckHelper(t, cp, checkHelperResult{Baseline: &baselineOutcome{State: "passed", Message: verdict}})
+			return nil
+		}, "result"},
+		{"a kept marker with a named refusal", checkToolBaseline, func(t *testing.T, cp *ControlPlane, _ *fakeCheckGo) <-chan struct{} {
+			standInCheckHelper(t, cp, checkHelperResult{Error: &checkHelperError{Name: "unprocessable", Message: private}})
+			return nil
+		}, "error"},
+		{"a kept marker with an interrupted repair", checkToolRepair, func(t *testing.T, cp *ControlPlane, _ *fakeCheckGo) <-chan struct{} {
+			interrupted := repairSetupFailure(newOperationID(), verdict)
+			interrupted.State = "interrupted"
+			standInCheckHelper(t, cp, checkHelperResult{Repair: interrupted})
+			return nil
+		}, "result"},
+		{"a canceled check whose Go command stopped", checkToolBaseline, func(t *testing.T, cp *ControlPlane, checkGo *fakeCheckGo) <-chan struct{} {
+			started := make(chan struct{})
+			var once sync.Once
+			checkGo.setBeforeRun(func(ctx context.Context, verb string) {
+				if verb == "test" {
+					once.Do(func() { close(started) })
+					<-ctx.Done()
+				}
+			})
+			return started
+		}, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			checkGo := newFakeCheckGo(t)
+			cp := newControlPlane(t, Options{
+				CardsDir: filepath.Join(realTempDir(t), "cards"), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+			})
+			cancelAt := tc.arrange(t, cp, checkGo)
+			exporter := tracetest.NewInMemoryExporter()
+			tp := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
+			ctx, span := tp.Tracer("test").Start(t.Context(), "check")
+			ctx, cancel := context.WithCancel(ctx)
+			defer cancel()
+			if cancelAt != nil {
+				go func() {
+					<-cancelAt
+					cancel()
+				}()
+			}
+			id := newOperationID()
+			result, err := cp.runExportedModuleCheck(ctx, id, tc.tool, func(source string, _ *os.Root) (string, error) {
+				return "", os.WriteFile(filepath.Join(source, "go.mod"), []byte("module example.test/source\n"), 0o600)
+			})
+			span.End()
+			marker := filepath.Join(cp.checkWorkDir, id, activeCheckFile)
+			if tc.report == "" {
+				require.Error(t, err)
+				assert.False(t, goCommandsMayRun(err), "a stopped command is an ordinary cancellation: %v", err)
+				assert.NoFileExists(t, marker)
+				return
+			}
+			require.ErrorIs(t, err, errCheckCommandsMayRun)
+			assert.Equal(t, checkHelperResult{}, result, "no verdict is accepted")
+			assert.False(t, errors.As(err, new(*goa.ServiceError)), "the helper's refusal does not name the answer")
+			assert.NotContains(t, err.Error(), private)
+			assert.FileExists(t, marker, "the check's files are kept")
+			spans := exporter.GetSpans()
+			require.Len(t, spans, 1)
+			require.NotEmpty(t, spans[0].Events)
+			kept := spans[0].Events[len(spans[0].Events)-1]
+			attrs := map[string]string{}
+			for _, kv := range kept.Attributes {
+				attrs[string(kv.Key)] = kv.Value.Emit()
+			}
+			assert.Contains(t, attrs["exception.message"], "kept its files")
+			assert.Equal(t, tc.report, attrs["highbay.check.helper_report"])
+			assert.NotContains(t, attrs["exception.message"], verdict, "the trace never holds the verdict")
+			if tc.report == "error" {
+				assert.Contains(t, attrs["exception.message"], private, "the trace keeps the helper's error")
+			}
+		})
+	}
+}

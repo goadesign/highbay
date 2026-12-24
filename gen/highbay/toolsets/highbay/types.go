@@ -2018,11 +2018,16 @@ type (
 		Commit RepositoryCommit
 		// Import path of the selected Go module at that commit.
 		ModulePath string
-		// Progress or outcome of the selected module's check.
+		// Progress or outcome of the selected module's check. Only a running check can
+		// be stopped, with stop_repository_check. stopping: the owner stopped it and
+		// Highbay is ending its commands.
 		State string
-		// A confirmed cause of an incomplete check. time_limit requires interrupted.
-		// The other causes require setup_failed. Absent for older records and outcomes
-		// without a confirmed cause.
+		// A confirmed cause of an incomplete check. time_limit, stopped,
+		// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
+		// starts again only with retry_repository_check, and a cleanup_confirmed check
+		// only with run_baseline_check, while a saved request on its checkout waits.
+		// The other causes require setup_failed. Absent for outcomes without a
+		// confirmed cause.
 		FailureReason *BaselineFailureReason
 		// Original diagnostic or result from the operation, available beside its saved
 		// output.
@@ -2700,6 +2705,23 @@ type (
 		Source *ChangeRevision
 		// Name of the change where this Decision belongs.
 		Summary string
+	}
+	// DependencyCheck is a nested type used by the generated JSON contract.
+	DependencyCheck = struct {
+		// Server-issued operation ID. Pass it to stop_repository_check while the check
+		// is running, or to retry_repository_check once it is stopped.
+		OpID string
+		// Exact commit whose dependencies Go selects.
+		Commit RepositoryCommit
+		// running: Go is selecting the dependencies; only a running check can be
+		// stopped. stopping: the owner stopped it and Highbay is ending its commands.
+		// stopped: the owner stopped it, and it starts again only with
+		// retry_repository_check. failed: Go could not select the dependencies.
+		// passed: the dependencies are selected and the next check is starting.
+		State string
+		// Why Go could not select the dependencies and what the owner can do before
+		// retrying. Present exactly when the state is failed.
+		Message *string
 	}
 	// DependencyFloorBlock is a nested type used by the generated JSON contract.
 	DependencyFloorBlock = struct {
@@ -4566,6 +4588,26 @@ type (
 	// UnavailableBuildWorker is a nested type used by the generated JSON contract.
 	UnavailableBuildWorker = struct {
 	}
+	// UnconfirmedCheck is a nested type used by the generated JSON contract.
+	UnconfirmedCheck = struct {
+		// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
+		OpID string
+		// Which check it was: dependencies, the design dependency check that downloads
+		// and selects modules, or baseline, the check that downloads modules and runs
+		// the module's tests.
+		Check string
+		// Exact commit the check read.
+		Commit RepositoryCommit
+		// Import path of the Go module the check read.
+		ModulePath string
+		// When Highbay started the check.
+		StartedAt string
+		// Whether start_repository_brief saves a new request on the checked-out commit
+		// now, to take its turn once the owner confirms. False when the checkout's own
+		// setup refuses a new request, or asks the owner to review service imports
+		// first, which saving a request never answers.
+		AcceptsRequests bool
+	}
 	// UnreadableWorkspaceChange is a nested type used by the generated JSON contract.
 	UnreadableWorkspaceChange = struct {
 		// Identifier of the owner's matching brief, when it can be established.
@@ -4842,9 +4884,10 @@ type (
 		// Earlier failed baseline on the same commit when the owner starts a fresh
 		// check. Its operation ID still opens the original logs and test source.
 		PreviousBaseline *BaselineCheck
-		// Why committing or resolving the design dependencies stopped before Go could
-		// select them. Present when the owner can retry the check.
-		DependencyCheckFailure *string
+		// The design dependency check of the inspected commit. Present exactly when
+		// the next action is checking_design_dependencies or
+		// retry_design_dependencies, or restart_check for a stopped dependency check.
+		DependencyCheck *DependencyCheck
 		// Why the service check stopped. Present when the next action is
 		// retry_service_imports.
 		ImportCheckFailure *ServiceImportCheckFailure
@@ -4852,6 +4895,10 @@ type (
 		// review_service_imports, choose whether to migrate or leave them in place
 		// before design.
 		ServiceImports *ServiceImportReview
+		// The check whose commands Highbay could not confirm ended, which can name an
+		// earlier commit. Present exactly when the next action is
+		// confirm_check_stopped, whatever commit is checked out.
+		UnconfirmedCheck *UnconfirmedCheck
 		// The one next step for this workspace, derived by the server from the
 		// inspection and baseline.
 		NextAction WorkspaceNextAction

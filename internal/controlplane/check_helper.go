@@ -60,7 +60,7 @@ type (
 	// operation to run and the facts serve verified when it bound the
 	// workspace. The helper checks its inherited descriptors against it.
 	checkHelperSpec struct {
-		// Tool is checkToolProject or checkToolDependencies.
+		// Tool names the operation, one of the checkTool constants.
 		Tool string `json:"tool"`
 		// OpID is the operation ID, the name of Dir.
 		OpID string `json:"op_id"`
@@ -75,7 +75,9 @@ type (
 		// WorkspaceDev and WorkspaceIno identify the workspace, descriptor 5.
 		WorkspaceDev uint64 `json:"workspace_dev"`
 		WorkspaceIno uint64 `json:"workspace_ino"`
-		// CheckTimeout is the configured check timeout, named in messages.
+		// CheckTimeout is the configured timeout for check diagnostics. For a
+		// baseline it is the remaining local-work budget after source export.
+		// The dependency check names none and leaves it zero.
 		CheckTimeout time.Duration `json:"check_timeout"`
 		// OriginalTestModule names the export containing original tests against
 		// the fix. An empty name means no paired repair.
@@ -103,6 +105,10 @@ type (
 		StudioKnownImports []importguard.SourceIssue `json:"studio_known_imports,omitempty"`
 		// StudioPathRefusal names an edit the slice cannot make.
 		StudioPathRefusal string `json:"studio_path_refusal,omitempty"`
+		// Commit is the full ID of the commit whose module the dependency
+		// check reads: the module at WorkspaceRel in the Git repository held
+		// as the grant. Every other tool leaves it empty.
+		Commit string `json:"commit,omitempty"`
 		// TraceContext carries the W3C trace context of serve's request span,
 		// so the helper's spans are its children.
 		TraceContext map[string]string `json:"trace_context"`
@@ -123,6 +129,8 @@ type (
 		Update *genhighbay.UpdateDependenciesResult `json:"update,omitempty"`
 		// StudioManifests holds a changed root manifest pair from private scratch.
 		StudioManifests map[string]string `json:"studio_manifests,omitempty"`
+		// ModuleFloors is the saved dependency check's outcome.
+		ModuleFloors *moduleFloorsOutcome `json:"module_floors,omitempty"`
 		// Error is the operation's caller-facing error.
 		Error *checkHelperError `json:"error,omitempty"`
 	}
@@ -152,13 +160,13 @@ type (
 )
 
 const (
-	// checkToolProject and checkToolDependencies name the operations a
-	// check helper runs.
+	// The checkTool constants name the operations a check helper runs.
 	checkToolProject       = "check_project"
 	checkToolDependencies  = "update_dependencies"
 	checkToolBaseline      = "run_baseline_check"
 	checkToolRepair        = "check_test_repair"
 	checkToolOriginalTests = "check_original_repair_tests"
+	checkToolModuleFloors  = "check_module_floors"
 	// checkHelperDirFD, checkHelperGrantFD and checkHelperWorkspaceFD are
 	// the descriptors a check helper inherits: the locked operation
 	// directory, the live grant and the workspace.
@@ -230,15 +238,25 @@ func RunCheckHelper(
 		attribute.String("highbay.check.op_id", spec.OpID),
 	))
 	var result checkHelperResult
-	op.goTool, err = resolveGo(ctx)
-	if err != nil {
+	prepare := ctx
+	var cancelPreparation context.CancelFunc
+	if spec.Tool == checkToolBaseline {
+		prepare, cancelPreparation = context.WithTimeoutCause(ctx, spec.CheckTimeout, errCheckTimeLimit)
+		defer cancelPreparation()
+	}
+	if spec.Tool == checkToolModuleFloors {
+		// The dependency check runs Go through a design evaluator, as the
+		// server's design checks do, not with the Go settings resolveGo reads
+		// for project checks.
+		result.ModuleFloors, err = op.checkModuleFloors(ctx, spec.Commit)
+	} else if op.goTool, err = resolveGo(prepare); err != nil {
 		// The operation's end stopped the read only if the resolver's error
 		// carries the cause it ended with; a genuine failure never does.
-		canceled := errors.Is(err, context.Cause(ctx))
+		canceled := errors.Is(err, context.Cause(prepare))
 		cleanupErr := errors.Join(op.closeLive(), removeOperationScratch(dir))
 		if canceled {
 			err = errors.Join(
-				fmt.Errorf("check was canceled while reading the local Go settings: %w", context.Cause(ctx)),
+				fmt.Errorf("check was canceled while reading the local Go settings: %w", context.Cause(prepare)),
 				err, cleanupErr,
 			)
 		} else {
@@ -251,14 +269,20 @@ func RunCheckHelper(
 		case checkToolDependencies:
 			result, err = op.updateDependencies(ctx)
 		case checkToolBaseline:
-			result.Baseline, err = op.checkBaseline(ctx)
+			result.Baseline, err = op.checkBaseline(ctx, prepare, cancelPreparation)
 		case checkToolRepair, checkToolOriginalTests:
 			result, err = op.checkRepair(ctx, spec.Tool == checkToolOriginalTests, spec.OriginalTestModule)
 		}
 	}
-	// A stopped test provides partial evidence as well as a private error.
-	// The helper traces the error while the result carries the observed failures.
-	if err != nil && (result.Repair == nil || result.Repair.State != "interrupted") {
+	// A baseline that reached its local budget reports that cause. Kept files
+	// need no result: the server sees the operation's marker remain and
+	// reports that the Go commands may still run, whatever the helper sent.
+	if err != nil && spec.Tool == checkToolBaseline && errors.Is(err, errCheckTimeLimit) {
+		result.Baseline = interruptedBaseline("time_limit", err.Error())
+	}
+	// An interrupted check can carry a confirmed cause or partial test
+	// evidence while the helper traces the error that ended it.
+	if err != nil && result.Baseline == nil && (result.Repair == nil || result.Repair.State != "interrupted") {
 		result = checkHelperResult{Error: newCheckHelperError(err)}
 	}
 	if cause := context.Cause(ctx); cause != nil {
@@ -420,14 +444,26 @@ func decodeCheckHelperResult(raw []byte, tool string) (checkHelperResult, error)
 		return checkHelperResult{}, errors.New("a shared original test proof requires a candidate repair result")
 	}
 	if r.Baseline != nil {
+		validState := false
 		switch r.Baseline.State {
 		case "passed", "setup_failed", "tests_failed":
-			if tool == checkToolBaseline && r.Repair == nil && r.Check == nil && r.Update == nil &&
-				r.StudioManifests == nil && r.Error == nil && r.Baseline.Message != "" {
-				return r, nil
-			}
+			validState = r.Baseline.FailureReason == nil
+		case "interrupted":
+			reason := r.Baseline.FailureReason
+			validState = reason != nil && *reason == "time_limit"
+		}
+		if validState && tool == checkToolBaseline && r.Repair == nil && r.Check == nil && r.Update == nil &&
+			r.StudioManifests == nil && r.Error == nil && r.Baseline.Message != "" {
+			return r, nil
 		}
 		return checkHelperResult{}, errors.New("the check helper did not return a valid baseline result")
+	}
+	if r.ModuleFloors != nil {
+		if tool == checkToolModuleFloors && r.Check == nil && r.Update == nil && r.StudioManifests == nil &&
+			r.Error == nil && r.Repair == nil && r.OriginalTestProof == nil {
+			return r, r.ModuleFloors.validate()
+		}
+		return checkHelperResult{}, errors.New("the check helper did not return a valid dependency check result")
 	}
 	if r.Repair != nil {
 		if (tool == checkToolRepair || tool == checkToolOriginalTests) && r.Check == nil && r.Update == nil &&
@@ -767,9 +803,12 @@ func (op *checkOperation) openBuilderLive(project *os.Root, ready builderReadyCo
 // startCheckHelper starts the helper for spec, handing it lock and copies
 // of op's held directories, sends the spec, closes the helper's stdin when
 // ctx ends, and waits for it to exit. The helper bounds every phase of its
-// own cleanup, so the wait ends once it has finished. Project and dependency
-// callers get a saved-output reference. Baseline and repair callers keep the
-// diagnostic separately from their output controls.
+// own cleanup, so the wait ends once it has finished. When the operation's
+// active marker remains after the helper exits, the check's Go commands may
+// still run: it returns errCheckCommandsMayRun and no result, whatever the
+// helper sent. Project and dependency callers get a saved-output reference.
+// Baseline and repair callers keep the diagnostic separately from their
+// output controls.
 func (c *ControlPlane) startCheckHelper(
 	ctx context.Context, spec checkHelperSpec, lock *os.File, op *checkOperation,
 ) (_ checkHelperResult, retErr error) {
@@ -824,9 +863,32 @@ func (c *ControlPlane) startCheckHelper(
 	stop()
 	// A helper that exited before accepting the operation may have left
 	// the server's staged source. Recover this operation alone when idle.
+	// A folder still in use tells the caller the operation's Go commands
+	// may be running: the helper kept their files or ended without saying.
 	inUse, recoveryErr := recoverHeldCheck(lock)
+	op.keepScratch = inUse
 	closeErr = errors.Join(closeErr, releaseCheckLock(lock))
 	result, err := decodeCheckHelperResult(stdout.Bytes(), spec.Tool)
+	if inUse {
+		// The kept marker outranks whatever the helper reported, including a
+		// verdict, an interrupted result or no result at all. The caller gets
+		// only that fact. The trace names what the helper sent and keeps its
+		// errors, which can name the kept folder, but never a verdict or the
+		// check's output; stderr is kept only when no result says more. The
+		// check's output stays with its files.
+		report, details := "result", errors.Join(waitErr, writeErr, closeErr, closeStdin(), recoveryErr)
+		switch {
+		case err != nil:
+			report = "none"
+			details = fmt.Errorf("%w: %s", errors.Join(err, details), stderr.buf.String())
+		case result.Error != nil:
+			report = "error"
+			details = errors.Join(result.Error.err(), details)
+		}
+		trace.SpanFromContext(ctx).RecordError(errors.Join(fmt.Errorf("check %s kept its files", spec.OpID), details),
+			trace.WithAttributes(attribute.String("highbay.check.helper_report", report)))
+		return checkHelperResult{}, errCheckCommandsMayRun
+	}
 	if err != nil {
 		return checkHelperResult{}, fmt.Errorf("the check helper of operation %s ended without a result: %w: %s",
 			spec.OpID, errors.Join(err, waitErr, writeErr, closeErr, closeStdin(), recoveryErr), stderr.buf.String())
@@ -837,7 +899,7 @@ func (c *ControlPlane) startCheckHelper(
 	if result.Error != nil {
 		return checkHelperResult{}, result.Error.err()
 	}
-	if recoveryErr != nil && !inUse {
+	if recoveryErr != nil {
 		return checkHelperResult{}, fmt.Errorf("recover check %s after the helper exited: %w", spec.OpID, recoveryErr)
 	}
 	return result, nil
@@ -847,8 +909,10 @@ func (c *ControlPlane) startCheckHelper(
 func (s checkHelperSpec) validate() error {
 	switch {
 	case s.Tool != checkToolProject && s.Tool != checkToolDependencies && s.Tool != checkToolBaseline &&
-		s.Tool != checkToolRepair && s.Tool != checkToolOriginalTests:
+		s.Tool != checkToolRepair && s.Tool != checkToolOriginalTests && s.Tool != checkToolModuleFloors:
 		return fmt.Errorf("unknown check helper tool %q", s.Tool)
+	case (s.Tool == checkToolModuleFloors) != commitIDPattern.MatchString(s.Commit):
+		return errors.New("only the dependency check reads a commit, and it requires a full commit ID")
 	case !opIDPattern.MatchString(s.OpID) || !filepath.IsAbs(s.Dir) || filepath.Base(s.Dir) != s.OpID:
 		return fmt.Errorf("check helper operation %q does not name its directory %q", s.OpID, s.Dir)
 	case !filepath.IsAbs(s.GrantRoot):
@@ -857,7 +921,7 @@ func (s checkHelperSpec) validate() error {
 		return fmt.Errorf("check helper workspace %q is not inside the grant", s.WorkspaceRel)
 	case !filepath.IsAbs(s.ScratchDir):
 		return errors.New("the check helper requires an absolute execution directory")
-	case s.CheckTimeout <= 0:
+	case s.CheckTimeout <= 0 && s.Tool != checkToolModuleFloors:
 		return fmt.Errorf("check helper timeout %s must be positive", s.CheckTimeout)
 	case s.SliceServiceKey != "" && len(s.StudioImportInventory) == 0:
 		return errors.New("Studio slice check helper requires the base import inventory")
@@ -886,13 +950,23 @@ func (e *checkHelperError) err() error {
 func (op *checkOperation) downloadModuleManifest(
 	ctx context.Context, mod string,
 ) (moduleOutcome, bool, error) {
-	work, err := os.MkdirTemp(op.workPath("."), "manifest-")
+	work, err := op.stageCheckModuleManifest(ctx, mod)
 	if err != nil {
 		return moduleOutcome{}, false, err
 	}
+	return op.runGoAt(ctx, mod, "download", work, "mod", "download")
+}
+
+// stageCheckModuleManifest writes the manifests a Go download can update
+// without changing the sealed source the offline checks use.
+func (op *checkOperation) stageCheckModuleManifest(ctx context.Context, mod string) (string, error) {
+	work, err := os.MkdirTemp(op.workPath("."), "manifest-")
+	if err != nil {
+		return "", err
+	}
 	src := filepath.Join(op.workPath("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
 	if err := stageModuleManifest(ctx, src, work); err != nil {
-		return moduleOutcome{}, false, err
+		return "", err
 	}
-	return op.runGoAt(ctx, mod, "download", work, "mod", "download")
+	return work, nil
 }

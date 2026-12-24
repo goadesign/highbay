@@ -235,10 +235,7 @@ func (c *ControlPlane) withDraftSnapshot(
 		}
 		if err := c.makeDraft(ctx, wsDir, project, &list, restoredDesign, restoredHistory, restoredCommit, fromProject, commit, committed,
 			draftInfo, markerMissing); err != nil {
-			if expectedRequestRefusal(err) {
-				return err
-			}
-			return genhighbay.MakeUnprocessable(err)
+			return draftCreationError(err)
 		}
 	}
 	draft, err = openDraftFolder(project, draftFolderName)
@@ -246,6 +243,18 @@ func (c *ControlPlane) withDraftSnapshot(
 		return genhighbay.MakeUnprocessable(err)
 	}
 	return errors.Join(use(project, draft, list), draft.Close())
+}
+
+// draftCreationError is what the operation that made the draft returns for
+// err. A named refusal is already the caller's answer. Go commands that may
+// still run stay unnamed, so the endpoint policy gives the caller its
+// operator fault rather than their kept folder. Anything else means the
+// project's files cannot become a draft.
+func draftCreationError(err error) error {
+	if expectedRequestRefusal(err) || goCommandsMayRun(err) {
+		return err
+	}
+	return genhighbay.MakeUnprocessable(err)
 }
 
 // makeDraft prepares a complete module with its ignore written first, saves

@@ -395,6 +395,17 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	adoptionTestGit(t, worktree, "commit", "--amend", "-m", "Repair production only")
 	unchangedTests.Store(true)
 	originalProof.Store(1)
+	// A new check waits for every repository check, such as one whose Go
+	// commands may still run until the owner confirms.
+	holdCheckSlot := func(op string) {
+		cp.mu.Lock()
+		defer cp.mu.Unlock()
+		cp.activeAdoptionBaseline = op
+	}
+	holdCheckSlot(newOperationID())
+	_, err = cp.CheckTestRepair(worker)
+	assertRefusalSays(t, err, "conflict", "another repository check is running or waits for the project owner")
+	holdCheckSlot("")
 	_, err = cp.CheckTestRepair(worker)
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
@@ -417,6 +428,12 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	assert.Equal(t, genhighbay.TestRepairState("ready_for_approval"), shared.TestRepair.State)
 	assert.Equal(t, shared.TestRepair.Candidate.CandidateCheck.OpID, shared.TestRepair.Candidate.OriginalTestProof.OpID)
 	assert.EqualValues(t, 1, repairRuns.Load(), "identical inputs require one actual test invocation")
+	// Reading the checked candidate again starts no check.
+	holdCheckSlot(newOperationID())
+	again, err := cp.CheckTestRepair(worker)
+	require.NoError(t, err)
+	assert.Equal(t, shared.TestRepair.Candidate.CandidateCheck.OpID, again.CandidateCheck.OpID)
+	holdCheckSlot("")
 	require.NoError(t, cp.Close())
 	cp = newControlPlane(t, options)
 	reopenedShared, err := cp.GetWorkspace(user)
@@ -774,4 +791,53 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	staleRestart.Commit = base
 	_, err = cp.StartSavedRepositoryBrief(user, &staleRestart)
 	require.ErrorContains(t, err, "the separate migration has already started")
+}
+
+// TestTestRepairStartsWithTheReasonDiscoverShows verifies that a repair on a
+// checkout Highbay has not adopted takes the reason Discover offers from the
+// saved checks without running Go again: the saved dependency update, which
+// Discover shows before a failed baseline, or the failed baseline's tests.
+func TestTestRepairStartsWithTheReasonDiscoverShows(t *testing.T) {
+	block := &genhighbay.DependencyFloorBlock{Modules: []*genhighbay.ModuleFloorBlock{
+		{Module: "goa.design/goa/v3", ResolvedVersion: "v3.20.0", Floor: "v3.21.0"},
+	}}
+	for _, tc := range []struct {
+		name, dependencies string
+		block              *genhighbay.DependencyFloorBlock
+		next, reason       string
+	}{
+		{"failed baseline", "passed", nil, "fix_tests", "failed_baseline"},
+		{"dependency update and a failed baseline", "update", block, "prepare_dependency_update", "dependency_floor"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSavedDependencyCheck(t, testCheckHelper(t))
+			bin := realTempDir(t)
+			ran := filepath.Join(bin, "ran")
+			require.NoError(t, os.WriteFile(filepath.Join(bin, "go"),
+				[]byte("#!/bin/sh\n: > "+shellQuoteForTest(ran)+"\nexit 1\n"), 0o700))
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			saved := s.load(t)
+			saved.Dependencies.State, saved.Dependencies.Block = tc.dependencies, tc.block
+			saved.BaselineTarget = s.target
+			saved.Baseline = &genhighbay.BaselineCheck{
+				OpID: newOperationID(), Commit: s.target.Commit, ModulePath: s.target.Module, State: "tests_failed",
+			}
+			require.NoError(t, s.cp.cards.saveAdoption(saved))
+			overview, err := s.cp.GetWorkspace(s.user)
+			require.NoError(t, err)
+			require.EqualValues(t, tc.next, overview.Adoption.NextAction)
+
+			repair, err := s.cp.StartTestRepair(s.user, &genhighbay.StartTestRepairPayload{Commit: s.target.Commit})
+			require.NoError(t, err)
+			s.cp.work.wait(checkWork)
+			assert.EqualValues(t, tc.reason, repair.Reason.Kind())
+			if floor, ok := repair.Reason.AsDependencyFloor(); ok {
+				assert.Equal(t, tc.block, floor)
+			}
+			if baseline, ok := repair.Reason.AsFailedBaseline(); ok {
+				assert.Equal(t, saved.Baseline, baseline)
+			}
+			assert.NoFileExists(t, ran, "the repair Discover offers runs no Go command")
+		})
+	}
 }

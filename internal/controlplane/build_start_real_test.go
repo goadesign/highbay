@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"maps"
 	"os"
 	"os/exec"
@@ -12,10 +13,13 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/stretchr/testify/assert"
@@ -128,6 +132,111 @@ func TestStartBuildCanceledDuringBaseGeneration(t *testing.T) {
 			assertBasePreparationCancellation(t, tc.previousDesign, tc.phase)
 		})
 	}
+}
+
+// TestBuildSetupKeepsUnconfirmedStopPrivate exercises the saved setup after
+// generation returns a StopError and a second failure from releasing files.
+func TestBuildSetupKeepsUnconfirmedStopPrivate(t *testing.T) {
+	var opts Options
+	repo, team, cp := newStudioBuildHarness(t, func(options *Options) { opts = *options })
+	card := confirmTwoServiceBuild(t, cp, repo, "chg")
+	var generations atomic.Int32
+	entered, release := make(chan struct{}), make(chan struct{})
+	allowReturn := sync.OnceFunc(func() { close(release) })
+	defer allowReturn()
+	cp.studioGenerate = func(ctx context.Context, _ designeval.ModuleSnapshot) (map[string][]byte, error) {
+		if generations.Add(1) == 1 {
+			close(entered)
+			select {
+			case <-release:
+			case <-ctx.Done():
+			}
+		}
+		return nil, errors.Join(
+			&procgroup.StopError{PGID: 4242, Err: errors.New("group 4242 remains")},
+			errors.New("close retained module /private/kept-build"),
+		)
+	}
+	owner := asCaller(studioOwner, CallerUser)
+	accepted, err := cp.AddToBuild(owner, &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}},
+		Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
+	})
+	require.NoError(t, err)
+	receive(t, entered)
+	queued, finish, err := cp.admitBuildStart(owner)
+	require.NoError(t, err)
+	queuedResult := make(chan error, 1)
+	go func() {
+		defer finish()
+		queuedResult <- cp.prepareTargetTransitions(queued, team)
+	}()
+	allowReturn()
+	require.NoError(t, receive(t, queuedResult))
+	assert.EqualValues(t, 1, generations.Load(), "an already accepted preparation observes the stopped result")
+
+	progress := mustStartedBuild(t, cp, owner, card.ChangeID).TargetProgress
+	require.NotNil(t, progress)
+	stopped, ok := progress.Setup.Progress.AsStopped()
+	require.True(t, ok)
+	assert.Equal(t, "prepare_base", stopped.Step)
+	assert.Equal(t, "Highbay could not confirm that the Build setup's Go commands stopped, so it kept their files. "+
+		"The person running Highbay must make sure none of them is still running before the Build setup runs again.", stopped.Reason)
+	assert.Empty(t, productionBuildGit(t, repo, "for-each-ref", "refs/heads/highbay/"))
+	assert.Nil(t, team.lastRegisteredFolders())
+
+	require.NoError(t, cp.Close())
+	reopened, err := newControlPlaneFixture(opts)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
+	assert.Equal(t, progress, mustStartedBuild(t, reopened, owner, card.ChangeID).TargetProgress)
+	reopened.studioGenerate = func(context.Context, designeval.ModuleSnapshot) (map[string][]byte, error) {
+		generations.Add(1)
+		return nil, errors.New("owner retry reached generation")
+	}
+	retried, err := reopened.FinishBuildSetup(owner, &genhighbay.FinishBuildSetupPayload{TargetID: accepted.Target.ID})
+	require.NoError(t, err)
+	require.NotNil(t, retried)
+	afterRetry, ok := retried.Setup.Progress.AsStopped()
+	require.True(t, ok)
+	assert.Contains(t, afterRetry.Reason, "owner retry reached generation")
+	assert.EqualValues(t, 2, generations.Load(), "only the owner's exact-target action retries generation")
+}
+
+// TestBuildSetupRecordsUnconfirmedStopDuringShutdown checks the state Close
+// leaves for startup when cancellation could not stop the generator.
+func TestBuildSetupRecordsUnconfirmedStopDuringShutdown(t *testing.T) {
+	repo, _, cp := newStudioBuildHarness(t)
+	card := confirmTwoServiceBuild(t, cp, repo, "chg")
+	cp.studioGenerate = func(context.Context, designeval.ModuleSnapshot) (map[string][]byte, error) {
+		cp.cancelServer()
+		return nil, errors.Join(context.Canceled, &procgroup.StopError{PGID: 4242, Err: errors.New("group remains")})
+	}
+	_, err := cp.AddToBuild(asCaller(studioOwner, CallerUser), &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}},
+		Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
+	})
+	require.NoError(t, err)
+	cp.work.wait(buildStartWork)
+	setup := mustOpenBuildFile(t, cp).TargetSetup
+	assert.Equal(t, "stopped", setup.State)
+	assert.Contains(t, setup.Reason, "could not confirm that the Build setup's Go commands stopped")
+	assert.NotContains(t, setup.Reason, "4242")
+	assert.Empty(t, productionBuildGit(t, repo, "for-each-ref", "refs/heads/highbay/"))
+}
+
+// TestPreviousBuildDesignStopPreventsFallback keeps a failed evaluation that
+// may still be running separate from an old design that simply cannot compile.
+func TestPreviousBuildDesignStopPreventsFallback(t *testing.T) {
+	stop := &procgroup.StopError{PGID: 4242, Err: errors.New("group 4242 remains")}
+	for _, contextErr := range []error{nil, context.Canceled} {
+		previous, err := usablePreviousBuildDesign(nil, errors.Join(errors.New("compiler failed"), stop), contextErr)
+		assert.Nil(t, previous)
+		assert.ErrorIs(t, err, stop)
+	}
+	previous, err := usablePreviousBuildDesign(nil, errors.New("old design does not compile"), nil)
+	assert.Nil(t, previous)
+	assert.NoError(t, err)
 }
 
 // assertBasePreparationCancellation verifies the saved failure names the phase

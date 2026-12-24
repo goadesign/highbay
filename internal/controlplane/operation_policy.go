@@ -119,6 +119,9 @@ var operationRoles = map[string][]CallerKind{
 	"wait_for_changes":               {CallerUser},
 	"run_baseline_check":             {CallerUser},
 	"rerun_baseline_check":           {CallerUser},
+	"confirm_check_stopped":          {CallerUser},
+	"stop_repository_check":          {CallerUser},
+	"retry_repository_check":         {CallerUser},
 	"get_baseline_test_failures":     {CallerUser},
 	"get_baseline_test_source":       {CallerUser},
 	"list_repository_finding_files":  {CallerUser},
@@ -220,6 +223,20 @@ func authorizeOperation(
 		ctx, span := recorder.Start(ctx, "highbay.request."+name)
 		defer span.End()
 		defer func() {
+			// Go commands that may still run outrank whatever else an
+			// operation returned without naming it. The caller gets the one
+			// operator fault, and the raw cause, which can name a kept folder,
+			// stays on this span. A named refusal keeps its own message: its
+			// site chose it, as a merge that could not confirm its restoration
+			// does. Git commands that may still run keep the answer their
+			// callers give today; this check covers Go commands only.
+			_, named := err.(*goa.ServiceError)
+			if !named && !errors.Is(err, errMergeGitProcessActive) {
+				if fault, stuck := unconfirmedStopFault(span, err, "request"); stuck {
+					result, err = nil, fault
+					return
+				}
+			}
 			if err != nil && !expectedRequestRefusal(err) {
 				span.RecordError(err)
 				span.SetStatus(codes.Error, "operation failed")
@@ -302,6 +319,9 @@ func applyOperationPolicy(
 	e.WaitForChanges = wrap("wait_for_changes", e.WaitForChanges)
 	e.RunBaselineCheck = wrap("run_baseline_check", e.RunBaselineCheck)
 	e.RerunBaselineCheck = wrap("rerun_baseline_check", e.RerunBaselineCheck)
+	e.ConfirmCheckStopped = wrap("confirm_check_stopped", e.ConfirmCheckStopped)
+	e.StopRepositoryCheck = wrap("stop_repository_check", e.StopRepositoryCheck)
+	e.RetryRepositoryCheck = wrap("retry_repository_check", e.RetryRepositoryCheck)
 	e.GetBaselineTestFailures = wrap("get_baseline_test_failures", e.GetBaselineTestFailures)
 	e.GetBaselineTestSource = wrap("get_baseline_test_source", e.GetBaselineTestSource)
 	e.ListRepositoryFindingFiles = wrap("list_repository_finding_files", e.ListRepositoryFindingFiles)

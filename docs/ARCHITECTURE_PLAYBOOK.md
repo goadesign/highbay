@@ -1410,6 +1410,16 @@ recovery finishes. An unrelated process that inherits a copy during startup
 cannot extend that lock after ownership ends. If the server stops first,
 the helper holds its copy while it stops the Go commands and finishes the
 saved output. It removes scratch after confirming the processes stopped.
+For the design dependency check, the helper marks the operation directory
+before Go starts and unlinks that marker first when it cleans up. A restarted
+server that finds the directory unlocked with its marker cannot confirm that
+the Go commands ended. It saves the check as unconfirmed, keeps every other
+first-use check waiting, and lets only the owner's
+[confirmation](REFERENCE.md#confirm_check_stopped) remove the marker and the
+scratch. It never signals the earlier processes. While a helper from an
+earlier run still holds the directory, the server waits for it to exit. While
+the saved adoption cannot be read, the server waits too and reads it again
+every minute.
 Go runs with the project server user's ordinary file and network access.
 Docker starts only declared verification service dependencies backed by an
 approved image.
@@ -1432,6 +1442,10 @@ check log. See [Test source](REFERENCE.md#get_baseline_test_source).
 The helper uses the developer's Go module and build caches. Module
 preparation can read the account's configured proxy and authentication
 settings, including a [local Go module proxy](REFERENCE.md#local-go-proxy).
+Module preparation and the design evaluator keep Git's module fetches packed.
+This prevents an interrupted transfer from exposing individual objects to the
+next Go command. Git can leave temporary files (see
+[`check_project`](REFERENCE.md#check_project)).
 Tests and inventory reuse prepared modules with module fetching disabled.
 
 ### Project state cleanup

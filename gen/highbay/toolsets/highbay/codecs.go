@@ -7530,12 +7530,12 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("failure_reason")},
 		JSONType:    "string",
-		Description: "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+		Description: "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
@@ -7565,12 +7565,12 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("failure_reason")},
 		JSONType:    "string",
-		Description: "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+		Description: "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("message")},
@@ -7578,9 +7578,29 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "Original diagnostic or result from the operation, available beside its saved output.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check_failure")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check")},
+		JSONType:    "object",
+		Description: "The design dependency check of the inspected commit. Present exactly when the next action is checking_design_dependencies or retry_design_dependencies, or restart_check for a stopped dependency check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("op_id")},
 		JSONType:    "string",
-		Description: "Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.",
+		Description: "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit whose dependencies Go selects.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "running: Go is selecting the dependencies; only a running check can be stopped. stopping: the owner stopped it and Highbay is ending its commands. stopped: the owner stopped it, and it starts again only with retry_repository_check. failed: Go could not select the dependencies. passed: the dependencies are selected and the next check is starting.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Why Go could not select the dependencies and what the owner can do before retrying. Present exactly when the state is failed.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("import_check_failure")},
@@ -7688,6 +7708,41 @@ var beginChangeResultFields = []tools.FieldMetadata{
 				Value:         "unowned_files",
 			},
 		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check")},
+		JSONType:    "object",
+		Description: "The check whose commands Highbay could not confirm ended, which can name an earlier commit. Present exactly when the next action is confirm_check_stopped, whatever commit is checked out.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Server-issued operation ID of the check. Pass it to confirm_check_stopped.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("check")},
+		JSONType:    "string",
+		Description: "Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module's tests.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit the check read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Import path of the Go module the check read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("started_at")},
+		JSONType:    "string",
+		Description: "When Highbay started the check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("accepts_requests")},
+		JSONType:    "boolean",
+		Description: "Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
@@ -9027,12 +9082,12 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("failure_reason")},
 		JSONType:    "string",
-		Description: "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+		Description: "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
@@ -9062,12 +9117,12 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("failure_reason")},
 		JSONType:    "string",
-		Description: "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+		Description: "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("message")},
@@ -9075,9 +9130,29 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		Description: "Original diagnostic or result from the operation, available beside its saved output.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check_failure")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check")},
+		JSONType:    "object",
+		Description: "The design dependency check of the inspected commit. Present exactly when the next action is checking_design_dependencies or retry_design_dependencies, or restart_check for a stopped dependency check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("op_id")},
 		JSONType:    "string",
-		Description: "Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.",
+		Description: "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit whose dependencies Go selects.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "running: Go is selecting the dependencies; only a running check can be stopped. stopping: the owner stopped it and Highbay is ending its commands. stopped: the owner stopped it, and it starts again only with retry_repository_check. failed: Go could not select the dependencies. passed: the dependencies are selected and the next check is starting.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Why Go could not select the dependencies and what the owner can do before retrying. Present exactly when the state is failed.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("import_check_failure")},
@@ -9185,6 +9260,41 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 				Value:         "unowned_files",
 			},
 		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check")},
+		JSONType:    "object",
+		Description: "The check whose commands Highbay could not confirm ended, which can name an earlier commit. Present exactly when the next action is confirm_check_stopped, whatever commit is checked out.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Server-issued operation ID of the check. Pass it to confirm_check_stopped.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("check")},
+		JSONType:    "string",
+		Description: "Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module's tests.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit the check read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Import path of the Go module the check read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("started_at")},
+		JSONType:    "string",
+		Description: "When Highbay started the check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("accepts_requests")},
+		JSONType:    "boolean",
+		Description: "Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
@@ -18012,12 +18122,12 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("failure_reason")},
 		JSONType:    "string",
-		Description: "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+		Description: "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
@@ -18047,12 +18157,12 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("failure_reason")},
 		JSONType:    "string",
-		Description: "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+		Description: "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("message")},
@@ -18060,9 +18170,29 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Description: "Original diagnostic or result from the operation, available beside its saved output.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check_failure")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check")},
+		JSONType:    "object",
+		Description: "The design dependency check of the inspected commit. Present exactly when the next action is checking_design_dependencies or retry_design_dependencies, or restart_check for a stopped dependency check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("op_id")},
 		JSONType:    "string",
-		Description: "Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.",
+		Description: "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit whose dependencies Go selects.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "running: Go is selecting the dependencies; only a running check can be stopped. stopping: the owner stopped it and Highbay is ending its commands. stopped: the owner stopped it, and it starts again only with retry_repository_check. failed: Go could not select the dependencies. passed: the dependencies are selected and the next check is starting.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Why Go could not select the dependencies and what the owner can do before retrying. Present exactly when the state is failed.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("import_check_failure")},
@@ -18170,6 +18300,41 @@ var getBriefResultFields = []tools.FieldMetadata{
 				Value:         "unowned_files",
 			},
 		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check")},
+		JSONType:    "object",
+		Description: "The check whose commands Highbay could not confirm ended, which can name an earlier commit. Present exactly when the next action is confirm_check_stopped, whatever commit is checked out.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Server-issued operation ID of the check. Pass it to confirm_check_stopped.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("check")},
+		JSONType:    "string",
+		Description: "Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module's tests.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit the check read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Import path of the Go module the check read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("started_at")},
+		JSONType:    "string",
+		Description: "When Highbay started the check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("accepts_requests")},
+		JSONType:    "boolean",
+		Description: "Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
@@ -36536,7 +36701,7 @@ var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
@@ -36547,7 +36712,7 @@ var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("failure_reason")},
 		JSONType:    "string",
-		Description: "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+		Description: "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
@@ -84277,10 +84442,10 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 			); err != nil {
 				return err
 			}
-		case "dependency_check_failure":
-			if err := validateStringJSONValue(
+		case "dependency_check":
+			if err := validateBeginChangeResultDependencyCheckTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.",
+				typed[key], "The design dependency check of the inspected commit. Present exactly when the next action is checking_design_dependencies or retry_design_dependencies, or restart_check for a stopped dependency check.",
 			); err != nil {
 				return err
 			}
@@ -84319,15 +84484,23 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 			); err != nil {
 				return err
 			}
+		case "unconfirmed_check":
+			if err := validateBeginChangeResultUnconfirmedCheckTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The check whose commands Highbay could not confirm ended, which can name an earlier commit. Present exactly when the next action is confirm_check_stopped, whatever commit is checked out.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"baseline",
-				"dependency_check_failure",
+				"dependency_check",
 				"import_check_failure",
 				"next_action",
 				"previous_baseline",
 				"repository",
 				"service_imports",
+				"unconfirmed_check",
 			})
 		}
 	}
@@ -84364,7 +84537,7 @@ func validateBeginChangeResultBaselineCheckTransportJSONValue(path string, value
 		case "failure_reason":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+				typed[key], "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.",
 			); err != nil {
 				return err
 			}
@@ -84392,7 +84565,7 @@ func validateBeginChangeResultBaselineCheckTransportJSONValue(path string, value
 		case "state":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Progress or outcome of the selected module's check.",
+				typed[key], "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.",
 			); err != nil {
 				return err
 			}
@@ -84402,6 +84575,66 @@ func validateBeginChangeResultBaselineCheckTransportJSONValue(path string, value
 				"failure_reason",
 				"message",
 				"module_path",
+				"op_id",
+				"state",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultDependencyCheckTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultDependencyCheckTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact commit whose dependencies Go selects.",
+			); err != nil {
+				return err
+			}
+		case "message":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why Go could not select the dependencies and what the owner can do before retrying. Present exactly when the state is failed.",
+			); err != nil {
+				return err
+			}
+		case "op_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Server-issued operation ID. Pass it to stop_repository_check while the check is running, or to retry_repository_check once it is stopped.",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "running: Go is selecting the dependencies; only a running check can be stopped. stopping: the owner stopped it and Highbay is ending its commands. stopped: the owner stopped it, and it starts again only with retry_repository_check. failed: Go could not select the dependencies. passed: the dependencies are selected and the next check is starting.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+				"message",
 				"op_id",
 				"state",
 			})
@@ -85162,6 +85395,82 @@ func validateBeginChangeResultServiceFilesWithoutOwnerTransportJSONValue(path st
 			return unknownJSONFieldError(path, key, []string{
 				"count",
 				"file",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultUnconfirmedCheckTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultUnconfirmedCheckTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "accepts_requests":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.",
+			); err != nil {
+				return err
+			}
+		case "check":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module's tests.",
+			); err != nil {
+				return err
+			}
+		case "commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact commit the check read.",
+			); err != nil {
+				return err
+			}
+		case "module_path":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Import path of the Go module the check read.",
+			); err != nil {
+				return err
+			}
+		case "op_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Server-issued operation ID of the check. Pass it to confirm_check_stopped.",
+			); err != nil {
+				return err
+			}
+		case "started_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When Highbay started the check.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"accepts_requests",
+				"check",
+				"commit",
+				"module_path",
+				"op_id",
+				"started_at",
 			})
 		}
 	}
@@ -97795,8 +98104,7 @@ func encodePersonQuestionAnswerToPersonQuestionAnswerTransport(v *PersonQuestion
 }
 func decodeWorkspaceAdoptionTransportToWorkspaceAdoption(v *toolhttp.WorkspaceAdoptionTransport) *WorkspaceAdoption {
 	res := &WorkspaceAdoption{
-		DependencyCheckFailure: v.DependencyCheckFailure,
-		NextAction:             WorkspaceNextAction(*v.NextAction),
+		NextAction: WorkspaceNextAction(*v.NextAction),
 	}
 	res.Repository = decodeRepositoryInspectionTransportToRepositoryInspection(v.Repository)
 	if v.Baseline != nil {
@@ -97805,11 +98113,17 @@ func decodeWorkspaceAdoptionTransportToWorkspaceAdoption(v *toolhttp.WorkspaceAd
 	if v.PreviousBaseline != nil {
 		res.PreviousBaseline = decodeBaselineCheckTransportToBaselineCheck(v.PreviousBaseline)
 	}
+	if v.DependencyCheck != nil {
+		res.DependencyCheck = decodeDependencyCheckTransportToDependencyCheck(v.DependencyCheck)
+	}
 	if v.ImportCheckFailure != nil {
 		res.ImportCheckFailure = decodeServiceImportCheckFailureTransportToServiceImportCheckFailure(v.ImportCheckFailure)
 	}
 	if v.ServiceImports != nil {
 		res.ServiceImports = decodeServiceImportReviewTransportToServiceImportReview(v.ServiceImports)
+	}
+	if v.UnconfirmedCheck != nil {
+		res.UnconfirmedCheck = decodeUnconfirmedCheckTransportToUnconfirmedCheck(v.UnconfirmedCheck)
 	}
 
 	return res
@@ -97950,6 +98264,16 @@ func decodeBaselineCheckTransportToBaselineCheck(v *toolhttp.BaselineCheckTransp
 
 	return res
 }
+func decodeDependencyCheckTransportToDependencyCheck(v *toolhttp.DependencyCheckTransport) *DependencyCheck {
+	res := &DependencyCheck{
+		OpID:    *v.OpID,
+		Commit:  RepositoryCommit(*v.Commit),
+		State:   *v.State,
+		Message: v.Message,
+	}
+
+	return res
+}
 func decodeServiceImportCheckFailureTransportToServiceImportCheckFailure(v *toolhttp.ServiceImportCheckFailureTransport) *ServiceImportCheckFailure {
 	res := &ServiceImportCheckFailure{
 		Message: *v.Message,
@@ -98015,10 +98339,20 @@ func decodeServiceFilesWithoutOwnerTransportToServiceFilesWithoutOwner(v *toolht
 
 	return res
 }
-func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *toolhttp.WorkspaceAdoptionTransport {
-	res := &toolhttp.WorkspaceAdoptionTransport{
-		DependencyCheckFailure: v.DependencyCheckFailure,
+func decodeUnconfirmedCheckTransportToUnconfirmedCheck(v *toolhttp.UnconfirmedCheckTransport) *UnconfirmedCheck {
+	res := &UnconfirmedCheck{
+		OpID:            *v.OpID,
+		Check:           *v.Check,
+		Commit:          RepositoryCommit(*v.Commit),
+		ModulePath:      *v.ModulePath,
+		StartedAt:       *v.StartedAt,
+		AcceptsRequests: *v.AcceptsRequests,
 	}
+
+	return res
+}
+func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *toolhttp.WorkspaceAdoptionTransport {
+	res := &toolhttp.WorkspaceAdoptionTransport{}
 	nextAction := toolhttp.WorkspaceNextActionTransport(v.NextAction)
 	res.NextAction = &nextAction
 	res.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(v.Repository)
@@ -98028,11 +98362,17 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *
 	if v.PreviousBaseline != nil {
 		res.PreviousBaseline = encodeBaselineCheckToBaselineCheckTransport(v.PreviousBaseline)
 	}
+	if v.DependencyCheck != nil {
+		res.DependencyCheck = encodeDependencyCheckToDependencyCheckTransport(v.DependencyCheck)
+	}
 	if v.ImportCheckFailure != nil {
 		res.ImportCheckFailure = encodeServiceImportCheckFailureToServiceImportCheckFailureTransport(v.ImportCheckFailure)
 	}
 	if v.ServiceImports != nil {
 		res.ServiceImports = encodeServiceImportReviewToServiceImportReviewTransport(v.ServiceImports)
+	}
+	if v.UnconfirmedCheck != nil {
+		res.UnconfirmedCheck = encodeUnconfirmedCheckToUnconfirmedCheckTransport(v.UnconfirmedCheck)
 	}
 
 	return res
@@ -98178,6 +98518,17 @@ func encodeBaselineCheckToBaselineCheckTransport(v *BaselineCheck) *toolhttp.Bas
 
 	return res
 }
+func encodeDependencyCheckToDependencyCheckTransport(v *DependencyCheck) *toolhttp.DependencyCheckTransport {
+	res := &toolhttp.DependencyCheckTransport{
+		OpID:    &v.OpID,
+		State:   &v.State,
+		Message: v.Message,
+	}
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
 func encodeServiceImportCheckFailureToServiceImportCheckFailureTransport(v *ServiceImportCheckFailure) *toolhttp.ServiceImportCheckFailureTransport {
 	res := &toolhttp.ServiceImportCheckFailureTransport{
 		Message: &v.Message,
@@ -98242,6 +98593,19 @@ func encodeServiceFilesWithoutOwnerToServiceFilesWithoutOwnerTransport(v *Servic
 		Count: &v.Count,
 		File:  &v.File,
 	}
+
+	return res
+}
+func encodeUnconfirmedCheckToUnconfirmedCheckTransport(v *UnconfirmedCheck) *toolhttp.UnconfirmedCheckTransport {
+	res := &toolhttp.UnconfirmedCheckTransport{
+		OpID:            &v.OpID,
+		Check:           &v.Check,
+		ModulePath:      &v.ModulePath,
+		StartedAt:       &v.StartedAt,
+		AcceptsRequests: &v.AcceptsRequests,
+	}
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 
 	return res
 }

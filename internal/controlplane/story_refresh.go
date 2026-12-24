@@ -933,6 +933,9 @@ func storyRefreshDiagnostic(
 		message = fmt.Sprintf("Story refresh timed out after %s", timeout)
 		remedy = " Check the design again."
 	}
+	if stuck, unconfirmed := stopUnconfirmed(err, "refresh"); unconfirmed {
+		remedy = " " + stuck
+	}
 	return studioFailedDesignAction(message, action, remedy), details
 }
 

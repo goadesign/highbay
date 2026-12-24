@@ -1,0 +1,124 @@
+// Stop and Restart for a first-use repository check, which Discover shows
+// beside the check they affect: the design dependency check or the tests.
+import React, { useId } from "react";
+import { Button } from "../../ui";
+import type { WorkspaceAdoption } from "../../types";
+import {
+  designStartNotice, heldDesign, restartableCheck, stopHoldsDesign, stoppableCheck, type CheckAction,
+  type OpenRequestCheck, type RepositoryCheck,
+} from "../../domain/adoption";
+
+// RepositoryCheckControls carry the owner's stop or restart to the server.
+// changeFor gives a check its own Stop or Restart still in flight, or its
+// refusal, and nothing for another check. A handler is absent where another
+// panel presents the check, as Discover's migration panel does for its
+// dependency check.
+// takeRestartFocus reports, once, that this page stopped the check with this
+// operation ID, so its Restart takes the focus Stop dropped. Discover can
+// place the stopped check's panel elsewhere than the running one, so the page,
+// not the panel, remembers the stop.
+export interface RepositoryCheckControls {
+  changeFor: (opID: string) => CheckAction<"stop" | "restart"> | undefined;
+  onStop?: (check: RepositoryCheck) => void;
+  onRestart?: (check: RepositoryCheck) => void;
+  takeRestartFocus: (opID: string) => boolean;
+}
+
+// checkActionLabels name the check each button affects.
+const checkActionLabels = {
+  dependencies: { stop: "Stop dependency check", restart: "Restart dependency check" },
+  baseline: { stop: "Stop tests", restart: "Restart tests" },
+} as const;
+
+// RepositoryCheckButtons renders Stop for the running check and Restart for
+// the stopped one, named for the check they affect. The Restart of a check
+// this page stopped takes the focus once, if Stop left the focus nowhere.
+// Restart is replaced once the check runs again, and the server names no new
+// check to hand the focus to, so the Restart the owner just pressed moves the
+// focus to the notice describedBy names: it stays beside the check whatever
+// the check does next, Tab reaches Stop from it, and a repeated Enter there
+// does nothing.
+export function RepositoryCheckButtons({ stop, restart, controls, disabled, describedBy }: {
+  stop?: RepositoryCheck;
+  restart?: RepositoryCheck;
+  controls: RepositoryCheckControls;
+  disabled: boolean;
+  describedBy?: string;
+}) {
+  const { changeFor, onStop, onRestart, takeRestartFocus } = controls;
+  const stopping = stop === undefined ? undefined : changeFor(stop.opID)?.pending;
+  const restarting = restart === undefined ? undefined : changeFor(restart.opID)?.pending;
+  return (
+    <>
+      {stop === undefined || onStop === undefined ? null : (
+        <Button
+          variant="secondary"
+          disabled={disabled || (stopping ?? null) !== null}
+          aria-describedby={describedBy}
+          onClick={() => onStop(stop)}
+        >
+          {stopping === "stop" ? "Stopping…" : checkActionLabels[stop.check].stop}
+        </Button>
+      )}
+      {restart === undefined || onRestart === undefined ? null : (
+        <Button
+          ref={(button) => {
+            if (button !== null && takeRestartFocus(restart.opID) && document.activeElement === document.body) {
+              button.focus({ preventScroll: true });
+            }
+          }}
+          variant="primary"
+          disabled={disabled || (restarting ?? null) !== null}
+          aria-describedby={describedBy}
+          onClick={(event) => {
+            if (describedBy !== undefined && document.activeElement === event.currentTarget) {
+              document.getElementById(describedBy)?.focus({ preventScroll: true });
+            }
+            onRestart(restart);
+          }}
+        >
+          {restarting === "restart" ? "Restarting…" : checkActionLabels[restart.check].restart}
+        </Button>
+      )}
+    </>
+  );
+}
+
+// DependencyCheckSection presents the design dependency check that saved
+// requests on this commit wait for: its purpose and Stop while it runs, then
+// what its stop holds, and Restart once stopped. It owns that state on the
+// saved request's page as on Project Home. openRequest says how this check
+// bears on the saved request open on the page, if any.
+export function DependencyCheckSection({ adoption, openRequest, controls, disabled }: {
+  adoption: WorkspaceAdoption;
+  openRequest: OpenRequestCheck | undefined;
+  controls: RepositoryCheckControls;
+  disabled: boolean;
+}) {
+  const noticeID = useId();
+  const stoppable = controls.onStop === undefined ? undefined : stoppableCheck(adoption);
+  const restartable = controls.onRestart === undefined ? undefined : restartableCheck(adoption);
+  const stop = stoppable?.check === "dependencies" ? stoppable : undefined;
+  const restart = restartable?.check === "dependencies" ? restartable : undefined;
+  const running = adoption.next_action === "checking_design_dependencies" && controls.onStop !== undefined;
+  if (!running && restart === undefined) return null;
+  const held = restart !== undefined || adoption.dependency_check?.state === "stopping";
+  const shown = stop ?? restart;
+  const error = shown === undefined ? null : controls.changeFor(shown.opID)?.error ?? null;
+  const notice = held ? heldDesign("dependencies", openRequest)
+    : [designStartNotice(adoption), stop === undefined ? undefined : stopHoldsDesign("dependencies")].filter(Boolean).join(" ");
+  return (
+    <div className="adoption-baseline" aria-label="Design dependency check">
+      <p className="adoption-baseline-copy" id={noticeID} role="status" tabIndex={-1}>{notice}</p>
+      {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
+      {stop === undefined && restart === undefined ? null : (
+        <div className="adoption-actions">
+          <RepositoryCheckButtons
+            stop={stop} restart={restart} controls={controls} disabled={disabled}
+            describedBy={noticeID}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

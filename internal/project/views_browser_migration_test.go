@@ -85,6 +85,12 @@ const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity 
 rl.once("line", (line) => {
   rl.close();
   const spec = JSON.parse(line);
+  if (spec.tool === "check_module_floors") {
+    // The real dependency check passes this go.mod, as the journey needs.
+    process.stdin.destroy();
+    process.stdout.write(JSON.stringify({ module_floors: { state: "passed" } }) + "\n", () => process.exit(0));
+    return;
+  }
   const failed = process.argv[2] === "fail";
   const output = failed ? "FAIL\texample.com/orders/cmd/orders\n" : "ok  \texample.com/orders/cmd/orders\t0.01s\n";
   const raw = Buffer.from(output, "utf8");

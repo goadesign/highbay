@@ -265,7 +265,11 @@ func (c *ControlPlane) currentPendingStudioBase(attemptID string, nextGen int) (
 // transplantAndRecheckSlice transplants sl.SliceCommit onto nextBaseCommit,
 // verifies ownership and tests on the immutable commit object. Branches and
 // worktrees stay available to the user while these checks run. The new target
-// owns the service assignments and import review used by the recheck.
+// owns the service assignments and import review used by the recheck. stopped
+// is the error of the slice's tests when their Go commands may still be
+// running: the caller ends Build setup with it before saving any slice
+// result, so the slice's Builder is never told to fix work the tests did not
+// judge. The other steps read Git objects and run no Go command.
 func (c *ControlPlane) transplantAndRecheckSlice(
 	ctx context.Context,
 	repo, prefix string,
@@ -274,11 +278,11 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 	prevBaseCommit string,
 	sl sliceAssignment,
 	designDeps map[string]string,
-) transplantedSliceOutcome {
+) (_ transplantedSliceOutcome, stopped error) {
 	nextBaseCommit := next.BaseCommit
 	location, err := readStudioServiceLocation(ctx, repo, prefix, nextBaseCommit, sl.ServiceKey)
 	if err != nil {
-		return transplantedSliceOutcome{finding: fmt.Sprintf("Read the service's new build assignment: %v", err)}
+		return transplantedSliceOutcome{finding: fmt.Sprintf("Read the service's new build assignment: %v", err)}, nil
 	}
 	newCommit, conflict, err := testwriter.TransplantServiceOntoBase(
 		ctx, repo, prefix, location.Implementation, prevBaseCommit, nextBaseCommit, sl.SliceCommit,
@@ -288,18 +292,18 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 		if err != nil {
 			msg = fmt.Sprintf("Transplant onto updated base_generation failed: %v", err)
 		}
-		return transplantedSliceOutcome{finding: msg, conflictPaths: conflict}
+		return transplantedSliceOutcome{finding: msg, conflictPaths: conflict}, nil
 	}
 	changed, disallowed, treeDigest, err := testwriter.CheckSliceOwnedPaths(ctx, repo, prefix, nextBaseCommit, newCommit, location)
 	if err != nil {
-		return transplantedSliceOutcome{finding: fmt.Sprintf("Check the transplanted slice's changed paths: %v", err)}
+		return transplantedSliceOutcome{finding: fmt.Sprintf("Check the transplanted slice's changed paths: %v", err)}, nil
 	}
 	if len(disallowed) > 0 {
 		return transplantedSliceOutcome{finding: fmt.Sprintf(
 			"Slice ownership check failed for service %q under base_generation g%d. The checked work must contain only "+
 				"allowed changes %s. Preserve the existing work and run check_project again. Disallowed modified paths: %s.",
 			sl.ServiceKey, nextGen, sliceChangeScope(location), strings.Join(disallowed, ", "),
-		)}
+		)}, nil
 	}
 	outcome := transplantedSliceOutcome{sliceCommit: newCommit, treeDigest: treeDigest}
 	base := gitread.NewModuleSource(ctx, repo, prefix, nextBaseCommit)
@@ -307,18 +311,21 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 	refusal, err := c.changedSliceDesignPackage(ctx, base, candidate, designDeps, location.Implementation, changed)
 	if err := errors.Join(err, base.Close(), candidate.Close()); err != nil {
 		outcome.finding = fmt.Sprintf("Check the transplanted slice's agreed design inputs: %v", err)
-		return outcome
+		return outcome, nil
 	}
 	if refusal != "" {
 		outcome.finding = refusal
-		return outcome
+		return outcome, nil
 	}
 	if err := c.verifyExportedSliceTest(ctx, repo, prefix, next, newCommit, sl.ServiceKey, changed); err != nil {
+		if goCommandsMayRun(err) {
+			return transplantedSliceOutcome{}, err
+		}
 		outcome.finding = fmt.Sprintf("Slice %s failed checks under base_generation g%d: %v", sl.ServiceKey, nextGen, err)
-		return outcome
+		return outcome, nil
 	}
 	outcome.passed = true
-	return outcome
+	return outcome, nil
 }
 
 // publishTransplantedStudioSlice advances a clean dependency-update copy

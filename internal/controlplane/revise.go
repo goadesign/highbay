@@ -122,21 +122,24 @@ func (c *ControlPlane) ReviseChange(
 			return nil, err
 		}
 	}
-	var updateResult *checkedDesignUpdate
-	if applying != nil && !cardOnlyDesignUpdate(applying.Item.Input.Kind()) {
-		updateResult, err = c.checkDesignUpdateResult(ctx, record, latest, *applying, snapshot)
-		if err != nil {
-			return nil, err
-		}
-		updateResult.Refresh = snapshot.assignment
-	}
-
-	_, span := c.tracer("highbay/controlplane").Start(
+	ctx, span := c.tracer("highbay/controlplane").Start(
 		ctx,
 		"highbay.controlplane.revise_change",
 		trace.WithAttributes(attribute.String("highbay.change_id", p.ChangeID)),
 	)
 	defer span.End()
+
+	var updateResult *checkedDesignUpdate
+	if applying != nil && !cardOnlyDesignUpdate(applying.Item.Input.Kind()) {
+		updateResult, err = c.checkDesignUpdateResult(ctx, record, latest, *applying, snapshot)
+		if err != nil {
+			if fault, stopped := unconfirmedStopFault(span, err, "Design update"); stopped {
+				return nil, fault
+			}
+			return nil, err
+		}
+		updateResult.Refresh = snapshot.assignment
+	}
 
 	// Phase 2: build the revision. The examples and questions checked here
 	// are the ones the caller's request_revision names; Phase 3 saves only

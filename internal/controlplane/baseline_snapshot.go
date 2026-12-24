@@ -97,6 +97,17 @@ func exportBaselineFiles(ctx context.Context, repo string, files []baselineFile,
 	return nil
 }
 
+// releaseExport removes dest, an export that Go commands ran in, after the
+// step that ran them returned err. When goCommandsMayRun reads err, one of
+// those commands may still use dest: dest is kept, and the returned error
+// names it and still says those commands may run.
+func releaseExport(dest string, err error) error {
+	if goCommandsMayRun(err) {
+		return fmt.Errorf("%w; the folder %s is kept because Go commands that used it may still be running", err, dest)
+	}
+	return errors.Join(err, os.RemoveAll(dest))
+}
+
 // listBaselineFiles reads bounded tree metadata and selects paths below prefix.
 func listBaselineFiles(ctx context.Context, repo, prefix, commit string) ([]baselineFile, error) {
 	args := []string{"ls-tree", "-r", "-z", "--full-tree", commit}

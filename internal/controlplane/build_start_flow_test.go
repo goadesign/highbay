@@ -18,6 +18,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/stretchr/testify/assert"
@@ -169,10 +170,16 @@ func TestStartBuildPreparationFailureKeepsALaterTesterReport(t *testing.T) {
 func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 	t.Parallel()
 	const buildAgain = "Build this change again on the views page."
+	const stopStep = "Read the server trace for the failed operation and the files Highbay kept."
+	stop := &procgroup.StopError{PGID: 4242, Err: errors.New("process group 4242 remains")}
+	kept := errors.New("the scratch folder /private/kept-preparation is still in use")
+	stopReason := "Highbay could not confirm that the build setup's Go commands stopped, so it kept their files. " +
+		"Make sure none of them is still running, then retry the build setup."
 	cases := []struct {
 		name string
 		// prepareErr is what the preparation returns.
 		prepareErr error
+		cancelWork bool
 		// wantReason and notReason are fragments the saved reason holds and
 		// does not hold.
 		wantReason, notReason []string
@@ -208,6 +215,21 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 			notReason:  []string{"Code generation failed", "private setup failure", "/Users/someone"},
 			wantStep:   buildAgain,
 		},
+		{
+			name:       "generation's unconfirmed stop takes precedence over cleanup",
+			prepareErr: fmt.Errorf("%w: %w", testwriter.ErrGeneration, errors.Join(stop, kept)),
+			wantReason: []string{stopReason},
+			notReason:  []string{"Code generation failed", "4242", "/private/kept-preparation"},
+			wantStep:   stopStep,
+		},
+		{
+			name:       "dependency comparison's unconfirmed stop takes precedence over cancellation",
+			prepareErr: errors.Join(errors.New("could not load the suite's modules"), stop, kept, context.Canceled),
+			cancelWork: true,
+			wantReason: []string{stopReason},
+			notReason:  []string{"server stopped before", "4242", "/private/kept-preparation"},
+			wantStep:   stopStep,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -218,7 +240,20 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 			saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
 			copy := &buildCopyFixture{folder: fixtureTestWriterFolder(t, cp)}
 			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
-			copy.prepare = func(context.Context, []designeval.StorySummary) error { return tc.prepareErr }
+			var cancelWork context.CancelFunc
+			if tc.cancelWork {
+				cp.buildStartWithTimeout = func(ctx context.Context, _ time.Duration) (context.Context, context.CancelFunc) {
+					work, cancel := context.WithCancel(ctx)
+					cancelWork = cancel
+					return work, cancel
+				}
+			}
+			copy.prepare = func(context.Context, []designeval.StorySummary) error {
+				if tc.cancelWork {
+					cancelWork()
+				}
+				return tc.prepareErr
+			}
 
 			outcome, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter))
 			require.NoError(t, err, "a failed preparation never refuses the marking read")
@@ -233,6 +268,11 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 			assert.LessOrEqual(t, utf8.RuneCountInString(failure.Reason), maxCheckReason)
 			assert.Equal(t, tc.wantStep, failure.Step)
 			assert.True(t, boundedText(failure.Step, maxCheckStep), "the step fits the contract")
+			build := mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg")
+			persisted, ok := build.TestWriter.Tests.AsCouldNotRun()
+			require.True(t, ok)
+			assert.Equal(t, failure.Reason, persisted.Reason)
+			assert.Equal(t, failure.Step, persisted.Step)
 			span := waitForSpan(t, exporter, "highbay.controlplane.get_test_writer_assignment")
 			assert.Equal(t, codes.Error, span.Status.Code, "the failure is an error on the read's span")
 			require.NotEmpty(t, span.Events)
@@ -247,6 +287,17 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 			assert.Equal(t, tc.prepareErr.Error(), recorded, "the trace keeps the cause as it was")
 		})
 	}
+}
+
+// TestBuildStartErrorKeepsUnconfirmedStop preserves the error classification
+// for the endpoint when the build-start context also ended.
+func TestBuildStartErrorKeepsUnconfirmedStop(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	stop := &procgroup.StopError{PGID: 4242, Err: errors.New("process group 4242 remains")}
+	raw := errors.Join(stop, context.Canceled, errors.New("scratch folder could not be closed"))
+	assert.ErrorIs(t, buildStartError(ctx, "/private/project", raw), stop)
+	assertRefused(t, buildStartError(ctx, "/private/project", context.Canceled), "unavailable")
 }
 
 // TestStartBuildRefusalsReachTheHTTPConsumer exercises named preflight

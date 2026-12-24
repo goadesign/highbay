@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -69,8 +70,8 @@ func (c *ControlPlane) prepareTargetTransitions(ctx context.Context, team Team) 
 	return ctx.Err()
 }
 
-// errNoTargetTransition means the open build has no successor left to prepare.
-var errNoTargetTransition = errors.New("no accepted build target remains to prepare")
+// errNoTargetTransition means no saved target setup can run now.
+var errNoTargetTransition = errors.New("no accepted build target is ready to prepare")
 
 // prepareNextTarget prepares the first saved successor, retaining its
 // generated commit across retries and leaving occupied copies for workers.
@@ -91,17 +92,15 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 		c.mu.RUnlock()
 		return err
 	}
-	if !found {
+	// An earlier worker can have stopped setup while this worker waited for
+	// the turns. Read that outcome before attempting either queue.
+	if !found || !saved.canPreparePendingSetup() {
 		c.mu.RUnlock()
 		return errNoTargetTransition
 	}
 	if saved.PendingBaseGen != nil {
 		c.mu.RUnlock()
 		return c.resumePendingBaseGeneration(ctx, c.currentWorkspaceDir())
-	}
-	if len(saved.PendingTargets) == 0 {
-		c.mu.RUnlock()
-		return errNoTargetTransition
 	}
 	next := saved.PendingTargets[0]
 	_, revision, err := c.agreementRevision(next.Agreements[len(next.Agreements)-1])
@@ -112,10 +111,28 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 	c.mu.RUnlock()
 	step := "prepare_base"
 	defer func() {
-		if resultErr != nil && c.serverCtx.Err() == nil {
-			failure := buildTargetSetup{State: "stopped", Step: step, Reason: boundedBuildReason(testwriter.WithoutAbsolutePaths(resultErr.Error()))}
-			resultErr = errors.Join(resultErr, c.stopTargetAfterFailure(next.ID, failure))
+		if resultErr == nil {
+			return
 		}
+		span := trace.SpanFromContext(ctx)
+		fault, stopped := unconfirmedStopFault(span, resultErr, "Build setup")
+		if stopped {
+			resultErr = fault
+		}
+		// Close waits for accepted Build setup. Save an unconfirmed stop
+		// before it can reopen this target as interrupted preparation.
+		if c.serverCtx.Err() != nil && !stopped {
+			return
+		}
+		failure := buildTargetSetup{State: "stopped", Step: step, Reason: boundedBuildReason(testwriter.WithoutAbsolutePaths(resultErr.Error()))}
+		saveErr := c.stopTargetAfterFailure(next.ID, failure)
+		if stopped {
+			if saveErr != nil {
+				span.RecordError(saveErr)
+			}
+			return
+		}
+		resultErr = errors.Join(resultErr, saveErr)
 	}()
 	if err != nil {
 		return err
@@ -193,9 +210,13 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 		if err := c.saveGeneratedTarget(next); err != nil {
 			return err
 		}
-		carry[slice.ServiceKey] = c.transplantAndRecheckSlice(
+		outcome, err := c.transplantAndRecheckSlice(
 			ctx, repo, prefix, next, generation, saved.CurrentBaseCommit(), slice, revision.designDeps,
 		)
+		if err != nil {
+			return err
+		}
+		carry[slice.ServiceKey] = outcome
 	}
 	if next.RecheckingService != "" {
 		next.RecheckingService = ""
