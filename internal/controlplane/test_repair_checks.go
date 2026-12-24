@@ -412,7 +412,7 @@ func (op *checkOperation) checkRepair(
 			return checkHelperResult{}, op.finish(err)
 		}
 		if original && coverageFailure != nil {
-			return checkHelperResult{Repair: coverageFailure}, op.finish(nil)
+			return checkHelperResult{Repair: coverageFailure}, op.complete()
 		}
 	}
 
@@ -444,7 +444,7 @@ func (op *checkOperation) checkRepair(
 			result.OriginalTestProof = coverageFailure
 		}
 	}
-	return result, op.finish(nil)
+	return result, op.complete()
 }
 
 // startingRepairPackages selects the original test packages using the actual

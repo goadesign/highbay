@@ -112,6 +112,69 @@ func runStandInCheckHelper(result string) int {
 	return 0
 }
 
+// TestHelperResultStandsOnceItsFilesAreRecovered verifies the project
+// server's answer when a check helper's verdict was ready but the helper
+// could not remove the check's files. Once the helper exits, the server's
+// recovery removes the files the helper left and the verdict stands, with
+// the helper's failure on the trace. Without the receipt recovery reads, the
+// server finds nothing to remove, so the failure stays the answer.
+func TestHelperResultStandsOnceItsFilesAreRecovered(t *testing.T) {
+	t.Parallel()
+	for _, fault := range []string{checkScratchFaultFilesLeft, checkScratchFaultReceiptRemoved} {
+		t.Run(fault, func(t *testing.T) {
+			t.Parallel()
+			checkGo := newFakeCheckGo(t)
+			cp := newControlPlane(t, Options{
+				CardsDir: filepath.Join(realTempDir(t), "cards"), CheckHelper: checkGo.checkHelper(t), CheckTimeout: time.Minute,
+			})
+			start := cp.checkHelper
+			cp.checkHelper = func() *exec.Cmd {
+				cmd := start()
+				cmd.Env = append(cmd.Env, checkHelperScratchFaultEnv+"="+fault)
+				return cmd
+			}
+			exporter := tracetest.NewInMemoryExporter()
+			tp := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
+			ctx, span := tp.Tracer("test").Start(t.Context(), "check")
+			id := newOperationID()
+			var scratch string
+			result, err := cp.runExportedModuleCheck(ctx, id, checkToolBaseline, func(source string, evidence *os.Root) (string, error) {
+				if dir := filepath.Dir(source); dir != evidence.Name() {
+					scratch = dir
+					t.Cleanup(func() { assert.NoError(t, os.RemoveAll(dir)) })
+				}
+				return "", os.WriteFile(filepath.Join(source, "go.mod"), []byte("module example.test/source\n"), 0o600)
+			})
+			span.End()
+			if scratch == "" {
+				t.Skip("the test host has no short executable directory on the data volume")
+			}
+			if fault == checkScratchFaultReceiptRemoved {
+				require.ErrorContains(t, err, "could not remove its files: "+checkScratchFault)
+				assert.Equal(t, checkHelperResult{}, result, "no verdict is accepted")
+				assert.DirExists(t, scratch, "the files the helper left remain")
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, result.Baseline)
+			assert.Equal(t, "passed", result.Baseline.State, "the verdict stands")
+			assert.NoDirExists(t, scratch)
+			assert.NoFileExists(t, filepath.Join(cp.checkWorkDir, id, checkScratchFile))
+			spans := exporter.GetSpans()
+			require.Len(t, spans, 1)
+			var recorded []string
+			for _, event := range spans[0].Events {
+				for _, kv := range event.Attributes {
+					if kv.Key == "exception.message" {
+						recorded = append(recorded, kv.Value.Emit())
+					}
+				}
+			}
+			assert.Contains(t, recorded, "check "+id+" could not remove its files: "+checkScratchFault)
+		})
+	}
+}
+
 // TestKeptActiveMarkerOutranksTheHelpersReport verifies the project server's
 // answer once a check helper exits. A kept active marker means the check's Go
 // commands may still run, whatever the helper sent. Only the trace reads the

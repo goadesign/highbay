@@ -101,6 +101,10 @@ type (
 		commandOutput io.Writer
 		// keepScratch is set if a native process group could still use this directory.
 		keepScratch bool
+		// cleanupErr is why complete could not remove the operation's files
+		// after its result was ready. The result stands: RunCheckHelper
+		// reports the failure beside it for serve to recover.
+		cleanupErr error
 		// tempLink gives Go a short TMPDIR only if operation-local execution
 		// requires it. finish removes it when all Go commands have stopped.
 		tempLink *tempLink
@@ -147,6 +151,12 @@ const (
 	// were never confirmed stopped.
 	checkOperationUnconfirmed
 )
+
+// removeCheckScratch removes the files of an operation whose Go commands
+// stopped, for the helper that ran it. Tests replace it inside a helper
+// process to fail that helper's removal; the server's recovery calls
+// removeOperationScratch itself.
+var removeCheckScratch = removeOperationScratch
 
 // CheckOperationsInUse recovers registered idle scratch and protects project
 // state while a helper holds its lock or did not confirm process cleanup.
@@ -199,7 +209,7 @@ func readCheckOperation(dir string) (checkOperationState, error) {
 	case lock == nil:
 		return checkOperationUnconfirmed, err
 	}
-	inUse, err := recoverHeldCheck(lock)
+	inUse, _, err := recoverHeldCheck(lock)
 	err = errors.Join(err, releaseCheckLock(lock))
 	if inUse {
 		return checkOperationUnconfirmed, err
@@ -257,21 +267,23 @@ func openCheckOperation(dir string, mode int) (lock *os.File, held bool, err err
 // recoverHeldCheck uses the original operation directory held by the server
 // or acquired by recovery, and reports whether the check's Go commands may
 // still be running. An active marker keeps its cleanup out of scope, and so
-// does a folder whose name or marker cannot be read.
-func recoverHeldCheck(lock *os.File) (bool, error) {
+// does a folder whose name or marker cannot be read. Otherwise recovered
+// reports whether it removed scratch the check had left.
+func recoverHeldCheck(lock *os.File) (inUse, recovered bool, err error) {
 	active, err := activeCheckEvidence(lock)
 	if active || err != nil {
-		return active, err
+		return active, false, err
 	}
 	var entryStat unix.Stat_t
 	receiptErr := unix.Fstatat(int(lock.Fd()), checkScratchFile, &entryStat, unix.AT_SYMLINK_NOFOLLOW)
 	if receiptErr == nil {
-		return false, removeOperationScratch(lock)
+		err := removeOperationScratch(lock)
+		return false, err == nil, err
 	}
 	if errors.Is(receiptErr, os.ErrNotExist) {
-		return false, nil
+		return false, false, nil
 	}
-	return false, receiptErr
+	return false, false, receiptErr
 }
 
 // activeCheckEvidence reads the locked operation's command evidence before
@@ -415,7 +427,7 @@ func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.Project
 			}
 		}
 	}
-	if err := op.finish(nil); err != nil {
+	if err := op.complete(); err != nil {
 		return nil, err
 	}
 	trace.SpanFromContext(ctx).SetAttributes(attribute.Bool("highbay.check.passed", len(failures) == 0))
@@ -487,17 +499,42 @@ func (op *checkOperation) start(ctx context.Context) error {
 // finish retains output and discards the operation's scratch after all of its
 // process groups have stopped. The caller owns any recovery instructions.
 func (op *checkOperation) finish(cause error) error {
-	closeErr := op.closeLive()
+	closeErr, tempErr, scratchErr := op.release()
+	return checkFailure(errors.Join(cause, closeErr, tempErr, scratchErr))
+}
+
+// complete finishes an operation whose result is ready. Output that failed to
+// close is incomplete, so that failure still fails the operation, as do kept
+// files and a short temporary folder left behind. A failure to remove the
+// operation's own files does not change the result: complete keeps it in
+// cleanupErr, and serve decides once the helper has exited and its recovery
+// has run.
+func (op *checkOperation) complete() error {
+	closeErr, tempErr, scratchErr := op.release()
+	if closeErr != nil || tempErr != nil || op.keepScratch {
+		return checkFailure(errors.Join(closeErr, tempErr, scratchErr))
+	}
+	op.cleanupErr = scratchErr
+	return nil
+}
+
+// release closes the operation's live handles and output, then removes its
+// short temporary folder and its scratch unless a Go command group may still
+// use them.
+func (op *checkOperation) release() (closeErr, tempErr, scratchErr error) {
+	closeErr = op.closeLive()
 	if op.out != nil {
 		closeErr = errors.Join(closeErr, op.out.close())
 	}
-	var cleanupErr error
 	if op.keepScratch {
-		cleanupErr = errors.New("the check files were kept because a Go command group may still be running")
-	} else {
-		cleanupErr = errors.Join(op.removeTempLink(), removeOperationScratch(op.evidenceLock))
+		return closeErr, nil, errors.New("the check files were kept because a Go command group may still be running")
 	}
-	err := errors.Join(cause, closeErr, cleanupErr)
+	return closeErr, op.removeTempLink(), removeCheckScratch(op.evidenceLock)
+}
+
+// checkFailure keeps the name and flags of a service error among err's
+// causes, so the caller reports it as that service error.
+func checkFailure(err error) error {
 	if err == nil {
 		return nil
 	}

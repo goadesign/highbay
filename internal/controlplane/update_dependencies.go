@@ -159,11 +159,15 @@ func (op *checkOperation) updateDependencies(ctx context.Context) (checkHelperRe
 	if leftOutTestModule {
 		notes = append([]string{skippedTestModuleNote}, notes...)
 	}
+	// Written files make the result stand whatever finishing the operation
+	// leaves, so the message names any failure. Without them, the result
+	// stands as other checks' verdicts do.
 	warning := ""
-	if err := op.finish(nil); err != nil {
-		if len(written) == 0 {
+	if len(written) == 0 {
+		if err := op.complete(); err != nil {
 			return checkHelperResult{}, err
 		}
+	} else if err := op.finish(nil); err != nil {
 		trace.SpanFromContext(ctx).RecordError(err)
 		warning = clipText(fmt.Sprintf(" The files were written, but finishing the operation failed: %v.", err), maxCleanupWarningBytes)
 	}

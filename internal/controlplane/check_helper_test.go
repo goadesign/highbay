@@ -83,6 +83,18 @@ const (
 	// checkHelperExitReportEnv names the killed-host fixture's report
 	// directory. Its lock lives until the orphaned test helper exits.
 	checkHelperExitReportEnv = "CONTROLPLANE_TEST_HELD_HELPER_REPORTS"
+	// checkHelperScratchFaultEnv makes TestMain's check-run role fail its
+	// own removal of the check's files, as failCheckScratchRemoval says,
+	// when set.
+	checkHelperScratchFaultEnv = "CONTROLPLANE_TEST_SCRATCH_FAULT"
+	// checkScratchFaultFilesLeft fails the removal after the active marker,
+	// leaving the files and their receipt for the server's recovery.
+	checkScratchFaultFilesLeft = "files left"
+	// checkScratchFaultReceiptRemoved fails the removal after the active
+	// marker and the receipt, leaving files the server cannot find.
+	checkScratchFaultReceiptRemoved = "receipt removed"
+	// checkScratchFault is the error the failed removal reports.
+	checkScratchFault = "unlinkat src: directory not empty"
 )
 
 // TestCheckHelperFinishesTheOperationWhenItsServerIsKilled verifies that the
@@ -483,6 +495,55 @@ func readExportedSpans(t *testing.T, path string) []exportedSpan {
 	return spans
 }
 
+// failCheckScratchRemoval is a check helper's removal of the files of the
+// operation lock holds that fails as fault says: it removes the active
+// marker, as the removal does first, and for checkScratchFaultReceiptRemoved
+// the receipt too, then reports checkScratchFault.
+func failCheckScratchRemoval(lock *os.File, fault string) error {
+	fd := int(lock.Fd())
+	if err := unix.Unlinkat(fd, activeCheckFile, 0); err != nil {
+		return err
+	}
+	switch fault {
+	case checkScratchFaultFilesLeft:
+	case checkScratchFaultReceiptRemoved:
+		if err := unix.Unlinkat(fd, checkScratchFile, 0); err != nil {
+			return err
+		}
+	default:
+		return fmt.Errorf("unknown scratch fault %q", fault)
+	}
+	return errors.New(checkScratchFault)
+}
+
+// TestHelperCleanupErrorAccompaniesAResult decodes the helper's report of
+// files it could not remove. It is accepted beside a result, which it leaves
+// as it is, and refused alone or beside an error.
+func TestHelperCleanupErrorAccompaniesAResult(t *testing.T) {
+	t.Parallel()
+	const refusal = "the check helper reported a cleanup failure without a result"
+	cases := []struct {
+		name, raw, err string
+	}{
+		{"beside a verdict", `{"baseline":{"state":"passed","message":"ok"},"cleanup_error":"rmdir: not empty"}`, ""},
+		{"alone", `{"cleanup_error":"rmdir: not empty"}`, refusal},
+		{"beside an error", `{"error":{"name":"","message":"failed","timeout":false,"temporary":false,"fault":false},` +
+			`"cleanup_error":"rmdir: not empty"}`, refusal},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			result, err := decodeCheckHelperResult([]byte(tc.raw), checkToolBaseline)
+			if tc.err != "" {
+				assert.EqualError(t, err, tc.err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, "passed", result.Baseline.State)
+			assert.Equal(t, "rmdir: not empty", result.CleanupError)
+		})
+	}
+}
+
 // runTestCheckHelper is TestMain's check-run role: the check helper with the
 // native Go runner, recording spans to checkHelperSpansEnv, joining the helper
 // gates of checkHelperPublishGateEnv and checkHelperGoSettingsGateEnv, and
@@ -510,6 +571,9 @@ func runTestCheckHelper() int {
 			once.Do(func() { err = holdAtHelperGate(gate) })
 			return errors.Join(err, prior(fd))
 		}
+	}
+	if fault := os.Getenv(checkHelperScratchFaultEnv); fault != "" {
+		removeCheckScratch = func(lock *os.File) error { return failCheckScratchRemoval(lock, fault) }
 	}
 	resolveGo := testGoToolchain
 	unavailable := os.Getenv(checkHelperGoUnavailableEnv) != ""

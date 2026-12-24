@@ -63,7 +63,7 @@ func TestCheckCleanupPreservesReplacedEvidence(t *testing.T) {
 	assert.FileExists(t, filepath.Join(moved, outputMetaFile))
 	assert.DirExists(t, filepath.Join(moved, "src"))
 	require.NoError(t, root.Remove(activeCheckFile))
-	inUse, err := recoverHeldCheck(lock)
+	inUse, _, err := recoverHeldCheck(lock)
 	require.ErrorContains(t, err, "check evidence directory")
 	assert.True(t, inUse, "a folder whose name moved may still hold running commands")
 	for name, want := range replacement {
@@ -178,6 +178,54 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 			saved, err := os.ReadFile(filepath.Join(op.dir, outputFile))
 			require.NoError(t, err)
 			assert.Equal(t, "saved result", string(saved))
+		})
+	}
+}
+
+// TestCheckCompleteKeepsAReadyResult finishes operations whose result is
+// ready. A failure to remove the operation's own files leaves the result
+// standing and is kept for the helper to report, while kept files still
+// fail the operation.
+func TestCheckCompleteKeepsAReadyResult(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		// arrange leaves the operation in the state complete finds.
+		arrange func(t *testing.T, op *checkOperation)
+		// cleanup is the failure complete keeps, or empty for none.
+		cleanup string
+		// refusal is the error complete returns, or empty for none.
+		refusal string
+	}{
+		{"files removed", func(*testing.T, *checkOperation) {}, "", ""},
+		{"files remain", func(t *testing.T, op *checkOperation) {
+			require.NoError(t, os.Rename(op.dir, op.dir+"-moved"))
+		}, "check evidence directory", ""},
+		{"files kept for a running command", func(_ *testing.T, op *checkOperation) {
+			op.keepScratch = true
+		}, "", "the check files were kept"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			op := newDeepCheckOperation(t)
+			var err error
+			op.out, err = newCapWriter(op.evidenceFiles)
+			require.NoError(t, err)
+			tc.arrange(t, op)
+			err = op.complete()
+			if tc.refusal != "" {
+				assert.ErrorContains(t, err, tc.refusal)
+				assert.NoError(t, op.cleanupErr)
+				return
+			}
+			require.NoError(t, err)
+			if tc.cleanup == "" {
+				assert.NoError(t, op.cleanupErr)
+				assert.NoDirExists(t, filepath.Join(op.dir, "tmp"))
+				return
+			}
+			assert.ErrorContains(t, op.cleanupErr, tc.cleanup)
 		})
 	}
 }

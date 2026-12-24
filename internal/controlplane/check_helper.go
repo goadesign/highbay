@@ -133,6 +133,11 @@ type (
 		ModuleFloors *moduleFloorsOutcome `json:"module_floors,omitempty"`
 		// Error is the operation's caller-facing error.
 		Error *checkHelperError `json:"error,omitempty"`
+		// CleanupError says why the helper could not remove the operation's
+		// files after its result was ready. It accompanies a result, never
+		// an error, and leaves that result as it is: serve keeps it once its
+		// own recovery has removed the files.
+		CleanupError string `json:"cleanup_error,omitempty"`
 	}
 
 	// checkHelperError is a caller-facing error carried from the helper to
@@ -284,6 +289,14 @@ func RunCheckHelper(
 	// evidence while the helper traces the error that ended it.
 	if err != nil && result.Baseline == nil && (result.Repair == nil || result.Repair.State != "interrupted") {
 		result = checkHelperResult{Error: newCheckHelperError(err)}
+	}
+	// A ready result whose files remain goes to serve with that failure,
+	// which serve's recovery decides.
+	if op.cleanupErr != nil {
+		span.RecordError(fmt.Errorf("remove the check's files: %w", op.cleanupErr))
+		if result.Error == nil {
+			result.CleanupError = op.cleanupErr.Error()
+		}
 	}
 	if cause := context.Cause(ctx); cause != nil {
 		span.AddEvent("operation_canceled", trace.WithAttributes(attribute.String("highbay.check.reason", cause.Error())))
@@ -442,6 +455,9 @@ func decodeCheckHelperResult(raw []byte, tool string) (checkHelperResult, error)
 	}
 	if r.OriginalTestProof != nil && r.Repair == nil {
 		return checkHelperResult{}, errors.New("a shared original test proof requires a candidate repair result")
+	}
+	if r.CleanupError != "" && (r.Error != nil || r.Check == nil && r.Baseline == nil && r.Repair == nil && r.Update == nil) {
+		return checkHelperResult{}, errors.New("the check helper reported a cleanup failure without a result")
 	}
 	if r.Baseline != nil {
 		validState := false
@@ -865,7 +881,7 @@ func (c *ControlPlane) startCheckHelper(
 	// the server's staged source. Recover this operation alone when idle.
 	// A folder still in use tells the caller the operation's Go commands
 	// may be running: the helper kept their files or ended without saying.
-	inUse, recoveryErr := recoverHeldCheck(lock)
+	inUse, recovered, recoveryErr := recoverHeldCheck(lock)
 	op.keepScratch = inUse
 	closeErr = errors.Join(closeErr, releaseCheckLock(lock))
 	result, err := decodeCheckHelperResult(stdout.Bytes(), spec.Tool)
@@ -901,6 +917,16 @@ func (c *ControlPlane) startCheckHelper(
 	}
 	if recoveryErr != nil {
 		return checkHelperResult{}, fmt.Errorf("recover check %s after the helper exited: %w", spec.OpID, recoveryErr)
+	}
+	// A helper whose result was ready but whose files remained left them to
+	// the recovery above. Its result stands only if that recovery removed
+	// them; otherwise the files the helper could not remove are still there.
+	if result.CleanupError != "" {
+		cleanupErr := fmt.Errorf("check %s could not remove its files: %s", spec.OpID, result.CleanupError)
+		if !recovered {
+			return checkHelperResult{}, cleanupErr
+		}
+		trace.SpanFromContext(ctx).RecordError(cleanupErr)
 	}
 	return result, nil
 }
