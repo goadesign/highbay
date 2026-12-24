@@ -153,6 +153,7 @@ func TestTestRepairAssignmentReturnsPendingProgress(t *testing.T) {
 // TestTestRepairChecksOriginalTestsAndApprovesOneCommit follows the owner
 // from a failed baseline through repair, recheck, and exact local approval.
 func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
+	t.Parallel()
 
 	daemon := newFakeCheckGo(t)
 
@@ -196,7 +197,6 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	var repairRuns atomic.Int32
 	var candidateDownloads, fixtureMetadataDownloads atomic.Int32
 	proxy := realTempDir(t)
-	t.Setenv("GOPROXY", "file://"+proxy)
 	daemon.setOnRun(func(command *checkGoCommand) (string, string, int) {
 		if filepath.Base(command.Dir) == "fixture" {
 			assert.Contains(t, command.Env, "GOPROXY=file://"+proxy)
@@ -297,7 +297,9 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 
 	team := testTeamBinding()
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
-	startCheck := daemon.checkHelper(t)
+	// Only the check helper reads the proxy setting, from its own environment,
+	// and passes it to the Go commands that prepare modules.
+	startCheck := daemon.checkHelper(t, "GOPROXY=file://"+proxy)
 	var holdCheckIn atomic.Int32
 	options := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: module, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
