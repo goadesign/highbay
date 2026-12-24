@@ -110,7 +110,7 @@
   width: auto;
 }
 
-.dp[data-place="side"] {
+.dp:where([data-place="side"]) {
   width: min(var(--dp-side-width), 100vw);
 }
 
@@ -549,7 +549,6 @@
 
 @media (max-width: 600px) {
   .dp,
-  .dp[data-place="side"],
   .dp[data-place="overlay"] {
     top: var(--topbar-h) !important;
     right: 0;

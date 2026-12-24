@@ -6677,7 +6677,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .dp[data-place=rail][data-measured=true] {
     width: auto;
   }
-  .dp[data-place=side] {
+  .dp:where([data-place=side]) {
     width: min(var(--dp-side-width), 100vw);
   }
   @media (min-width: 601px) {
@@ -7018,7 +7018,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   @media (max-width: 600px) {
     .dp,
-    .dp[data-place=side],
     .dp[data-place=overlay] {
       top: var(--topbar-h) !important;
       right: 0;
