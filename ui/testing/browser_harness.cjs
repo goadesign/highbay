@@ -7410,6 +7410,8 @@ async function checkMigrationRerunCommit(tab, input, originalCommit) {
 async function checkStandaloneBoundaryPreview(tab, input, overview) {
   const button = (label) => `Array.from(document.querySelectorAll('main button')).find(button =>
     button.textContent.trim() === ${JSON.stringify(label)})`;
+  const goal = (label) => `Array.from(document.querySelectorAll('.discover-goals button')).find(button =>
+    button.querySelector('strong')?.textContent.trim() === ${JSON.stringify(label)})`;
   const checkBranch = async (path) => {
     const switched = await fetch(input.origin + "/__test/migration-branch/" + path, { method: "POST" });
     if (!switched.ok) throw new Error("Could not switch the migration fixture: " + await switched.text());
@@ -7421,7 +7423,7 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
   };
 
   await checkBranch("import-opening");
-  const fixImports = button("Fix imports first");
+  const fixImports = goal("Fix imports first");
   const settled = await until(tab, `(${overview}).then(state => state.adoption.next_action === 'review_service_imports' && state)`);
   if (settled.timed_out) {
     const { adoption, migration, designing } = await evaluate(tab, overview);
@@ -7431,7 +7433,7 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
       requests: designing.length,
     }));
   }
-  if ((await until(tab, `Boolean(${fixImports} && ${button("Keep and describe a change")}) &&
+  if ((await until(tab, `Boolean(${fixImports} && ${goal("Keep and describe a change")}) &&
     document.querySelector('main')?.textContent.includes('Examples by policy')`)).timed_out) {
     const state = await evaluate(tab, overview);
     throw new Error("Discover did not offer the reviewed import choices and evidence: " +
@@ -7460,7 +7462,7 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
   await evaluate(tab, `(${button("Stop migration")}).click()`);
   if ((await until(tab, `Boolean(${fixImports})`)).timed_out) throw new Error("Stopping returned no import review choices");
   await checkBranch("main");
-  if ((await until(tab, `document.querySelector('.adoption-baseline')?.textContent.includes('Passed') && Boolean(${button("Request a change")})`)).timed_out) {
+  if ((await until(tab, `document.querySelector('.adoption-baseline')?.textContent.includes('Passed') && Boolean(${goal("Request a change")})`)).timed_out) {
     throw new Error("Returning from the import plan did not recover Discover on the original branch");
   }
 }
