@@ -624,6 +624,16 @@ func TestAddingAnUnrelatedAgreementKeepsTheLateDefectVisible(t *testing.T) {
 	before, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: firstPass.RunID})
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.RunApprovalObservationKindAvailable, before.Review.Approval.Kind())
+	require.Len(t, before.Review.IndependentReviews, 1)
+	firstEvidence := before.Review.IndependentReviews[0]
+	assert.Equal(t, first.RequestRevision, firstEvidence.Agreement.RequestRevision)
+	require.NotNil(t, firstEvidence.ReviewAfterAgreement)
+	assert.Equal(t, firstReview.ProposalRevision, firstEvidence.ReviewAfterAgreement.ProposalRevision)
+	assert.True(t, firstEvidence.ReviewAfterAgreement.Reported)
+	require.Len(t, firstEvidence.ReviewAfterAgreement.LateFindings, 1)
+	originalFinding := firstEvidence.ReviewAfterAgreement.LateFindings[0]
+	assert.Equal(t, defectTitle, originalFinding.Title)
+	assert.Empty(t, firstEvidence.FollowupDefects, "the original receipt already shows the finding")
 
 	changed, err := cp.AddToBuild(user, &genhighbay.AddToBuildPayload{
 		Agreements: []*genhighbay.BuildAgreement{actualSecond},
@@ -650,6 +660,19 @@ func TestAddingAnUnrelatedAgreementKeepsTheLateDefectVisible(t *testing.T) {
 		t.Fatalf("unexpected blocker for the successor's passing run: %s", blocked.Reason)
 	}
 	require.Equal(t, genhighbay.RunApprovalObservationKindAvailable, after.Review.Approval.Kind())
+	require.Len(t, after.Review.IndependentReviews, 1)
+	secondEvidence := after.Review.IndependentReviews[0]
+	assert.Equal(t, second.ChangeID, secondEvidence.Agreement.ChangeID)
+	assert.Equal(t, second.RequestRevision, secondEvidence.Agreement.RequestRevision)
+	require.NotNil(t, secondEvidence.ReviewAfterAgreement)
+	assert.Equal(t, proposal.RequestRevision, secondEvidence.ReviewAfterAgreement.ProposalRevision)
+	assert.False(t, secondEvidence.ReviewAfterAgreement.Reported)
+	assert.Empty(t, secondEvidence.ReviewAfterAgreement.LateFindings)
+	require.Len(t, secondEvidence.FollowupDefects, 1)
+	followup := secondEvidence.FollowupDefects[0]
+	assert.Equal(t, originalFinding.ID, followup.ID)
+	assert.Equal(t, defectTitle, followup.Title)
+	assert.Equal(t, firstReview.ProposalRevision, followup.ReviewedRevision)
 	review, err := cp.PrepareMergeReview(user, &genhighbay.PrepareMergeReviewPayload{RunID: secondPass.RunID})
 	require.NoError(t, err)
 	landed, err := cp.ApproveAndMerge(user, &genhighbay.ApproveAndMergePayload{
@@ -660,7 +683,9 @@ func TestAddingAnUnrelatedAgreementKeepsTheLateDefectVisible(t *testing.T) {
 	require.Equal(t, second.RequestRevision, landed.MergedAgreements[0].RequestRevision)
 	require.NotNil(t, landed.DesignDocPath)
 	doc := productionBuildGit(t, repo, "show", landed.HeadCommit+":"+*landed.DesignDocPath)
+	assert.Contains(t, doc, "#### Unresolved design defects")
 	assert.Contains(t, doc, defectTitle)
+	assert.Contains(t, doc, "(Reported on proposal `"+firstReview.ProposalRevision[:8]+"`.)")
 }
 
 // TestWaitingFixesBeforeApproval checks that each agreed required fix is
