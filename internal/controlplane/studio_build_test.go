@@ -1014,6 +1014,10 @@ func studioStarterTree(t *testing.T) []cachedFixtureTreeEntry {
 		productionBuildGit(t, tmpDir, "init", "-b", "main")
 		productionBuildGit(t, tmpDir, "add", ".")
 		productionBuildGit(t, tmpDir, "commit", "-m", "Initial starter layout")
+		// Each materialized repo keeps its own config and the neutral identity
+		// required by the real test-writer check.
+		productionBuildGit(t, tmpDir, "config", "user.name", "Responder")
+		productionBuildGit(t, tmpDir, "config", "user.email", studioOwner)
 		starter.entries, starter.err = snapshotFixtureTree(tmpDir)
 		starter.ready = starter.err == nil
 	})
@@ -1159,9 +1163,6 @@ func newStudioBuildHarness(
 	baseDir := realTempDir(t)
 	repo := filepath.Join(baseDir, "repo")
 	require.NoError(t, materializeFixtureTree(repo, studioStarterTree(t)))
-	// Configure neutral local Git author so testwriter.CheckIdentity succeeds.
-	productionBuildGit(t, repo, "config", "user.name", "Responder")
-	productionBuildGit(t, repo, "config", "user.email", studioOwner)
 
 	baseFixture := &teamServiceFixture{}
 	tracker := &studioTeamTracker{teamServiceFixture: baseFixture}
