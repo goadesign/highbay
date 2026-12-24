@@ -29,7 +29,7 @@ import {
   activityPreferenceKey,
   type AgentsTab, type WorkspaceRequest,
 } from "./workspace-route";
-import { agentsWaiting, claimAgentsSlot, isNarrowEditableFocused } from "./ui";
+import { agentsWaiting, claimAgentsSlot, isNarrowEditableFocused, waitingDetailReturnFocus } from "./ui";
 import { saveStoredValue } from "./browser-storage";
 
 // ChannelReadingPosition restores the displayed window when the dock unmounts.
@@ -637,9 +637,13 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function close(opener = state.opener) {
     const previousFocus = document.activeElement;
+    const returnToDetail = previousFocus?.closest("#highbay-agents") != null
+      ? waitingDetailReturnFocus()
+      : undefined;
     collapse();
     window.requestAnimationFrame(() => {
       if (state.open || !stillOwnsFocus(previousFocus)) return;
+      if (returnToDetail?.()) return;
       // The Agents box unmounts while the panel is open; closing focuses the
       // same control again when the box shows it, else the box's toggle.
       const renderedOpener = opener?.isConnected ? opener

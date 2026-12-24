@@ -697,14 +697,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --sticky-top: var(--topbar-h);
     --dp-rest-top: var(--topbar-h);
     --dp-side-width: 480px;
+    --dp-side-gutter: 24px;
     --dp-overlay-width: 480px;
-    --dp-project-pane-width: min(var(--dp-side-width), 50vw);
-    --dp-project-reserve: calc(var(--dp-project-pane-width) + var(--s6));
+    --dp-docked-width: var(--dp-side-width);
     --workspace-project-width: 760px;
     --workspace-wide-width: 1200px;
     --design-tab-inset: clamp(16px, 3cqi, 40px);
     --workspace-dock-h: 0px;
     --workspace-dock-w: 0px;
+    --workspace-pane-w: 0px;
     --dock-side-width: 440px;
     --channel-column-w: 840px;
     --workspace-activity-h: 0px;
@@ -2105,12 +2106,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden], [data-expanded=true])) {
       --workspace-dock-w: var(--dock-side-width);
     }
-    #highbay-workspace-view {
-      padding-inline-end: var(--workspace-dock-w);
-    }
-    #highbay-workspace-view > .workspace-bar {
-      margin-inline-end: calc(-1 * var(--workspace-dock-w));
-    }
     .ui-dock:is([data-state=open], [data-state=closing]):not([data-expanded=true]) {
       position: fixed;
       inset-block: var(--topbar-h) 0;
@@ -2576,6 +2571,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     container: workspace / inline-size;
     min-height: 100dvh;
     outline: none;
+    padding-inline-end: calc(var(--workspace-dock-w) + var(--workspace-pane-w));
+  }
+  #highbay-workspace-view > .workspace-bar {
+    margin-inline-end: calc(-1 * (var(--workspace-dock-w) + var(--workspace-pane-w)));
   }
   .workspace-bar {
     position: sticky;
@@ -3028,11 +3027,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .workspace-main[data-layout=wide] {
     width: min(100%, var(--workspace-wide-width));
   }
-  @media (min-width: 901px) {
-    .workspace-main[data-layout=wide][data-view=build]:has(.startup-review [data-detail-pane]:not(:root[data-right-slot=agents] *)) {
-      width: min(var(--workspace-wide-width), calc(100% - var(--dp-side-width)));
-      margin-inline: auto calc(var(--dp-side-width) + max(0px, (100% - var(--dp-side-width) - var(--workspace-wide-width)) / 2));
-    }
+  .workspace-main[data-view=build] {
+    container: build / inline-size;
   }
   .workspace-main[data-layout=recovery] {
     padding-top: clamp(32px, 9vh, 84px);
@@ -6678,46 +6674,32 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     width: auto;
   }
   .dp:where([data-place=side]) {
-    width: min(var(--dp-side-width), 100vw);
+    width: min(var(--dp-docked-width), 100vw);
   }
   @media (min-width: 601px) {
-    #highbay-workspace-view:has(> .workspace-main[data-layout=project]) .dp[data-place=side] {
-      width: var(--dp-project-pane-width);
+    #highbay-workspace-view:has(> .workspace-main[data-layout=project]) {
+      --dp-docked-width: min(var(--dp-side-width), 50vw);
     }
-    #highbay-workspace-view:has(.dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) > .change-header {
+    #highbay-workspace-view:has(.dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) {
+      --workspace-pane-w: calc(var(--dp-docked-width) + var(--dp-side-gutter));
+    }
+    #highbay-workspace-view:has(.dp:is([data-place=side], [data-place=sheet]):not(:root[data-right-slot=agents] .dp)) > .change-header {
       position: sticky;
       inset-block-start: var(--topbar-h);
       z-index: 19;
+      margin-inline-end: calc(-1 * var(--workspace-pane-w));
     }
-    #highbay-workspace-view:has(> .change-header) .dp[data-place=side] {
+    #highbay-workspace-view:has(> .change-header) .dp:is([data-place=side], [data-place=sheet]) {
       top: calc(var(--topbar-h) + var(--change-header-block-size));
     }
-    #highbay-workspace-view:has(.dp[data-place=side]:not([data-baseline-output] .dp, :root[data-right-slot=agents] .dp)) > main:not([data-layout=project], [data-view=build]:has(.startup-review [data-detail-pane]:not(:root[data-right-slot=agents] *))),
-    #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) > main:not([data-layout=project]) {
-      min-width: 0;
-      margin-right: calc(var(--dp-side-width) + 24px);
-      max-inline-size: calc(100% - var(--dp-side-width) - 24px);
+    #highbay-workspace-view > .ui-dock:not([data-expanded=true]) {
+      margin-inline-end: calc(-1 * var(--workspace-pane-w));
     }
-    #highbay-workspace-view:has(.dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) > main.workspace-main[data-layout=project] {
-      max-inline-size: calc(100% - var(--dp-project-reserve));
-      margin-inline-end: max(var(--dp-project-reserve), (100% - var(--workspace-project-width)) / 2);
-    }
-  }
-  .brief-request-jump {
-    display: none;
   }
   @media (min-width: 861px) and (max-width: 1599px) {
     #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) > .workspace-main[data-layout=split][data-view=brief] {
       grid-template-columns: minmax(0, 1fr);
       row-gap: var(--s7);
-    }
-    #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) .brief-request-jump {
-      display: block;
-    }
-  }
-  @media (max-width: 860px) {
-    .brief-request-jump {
-      display: block;
     }
   }
   .dp[data-place=overlay] {
@@ -6730,13 +6712,27 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   :root[data-right-slot=agents] .dp:is([data-place=side], [data-place=overlay]) {
     display: none;
   }
-  .dp[data-place=side],
-  .dp[data-place=overlay] {
+  .dp:is([data-place=side], [data-place=overlay], [data-place=sheet]) {
     bottom: calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--s6));
   }
   .dp[data-place=sheet] {
+    right: var(--workspace-dock-w);
     left: 0;
     border-left: 0;
+  }
+  #highbay-workspace-view:has(.dp[data-place=sheet]) > :is(main, .project-header-band, .recovery-banner) {
+    visibility: hidden;
+  }
+  #highbay-workspace-view .dp[data-place=sheet] {
+    visibility: visible;
+  }
+  @media (max-width: 600px) {
+    #highbay-workspace-view:has(.dp) > :is(main, .project-header-band, .recovery-banner, .change-header) {
+      visibility: hidden;
+    }
+    #highbay-workspace-view .dp {
+      visibility: visible;
+    }
   }
   @media (width > 600px) {
     .dp[data-place=side]:not([data-has-parent]) .dp-back,
@@ -9388,6 +9384,19 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       min-block-size: 2lh;
     }
   }
+  .brief-request-jump {
+    display: none;
+  }
+  @container workspace (max-width: 860px) {
+    .brief-request-jump {
+      display: block;
+    }
+  }
+  @media (min-width: 861px) and (max-width: 1599px) {
+    #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) .brief-request-jump {
+      display: block;
+    }
+  }
   .brief-original {
     padding: 14px 16px;
     border: 1px solid var(--border);
@@ -9651,11 +9660,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     grid-template-columns: minmax(248px, 296px) minmax(0, 1fr);
     gap: var(--s6);
     align-items: start;
-  }
-  @media (901px <= width <= 1150px) {
-    .build-workspace:has(.startup-review [data-detail-pane]) {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
   .build-sidebar {
     display: grid;
@@ -10062,7 +10066,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     text-transform: uppercase;
     color: var(--faint);
   }
-  @media (max-width: 860px) {
+  @container build (width < 600px) {
     .build-workspace {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--s4);
@@ -12841,10 +12845,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     overflow-wrap: anywhere;
     tab-size: 4;
   }
-  .check-output-text[data-check-log-windowed] .check-output-section:not([data-log-near], [data-log-match], [data-log-target]) {
+  .check-output-text[data-check-log-windowed] .check-output-section:not([data-log-near], [data-log-match], [data-log-target], [data-log-reading]) {
     content-visibility: hidden;
   }
-  .check-output-section:is([data-log-near], [data-log-match], [data-log-target]) {
+  .check-output-section:is([data-log-near], [data-log-match], [data-log-target], [data-log-reading]) {
     content-visibility: visible;
   }
   .check-output-section mark {
@@ -45994,6 +45998,15 @@ function useSetAsideDetail() {
 return (0, import_react7.useSyncExternalStore)(subscribe2, () => setAside, () => {
 });
 }
+function waitingDetailReturnFocus() {
+let waiting = waitingDetail;
+if (waiting !== void 0)
+return () => {
+if (shown === "agents" || details.at(-1)?.id !== waiting.id) return !1;
+let heading = waiting.heading();
+return heading === null ? !1 : (heading.focus({ preventScroll: !0 }), heading.ownerDocument.activeElement === heading);
+};
+}
 function restoreFromOpener(event) {
 let opener = waitingDetail?.opener;
 setAside === void 0 || opener === null || opener === void 0 || !opener.isConnected || !(event.target instanceof Node) || !opener.contains(event.target) || (event.preventDefault(), event.stopPropagation(), setAside.restore());
@@ -46545,7 +46558,7 @@ inert: !open2 || hidden,
 "data-dragging": drag !== void 0 || void 0,
 style: panelStyle,
 onKeyDown: (event) => {
-event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element) || !event.currentTarget.contains(event.target) || event.target.closest("[data-terminal-input]") === null && onClose();
+event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element) || !event.currentTarget.contains(event.target) || event.target.closest("[data-terminal-input]") === null && (event.preventDefault(), event.stopPropagation(), onClose());
 },
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
@@ -46823,6 +46836,44 @@ children: list2
 }
 ) }) : null
 ] });
+}
+
+var readingScrollKeys = /* @__PURE__ */ new Set([" ", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]), readingScrollInputs = ["wheel", "touchmove", "pointerdown", "keydown"];
+function textAtPoint(x2, y2, top, bottom) {
+if (y2 >= bottom) return null;
+let caret = document.caretPositionFromPoint?.(x2, y2), legacyCaret = document.caretPositionFromPoint === void 0 ? document.caretRangeFromPoint?.(x2, y2) : null, node2 = caret?.offsetNode ?? legacyCaret?.startContainer, caretOffset = caret?.offset ?? legacyCaret?.startOffset;
+if (!(node2 instanceof Text) || caretOffset === void 0 || node2.length === 0) return null;
+let line = document.createRange(), offset4 = Math.min(caretOffset, node2.length - 1);
+line.setStart(node2, offset4), line.setEnd(node2, offset4 + 1);
+let text = line.getBoundingClientRect();
+return text.bottom <= top || text.top >= bottom ? null : { line, inset: text.top - top };
+}
+function restoreTextPlace(place, pane, top, bottom) {
+let line = place.line.getBoundingClientRect(), inset = Math.min(place.inset, bottom - top - line.height);
+pane.scrollTop += line.top - top - inset;
+}
+function preservePaneSource(pane) {
+let reading = null, sameSize = (place) => place.width === place.source.clientWidth && place.height === pane.clientHeight, sourceContains = (place) => pane.contains(place.source) && place.source.clientWidth > 0 && !place.line.collapsed && place.source.contains(place.line.commonAncestorContainer), remember = () => {
+if (reading !== null && sourceContains(reading) && !sameSize(reading) || (reading = null, pane.scrollTop <= 0)) return;
+let viewport = pane.getBoundingClientRect(), x2 = viewport.left + pane.clientWidth / 2, place = textAtPoint(x2, viewport.top + 5, viewport.top, viewport.bottom);
+if (place === null) return;
+let source = place.line.startContainer.parentElement?.closest("pre.source-code");
+!(source instanceof HTMLElement) || !pane.contains(source) || (reading = { ...place, source, width: source.clientWidth, height: pane.clientHeight });
+}, resized = () => {
+if (reading !== null && sourceContains(reading) && !sameSize(reading)) {
+let { top, bottom } = pane.getBoundingClientRect();
+restoreTextPlace(reading, pane, top, bottom), reading = null;
+}
+remember();
+}, userScroll = (event) => {
+event instanceof KeyboardEvent && (!readingScrollKeys.has(event.key) || !(event.target === pane || event.target instanceof Element && event.target.closest("pre.source-code") !== null)) || event instanceof PointerEvent && event.target !== pane || reading !== null && !sameSize(reading) && (reading = null);
+}, observer = new ResizeObserver(resized);
+observer.observe(pane), pane.addEventListener("scroll", remember, { passive: !0 });
+for (let input2 of readingScrollInputs) pane.addEventListener(input2, userScroll, { capture: !0, passive: !0 });
+return remember(), () => {
+observer.disconnect(), pane.removeEventListener("scroll", remember);
+for (let input2 of readingScrollInputs) pane.removeEventListener(input2, userScroll, !0);
+};
 }
 
 var import_react13 = __toESM(require_react());
@@ -94384,7 +94435,7 @@ step.key
 }
 
 var import_react25 = __toESM(require_react());
-var import_jsx_runtime45 = __toESM(require_jsx_runtime());
+var import_jsx_runtime45 = __toESM(require_jsx_runtime()), narrowestStage = 320;
 function DetailPane({
 place,
 title,
@@ -94397,13 +94448,16 @@ returnFocusTo,
 back,
 headingRef: hostHeading,
 bodyRef,
+sourcePositionKey,
 readingHeader,
 children
 }) {
-let asideRef = (0, import_react25.useRef)(null), ownHeading = (0, import_react25.useRef)(null), headingRef = hostHeading ?? ownHeading, openerRef = (0, import_react25.useRef)(null), onCloseRef = (0, import_react25.useRef)(onClose);
-onCloseRef.current = onClose;
-let slotRef = (0, import_react25.useRef)(null), remainingHeading = (0, import_react25.useRef)(void 0), headingID2 = "dp-h-" + import_react25.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay";
+let asideRef = (0, import_react25.useRef)(null), ownHeading = (0, import_react25.useRef)(null), headingRef = hostHeading ?? ownHeading, openerRef = (0, import_react25.useRef)(null), slotRef = (0, import_react25.useRef)(null), remainingHeading = (0, import_react25.useRef)(void 0), headingID2 = "dp-h-" + import_react25.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay", sideFits = (0, import_react25.useSyncExternalStore)(subscribeToUsableWidth, sideFitsBesideStage, () => !0), shown2 = place === "side" && !sideFits ? "sheet" : place, expand = shown2 !== place ? void 0 : onExpand, collapse = place === "sheet" && !sideFits ? void 0 : onCollapse;
 return (0, import_react25.useLayoutEffect)(() => {
+if (sourcePositionKey === void 0 || typeof ResizeObserver > "u") return;
+let body = asideRef.current?.querySelector(":scope > .dp-body");
+if (body != null) return preservePaneSource(body);
+}, [sourcePositionKey]), (0, import_react25.useLayoutEffect)(() => {
 let aside = asideRef.current, active = document.activeElement;
 openerRef.current = returnFocusTo ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active) ? active : null);
 }, []), (0, import_react25.useLayoutEffect)(() => {
@@ -94414,7 +94468,19 @@ slotRef.current = null, remainingHeading.current = closeDetailSlot(id);
 };
 }, [sharesRightSlot]), (0, import_react25.useLayoutEffect)(() => {
 slotRef.current !== null && retitleDetailSlot(slotRef.current, title);
-}, [title]), (0, import_react25.useEffect)(() => (headingRef.current?.focus({ preventScroll: !0 }), () => {
+}, [title]), (0, import_react25.useEffect)(() => {
+let pane = asideRef.current, workspace = document.getElementById("highbay-workspace-view");
+if (workspace === null) return;
+let returnToReading = (event) => {
+let previous = event.target;
+if (event.relatedTarget !== null || document.activeElement !== document.body || !(previous instanceof HTMLElement) || previous.checkVisibility({ visibilityProperty: !0 })) return;
+let previousPane = previous.closest("[data-detail-pane]");
+if (previousPane !== null && previousPane !== pane) return;
+let heading = headingRef.current;
+heading?.checkVisibility({ visibilityProperty: !0 }) && heading.focus({ preventScroll: !0 });
+};
+return workspace.addEventListener("focusout", returnToReading), () => workspace.removeEventListener("focusout", returnToReading);
+}, []), (0, import_react25.useEffect)(() => (headingRef.current?.focus({ preventScroll: !0 }), () => {
 if (typeof document > "u") return;
 let opener = openerRef.current, fallback = remainingHeading.current, restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
 if (fallback === void 0 && opener?.closest("#highbay-agents[hidden]") != null) {
@@ -94424,12 +94490,7 @@ document.activeElement === previousFocus && restore();
 });
 } else
 restore();
-}), []), (0, import_react25.useEffect)(() => {
-let handleKeyDown = (event) => {
-event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open], [role=menu][data-state=open]") !== null || onCloseRef.current();
-};
-return document.addEventListener("keydown", handleKeyDown), () => document.removeEventListener("keydown", handleKeyDown);
-}, []), (0, import_react25.useLayoutEffect)(() => {
+}), []), (0, import_react25.useLayoutEffect)(() => {
 if (place !== "rail") return;
 let aside = asideRef.current;
 if (aside === null || typeof window > "u") return;
@@ -94455,11 +94516,14 @@ observer?.disconnect(), aside.style.removeProperty("left"), aside.style.removePr
 {
 ref: asideRef,
 className: "dp",
-"data-place": place,
+"data-place": shown2,
 "data-detail-pane": "",
 "data-reading-header": readingHeader === void 0 ? void 0 : !0,
 "data-has-parent": back === void 0 ? void 0 : !0,
 "aria-labelledby": headingID2,
+onKeyDown: (event) => {
+event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Node) || !event.currentTarget.contains(event.target) || document.querySelector("dialog[open], [role=menu][data-state=open]") !== null || (event.preventDefault(), event.stopPropagation(), onClose());
+},
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("header", { className: "dp-head", children: [
 readingHeader === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(
@@ -94499,14 +94563,14 @@ back.text ?? "Back to ".concat(returnTo)
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "dp-titlerow", children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("h2", { id: headingID2, ref: headingRef, tabIndex: -1, children: title }),
-readingHeader === void 0 ? onExpand === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("button", { type: "button", className: "dp-expand", onClick: onExpand, children: "Expand" }) : (onExpand ?? onCollapse) === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { className: "dp-reading-width", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
+readingHeader === void 0 ? onExpand === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("button", { type: "button", className: "dp-expand", hidden: expand === void 0, onClick: expand, children: "Expand" }) : (onExpand ?? onCollapse) === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { className: "dp-reading-width", hidden: (expand ?? collapse) === void 0, children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
 Button,
 {
 variant: "ghost",
-"aria-label": onCollapse === void 0 ? "Expand" : "Collapse",
-title: onCollapse === void 0 ? "Expand" : "Collapse",
-onClick: onCollapse ?? onExpand,
-children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Icon, { name: onCollapse === void 0 ? "maximize" : "restore" })
+"aria-label": collapse === void 0 ? "Expand" : "Collapse",
+title: collapse === void 0 ? "Expand" : "Collapse",
+onClick: collapse ?? expand,
+children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Icon, { name: collapse === void 0 ? "maximize" : "restore" })
 }
 ) }),
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
@@ -94540,6 +94604,20 @@ readingHeader?.action
 ]
 }
 );
+}
+function subscribeToUsableWidth(onChange) {
+if (typeof ResizeObserver > "u") return () => {
+};
+let observer = new ResizeObserver(onChange);
+return observer.observe(document.documentElement), () => observer.disconnect();
+}
+function sideFitsBesideStage() {
+let root = document.documentElement;
+if (root.clientWidth === 0) return !0;
+if (document.querySelector('#highbay-workspace-view > .workspace-main[data-layout="project"]') !== null)
+return window.matchMedia("(min-width: 601px)").matches;
+let tokens = window.getComputedStyle(root), needed = Number.parseFloat(tokens.getPropertyValue("--dp-side-width")) + Number.parseFloat(tokens.getPropertyValue("--dp-side-gutter")) + narrowestStage;
+return root.clientWidth >= needed;
 }
 function restingTop(el2, topbarH) {
 let top = el2.getBoundingClientRect().top;
@@ -94786,31 +94864,68 @@ function parentPath(name = "") {
 return name.slice(0, name.lastIndexOf("/") + 1);
 }
 
-var import_react28 = __toESM(require_react()), import_jsx_runtime49 = __toESM(require_jsx_runtime()), scrollHeightBudget = 16e6;
-function CheckLogText({ pages, match, matchLength, outputRef, scrollWithinLog = !1 }) {
-let [columns, setColumns] = (0, import_react28.useState)(24), highlight = (0, import_react28.useRef)(null);
+var import_react28 = __toESM(require_react());
+var import_jsx_runtime49 = __toESM(require_jsx_runtime()), scrollHeightBudget = 16e6;
+function CheckLogText({
+pages,
+match,
+matchLength,
+matchRequest,
+outputRef,
+searchBar,
+scrollWithinLog,
+loading
+}) {
+let [size4, setSize2] = (0, import_react28.useState)({ width: 0, height: 0 }), columns = size4.width === 0 ? 24 : Math.max(1, Math.floor((size4.width - 24) / 32)), highlight = (0, import_react28.useRef)(null), revealed = (0, import_react28.useRef)(void 0), reading = (0, import_react28.useRef)(void 0), rememberAfterLayout = (0, import_react28.useRef)(void 0), endRequested = (0, import_react28.useRef)(!1);
 (0, import_react28.useLayoutEffect)(() => {
 let log = outputRef.current;
 if (log === null) return;
+let pane = logScrollport(log, scrollWithinLog);
+if (pane === null) return;
 let measure = () => {
-log.clientWidth > 0 && setColumns(Math.max(1, Math.floor((log.clientWidth - 24) / 32)));
+let { clientWidth: width } = log, { clientHeight: height } = pane;
+width > 0 && height > 0 && (setSize2((previous) => previous.width === width && previous.height === height ? previous : { width, height }), rememberAfterLayout.current?.());
 };
 measure();
 let observer = new ResizeObserver(measure);
-return observer.observe(log), () => observer.disconnect();
-}, [outputRef]), (0, import_react28.useLayoutEffect)(() => {
-let marker = highlight.current, log = outputRef.current, pane = log === null ? null : logScrollport(log, scrollWithinLog);
-if (marker === null || pane == null) return;
-let reveal = () => marker.scrollIntoView({ block: "center", inline: "nearest" });
-reveal();
-let frame = 0, observer = new ResizeObserver(() => {
-document.activeElement?.closest(".check-output-search") && (cancelAnimationFrame(frame), frame = requestAnimationFrame(reveal));
-});
-return observer.observe(pane), () => {
-observer.disconnect(), cancelAnimationFrame(frame);
+return observer.observe(log), pane !== log && observer.observe(pane), () => observer.disconnect();
+}, [outputRef, scrollWithinLog]), (0, import_react28.useLayoutEffect)(() => {
+let log = outputRef.current;
+if (!endRequested.current || log === null) return;
+let pane = logScrollport(log, scrollWithinLog);
+pane !== null && (reading.current?.place?.section.removeAttribute("data-log-reading"), reading.current = void 0, scrollLogBoundary(log, pane, !0));
+}, [pages, outputRef, scrollWithinLog]), (0, import_react28.useLayoutEffect)(() => {
+loading || (endRequested.current = !1);
+let log = outputRef.current;
+if (log === null || size4.width === 0) return;
+let pane = logScrollport(log, scrollWithinLog);
+if (pane === null) return;
+let marker = highlight.current;
+if (matchRequest !== void 0 && matchRequest !== revealed.current && marker !== null) {
+endRequested.current = !1, revealed.current = matchRequest;
+let viewport = pane.getBoundingClientRect(), top = logVisibleTop(viewport, searchBar.current), mark = marker.getBoundingClientRect();
+pane.scrollTop += (mark.top + mark.bottom - top - viewport.bottom) / 2;
+} else {
+let previous = reading.current;
+previous?.place != null && previous.size !== size4 && restoreLogPlace(previous.place, pane, searchBar.current);
+}
+let sameSize = () => log.clientWidth === size4.width && pane.clientHeight === size4.height, remember = () => {
+if (!sameSize()) return;
+let place = readLogPlace(log, pane, searchBar.current, highlight.current);
+reading.current?.place?.section !== place?.section && (reading.current?.place?.section.removeAttribute("data-log-reading"), place?.section.setAttribute("data-log-reading", "")), reading.current = { size: size4, place };
+}, userScroll = (event) => {
+event instanceof KeyboardEvent && (event.target !== log && event.target !== pane || !readingScrollKeys.has(event.key)) || event instanceof PointerEvent && event.target !== pane || (endRequested.current = !1, !sameSize() && (reading.current?.place?.section.removeAttribute("data-log-reading"), reading.current = void 0));
+}, sectionShown = (event) => {
+"skipped" in event && event.skipped === !1 && remember();
 };
-}, [columns, match, outputRef, scrollWithinLog]);
-let estimates = pages.map(({ text, lines }) => (lines + Math.ceil(text.length / columns)) * 19), windowed = estimates.reduce((sum, size4) => sum + size4, 0) > scrollHeightBudget, heightBudgetPerSection = Math.floor(scrollHeightBudget / pages.length);
+remember(), rememberAfterLayout.current = remember, pane.addEventListener("scroll", remember, { passive: !0 }), log.addEventListener("contentvisibilityautostatechange", sectionShown, !0);
+for (let input2 of readingScrollInputs) pane.addEventListener(input2, userScroll, { capture: !0, passive: !0 });
+return () => {
+rememberAfterLayout.current = void 0, pane.removeEventListener("scroll", remember), log.removeEventListener("contentvisibilityautostatechange", sectionShown, !0);
+for (let input2 of readingScrollInputs) pane.removeEventListener(input2, userScroll, !0);
+};
+}, [size4, pages, match, matchRequest, outputRef, searchBar, scrollWithinLog, loading]);
+let estimates = pages.map(({ text, lines }) => (lines + Math.ceil(text.length / columns)) * 19), windowed = estimates.reduce((sum, size5) => sum + size5, 0) > scrollHeightBudget, heightBudgetPerSection = Math.floor(scrollHeightBudget / pages.length);
 (0, import_react28.useLayoutEffect)(() => {
 let log = outputRef.current, root = log === null ? null : logScrollport(log, scrollWithinLog);
 if (!windowed || log == null || root == null) return;
@@ -94821,6 +94936,14 @@ return sections.forEach((section2) => observer.observe(section2)), () => {
 observer.disconnect(), sections.forEach((section2) => section2.removeAttribute("data-log-near"));
 };
 }, [outputRef, pages.length, scrollWithinLog, windowed]);
+function readBoundary(event) {
+if (event.shiftKey || event.target !== event.currentTarget || event.key !== "Home" && event.key !== "End") return;
+let pane = logScrollport(event.currentTarget, scrollWithinLog);
+if (pane === null) return;
+event.preventDefault();
+let atEnd = event.key === "End";
+endRequested.current = atEnd && !scrollWithinLog && loading, scrollLogBoundary(event.currentTarget, pane, atEnd);
+}
 let highlightRemaining = 0;
 return /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(
 "div",
@@ -94832,7 +94955,13 @@ tabIndex: 0,
 ref: outputRef,
 "data-check-log-windowed": windowed || void 0,
 "data-scroll-within-log": scrollWithinLog || void 0,
-onKeyDown: (event) => readBoundary(event, scrollWithinLog),
+onKeyDown: readBoundary,
+onBlur: () => {
+endRequested.current = !1;
+},
+onPointerDown: () => {
+endRequested.current = !1;
+},
 children: pages.map(({ text }, index2) => {
 let startsMatch = match?.page === index2, start = startsMatch ? match.offset : 0, length = startsMatch ? matchLength : highlightRemaining, end = Math.min(text.length, start + length);
 highlightRemaining = Math.max(0, start + length - text.length);
@@ -94861,13 +94990,42 @@ index2
 function logScrollport(log, scrollWithinLog) {
 return scrollWithinLog ? log : log.closest(".dp-body");
 }
-function readBoundary(event, scrollWithinLog) {
-if (event.shiftKey || event.target !== event.currentTarget || event.key !== "Home" && event.key !== "End") return;
-let pane = logScrollport(event.currentTarget, scrollWithinLog);
-if (pane === null) return;
-event.preventDefault();
-let atEnd = event.key === "End", section2 = (atEnd ? event.currentTarget.querySelector("[data-check-log-end]") : event.currentTarget.firstElementChild)?.closest(".check-output-section");
-event.currentTarget.hasAttribute("data-check-log-windowed") && section2?.setAttribute("data-log-near", ""), section2?.setAttribute("data-log-target", ""), pane.scrollTop = atEnd ? pane.scrollHeight : 0, section2?.removeAttribute("data-log-target");
+function readLogPlace(log, pane, search, match) {
+if (pane.scrollTop <= 0) return null;
+let viewport = pane.getBoundingClientRect(), top = logVisibleTop(viewport, search);
+if (match !== null) {
+let section3 = match.closest("pre"), sectionBounds = section3?.getBoundingClientRect();
+if (section3 !== null && sectionBounds !== void 0 && sectionBounds.top < viewport.bottom && sectionBounds.bottom > top) {
+let bounds2 = match.getBoundingClientRect();
+if (bounds2.top >= top && bounds2.bottom <= viewport.bottom) {
+let line = document.createRange();
+return line.selectNodeContents(match), { section: section3, line, inset: bounds2.top - top };
+}
+}
+}
+if (pane.scrollHeight - pane.clientHeight - pane.scrollTop <= 1 && log.lastElementChild instanceof HTMLElement)
+return { section: log.lastElementChild, end: !0 };
+let bounds = log.getBoundingClientRect(), x2 = bounds.left + parseFloat(getComputedStyle(log).paddingLeft) + 1, y2 = Math.max(bounds.top, top) + 5, place = textAtPoint(x2, y2, top, viewport.bottom);
+if (place === null) return null;
+let section2 = place.line.startContainer.parentElement?.closest("pre");
+return section2 == null || !log.contains(section2) ? null : { section: section2, ...place };
+}
+function restoreLogPlace(place, pane, search) {
+if (!place.section.isConnected) return;
+if ("end" in place) {
+pane.scrollTop = pane.scrollHeight;
+return;
+}
+if (place.line.collapsed || !place.section.contains(place.line.commonAncestorContainer)) return;
+let viewport = pane.getBoundingClientRect(), top = logVisibleTop(viewport, search);
+restoreTextPlace(place, pane, top, viewport.bottom);
+}
+function logVisibleTop(viewport, search) {
+return Math.max(viewport.top, search?.getBoundingClientRect().bottom ?? viewport.top);
+}
+function scrollLogBoundary(log, pane, atEnd) {
+let section2 = (atEnd ? log.querySelector("[data-check-log-end]") : log.firstElementChild)?.closest(".check-output-section");
+log.hasAttribute("data-check-log-windowed") && section2?.setAttribute("data-log-near", ""), section2?.setAttribute("data-log-target", ""), pane.scrollTop = atEnd ? pane.scrollHeight : 0, section2?.removeAttribute("data-log-target");
 }
 
 var import_react29 = __toESM(require_react());
@@ -124400,9 +124558,9 @@ function collapse() {
 reading.release(), state.open = !1, state.opener = null, state.focusTerminalHandle = null, terminalOpener = void 0, saveStoredValue(activityPreferenceKey, "closed"), host.render();
 }
 function close(opener = state.opener) {
-let previousFocus = document.activeElement;
+let previousFocus = document.activeElement, returnToDetail = previousFocus?.closest("#highbay-agents") != null ? waitingDetailReturnFocus() : void 0;
 collapse(), window.requestAnimationFrame(() => {
-if (state.open || !stillOwnsFocus(previousFocus)) return;
+if (state.open || !stillOwnsFocus(previousFocus) || returnToDetail?.()) return;
 ((opener?.isConnected ? opener : opener?.id === "highbay-news-toggle" ? document.getElementById(opener.id) : null) ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: !0 });
 });
 }
@@ -124987,12 +125145,8 @@ let [full, setFull] = (0, import_react37.useState)(position?.full ?? !1), source
 finalNewline && rows.pop();
 let start = full ? 0 : Math.max(0, primary.line - 1 - contextLines), end = full ? rows.length : Math.min(rows.length, primary.line + contextLines), canShowExcerpt = primary.line > contextLines + 1 || primary.line + contextLines < rows.length;
 (0, import_react37.useLayoutEffect)(() => {
-if (returnedPosition.current !== void 0) {
 let code = content.current?.querySelector("pre");
-code != null && (code.scrollTop = returnedPosition.current.scrollTop), returnedPosition.current = void 0;
-return;
-}
-showSourceLine(content.current, pendingLine.current ?? primary.line), pendingLine.current = void 0;
+if (returnedPosition.current !== void 0 ? (code != null && (code.scrollTop = returnedPosition.current.scrollTop), returnedPosition.current = void 0) : (showSourceLine(content.current, pendingLine.current ?? primary.line), pendingLine.current = void 0), code != null && typeof ResizeObserver < "u") return preservePaneSource(code);
 }, [file2, full, primary.line]);
 function showLocation(line) {
 if (line > start && line <= end) {
@@ -125104,12 +125258,12 @@ atTest && nextCursor !== void 0 && error62 === null ? /* @__PURE__ */ (0, import
 ] });
 }
 function LoadedOutput({ pages, complete, loading, scrollWithinLog, heading, status }) {
-let [findOpen, setFindOpen] = (0, import_react38.useState)(!1), [query, setQuery] = (0, import_react38.useState)(""), [searchFrom, setSearchFrom] = (0, import_react38.useState)({ page: 0, offset: 0 }), [match, setMatch] = (0, import_react38.useState)(), [copyStatus, setCopyStatus] = (0, import_react38.useState)(""), searchInput = (0, import_react38.useRef)(null), focusSearch = (0, import_react38.useRef)(!1), output2 = (0, import_react38.useRef)(null);
+let [findOpen, setFindOpen] = (0, import_react38.useState)(!1), [query, setQuery] = (0, import_react38.useState)(""), [searchFrom, setSearchFrom] = (0, import_react38.useState)({ page: 0, offset: 0 }), [match, setMatch] = (0, import_react38.useState)(), [copyStatus, setCopyStatus] = (0, import_react38.useState)(""), searchInput = (0, import_react38.useRef)(null), searchBar = (0, import_react38.useRef)(null), focusSearch = (0, import_react38.useRef)(!1), output2 = (0, import_react38.useRef)(null);
 (0, import_react38.useEffect)(() => {
 if (query === "" || loading) return;
 let controller = new AbortController();
 return findCheckLogMatch(pages, query, searchFrom, controller.signal).then((found) => {
-controller.signal.aborted || setMatch(found);
+controller.signal.aborted || setMatch(found === null ? null : { ...found, requestedFrom: searchFrom });
 }), () => controller.abort();
 }, [query, pages, searchFrom, loading]);
 function updateQuery(value) {
@@ -125156,7 +125310,7 @@ complete ? "saved" : "loaded",
 )
 ] }),
 status,
-findOpen ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "check-output-search", onKeyDown: (event) => {
+findOpen ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "check-output-search", ref: searchBar, onKeyDown: (event) => {
 event.key === "Escape" && (event.stopPropagation(), closeFind());
 }, children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
@@ -125197,8 +125351,11 @@ CheckLogText,
 pages,
 match,
 matchLength: query.length,
+matchRequest: match?.requestedFrom,
 outputRef: output2,
-scrollWithinLog
+searchBar,
+scrollWithinLog,
+loading
 }
 )
 ] });
@@ -129522,7 +129679,7 @@ onOpenSource,
 onBackToComparison,
 onOpenSavedDiff
 }) {
-let comparison = file2.status === "ready" ? file2.comparison : void 0, showingSource = source !== void 0, deleted = comparison?.change === "deleted", versionLabel = dependencyUpdate ? "Checked update" : "Checked repair", body = (0, import_react51.useRef)(null), backButton = (0, import_react51.useRef)(null), heading = (0, import_react51.useRef)(null), recoverFocus = useFocusOnRemoval(heading), fullFileButton = (0, import_react51.useRef)(null), comparisonScroll = (0, import_react51.useRef)(void 0), selectedKind = deleted ? comparison?.before_kind : comparison?.after_kind, omission = comparison?.content.type === "omitted" ? comparison.content.value : void 0, selectedHasNoText = selectedKind === "symlink" || selectedKind === "submodule" || omission === "non_text" && comparison?.change !== "modified", versionName = deleted ? "starting version" : dependencyUpdate ? "source in the update" : "source in the fix", openSourceLabel = omission === void 0 ? "Open complete file" : "Check ".concat(versionName);
+let comparison = file2.status === "ready" ? file2.comparison : void 0, showingSource = source !== void 0, deleted = comparison?.change === "deleted", versionLabel = dependencyUpdate ? "Checked update" : "Checked repair", body = (0, import_react51.useRef)(null), backButton = (0, import_react51.useRef)(null), heading = (0, import_react51.useRef)(null), recoverFocus = useFocusOnRemoval(heading), fullFileButton = (0, import_react51.useRef)(null), comparisonScroll = (0, import_react51.useRef)(void 0), selectedKind = deleted ? comparison?.before_kind : comparison?.after_kind, omission = comparison?.content.type === "omitted" ? comparison.content.value : void 0, selectedHasNoText = selectedKind === "symlink" || selectedKind === "submodule" || omission === "non_text" && comparison?.change !== "modified", versionName = deleted ? "starting version" : dependencyUpdate ? "source in the update" : "source in the fix", openSourceLabel = omission === void 0 ? "Open complete file" : "Check ".concat(versionName), { repair_id, candidate_commit, path } = file2.selected, sourcePositionKey = JSON.stringify([repair_id, candidate_commit, path, showingSource]);
 (0, import_react51.useLayoutEffect)(() => {
 showingSource ? (backButton.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = 0)) : comparisonScroll.current !== void 0 && (fullFileButton.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = comparisonScroll.current), comparisonScroll.current = void 0);
 }, [showingSource]);
@@ -129533,10 +129690,11 @@ return /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
 DetailPane,
 {
 place: "side",
-title: displayFilePath(file2.selected.path),
+title: displayFilePath(path),
 returnTo: showingSource ? "file changes" : onBackToFiles !== void 0 ? "files" : dependencyUpdate ? "update review" : "repair review",
 bodyRef: body,
 headingRef: heading,
+sourcePositionKey,
 back: showingSource ? { onClick: onBackToComparison, ref: backButton } : onBackToFiles === void 0 ? void 0 : { onClick: onBackToFiles, ref: backButton },
 onClose,
 children: source !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
@@ -133990,6 +134148,7 @@ refresh === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(impor
 ] }),
 headingRef: heading,
 bodyRef: body,
+sourcePositionKey: selected,
 back: showingFile ? { onClick: backToFiles, ref: back } : void 0,
 returnFocusTo,
 onClose,
@@ -140192,6 +140351,7 @@ returnTo: selected === void 0 ? "Validate" : "files",
 onClose,
 returnFocusTo: opener,
 bodyRef: body,
+sourcePositionKey: selected?.file,
 sub: review === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime115.jsxs)(import_jsx_runtime115.Fragment, { children: [
 earlier ? "Merge the last verified result into " : "Merge into ",
 /* @__PURE__ */ (0, import_jsx_runtime115.jsx)("code", { children: review.destination.branch }),

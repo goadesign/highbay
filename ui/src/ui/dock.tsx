@@ -347,6 +347,8 @@ function DockPanel<T extends string>({
         // Menus rendered outside the dock handle their own Escape.
         if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return;
         if (event.target.closest("[data-terminal-input]") !== null) return;
+        event.preventDefault();
+        event.stopPropagation();
         onClose();
       }}>
         <div className="ui-dock-grip" inert={expanded} tabIndex={expanded ? -1 : 0} role="separator" aria-label={`Resize ${label}`}

@@ -2,17 +2,20 @@
 // explains instead of in a dialog that hides the screen: a person's saved
 // answers, the independent review, what the Architect assumed, design
 // checks, design history, and (for Build) check output and review notes.
-// It is never modal: there is no backdrop, and the page behind it stays
-// usable while it is open.
+// It is never modal: there is no backdrop and no focus trap. Beside the
+// work, the page stays usable; when it covers the stage as the sheet, only
+// what it covers leaves the Tab order and the accessibility tree, and the
+// top bar stays usable (detail-pane.css).
 //
 // The caller states where the pane sits (`place`) and what it returns to
 // (`returnTo`, for example "your request" or "Search the catalog"). The
 // place decides the close control on desktop: a rail or sheet pane
 // replaces what the person was reading, so it closes with
 // "← Back to {returnTo}"; a side or overlay pane is added beside or over
-// the page, so it closes with × named "Close {title}". On a phone width
-// every place becomes the full-screen sheet under the 56 px top bar, whose
-// 48 px back-arrow button is named "Back to {returnTo}".
+// the page, so it closes with × named "Close {title}". The side pane uses
+// the sheet when its stage cannot fit beside it. On a phone, every place
+// becomes the full-screen sheet under the 56 px top bar. The default 48 px
+// back-arrow button is named "Back to {returnTo}".
 // A parent view inside the pane uses that back action at every width.
 // A reading header keeps labelled Back, Close, and related evidence in
 // view while the log or source scrolls.
@@ -21,22 +24,27 @@
 // closes it and returns focus to the control that opened it. Entry motion
 // is transform and opacity only, and reduced motion shows the pane at once.
 
-import React, { useEffect, useLayoutEffect, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { restoreDialogReturnFocus } from "./dialog";
 import { Icon } from "./icon";
+import { preservePaneSource } from "./pane-text-reading";
 import { Button, LinkButton } from "./primitives";
 import { closeDetailSlot, openDetailSlot, retitleDetailSlot } from "./right-slot";
 
 // DetailPanePlace names where a detail pane sits: "rail" replaces a page's
 // rail column from its left edge to the window's right edge, "side" docks a
-// 480 px pane at the window's right edge with nothing under it, "overlay"
-// lies over a canvas with a shadow, and "sheet" is the phone full-screen
-// place under the top bar. Side and overlay share their top and bottom
+// pane at the window's right edge with nothing under it while the stage
+// and reader fit beside each other. "Overlay" lies over a canvas with a
+// shadow, and "sheet" covers the stage under the top bar. Side and overlay share their top and bottom
 // edges in detail-pane.css: the top bar's bottom at top, and the docks'
 // published heights at bottom, so neither pane covers the app bar or a dock.
 // Where the Agents panel docks at the right, side and overlay take its place
 // while open (right-slot.ts) instead of stacking beside it.
 export type DetailPanePlace = "rail" | "side" | "overlay" | "sheet";
+
+// narrowestStage is the narrowest stage every screen supports and is
+// tested at: a 320 px phone column.
+const narrowestStage = 320;
 
 // DetailPaneProps configures a detail pane:
 //   - place: where the pane sits (see DetailPanePlace).
@@ -57,6 +65,8 @@ export type DetailPanePlace = "rail" | "side" | "overlay" | "sheet";
 //     navigation removes the control that previously held focus.
 //   - bodyRef: lets a host preserve the pane body's reading position when
 //     it swaps between related views inside the same pane.
+//   - sourcePositionKey: keeps the reading position through a resize while
+//     this source or comparison is open. Changing it starts a new reading place.
 //   - readingHeader: keeps reading controls visible around the title and names
 //     an optional action next to the detail's identifying information.
 export interface DetailPaneProps {
@@ -71,6 +81,7 @@ export interface DetailPaneProps {
   back?: { onClick: () => void; ref: React.Ref<HTMLButtonElement>; text?: string };
   headingRef?: React.RefObject<HTMLHeadingElement | null>;
   bodyRef?: React.Ref<HTMLDivElement>;
+  sourcePositionKey?: string;
   readingHeader?: { action?: React.ReactNode };
   children: React.ReactNode;
 }
@@ -81,18 +92,31 @@ export interface DetailPaneProps {
 // from the rail's left edge to the window's right edge and bottom.
 export function DetailPane({
   place, title, returnTo, sub, onExpand, onCollapse, onClose, returnFocusTo, back,
-  headingRef: hostHeading, bodyRef, readingHeader, children,
+  headingRef: hostHeading, bodyRef, sourcePositionKey, readingHeader, children,
 }: DetailPaneProps) {
   const asideRef = useRef<HTMLElement | null>(null);
   const ownHeading = useRef<HTMLHeadingElement | null>(null);
   const headingRef = hostHeading ?? ownHeading;
   const openerRef = useRef<HTMLElement | null>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
   const slotRef = useRef<number | null>(null);
   const remainingHeading = useRef<(() => HTMLElement | null) | undefined>(undefined);
   const headingID = "dp-h-" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
   const sharesRightSlot = place === "side" || place === "overlay";
+  // Use the sheet when the stage and side pane cannot fit beside each other.
+  // Then the width controls have nothing left to change.
+  const sideFits = useSyncExternalStore(subscribeToUsableWidth, sideFitsBesideStage, () => true);
+  const shown: DetailPanePlace = place === "side" && !sideFits ? "sheet" : place;
+  const coversStage = shown !== place;
+  // Hide an unavailable width control in place so the browser reports
+  // focus leaving it just as it does for the other header controls.
+  const expand = coversStage ? undefined : onExpand;
+  const collapse = place === "sheet" && !sideFits ? undefined : onCollapse;
+
+  useLayoutEffect(() => {
+    if (sourcePositionKey === undefined || typeof ResizeObserver === "undefined") return;
+    const body = asideRef.current?.querySelector<HTMLElement>(":scope > .dp-body");
+    if (body != null) return preservePaneSource(body);
+  }, [sourcePositionKey]);
 
   // Record the opener before a side or overlay pane takes the right slot,
   // which can hide the Agents panel the opener sits in. Closing gives the
@@ -118,6 +142,26 @@ export function DetailPane({
     if (slotRef.current !== null) retitleDetailSlot(slotRef.current, title);
   }, [title]);
 
+  // When a pane covers the focused control or replaces it with another
+  // header action, the browser blurs the hidden control. Move focus to
+  // the pane's heading only if the browser left it on the page body.
+  useEffect(() => {
+    const pane = asideRef.current;
+    const workspace = document.getElementById("highbay-workspace-view");
+    if (workspace === null) return;
+    const returnToReading = (event: FocusEvent) => {
+      const previous = event.target;
+      if (event.relatedTarget !== null || document.activeElement !== document.body ||
+          !(previous instanceof HTMLElement) || previous.checkVisibility({ visibilityProperty: true })) return;
+      const previousPane = previous.closest("[data-detail-pane]");
+      if (previousPane !== null && previousPane !== pane) return;
+      const heading = headingRef.current;
+      if (heading?.checkVisibility({ visibilityProperty: true })) heading.focus({ preventScroll: true });
+    };
+    workspace.addEventListener("focusout", returnToReading);
+    return () => workspace.removeEventListener("focusout", returnToReading);
+  }, []);
+
   // Opening moves focus to the heading, and closing (by any control, or by
   // unmounting) returns focus to the control that opened the pane.
   useEffect(() => {
@@ -139,19 +183,6 @@ export function DetailPane({
         restore();
       }
     };
-  }, []);
-
-  // Escape closes the pane, the same as ×, unless a modal dialog
-  // is open above it: Escape belongs to the top layer (the dialog's native
-  // cancel closes it and returns focus into this pane).
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented ||
-          document.querySelector("dialog[open], [role=menu][data-state=open]") !== null) return;
-      onCloseRef.current();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
 
   // A rail pane runs from its host column's left edge to the stage's right
@@ -223,9 +254,19 @@ export function DetailPane({
   }, [place]);
 
   return (
-    <aside ref={asideRef} className="dp" data-place={place} data-detail-pane=""
+    <aside ref={asideRef} className="dp" data-place={shown} data-detail-pane=""
       data-reading-header={readingHeader === undefined ? undefined : true}
-      data-has-parent={back === undefined ? undefined : true} aria-labelledby={headingID}>
+      data-has-parent={back === undefined ? undefined : true} aria-labelledby={headingID}
+      onKeyDown={(event) => {
+        // Only the focused pane dismisses itself. A native dialog or an open
+        // menu still owns Escape and the focus it returns to.
+        if (event.key !== "Escape" || event.defaultPrevented ||
+            !(event.target instanceof Node) || !event.currentTarget.contains(event.target) ||
+            document.querySelector("dialog[open], [role=menu][data-state=open]") !== null) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}>
       <header className="dp-head">
         {readingHeader === undefined ? <button type="button" className="dp-back" aria-label={"Back to " + returnTo}
           ref={back?.ref} onClick={() => (back?.onClick ?? onClose)()}>
@@ -243,13 +284,13 @@ export function DetailPane({
         <div className="dp-titlerow">
           <h2 id={headingID} ref={headingRef} tabIndex={-1}>{title}</h2>
           {readingHeader === undefined ? onExpand === undefined ? null : (
-            <button type="button" className="dp-expand" onClick={onExpand}>Expand</button>
+            <button type="button" className="dp-expand" hidden={expand === undefined} onClick={expand}>Expand</button>
           ) : (onExpand ?? onCollapse) === undefined ? null : (
-            <span className="dp-reading-width">
-              <Button variant="ghost" aria-label={onCollapse === undefined ? "Expand" : "Collapse"}
-                title={onCollapse === undefined ? "Expand" : "Collapse"}
-                onClick={onCollapse ?? onExpand}>
-                <Icon name={onCollapse === undefined ? "maximize" : "restore"} />
+            <span className="dp-reading-width" hidden={(expand ?? collapse) === undefined}>
+              <Button variant="ghost" aria-label={collapse === undefined ? "Expand" : "Collapse"}
+                title={collapse === undefined ? "Expand" : "Collapse"}
+                onClick={collapse ?? expand}>
+                <Icon name={collapse === undefined ? "maximize" : "restore"} />
               </Button>
             </span>
           )}
@@ -268,6 +309,36 @@ export function DetailPane({
       <div className="dp-body" ref={bodyRef}>{children}</div>
     </aside>
   );
+}
+
+// subscribeToUsableWidth calls back whenever the document's usable width
+// changes: a window resize, or a classic scrollbar appearing or going,
+// which resizes the root element without a resize event. Without a layout
+// engine there is nothing to observe.
+function subscribeToUsableWidth(onChange: () => void): () => void {
+  if (typeof ResizeObserver === "undefined") return () => {};
+  const observer = new ResizeObserver(onChange);
+  observer.observe(document.documentElement);
+  return () => observer.disconnect();
+}
+
+// sideFitsBesideStage reports whether the document's usable width (the
+// window without a classic scrollbar) holds a side pane, its gutter and the
+// narrowest stage. The pane width and gutter are the stylesheet's tokens,
+// so the two cannot drift apart. A document that is not laid out reports
+// no width: nothing is measured then, and a side pane docks.
+function sideFitsBesideStage(): boolean {
+  const root = document.documentElement;
+  if (root.clientWidth === 0) return true;
+  // Discover can share its stage space with a narrower reader down to the
+  // phone breakpoint. Other stages reserve the standard reader width.
+  if (document.querySelector('#highbay-workspace-view > .workspace-main[data-layout="project"]') !== null) {
+    return window.matchMedia("(min-width: 601px)").matches;
+  }
+  const tokens = window.getComputedStyle(root);
+  const needed = Number.parseFloat(tokens.getPropertyValue("--dp-side-width")) +
+    Number.parseFloat(tokens.getPropertyValue("--dp-side-gutter")) + narrowestStage;
+  return root.clientWidth >= needed;
 }
 
 // restingTop is an element's top edge in document coordinates: its current
