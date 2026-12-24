@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -176,9 +177,10 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	assert.Empty(t, builderRequests())
 
 	// Taking the passed commit outside Highbay closes the build, so its pause
-	// no longer quiets the Builder in either view.
+	// no longer quiets the Builder in either view. With the build closed, the
+	// postponed revision is the change's next step, as once the take is recorded.
 	productionBuildGit(t, workspace, "merge", "--quiet", "--ff-only", candidate)
-	check("merged", "The Builder needs your attention.", confirmed)
+	check("agree", "The Builder needs your attention.", confirmed)
 	assert.Equal(t, []string{"permission"}, builderRequests())
 
 	// Adopting the postponed revision makes an agreement the taken build
@@ -296,6 +298,123 @@ func TestProjectStatusAfterBuildCloses(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, list.Changes, 1)
 	assert.Equal(t, landed, list.Changes[0].LastMerge)
+}
+
+// TestProjectStatusAfterEarlierTargetLands covers a build whose target [A]
+// passed before Add B published and passed [A, B], when the project branch
+// then takes only [A]'s candidate outside Highbay. The take closes the build
+// for every reader: the workspace lists only A as merged and offers B for a
+// new build, Start build accepts B, and the status names B's build step
+// instead of the [A, B] pass. Recording the take changes none of them.
+// Taking the [A, B] candidate as well lands B.
+func TestProjectStatusAfterEarlierTargetLands(t *testing.T) {
+	t.Parallel()
+	workspace, runsDir := realTempDir(t), realTempDir(t)
+	const owner = "alice@example.com"
+	cp := newBuildControlPlane(t, Options{
+		WorkspaceDir: workspace, Team: &TeamBinding{Owner: owner, Service: &teamServiceFixture{}},
+		Verification: &VerificationConfig{RunsDir: runsDir, Plan: verify.Plan{SuiteCommit: strings.Repeat("2", 40)}},
+	})
+	user := asCaller(owner, CallerUser)
+	status := func() []string {
+		t.Helper()
+		got, err := cp.ProjectStatus(t.Context())
+		require.NoError(t, err)
+		return []string{got.ChangeID, got.Stage, got.Attention}
+	}
+	// pass records a passing check of the build's newest target on candidate.
+	pass := func(card *genhighbay.ChangeCard, candidate, runID string, after time.Duration) {
+		t.Helper()
+		saveAssembledCandidateFixture(t, cp, candidate)
+		built := mustOpenBuildFile(t, cp)
+		cp.mu.RLock()
+		story, err := cp.acceptedVerificationStory(built, built.newestAcceptedTarget(), nil)
+		cp.mu.RUnlock()
+		require.NoError(t, err)
+		writeListedRunAt(t, runsDir, owner, card, runID, built.StartedAt.Add(after), true, candidate, story)
+	}
+	a := buildableChange(t, cp, "chg-a")
+	build := saveStoredBuildFixture(t, cp, a)
+	productionBuildGit(t, workspace, "switch", "--quiet", "-c", "candidate", build.CurrentBaseCommit())
+	productionBuildGit(t, workspace, "commit", "--quiet", "--allow-empty", "-m", "Verified A")
+	candidateA := productionBuildGit(t, workspace, "rev-parse", "HEAD")
+	productionBuildGit(t, workspace, "commit", "--quiet", "--allow-empty", "-m", "Verified A and B")
+	candidateAB := productionBuildGit(t, workspace, "rev-parse", "HEAD")
+	productionBuildGit(t, workspace, "switch", "--quiet", "-")
+	targetA, runA := build.newestAcceptedTarget().ID, strings.Repeat("a", 32)
+	pass(a, candidateA, runA, time.Second)
+
+	// Add B: the successor target holds [A, B] and B becomes the build's change.
+	b := buildableChange(t, cp, "chg-b")
+	added := mustOpenBuildFile(t, cp)
+	successor := added.Targets[0]
+	var err error
+	successor.ID, err = newStudioAttemptID()
+	require.NoError(t, err)
+	successor.Agreements = append(slices.Clone(successor.Agreements), buildAgreement{
+		ChangeID: b.ChangeID, RequestRevision: b.RequestRevision,
+	})
+	added.Targets = append(added.Targets, successor)
+	added.ChangeID, added.RequestRevision = b.ChangeID, b.RequestRevision
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &added})
+	pass(b, candidateAB, strings.Repeat("b", 32), 2*time.Second)
+	assert.Equal(t, []string{b.ChangeID, "approve", "Review the passing check for approval."}, status())
+
+	productionBuildGit(t, workspace, "merge", "--quiet", "--ff-only", candidateA)
+	observed, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Nil(t, observed.OpenBuild)
+	require.Len(t, observed.Merged, 1)
+	assert.Equal(t, []string{a.ChangeID, targetA, runA},
+		[]string{observed.Merged[0].ChangeID, string(observed.Merged[0].TargetID), observed.Merged[0].RunID})
+	agreementB := &genhighbay.BuildAgreement{ChangeID: b.ChangeID, RequestRevision: b.RequestRevision}
+	assert.Equal(t, []*genhighbay.BuildAgreement{agreementB}, observed.ReadyAgreements, "B did not land")
+	assert.Equal(t, []string{b.ChangeID, "build", "Start a build for the current agreement."}, status())
+	closed, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: b.ChangeID})
+	require.NoError(t, err)
+	held, ok := closed.Build.AsStarted()
+	require.True(t, ok)
+	cp.mu.RLock()
+	err = cp.checkReadyAgreements(t.Context(), Principal{ID: owner, Kind: CallerUser},
+		[]buildAgreement{{ChangeID: b.ChangeID, RequestRevision: b.RequestRevision}}, held)
+	cp.mu.RUnlock()
+	assert.NoError(t, err, "Start build accepts the agreement the take did not land")
+
+	// Start build records the take before it opens the next build; the
+	// recorded take reads exactly as the observed one.
+	cp.mu.RLock()
+	unrecorded, err := cp.cards.loadProjectBuilds()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	recorded := unrecorded
+	recorded.Finished = slices.Clone(unrecorded.Finished)
+	recorded.finishCurrentBuild(&buildMerge{TargetID: targetA, RunID: runA})
+	saveProjectTargetFixture(t, cp, recorded)
+	placement := func(view *genhighbay.WorkspaceOverview) []any {
+		return []any{
+			view.OpenBuild, view.Merged, view.ReadyAgreements, view.WaitingAgreements, view.PreparingAgreements,
+			view.SetAsideAgreements, view.AgreementSummaries, view.CheckableMerges,
+		}
+	}
+	afterRecord, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Equal(t, placement(observed), placement(afterRecord))
+	assert.Equal(t, []string{b.ChangeID, "build", "Start a build for the current agreement."}, status())
+	saveProjectTargetFixture(t, cp, unrecorded)
+
+	productionBuildGit(t, workspace, "merge", "--quiet", "--ff-only", candidateAB)
+	landed, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Nil(t, landed.OpenBuild)
+	targets := map[string]genhighbay.BuildTargetID{}
+	for _, change := range landed.Merged {
+		targets[change.ChangeID] = change.TargetID
+	}
+	assert.Equal(t, map[string]genhighbay.BuildTargetID{
+		a.ChangeID: genhighbay.BuildTargetID(successor.ID), b.ChangeID: genhighbay.BuildTargetID(successor.ID),
+	}, targets)
+	assert.Empty(t, landed.ReadyAgreements)
+	assert.Equal(t, []string{b.ChangeID, "merged", ""}, status())
 }
 
 // saveStatusProposal writes an unconfirmed card under the indicated owner so

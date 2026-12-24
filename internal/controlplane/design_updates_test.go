@@ -898,7 +898,6 @@ var _ = Story("starter", func() {
 		t.Context(),
 		[]storedChangeCard{agreed1Rec, omittedRec},
 		buildsSnap,
-		nil,
 		provSnap,
 	)
 	cp.mu.RUnlock()
@@ -931,7 +930,6 @@ var _ = Story("starter", func() {
 		t.Context(),
 		[]storedChangeCard{agreed1Rec, interveningRec},
 		buildsSnap,
-		nil,
 		provSnap,
 	)
 	cp.mu.RUnlock()
@@ -985,7 +983,6 @@ var _ = Story("starter", func() {
 		t.Context(),
 		[]storedChangeCard{agreed1Rec, heldRec, twoMergeSuccessorRec},
 		twoMergesBuilds,
-		nil,
 		provSnap,
 	)
 	cp.mu.RUnlock()
@@ -1021,14 +1018,12 @@ var _ = Story("starter", func() {
 		t.Context(),
 		[]storedChangeCard{agreed1Rec, heldRec, outOfOrderRec},
 		twoMergesBuilds,
-		nil,
 		provSnap,
 	)
 	earlierSeqPlacements, earlierSeqErr := cp.projectAgreements(
 		t.Context(),
 		[]storedChangeCard{agreed1Rec, earlierSeqRec},
 		buildsSnap,
-		nil,
 		provSnap,
 	)
 	cp.mu.RUnlock()

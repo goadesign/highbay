@@ -204,9 +204,8 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 		selected.setAside = slices.Contains(state.SetAside, buildAgreement{
 			ChangeID: record.card.ChangeID, RequestRevision: revision,
 		})
-		if selected.build == nil && record.proposed == nil {
-			landing := state.mergedAgreements()[record.card.ChangeID].change(record)
-			selected.merged = landing != nil && landing.RequestRevision == revision
+		if selected.build == nil {
+			selected.merged = selected.agreedRevisionLanded()
 		}
 	}
 	return selected, nil
@@ -215,14 +214,16 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 // observeProjectStatusBuild reads the selected build's disposition as
 // GetWorkspace does: one history read through readBuildRuns, its eligible
 // passes, and one bounded Git read through buildRunTaken. A build the branch
-// took is closed, so its pause and target quiet no worker. The selected card
-// is merged only when the taken target holds its agreed revision, as the
-// workspace lists merges; a build of an earlier revision never labels the
-// newer agreement merged. While the newest target's latest result is unknown
-// the build stays open, as the workspace shows it, and the stage refuses only
-// for the agreed revision's build. A build of an earlier revision is read
-// only when its pause or target could quiet a worker the workspace shows; its
-// failed Git read then fails the status, as it fails the workspace.
+// took is closed for every later step, as recording the take will close it:
+// the selection keeps no build or history, so its pause, target and passes
+// quiet no worker and offer no approval. The selected card is merged only
+// when the taken target holds its agreed revision (agreedRevisionLanded), as
+// the workspace lists merges; a take of an earlier target or revision never
+// labels the newer agreement merged. While the newest target's latest result
+// is unknown the build stays open, as the workspace shows it, and the stage
+// refuses only for the agreed revision's build. A build of an earlier revision
+// is read only when its pause or target could quiet a worker the workspace
+// shows; its failed Git read then fails the status, as it fails the workspace.
 func (c *ControlPlane) observeProjectStatusBuild(
 	ctx context.Context, selected *projectStatusSelection, restarting map[string]genhighbay.BuildTargetID,
 ) error {
@@ -250,19 +251,21 @@ func (c *ControlPlane) observeProjectStatusBuild(
 		case err != nil:
 			return err
 		default:
-			selected.history = history
 			if passed := eligibleBuildRuns(*build, history); len(passed) > 0 {
 				taken, err := c.projectBuildTaken(ctx, *build, passed)
 				if err != nil {
 					return err
 				}
 				if taken != nil {
-					proof := &buildMerge{TargetID: taken.Request.StoryContext.TargetID, RunID: taken.Request.RunID}
-					landing := selected.builds.observedAgreements(proof)[record.card.ChangeID].change(record)
-					selected.merged = landing != nil && landing.RequestRevision == record.agreedRevision()
+					selected.builds = selected.builds.withObservedMerge(&buildMerge{
+						TargetID: taken.Request.StoryContext.TargetID, RunID: taken.Request.RunID,
+					})
+					selected.build = nil
+					selected.merged = selected.agreedRevisionLanded()
 					return nil
 				}
 			}
+			selected.history = history
 		}
 	}
 	if target != "" {
@@ -270,6 +273,18 @@ func (c *ControlPlane) observeProjectStatusBuild(
 		selected.work.activeTargetID = target
 	}
 	return nil
+}
+
+// agreedRevisionLanded reports whether the selected card's agreed revision is
+// its last landing in builds, recorded or observed in Git. A waiting proposal
+// is the card's next step, so the card is not merged while one waits.
+func (selected projectStatusSelection) agreedRevisionLanded() bool {
+	record := selected.record
+	if record.proposed != nil {
+		return false
+	}
+	landing := selected.builds.mergedAgreements()[record.card.ChangeID].change(record)
+	return landing != nil && landing.RequestRevision == record.agreedRevision()
 }
 
 // projectStatusCardAttention names what the selected card, which GetWorkspace

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -342,6 +343,56 @@ func TestRunChecksAgain(t *testing.T) {
 	history, err := cp.ListTargetVerifications(user, &genhighbay.ListTargetVerificationsPayload{TargetID: result.Target.ID})
 	require.NoError(t, err)
 	assert.Equal(t, landing, history.MergedBranch)
+
+	// A checks-only build whose branch took its first target after Add
+	// published a second offers only the taken target before Highbay records
+	// the take, and checking it again checks exactly that target.
+	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	later := buildableChange(t, cp, "check-receipts")
+	taken := current
+	taken.Number, taken.StartedAt, taken.MergeAttempt = 4, time.Now().UTC(), nil
+	taken.AttemptID, err = newStudioAttemptID()
+	require.NoError(t, err)
+	first := buildTarget{
+		ID: taken.AttemptID, Agreements: []buildAgreement{{ChangeID: checksCard.ChangeID, RequestRevision: checksCard.RequestRevision}},
+		DesignCommit: taken.DesignCommit, ProjectBranch: "project", ProjectCommit: head, Cause: buildTargetAgreement,
+	}
+	taken.Targets = []publishedBuildTarget{{buildTarget: first, BaseCommit: head}}
+	taken.Base, taken.AssembledCommit, taken.BaseCommits = head, head, map[int]string{0: head}
+	taken.TargetSetup = buildTargetSetup{State: "ready"}
+	writeTargetVerificationFixture(t, cp, taken, passingReport(t, checksCard.RequestRevision, head, reportSpec{
+		SuiteID: "shop_acceptance", SuiteCommit: tests, Environment: "sim", Artifacts: map[string]string{"shop": "d1"},
+	}))
+	second := first
+	second.ID, err = newStudioAttemptID()
+	require.NoError(t, err)
+	second.Agreements = append(slices.Clone(first.Agreements), buildAgreement{
+		ChangeID: later.ChangeID, RequestRevision: later.RequestRevision,
+	})
+	taken.Targets = append(taken.Targets, publishedBuildTarget{buildTarget: second, BaseCommit: head})
+	taken.ChangeID, taken.RequestRevision = later.ChangeID, later.RequestRevision
+	cp.mu.RLock()
+	builds, err := cp.cards.loadProjectBuilds()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	builds.Current = &taken
+	saveProjectTargetFixture(t, cp, builds)
+	view, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	var checkable []genhighbay.BuildTargetID
+	for _, target := range view.CheckableMerges {
+		checkable = append(checkable, target.ID)
+	}
+	assert.Equal(t, []genhighbay.BuildTargetID{
+		genhighbay.BuildTargetID(checks.AttemptID), genhighbay.BuildTargetID(first.ID),
+	}, checkable)
+	_, err = cp.RunChecksAgain(user, &genhighbay.RunChecksAgainPayload{TargetID: genhighbay.BuildTargetID(second.ID)})
+	assertRefused(t, err, "conflict")
+	_, err = cp.RunChecksAgain(user, &genhighbay.RunChecksAgainPayload{TargetID: genhighbay.BuildTargetID(first.ID)})
+	require.NoError(t, err)
+	reopened := mustOpenBuildFile(t, cp)
+	assert.Equal(t, 5, reopened.Number)
+	assert.Equal(t, first.Agreements, reopened.newestAcceptedTarget().Agreements)
 
 	require.NoError(t, cp.Close())
 	_, err = cp.RunChecksAgain(user, request)

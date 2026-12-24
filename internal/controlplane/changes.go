@@ -556,22 +556,16 @@ func (c *ControlPlane) readProjectChanges(
 	var migration *genhighbay.RepositoryMigration
 	var waitingEnhancement *genhighbay.WorkspaceProposal
 	var requiredFixes []*genhighbay.WorkspaceProposal
-	var observed map[string]mergedAgreement
-	if held != nil {
-		observed = projectBuild.observedAgreements(observedBuildMerge(held.Taking))
-	}
-	landings := projectBuild.mergedAgreements()
+	// A merge Git already shows closes the held build here as recording it
+	// will: Merged, placement and Run checks again count only its target.
+	// The Change Card's last merge stays the one Highbay recorded.
+	placed := projectBuild.withObservedMerge(observedBuildMerge(held))
+	recorded := projectBuild.mergedAgreements()
+	landings := placed.mergedAgreements()
 	for i, record := range records {
 		id := record.card.ChangeID
-		items[i].LastMerge = landings[id].change(record)
-		landing := items[i].LastMerge
-		if agreement, found := observed[id]; found {
-			// The workspace also shows a newer merge observed in Git, before
-			// Highbay records it as the last merge on the Change Card.
-			landings[id] = agreement
-			landing = agreement.change(record)
-		}
-		if landing != nil {
+		items[i].LastMerge = recorded[id].change(record)
+		if landing := landings[id].change(record); landing != nil {
 			merged = append(merged, landing)
 		}
 	}
@@ -582,11 +576,11 @@ func (c *ControlPlane) readProjectChanges(
 		)
 	})
 	if c.team.Owner == owner {
-		agreements, err = c.projectAgreements(ctx, records, projectBuild, held, provenance)
+		agreements, err = c.projectAgreements(ctx, records, placed, provenance)
 		if err != nil {
 			return nil, err
 		}
-		checkable = checkableMerges(projectBuild, held)
+		checkable = checkableMerges(placed, held)
 		migration, err = c.repositoryMigrationProgress(ctx, briefs.pending)
 		if err != nil {
 			return nil, err

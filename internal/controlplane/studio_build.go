@@ -356,7 +356,7 @@ func (c *ControlPlane) startStudioBuild(
 		}
 	}
 	if state.Current != nil {
-		state.finishCurrentBuild(observedBuildMerge(openProgress.Taking))
+		state.finishCurrentBuild(observedBuildMerge(openProgress))
 	}
 	state.Current = &saved
 	err = c.cards.saveProjectBuilds(state)
