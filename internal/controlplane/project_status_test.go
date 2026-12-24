@@ -107,7 +107,7 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	check("describe", "The Architect needs your attention.", nil)
 	team.personQuestions = nil
 	confirmed := buildableChange(t, cp, "chg")
-	check("build", "Start a build for the current agreement.", confirmed)
+	check("build", "Start a build for this agreement.", confirmed)
 
 	user := asCaller(owner, CallerUser)
 	agreement := &genhighbay.BuildAgreement{
@@ -128,7 +128,7 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, restored.SetAsideAgreements)
 	assert.Equal(t, []*genhighbay.BuildAgreement{agreement}, restored.ReadyAgreements)
-	check("build", "Start a build for the current agreement.", confirmed)
+	check("build", "Start a build for this agreement.", confirmed)
 
 	pending := saveStatusProposal(t, cp, owner, "chg-next")
 	saveStatusProposal(t, cp, "another@example.com", "chg-other")
@@ -199,7 +199,7 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	// never held: the status asks for its build instead of calling it merged,
 	// and the closed build still quiets no worker once the step is set aside.
 	adopted := adoptProposal(t, cp, confirmed.ChangeID, revision.ProposedRevision)
-	check("build", "Start a build for the current agreement.", adopted)
+	check("build", "Start a build for this agreement.", adopted)
 	_, err = cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
 		Agreement: &genhighbay.BuildAgreement{ChangeID: adopted.ChangeID, RequestRevision: adopted.RequestRevision},
 		From:      genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
@@ -323,42 +323,76 @@ func TestProjectStatusAfterBuildCloses(t *testing.T) {
 // follows once the take is recorded. With no newer card that is B's build
 // step instead of the [A, B] pass; a newer proposal C's question comes first,
 // also when the build holds an earlier revision of B; a newer agreement D
-// waiting behind B names the ready agreements, never D alone, and an
-// unreadable B still holds D back. Recording the take changes none of them.
+// names B's build as earlier, ready with D, or another agreement, by D's
+// place in the order, and an unreadable B still holds D back. Recording the take changes none of them.
 // Taking the [A, B] candidate as well lands B. Before any take, a newer
 // revision of B drafted on A is added to the open build, never started.
 func TestProjectStatusAfterEarlierTargetLands(t *testing.T) {
 	t.Parallel()
 	type expected struct {
-		afterA, landed []string
-		landedReady    []*genhighbay.BuildAgreement
+		afterA, landed           []string
+		readyAfterA, landedReady []*genhighbay.BuildAgreement
 	}
 	cases := []struct {
 		name string
 		// newer saves a card after the [A, B] pass and returns what the
 		// status names once Git holds only A, then once it holds [A, B],
-		// and the agreements the workspace offers once [A, B] lands.
+		// with the agreements the workspace offers at each point.
 		newer func(t *testing.T, f partialLanding) expected
 	}{
 		{name: "only A and B", newer: func(t *testing.T, f partialLanding) expected {
 			return expected{
-				afterA:      []string{f.b.ChangeID, f.b.Summary, "build", "Start a build for the current agreement."},
+				afterA:      []string{f.b.ChangeID, f.b.Summary, "build", "Start a build for this agreement."},
 				landed:      []string{f.b.ChangeID, f.b.Summary, "merged", ""},
+				readyAfterA: []*genhighbay.BuildAgreement{f.agreementB()},
 				landedReady: []*genhighbay.BuildAgreement{},
 			}
 		}},
 		{name: "newer question", newer: func(t *testing.T, f partialLanding) expected {
 			c := f.saveNewerQuestion(t)
 			question := []string{c.ChangeID, c.Summary, "agree", "Answer the proposal’s questions."}
-			return expected{afterA: question, landed: question, landedReady: []*genhighbay.BuildAgreement{}}
+			return expected{
+				afterA: question, landed: question,
+				readyAfterA: []*genhighbay.BuildAgreement{f.agreementB()}, landedReady: []*genhighbay.BuildAgreement{},
+			}
 		}},
-		{name: "newer waiting agreement", newer: func(t *testing.T, f partialLanding) expected {
+		{name: "newer agreement after B", newer: func(t *testing.T, f partialLanding) expected {
 			// D was drafted without B, so Start build accepts only B first.
 			d := buildableChange(t, f.cp, "chg-d")
 			return expected{
-				afterA:      []string{d.ChangeID, d.Summary, "build", "Start a build for the ready agreements."},
-				landed:      []string{d.ChangeID, d.Summary, "build", "Start a build for the current agreement."},
+				afterA:      []string{d.ChangeID, d.Summary, "build", "Start a build for the earlier agreement first."},
+				landed:      []string{d.ChangeID, d.Summary, "build", "Start a build for this agreement."},
+				readyAfterA: []*genhighbay.BuildAgreement{f.agreementB()},
 				landedReady: []*genhighbay.BuildAgreement{{ChangeID: d.ChangeID, RequestRevision: d.RequestRevision}},
+			}
+		}},
+		{name: "newer agreement drafted on B", newer: func(t *testing.T, f partialLanding) expected {
+			// D was drafted on B, so Start build takes B and D together.
+			d := orderedAgreementFixture(t, f.cp, "chg-d", buildAgreement{
+				ChangeID: f.b.ChangeID, RequestRevision: f.b.RequestRevision,
+			})
+			summary := loadMetadataRecord(t, f.cp, d.ChangeID).card.Summary
+			return expected{
+				afterA:      []string{d.ChangeID, summary, "build", "Start a build for the 2 ready agreements."},
+				landed:      []string{d.ChangeID, summary, "build", "Start a build for this agreement."},
+				readyAfterA: []*genhighbay.BuildAgreement{f.agreementB(), d.reference()},
+				landedReady: []*genhighbay.BuildAgreement{d.reference()},
+			}
+		}},
+		{name: "newer agreement set aside", newer: func(t *testing.T, f partialLanding) expected {
+			// The project can still build B, which D's line names as another
+			// agreement, not one that includes D.
+			d := buildableChange(t, f.cp, "chg-d")
+			_, err := f.cp.SetAsideChange(agreedUser, &genhighbay.SetAsideChangePayload{
+				Agreement: &genhighbay.BuildAgreement{ChangeID: d.ChangeID, RequestRevision: d.RequestRevision},
+				From:      genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
+			})
+			require.NoError(t, err)
+			return expected{
+				afterA:      []string{d.ChangeID, d.Summary, "build", "Start a build for the other ready agreement."},
+				landed:      []string{d.ChangeID, d.Summary, "build", ""},
+				readyAfterA: []*genhighbay.BuildAgreement{f.agreementB()},
+				landedReady: []*genhighbay.BuildAgreement{},
 			}
 		}},
 	}
@@ -378,8 +412,7 @@ func TestProjectStatusAfterEarlierTargetLands(t *testing.T) {
 			require.Len(t, observed.Merged, 1)
 			assert.Equal(t, []string{a.ChangeID, f.targetA, f.runA},
 				[]string{observed.Merged[0].ChangeID, string(observed.Merged[0].TargetID), observed.Merged[0].RunID})
-			agreementB := &genhighbay.BuildAgreement{ChangeID: b.ChangeID, RequestRevision: b.RequestRevision}
-			assert.Equal(t, []*genhighbay.BuildAgreement{agreementB}, observed.ReadyAgreements, "B did not land")
+			assert.Equal(t, want.readyAfterA, observed.ReadyAgreements, "B did not land")
 			assert.Equal(t, want.afterA, f.status(t))
 			closed, err := cp.GetBuild(agreedUser, &genhighbay.GetBuildPayload{ChangeID: b.ChangeID})
 			require.NoError(t, err)
@@ -469,7 +502,7 @@ func TestProjectStatusAfterEarlierTargetLands(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotNil(t, open.OpenBuild)
 		assert.Equal(t, []*genhighbay.BuildAgreement{{ChangeID: f.b.ChangeID, RequestRevision: digest}}, open.ReadyAgreements)
-		add := []string{f.b.ChangeID, record.card.Summary, "build", "Add the current agreement to the open build."}
+		add := []string{f.b.ChangeID, record.card.Summary, "build", "Add this agreement to the open build."}
 		assert.Equal(t, add, f.status(t))
 
 		// The workspace offers Add only while it can read the build's newest
@@ -561,6 +594,11 @@ func newPartialLanding(t *testing.T) partialLanding {
 	saveProjectTargetFixture(t, cp, projectBuilds{Current: &added})
 	pass(f.b, f.candidateAB, strings.Repeat("b", 32), 2*time.Second)
 	return f
+}
+
+// agreementB is B's agreement as the workspace lists it.
+func (f partialLanding) agreementB() *genhighbay.BuildAgreement {
+	return &genhighbay.BuildAgreement{ChangeID: f.b.ChangeID, RequestRevision: f.b.RequestRevision}
 }
 
 // status reads the change, title, stage and next step the project status names.

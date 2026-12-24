@@ -391,10 +391,10 @@ func (c *ControlPlane) projectChangeStage(
 // so what can start comes from the same placement over the same owned cards
 // and effective build record. The step names only the leading ready
 // agreements whose cards the workspace shows: one it cannot show still holds
-// the later ones back. None, which includes an agreement set aside or
-// waiting behind an earlier one, names no step. The current agreement is
-// named only when it is the one such agreement; otherwise the step names the
-// ready agreements, so a later one never reads as starting alone. While the
+// the later ones back, and none names no step. The step names the scope of
+// the action without suggesting the selected agreement joins it when it does
+// not: this agreement, the ready agreements that include it, the earlier
+// agreements it waits behind, or the other ready agreements. While the
 // selected card's build is still open no new build can start, so the step
 // adds to that build, and the workspace offers Add only for a build with a
 // target whose verification it can read and whose agreements it can all name.
@@ -419,21 +419,32 @@ func (c *ControlPlane) projectStatusBuildStep(
 	}
 	ready = ready[:shown]
 	record := selected.record
-	only := slices.Equal(ready, []buildAgreement{{
-		ChangeID: record.card.ChangeID, RequestRevision: record.agreedRevision(),
-	}})
+	current := buildAgreement{ChangeID: record.card.ChangeID, RequestRevision: record.agreedRevision()}
+	// agreements names the ready agreements with the kind the selected
+	// agreement sees them as: "the earlier agreement", "the 2 ready agreements".
+	agreements := func(kind string) string {
+		if len(ready) == 1 {
+			return "the " + kind + " agreement"
+		}
+		return fmt.Sprintf("the %d %s agreements", len(ready), kind)
+	}
+	var scope, order string
 	switch {
 	case len(ready) == 0:
 		return "", nil
-	case selected.build != nil && only:
-		return "Add the current agreement to the open build.", nil
-	case selected.build != nil:
-		return "Add the ready agreements to the open build.", nil
-	case only:
-		return "Start a build for the current agreement.", nil
+	case slices.Equal(ready, []buildAgreement{current}):
+		scope = "this agreement"
+	case slices.Contains(ready, current):
+		scope = agreements("ready")
+	case slices.Contains(buildAgreements(placed.Waiting), current):
+		scope, order = agreements("earlier"), " first"
 	default:
-		return "Start a build for the ready agreements.", nil
+		scope = agreements("other ready")
 	}
+	if selected.build != nil {
+		return "Add " + scope + " to the open build" + order + ".", nil
+	}
+	return "Start a build for " + scope + order + ".", nil
 }
 
 // projectBuildTaken returns the eligible pass the current branch already
