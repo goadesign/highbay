@@ -32,15 +32,11 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 
 	repoDir := copyIncidentsRepo(t)
 	cardsDir := filepath.Join(t.TempDir(), "cards")
-	cacheDir := os.Getenv("HIGHBAY_TEST_BUILD_CACHE")
-	if cacheDir == "" {
-		cacheDir = t.TempDir()
-	}
 	team := &teamServiceFixture{}
 	cp, err := newControlPlaneFixture(Options{
 		CardsDir:      cardsDir,
 		WorkspaceDir:  repoDir,
-		BuildCacheDir: cacheDir,
+		BuildCacheDir: testmodule.CompilerCache(t),
 		Team:          &TeamBinding{Owner: studioOwner, Service: team},
 	})
 	require.NoError(t, err)

@@ -12,6 +12,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/testmodule"
 )
 
 // herdrTestRuntime is bound only by the explicitly tagged, isolated Herdr test file.
@@ -57,7 +58,7 @@ func testProjectRuntimeAt(directory string) projectRuntime {
 		openViews: func(context.Context, string) error {
 			return errors.New("default tests cannot open real project views")
 		},
-		evalBuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
+		evalBuildCacheDir: testmodule.CompilerCacheSetting(),
 		// A server serving inside the test process must not replace it, so
 		// it serves from the test binary as it is. The serve helper
 		// subprocess pins as production does.

@@ -1,6 +1,5 @@
-// This file tests the synthetic-version helpers testmodule provides so
-// hermetic fixtures can publish into the shared host module cache without
-// colliding with concurrent runs.
+// This file tests compiler cache selection and the synthetic-version helpers
+// that keep concurrent fixture publications from colliding.
 package testmodule
 
 import (
@@ -13,6 +12,41 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestCompilerCacheUsesRunnerSettings covers inherited compiler storage and
+// proves that callers without a reusable cache still own separate directories.
+func TestCompilerCacheUsesRunnerSettings(t *testing.T) {
+	inherited, override := t.TempDir(), t.TempDir()
+	for _, tc := range []struct {
+		name, goCache, testCache, shared string
+	}{
+		{name: "inherits an absolute Go cache", goCache: inherited, shared: inherited},
+		{name: "prefers the test override", goCache: inherited, testCache: override, shared: override},
+		{name: "keeps a private cache when Go disables caching", goCache: "off"},
+		{name: "keeps a private cache for a relative Go cache", goCache: "relative"},
+		{name: "keeps a private cache without runner settings"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("GOCACHE", tc.goCache)
+			t.Setenv("HIGHBAY_TEST_BUILD_CACHE", tc.testCache)
+
+			first := CompilerCache(t)
+			if tc.shared != "" {
+				assert.Equal(t, tc.shared, first)
+				assert.Equal(t, first, CompilerCache(t))
+				return
+			}
+			assert.DirExists(t, first)
+			assert.NotEqual(t, first, CompilerCache(t))
+		})
+	}
+
+	t.Run("preserves a relative override for validation", func(t *testing.T) {
+		t.Setenv("GOCACHE", inherited)
+		t.Setenv("HIGHBAY_TEST_BUILD_CACHE", "relative")
+		assert.Equal(t, "relative", CompilerCacheSetting())
+	})
+}
 
 // TestUniqueSyntheticVersion proves every call returns a distinct version
 // under the given prefix, so concurrent hermetic helpers publishing into

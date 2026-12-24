@@ -676,7 +676,7 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 		Team:          &TeamBinding{Owner: studioOwner, Service: team},
 		CheckHelper:   daemon.checkHelper(t),
 		CheckTimeout:  3 * time.Minute,
-		BuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
+		BuildCacheDir: testmodule.CompilerCacheSetting(),
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
@@ -1215,7 +1215,7 @@ func newStudioBuildHarness(
 		Team:          &TeamBinding{Owner: studioOwner, Service: tracker},
 		CheckHelper:   testCheckHelper(t),
 		CheckTimeout:  3 * time.Minute,
-		BuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
+		BuildCacheDir: testmodule.CompilerCacheSetting(),
 	}
 	for _, set := range configure {
 		set(&opts)
@@ -1409,7 +1409,7 @@ func (seed *studioDesignSeed) evaluate(
 	t.Helper()
 	seed.once.Do(func() {
 		goMod, goSum := studioManifests(t)
-		cacheDir := os.Getenv("HIGHBAY_TEST_BUILD_CACHE")
+		cacheDir := testmodule.CompilerCacheSetting()
 		if cacheDir == "" {
 			studioBuildSeed.cacheOnce.Do(func() {
 				dir, err := os.MkdirTemp("", "highbay-studio-build-cache-*")
