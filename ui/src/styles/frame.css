@@ -449,14 +449,14 @@ button.workspace-link:disabled {
 }
 
 .workspace-main[data-layout="project"] {
-  width: min(100%, 760px);
+  width: min(100%, var(--workspace-project-width));
   display: grid;
   align-content: start;
   gap: 28px;
 }
 
 .workspace-main[data-layout="project"]:has([data-repository-discover]) {
-  width: min(100%, 896px);
+  --workspace-project-width: 896px;
   gap: var(--s5);
   padding-block-start: calc(var(--s7) + var(--s2));
 }
