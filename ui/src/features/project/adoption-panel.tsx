@@ -566,10 +566,9 @@ function BlockerEvidence({ finding, renderFindingFiles }: {
   );
 }
 
-// ServiceBoundaryReview shows the passing check, where to review it, each
-// choice with its effect and then one example file per policy, so no path comes
-// before a choice. A delivered request keeps its scope when it confirms the
-// exceptions. omitHeading leaves the review's name to the page that states it.
+// ServiceBoundaryReview shows the passing check and each choice with its effect
+// before the check output and example paths. A delivered request keeps its scope
+// when it confirms the exceptions. omitHeading leaves the name to the page.
 export function ServiceBoundaryReview({
   review, continuingRequest, omitHeading = false, disabled, outputOpen, onChoose, onOpenOutput, onOpenFiles,
 }: {
@@ -586,6 +585,7 @@ export function ServiceBoundaryReview({
   // A migration assigns each repair to the service that owns its file, so a
   // file no service owns leaves only Leave as is until that file moves.
   const unowned = migration.type === "unowned_files" ? migration.value : undefined;
+  const exceptions = total === 1 ? "this exception" : "these exceptions";
   return (
     <section className="adoption-service adoption-boundary-review" data-embedded="true" aria-label="Service boundary exceptions">
       <div className="adoption-baseline-head">
@@ -597,22 +597,14 @@ export function ServiceBoundaryReview({
         <Button variant="secondary"
           onClick={(event) => onOpenFiles({ kind: "imports", opID: baseline.op_id, commit: baseline.commit,
             opening: { kind: "list" }, opener: event.currentTarget })}>Review affected files</Button>
-        <Button variant="secondary" aria-pressed={outputOpen || undefined}
-          onClick={(event) => onOpenOutput(baseline.op_id, "Service boundary exceptions and test output", event.currentTarget)}>
-          View check output
-        </Button>
-        <a className="adoption-policies" href="https://github.com/goadesign/highbay/blob/main/docs/POLICIES.md#service-imports-and-clients"
-          target="_blank" rel="noopener noreferrer">See which policies Highbay enforces</a>
       </div>
       <div className="adoption-boundary-outcomes">
         <div className="adoption-boundary-outcome">
           <Button variant="primary" disabled={disabled} onClick={() => onChoose("leave_as_is")}>
             {continuingRequest ? "Keep existing exceptions" : "Keep and start design"}
           </Button>
-          <p>
-            Keep {total === 1 ? "this exception" : "these exceptions"} and {continuingRequest ? "continue" : "start"} design.
-            Highbay still blocks new violations.
-          </p>
+          <p>{continuingRequest ? `Design continues with only ${exceptions}.` : `Only ${exceptions} may stay.`}
+            {" "}Highbay blocks new violations.</p>
         </div>
         {unowned === undefined && !continuingRequest ? (
           <div className="adoption-boundary-outcome">
@@ -631,6 +623,14 @@ export function ServiceBoundaryReview({
           and choose <strong>Check commit</strong> in Discover.
         </p>
       )}
+      <div className="adoption-actions">
+        <Button variant="secondary" aria-pressed={outputOpen || undefined}
+          onClick={(event) => onOpenOutput(baseline.op_id, "Service boundary exceptions and test output", event.currentTarget)}>
+          View check output
+        </Button>
+        <a className="adoption-policies" href="https://github.com/goadesign/highbay/blob/main/docs/POLICIES.md#service-imports-and-clients"
+          target="_blank" rel="noopener noreferrer">See which policies Highbay enforces</a>
+      </div>
       <strong>Examples by policy</strong>
       <ul className="adoption-findings" aria-label="Policy examples">
         {groups.map(({ policy, file }) => <li key={policy}>

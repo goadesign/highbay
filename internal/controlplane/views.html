@@ -124221,7 +124221,7 @@ onChoose,
 onOpenOutput,
 onOpenFiles
 }) {
-let { baseline, findings: { total, groups, migration } } = review, unowned = migration.type === "unowned_files" ? migration.value : void 0;
+let { baseline, findings: { total, groups, migration } } = review, unowned = migration.type === "unowned_files" ? migration.value : void 0, exceptions = total === 1 ? "this exception" : "these exceptions";
 return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("section", { className: "adoption-service adoption-boundary-review", "data-embedded": "true", "aria-label": "Service boundary exceptions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-baseline-head", children: [
 omitHeading ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("strong", { children: "Service boundary exceptions" }),
@@ -124234,8 +124234,7 @@ shortCommit(baseline.commit)
 ] })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "adoption-baseline-copy", children: "Tests passed." }),
-/* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
 Button,
 {
 variant: "secondary",
@@ -124248,7 +124247,32 @@ opener: event.currentTarget
 }),
 children: "Review affected files"
 }
-),
+) }),
+/* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-boundary-outcomes", children: [
+/* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-boundary-outcome", children: [
+/* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Button, { variant: "primary", disabled, onClick: () => onChoose("leave_as_is"), children: continuingRequest ? "Keep existing exceptions" : "Keep and start design" }),
+/* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("p", { children: [
+continuingRequest ? "Design continues with only ".concat(exceptions, ".") : "Only ".concat(exceptions, " may stay."),
+" ",
+"Highbay blocks new violations."
+] })
+] }),
+unowned === void 0 && !continuingRequest ? /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-boundary-outcome", children: [
+/* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Button, { variant: "secondary", disabled, onClick: () => onChoose("migrate_first"), children: "Fix imports first" }),
+/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { children: "Highbay opens a separate migration change for your review. Your request waits until it merges." })
+] }) : null
+] }),
+unowned === void 0 || continuingRequest ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("p", { className: "adoption-baseline-copy", children: [
+unowned.count === 1 ? "One Go file is" : "".concat(unowned.count, " Go files are"),
+" outside every service in your design, so a migration can't fix ",
+unowned.count === 1 ? "it" : "them",
+". To migrate instead,",
+unowned.count === 1 ? " move it" : " move each one",
+" into a service or delete it, commit your changes, and choose ",
+/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("strong", { children: "Check commit" }),
+" in Discover."
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
 Button,
 {
@@ -124268,32 +124292,6 @@ rel: "noopener noreferrer",
 children: "See which policies Highbay enforces"
 }
 )
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-boundary-outcomes", children: [
-/* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-boundary-outcome", children: [
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Button, { variant: "primary", disabled, onClick: () => onChoose("leave_as_is"), children: continuingRequest ? "Keep existing exceptions" : "Keep and start design" }),
-/* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("p", { children: [
-"Keep ",
-total === 1 ? "this exception" : "these exceptions",
-" and ",
-continuingRequest ? "continue" : "start",
-" design. Highbay still blocks new violations."
-] })
-] }),
-unowned === void 0 && !continuingRequest ? /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-boundary-outcome", children: [
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Button, { variant: "secondary", disabled, onClick: () => onChoose("migrate_first"), children: "Fix imports first" }),
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { children: "Highbay opens a separate migration change for your review. Your request waits until it merges." })
-] }) : null
-] }),
-unowned === void 0 || continuingRequest ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("p", { className: "adoption-baseline-copy", children: [
-unowned.count === 1 ? "One Go file is" : "".concat(unowned.count, " Go files are"),
-" outside every service in your design, so a migration can't fix ",
-unowned.count === 1 ? "it" : "them",
-". To migrate instead,",
-unowned.count === 1 ? " move it" : " move each one",
-" into a service or delete it, commit your changes, and choose ",
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("strong", { children: "Check commit" }),
-" in Discover."
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("strong", { children: "Examples by policy" }),
 /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("ul", { className: "adoption-findings", "aria-label": "Policy examples", children: groups.map(({ policy, file: file2 }) => /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("li", { children: [
@@ -131900,7 +131898,7 @@ requestStatus
 ] }) : null,
 blockedByTests && direction !== void 0 || savedDecision ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("div", { className: "brief-request-jump", children: /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(LinkButton, { variant: "text", onClick: () => document.getElementById("highbay-saved-request")?.focus(), children: "Read your submitted request" }) }) : null,
 canStartSaved && currentCommitShort !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("div", { className: "brief-delivery", children: [
-importReview === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { children: "Design is waiting for your decision on imports that break the project\u2019s rules." }),
+importReview === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { children: "Design is waiting because this commit breaks Highbay\u2019s service boundary rules." }),
 checkNotice,
 migrationRestart ? /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("p", { children: [
 "Baseline tests now pass on commit ",

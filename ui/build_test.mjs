@@ -4631,11 +4631,12 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(reviewHtml, /Keep and start design/);
   assert.doesNotMatch(reviewHtml, />Start designing<|>Start migration<|Design my change/);
   // The saved request moves beside the review, so the page leads with why
-  // design waits, then the review, each choice with its effect, and only then
-  // the example files. The page heading names the review, so the card doesn't.
+  // design waits, then the affected files and each choice with its effect, and
+  // only then the check output and example files. The page heading names the
+  // review, so the card doesn't.
   const reviewLead = reviewHtml.slice(0, reviewHtml.indexOf("<aside"));
   assert.match(reviewHtml, /^<main class="workspace-main" data-layout="split"/);
-  assert.match(reviewLead, /<h1>Review existing service boundaries<\/h1>[\s\S]*Read your submitted request[\s\S]*Design is waiting for your decision on imports that break the project’s rules\.[\s\S]*Review affected files[\s\S]*Keep and start design<\/button><p>Keep these exceptions and start design\. Highbay still blocks new violations\.<\/p>[\s\S]*Fix imports first[\s\S]*Examples by policy[\s\S]*services\/orders\/service\.go/);
+  assert.match(reviewLead, /<h1>Review existing service boundaries<\/h1>[\s\S]*Read your submitted request[\s\S]*Design is waiting because this commit breaks Highbay’s service boundary rules\.[\s\S]*Review affected files[\s\S]*Keep and start design<\/button><p>Only these exceptions may stay\. Highbay blocks new violations\.<\/p>[\s\S]*Fix imports first[\s\S]*View check output[\s\S]*Examples by policy[\s\S]*services\/orders\/service\.go/);
   assert.doesNotMatch(reviewLead, /Add refund alerts|<strong>Service boundary exceptions<\/strong>/);
   assert.match(reviewHtml.slice(reviewLead.length), /<h2 id="highbay-saved-request"[^>]*>Your request<\/h2><p>Add refund alerts/);
   // A file no service owns leaves only Leave as is, names the file and says
@@ -4673,7 +4674,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
   const renewedReviewHtml = renderToStaticMarkup(needsRenewedReview);
   assert.match(renewedReviewHtml, />Keep existing exceptions</);
-  assert.match(renewedReviewHtml, /Keep these exceptions and continue design\. Highbay still blocks new violations\./);
+  assert.match(renewedReviewHtml, /Design continues with only these exceptions\. Highbay blocks new violations\./);
   // The rail says how far the request reached and names the earlier keep once, as history.
   assert.match(renewedReviewHtml, /<aside[\s\S]*1 boundary exception kept at last review[\s\S]*The Architect read this request\./);
   assert.equal(renewedReviewHtml.match(/kept at last review/g).length, 1);
@@ -4915,7 +4916,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const heldHtml = renderToStaticMarkup(heldElement);
   assert.match(heldHtml, /Give every Go file a service before migrating/);
   assert.doesNotMatch(heldHtml, /Migrate to Golden Path first/);
-  assert.match(heldHtml, /Give every Go file a service before migrating[\s\S]*Design is waiting for your decision on imports that break the project’s rules\.[\s\S]*<aside[\s\S]*Your request is saved\./);
+  assert.match(heldHtml, /Give every Go file a service before migrating[\s\S]*Design is waiting because this commit breaks Highbay’s service boundary rules\.[\s\S]*<aside[\s\S]*Your request is saved\./);
   assert.doesNotMatch(heldHtml, /Fix imports first|Restart migration|Start migration/);
   assert.match(heldHtml, /Keep and start design/);
   assert.match(heldHtml, /One Go file is outside every service in your design, so a migration can&#x27;t fix it\. To migrate instead, move it into a service or delete it/);

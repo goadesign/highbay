@@ -490,7 +490,7 @@ export function BriefView({
         {canStartSaved && currentCommitShort !== undefined ? (
           <div className="brief-delivery">
             {importReview === undefined ? null : (
-              <p>Design is waiting for your decision on imports that break the project’s rules.</p>
+              <p>Design is waiting because this commit breaks Highbay’s service boundary rules.</p>
             )}
             {checkNotice}
             {migrationRestart ? (
