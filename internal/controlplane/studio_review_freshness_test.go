@@ -101,6 +101,110 @@ func TestAnEffectiveDecisionChoiceStartsAnInspectableReview(t *testing.T) {
 	require.Equal(t, 1, firstAfterRestart.RemainingOwed)
 }
 
+// TestDefectRepairUsesAcceptedReviewOccurrence checks that a new review after
+// an effective choice rechecks the defect even when the request revision is
+// unchanged. Once adopted, the repair survives a later unrelated edit.
+func TestDefectRepairUsesAcceptedReviewOccurrence(t *testing.T) {
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
+	guide, skeptic, user := asCaller(studioOwner, CallerGuide), asCaller(studioOwner, CallerSkeptic), asCaller(studioOwner, CallerUser)
+	eval := baseStudioSystemEval()
+	eval.Decisions = []*genhighbay.StudioDecision{{
+		Key: "notify", FlowKey: eval.Flows[0].Key, Prompt: "Who receives the receipt?",
+		Options: []*genhighbay.StudioDecisionOption{
+			{Label: "On-call responder", Commitment: new("Send a receipt to the on-call responder."), NoStructuralChange: true},
+			{Label: "All responders", Commitment: new("Send a receipt to all responders."), NoStructuralChange: true},
+		},
+	}}
+	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("a", 32), "choice", eval)
+	proposal, err := proposeWithBriefFixture(t, cp, guide, "Send a rollback receipt.", &genhighbay.ProposeChangePayload{
+		ChangeID: "effective-choice-defect", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	_, err = submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision,
+		Findings: []*genhighbay.ReportedSkepticFinding{{
+			TargetKey: "commander", Kind: "defect", Title: "The rollback receipt can be lost",
+			SkepticView: "A retry can drop the receipt before it reaches the operator.",
+		}},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	})
+	require.NoError(t, err)
+	choose := func(label genhighbay.DecisionChoiceBranchSelectedOption) *genhighbay.SkepticRecheckOwed {
+		t.Helper()
+		_, err := cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+			ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision,
+			Answers: []*genhighbay.DecisionSubmission{{
+				DecisionKey: "notify", Answer: genhighbay.NewDecisionChoiceSelectedOption(label),
+			}},
+		})
+		require.NoError(t, err)
+		assignment, err := cp.GetSkepticAssignment(skeptic)
+		require.NoError(t, err)
+		work, ok := assignment.Work.AsRecheckOwed()
+		require.True(t, ok)
+		require.Equal(t, proposal.RequestRevision, work.ReviewedRevision)
+		require.Len(t, work.DefectIds, 1)
+		return work
+	}
+	submit := func(work *genhighbay.SkepticRecheckOwed, outcome genhighbay.SkepticRecheckOutcome) error {
+		t.Helper()
+		_, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+			ChangeID: work.ChangeID, ReviewedRevision: work.ReviewedRevision, ReviewID: work.ReviewID,
+			Findings: []*genhighbay.ReportedSkepticFinding{},
+			Rechecks: []*genhighbay.ReportedSkepticRecheck{{
+				FindingID: work.DefectIds[0], Outcome: outcome, Observation: "Checked receipt delivery after retry.",
+			}},
+		})
+		return err
+	}
+	first := choose("On-call responder")
+	require.NoError(t, submit(first, "passed"))
+	firstSaved := loadMetadataRecord(t, cp, proposal.ChangeID)
+	require.True(t, firstSaved.hasPassedDefectRecheck(firstSaved.latest(), first.DefectIds[0]))
+	legacy := firstSaved.latest()
+	legacy.skepticFindings = cloneSkepticFindings(legacy.skepticFindings)
+	legacy.skepticFindings[0].Rechecks[0].ReviewID = nil
+	// This receipt's original observation used the same request revision on
+	// an earlier pass. That mixed history cannot prove a particular old check.
+	require.False(t, firstSaved.hasPassedDefectRecheck(legacy, first.DefectIds[0]))
+	legacy.skepticFindings[0].ReviewedRevision = strings.Repeat("d", 64)
+	require.True(t, firstSaved.hasPassedDefectRecheck(legacy, first.DefectIds[0]))
+
+	reopened := choose("All responders")
+	require.NotEqual(t, first.ReviewID, reopened.ReviewID)
+	require.Equal(t, first.DefectIds, reopened.DefectIds)
+	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: reopened.ChangeID, ReviewedRevision: reopened.ReviewedRevision, ReviewID: reopened.ReviewID,
+		Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	})
+	require.ErrorContains(t, err, "needs 1 defect recheck results")
+	require.NoError(t, submit(reopened, "failed"))
+	failed := loadMetadataRecord(t, cp, proposal.ChangeID)
+	require.False(t, failed.hasPassedDefectRecheck(failed.latest(), first.DefectIds[0]))
+	confirm := &genhighbay.ConfirmIntentPayload{
+		ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision,
+		Examples: proposal.Examples, Answers: map[string]string{},
+	}
+	_, err = cp.ConfirmIntent(user, confirm)
+	require.ErrorContains(t, err, "must repair")
+
+	repaired := choose("On-call responder")
+	require.NoError(t, submit(repaired, "passed"))
+	agreed, err := cp.ConfirmIntent(user, confirm)
+	require.NoError(t, err)
+	next, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
+		RevisionNote: "Clarify the receipt request.", Analysis: studioCP1RevisionAnalysis(agreed.Examples),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, next.ProposedRevision)
+	assignment, err := cp.GetSkepticAssignment(skeptic)
+	require.NoError(t, err)
+	fresh, ok := assignment.Work.AsReviewOwed()
+	require.True(t, ok, "the already adopted repair remains valid while the unrelated proposal is reviewed")
+	require.Equal(t, next.ProposedRevision.RequestRevision, fresh.ReviewedRevision)
+}
+
 // TestReopeningLegacyProposalRequiresAProvedReview keeps its findings while
 // scheduling a fresh inspection when its old receipt lacked a review identity.
 func TestReopeningLegacyProposalRequiresAProvedReview(t *testing.T) {
@@ -361,9 +465,16 @@ func TestWaivedReviewReadsItsOwnBaseline(t *testing.T) {
 	// own design. The archived report still contains the original observation.
 	record = loadMetadataRecord(t, cp, agreed.ChangeID)
 	carried := cloneSingleSkepticFinding(view.SkepticFindings[0])
+	accepted := genhighbay.ReviewID(newSkepticPass(3).ReviewID)
+	report := &genhighbay.SubmitDesignReviewPayload{Rechecks: []*genhighbay.ReportedSkepticRecheck{{
+		FindingID: carried.ID, Outcome: "passed", Observation: "The receiver checks approval expiry before starting the rollback.",
+	}}}
+	digest, err := skepticReviewDigest(report)
+	require.NoError(t, err)
+	record.skepticPass = savedSkepticPass{ReviewID: string(accepted), DraftSeq: 3, ReportDigest: digest}
 	carried.Rechecks = []*genhighbay.SkepticRecheck{{
-		ReviewedRevision: agreed.RequestRevision, Outcome: "passed",
-		Observation: "The receiver checks approval expiry before starting the rollback.",
+		ReviewedRevision: agreed.RequestRevision, ReviewID: &accepted, Outcome: report.Rechecks[0].Outcome,
+		Observation: report.Rechecks[0].Observation,
 	}}
 	record.skepticFindings = []*genhighbay.SkepticFinding{carried}
 	saveMetadataRecord(t, cp, record)

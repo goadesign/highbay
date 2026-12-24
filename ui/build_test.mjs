@@ -8818,6 +8818,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         review: {
           approval: { state: "available" },
           binary_digests: {},
+          independent_reviews: [],
           story_context: { state: "not_recorded" },
         },
       },
@@ -10900,6 +10901,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
         story_context: { state: "not_recorded" },
         test_coverage: { state: "not_recorded" },
         binary_digests: [],
+        independent_reviews: [],
         approval: { state: "blocked", reason: "Earlier run." },
       },
     },
@@ -13536,6 +13538,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       story_context: { state: "not_recorded" },
       test_coverage: { state: "not_recorded" },
       binary_digests: [],
+      independent_reviews: [],
       approval: { state: "blocked", reason: "Earlier run." },
     },
   });
@@ -18511,6 +18514,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     review: {
       approval: { state: "available" },
       binary_digests: { refunds: "b".repeat(64) },
+      independent_reviews: [],
       story_context: {
         state: "recorded",
         build_number: 1,
@@ -19093,6 +19097,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     review: {
       approval: { state: "none" },
       binary_digests: {},
+      independent_reviews: [],
       story_context: {
         state: "recorded",
         checked_services: ["catalog", "loans", "notices"],
@@ -20259,6 +20264,7 @@ test("person-facing copy removes internal plumbing words", () => {
     review: {
       approval: { state: "not_recorded" },
       binary_digests: {},
+      independent_reviews: [],
       story_context: {
         state: "recorded",
         changed_flow_keys: [],

@@ -114,8 +114,13 @@ func (c *ControlPlane) reportLatest(ctx context.Context, record storedChangeCard
 		s := record.skepticStatus
 		out.SkepticStatus = &s
 	}
-	if len(record.skepticFindings)+len(record.earlyAgreementReview.Findings) > 0 || record.skepticStatus != "" {
-		findings := slices.Concat(record.skepticFindings, record.earlyAgreementReview.Findings)
+	findings := record.skepticFindings
+	if record.card.Status == StatusConfirmed {
+		findings = record.agreementFindingsWithFollowup(record.revisionInForce())
+	} else {
+		findings = record.skepticFindingsOnRevision(record.revisionInForce(), findings)
+	}
+	if len(findings) > 0 || record.skepticStatus != "" {
 		out.SkepticFindings = nonNilSlice(cloneSkepticFindings(findings))
 	}
 	if record.proposed == nil {

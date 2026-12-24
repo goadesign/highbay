@@ -676,6 +676,12 @@ all changed files. Open a file and choose **Diff**, **Before**, or **After**.
 **Back to files** returns to the same page and file. The list includes
 accepted written tests and any diagram or design records the merge generates.
 
+**Independent review** shows waivers and unresolved design defects for the
+Agreements this result checked. A defect from an earlier review can still
+apply when the current design uses the same service or flow. The finding
+names the proposal the Skeptic inspected. A report that arrives while
+**Validate** is open appears on that result without running verification again.
+
 **Approve and merge** records approval of that run and merges the reviewed result.
 If you can still merge an earlier result, **Review changes** opens its own
 comparison. A waiting enhancement

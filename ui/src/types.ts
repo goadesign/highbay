@@ -56,6 +56,12 @@ export interface AgreedChangeSummary {
   summary: string;
 }
 
+export interface AgreementIndependentReview {
+  agreement: AgreedChangeSummary;
+  followup_defects: SkepticFinding[];
+  review_after_agreement?: EarlyAgreementReview;
+}
+
 export interface AmbiguityQuestion {
   draft_option?: string;
   explanation?: string;
@@ -1406,6 +1412,7 @@ export interface SkepticFinding {
 export interface SkepticRecheck {
   observation: string;
   outcome: "passed" | "failed";
+  review_id?: string;
   reviewed_revision: string;
 }
 
@@ -2287,6 +2294,7 @@ export interface VerificationRepairBuilder {
 export interface VerificationReview {
   approval: ({ "state": "available" } | { "reason": string; "state": "blocked" } | { "agreements": AgreedChangeSummary[]; "approved_by": string; "artifacts": Record<string, string>; "candidate_commit": string; "environment": string; "report_digest": string; "run_id": string; "scenario_count": number; "state": "recorded"; "suite_commit": string; "suite_id": string; "target_id": string; "test_source": ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" }) } | { "approval": PromotionApproval; "reason": string; "state": "unverified" });
   binary_digests: Record<string, string>;
+  independent_reviews: AgreementIndependentReview[];
   story_context: ({ "build_number": number; "build_started_at": string; "changed_flow_keys": string[]; "checked_services": string[]; "mapping": ({ "required_tests": RequiredTest[]; "state": "mapped" } | { "state": "not_recorded_for_evaluator" }); "state": "recorded"; "stories": StorySummary[]; "test_coverage": ({ "answers": ConfirmedAnswer[]; "coverage_statements": TestCoverageStatement[]; "examples": AcceptanceExample[]; "report": number; "state": "recorded" } | { "state": "not_recorded" }) } | { "state": "not_recorded" });
 }
 
@@ -4515,6 +4523,28 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "summary": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "AgreementIndependentReview": {
+    "type": "object",
+    "required": [
+      "agreement",
+      "followup_defects"
+    ],
+    "properties": {
+      "agreement": {
+        "$ref": "#/$defs/AgreedChangeSummary"
+      },
+      "followup_defects": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/SkepticFinding"
+        }
+      },
+      "review_after_agreement": {
+        "$ref": "#/$defs/EarlyAgreementReview"
       }
     },
     "additionalProperties": false
@@ -12841,6 +12871,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "failed"
         ]
       },
+      "review_id": {
+        "type": "string"
+      },
       "reviewed_revision": {
         "type": "string"
       }
@@ -17214,7 +17247,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "story_context",
       "approval",
-      "binary_digests"
+      "binary_digests",
+      "independent_reviews"
     ],
     "properties": {
       "approval": {
@@ -17392,6 +17426,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "object",
         "additionalProperties": {
           "type": "string"
+        }
+      },
+      "independent_reviews": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AgreementIndependentReview"
         }
       },
       "story_context": {

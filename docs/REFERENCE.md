@@ -2907,7 +2907,9 @@ review. An adjacent summary edit or a proven link to an existing finding can
 reuse the current review when the reviewed inputs are unchanged.
 
 **Agree without review** sets `waive_skeptic: true` and sends the proposal's
-`agreement.review_id` as `waive_review_id`. Highbay records
+`agreement.review_id` as `waive_review_id`. Highbay refuses a review ID sent
+without an explicit waiver. Omit both fields for ordinary Agreement.
+Highbay records
 `skeptic_status: waived_while_running` for that occurrence, even if the Skeptic
 could not start. If another blocker remains, the call returns that blocker's
 message. If the review already finished, confirm normally. The associated build
@@ -4590,6 +4592,7 @@ Returns the same run status and builder-safe report fields as
 | --- | --- |
 | `story_context.state` | `recorded`, with the accepted build's number, start time and agreed `stories`; or `not_recorded` when the run has no saved Story context. A recorded empty Story remains `recorded`. Later revisions never replace this snapshot. |
 | Recorded context's `mapping.state` | `mapped`, with `required_tests` naming each finished flow's exact generated scenario and hook; or `not_recorded_for_evaluator`, because an operator evaluator records no relation between its tests and Story flows. Unknown mapping does not prove an untested flow. Draft flows remain in the Story and require no test. |
+| `independent_reviews` | Each Agreement the selected run checked that has a waived review receipt or applicable open defects. The entries name the Agreement, its `review_after_agreement` when waived, and any `followup_defects` outside that receipt. Each finding names the original reviewed proposal. The list is empty when there is no such evidence. |
 | `approval.state` | `available`, `blocked` with the owner's `reason`, `recorded` with the current saved approval, or `unverified` with the saved approval and the reason its release artifacts could not be checked. |
 
 `available` observes the same approval requirements the write checks, including
@@ -4602,6 +4605,8 @@ metadata; the shared `get_verification` read retains its existing failure
 behavior. Reading records no approval, merge or deployment and changes no
 assignment or build state. Run IDs and authorization are checked
 by the same owner as `get_verification`; unknown runs return `not_found` (`404`).
+When a selected Agreement's saved review evidence cannot be read, the call
+returns `unavailable` (`503`) and the person can retry before approving.
 
 #### `list_verifications`
 
@@ -5202,7 +5207,7 @@ the current agreed revision, including its target and passed run.
 | `in_force` | `true` while that revision is the agreed one, including while a proposed revision waits; `false` when adoption or confirmation changes the agreed `request_revision`. Adopting a refreshed draft with unchanged content can keep it `true`. The build is not redone by itself. |
 | `taking` | How the open build stands with the project folder's branch: `building`, `verification_unreadable` when damage makes the current result unknown, `passed` (with `run_id`, `candidate_commit`, `candidate_branch`, `tests`, and `base_in_branch`), `merged` when Git already holds the passed run, or `dropped` (with `kept_branches`). |
 | `approval` | `none` before approval, `verified` when the recorded approval still has matching evidence, or `evidence_unreadable` when the approval remains on record but its run cannot prove it. |
-| `early_agreement_review` | Present on an in-force build when the person waived its proposal's pending review. `proposal_revision` names the proposal the Skeptic inspected. `reported` indicates the review was submitted. `late_findings` records those observations, with an empty array after a completed review that filed none. The workspace verdict reports this same review. |
+| `early_agreement_review` | The waived review of this build's Agreement, even when a newer Agreement is in force. `proposal_revision` names the proposal the Skeptic inspected. `reported` indicates the review was submitted. `late_findings` records those observations, with an empty array after a completed review that filed none. The workspace verdict reports this same review. Validate reads independent review evidence for all Agreements the selected run checked. |
 | `required_test_count` | Finished flows in the saved Story; `0` means no test was required. It counts entries; it does not judge what the tests assert. |
 | `required_tests` | Required for every caller: one `RequiredTest` per finished flow in the saved build Story, in declaration order (`story`, `flow_key`, `scenario`, `hook`, and `example_ids`, the flow's example IDs, when it declares any); empty when none. Later agreement edits do not replace this list. It names requirements, not a mapping from findings to tests or proof of evaluator coverage. |
 | `base_generation`, `slices` | For a system's build: the current base commit's generation `k` (`highbay/base-<n>-g<k>`), and one entry per affected service (absent for a build that is the Tester's only), described below. |

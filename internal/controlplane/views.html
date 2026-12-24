@@ -104382,6 +104382,28 @@ type: "string"
 },
 additionalProperties: !1
 },
+AgreementIndependentReview: {
+type: "object",
+required: [
+"agreement",
+"followup_defects"
+],
+properties: {
+agreement: {
+$ref: "#/$defs/AgreedChangeSummary"
+},
+followup_defects: {
+type: "array",
+items: {
+$ref: "#/$defs/SkepticFinding"
+}
+},
+review_after_agreement: {
+$ref: "#/$defs/EarlyAgreementReview"
+}
+},
+additionalProperties: !1
+},
 AmbiguityQuestion: {
 type: "object",
 required: [
@@ -112704,6 +112726,9 @@ enum: [
 "failed"
 ]
 },
+review_id: {
+type: "string"
+},
 reviewed_revision: {
 type: "string"
 }
@@ -117077,7 +117102,8 @@ type: "object",
 required: [
 "story_context",
 "approval",
-"binary_digests"
+"binary_digests",
+"independent_reviews"
 ],
 properties: {
 approval: {
@@ -117255,6 +117281,12 @@ binary_digests: {
 type: "object",
 additionalProperties: {
 type: "string"
+}
+},
+independent_reviews: {
+type: "array",
+items: {
+$ref: "#/$defs/AgreementIndependentReview"
 }
 },
 story_context: {
@@ -139497,6 +139529,24 @@ approval.state === "unverified" ? /* @__PURE__ */ (0, import_jsx_runtime117.jsx)
 }
 
 var import_jsx_runtime118 = __toESM(require_jsx_runtime());
+function AgreementReview({ evidence, showAgreement, onNavigate }) {
+let late = evidence.review_after_agreement, lateFindings = late?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [];
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(import_jsx_runtime118.Fragment, { children: [
+showAgreement ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(WorkspaceLink, { address: agreementAddress(evidence.agreement), onNavigate, children: evidence.agreement.summary }) }) : null,
+late === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Review after agreement", children: late.reported ? lateFindings.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "check", tone: "ok", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: "The independent review finished after you agreed and reported no issues." }) }) : lateFindings.map((finding) => /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(LedgerRow, { icon: "warn", tone: "warn", children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("strong", { children: finding.title }),
+renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })
+] }, finding.id)) : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "info", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: "The independent review has yet to report on the design you agreed to." }) }) }),
+evidence.followup_defects.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Design defects awaiting a fix", children: evidence.followup_defects.map((finding) => /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(LedgerRow, { icon: "warn", tone: "warn", children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("strong", { children: finding.title }),
+renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" }),
+/* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("small", { children: [
+"Reported on proposal ",
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("code", { children: finding.reviewed_revision.slice(0, 8) })
+] })
+] }, finding.id)) })
+] });
+}
 function VerdictView({
 address,
 request,
@@ -139536,7 +139586,7 @@ let activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evid
 { id: "overview", label: "Overview", target: verdictBase }
 ];
 showTryTab && tabs.push({ id: "try", label: "Try it live", target: tryAddress }), tabs.push({ id: "evidence", label: "Evidence & runs", target: evidenceAddress });
-let agreedFlows = verificationAgreedFlows(result), hasMappedFlows = agreedFlows.length > 0 && story.state === "recorded" && story.mapping.state === "mapped", additionalScenarios = hasMappedFlows ? verificationAdditionalScenarios(story.changed_flow_keys, verificationFlows(result)) : [], flowQualifiers = flowTitleQualifiers(agreedFlows, (flow) => flow.flowKey), checkedServices = story.state === "recorded" ? story.checked_services : [], earlierFailures = verificationEarlierFailures(result, history), lateReview = currentNotice?.early_agreement_review, lateFindings = lateReview?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [], blocking = currentNotice?.blocking_defect_proposal, enhancement = currentNotice?.waiting_enhancement, waiting = blocking ?? (enhancement !== void 0 && !deferredProposals.has(changeRevisionKey(enhancement)) ? enhancement : void 0), update = waiting === void 0 ? void 0 : {
+let agreedFlows = verificationAgreedFlows(result), hasMappedFlows = agreedFlows.length > 0 && story.state === "recorded" && story.mapping.state === "mapped", additionalScenarios = hasMappedFlows ? verificationAdditionalScenarios(story.changed_flow_keys, verificationFlows(result)) : [], flowQualifiers = flowTitleQualifiers(agreedFlows, (flow) => flow.flowKey), checkedServices = story.state === "recorded" ? story.checked_services : [], earlierFailures = verificationEarlierFailures(result, history), blocking = currentNotice?.blocking_defect_proposal, enhancement = currentNotice?.waiting_enhancement, waiting = blocking ?? (enhancement !== void 0 && !deferredProposals.has(changeRevisionKey(enhancement)) ? enhancement : void 0), update = waiting === void 0 ? void 0 : {
 kind: "change",
 id: waiting.change_id,
 proposal: { revision: waiting.request_revision }
@@ -139781,12 +139831,17 @@ checksOnly ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "
 ] })
 ] }) : null
 ] }),
-lateReview === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-record", "aria-labelledby": "review-after-agreement-title", children: [
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h2", { id: "review-after-agreement-title", className: "stage-eyebrow", children: "Review after agreement" }),
-lateReview.reported ? lateFindings.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Review after agreement", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "check", tone: "ok", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: "The independent review finished after you agreed and reported no issues." }) }) }) : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Issues reported after agreement", children: lateFindings.map((finding) => /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(LedgerRow, { icon: "warn", tone: "warn", children: [
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("strong", { children: finding.title }),
-renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })
-] }, finding.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Review after agreement", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "info", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: "The independent review has yet to report on the design you agreed to." }) }) })
+result.review.independent_reviews.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-record", "aria-labelledby": "independent-review-title", children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h2", { id: "independent-review-title", className: "stage-eyebrow", children: "Independent review" }),
+result.review.independent_reviews.map((evidence) => /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(
+AgreementReview,
+{
+evidence,
+showAgreement: result.agreements.length > 1,
+onNavigate
+},
+changeRevisionKey(evidence.agreement)
+))
 ] }),
 approval.state === "blocked" && passed && (blocking === void 0 || update === void 0) ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { role: "status", children: approval.reason }) : null,
 update === void 0 ? null : blocking !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-update", children: [

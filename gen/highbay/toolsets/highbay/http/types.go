@@ -1869,7 +1869,8 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	ReviewVerificationResultTransport struct {
-		// Immutable Story evidence and the owner's current approval observation.
+		// Immutable Story evidence, independent review evidence and the owner's
+		// current approval observation.
 		Review *VerificationReviewTransport `json:"review"`
 		// Verification run identifier; get_verification takes it.
 		RunID *string `json:"run_id"`
@@ -2324,6 +2325,20 @@ type (
 		ChangeID *string `json:"change_id"`
 		// Identifier of the exact saved revision.
 		RequestRevision *string `json:"request_revision"`
+	}
+	// AgreementIndependentReviewTransport is the internal JSON transport type for AgreementIndependentReviewTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AgreementIndependentReviewTransport struct {
+		// The change, revision and summary that the run checked.
+		Agreement *AgreedChangeSummaryTransport `json:"agreement"`
+		// The review waived by this Agreement, including any report received after
+		// adoption.
+		ReviewAfterAgreement *EarlyAgreementReviewTransport `json:"review_after_agreement,omitempty"`
+		// Open defects that apply to this Agreement and do not already appear in its
+		// waived review receipt. Each finding names the original reviewed revision.
+		FollowupDefects []*SkepticFindingTransport `json:"followup_defects"`
 	}
 	// AmbiguityEditTransport is the internal JSON transport type for AmbiguityEditTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5172,6 +5187,9 @@ type (
 	SkepticRecheckTransport struct {
 		// Proposal revision inspected by the Skeptic.
 		ReviewedRevision *string `json:"reviewed_revision"`
+		// Server-assigned review that accepted this recheck. Older saved rechecks may
+		// lack this identity.
+		ReviewID *ReviewIDTransport `json:"review_id,omitempty"`
 		// Whether the repair addressed the defect.
 		Outcome *SkepticRecheckOutcomeTransport `json:"outcome"`
 		// What the Skeptic verified or what still failed.
@@ -5240,8 +5258,8 @@ type (
 		// The accepted report's writer statements; empty before acceptance or when
 		// none were stated. Highbay did not judge them.
 		CoverageStatements []*TestCoverageStatementTransport `json:"coverage_statements"`
-		// The waiver and later review evidence for this build's agreement, when the
-		// agreement is still in force and the person waived review.
+		// The waiver and later review evidence for the Agreement this build used, even
+		// if a newer Agreement is now in force.
 		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
 		// The current target's recorded approval: none before approval, verified when
 		// the approved verification still supplies its recorded evidence, or
@@ -6022,6 +6040,9 @@ type (
 		// SHA-256 digests of the binaries this run built and exercised, keyed by
 		// binary name. Empty until a report is available.
 		BinaryDigests map[string]string `json:"binary_digests"`
+		// Waived review receipts and open applicable defects for the agreements the
+		// run checked, in target order. Empty when none are recorded.
+		IndependentReviews []*AgreementIndependentReviewTransport `json:"independent_reviews"`
 		// The owner's current observation for this exact report, independent of
 		// inputs_current.
 		Approval *RunApprovalObservation `json:"approval"`

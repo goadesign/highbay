@@ -431,6 +431,7 @@ func (c *ControlPlane) appendProposalRequests(
 			return err
 		}
 		diagnostics = agreementDesignDiagnostics(baseline, workflow, serviceChanges, diagnostics)
+		revision.skepticFindings = record.skepticFindingsOnRevision(revision, revision.skepticFindings)
 		readiness := computeAgreementFromWorkflow(
 			revision, workflow, assessment, baseline.workflow, serviceChanges,
 			refreshState, diagnostics, nil,

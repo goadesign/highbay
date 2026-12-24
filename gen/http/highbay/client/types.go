@@ -3793,7 +3793,8 @@ type ApproveServiceStartupResponseBody struct {
 // ReviewVerificationResponseBody is the type of the "highbay" service
 // "review_verification" endpoint HTTP response body.
 type ReviewVerificationResponseBody struct {
-	// Immutable Story evidence and the owner's current approval observation.
+	// Immutable Story evidence, independent review evidence and the owner's
+	// current approval observation.
 	Review *VerificationReviewResponseBody `form:"review,omitempty" json:"review,omitempty" xml:"review,omitempty"`
 	// Verification run identifier; get_verification takes it.
 	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
@@ -13909,6 +13910,25 @@ type ReviewVerificationNotImplementedResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// ReviewVerificationUnavailableResponseBody is the type of the "highbay"
+// service "review_verification" endpoint HTTP response body for the
+// "unavailable" error.
+type ReviewVerificationUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // ReviewVerificationForbiddenResponseBody is the type of the "highbay" service
 // "review_verification" endpoint HTTP response body for the "forbidden" error.
 type ReviewVerificationForbiddenResponseBody struct {
@@ -15844,6 +15864,9 @@ type SkepticFindingResponseBody struct {
 type SkepticRecheckResponseBody struct {
 	// Proposal revision inspected by the Skeptic.
 	ReviewedRevision *string `form:"reviewed_revision,omitempty" json:"reviewed_revision,omitempty" xml:"reviewed_revision,omitempty"`
+	// Server-assigned review that accepted this recheck. Older saved rechecks may
+	// lack this identity.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
 	// Whether the repair addressed the defect.
 	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty" xml:"outcome,omitempty"`
 	// What the Skeptic verified or what still failed.
@@ -19084,8 +19107,8 @@ type StartedBuildResponseBody struct {
 	// The accepted report's writer statements; empty before acceptance or when
 	// none were stated. Highbay did not judge them.
 	CoverageStatements []*TestCoverageStatementResponseBody `form:"coverage_statements,omitempty" json:"coverage_statements,omitempty" xml:"coverage_statements,omitempty"`
-	// The waiver and later review evidence for this build's agreement, when the
-	// agreement is still in force and the person waived review.
+	// The waiver and later review evidence for the Agreement this build used, even
+	// if a newer Agreement is now in force.
 	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 	// The current target's recorded approval: none before approval, verified when
 	// the approved verification still supplies its recorded evidence, or
@@ -19775,6 +19798,9 @@ type VerificationReviewResponseBody struct {
 	// SHA-256 digests of the binaries this run built and exercised, keyed by
 	// binary name. Empty until a report is available.
 	BinaryDigests map[string]string `form:"binary_digests,omitempty" json:"binary_digests,omitempty" xml:"binary_digests,omitempty"`
+	// Waived review receipts and open applicable defects for the agreements the
+	// run checked, in target order. Empty when none are recorded.
+	IndependentReviews []*AgreementIndependentReviewResponseBody `form:"independent_reviews,omitempty" json:"independent_reviews,omitempty" xml:"independent_reviews,omitempty"`
 	// The owner's current observation for this exact report, independent of
 	// inputs_current.
 	Approval *RunApprovalObservationResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
@@ -19833,6 +19859,19 @@ type TestCoverageNotRecordedResponseBody struct {
 // RunStoryNotRecordedResponseBody is used to define fields on response body
 // types.
 type RunStoryNotRecordedResponseBody struct {
+}
+
+// AgreementIndependentReviewResponseBody is used to define fields on response
+// body types.
+type AgreementIndependentReviewResponseBody struct {
+	// The change, revision and summary that the run checked.
+	Agreement *AgreedChangeSummaryResponseBody `form:"agreement,omitempty" json:"agreement,omitempty" xml:"agreement,omitempty"`
+	// The review waived by this Agreement, including any report received after
+	// adoption.
+	ReviewAfterAgreement *EarlyAgreementReviewResponseBody `form:"review_after_agreement,omitempty" json:"review_after_agreement,omitempty" xml:"review_after_agreement,omitempty"`
+	// Open defects that apply to this Agreement and do not already appear in its
+	// waived review receipt. Each finding names the original reviewed revision.
+	FollowupDefects []*SkepticFindingResponseBody `form:"followup_defects,omitempty" json:"followup_defects,omitempty" xml:"followup_defects,omitempty"`
 }
 
 // RunApprovalAvailableResponseBody is used to define fields on response body
@@ -54465,6 +54504,21 @@ func NewReviewVerificationNotImplemented(body *ReviewVerificationNotImplementedR
 	return v
 }
 
+// NewReviewVerificationUnavailable builds a highbay service
+// review_verification endpoint unavailable error.
+func NewReviewVerificationUnavailable(body *ReviewVerificationUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewReviewVerificationForbidden builds a highbay service review_verification
 // endpoint forbidden error.
 func NewReviewVerificationForbidden(body *ReviewVerificationForbiddenResponseBody) *goa.ServiceError {
@@ -78304,6 +78358,30 @@ func ValidateReviewVerificationNotImplementedResponseBody(body *ReviewVerificati
 	return
 }
 
+// ValidateReviewVerificationUnavailableResponseBody runs the validations
+// defined on ReviewVerificationUnavailableResponseBody
+func ValidateReviewVerificationUnavailableResponseBody(body *ReviewVerificationUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateReviewVerificationForbiddenResponseBody runs the validations defined
 // on ReviewVerificationForbiddenResponseBody
 func ValidateReviewVerificationForbiddenResponseBody(body *ReviewVerificationForbiddenResponseBody) (err error) {
@@ -81372,6 +81450,9 @@ func ValidateSkepticRecheckResponseBody(body *SkepticRecheckResponseBody) (err e
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *body.ReviewedRevision, utf8.RuneCountInString(*body.ReviewedRevision), 1, true))
 		}
 	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
+	}
 	if body.Outcome != nil {
 		if !(*body.Outcome == "passed" || *body.Outcome == "failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", *body.Outcome, []any{"passed", "failed"}))
@@ -81401,6 +81482,9 @@ func validateSkepticRecheckResponseBody(body *SkepticRecheckResponseBody, path s
 		if utf8.RuneCountInString(*body.ReviewedRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reviewed_revision", *body.ReviewedRevision, utf8.RuneCountInString(*body.ReviewedRevision), 1, true))
 		}
+	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
 	}
 	if body.Outcome != nil {
 		if !(*body.Outcome == "passed" || *body.Outcome == "failed") {
@@ -98233,6 +98317,9 @@ func ValidateVerificationReviewResponseBody(body *VerificationReviewResponseBody
 	if body.BinaryDigests == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("binary_digests", "body"))
 	}
+	if body.IndependentReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("independent_reviews", "body"))
+	}
 	if body.StoryContext != nil {
 
 		if err2 := body.StoryContext.Validate(); err2 != nil {
@@ -98249,6 +98336,13 @@ func ValidateVerificationReviewResponseBody(body *VerificationReviewResponseBody
 			}
 		}
 
+	}
+	for _, e := range body.IndependentReviews {
+		if e != nil {
+			if err2 := validateAgreementIndependentReviewResponseBody(e, "body.independent_reviews[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	if body.Approval != nil {
 
@@ -98296,6 +98390,9 @@ func validateVerificationReviewResponseBody(body *VerificationReviewResponseBody
 	if body.BinaryDigests == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("binary_digests", path))
 	}
+	if body.IndependentReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("independent_reviews", path))
+	}
 	if body.StoryContext != nil {
 
 		if err2 := body.StoryContext.Validate(); err2 != nil {
@@ -98312,6 +98409,13 @@ func validateVerificationReviewResponseBody(body *VerificationReviewResponseBody
 			}
 		}
 
+	}
+	for _, e := range body.IndependentReviews {
+		if e != nil {
+			if err2 := validateAgreementIndependentReviewResponseBody(e, path+".independent_reviews[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	if body.Approval != nil {
 
@@ -98630,6 +98734,65 @@ func validateRecordedTestCoverageResponseBody(body *RecordedTestCoverageResponse
 		}
 		if e != nil {
 			if err2 := validateTestCoverageStatementResponseBody(e, path+".coverage_statements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateAgreementIndependentReviewResponseBody runs the validations defined
+// on AgreementIndependentReview
+func ValidateAgreementIndependentReviewResponseBody(body *AgreementIndependentReviewResponseBody) (err error) {
+	if body.Agreement == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreement", "body"))
+	}
+	if body.FollowupDefects == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("followup_defects", "body"))
+	}
+	if body.Agreement != nil {
+		if err2 := validateAgreedChangeSummaryResponseBody(body.Agreement, "body.agreement"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ReviewAfterAgreement != nil {
+		if err2 := validateEarlyAgreementReviewResponseBody(body.ReviewAfterAgreement, "body.review_after_agreement"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.FollowupDefects {
+		if e != nil {
+			if err2 := validateSkepticFindingResponseBody(e, "body.followup_defects[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateAgreementIndependentReviewResponseBody checks
+// AgreementIndependentReview and reports errors using the path supplied by its
+// caller
+func validateAgreementIndependentReviewResponseBody(body *AgreementIndependentReviewResponseBody, path string) (err error) {
+	if body.Agreement == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreement", path))
+	}
+	if body.FollowupDefects == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("followup_defects", path))
+	}
+	if body.Agreement != nil {
+		if err2 := validateAgreedChangeSummaryResponseBody(body.Agreement, path+".agreement"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ReviewAfterAgreement != nil {
+		if err2 := validateEarlyAgreementReviewResponseBody(body.ReviewAfterAgreement, path+".review_after_agreement"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.FollowupDefects {
+		if e != nil {
+			if err2 := validateSkepticFindingResponseBody(e, path+".followup_defects[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}

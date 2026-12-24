@@ -50,24 +50,27 @@ func appendSkepticFindings(
 
 // applySkepticRechecks records a result for each open defect assigned on the
 // current proposal. It operates on the proposal's private write copy.
-func applySkepticRechecks(findings []*genhighbay.SkepticFinding, review *genhighbay.SubmitDesignReviewPayload) error {
+func (record storedChangeCard) applySkepticRechecks(
+	revision storedRevision, findings []*genhighbay.SkepticFinding, review *genhighbay.SubmitDesignReviewPayload,
+) error {
 	open := make(map[string]*genhighbay.SkepticFinding)
-	for _, finding := range findings {
-		if openDefect(finding) {
-			open[finding.ID] = finding
+	for i, observed := range record.skepticFindingsOnRevision(revision, revision.skepticFindings) {
+		if openDefect(observed) {
+			open[observed.ID] = findings[i]
 		}
 	}
 	if len(review.Rechecks) != len(open) {
 		return fmt.Errorf("this proposal needs %d defect recheck results, received %d", len(open), len(review.Rechecks))
 	}
 	for _, result := range review.Rechecks {
-		finding, owed := open[result.FindingID]
-		if !owed {
+		finding := open[result.FindingID]
+		if finding == nil {
 			return fmt.Errorf("defect %q is not awaiting a recheck on this proposal", result.FindingID)
 		}
 		delete(open, result.FindingID)
 		finding.Rechecks = append(finding.Rechecks, &genhighbay.SkepticRecheck{
 			ReviewedRevision: review.ReviewedRevision,
+			ReviewID:         &review.ReviewID,
 			Outcome:          result.Outcome,
 			Observation:      result.Observation,
 		})
@@ -75,11 +78,10 @@ func applySkepticRechecks(findings []*genhighbay.SkepticFinding, review *genhigh
 	return nil
 }
 
-// openDefect reports whether the Skeptic still owes confirmation of a repair.
+// openDefect reports whether the latest applicable verdict confirms a repair.
 func openDefect(finding *genhighbay.SkepticFinding) bool {
-	return finding.Kind == "defect" && !slices.ContainsFunc(finding.Rechecks, func(check *genhighbay.SkepticRecheck) bool {
-		return check.Outcome == "passed"
-	})
+	last := len(finding.Rechecks) - 1
+	return finding.Kind == "defect" && (last < 0 || finding.Rechecks[last].Outcome != "passed")
 }
 
 // recordRevisionOrder appends rev at the end of order after removing any prior
@@ -111,10 +113,20 @@ func skepticFindingNeedsFollowup(finding *genhighbay.SkepticFinding) bool {
 // skepticFollowupFindings selects the findings the Architect can act on now.
 // A successor can carry a finding while its new review is still owed.
 func (record storedChangeCard) skepticFollowupFindings() []*genhighbay.SkepticFinding {
-	if record.proposed == nil && record.card.Status != StatusNeedsConfirmation {
-		return record.earlyAgreementReview.Findings
+	latest := record.latest()
+	findingsOnLatest := record.skepticFindingsOnRevision(latest, latest.skepticFindings)
+	if record.proposed != nil || record.card.Status == StatusNeedsConfirmation {
+		return findingsOnLatest
 	}
-	return record.latest().skepticFindings
+	var defects []*genhighbay.SkepticFinding
+	for _, findings := range [][]*genhighbay.SkepticFinding{findingsOnLatest, record.deferredSkepticFindings} {
+		for _, finding := range findings {
+			if finding.Kind == "defect" {
+				defects = append(defects, finding)
+			}
+		}
+	}
+	return uniqueSkepticFindings(append(defects, record.earlyAgreementReview.Findings...))
 }
 
 // appendSkepticFollowupNotices identifies defects to repair and findings that
@@ -130,13 +142,22 @@ func appendSkepticFollowupNotices(
 			continue
 		}
 		revision := finding.ReviewedRevision
+		var reviewID string
 		if len(finding.Rechecks) > 0 {
-			revision = finding.Rechecks[len(finding.Rechecks)-1].ReviewedRevision
+			latest := finding.Rechecks[len(finding.Rechecks)-1]
+			revision = latest.ReviewedRevision
+			if latest.ReviewID != nil {
+				reviewID = string(*latest.ReviewID)
+			}
 		}
-		generation, err := assignmentGeneration(struct{ Change, Revision, Finding string }{
+		generation, err := assignmentGeneration(struct {
+			Change, Revision, Finding string
+			Review                    string `json:",omitempty"`
+		}{
 			Change:   changeID,
 			Revision: revision,
 			Finding:  finding.ID,
+			Review:   reviewID,
 		})
 		if err != nil {
 			return nil, err

@@ -459,7 +459,7 @@ func (c *ControlPlane) SubmitDesignReview(
 	// Apply the assigned rechecks before appending new findings. A defect
 	// found during this review belongs to the next repair assignment.
 	if current {
-		if err := applySkepticRechecks(findings, p); err != nil {
+		if err := record.applySkepticRechecks(latest, findings, p); err != nil {
 			return nil, genhighbay.MakeUnprocessable(err)
 		}
 	}

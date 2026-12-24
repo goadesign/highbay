@@ -255,10 +255,6 @@ func startedBuild(held heldBuild, taking genhighbay.BuildDisposition) (*genhighb
 	if err != nil {
 		return nil, fmt.Errorf("name the required tests of change %q: %w", held.file.ChangeID, err)
 	}
-	var earlyReview *genhighbay.EarlyAgreementReview
-	if held.inForce {
-		earlyReview = earlyAgreementReviewItem(held.record.earlyAgreementReview)
-	}
 	return &genhighbay.StartedBuild{
 		RequestRevision:      held.file.RequestRevision,
 		StartedAt:            held.file.StartedAt.UTC().Format(time.RFC3339Nano),
@@ -272,7 +268,7 @@ func startedBuild(held heldBuild, taking genhighbay.BuildDisposition) (*genhighb
 		Answers:              held.file.Answers,
 		Examples:             held.file.Examples,
 		CoverageStatements:   acceptedCoverageStatements(held),
-		EarlyAgreementReview: earlyReview,
+		EarlyAgreementReview: held.record.agreementEarlyReview(held.file.RequestRevision),
 		Approval:             "none",
 		Taking:               taking,
 	}, nil

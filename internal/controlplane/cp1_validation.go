@@ -560,8 +560,15 @@ func (c *ControlPlane) confirm(
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
+	if p.WaiveReviewID != nil && !p.WaiveSkeptic {
+		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(
+			"waive_review_id requires an explicit waiver. Choose Agree without review or submit Agreement without a waiver.",
+		))
+	}
+	forAgreement := base
+	forAgreement.skepticFindings = record.skepticFindingsOnRevision(base, base.skepticFindings)
 	effectiveSkepticStatus, err := validateStudioAgreementGate(
-		base, workflow, decisions, baseline, serviceChanges, opState, opDiag, p.WaiveSkeptic,
+		forAgreement, workflow, decisions, baseline, serviceChanges, opState, opDiag, p.WaiveSkeptic,
 	)
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)

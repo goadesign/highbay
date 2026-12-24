@@ -4266,6 +4266,11 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "Proposal revision inspected by the Skeptic.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
 		JSONType:    "string",
 		Description: "Whether the repair addressed the defect.",
@@ -5362,6 +5367,11 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "Proposal revision inspected by the Skeptic.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
 		JSONType:    "string",
 		Description: "Whether the repair addressed the defect.",
@@ -5495,6 +5505,11 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
 		JSONType:    "string",
 		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
@@ -11550,6 +11565,11 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Description: "Proposal revision inspected by the Skeptic.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
 		JSONType:    "string",
 		Description: "Whether the repair addressed the defect.",
@@ -12646,6 +12666,11 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Description: "Proposal revision inspected by the Skeptic.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
 		JSONType:    "string",
 		Description: "Whether the repair addressed the defect.",
@@ -12779,6 +12804,11 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
 		JSONType:    "string",
 		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
@@ -15000,6 +15030,11 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "Proposal revision inspected by the Skeptic.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
 		JSONType:    "string",
 		Description: "Whether the repair addressed the defect.",
@@ -16096,6 +16131,11 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "Proposal revision inspected by the Skeptic.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
 		JSONType:    "string",
 		Description: "Whether the repair addressed the defect.",
@@ -16229,6 +16269,11 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
 		JSONType:    "string",
 		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
@@ -29016,7 +29061,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("early_agreement_review")},
 		JSONType:    "object",
-		Description: "The waiver and later review evidence for this build's agreement, when the agreement is still in force and the person waived review.",
+		Description: "The waiver and later review evidence for the Agreement this build used, even if a newer Agreement is now in force.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -29171,6 +29216,17 @@ var getBuildResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
 		JSONType:    "string",
 		Description: "Proposal revision inspected by the Skeptic.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -31700,6 +31756,11 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Description: "Proposal revision inspected by the Skeptic.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
 		JSONType:    "string",
 		Description: "Whether the repair addressed the defect.",
@@ -32796,6 +32857,11 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Description: "Proposal revision inspected by the Skeptic.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
 		JSONType:    "string",
 		Description: "Whether the repair addressed the defect.",
@@ -32929,6 +32995,11 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
 		JSONType:    "string",
 		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
@@ -42241,6 +42312,11 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Description: "Proposal revision inspected by the Skeptic.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
 		JSONType:    "string",
 		Description: "Whether the repair addressed the defect.",
@@ -43337,6 +43413,11 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Description: "Proposal revision inspected by the Skeptic.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
 		JSONType:    "string",
 		Description: "Whether the repair addressed the defect.",
@@ -43470,6 +43551,11 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
 		JSONType:    "string",
 		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
@@ -47539,6 +47625,11 @@ var recordDissentResponseResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
 		JSONType:    "string",
 		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
@@ -52378,7 +52469,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review")},
 		JSONType:    "object",
-		Description: "Immutable Story evidence and the owner's current approval observation.",
+		Description: "Immutable Story evidence, independent review evidence and the owner's current approval observation.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context")},
@@ -53367,6 +53458,241 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("binary_digests"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "SHA-256 digests of the binaries this run built and exercised, keyed by binary name. Empty until a report is available.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews")},
+		JSONType:    "array",
+		Description: "Waived review receipts and open applicable defects for the agreements the run checked, in target order. Empty when none are recorded.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Waived review receipts and open applicable defects for the agreements the run checked, in target order. Empty when none are recorded.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("agreement")},
+		JSONType:    "object",
+		Description: "The change, revision and summary that the run checked.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("agreement"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("agreement"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("agreement"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement")},
+		JSONType:    "object",
+		Description: "The review waived by this Agreement, including any report received after adoption.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("proposal_revision")},
+		JSONType:    "string",
+		Description: "Exact proposal revision the person accepted before its review finished.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("reported")},
+		JSONType:    "boolean",
+		Description: "True after the Skeptic submitted the waived review, including a review with no findings.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings")},
+		JSONType:    "array",
+		Description: "Observations on that proposal received after agreement. An empty array with reported=true means the Skeptic submitted no findings.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Observations on that proposal received after agreement. An empty array with reported=true means the Skeptic submitted no findings.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
+		JSONType:    "string",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "What the Skeptic first observed and who acts on it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "A short title that names the consequence in everyday product language.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("review_after_agreement"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects")},
+		JSONType:    "array",
+		Description: "Open defects that apply to this Agreement and do not already appear in its waived review receipt. Each finding names the original reviewed revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Open defects that apply to this Agreement and do not already appear in its waived review receipt. Each finding names the original reviewed revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("target_key")},
+		JSONType:    "string",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "What the Skeptic first observed and who acts on it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "A short title that names the consequence in everyday product language.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("independent_reviews"), tools.DynamicField{}, tools.FixedField("followup_defects"), tools.DynamicField{}, tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval")},
@@ -55524,6 +55850,11 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Description: "Proposal revision inspected by the Skeptic.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
 		JSONType:    "string",
 		Description: "Whether the repair addressed the defect.",
@@ -56620,6 +56951,11 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Description: "Proposal revision inspected by the Skeptic.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
 		JSONType:    "string",
 		Description: "Whether the repair addressed the defect.",
@@ -56753,6 +57089,11 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
 		JSONType:    "string",
 		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
@@ -78020,6 +78361,13 @@ func validateProposeChangeResultSkepticRecheckTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
+		case "review_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.",
+			); err != nil {
+				return err
+			}
 		case "reviewed_revision":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -78031,6 +78379,7 @@ func validateProposeChangeResultSkepticRecheckTransportJSONValue(path string, va
 			return unknownJSONFieldError(path, key, []string{
 				"observation",
 				"outcome",
+				"review_id",
 				"reviewed_revision",
 			})
 		}
@@ -88330,7 +88679,7 @@ func validateGetBuildResultStartedBuildTransportJSONValue(path string, value any
 		case "early_agreement_review":
 			if err := validateProposeChangeResultEarlyAgreementReviewTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The waiver and later review evidence for this build's agreement, when the agreement is still in force and the person waived review.",
+				typed[key], "The waiver and later review evidence for the Agreement this build used, even if a newer Agreement is now in force.",
 			); err != nil {
 				return err
 			}
@@ -93158,7 +93507,7 @@ func validateReviewVerificationResultJSONValue(path string, value any, descripti
 		case "review":
 			if err := validateReviewVerificationResultVerificationReviewTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Immutable Story evidence and the owner's current approval observation.",
+				typed[key], "Immutable Story evidence, independent review evidence and the owner's current approval observation.",
 			); err != nil {
 				return err
 			}
@@ -93252,6 +93601,13 @@ func validateReviewVerificationResultVerificationReviewTransportJSONValue(path s
 			); err != nil {
 				return err
 			}
+		case "independent_reviews":
+			if err := validateReviewVerificationResultVerificationReviewTransportIndependentReviewsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Waived review receipts and open applicable defects for the agreements the run checked, in target order. Empty when none are recorded.",
+			); err != nil {
+				return err
+			}
 		case "story_context":
 			if err := validateReviewVerificationResultVerificationReviewTransportStoryContextJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -93263,6 +93619,7 @@ func validateReviewVerificationResultVerificationReviewTransportJSONValue(path s
 			return unknownJSONFieldError(path, key, []string{
 				"approval",
 				"binary_digests",
+				"independent_reviews",
 				"story_context",
 			})
 		}
@@ -93338,6 +93695,82 @@ func validateReviewVerificationResultRunApprovalBlockedTransportJSONValue(path s
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"reason",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReviewVerificationResultVerificationReviewTransportIndependentReviewsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReviewVerificationResultVerificationReviewTransportIndependentReviewsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateReviewVerificationResultAgreementIndependentReviewTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateReviewVerificationResultAgreementIndependentReviewTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReviewVerificationResultAgreementIndependentReviewTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "agreement":
+			if err := validateProposeChangeResultAgreedChangeSummaryTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The change, revision and summary that the run checked.",
+			); err != nil {
+				return err
+			}
+		case "followup_defects":
+			if err := validateProposeChangeResultEarlyAgreementReviewTransportLateFindingsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Open defects that apply to this Agreement and do not already appear in its waived review receipt. Each finding names the original reviewed revision.",
+			); err != nil {
+				return err
+			}
+		case "review_after_agreement":
+			if err := validateProposeChangeResultEarlyAgreementReviewTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The review waived by this Agreement, including any report received after adoption.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"agreement",
+				"followup_defects",
+				"review_after_agreement",
 			})
 		}
 	}
@@ -96717,6 +97150,10 @@ func decodeSkepticRecheckTransportToSkepticRecheck(v *toolhttp.SkepticRecheckTra
 		Outcome:          SkepticRecheckOutcome(*v.Outcome),
 		Observation:      *v.Observation,
 	}
+	if v.ReviewID != nil {
+		reviewID := ReviewID(*v.ReviewID)
+		res.ReviewID = &reviewID
+	}
 
 	return res
 }
@@ -97742,6 +98179,10 @@ func encodeSkepticRecheckToSkepticRecheckTransport(v *SkepticRecheck) *toolhttp.
 	res := &toolhttp.SkepticRecheckTransport{
 		ReviewedRevision: &v.ReviewedRevision,
 		Observation:      &v.Observation,
+	}
+	if v.ReviewID != nil {
+		reviewID := toolhttp.ReviewIDTransport(*v.ReviewID)
+		res.ReviewID = &reviewID
 	}
 	outcome := toolhttp.SkepticRecheckOutcomeTransport(v.Outcome)
 	res.Outcome = &outcome
@@ -104209,6 +104650,14 @@ func decodeVerificationReviewTransportToVerificationReview(v *toolhttp.Verificat
 		tv := val
 		res.BinaryDigests[tk] = tv
 	}
+	res.IndependentReviews = make([]*AgreementIndependentReview, len(v.IndependentReviews))
+	for i, val := range v.IndependentReviews {
+		if val == nil {
+			res.IndependentReviews[i] = nil
+			continue
+		}
+		res.IndependentReviews[i] = decodeAgreementIndependentReviewTransportToAgreementIndependentReview(val)
+	}
 	switch string(v.Approval.Kind()) {
 	case "available":
 		actual, _ := v.Approval.AsAvailable()
@@ -104373,6 +104822,23 @@ func decodeRunStoryNotRecordedTransportToRunStoryNotRecorded(v *toolhttp.RunStor
 
 	return res
 }
+func decodeAgreementIndependentReviewTransportToAgreementIndependentReview(v *toolhttp.AgreementIndependentReviewTransport) *AgreementIndependentReview {
+	res := &AgreementIndependentReview{}
+	res.Agreement = decodeAgreedChangeSummaryTransportToAgreedChangeSummary(v.Agreement)
+	if v.ReviewAfterAgreement != nil {
+		res.ReviewAfterAgreement = decodeEarlyAgreementReviewTransportToEarlyAgreementReview(v.ReviewAfterAgreement)
+	}
+	res.FollowupDefects = make([]*SkepticFinding, len(v.FollowupDefects))
+	for i, val := range v.FollowupDefects {
+		if val == nil {
+			res.FollowupDefects[i] = nil
+			continue
+		}
+		res.FollowupDefects[i] = decodeSkepticFindingTransportToSkepticFinding(val)
+	}
+
+	return res
+}
 func decodeRunApprovalAvailableTransportToRunApprovalAvailable(v *toolhttp.RunApprovalAvailableTransport) *RunApprovalAvailable {
 	res := &RunApprovalAvailable{}
 
@@ -104414,6 +104880,14 @@ func encodeVerificationReviewToVerificationReviewTransport(v *VerificationReview
 		tk := key
 		tv := val
 		res.BinaryDigests[tk] = tv
+	}
+	res.IndependentReviews = make([]*toolhttp.AgreementIndependentReviewTransport, len(v.IndependentReviews))
+	for i, val := range v.IndependentReviews {
+		if val == nil {
+			res.IndependentReviews[i] = nil
+			continue
+		}
+		res.IndependentReviews[i] = encodeAgreementIndependentReviewToAgreementIndependentReviewTransport(val)
 	}
 	var approvalValue toolhttp.RunApprovalObservation
 	switch string(v.Approval.Kind()) {
@@ -104582,6 +105056,23 @@ func encodeTestCoverageNotRecordedToTestCoverageNotRecordedTransport(v *TestCove
 }
 func encodeRunStoryNotRecordedToRunStoryNotRecordedTransport(v *RunStoryNotRecorded) *toolhttp.RunStoryNotRecordedTransport {
 	res := &toolhttp.RunStoryNotRecordedTransport{}
+
+	return res
+}
+func encodeAgreementIndependentReviewToAgreementIndependentReviewTransport(v *AgreementIndependentReview) *toolhttp.AgreementIndependentReviewTransport {
+	res := &toolhttp.AgreementIndependentReviewTransport{}
+	res.Agreement = encodeAgreedChangeSummaryToAgreedChangeSummaryTransport(v.Agreement)
+	if v.ReviewAfterAgreement != nil {
+		res.ReviewAfterAgreement = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(v.ReviewAfterAgreement)
+	}
+	res.FollowupDefects = make([]*toolhttp.SkepticFindingTransport, len(v.FollowupDefects))
+	for i, val := range v.FollowupDefects {
+		if val == nil {
+			res.FollowupDefects[i] = nil
+			continue
+		}
+		res.FollowupDefects[i] = encodeSkepticFindingToSkepticFindingTransport(val)
+	}
 
 	return res
 }

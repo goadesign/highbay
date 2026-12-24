@@ -433,9 +433,9 @@ func (c *ControlPlane) saveRevision(
 	}
 	priorRev := current.latest()
 	if current.card.Status == StatusConfirmed && current.proposed == nil {
-		priorRev.skepticFindings = slices.Concat(
-			priorRev.skepticFindings, current.earlyAgreementReview.Findings, current.deferredSkepticFindings,
-		)
+		priorRev.skepticFindings = uniqueSkepticFindings(slices.Concat(
+			current.agreementSkepticFindings(priorRev), current.deferredSkepticFindings,
+		))
 	}
 	revisedFrom := priorRev.card
 	if err := checkRecordedAnswers(revisedFrom, current.answers, next.card.Ambiguities, next.card.QuestionCarries); err != nil {
@@ -645,6 +645,12 @@ func (c *ControlPlane) declineRevision(
 	}
 	declined := *record.proposed
 	declinedRev := declined.card.RequestRevision
+	agreed := record.revisionInForce()
+	// An earlier defect can reach the agreed design through a waiting proposal.
+	// Declining the proposal does not accept its recheck or erase the observation.
+	recorded := slices.Concat(record.agreementSkepticFindings(agreed), record.deferredSkepticFindings)
+	record.deferredSkepticFindings = append(record.deferredSkepticFindings,
+		record.earlierReviewDefects(agreed, recorded, declined.skepticFindings)...)
 	record.proposed = nil
 	record.rememberDesign(declined)
 	// The recorded answers and proposal-only revision tracking belonged to the declined proposal.
@@ -766,7 +772,7 @@ func (c *ControlPlane) proposedRevisionItem(ctx context.Context, record storedCh
 		out.SkepticStatus = &s
 	}
 	if len(record.proposed.skepticFindings) > 0 || record.proposed.skepticStatus != "" {
-		out.SkepticFindings = cloneSkepticFindings(record.proposed.skepticFindings)
+		out.SkepticFindings = cloneSkepticFindings(record.skepticFindingsOnRevision(*record.proposed, record.proposed.skepticFindings))
 		if out.SkepticFindings == nil {
 			out.SkepticFindings = []*genhighbay.SkepticFinding{}
 		}

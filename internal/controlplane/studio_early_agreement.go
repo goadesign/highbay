@@ -155,7 +155,12 @@ func (record storedChangeCard) agreementSkepticFindings(
 	if len(sources) == 1 {
 		return revision.skepticFindings
 	}
-	findings := slices.Concat(sources...)
+	return uniqueSkepticFindings(slices.Concat(sources...))
+}
+
+// uniqueSkepticFindings retains the first copy of each finding. Callers put the
+// selected revision's evidence before earlier copies of the same observation.
+func uniqueSkepticFindings(findings []*genhighbay.SkepticFinding) []*genhighbay.SkepticFinding {
 	seen := make(map[string]bool, len(findings))
 	return slices.DeleteFunc(findings, func(finding *genhighbay.SkepticFinding) bool {
 		if seen[finding.ID] {
@@ -164,6 +169,22 @@ func (record storedChangeCard) agreementSkepticFindings(
 		seen[finding.ID] = true
 		return false
 	})
+}
+
+// agreementEarlyReview returns only the waiver of the selected Agreement's
+// saved review pass. The current waiver may belong to a newer Agreement.
+func (record storedChangeCard) agreementEarlyReview(agreed string) *genhighbay.EarlyAgreementReview {
+	active := record.earlyAgreementReview
+	if active.AgreedRevision == agreed || (active.AgreedRevision == "" && agreed == record.agreedRevision()) {
+		return earlyAgreementReviewItem(active)
+	}
+	if prior := record.designHistory[agreed].Revision; prior != nil {
+		waived := record.waivedReviewHistory[prior.SkepticPass.ReviewID]
+		if waived.AgreedRevision == agreed {
+			return earlyAgreementReviewItem(waived)
+		}
+	}
+	return nil
 }
 
 // submitEarlyAgreementReview saves the report on the agreement that waived it.

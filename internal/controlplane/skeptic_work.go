@@ -197,7 +197,7 @@ func deriveSkepticOwed(records []storedChangeCard) []skepticOwedWork {
 			reviewedRevision: latest.card.RequestRevision,
 			draftSeq:         cmp.Or(latest.skepticPass.DraftSeq, latest.draftSeq),
 		}
-		if defects := openDefectIDs(latest.skepticFindings); len(defects) > 0 {
+		if defects := openDefectIDs(rec.skepticFindingsOnRevision(latest, latest.skepticFindings)); len(defects) > 0 {
 			item.kind = genhighbay.SkepticWorkKindRecheckOwed
 			item.defectIDs = defects
 			item.basedOn = skepticBasedOnRevision(rec)
