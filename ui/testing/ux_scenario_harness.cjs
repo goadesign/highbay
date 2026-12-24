@@ -3892,17 +3892,46 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   if ((await until(tab, `${pixels} === ${preferred}`)).timed_out) throw new Error("a small viewport overwrote the chosen dock height");
 
   const dockWidth = `document.querySelector("#highbay-agents")?.offsetWidth`;
-  const rightGrip = `document.querySelector(${grip})?.getAttribute("aria-orientation") === "vertical"`;
+  const orientation = `document.querySelector(${grip})?.getAttribute("aria-orientation")`;
+  const rightGrip = `${orientation} === "vertical"`;
+  const dockGeometry = `(() => {
+    const workspace = document.querySelector("#highbay-workspace-view");
+    const dock = document.querySelector("#highbay-agents");
+    const control = document.querySelector(${grip});
+    const style = dock && getComputedStyle(dock);
+    const bounds = (element) => {
+      if (!element) return null;
+      const { left, right, top, bottom, width, height } = element.getBoundingClientRect();
+      return { left, right, top, bottom, width, height };
+    };
+    return {
+      innerWidth, clientWidth: document.documentElement.clientWidth,
+      body: bounds(document.body), workspace: bounds(workspace), dock: bounds(dock),
+      stage: bounds(workspace?.querySelector(":scope > main")),
+      reservedWidth: workspace && getComputedStyle(workspace).paddingInlineEnd,
+      scrollbarGutter: getComputedStyle(document.body).scrollbarGutter,
+      dockWidth: dock?.offsetWidth ?? null, position: style?.position ?? null,
+      placement: style?.getPropertyValue("--dock-place").trim() ?? null,
+      rightBreakpoint: matchMedia("(min-width: 1360px)").matches,
+      orientation: control?.getAttribute("aria-orientation") ?? null,
+      minimum: control?.getAttribute("aria-valuemin") ?? null,
+      maximum: control?.getAttribute("aria-valuemax") ?? null,
+      value: control?.getAttribute("aria-valuenow") ?? null,
+    };
+  })()`;
+  const expectDock = async (condition, message) => {
+    if ((await until(tab, condition)).timed_out) {
+      throw new Error(`${message}: ${JSON.stringify(await evaluate(tab, dockGeometry))}`);
+    }
+  };
   await setViewportAndTheme(tab, { ...laptop, width: 1359 }, theme);
-  if ((await until(tab, `!(${rightGrip}) && ${dockWidth} === innerWidth`)).timed_out) {
-    throw new Error("the ordinary dock left the bottom before 1360 pixels");
-  }
+  await expectDock(`${orientation} === "horizontal"`, "the ordinary dock lacked its bottom separator at 1359 pixels");
+  await expectDock(`${dockWidth} === innerWidth`, "the bottom dock width differed from the window width at 1359 pixels");
   await setViewportAndTheme(tab, { ...laptop, width: 1360 }, theme);
-  if ((await until(tab, `${rightGrip} && ${dockWidth} === 440`)).timed_out) {
-    throw new Error("the ordinary dock did not open at its default right width at 1360 pixels");
-  }
+  await expectDock(rightGrip, "the ordinary dock lacked its right separator at 1360 pixels");
+  await expectDock(`${dockWidth} === 440`, "the right dock width differed from its 440-pixel default at 1360 pixels");
   await setViewportAndTheme(tab, desktop, theme);
-  if ((await until(tab, rightGrip)).timed_out) throw new Error("the right edge did not offer a vertical resize separator");
+  await expectDock(rightGrip, "the right edge did not offer a vertical resize separator");
   const initialWidth = await evaluate(tab, dockWidth);
   const key = async (name, virtualCode, modifiers = 0) => {
     for (const type of ["keyDown", "keyUp"]) {
@@ -3911,11 +3940,11 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   };
   await evaluate(tab, `document.querySelector(${grip}).focus({ preventScroll: true })`);
   await key("Home", 36);
-  if ((await until(tab, `${dockWidth} === 360`)).timed_out) throw new Error("Home did not set the right minimum width");
+  await expectDock(`${dockWidth} === 360`, "Home did not set the right minimum width");
   await key("End", 35);
-  if ((await until(tab, `${dockWidth} === innerWidth - 920`)).timed_out) throw new Error("End did not set the right maximum width");
+  await expectDock(`${dockWidth} === innerWidth - 920`, "End did not set the right maximum width");
   await key("Enter", 13);
-  if ((await until(tab, `${dockWidth} === ${initialWidth}`)).timed_out) throw new Error("Enter did not restore the default right width");
+  await expectDock(`${dockWidth} === ${initialWidth}`, "Enter did not restore the default right width");
   await key("ArrowLeft", 37);
   const rightGeometry = `(() => {
     const workspace = document.querySelector("#highbay-workspace-view");
@@ -3967,9 +3996,7 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
       throw new Error("Control Shift Escape did not move focus to All agents");
     }
     await setViewportAndTheme(tab, phone, theme);
-    if ((await until(tab, `${dockWidth} === innerWidth && (${screenWidth}) > 0`)).timed_out) {
-      throw new Error("the same terminal did not fit the compact phone");
-    }
+    await expectDock(`${dockWidth} === innerWidth && (${screenWidth}) > 0`, "the same terminal did not fit the compact phone");
     await setViewportAndTheme(tab, desktop, theme);
     await evaluate(tab, `document.querySelector(${grip}).focus({ preventScroll: true })`);
     await key("Enter", 13);
@@ -3985,9 +4012,8 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
     stopObserving();
   }
   await evaluate(tab, `document.querySelector('#highbay-agents [aria-label="Expand terminal"]').click()`);
-  if ((await until(tab, `document.querySelector('#highbay-agents[data-expanded="true"]')?.offsetWidth === innerWidth`)).timed_out) {
-    throw new Error("expanding the resized terminal did not fill the window");
-  }
+  await expectDock(`document.querySelector('#highbay-agents[data-expanded="true"]')?.offsetWidth === innerWidth`,
+    "expanding the resized terminal did not fill the window");
   await evaluate(tab, `document.querySelector('#highbay-agents [aria-label="Restore terminal"]').click()`);
   if ((await until(tab, `${rightGrip} && ${dockWidth} === ${chosenWidth}`)).timed_out) {
     throw new Error("restoring the terminal lost the chosen right width");
