@@ -314,7 +314,7 @@ export function buildTesterStatus(
     case "could_not_run":
       return {
         state: "could_not_run",
-        label: "Test check could not run",
+        label: "Last test check could not run",
         detail: tests.reason,
         ready: false,
         active: false,

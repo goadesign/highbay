@@ -4114,7 +4114,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(deliveryRowLabel({ ...checking.brief, state: "brief_saved" }, checking.workspaceAdoption), "Checking service boundaries");
   const serverDiagnostic = "Code generation failed while loading the design module dependencies.\n" +
     "In the folder that holds go.mod, run: go get goa.design/story@v1.2.3, then try again.\n" +
-    "Commit any fixes, then retry.";
+    "Commit any fixes to the design module.";
   const failed = {
     ...checkedCommit, workspaceAdoption: { ...checkedCommit.workspaceAdoption, next_action: "retry_service_imports",
       import_check_failure: { message: serverDiagnostic } },
@@ -4123,7 +4123,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const retryMarkup = renderToStaticMarkup(retry);
   assert.ok(retryMarkup.includes(serverDiagnostic), "full multiline server phase and remedy must survive intact");
   assert.match(retryMarkup, /refund.csv/);
-  assert.match(retryMarkup, /locally to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*>Check again</);
+  assert.match(retryMarkup, /locally to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*>Refresh repository status</);
   assert.match(retryMarkup, />View baseline test output</);
   assert.doesNotMatch(retryMarkup, />View check output<|Design my change|Send to Architect/);
   // The heading names the failed check, so the repository card doesn't repeat it as a badge.
@@ -4156,7 +4156,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(homeRetryCards.includes(serverDiagnostic));
   assert.match(homeRetryCards, /Service boundary check failed/);
   assert.match(homeRetryCards, /Saved request: <strong>Add refund alerts<\/strong>/);
-  assert.match(homeRetryCards, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request[\s\S]*>Check again</);
+  assert.match(homeRetryCards, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request[\s\S]*>Refresh repository status</);
   assert.match(homeRetryCards, />View baseline test output</);
 
   // An older held request offers the check on the newer passing commit.
@@ -4188,7 +4188,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(homeHeldRetry.includes(`Tests passed on commit ${migrationCommit.slice(0, 7)}. Your request stays saved`));
   assert.ok(homeHeldRetry.includes(serverDiagnostic));
   assert.match(homeHeldRetry, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request/);
-  assert.doesNotMatch(homeHeldRetry, /Waiting for baseline|Start migration|>Check again</);
+  assert.doesNotMatch(homeHeldRetry, /Waiting for baseline|Start migration|>Refresh repository status</);
   const heldPrepare = WorkspaceBriefStage({
     ...checkedCommit,
     brief: heldCheckBrief,
@@ -4295,10 +4295,13 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       value: { check: "dependencies", commit: lostCheck.commit, module_path: lostCheck.module_path },
     }, `Highbay needs to finish the dependency check for ${lostCheck.module_path} at commit ${lostCheck.commit.slice(0, 7)} before you can run baseline tests here.`],
     [{
-      // An earlier baseline can hold the slot after its tests pass.
       type: "earlier_check",
       value: { check: "baseline", commit: lostCheck.commit, module_path: lostCheck.module_path },
     }, `Highbay needs to finish checking ${lostCheck.module_path} at commit ${lostCheck.commit.slice(0, 7)} before you can run baseline tests here.`],
+    [{
+      type: "earlier_check",
+      value: { check: "service_imports", commit: lostCheck.commit, module_path: lostCheck.module_path },
+    }, `Highbay needs to finish the service boundary check for ${lostCheck.module_path} at commit ${lostCheck.commit.slice(0, 7)} before you can run baseline tests here.`],
     [{
       type: "reading_saved_check", value: {},
     }, "Highbay is recovering its saved repository check before you can run baseline tests here."],
@@ -5276,6 +5279,48 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(projectMigrationHtml.includes("Start designing"), false,
     "ProjectHome must hide the composer while a repository migration is active");
   assert.ok(projectMigrationHtml.includes("Approve and apply cleanup"));
+
+  const testerCheck = {
+    op_id: "3".repeat(32), build_number: 4, report_number: 2, started_at: "2026-12-21T14:02:00Z",
+  };
+  let visibleTesterCheck = testerCheck;
+  const confirmations = [];
+  const testerAdoption = createAdoptionController({
+    getAdoption: () => undefined,
+    getTesterCheckRecovery: () => visibleTesterCheck,
+    canAct: () => true,
+    closeReference() {},
+    render() {},
+    announceStatus() {},
+    request: async (op, payload) => {
+      confirmations.push([op, payload]);
+      return { ok: true };
+    },
+    refresh: async () => { visibleTesterCheck = undefined; return true; },
+  });
+  const testerHome = () => renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    ...projectMigrationProps, adoption: testerAdoption, workspace: {
+      ...projectMigrationProps.workspace, migration: undefined, adoption: undefined,
+      open_build: undefined, tester_check_recovery: visibleTesterCheck,
+    },
+  }));
+  const pausedTestCheckHome = testerHome();
+  assert.match(pausedTestCheckHome, /Acceptance tests<\/span><span>Build 4, report 2/);
+  assert.match(pausedTestCheckHome, /If there is no open Build, start a Build with a Tester first\./);
+  assertAppearsBefore(pausedTestCheckHome, ">How to check<", ">Confirm commands stopped<", "Project without an open Build");
+  testerAdoption.openCheckGuide(testerCheck.op_id);
+  assert.match(testerHome(), /generated suite command running with <code>--describe<\/code>/);
+  assert.match(testerHome(), new RegExp(`operation <code>${testerCheck.op_id}</code>`));
+  assert.match(testerHome(), /If someone else runs Highbay<\/strong>, ask them to check the computer/);
+  assert.match(testerHome(), /If you can check the computer yourself<\/strong>/);
+  const testerTimes = Array.from(testerHome().matchAll(/<time[^>]*>([^<]+ UTC)<\/time>/g), ([, label]) => label);
+  assert.equal(testerTimes.length, 2);
+  assert.equal(testerTimes[0], testerTimes[1]);
+  await testerAdoption.confirmCheckStopped(testerCheck.op_id);
+  assert.equal(confirmations.length, 1);
+  assert.equal(confirmations[0][0], "confirm_check_stopped");
+  assert.equal(confirmations[0][1].op_id, testerCheck.op_id);
+  assert.doesNotMatch(testerHome(), />Confirm commands stopped</);
 
   // A blocker takes the place of the request form, and the form returns once a
   // new check finds none. The controller keeps the words meanwhile.
@@ -14002,7 +14047,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   // WorkspaceBuildStage renders blocked service and Tester detail cards with attention (not Being built / Writing tests).
   const { WorkspaceBuildStage } = bundleModule("src/workspace-build-stage.tsx");
   const blockedBuildHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
-    adoption: { state: { evidence: null } },
+    adoption: { state: { evidence: null }, checkNotice: () => null },
     heading: "Building the service",
     buildTitle: "Checkout order",
     buildAddress: { kind: "change", id: "chg-orders" },
@@ -14667,7 +14712,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [],
     },
     heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
-    adoption: { state: { evidence: null } },
+    adoption: { state: { evidence: null }, checkNotice: () => null },
     buildTitle: "Orders",
     buildAddress: { kind: "change", id: "chg-orders" },
     missingAgreementTitle: false,
@@ -15341,7 +15386,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
           waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [],
         },
         heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
-        adoption: { state: { evidence: null } },
+        adoption: { state: { evidence: null }, checkNotice: () => null },
         buildTitle: "Orders",
         buildAddress: { kind: "change", id: "chg-orders" },
         missingAgreementTitle: false,
@@ -18108,7 +18153,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     // workspace does: the work comes from buildStageWork.
     const renderBuildStage = (target, saved, roles, activity) => React.act(() => {
       root.render(React.createElement(WorkspaceBuildStage, {
-        adoption: { state: { evidence: null } }, heading: "Repairing", buildTitle: "Library loans",
+        adoption: { state: { evidence: null }, checkNotice: () => null }, heading: "Repairing", buildTitle: "Library loans",
         buildAddress: { kind: "change", id: "chg-lib" }, missingAgreementTitle: false,
         agreementRow: () => sharedAgreement, included: [sharedAgreement], waitingAgreements: [],
         work: buildStageWork(target, saved, roles, activity),
@@ -19252,7 +19297,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   const renderBuildStage = ({ buildDetails, workspace, ...props }) =>
     renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
       ...props,
-      adoption: { state: { evidence: null } },
+      adoption: { state: { evidence: null }, checkNotice: () => null },
       workspace,
       work: buildStageWork(workspace.open_build?.target_progress, buildDetails, workspace.team.roles, workspace.activity ?? []),
     }));

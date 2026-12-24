@@ -7722,7 +7722,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("check")},
 		JSONType:    "string",
-		Description: "Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module's tests.",
+		Description: "Which check it was: dependencies selects Go modules, baseline runs the module's tests, and service_imports runs the committed design to check service boundaries.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("commit")},
@@ -7776,7 +7776,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("check")},
 		JSONType:    "string",
-		Description: "Which check holds the slot: dependencies for the design dependency check, or baseline for the baseline check, while its tests run or, after they pass, while Highbay checks the committed design.",
+		Description: "Which check holds the slot: dependencies selects Go modules, baseline runs the module's tests, and service_imports checks the committed design's service boundaries after its tests pass.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
@@ -9357,7 +9357,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("check")},
 		JSONType:    "string",
-		Description: "Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module's tests.",
+		Description: "Which check it was: dependencies selects Go modules, baseline runs the module's tests, and service_imports runs the committed design to check service boundaries.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("commit")},
@@ -9411,7 +9411,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("check")},
 		JSONType:    "string",
-		Description: "Which check holds the slot: dependencies for the design dependency check, or baseline for the baseline check, while its tests run or, after they pass, while Highbay checks the committed design.",
+		Description: "Which check holds the slot: dependencies selects Go modules, baseline runs the module's tests, and service_imports checks the committed design's service boundaries after its tests pass.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
@@ -18480,7 +18480,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("check")},
 		JSONType:    "string",
-		Description: "Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module's tests.",
+		Description: "Which check it was: dependencies selects Go modules, baseline runs the module's tests, and service_imports runs the committed design to check service boundaries.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("unconfirmed_check"), tools.FixedField("commit")},
@@ -18534,7 +18534,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("check")},
 		JSONType:    "string",
-		Description: "Which check holds the slot: dependencies for the design dependency check, or baseline for the baseline check, while its tests run or, after they pass, while Highbay checks the committed design.",
+		Description: "Which check holds the slot: dependencies selects Go modules, baseline runs the module's tests, and service_imports checks the committed design's service boundaries after its tests pass.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
@@ -85553,7 +85553,7 @@ func validateBeginChangeResultEarlierRepositoryCheckTransportJSONValue(path stri
 		case "check":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Which check holds the slot: dependencies for the design dependency check, or baseline for the baseline check, while its tests run or, after they pass, while Highbay checks the committed design.",
+				typed[key], "Which check holds the slot: dependencies selects Go modules, baseline runs the module's tests, and service_imports checks the committed design's service boundaries after its tests pass.",
 			); err != nil {
 				return err
 			}
@@ -85829,7 +85829,7 @@ func validateBeginChangeResultUnconfirmedCheckTransportJSONValue(path string, va
 		case "check":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Which check it was: dependencies, the design dependency check that downloads and selects modules, or baseline, the check that downloads modules and runs the module's tests.",
+				typed[key], "Which check it was: dependencies selects Go modules, baseline runs the module's tests, and service_imports runs the committed design to check service boundaries.",
 			); err != nil {
 				return err
 			}

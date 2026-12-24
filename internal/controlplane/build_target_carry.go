@@ -548,7 +548,7 @@ func (c *ControlPlane) preparePublishedTargetFolders(
 	}
 	var tester string
 	if updated.Roles != buildRolesBuilderOnly {
-		copy, err := testwriter.MakeCopy(ctx, workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(updated.Number), commit)
+		copy, err := c.makeTesterCopy(ctx, workspace, updated.Number, commit)
 		if err != nil {
 			return nil, fmt.Errorf("prepare the Tester's working copy: %w", err)
 		}

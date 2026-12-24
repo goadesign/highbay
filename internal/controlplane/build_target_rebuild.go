@@ -155,6 +155,9 @@ func (c *ControlPlane) discardRebuiltCopies(ctx context.Context, saved buildFile
 		roles = append(roles, testwriter.BuilderSlotRole(slot.Slot))
 	}
 	if current.Roles != buildRolesBuilderOnly {
+		if err := c.requireTesterCopyAvailableLocked(); err != nil {
+			return err
+		}
 		roles = append(roles, testwriter.TestsRole)
 	}
 	for _, role := range roles {

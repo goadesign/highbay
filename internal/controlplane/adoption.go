@@ -77,6 +77,9 @@ type (
 		ImportScan importScanOutcome `json:"import_scan,omitempty"`
 		// ImportCheckFailure persists a failed generation until the owner retries.
 		ImportCheckFailure *genhighbay.ServiceImportCheckFailure `json:"import_check_failure,omitempty"`
+		// ImportGeneration is read from the passed baseline's operation
+		// when its generation no longer holds the operation lock.
+		ImportGeneration *serviceImportGeneration `json:"-"`
 		// ServiceImports summarizes the check output for Discover.
 		ServiceImports *genhighbay.ServiceImportReview `json:"service_imports,omitempty"`
 		// ImportDecision comes from the accepted request, never a second saved copy.
@@ -347,12 +350,11 @@ func (c *ControlPlane) currentInspectedAdoption(
 // owner stopped, which keeps the slot only until its commands end, and for a
 // check that keeps the slot only until the owner confirms its commands ended.
 func checkSlotTarget(saved savedAdoption, op string) (adoptionTarget, bool) {
+	if check := saved.unconfirmedCheck(); check != nil && check.OpID == op {
+		return adoptionTarget{}, false
+	}
 	switch {
 	case op == "", slices.ContainsFunc(saved.Stopped, func(entry stoppedCheck) bool { return entry.OpID == op }):
-		return adoptionTarget{}, false
-	case saved.Dependencies != nil && saved.Dependencies.OpID == op && saved.Dependencies.State == "cleanup_failed":
-		return adoptionTarget{}, false
-	case unconfirmedBaseline(saved) && saved.Baseline.OpID == op:
 		return adoptionTarget{}, false
 	}
 	target, check := savedCheckAtSlot(saved, op)
@@ -365,6 +367,8 @@ func savedCheckAtSlot(saved savedAdoption, op string) (adoptionTarget, string) {
 	switch {
 	case saved.Dependencies != nil && saved.Dependencies.OpID == op:
 		return saved.Dependencies.Target, stoppedDependencies
+	case saved.needsDesignCheck() && saved.Baseline.OpID == op:
+		return saved.BaselineTarget, "service_imports"
 	case saved.Baseline != nil && saved.Baseline.OpID == op:
 		return saved.BaselineTarget, stoppedBaseline
 	}
@@ -423,29 +427,38 @@ func (c *ControlPlane) presentRepositoryCheck(
 	state.NextAction = "wait_for_repository_check"
 }
 
-// presentUnconfirmedCheck makes the owner's confirmation the next step on
-// every checkout while the saved dependency check or baseline waits for it,
-// in place of the checkout's own step. state is the checkout's own readiness,
-// which it keeps apart from next_action: the check records whether that
-// readiness admits a new request to wait for the confirmation (see
-// adoptionAllowsBriefStart), never one that would answer a pending service
-// import review.
-func (c *ControlPlane) presentUnconfirmedCheck(state *genhighbay.WorkspaceAdoption, saved savedAdoption) {
-	var check *genhighbay.UnconfirmedCheck
+// unconfirmedCheck names the check that holds the slot for the owner.
+// Discover, the workspace activity and early request notices all use it.
+func (saved savedAdoption) unconfirmedCheck() *genhighbay.UnconfirmedCheck {
 	switch dependencies := saved.Dependencies; {
 	case dependencies != nil && dependencies.State == "cleanup_failed":
-		check = &genhighbay.UnconfirmedCheck{
+		return &genhighbay.UnconfirmedCheck{
 			OpID: dependencies.OpID, Check: stoppedDependencies,
 			Commit: dependencies.Target.Commit, ModulePath: dependencies.Target.Module,
 			StartedAt: dependencies.StartedAt.Format(time.RFC3339),
 		}
 	case unconfirmedBaseline(saved):
-		check = &genhighbay.UnconfirmedCheck{
+		return &genhighbay.UnconfirmedCheck{
 			OpID: saved.Baseline.OpID, Check: stoppedBaseline,
 			Commit: saved.Baseline.Commit, ModulePath: saved.Baseline.ModulePath,
 			StartedAt: saved.BaselineStartedAt.Format(time.RFC3339),
 		}
-	default:
+	case saved.ImportGeneration != nil:
+		return &genhighbay.UnconfirmedCheck{
+			OpID: saved.Baseline.OpID, Check: "service_imports",
+			Commit: saved.Baseline.Commit, ModulePath: saved.Baseline.ModulePath,
+			StartedAt: saved.ImportGeneration.StartedAt.Format(time.RFC3339Nano),
+		}
+	}
+	return nil
+}
+
+// presentUnconfirmedCheck offers the owner's confirmation on every checkout
+// while a saved check waits for it. The selected checkout's own readiness
+// decides whether a new request can wait for the confirmation.
+func (c *ControlPlane) presentUnconfirmedCheck(state *genhighbay.WorkspaceAdoption, saved savedAdoption) {
+	check := saved.unconfirmedCheck()
+	if check == nil {
 		return
 	}
 	check.AcceptsRequests = c.adoptionAllowsBriefStart(state) && state.NextAction != "review_service_imports"
@@ -563,12 +576,15 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 		Saved          savedAdoption
 		Decision       genhighbay.RepositoryStrategy
 		Active         string
-	}{prefix, commit, status, saved, saved.ImportDecision, active})
+		Generation     *serviceImportGeneration `json:",omitempty"`
+	}{prefix, commit, status, saved, saved.ImportDecision, active, saved.ImportGeneration})
 	if err != nil {
 		return "", false, err
 	}
 	sum := sha256.Sum256(raw)
-	checking = active != "" && saved.Baseline != nil && saved.Baseline.OpID == active && !unconfirmedBaseline(saved)
+	unconfirmed := saved.unconfirmedCheck()
+	checking = active != "" && saved.Baseline != nil && saved.Baseline.OpID == active &&
+		(unconfirmed == nil || unconfirmed.OpID != active)
 	return hex.EncodeToString(sum[:]), checking, nil
 }
 

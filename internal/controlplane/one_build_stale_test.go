@@ -61,7 +61,9 @@ func TestOneBuildLateConsumersPreserveTheNewOpenRecord(t *testing.T) {
 		}},
 		{name: "late verdict", run: func(t *testing.T) {
 			cp.reportMu.Lock()
-			_, saved, err := checker.saveVerdict(oldReport, testWriterAssignment{State: testsNeedChanges, Findings: []string{"A test was missing."}})
+			_, saved, err := checker.saveVerdict(oldReport, testWriterAssignment{
+				State: testsNeedChanges, Findings: []string{"A test was missing."},
+			}, "", false)
 			cp.reportMu.Unlock()
 			require.NoError(t, err)
 			assert.False(t, saved)

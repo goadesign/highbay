@@ -8,6 +8,7 @@ import {
   ProjectBuildBand, ProjectSetAside, type BuildAgreementRow, type SetAsideSelection,
 } from "./features/build/build-view";
 import { WorkspaceBuildStage } from "./workspace-build-stage";
+import { WorkspaceTesterCheck } from "./workspace-tester-check";
 import { waitingBuildActions } from "./workspace-build-agreements";
 import { WorkspaceDesignTab } from "./workspace-design-tab";
 import type { buildStageWork } from "./features/build/build-model";
@@ -243,6 +244,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         <ProjectBuildBand
           current={heading === undefined ? undefined : {
             address: buildAddress, verdict: buildVerdict, progress: heading, agreements: included,
+            testerCheckWaiting: workspace.tester_check_recovery !== undefined,
           }}
           waiting={waitingAgreements}
           preparing={preparingAgreements}
@@ -286,7 +288,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         })}
         composer={showComposer ? composer : null}
         onNavigate={onNavigate}
-        build={build}
+        build={workspace.tester_check_recovery === undefined || heading !== undefined ? build : <>
+          <WorkspaceTesterCheck check={workspace.tester_check_recovery} adoption={adoption} disabled={disabled} />
+          {build}
+        </>}
         setAside={setAside}
         mergeChecks={mergeChecks}
         onRetry={onRefresh}

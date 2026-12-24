@@ -73,11 +73,11 @@ export interface WorkspaceAdoptionCardsProps {
 }
 
 // CheckNotice shows the server's answer to the owner's last Confirm, Stop or
-// Restart of a repository check. Each page places it just before the step it
+// Restart of a check. Each page places it just before the step it
 // offers next. Focus that fell to the page, or to the stage holding the
 // notice, moves here once, so the next Tab reaches that step; the browser
 // scrolls only to bring the notice into view.
-function CheckNotice({ message, adoption }: { message: string; adoption: AdoptionController }) {
+export function CheckNotice({ message, adoption }: { message: string; adoption: AdoptionController }) {
   return (
     <p
       className="workspace-error"

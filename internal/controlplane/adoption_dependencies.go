@@ -64,8 +64,11 @@ const heldCheckPollInterval = 250 * time.Millisecond
 const savedCheckUnread = "saved dependency check unread"
 
 // ConfirmCheckStopped records the project owner's confirmation that the
-// commands of the unconfirmed dependency or baseline check named by op_id
-// ended. It holds the workspace read lock and the card lock throughout.
+// named check's commands ended. The Tester copy and service import scan
+// own their recovery and the retry they make available.
+//
+// For a dependency check or baseline, it holds the workspace read lock and
+// card lock throughout.
 // Before removing anything it refuses a check that is not the saved
 // cleanup_failed one, as from a stale page, one from another workspace, one
 // that does not hold the slot yet because Highbay has not read it since a
@@ -86,6 +89,9 @@ func (c *ControlPlane) ConfirmCheckStopped(ctx context.Context, p *genhighbay.Co
 	if err := c.requireAdoptionOwner(ctx); err != nil {
 		return err
 	}
+	if matched, err := c.confirmTesterCheckStopped(ctx, p.OpID); matched {
+		return err
+	}
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	_, target, err := c.inspectAdoption(ctx)
@@ -100,6 +106,10 @@ func (c *ControlPlane) ConfirmCheckStopped(ctx context.Context, p *genhighbay.Co
 	saved, err := c.cards.loadAdoption()
 	if err != nil {
 		return err
+	}
+	if c.checkWorkDir != "" && saved.needsDesignCheck() && saved.Baseline.OpID == p.OpID &&
+		c.sameAdoptionWorkspace(saved.BaselineTarget, target) {
+		return c.confirmServiceImportStop(ctx, saved, p.OpID)
 	}
 	// The requested check must be the saved one, have read this project
 	// folder, and hold the slot.
@@ -478,11 +488,16 @@ func (c *ControlPlane) settleSavedDependencyCheck() (settled bool, err error) {
 		baselineState, readErr = readCheckOperation(filepath.Join(c.checkWorkDir, baseline.OpID))
 		err = errors.Join(err, readErr)
 	}
+	importGeneration, importHeld, importErr := c.readServiceImportGeneration(saved)
+	err = errors.Join(err, importErr)
 	switch {
 	case check != nil && check.State == "cleanup_failed":
 		c.activeAdoptionBaseline = check.OpID
 		settled = true
 	case unconfirmedBaseline(saved):
+		c.activeAdoptionBaseline = baseline.OpID
+		settled = true
+	case importGeneration != nil || importHeld || importErr != nil:
 		c.activeAdoptionBaseline = baseline.OpID
 		settled = true
 	case checkState == checkOperationHeld:

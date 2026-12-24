@@ -188,8 +188,8 @@ func TestAReportIsJudgedWithoutAnotherCall(t *testing.T) {
 }
 
 // TestASecondReportDuringACheckIsJudgedAfterIt reports again while the first
-// report's check runs. The second report owns the saved verdict even when the
-// first check found a problem, passed, or could not confirm its commands ended.
+// report's check runs. If its commands stopped, the second report is judged.
+// An unconfirmed stop holds both reports until confirmation and a fresh report.
 func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -250,18 +250,40 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 			assert.False(t, stopped, "an accepted report keeps the project server running while its checks execute")
 			report("Statement from report two")
 			release <- struct{}{}
-			require.Equal(t, 2, receive(t, checking), "the second report is checked after the first")
-			build := mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg")
-			assert.Equal(t, genhighbay.WrittenTestProgressKindReported, build.TestWriter.Tests.Kind(), "nothing was saved for the first report")
-			assert.Equal(t, 2, build.TestWriter.Report)
-			assert.Empty(t, tests.recorded(), "nothing was recorded for the first report")
-			assert.Empty(t, build.CoverageStatements, "pending statements are not accepted coverage")
+			owner := asCaller("alice@example.com", CallerUser)
+			wantReport := 2
+			wantStatement := "Statement from report two"
 			if tc.firstError != nil {
-				span := waitForSpan(t, exporter, "highbay.controlplane.check_reported_tests")
+				waitForTesterJudgments(t, exporter, 2)
+				spans := exporter.GetSpans()
+				first := slices.IndexFunc(spans, func(span tracetest.SpanStub) bool {
+					return span.Name == "highbay.controlplane.check_reported_tests"
+				})
+				require.NotEqual(t, -1, first)
+				span := spans[first]
 				assert.Equal(t, codes.Error, span.Status.Code)
 				assert.Contains(t, fmt.Sprint(span.Events), tc.firstError.Error())
 				assert.Contains(t, fmt.Sprint(span.Events), replacedEvent)
+				require.Equal(t, 1, tests.checked(), "the queued report cannot reuse the held copy")
+				workspace, err := cp.GetWorkspace(owner)
+				require.NoError(t, err)
+				require.NotNil(t, workspace.TesterCheckRecovery)
+				require.Equal(t, 1, workspace.TesterCheckRecovery.ReportNumber)
+				require.NoError(t, cp.ConfirmCheckStopped(owner, &genhighbay.ConfirmCheckStoppedPayload{
+					OpID: workspace.TesterCheckRecovery.OpID,
+				}))
+				blocked := waitForTests(t, cp, genhighbay.WrittenTestProgressKindCouldNotRun)
+				require.Equal(t, 2, blocked.TestWriter.Report)
+				wantReport = 3
+				wantStatement = "Statement from report three"
+				report(wantStatement)
 			}
+			require.Equal(t, 2, receive(t, checking), "the next permitted report is checked")
+			build := mustStartedBuild(t, cp, owner, "chg")
+			assert.Equal(t, genhighbay.WrittenTestProgressKindReported, build.TestWriter.Tests.Kind(), "the latest report awaits its verdict")
+			assert.Equal(t, wantReport, build.TestWriter.Report)
+			assert.Empty(t, tests.recorded(), "nothing was recorded for the first report")
+			assert.Empty(t, build.CoverageStatements, "pending statements are not accepted coverage")
 			release <- struct{}{}
 			if tc.accept {
 				build = waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
@@ -278,12 +300,12 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 			waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
 			findings, err := cp.GetTestFindings(asCaller("alice@example.com", CallerUser), &genhighbay.GetTestFindingsPayload{ChangeID: "chg"})
 			require.NoError(t, err)
-			assert.Equal(t, 2, findings.Report)
+			assert.Equal(t, wantReport, findings.Report)
 			assert.Equal(t, []string{"finding of check 2"}, findings.Findings)
 			assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 			require.NoError(t, err)
 			require.Len(t, assignment.CoverageStatements, 1)
-			assert.Equal(t, "Statement from report two", assignment.CoverageStatements[0].Explanation)
+			assert.Equal(t, wantStatement, assignment.CoverageStatements[0].Explanation)
 		})
 	}
 }
@@ -372,10 +394,13 @@ func TestRetriesAfterAFailedSaveAreBounded(t *testing.T) {
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
-	// The first check waits until saving is broken, after the report saved.
-	broken := make(chan struct{})
+	// Break saving after the first check has durably claimed its operation.
+	checking := make(chan int, 1)
+	broken := make(chan struct{}, 1)
+	defer close(broken)
 	tests := &standInCopy{check: func(_ context.Context, call int) (testwriter.Verdict, error) {
 		if call == 1 {
+			checking <- call
 			<-broken
 		}
 		return testwriter.Verdict{}, nil
@@ -384,9 +409,10 @@ func TestRetriesAfterAFailedSaveAreBounded(t *testing.T) {
 	readBothAssignments(t, cp)
 	cp.reports.retry = 50 * time.Millisecond
 	reportTests(t, cp, revision)
+	require.Equal(t, 1, receive(t, checking))
 	staging := filepath.Join(cp.cards.dir, openBuildStagingFile)
 	require.NoError(t, os.Mkdir(staging, 0o700))
-	close(broken)
+	broken <- struct{}{}
 
 	judgments := 1 + maxRetriesAfterFailure
 	require.Eventually(t, func() bool { return tests.checked() == judgments }, 10*time.Second, 10*time.Millisecond)
@@ -632,8 +658,7 @@ func TestReportWithUnconfirmedStopStaysStoppedAfterRestart(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, 1, build.TestWriter.Report)
 	assert.Contains(t, failure.Reason, "could not confirm that the test check's Go commands stopped")
-	assert.Contains(t, failure.Reason, "Make sure none of them is still running")
-	assert.Equal(t, "Read the server trace for the failed operation and the files Highbay kept.", failure.Step)
+	assert.Contains(t, failure.Step, "Ask the project owner to open How to check")
 	assert.Empty(t, reopened.reports.reported(t.Context()))
 	writer := asCaller("alice@example.com", CallerTestWriter)
 	work, err := reopened.GetTestWriterAssignment(writer)
@@ -647,8 +672,22 @@ func TestReportWithUnconfirmedStopStaysStoppedAfterRestart(t *testing.T) {
 		return needsChanges("Review the fixture's assertions."), nil
 	}}
 	reopened.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return recheck, nil }
-	// The operator has confirmed the first commands ended before asking for
-	// this separate report. The earlier outcome has already been delivered.
+	// A fresh report cannot replace the process hold before the owner confirms.
+	_, err = reopened.ReportTestsFinished(writer, &genhighbay.ReportTestsFinishedPayload{
+		ChangeID: "chg", RequestRevision: revision, CoverageStatements: []*genhighbay.TestCoverageStatement{},
+	})
+	assertServiceError(t, err, "conflict")
+	state, err := reopened.cards.loadProjectBuilds()
+	require.NoError(t, err)
+	require.NotNil(t, state.TesterCheck)
+	require.NoError(t, reopened.ConfirmCheckStopped(asCaller("alice@example.com", CallerUser),
+		&genhighbay.ConfirmCheckStoppedPayload{OpID: state.TesterCheck.ID}))
+	assert.Zero(t, recheck.checked(), "confirming does not start a check")
+	work, err = reopened.GetTestWriterAssignment(writer)
+	require.NoError(t, err)
+	stopped, ok = work.Work.AsCouldNotRun()
+	require.True(t, ok)
+	assert.Contains(t, stopped.Step, "Report the tests again")
 	reportTests(t, reopened, revision)
 	retried := waitForTests(t, reopened, genhighbay.WrittenTestProgressKindNeedsChanges)
 	assert.Equal(t, 2, retried.TestWriter.Report)

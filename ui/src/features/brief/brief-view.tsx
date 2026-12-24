@@ -534,7 +534,7 @@ export function BriefView({
                     {startingSaved ? (migrationRestart ? "Restarting…" : "Starting…") : startSavedLabel}
                   </Button>
                   <Button variant="ghost" disabled={disabled || startingSaved} onClick={onRefresh}>
-                    Check again
+                    Refresh repository status
                   </Button>
                 </div>
               ) : (

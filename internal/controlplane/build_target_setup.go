@@ -392,7 +392,7 @@ func (c *ControlPlane) prepareInitialBuildTarget(
 	}
 	var tester string
 	if saved.Roles != buildRolesBuilderOnly {
-		copy, err := testwriter.MakeCopy(ctx, workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(saved.Number), commit)
+		copy, err := c.makeTesterCopy(ctx, workspace, saved.Number, commit)
 		if err != nil {
 			return fmt.Errorf("prepare the Tester's working copy: %w", err)
 		}
