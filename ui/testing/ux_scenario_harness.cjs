@@ -7554,9 +7554,31 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
     await setViewportAndTheme(tab, viewports[0], themes[0]);
     if (captureDir) await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "detail-review", viewports, themes);
     // The same record stays open over the Architecture diagram: switch
-    // tabs without closing it and capture the overlay place. The
-    // Escape below then closes the overlay.
-    await evaluate(tab, `Array.from(document.querySelectorAll(".overview-tabs a")).find((el) => el.textContent.trim() === "Architecture")?.click(), true`);
+    // tabs without closing it and capture the overlay place.
+    const architectureTab = 'Array.from(document.querySelectorAll(".overview-tabs a")).find((el) => el.textContent.trim() === "Architecture")';
+    const overlayHeading = 'document.querySelector(\'.dp[data-place="overlay"] h2\')';
+    const clickReaderControl = async (target, label) => {
+      const point = await until(tab, `(() => {
+        const control = (${target});
+        if (!control) return null;
+        control.scrollIntoView({ block: "nearest" });
+        const rect = control.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        return control.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+      })()`);
+      if (point.timed_out) throw new Error(`answer-receipt: could not click ${label}`);
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await tab.dt.send("Input.dispatchMouseEvent", { ...point.value, type, button: "left", clickCount: 1 }, tab.sessionId);
+      }
+    };
+    const pressEscape = async () => {
+      const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
+      for (const type of ["keyDown", "keyUp"]) {
+        await tab.dt.send("Input.dispatchKeyEvent", { type, ...escape }, tab.sessionId);
+      }
+    };
+    await clickReaderControl(architectureTab, "the Architecture tab");
     if ((await until(tab, "document.querySelector('.dp[data-place=\"overlay\"] h2')?.textContent.includes('Independent review')")).timed_out) {
       throw new Error("answer-receipt: the review record did not stay open over Architecture: " +
         await evaluate(tab, `JSON.stringify({ url: location.href, panes: Array.from(document.querySelectorAll('.dp')).map((el) => el.dataset.place), tabs: Array.from(document.querySelectorAll('.overview-tabs a')).map((el) => el.textContent.trim() + (el.getAttribute('aria-current') ? '[current]' : '')), main: document.querySelector('main')?.innerText?.slice(0, 300) })`));
@@ -7586,6 +7608,8 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
       }
       return geometry;
     };
+    let resizedDockViewport;
+    const visibleGrip = "document.querySelector('.ui-dock:not([hidden]) .ui-dock-grip')";
     for (const viewport of viewports.filter((entry) => entry.width >= 1280)) {
       await setViewportAndTheme(tab, viewport, themes[0]);
       if ((await until(tab, "document.querySelector('.dp[data-place=\"overlay\"]') !== null")).timed_out) {
@@ -7597,7 +7621,7 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
       }
       const before = await checkOverlayGeometry(`at ${viewport.width}px`);
       if (viewport.width === 1280 && before.dockTop !== undefined) {
-        const gripReady = await until(tab, "document.querySelector('.ui-dock:not([hidden]) .ui-dock-grip') !== null");
+        const gripReady = await until(tab, `${visibleGrip} !== null`);
         if (!gripReady.timed_out) {
           // Resize the dock either way it can move (it may already sit
           // at its maximum height), prove the pane still ends above
@@ -7623,17 +7647,38 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
           await checkOverlayGeometry("with the Agents dock resized at 1280px");
           for (let i = 0; i < 3; i++) await sendArrow(...restoreArrow);
           await until(tab, `${dockHeight} >= ${dockHeightBefore} - 40 && ${dockHeight} <= ${dockHeightBefore} + 40`);
+          resizedDockViewport = viewport;
         }
       }
     }
     if (captureDir) {
       await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "detail-review-architecture", viewports, themes);
     }
-    const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
-    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape }, tab.sessionId);
-    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...escape }, tab.sessionId);
+    if (resizedDockViewport !== undefined) {
+      await setViewportAndTheme(tab, resizedDockViewport, themes[0]);
+      await clickReaderControl(visibleGrip, "the Agents resize grip");
+      if (!await evaluate(tab, `document.activeElement === ${visibleGrip}`)) {
+        throw new Error("answer-receipt: clicking the Agents resize grip did not give it focus");
+      }
+      await pressEscape();
+      if ((await until(tab, `document.querySelector('#highbay-agents[data-state="open"]') === null
+          && document.activeElement === document.getElementById('highbay-agents-toggle')`)).timed_out) {
+        throw new Error("answer-receipt: Escape from the grip did not close Agents and return to its opener");
+      }
+      if (!await evaluate(tab, `Boolean(${overlayHeading})`)) {
+        throw new Error("answer-receipt: closing Agents also closed the review overlay");
+      }
+    }
+    await clickReaderControl(overlayHeading, "the review heading");
+    if (!await evaluate(tab, `document.activeElement === ${overlayHeading}`)) {
+      throw new Error("answer-receipt: clicking the review heading did not give it focus");
+    }
+    await pressEscape();
     if ((await until(tab, "document.querySelector('.dp') === null")).timed_out) {
       throw new Error("answer-receipt: Escape did not close the review pane");
+    }
+    if ((await until(tab, `document.activeElement === (${architectureTab})`)).timed_out) {
+      throw new Error("answer-receipt: Escape from the review did not return to the Architecture tab");
     }
     // Leave the tab where the rest of the scenario expects it: Overview.
     await evaluate(tab, `Array.from(document.querySelectorAll(".overview-tabs a")).find((el) => el.textContent.trim() === "Overview")?.click(), true`);

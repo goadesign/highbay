@@ -139630,14 +139630,24 @@ onDraftNote,
 onCancelNote,
 onSendNote
 }) {
-let [declining, setDeclining] = (0, import_react83.useState)(!1), [detail, setDetail] = (0, import_react83.useState)(), reviewOpener = (0, import_react83.useRef)(null), toggleDetail = (kind) => {
-reviewOpen && onToggleReview(), setDetail((current) => current === kind ? void 0 : kind);
+let [declining, setDeclining] = (0, import_react83.useState)(!1), [openDetail, setDetail] = (0, import_react83.useState)(), detail = openDetail?.kind, reviewOpener = (0, import_react83.useRef)(null), showDetail = (kind, opener) => {
+reviewOpen && onToggleReview(), setDetail({ kind, opener });
+}, toggleDetail = (kind, opener) => {
+detail === kind ? setDetail(void 0) : showDetail(kind, opener);
 }, toggleReview = (event) => {
 reviewOpen || (reviewOpener.current = event.currentTarget, setDetail(void 0)), onToggleReview();
 }, [inlineDrafts, setInlineDrafts] = (0, import_react83.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react83.useState)(), [preview, setPreview] = (0, import_react83.useState)(), previewTriggerRef = (0, import_react83.useRef)(null), answerField = (0, import_react83.useRef)(null), keepEditingOnNarrow = (0, import_react83.useCallback)((narrow2) => {
 let editor = answerField.current;
 narrow2 && editor !== null && editor.ownerDocument.activeElement === editor && setPreview(void 0);
-}, []), narrow = useNarrowViewport(keepEditingOnNarrow), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), canAgree = snapshot.agreement?.state === "ready", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), reviewAction = findings.length === 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(LinkButton, { variant: "text", "aria-pressed": reviewOpen, onClick: toggleReview, children: [
+}, []), narrow = useNarrowViewport(keepEditingOnNarrow), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
+LinkButton,
+{
+variant: "text",
+"aria-pressed": detail === "request",
+onClick: (event) => toggleDetail("request", event.currentTarget),
+children: "Read your request"
+}
+), canAgree = snapshot.agreement?.state === "ready", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), reviewAction = findings.length === 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(LinkButton, { variant: "text", "aria-pressed": reviewOpen, onClick: toggleReview, children: [
 findings.length,
 " review ",
 findings.length === 1 ? "finding" : "findings"
@@ -139800,9 +139810,27 @@ onLeaveRemoval: decisionKey === void 0 ? void 0 : () => onNavigate(designAddress
 /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(Icon, { name: "arrow" })
 ] });
 (earlier.length > 0 || answered.some((item) => !receiptChoices.has(item.key))) && metadataItems.push(
-/* @__PURE__ */ (0, import_jsx_runtime113.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "answers", onClick: () => toggleDetail("answers"), children: earlier.length > 0 ? "Design decisions" : answered.length === 1 ? "1 answer" : "".concat(answered.length, " answers") }, "answers")
+/* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
+LinkButton,
+{
+variant: "text",
+"aria-pressed": detail === "answers",
+onClick: (event) => toggleDetail("answers", event.currentTarget),
+children: earlier.length > 0 ? "Design decisions" : answered.length === 1 ? "1 answer" : "".concat(answered.length, " answers")
+},
+"answers"
+)
 ), assumptions.length > 0 && metadataItems.push(
-/* @__PURE__ */ (0, import_jsx_runtime113.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "assumptions", onClick: () => toggleDetail("assumptions"), children: assumptions.length === 1 ? "1 assumption" : "".concat(assumptions.length, " assumptions") }, "assumptions")
+/* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
+LinkButton,
+{
+variant: "text",
+"aria-pressed": detail === "assumptions",
+onClick: (event) => toggleDetail("assumptions", event.currentTarget),
+children: assumptions.length === 1 ? "1 assumption" : "".concat(assumptions.length, " assumptions")
+},
+"assumptions"
+)
 ), privateSources != null && metadataItems.push(/* @__PURE__ */ (0, import_jsx_runtime113.jsx)(import_react83.default.Fragment, { children: privateSources }, "sources"));
 let declineDialog = /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
 ModalDialog,
@@ -139826,8 +139854,6 @@ children: /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { children: "Conti
 }
 ), detailPane = (returnTo) => {
 let closeDetail = () => setDetail(void 0);
-if (detail === "request" && !reviewOpen)
-return /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(DetailPane, { place: "rail", title: "Your request", returnTo, onClose: closeDetail, children: original });
 if (reviewOpen)
 return /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
 DetailPane,
@@ -139844,13 +139870,29 @@ onToggleReview(), onDecision(key);
 },
 "review"
 );
-if (detail === "answers")
+if (openDetail === void 0) return null;
+let { kind, opener } = openDetail;
+if (kind === "request")
+return /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
+DetailPane,
+{
+place: "rail",
+title: "Your request",
+returnTo,
+returnFocusTo: opener,
+onClose: closeDetail,
+children: original
+},
+kind
+);
+if (kind === "answers")
 return /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(
 DetailPane,
 {
 place: "rail",
 title: earlier.length > 0 ? "Design decisions" : "Your answers",
 returnTo,
+returnFocusTo: opener,
 onClose: closeDetail,
 children: [
 answered.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "dp-lead", children: "Changing an answer updates the proposal." }),
@@ -139889,10 +139931,19 @@ closeDetail(), onNavigate(target);
 } })
 ] }, item.key))
 ]
-}
+},
+kind
 );
-if (detail === "assumptions")
-return /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(DetailPane, { place: "rail", title: "What the Architect assumed", returnTo, onClose: closeDetail, children: [
+if (kind === "assumptions")
+return /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(
+DetailPane,
+{
+place: "rail",
+title: "What the Architect assumed",
+returnTo,
+returnFocusTo: opener,
+onClose: closeDetail,
+children: [
 /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)("p", { className: "dp-lead", children: [
 assumptions.length === 1 ? "One detail" : "".concat(assumptions.length, " details"),
 " your request leaves to common sense. Each is written as what will happen. Change any of them by saying what should happen instead."
@@ -139922,10 +139973,21 @@ children: [
 renderCorrectionBox(row.target)
 ] }, JSON.stringify(row.target));
 })
-] });
-if (detail === "checks") {
+]
+},
+kind
+);
+if (kind === "checks") {
 let checks = designCheckLines(designChecks, snapshot);
-return /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(DetailPane, { place: "rail", title: "Design checks", returnTo, onClose: closeDetail, children: designChecks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "dp-lead", children: "The design checks have passed." }) : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(import_jsx_runtime113.Fragment, { children: [
+return /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
+DetailPane,
+{
+place: "rail",
+title: "Design checks",
+returnTo,
+returnFocusTo: opener,
+onClose: closeDetail,
+children: designChecks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "dp-lead", children: "The design checks have passed." }) : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(import_jsx_runtime113.Fragment, { children: [
 checks.lead === null ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "dp-lead", children: checks.lead }),
 checks.lines.map((row, index2) => /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("article", { className: "dp-entry", children: /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)("p", { children: [
 row.fact,
@@ -139941,7 +140003,10 @@ onNavigate
 }
 )
 ] }) }, "".concat(index2, "-").concat(row.fact)))
-] }) });
+] })
+},
+kind
+);
 }
 return null;
 }, statusNotices = /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(import_jsx_runtime113.Fragment, { children: [
@@ -140025,7 +140090,7 @@ ProposalAgreement,
 {
 ...agreement,
 prominent: !0,
-blocker: missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." } : designChecks.length === 0 ? evaluationRunning ? { message: checksLabel } : agreement.blocker : { message: checksLabel, onOpenChecks: () => setDetail("checks") },
+blocker: missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." } : designChecks.length === 0 ? evaluationRunning ? { message: checksLabel } : agreement.blocker : { message: checksLabel, onOpenChecks: (event) => showDetail("checks", event.currentTarget) },
 reassurance: agreementReassurance,
 walkAction: readyToWalk ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
 ProposalWalkLink,

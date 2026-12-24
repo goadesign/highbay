@@ -28,7 +28,7 @@ export interface ProposalAgreementProps {
     onRetry?: () => void;
     onAskArchitect?: () => void;
   };
-  blocker?: { message: string; onOpenChecks?: () => void };
+  blocker?: { message: string; onOpenChecks?: React.MouseEventHandler<HTMLButtonElement> };
   launchUnavailable: boolean;
   launchChoices: React.ReactNode;
   updating: boolean;

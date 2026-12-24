@@ -843,8 +843,10 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
         throw new Error(name + ": the seeded proposal offers no View design checks opener");
       }
       await evaluate(geometryTab, `(${checksOpener}).focus(), (${checksOpener}).click(), true`);
-      if ((await until(geometryTab, "document.querySelector('.dp') !== null")).timed_out) {
-        throw new Error(name + ": the checks pane did not open beside the proposal");
+      const checksHeading = "document.querySelector('.dp h2')";
+      if ((await until(geometryTab, `(${checksHeading})?.textContent === "Design checks"
+          && document.activeElement === (${checksHeading})`)).timed_out) {
+        throw new Error(name + ": switching from answers to Design checks did not focus the checks heading");
       }
       const checksPaneText = await evaluate(geometryTab, "document.querySelector('.dp')?.textContent ?? ''");
       if (checksPaneText.includes("system design has not been evaluated yet")) {
@@ -858,6 +860,9 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       }, geometryTab.sessionId);
       if ((await until(geometryTab, "document.querySelector('.dp') === null")).timed_out) {
         throw new Error(name + ": Escape did not close the checks pane");
+      }
+      if ((await until(geometryTab, `document.activeElement === (${checksOpener})`)).timed_out) {
+        throw new Error(name + ": Escape did not return focus to View design checks");
       }
       await evaluate(geometryTab, "document.getElementById('highbay-dock-close')?.click(), document.body.scrollTop = 0, true");
       await evaluate(geometryTab, "document.getElementById('detail-geometry-spacer')?.remove(), true");
