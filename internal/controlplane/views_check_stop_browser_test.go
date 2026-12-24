@@ -74,7 +74,7 @@ func TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser(t *testing.T) {
 	team := &teamServiceFixture{}
 	cp := pageControlPlane(t, Options{
 		WorkspaceDir: repo, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: fake.checkHelper(t), CheckTimeout: time.Minute,
 		Team: &TeamBinding{Owner: pageOwner, Service: team},
 	})
 	owner := WithPrincipal(t.Context(), Principal{ID: pageOwner, Kind: CallerUser})

@@ -188,6 +188,7 @@ func TestLoadAdoptionRefusesAnImpossibleFailureReason(t *testing.T) {
 // mutations, concurrent branch advancement, brief recovery, and the actual
 // check helper and native Go command boundary.
 func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
+	t.Parallel()
 
 	daemon := newFakeCheckGo(t)
 
@@ -221,7 +222,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 			inspections.Add(1)
 			return ObserveLocalWorkspace(ctx, dir)
 		},
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: daemon.checkHelper(t), CheckTimeout: time.Minute,
 	}
 	cp := newControlPlane(t, opts)
 	cp.changesWait, cp.changesPoll = 150*time.Millisecond, 25*time.Millisecond

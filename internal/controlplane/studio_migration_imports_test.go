@@ -29,9 +29,9 @@ import (
 // The final Go command is supplied by a fixture. Git assembly and import checks are real.
 func TestStudioBuildMigrationRepairsEachService(t *testing.T) {
 
-	newFakeCheckGo(t)
+	checkGo := newFakeCheckGo(t)
 
-	repo, _, cp := newStudioBuildHarness(t)
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) { opts.CheckHelper = checkGo.checkHelper(t) })
 	files := studioTwoServiceFiles()
 	files["design/stories/flows.go"] = strings.Replace(
 		files["design/stories/flows.go"], "After(\"call_ping\")\n\t\t\tInArea(\"area_alpha\")",

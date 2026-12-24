@@ -49,9 +49,10 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 	}))
 	require.NoError(t, initCommittedFixtureGit(repo))
 	team := &teamServiceFixture{}
+	retryCheckGo, bin := newFakeEvaluatorGo(t)
 	cp := pageControlPlane(t, Options{
 		WorkspaceDir: repo, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: retryCheckGo.checkHelper(t), CheckTimeout: time.Minute,
 		Team: &TeamBinding{Owner: pageOwner, Service: team},
 	})
 	owner := WithPrincipal(t.Context(), Principal{ID: pageOwner, Kind: CallerUser})
@@ -60,7 +61,7 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance while checking dependencies")
 	_, target, err := cp.inspectAdoption(owner)
 	require.NoError(t, err)
-	retryGo := holdGoCommands(t, "list")
+	retryGo := holdGoCommands(t, retryCheckGo, bin, "list")
 	t.Cleanup(retryGo.release)
 	var (
 		// mu guards lost and current: every check this test lost, and the one

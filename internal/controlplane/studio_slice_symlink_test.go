@@ -37,7 +37,7 @@ func TestStudioSlicePreexistingSymlinksAndGoInputProtection(t *testing.T) {
 		return "", "", 0
 	}
 
-	repo, _, cp := newStudioBuildHarness(t)
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) { opts.CheckHelper = daemon.checkHelper(t) })
 	// Commit a pre-existing relative same-directory fixture link under
 	// services/alpha/testdata/ and a dotfile skill directory link before StartBuild.
 	writeTree(t, repo, map[string]string{

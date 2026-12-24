@@ -45,7 +45,7 @@ func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
 		return "", "", 0
 	}
 
-	repo, _, cp := newStudioBuildHarness(t)
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) { opts.CheckHelper = daemon.checkHelper(t) })
 	project := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	files, design, deps, goMod := studioTwoServiceDesign(t)
 	first := confirmStudioChange(t, cp, "chg-dependency-first", project, files, goMod, deps, design)

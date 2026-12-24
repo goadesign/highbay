@@ -30,7 +30,7 @@ func TestCheckProjectLifecycle(t *testing.T) {
 	t.Setenv("GOMODCACHE", moduleCache)
 	t.Setenv("GOCACHE", buildCache)
 	project := newShopModule(t, nil)
-	clients := newCheckTestServer(t, Options{WorkspaceDir: project})
+	clients := newCheckTestServer(t, Options{WorkspaceDir: project}, goFixture.checkHelper(t))
 	const failure = "first failure line\n"
 	const ending = "last failure line\n"
 	goFixture.setOnRun(func(cmd *checkGoCommand) (string, string, int) {
@@ -83,7 +83,7 @@ func TestCheckProjectKeepsPrivateGoSetupFailure(t *testing.T) {
 	goFixture.mu.Unlock()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("GOPROXY", "file:///developer-module-proxy")
-	clients := newCheckTestServer(t, Options{WorkspaceDir: newShopModule(t, nil)})
+	clients := newCheckTestServer(t, Options{WorkspaceDir: newShopModule(t, nil)}, goFixture.checkHelper(t))
 
 	_, err := clients.httpClient.CheckProject(t.Context())
 	require.ErrorContains(t, err, "disable Go telemetry in the check's private home")
@@ -111,7 +111,7 @@ func TestUpdateDependenciesLifecycle(t *testing.T) {
 	goFixture := newFakeCheckGo(t)
 	const before = "existing-checksum\n"
 	project := newShopModule(t, map[string]string{"go.sum": before})
-	clients := newCheckTestServer(t, Options{WorkspaceDir: project})
+	clients := newCheckTestServer(t, Options{WorkspaceDir: project}, goFixture.checkHelper(t))
 	manifest, err := os.ReadFile(filepath.Join(clients.workingFolder, "go.mod"))
 	require.NoError(t, err)
 	goFixture.setOnRun(func(cmd *checkGoCommand) (string, string, int) {
@@ -134,9 +134,10 @@ func TestUpdateDependenciesLifecycle(t *testing.T) {
 // TestUpdateDependenciesRefusesLocalReplacementOutsideSource verifies that a
 // Builder cannot resolve a manifest that reads files outside the copied source.
 func TestUpdateDependenciesRefusesLocalReplacementOutsideSource(t *testing.T) {
+	t.Parallel()
 	goFixture := newFakeCheckGo(t)
 	project := newShopModule(t, nil)
-	clients := newCheckTestServer(t, Options{WorkspaceDir: project})
+	clients := newCheckTestServer(t, Options{WorkspaceDir: project}, goFixture.checkHelper(t))
 	base := mustOpenBuildFile(t, clients.cp).CurrentBaseCommit()
 	const manifest = "module example.com/shop\n\ngo 1.24\n\nreplace example.com/shared => ../shared\n"
 	writeTree(t, clients.workingFolder, map[string]string{"go.mod": manifest})
@@ -159,8 +160,8 @@ func TestUpdateDependenciesRefusesLocalReplacementOutsideSource(t *testing.T) {
 // writable sources, even though both commands use the same developer cache.
 func TestCheckOperationsConcurrentIsolation(t *testing.T) {
 	goFixture := newFakeCheckGo(t)
-	first := newCheckTestServer(t, Options{WorkspaceDir: newShopModule(t, nil)})
-	second := newCheckTestServer(t, Options{WorkspaceDir: newShopModule(t, nil)})
+	first := newCheckTestServer(t, Options{WorkspaceDir: newShopModule(t, nil)}, goFixture.checkHelper(t))
+	second := newCheckTestServer(t, Options{WorkspaceDir: newShopModule(t, nil)}, goFixture.checkHelper(t))
 	dirs := make(chan string, 2)
 	release := make(chan struct{})
 	goFixture.setOnRun(func(cmd *checkGoCommand) (string, string, int) {
@@ -211,7 +212,7 @@ func TestNeedsTool(t *testing.T) {
 }
 `
 	project := newShopModule(t, map[string]string{"shop_test.go": test})
-	clients := newCheckTestServer(t, Options{WorkspaceDir: project})
+	clients := newCheckTestServer(t, Options{WorkspaceDir: project}, goFixture.checkHelper(t))
 	goFixture.setOnRun(func(cmd *checkGoCommand) (string, string, int) {
 		assert.Equal(t, "list", cmd.Args[0], "missing host tool must prevent the test command")
 		return fmt.Sprintf("highbay-check-test-file\t%q\t%q\n", cmd.Dir, "shop_test.go"), "", 0

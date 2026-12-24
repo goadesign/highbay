@@ -362,9 +362,11 @@ type Service = beta.Service
 // TestAdoptionSeedsTestModuleBeforeFirstBuild follows the saved browser brief
 // through the Architect's draft, Agreement, the first Build and Tester delivery.
 func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
-	newFakeCheckGo(t)
+	t.Parallel()
+	checkGo := newFakeCheckGo(t)
 
 	repo, cp, files, _, _ := adoptedStudioBuildProject(t, func(opts *Options) {
+		opts.CheckHelper = checkGo.checkHelper(t)
 		opts.Verification = nil
 		opts.ObserveWorkspace = ObserveLocalWorkspace
 		opts.HighbayVersion = testmodule.UXPreviewHighbayVersion

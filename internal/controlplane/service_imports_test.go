@@ -25,6 +25,7 @@ import (
 // TestRenewReviewForReadBrief exercises the owner's decision on fresh evidence
 // after a rerun. The Architect keeps the same brief and can resume the draft.
 func TestRenewReviewForReadBrief(t *testing.T) {
+	t.Parallel()
 	commands := newFakeCheckGo(t)
 	commands.setOnRun(func(*checkGoCommand) (string, string, int) { return "ok", "", 0 })
 	repo := realTempDir(t)
@@ -49,7 +50,7 @@ func TestRenewReviewForReadBrief(t *testing.T) {
 	team := &TeamBinding{Owner: "owner", Service: fixture}
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: commands.checkHelper(t), CheckTimeout: time.Minute,
 		ObserveWorkspace: func(ctx context.Context, root string) (WorkspaceObservation, error) {
 			view, err := ObserveLocalWorkspace(ctx, root)
 			view.Inspection.Class = repoclass.ClassGoaGoldenPath
@@ -181,7 +182,7 @@ func TestAdoptionUpgradesPassingCheck(t *testing.T) {
 		"go.mod":                  "module example.com/shop\n\ngo 1.27\n",
 		source:                    "package orders\n",
 		importguard.InventoryPath: "{}",
-	})
+	}, testCheckHelper(t))
 	repo, opts, user, target := pass.repo, pass.opts, pass.user, pass.target
 	baseline, dir, page := pass.baseline, pass.dir, pass.page
 
@@ -273,7 +274,8 @@ func TestReviewedDesignIssuesReadTheReviewedCommit(t *testing.T) {
 // a commit whose service file has imports that do not parse. Highbay records the
 // setup failure a fresh check records, once, and the earlier output stays readable.
 func TestAdoptionRecordsUnparsableLegacyPass(t *testing.T) {
-	startFakeGoTests(t, "", 0)
+	t.Parallel()
+	goTests := startFakeGoTests(t, "", 0)
 	const broken = "services/orders/order_test.go"
 	pass := saveLegacyPass(t, map[string]string{
 		"go.mod":                   "module example.com/shop\n\ngo 1.27\n",
@@ -281,7 +283,7 @@ func TestAdoptionRecordsUnparsableLegacyPass(t *testing.T) {
 		broken:                     "package orders\nimport (\n",
 		importguard.InventoryPath: `{"orders":{"composition":"highbay","implementation_dir":"services/orders",` +
 			`"command_dir":"services/orders/cmd/orders","service_package":"gen/orders","generated":[],"clients":[]}}`,
-	})
+	}, goTests.checkHelper(t))
 	// The server starts on another commit, so the pass waits for its checkout.
 	adoptionTestGit(t, pass.repo, "switch", "-c", "later")
 	adoptionTestGit(t, pass.repo, "commit", "--allow-empty", "-m", "Another commit")
@@ -411,8 +413,9 @@ type legacyPass struct {
 
 // saveLegacyPass commits files as the selected module on main and saves its
 // passing check the way an earlier server did, with a first page of output
-// read. The control plane that saved it is closed before it returns.
-func saveLegacyPass(t *testing.T, files map[string]string) legacyPass {
+// read, on a control plane with helper. That control plane is closed before
+// it returns.
+func saveLegacyPass(t *testing.T, files map[string]string, helper CheckHelper) legacyPass {
 	t.Helper()
 	repo := realTempDir(t)
 	writeTree(t, repo, files)
@@ -422,7 +425,7 @@ func saveLegacyPass(t *testing.T, files map[string]string) legacyPass {
 	team := testTeamBinding()
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: helper, CheckTimeout: time.Minute,
 	}
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	cp := newControlPlane(t, opts)

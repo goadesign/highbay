@@ -216,7 +216,6 @@ printf '%s\n' \
 : > "${0}.test-started"
 exec sleep 60
 `), 0o700))
-	t.Setenv(testGoExecutableEnv, goCommand)
 
 	repo := realTempDir(t)
 	writeTree(t, repo, map[string]string{
@@ -229,7 +228,7 @@ exec sleep 60
 	team := testTeamBinding()
 	options := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: 3 * time.Second,
+		CheckHelper: goCheckHelper(t, goCommand), CheckTimeout: 3 * time.Second,
 	}
 	if shutdown {
 		options.CheckTimeout = time.Minute

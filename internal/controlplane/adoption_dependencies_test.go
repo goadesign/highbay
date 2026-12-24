@@ -48,12 +48,12 @@ var dependencyCheckStart = time.Date(2026, 12, 21, 14, 2, 0, 0, time.UTC)
 // slot, whatever is checked out.
 func TestSavedDependencyCheckResumesOnlyWhenItsGoCommandsStopped(t *testing.T) {
 	t.Run("a helper still holds the folder", func(t *testing.T) {
-		s := newSavedDependencyCheck(t, testCheckHelper(t))
+		checkGo, bin := newFakeEvaluatorGo(t)
+		s := newSavedDependencyCheck(t, checkGo.checkHelper(t))
 		fd := holdOperationFolder(t, s.dir)
 		s.restart(t)
-		// The resumed check runs the controlled Go, set after the fixture
-		// resolved its module with the developer's.
-		_, bin := newFakeEvaluatorGo(t)
+		// The resumed check runs the controlled Go, first on PATH only after
+		// the fixture resolved its module with the developer's.
 		t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 		assert.Equal(t, s.pending.OpID, s.slot())
@@ -75,11 +75,11 @@ func TestSavedDependencyCheckResumesOnlyWhenItsGoCommandsStopped(t *testing.T) {
 			resumed.Message)
 	})
 	t.Run("a helper still holds the folder of another commit", func(t *testing.T) {
-		s := newSavedDependencyCheck(t, testCheckHelper(t))
+		checkGo, bin := newFakeEvaluatorGo(t)
+		s := newSavedDependencyCheck(t, checkGo.checkHelper(t))
 		fd := holdOperationFolder(t, s.dir)
 		later := s.advance(t)
 		s.restart(t)
-		_, bin := newFakeEvaluatorGo(t)
 		t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 		// The later commit's request waits without replacing the held record.
