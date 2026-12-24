@@ -1234,6 +1234,7 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 		{name: "no scope", next: "send_request", action: "start", refusal: "choose the service"},
 		{name: "stale queued", state: "queued", next: "send_request", commit: previous, action: "start", refusal: "commit changed"},
 		{name: "stale sending", state: "sending", next: "send_request", commit: previous, action: "none", refusal: "commit changed"},
+		{name: "commit changed while follow-up sends", state: "sent", resume: "sending", next: "send_request", commit: previous, read: true, answered: true, action: "none", refusal: "commit changed"},
 		{name: "stale sent", state: "sent", next: "send_request", commit: previous, action: "start", refusal: "commit changed"},
 		{name: "stale read", state: "sent", next: "send_request", commit: previous, read: true, action: "start", refusal: "commit changed"},
 		{name: "stale queued with known failure", state: "queued", next: "fix_tests", commit: previous, action: "none", refusal: "Discover"},
