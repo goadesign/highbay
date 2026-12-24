@@ -15,7 +15,6 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -266,7 +265,7 @@ func TestCP1ConcurrentChangesKeepTheWinningCard(t *testing.T) {
 		})
 		winner := mustPropose(t, s.cp, alice, "chg-race", "Request B", refundAnalysis("Request B"))
 		s.hold.releaseOnce()
-		assertServiceError(t, awaitHeld(t, done), "conflict")
+		assertServiceError(t, <-done, "conflict")
 		assertSummary(t, s.exp, "highbay.controlplane.propose_change",
 			"This brief already has a Change Card. Read it with get_change and update it with revise_change.", codes.Unset)
 		got, err := s.cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg-race"})
@@ -309,7 +308,7 @@ func TestCP1ConcurrentChangesKeepTheWinningCard(t *testing.T) {
 		})
 		require.NoError(t, err)
 		s.hold.releaseOnce()
-		err = awaitHeld(t, done)
+		err = <-done
 		assertServiceError(t, err, "conflict")
 		assert.ErrorContains(t, err, "current outcomes revision from get_brief")
 		_, err = s.cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: id})
@@ -335,7 +334,7 @@ func TestCP1ConcurrentChangesKeepTheWinningCard(t *testing.T) {
 		})
 		require.NoError(t, err)
 		s.hold.releaseOnce()
-		errA := awaitHeld(t, done)
+		errA := <-done
 		assertServiceError(t, errA, "unprocessable")
 		assert.NotContains(t, errA.Error(), "Request B")
 		got, err := s.cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
@@ -418,7 +417,7 @@ func TestCP1ConcurrentChangesKeepTheWinningCard(t *testing.T) {
 			tc.change(t, s)
 			after, afterErr := os.ReadFile(s.cp.cards.path("chg"))
 			s.hold.releaseOnce()
-			errA := awaitHeld(t, done)
+			errA := <-done
 			require.Error(t, errA)
 			if tc.wantErr != "" {
 				assertServiceError(t, errA, tc.wantErr)
@@ -453,8 +452,12 @@ func (h *spanHold) Shutdown(context.Context) error { return nil }
 func (h *spanHold) ForceFlush(context.Context) error { return nil }
 
 // run calls op in a goroutine, waits until op's span is held, and returns the
-// channel op's error arrives on. If the test ends first, cleanup releases the
-// span and waits for op, so no request outlives the test's directories.
+// channel op's error arrives on after the test releases the span. A request
+// that returns before reaching its span fails the test at once with its
+// error. The waits have no time limit: a request that never reaches its span
+// or never returns hangs until the package's test timeout, which prints every
+// goroutine's stack. If the test ends first, cleanup releases the span and
+// waits for op, so no request outlives the test's directories.
 func (h *spanHold) run(t *testing.T, op func() error) <-chan error {
 	t.Helper()
 	done := make(chan error, 1)
@@ -469,8 +472,8 @@ func (h *spanHold) run(t *testing.T, op func() error) <-chan error {
 	})
 	select {
 	case <-h.started:
-	case <-time.After(5 * time.Second):
-		require.FailNow(t, "the request did not reach its span start within 5s")
+	case err := <-done:
+		require.FailNow(t, "the request returned before its span started", "error: %v", err)
 	}
 	return done
 }
@@ -481,18 +484,6 @@ func (h *spanHold) releaseOnce() {
 	case <-h.release:
 	default:
 		close(h.release)
-	}
-}
-
-// awaitHeld waits up to 5 seconds for a released request's error.
-func awaitHeld(t *testing.T, done <-chan error) error {
-	t.Helper()
-	select {
-	case err := <-done:
-		return err
-	case <-time.After(5 * time.Second):
-		require.FailNow(t, "the released request did not finish within 5s")
-		return nil
 	}
 }
 

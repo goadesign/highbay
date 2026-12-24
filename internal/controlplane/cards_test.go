@@ -518,7 +518,7 @@ func TestProposalsAndRevisionsFinishingAfterCloseDoNotWrite(t *testing.T) {
 		next := newControlPlane(t, Options{CardsDir: dir})
 		hold.releaseOnce()
 
-		assert.ErrorIs(t, awaitHeld(t, done), errCardsClosed, "the proposal that outlived Close fails")
+		assert.ErrorIs(t, <-done, errCardsClosed, "the proposal that outlived Close fails")
 		_, saved, err := next.cards.load("late")
 		require.NoError(t, err)
 		assert.False(t, saved, "and saves no card in the directory the next control plane holds")
@@ -552,7 +552,7 @@ func TestProposalsAndRevisionsFinishingAfterCloseDoNotWrite(t *testing.T) {
 		next := newControlPlane(t, Options{CardsDir: dir})
 		hold.releaseOnce()
 
-		assert.ErrorIs(t, awaitHeld(t, done), errCardsClosed, "the revision that outlived Close fails")
+		assert.ErrorIs(t, <-done, errCardsClosed, "the revision that outlived Close fails")
 		after, err := os.ReadFile(next.cards.path("chg"))
 		require.NoError(t, err)
 		assert.Equal(t, string(before), string(after), "and leaves the card in the directory the next control plane holds unchanged")

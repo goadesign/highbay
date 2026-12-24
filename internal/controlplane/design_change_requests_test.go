@@ -283,7 +283,7 @@ func TestDesignChangeRequestRefreshUsesItsAssignment(t *testing.T) {
 	require.NoError(t, err)
 	hold.releaseOnce()
 	hold.armed.Store(false)
-	require.ErrorContains(t, awaitHeld(t, publishing), "no Design update is assigned")
+	require.ErrorContains(t, <-publishing, "no Design update is assigned")
 	_, err = cp.RefreshDesignUpdate(guide, payload)
 	require.ErrorContains(t, err, "no longer assigned")
 	assert.NoDirExists(t, work.InputDirectory)
