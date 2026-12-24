@@ -77,10 +77,10 @@ func (c *ControlPlane) testerCheckState(op *testerCheckOperation) (checkOperatio
 	return checkOperationIdle, nil
 }
 
-// startTesterCheck saves admission and the active marker before a command
-// starts. A saved admission with no active evidence may be tried again. An
-// owner confirmation requires a new report even after cleanup. The caller
-// holds workingCopyTurn and keeps the returned lock through the judgment.
+// startTesterCheck saves a new operation and active marker before each check,
+// including a retry of the same report. An owner confirmation requires a
+// fresh report even after cleanup. The caller holds workingCopyTurn and keeps
+// the returned lock through the judgment.
 func (c *ControlPlane) startTesterCheck(
 	ctx context.Context, id reportIdentity, buildNumber int,
 ) (*testerCheckOperation, *os.File, error) {
@@ -95,45 +95,29 @@ func (c *ControlPlane) startTesterCheck(
 	if err != nil || found && buildDropped(provenance, *state.Current) {
 		return nil, nil, err
 	}
-	op := state.TesterCheck
-	if op != nil && op.Confirmed {
+	previous := state.TesterCheck
+	if previous != nil && previous.Confirmed {
 		return nil, nil, errTesterCheckHeld
 	}
-	// A known-stopped retry of this exact report can reuse its saved admission
-	// even while the build record's verdict write is still failing.
-	if op == nil || op.Report != id {
-		switch status, err := c.testerCheckState(op); status {
-		case checkOperationHeld:
-			return nil, nil, errors.Join(errors.New("the earlier test check's files are in use"), err)
-		case checkOperationUnconfirmed:
-			return nil, nil, errors.Join(errTesterCheckHeld, err)
-		}
-		op = &testerCheckOperation{ID: newOperationID(), BuildNumber: buildNumber, Report: id, StartedAt: time.Now().UTC()}
-		state.TesterCheck = op
-		if err := c.cards.commitProjectBuilds(ctx, state); err != nil {
-			return nil, nil, err
-		}
+	switch status, err := c.testerCheckState(previous); status {
+	case checkOperationHeld:
+		return nil, nil, errors.Join(errors.New("the earlier test check's files are in use"), err)
+	case checkOperationUnconfirmed:
+		return nil, nil, errors.Join(errTesterCheckHeld, err)
+	}
+	op := &testerCheckOperation{ID: newOperationID(), BuildNumber: buildNumber, Report: id, StartedAt: time.Now().UTC()}
+	state.TesterCheck = op
+	if err := c.cards.commitProjectBuilds(ctx, state); err != nil {
+		return nil, nil, err
 	}
 	dir := c.testerCheckDir(op.ID)
 	parent := filepath.Dir(dir)
 	if err := os.MkdirAll(parent, 0o700); err != nil {
 		return nil, nil, err
 	}
-	lock, held, err := lockCheckOperation(dir)
-	if held {
-		return nil, nil, errors.Join(errors.New("the test check's evidence is in use"), err)
-	}
+	lock, err := lockNewOperationDir(dir)
 	if err != nil {
-		return nil, nil, errors.Join(errTesterCheckHeld, err)
-	}
-	if lock == nil {
-		lock, err = lockNewOperationDir(dir)
-		if err != nil {
-			return nil, nil, err
-		}
-	}
-	if active, err := activeCheckEvidence(lock); active || err != nil {
-		return nil, nil, errors.Join(errTesterCheckHeld, err, releaseCheckLock(lock))
+		return nil, nil, err
 	}
 	root, err := openCheckEvidence(lock)
 	if err == nil {

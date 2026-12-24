@@ -387,10 +387,10 @@ func TestAVerdictThatCannotBeSavedIsJudgedAgain(t *testing.T) {
 	assert.Equal(t, 1, build.TestWriter.Report, "no other report was needed")
 }
 
-// TestRetriesAfterAFailedSaveAreBounded makes every save of a verdict fail.
-// The checker judges the report and then again by itself, each failure an
-// error on the judgment's span, but only maxRetriesAfterFailure times: after
-// that it stays idle, the build still reported, however long the test waits.
+// TestRetriesAfterAFailedSaveAreBounded breaks storage after a check starts.
+// Its verdict cannot save, and the checker retries saving admission at most
+// maxRetriesAfterFailure times without running another check. Each failure
+// is visible in the trace and the build stays reported.
 // Once saving works again, the next report is judged and its verdict saved.
 func TestRetriesAfterAFailedSaveAreBounded(t *testing.T) {
 	exporter := tracetest.NewInMemoryExporter()
@@ -417,27 +417,29 @@ func TestRetriesAfterAFailedSaveAreBounded(t *testing.T) {
 	broken <- struct{}{}
 
 	judgments := 1 + maxRetriesAfterFailure
-	require.Eventually(t, func() bool { return tests.checked() == judgments }, 10*time.Second, 10*time.Millisecond)
+	waitForTesterJudgments(t, exporter, judgments)
 	time.Sleep(10 * cp.reports.retry)
-	assert.Equal(t, judgments, tests.checked(), "no judgment after the last retry")
+	assert.Equal(t, 1, tests.checked(), "no check can start without saving its own operation")
 	assert.Equal(t, genhighbay.WrittenTestProgressKindReported, mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg").TestWriter.Tests.Kind())
-	// Each span ends after its failed save, which under load can outlast the
-	// fixed wait above; wait for the count instead of sleeping for it.
-	require.Eventually(t, func() bool {
-		var failed int
-		for _, span := range exporter.GetSpans() {
-			if span.Name == "highbay.controlplane.check_reported_tests" && span.Status.Code == codes.Error {
-				failed++
-			}
+	var failures []string
+	for _, span := range exporter.GetSpans() {
+		if span.Name == "highbay.controlplane.check_reported_tests" {
+			assert.Equal(t, codes.Error, span.Status.Code)
+			failures = append(failures, span.Status.Description)
 		}
-		return failed == judgments
-	}, 10*time.Second, 10*time.Millisecond, "each failed save is an error on its judgment's span")
+	}
+	require.Len(t, failures, judgments)
+	assert.Equal(t, "save verdict", failures[0])
+	for _, failure := range failures[1:] {
+		assert.Equal(t, "save tester check admission", failure)
+	}
 
 	require.NoError(t, os.Remove(staging))
 	second := reportTests(t, cp, revision)
 	secondReported, _ := second.Work.AsReported()
 	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	assert.Equal(t, secondReported.Report, build.TestWriter.Report)
+	assert.Equal(t, 2, tests.checked())
 }
 
 // TestAReportedBuildThatCouldNotBeReadIsJudgedOnceItCanBe makes the checker

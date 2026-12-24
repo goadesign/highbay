@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
@@ -51,6 +52,96 @@ func TestTesterCopyUsesItsOwnOperationWhileRepositoryCheckIsHeld(t *testing.T) {
 	saved, err := readServiceImports(repositoryOperation)
 	require.NoError(t, err)
 	require.Equal(t, scan, saved, "Tester work cannot consume another operation's hold")
+}
+
+// TestTesterCheckRetryRejectsEarlierConfirmation verifies that retrying the
+// same saved report starts a distinct check and keeps that check's evidence
+// until the owner confirms the new operation.
+func TestTesterCheckRetryRejectsEarlierConfirmation(t *testing.T) {
+	firstStarted, finishFirst := make(chan struct{}), make(chan struct{})
+	copy := &standInCopy{check: func(ctx context.Context, call int) (testwriter.Verdict, error) {
+		if call == 1 {
+			close(firstStarted)
+			select {
+			case <-finishFirst:
+				return needsChanges("Tighten the test evidence."), nil
+			case <-ctx.Done():
+				return testwriter.Verdict{}, ctx.Err()
+			}
+		}
+		return testwriter.Verdict{}, unconfirmedTesterFixtureError()
+	}}
+	exporter := tracetest.NewInMemoryExporter()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
+	t.Cleanup(func() { require.NoError(t, provider.Shutdown(context.Background())) })
+	opts := Options{CardsDir: t.TempDir(), WorkspaceDir: t.TempDir(), TracerProvider: provider}
+	cp, revision := newReportFixture(t, opts, copy)
+	readBothAssignments(t, cp)
+	user := asCaller("alice@example.com", CallerUser)
+	reportTests(t, cp, revision)
+	receive(t, firstStarted)
+	state, err := cp.cards.loadProjectBuilds()
+	require.NoError(t, err)
+	require.NotNil(t, state.TesterCheck)
+	first := *state.TesterCheck
+	dir := cp.testerCheckDir(first.ID)
+	require.FileExists(t, filepath.Join(dir, activeCheckFile))
+
+	staging := filepath.Join(cp.cards.dir, openBuildStagingFile)
+	require.NoError(t, os.Mkdir(staging, 0o700))
+	close(finishFirst)
+	waitForTesterJudgments(t, exporter, 1)
+	require.NoFileExists(t, filepath.Join(dir, activeCheckFile))
+	require.Equal(t, testsReported, mustOpenBuildFile(t, cp).TestWriter.State)
+	idle, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Nil(t, idle.TesterCheckRecovery)
+
+	// A temporary evidence read failure can offer confirmation while the
+	// report is queued for retry, even though its last check stopped.
+	moved := dir + "-moved"
+	require.NoError(t, os.Rename(dir, moved))
+	require.NoError(t, os.WriteFile(dir, nil, 0o600))
+	earlier, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, earlier.TesterCheckRecovery)
+	require.Equal(t, first.ID, earlier.TesterCheckRecovery.OpID)
+	require.NoError(t, os.Remove(dir))
+	require.NoError(t, os.Rename(moved, dir))
+	require.NoError(t, os.Remove(staging))
+
+	cp.reportWake <- struct{}{}
+	waitForTesterJudgments(t, exporter, 2)
+	require.Equal(t, 2, copy.checked())
+	require.Equal(t, testsCouldNotRun, mustOpenBuildFile(t, cp).TestWriter.State)
+	state, err = cp.cards.loadProjectBuilds()
+	require.NoError(t, err)
+	require.NotNil(t, state.TesterCheck)
+	retry := *state.TesterCheck
+	require.Equal(t, first.Report, retry.Report, "retry the saved report without submitting again")
+	assert.NotEqual(t, first.ID, retry.ID, "each execution has its own confirmation")
+	assert.NotEqual(t, first.StartedAt, retry.StartedAt)
+	require.NoError(t, cp.Close())
+
+	opts.Team = &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}}
+	reopened := newControlPlane(t, opts)
+	current, err := reopened.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, current.TesterCheckRecovery)
+	require.Equal(t, retry.ID, current.TesterCheckRecovery.OpID, "reopen the same attempt")
+	require.Equal(t, retry.StartedAt.Format(time.RFC3339Nano), current.TesterCheckRecovery.StartedAt)
+	marker := filepath.Join(reopened.testerCheckDir(retry.ID), activeCheckFile)
+	require.FileExists(t, marker)
+	assertRefused(t, reopened.ConfirmCheckStopped(user,
+		&genhighbay.ConfirmCheckStoppedPayload{OpID: earlier.TesterCheckRecovery.OpID}), "conflict")
+	require.FileExists(t, marker, "the older confirmation cannot clear the retry's evidence")
+	retained, err := reopened.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Equal(t, current.TesterCheckRecovery, retained.TesterCheckRecovery)
+	require.NoError(t, reopened.ConfirmCheckStopped(user, &genhighbay.ConfirmCheckStoppedPayload{OpID: retry.ID}))
+	require.NoFileExists(t, marker)
+	require.Equal(t, stepTesterReportAgain, mustOpenBuildFile(t, reopened).TestWriter.Step)
+	require.Empty(t, reopened.reports.reported(t.Context()), "confirmation requires a fresh report")
 }
 
 // TestTesterCheckRecoveryAfterFailedSave verifies the hold survives a failed
