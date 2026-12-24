@@ -1004,21 +1004,17 @@ func studioStarterTree(t *testing.T) []cachedFixtureTreeEntry {
 	starter.once.Do(func() {
 		starter.owner = t.Name()
 		goMod, goSum := studioManifests(t)
-		evalGoMod := "module example.com/studiobuild/eval\n\ngo 1.24\n\nrequire (\n" +
-			"\tgithub.com/kr/text " + testmodule.KRTextVersion + "\n" +
-			"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
-			"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
-			")\n"
-		evalTidied := testmodule.Tidy(t, map[string]string{
-			"go.mod":           evalGoMod,
-			"design/design.go": "package design\n\nimport (\n\t_ \"goa.design/goa-ai/dsl\"\n\t. \"goa.design/goa/v3/dsl\"\n)\n\nvar _ = API(\"studiobuild_eval\", func() {})\n",
-		})
+		// Seed the starter's eval module with the declared Goa and Goa-AI
+		// dependencies. The starter has no authored evaluator yet.
+		evalManifests := testmodule.FixtureManifests(t, filepath.Join("..", "testmodule", "testdata", "goa-goaai-dsl"))
+		evalManifests = testmodule.Replace(t, evalManifests, "go.mod",
+			"module example.com/design\n", "module example.com/studiobuild/eval\n")
 
 		starterFiles := map[string]string{
 			"go.mod":                goMod,
 			"go.sum":                goSum,
-			"eval/go.mod":           evalTidied["go.mod"],
-			"eval/go.sum":           evalTidied["go.sum"],
+			"eval/go.mod":           evalManifests["go.mod"],
+			"eval/go.sum":           evalManifests["go.sum"],
 			"eval/design/design.go": "package design\n",
 		}
 		tmpDir := t.TempDir()

@@ -5,6 +5,7 @@ package main
 import (
 	"go/parser"
 	"go/token"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,20 +19,25 @@ import (
 // TestPrimeProfilesCoverAllFixtureVersionsWithoutInitialGoSum verifies that
 // every synthetic primer profile parses as valid Go and go.mod source, omits
 // an initial go.sum so go mod tidy populates sumdb tiles, and includes every
-// pinned fixture module version.
+// pinned fixture module version. The Model plugin fixture must exercise the
+// same core stack as Highbay while retaining its historical plugin.
 func TestPrimeProfilesCoverAllFixtureVersionsWithoutInitialGoSum(t *testing.T) {
 	profiles, err := testmodule.PrimeProfiles()
 	require.NoError(t, err)
 	require.NotEmpty(t, profiles)
 
 	var allGoMods, allDesigns strings.Builder
+	var modelPlugin *modfile.File
 	for _, p := range profiles {
 		require.NotEmpty(t, p.Name)
 		assert.NotContains(t, p.Files, "go.sum", "%s must omit go.sum so go mod tidy populates sumdb", p.Name)
 		rawMod, ok := p.Files["go.mod"]
 		require.True(t, ok, "%s must include go.mod", p.Name)
-		_, err := modfile.Parse("go.mod", []byte(rawMod), nil)
+		manifest, err := modfile.Parse("go.mod", []byte(rawMod), nil)
 		require.NoError(t, err, "%s go.mod", p.Name)
+		if p.Name == "legacy-model-plugin" {
+			modelPlugin = manifest
+		}
 		allGoMods.WriteString(rawMod)
 		allGoMods.WriteByte('\n')
 
@@ -41,6 +47,14 @@ func TestPrimeProfilesCoverAllFixtureVersionsWithoutInitialGoSum(t *testing.T) {
 		require.NoError(t, err, "%s design.go", p.Name)
 		allDesigns.WriteString(rawGo)
 		allDesigns.WriteByte('\n')
+	}
+
+	require.NotNil(t, modelPlugin, "the compiler primer must include the Model plugin fixture")
+	for _, modulePath := range []string{"goa.design/goa/v3", "goa.design/goa-ai", "goa.design/model"} {
+		version := testmodule.HighbayVersion(t, modulePath)
+		assert.True(t, slices.ContainsFunc(modelPlugin.Require, func(req *modfile.Require) bool {
+			return req.Mod.Path == modulePath && req.Mod.Version == version
+		}), "Model plugin fixture must require %s %s from Highbay's go.mod", modulePath, version)
 	}
 
 	combined := allGoMods.String()

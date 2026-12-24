@@ -235,15 +235,14 @@ var _ = Suite("studiotw_acceptance", func() {
 	Timeout("30s")
 })
 `
-	tidyTree := make(map[string]string)
-	maps.Copy(tidyTree, genInput)
+	fixtureTree := maps.Clone(genInput)
 	for rel, b := range generatedRoot {
-		tidyTree[rel] = string(b)
+		fixtureTree[rel] = string(b)
 	}
-	tidyTree["services/alpha/secretimpl/secret.go"] = "package secretimpl\n\nconst Secret = \"hidden\"\n"
-	tidyTree["eval/go.mod"] = evalGoMod
-	tidyTree["eval/design/design.go"] = evalDesign
-	tidyTree["eval/acceptance/hooks.go"] = `package acceptance
+	fixtureTree["services/alpha/secretimpl/secret.go"] = "package secretimpl\n\nconst Secret = \"hidden\"\n"
+	fixtureTree["eval/go.mod"] = evalGoMod
+	fixtureTree["eval/design/design.go"] = evalDesign
+	fixtureTree["eval/acceptance/hooks.go"] = `package acceptance
 
 import (
 	"context"
@@ -261,18 +260,18 @@ func (*Hooks) PingOK(context.Context) (eval.Result, error) {
 `
 
 	stageDir := t.TempDir()
-	tidyTree["eval/go.sum"] += highbaySum
-	for rel, content := range tidyTree {
+	fixtureTree["eval/go.sum"] += highbaySum
+	for rel, content := range fixtureTree {
 		full := filepath.Join(stageDir, filepath.FromSlash(rel))
 		require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o700))
 		require.NoError(t, os.WriteFile(full, []byte(content), 0o600))
 	}
 	evalDir := filepath.Join(stageDir, "eval")
-	runGoModTidyInDir(t, evalDir)
+	resolveStudioFixturePackages(t, evalDir)
 	for _, name := range []string{"go.mod", "go.sum"} {
 		raw, rErr := os.ReadFile(filepath.Join(evalDir, name))
 		require.NoError(t, rErr)
-		tidyTree["eval/"+name] = string(raw)
+		fixtureTree["eval/"+name] = string(raw)
 	}
 
 	closure := designeval.ContractFilesClosure{
@@ -280,7 +279,7 @@ func (*Hooks) PingOK(context.Context) (eval.Result, error) {
 		Manifests:  manifests,
 		DesignDeps: maps.Clone(sysEval.DesignDeps),
 	}
-	for rel, content := range tidyTree {
+	for rel, content := range fixtureTree {
 		if designeval.IsContractClosurePath(rel) {
 			closure.Files[rel] = content
 		}
@@ -289,19 +288,19 @@ func (*Hooks) PingOK(context.Context) (eval.Result, error) {
 	table, _, err := designeval.StoryTests(os.DirFS(evalDir), stories)
 	require.NoError(t, err)
 	evalSnap := map[string]string{
-		"go.mod":                  tidyTree["eval/go.mod"],
-		"go.sum":                  tidyTree["eval/go.sum"],
+		"go.mod":                  fixtureTree["eval/go.mod"],
+		"go.sum":                  fixtureTree["eval/go.sum"],
 		"design/design.go":        evalDesign,
 		designeval.StoryTestsPath: string(table),
-		"acceptance/hooks.go":     tidyTree["eval/acceptance/hooks.go"],
+		"acceptance/hooks.go":     fixtureTree["eval/acceptance/hooks.go"],
 	}
 	suiteGen, err := testEvaluator.GenerateSuite(t.Context(), closure, evalSnap)
 	require.NoError(t, err)
 	for rel, b := range suiteGen {
-		tidyTree["eval/"+rel] = string(b)
+		fixtureTree["eval/"+rel] = string(b)
 	}
-	tidyTree["eval/"+designeval.StoryTestsPath] = string(table)
-	tidyTree["eval/acceptance/hooks.go"] = `package acceptance
+	fixtureTree["eval/"+designeval.StoryTestsPath] = string(table)
+	fixtureTree["eval/acceptance/hooks.go"] = `package acceptance
 
 import (
 	"context"
@@ -318,27 +317,23 @@ func (*Hooks) PingOK(context.Context) (eval.Result, error) {
 	return eval.Result{}, nil
 }
 `
-	tidyTree["eval/go.sum"] += highbaySum
-	for rel, content := range tidyTree {
+	fixtureTree["eval/go.sum"] += highbaySum
+	for rel, content := range fixtureTree {
 		full := filepath.Join(stageDir, filepath.FromSlash(rel))
 		require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o700))
 		require.NoError(t, os.WriteFile(full, []byte(content), 0o600))
 	}
-	editCmd := exec.CommandContext(t.Context(), "go", "mod", "edit", "-require=github.com/goadesign/highbay@"+localHighbayVer)
-	editCmd.Dir = evalDir
-	editOut, err := editCmd.CombinedOutput()
-	require.NoError(t, err, "go mod edit: %s", editOut)
-	runGoModTidyInDir(t, evalDir)
+	resolveStudioFixturePackages(t, evalDir)
 	for _, name := range []string{"go.mod", "go.sum"} {
 		raw, rErr := os.ReadFile(filepath.Join(evalDir, name))
 		require.NoError(t, rErr)
-		tidyTree["eval/"+name] = string(raw)
+		fixtureTree["eval/"+name] = string(raw)
 	}
 
 	// The project starts a second build with the published evaluator from a
 	// previous generation already committed, including the owned Story table.
-	tidyTree["eval/gen/highbay_manifest.json"] = `{"design/story_tests.go":""}`
-	repo, _ := newProject(t, tidyTree)
+	fixtureTree["eval/gen/highbay_manifest.json"] = `{"design/story_tests.go":""}`
+	repo, _ := newProject(t, fixtureTree)
 	wc, err := MakeCopy(t.Context(), repo, TestsRole, TestsRole.Branch(1), "HEAD")
 	require.NoError(t, err)
 
@@ -547,12 +542,13 @@ func TestConfigureLocalHighbayProxyVersionsIsolateSources(t *testing.T) {
 	assert.Equal(t, "alpha", downloadMarker(verA), "first publication must survive the second")
 }
 
-// runGoModTidyInDir runs `go mod tidy` with GOWORK=off in dir.
-func runGoModTidyInDir(t *testing.T, dir string) {
+// resolveStudioFixturePackages records the modules needed to build the
+// fixture's current sources. Dependency tests are outside this build.
+func resolveStudioFixturePackages(t *testing.T, dir string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "go", "mod", "tidy")
+	cmd := exec.CommandContext(t.Context(), "go", "list", "-deps", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod", "GOTOOLCHAIN=local")
 	out, err := cmd.CombinedOutput()
-	require.NoError(t, err, "go mod tidy in %s:\n%s", dir, out)
+	require.NoError(t, err, "go list -deps ./... in %s:\n%s", dir, out)
 }

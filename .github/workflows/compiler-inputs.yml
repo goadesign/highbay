@@ -10,6 +10,7 @@ on:
       - 'internal/scaffold/templates/**'
       - 'internal/testmodule/testmodule.go'
       - 'internal/testmodule/prime.go'
+      - 'internal/testmodule/testdata/legacy-model-plugin/**/*.go'
       - 'internal/uxplayer/fixture.go'
       - 'internal/uxplayer/library_fixture.go'
       - 'internal/uxplayer/scenarios.go'

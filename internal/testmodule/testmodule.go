@@ -30,9 +30,9 @@ const (
 	// launch services and evaluator suites from the Studio C4 design.
 	StudioHighbayVersion = "v0.0.0-20261203012238-3b14587740ab"
 
-	// UXPreviewHighbayVersion pins the runtime dependencies of the example
-	// services and their acceptance suite to the release under UX review.
-	UXPreviewHighbayVersion = "v0.3.0"
+	// adoptedSuiteRuntimeFixture owns the published Highbay release the adopted
+	// suite and UX fixtures use. Baseline preparation also reads its manifest.
+	adoptedSuiteRuntimeFixture = "internal/testmodule/testdata/adopted-suite-runtime"
 
 	// CompleteSourcesGoaVersion is the first goa.design/goa/v3 version
 	// with generator.CompleteSources.
@@ -121,6 +121,35 @@ func FixtureManifests(t testing.TB, dir string) map[string]string {
 		files[name] = string(data)
 	}
 	return files
+}
+
+// ModelPluginFixture reads the module that exercises legacy Model plugin
+// bindings. The binding test and the compiler primer use the same inputs.
+func ModelPluginFixture() (map[string]string, error) {
+	root, err := repoRoot()
+	if err != nil {
+		return nil, err
+	}
+	dir := filepath.Join(root, "internal", "testmodule", "testdata", "legacy-model-plugin")
+	files := make(map[string]string)
+	for _, name := range []string{
+		"go.mod", "go.sum", "design/design.go", "services/orders/design/design.go", "diagram/architecture/model.go",
+	} {
+		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
+		if err != nil {
+			return nil, fmt.Errorf("read Model plugin fixture %s: %w", name, err)
+		}
+		files[name] = string(data)
+	}
+	return files, nil
+}
+
+// AdoptedSuiteRuntimeVersion reads the pinned published runtime from the
+// fixture in source. Adoption tests and the UX player use this version to
+// generate a new test module for their isolated projects.
+func AdoptedSuiteRuntimeVersion(source string) (string, error) {
+	return requiredModuleVersion(filepath.Join(source, filepath.FromSlash(adoptedSuiteRuntimeFixture), "go.mod"),
+		"github.com/goadesign/highbay")
 }
 
 // Tidy writes files, which must include go.mod, to a new module directory,
@@ -498,20 +527,26 @@ func highbayVersion(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	raw, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	return requiredModuleVersion(filepath.Join(root, "go.mod"), path)
+}
+
+// requiredModuleVersion reads the version selected by a fixture or repository
+// manifest. A missing requirement means that source cannot supply the version.
+func requiredModuleVersion(manifest, modulePath string) (string, error) {
+	raw, err := os.ReadFile(manifest)
 	if err != nil {
 		return "", err
 	}
-	mod, err := modfile.Parse("go.mod", raw, nil)
+	mod, err := modfile.Parse(manifest, raw, nil)
 	if err != nil {
 		return "", err
 	}
 	for _, r := range mod.Require {
-		if r.Mod.Path == path {
+		if r.Mod.Path == modulePath {
 			return r.Mod.Version, nil
 		}
 	}
-	return "", fmt.Errorf("Highbay's go.mod does not require %s", path)
+	return "", fmt.Errorf("%s does not require %s", manifest, modulePath)
 }
 
 // repoRoot locates the repository root from this source file's path.

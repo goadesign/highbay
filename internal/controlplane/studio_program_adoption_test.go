@@ -333,6 +333,8 @@ func TestSelectedProgramReachesBuilderAssignment(t *testing.T) {
 		t.Skip("runs the staged Go generator")
 	}
 	checkGo := newFakeCheckGo(t)
+	runtimeVersion, err := testmodule.AdoptedSuiteRuntimeVersion(filepath.Join("..", ".."))
+	require.NoError(t, err)
 	repo := realTempDir(t)
 	const command = "cmd/ping"
 	const otherCommand = "cmd/report"
@@ -364,7 +366,7 @@ func TestSelectedProgramReachesBuilderAssignment(t *testing.T) {
 	cp := newControlPlane(t, Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
 		CheckHelper: checkGo.checkHelper(t), CheckTimeout: 2 * time.Minute,
-		BuildCacheDir: testmodule.CompilerCache(t), HighbayVersion: testmodule.UXPreviewHighbayVersion,
+		BuildCacheDir: testmodule.CompilerCache(t), HighbayVersion: runtimeVersion,
 	})
 	user, guide := asCaller(team.Owner, CallerUser), asCaller(team.Owner, CallerGuide)
 	start := func(key, directory string) *genhighbay.SubmittedBrief {
