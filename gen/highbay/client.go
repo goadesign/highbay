@@ -2358,6 +2358,7 @@ func (c *Client) ApproveServiceStartup(ctx context.Context, p *ApproveServiceSta
 // ReviewVerification may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The selected run does not exist.
 //   - "not_implemented" (type *goa.ServiceError): Verification is not configured.
+//   - "unavailable" (type *goa.ServiceError): A selected Agreement's saved review evidence could not be read.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) ReviewVerification(ctx context.Context, p *ReviewVerificationPayload) (res *VerificationReviewResult, err error) {

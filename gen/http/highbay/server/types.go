@@ -3793,7 +3793,8 @@ type ApproveServiceStartupResponseBody struct {
 // ReviewVerificationResponseBody is the type of the "highbay" service
 // "review_verification" endpoint HTTP response body.
 type ReviewVerificationResponseBody struct {
-	// Immutable Story evidence and the owner's current approval observation.
+	// Immutable Story evidence, independent review evidence and the owner's
+	// current approval observation.
 	Review *VerificationReviewResponseBody `form:"review" json:"review" xml:"review"`
 	// Verification run identifier; get_verification takes it.
 	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
@@ -13909,6 +13910,25 @@ type ReviewVerificationNotImplementedResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// ReviewVerificationUnavailableResponseBody is the type of the "highbay"
+// service "review_verification" endpoint HTTP response body for the
+// "unavailable" error.
+type ReviewVerificationUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // ReviewVerificationForbiddenResponseBody is the type of the "highbay" service
 // "review_verification" endpoint HTTP response body for the "forbidden" error.
 type ReviewVerificationForbiddenResponseBody struct {
@@ -15844,6 +15864,9 @@ type SkepticFindingResponseBody struct {
 type SkepticRecheckResponseBody struct {
 	// Proposal revision inspected by the Skeptic.
 	ReviewedRevision string `form:"reviewed_revision" json:"reviewed_revision" xml:"reviewed_revision"`
+	// Server-assigned review that accepted this recheck. Older saved rechecks may
+	// lack this identity.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
 	// Whether the repair addressed the defect.
 	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
 	// What the Skeptic verified or what still failed.
@@ -19084,8 +19107,8 @@ type StartedBuildResponseBody struct {
 	// The accepted report's writer statements; empty before acceptance or when
 	// none were stated. Highbay did not judge them.
 	CoverageStatements []*TestCoverageStatementResponseBody `form:"coverage_statements" json:"coverage_statements" xml:"coverage_statements"`
-	// The waiver and later review evidence for this build's agreement, when the
-	// agreement is still in force and the person waived review.
+	// The waiver and later review evidence for the Agreement this build used, even
+	// if a newer Agreement is now in force.
 	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 	// The current target's recorded approval: none before approval, verified when
 	// the approved verification still supplies its recorded evidence, or
@@ -19775,6 +19798,9 @@ type VerificationReviewResponseBody struct {
 	// SHA-256 digests of the binaries this run built and exercised, keyed by
 	// binary name. Empty until a report is available.
 	BinaryDigests map[string]string `form:"binary_digests" json:"binary_digests" xml:"binary_digests"`
+	// Waived review receipts and open applicable defects for the agreements the
+	// run checked, in target order. Empty when none are recorded.
+	IndependentReviews []*AgreementIndependentReviewResponseBody `form:"independent_reviews" json:"independent_reviews" xml:"independent_reviews"`
 	// The owner's current observation for this exact report, independent of
 	// inputs_current.
 	Approval RunApprovalObservationResponseBody `form:"approval" json:"approval" xml:"approval"`
@@ -19833,6 +19859,19 @@ type TestCoverageNotRecordedResponseBody struct {
 // RunStoryNotRecordedResponseBody is used to define fields on response body
 // types.
 type RunStoryNotRecordedResponseBody struct {
+}
+
+// AgreementIndependentReviewResponseBody is used to define fields on response
+// body types.
+type AgreementIndependentReviewResponseBody struct {
+	// The change, revision and summary that the run checked.
+	Agreement *AgreedChangeSummaryResponseBody `form:"agreement" json:"agreement" xml:"agreement"`
+	// The review waived by this Agreement, including any report received after
+	// adoption.
+	ReviewAfterAgreement *EarlyAgreementReviewResponseBody `form:"review_after_agreement,omitempty" json:"review_after_agreement,omitempty" xml:"review_after_agreement,omitempty"`
+	// Open defects that apply to this Agreement and do not already appear in its
+	// waived review receipt. Each finding names the original reviewed revision.
+	FollowupDefects []*SkepticFindingResponseBody `form:"followup_defects" json:"followup_defects" xml:"followup_defects"`
 }
 
 // RunApprovalAvailableResponseBody is used to define fields on response body
@@ -55686,6 +55725,21 @@ func NewReviewVerificationNotFoundResponseBody(res *goa.ServiceError) *ReviewVer
 // service.
 func NewReviewVerificationNotImplementedResponseBody(res *goa.ServiceError) *ReviewVerificationNotImplementedResponseBody {
 	body := &ReviewVerificationNotImplementedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewReviewVerificationUnavailableResponseBody builds the HTTP response body
+// from the result of the "review_verification" endpoint of the "highbay"
+// service.
+func NewReviewVerificationUnavailableResponseBody(res *goa.ServiceError) *ReviewVerificationUnavailableResponseBody {
+	body := &ReviewVerificationUnavailableResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,

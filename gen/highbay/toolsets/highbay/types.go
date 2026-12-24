@@ -1599,7 +1599,8 @@ type (
 	}
 	// ReviewVerificationResult defines the JSON result for the highbay.review_verification tool.
 	ReviewVerificationResult = struct {
-		// Immutable Story evidence and the owner's current approval observation.
+		// Immutable Story evidence, independent review evidence and the owner's
+		// current approval observation.
 		Review *VerificationReview
 		// Verification run identifier; get_verification takes it.
 		RunID string
@@ -1985,6 +1986,17 @@ type (
 		ChangeID string
 		// Identifier of the exact saved revision.
 		RequestRevision string
+	}
+	// AgreementIndependentReview is a nested type used by the generated JSON contract.
+	AgreementIndependentReview = struct {
+		// The change, revision and summary that the run checked.
+		Agreement *AgreedChangeSummary
+		// The review waived by this Agreement, including any report received after
+		// adoption.
+		ReviewAfterAgreement *EarlyAgreementReview
+		// Open defects that apply to this Agreement and do not already appear in its
+		// waived review receipt. Each finding names the original reviewed revision.
+		FollowupDefects []*SkepticFinding
 	}
 	// AmbiguityEdit is a nested type used by the generated JSON contract.
 	AmbiguityEdit = struct {
@@ -4112,6 +4124,9 @@ type (
 	SkepticRecheck = struct {
 		// Proposal revision inspected by the Skeptic.
 		ReviewedRevision string
+		// Server-assigned review that accepted this recheck. Older saved rechecks may
+		// lack this identity.
+		ReviewID *ReviewID
 		// Whether the repair addressed the defect.
 		Outcome SkepticRecheckOutcome
 		// What the Skeptic verified or what still failed.
@@ -4199,8 +4214,8 @@ type (
 		// The accepted report's writer statements; empty before acceptance or when
 		// none were stated. Highbay did not judge them.
 		CoverageStatements []*TestCoverageStatement
-		// The waiver and later review evidence for this build's agreement, when the
-		// agreement is still in force and the person waived review.
+		// The waiver and later review evidence for the Agreement this build used, even
+		// if a newer Agreement is now in force.
 		EarlyAgreementReview *EarlyAgreementReview
 		// The current target's recorded approval: none before approval, verified when
 		// the approved verification still supplies its recorded evidence, or
@@ -4795,6 +4810,9 @@ type (
 		// SHA-256 digests of the binaries this run built and exercised, keyed by
 		// binary name. Empty until a report is available.
 		BinaryDigests map[string]string
+		// Waived review receipts and open applicable defects for the agreements the
+		// run checked, in target order. Empty when none are recorded.
+		IndependentReviews []*AgreementIndependentReview
 		// The owner's current observation for this exact report, independent of
 		// inputs_current.
 		Approval RunApprovalObservation

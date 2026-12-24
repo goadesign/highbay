@@ -215,7 +215,7 @@ var StartedBuild = Type("StartedBuild", func() {
 	Attribute("answers", ArrayOfRequired(ConfirmedAnswer), "Confirmed answers saved when this build started; later revisions do not replace them.")
 	Attribute("examples", ArrayOfRequired(AcceptanceExample), "Examples saved when this build started; later revisions do not replace them.")
 	Attribute("coverage_statements", ArrayOfRequired(TestCoverageStatement), "The accepted report's writer statements; empty before acceptance or when none were stated. Highbay did not judge them.")
-	Attribute("early_agreement_review", EarlyAgreementReview, "The waiver and later review evidence for this build's agreement, when the agreement is still in force and the person waived review.")
+	Attribute("early_agreement_review", EarlyAgreementReview, "The waiver and later review evidence for the Agreement this build used, even if a newer Agreement is now in force.")
 	Attribute("approval", String, "The current target's recorded approval: none before approval, verified when the approved verification still supplies its recorded evidence, or evidence_unreadable when the approval stands but its verification evidence cannot be read or matched.", func() {
 		Enum("none", "verified", "evidence_unreadable")
 	})

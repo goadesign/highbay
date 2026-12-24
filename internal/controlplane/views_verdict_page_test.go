@@ -20,8 +20,9 @@ import (
 // The page reads the review record from the actual saved agreement.
 type earlyReviewPageFixture struct {
 	*ControlPlane
-	build      buildFile
-	acceptedAt string
+	build           buildFile
+	acceptedAt      string
+	otherAgreements []verifyrun.AgreementEvidence
 }
 
 // GetWorkspace adds this test's passed build through the normal Verdict projection.
@@ -84,8 +85,19 @@ func (fixture earlyReviewPageFixture) ReviewVerification(
 		return nil, err
 	}
 	progress, agreements := viewsBuildTargetFixture(card.ChangeID, fixture.build.RequestRevision, card.Summary, "main")
-	result := pageVerification(payload.RunID, progress.Target.ID, agreements, true)
+	checked := append([]verifyrun.AgreementEvidence{}, fixture.otherAgreements...)
+	for _, agreement := range agreements {
+		checked = append(checked, verifyrun.AgreementEvidence{
+			ChangeID: agreement.ChangeID, RequestRevision: agreement.RequestRevision, Summary: agreement.Summary,
+		})
+	}
+	result := pageVerification(payload.RunID, progress.Target.ID, runAgreementSummaries(checked), true)
 	result.AcceptedAt = fixture.acceptedAt
+	principal, _ := PrincipalFromContext(ctx)
+	result.Review.IndependentReviews, err = fixture.runIndependentReviews(principal, checked)
+	if err != nil {
+		return nil, err
+	}
 	_, fixes, err := fixture.waitingUpdates()
 	if err != nil {
 		return nil, err
@@ -272,6 +284,23 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 				})
 				assert.NoError(t, err)
 			})
+			if check.name == "finding" {
+				ps.act("review-fix", func() {
+					assignment, err := cp.GetSkepticAssignment(skeptic)
+					require.NoError(t, err)
+					check, ok := assignment.Work.AsRecheckOwed()
+					require.True(t, ok)
+					require.Len(t, check.DefectIds, 1)
+					_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+						ChangeID: check.ChangeID, ReviewedRevision: check.ReviewedRevision, ReviewID: check.ReviewID,
+						Findings: []*genhighbay.ReportedSkepticFinding{},
+						Rechecks: []*genhighbay.ReportedSkepticRecheck{{
+							FindingID: check.DefectIds[0], Outcome: "passed", Observation: "The queue releases the rollback before approval expires.",
+						}},
+					})
+					assert.NoError(t, err)
+				})
+			}
 			ps.act("keep-update", func() {
 				_, err := cp.DeferProposal(asCaller(pageOwner, CallerUser), &genhighbay.ChangeRevision{
 					ChangeID: agreed.ChangeID, RequestRevision: nextRevision,
@@ -284,7 +313,7 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 				"nextReady": check.name == "dissent", "requiredFix": check.name == "finding",
 			}, `
 let page = await openPage(origin, { link: input.link });
-const review = () => page.$('section[aria-labelledby="review-after-agreement-title"]');
+const review = () => page.$('section[aria-labelledby="independent-review-title"]');
 const pending = "The independent review has yet to report on the design you agreed to.";
 const address = "/views?change=" + input.change + "&verdict=passed-build";
 await until(() => page.$('main a[href="' + address + '"]'), "the project did not link to the passing run");
@@ -299,6 +328,11 @@ expect(page.text('.workspace-journey [aria-current="step"]') === "Validate", "th
 await control(origin, "act", { key: "file-late-review" });
 await until(() => review()?.textContent.includes(input.want), "the open verdict did not show the submitted review");
 expect(!review().textContent.includes(pending), "the old pending message remained");
+if (input.requiredFix) {
+  expect(!page.$$("main a").some((link) => link.textContent.trim() === "Review required fix"),
+    "an unreviewed proposal was offered as a required fix");
+  await control(origin, "act", { key: "review-fix" });
+}
 if (input.nextRevision) {
   const nextAction = input.requiredFix ? "Review required fix" : "Read the update";
   const next = await until(() => page.$$("main a").find((link) => link.textContent.trim() === nextAction),
@@ -363,6 +397,58 @@ page.close();
 `)
 		})
 	}
+}
+
+// TestViewsPageVerdictRefreshesReviewForAnotherAgreement checks the open page's
+// normal waiting read when a non-primary Agreement gets a late report.
+func TestViewsPageVerdictRefreshesReviewForAnotherAgreement(t *testing.T) {
+	cp, proposal, other := agreementBeforeReviewFixture(t, pageOwner)
+	primaryProposal := saveProposedCardFixture(t, cp, pageOwner, "primary-verification-agreement", "Save the alert acknowledgement.", studioCP1Analysis())
+	primary, err := cp.ConfirmIntent(asCaller(pageOwner, CallerUser), &genhighbay.ConfirmIntentPayload{
+		ChangeID: primaryProposal.ChangeID, RequestRevision: primaryProposal.RequestRevision,
+		Examples: primaryProposal.Examples, Answers: map[string]string{},
+	})
+	require.NoError(t, err)
+	start := time.Date(2026, time.December, 21, 16, 30, 0, 0, time.UTC)
+	ps := startPageServer(t, earlyReviewPageFixture{
+		ControlPlane: cp, acceptedAt: start.Add(12 * time.Minute).Format(time.RFC3339),
+		build:           buildFile{ChangeID: primary.ChangeID, RequestRevision: primary.RequestRevision, StartedAt: start, Number: 1},
+		otherAgreements: []verifyrun.AgreementEvidence{{ChangeID: other.ChangeID, RequestRevision: other.RequestRevision, Summary: other.Summary}},
+	})
+	const title = "Approval can expire before dispatch"
+	ps.act("report-on-other-agreement", func() {
+		_, err := submitDesignReviewFixture(t, cp, asCaller(pageOwner, CallerSkeptic), &genhighbay.SubmitDesignReviewPayload{
+			ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision,
+			Findings: []*genhighbay.ReportedSkepticFinding{{
+				TargetKey: "commander", Kind: "defect", Title: title,
+				SkepticView: "The receiver checks approval on receipt and queues the command.",
+			}},
+			Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+		})
+		assert.NoError(t, err)
+	})
+	runPageScript(t, ps, map[string]any{
+		"primary": primary.ChangeID, "other": other.ChangeID, "otherRevision": other.RequestRevision,
+		"otherSummary": other.Summary, "findingTitle": title,
+	}, `
+const search = "?change=" + input.primary + "&verdict=passed-build";
+const page = await openPage(origin, { link: input.link, search });
+const review = () => page.$('section[aria-labelledby="independent-review-title"]');
+const pending = "The independent review has yet to report on the design you agreed to.";
+await until(() => review()?.textContent.includes(pending), "the selected run lost its second Agreement's pending review");
+const countReads = () => page.requests.filter((item) => item.path.endsWith("/verifications/passed-build/review")).length;
+const before = countReads();
+await control(origin, "act", { key: "report-on-other-agreement" });
+await until(() => review()?.textContent.includes(input.findingTitle), "the open result missed the second Agreement's report");
+expect(!review().textContent.includes(pending), "the old pending review remained");
+const source = review().querySelector("a");
+expect(source?.textContent.trim() === input.otherSummary &&
+  source.search === "?change=" + input.other + "&revision=" + input.otherRevision + "&version=saved",
+  "the review linked to a different Agreement than the run checked");
+expect(countReads() === before + 1, "the late report did not refresh the exact run once");
+expect(page.win.location.search === search, "the refresh changed the selected run");
+page.close();
+`)
 }
 
 // TestViewsPageExplainsMissingVerification opens a missing run and checks that

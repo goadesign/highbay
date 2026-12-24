@@ -186,7 +186,7 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 	held.inForce = false
 	replaced, err := startedBuild(held, taking)
 	require.NoError(t, err)
-	assert.Nil(t, replaced.EarlyAgreementReview)
+	assert.Equal(t, after.EarlyAgreementReview, replaced.EarlyAgreementReview)
 }
 
 // TestEarlyAgreementReviewStaysOffAReplacementAgreement checks that a later
@@ -224,12 +224,12 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	require.NotEqual(t, agreed.RequestRevision, replacement.RequestRevision)
 	assert.Nil(t, replacement.EarlyAgreementReview)
 
-	// The late report may inform a future proposal. It cannot become review
-	// evidence for the different agreement now in force.
+	// The late report describes the old flow. The replacement can carry it
+	// for the Architect to investigate, while the waiver stays with the old Build.
 	report.ReviewedRevision = proposal.RequestRevision
 	report.ReviewID = firstReviewID
 	report.Findings = []*genhighbay.ReportedSkepticFinding{{
-		TargetKey: "autonomous_mitigation", Kind: "defect", Title: "Queued approval might expire",
+		TargetKey: design.Flows[0].Key, Kind: "defect", Title: "Queued approval might expire",
 		SkepticView: "The earlier design checked before queueing and did not check again before dispatch.",
 	}}
 	_, err = submitDesignReviewFixture(t, cp, skeptic, report)
@@ -238,7 +238,9 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, replacement.RequestRevision, current.RequestRevision)
 	assert.Nil(t, current.EarlyAgreementReview)
-	assert.Empty(t, current.SkepticFindings)
+	require.Len(t, current.SkepticFindings, 1)
+	assert.True(t, current.SkepticFindings[0].StaleTarget)
+	assert.Equal(t, proposal.RequestRevision, current.SkepticFindings[0].ReviewedRevision)
 
 	record := loadMetadataRecord(t, cp, replacement.ChangeID)
 	file := buildFile{ChangeID: replacement.ChangeID, RequestRevision: replacement.RequestRevision, StartedAt: time.Now()}
@@ -247,6 +249,16 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, view.InForce)
 	assert.Nil(t, view.EarlyAgreementReview)
+	assert.Empty(t, record.unresolvedAgreementDefects(record.revisionInForce()))
+
+	file.RequestRevision = agreed.RequestRevision
+	old, err := startedBuild(heldBuild{file: file, record: record, inForce: buildInForce(file, record)},
+		genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{RunID: "original-passed"}))
+	require.NoError(t, err)
+	assert.False(t, old.InForce)
+	require.NotNil(t, old.EarlyAgreementReview)
+	assert.Equal(t, proposal.RequestRevision, old.EarlyAgreementReview.ProposalRevision)
+	assert.Equal(t, current.SkepticFindings[0].ID, old.EarlyAgreementReview.LateFindings[0].ID)
 }
 
 // TestEarlyAgreementEmptyReviewReportsCompletion proves an accepted empty
@@ -280,7 +292,10 @@ func TestEarlyAgreementEmptyReviewReportsCompletion(t *testing.T) {
 	_, savedNoWork := saved.Work.AsNoWork()
 	assert.True(t, savedNoWork, "the declined successor leaves no further Skeptic work")
 	record := loadMetadataRecord(t, cp, agreed.ChangeID)
-	view, err := startedBuild(heldBuild{record: record, inForce: true},
+	held := heldBuild{
+		file: buildFile{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}, record: record, inForce: true,
+	}
+	view, err := startedBuild(held,
 		genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{RunID: "passing-build"}))
 	require.NoError(t, err)
 	require.NotNil(t, view.EarlyAgreementReview)
@@ -405,11 +420,14 @@ func TestLateReviewOfSupersededProposalReachesNextDraft(t *testing.T) {
 	delayed, err := submitDesignReviewFixture(t, cp, skeptic, report)
 	require.NoError(t, err)
 	_, delayedNoWork := delayed.Work.AsNoWork()
-	assert.True(t, delayedNoWork, "the deferred finding waits for the next proposal")
+	assert.True(t, delayedNoWork, "a recheck requires a proposal")
 	current, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
 	require.NoError(t, err)
 	assert.Nil(t, current.EarlyAgreementReview)
-	assert.Empty(t, current.SkepticFindings)
+	require.Len(t, current.SkepticFindings, 1)
+	finding := current.SkepticFindings[0]
+	assert.True(t, finding.StaleTarget)
+	assert.Equal(t, first.RequestRevision, finding.ReviewedRevision)
 
 	next, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
@@ -418,9 +436,41 @@ func TestLateReviewOfSupersededProposalReachesNextDraft(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, next.ProposedRevision)
 	require.Len(t, next.ProposedRevision.SkepticFindings, 1)
-	assert.NotEmpty(t, next.ProposedRevision.SkepticFindings[0].ID)
-	assert.Equal(t, first.RequestRevision, next.ProposedRevision.SkepticFindings[0].ReviewedRevision)
-	assert.True(t, next.ProposedRevision.SkepticFindings[0].StaleTarget)
+	assert.Equal(t, finding, next.ProposedRevision.SkepticFindings[0])
+	check, err := cp.GetSkepticAssignment(skeptic)
+	require.NoError(t, err)
+	recheck, owed := check.Work.AsRecheckOwed()
+	require.True(t, owed)
+	require.Equal(t, []string{finding.ID}, recheck.DefectIds)
+	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: recheck.ChangeID, ReviewedRevision: recheck.ReviewedRevision, ReviewID: recheck.ReviewID,
+		Findings: []*genhighbay.ReportedSkepticFinding{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{{
+			FindingID: finding.ID, Outcome: "passed", Observation: "The queued command checks approval again before dispatch.",
+		}},
+	})
+	require.NoError(t, err)
+	declined, err := cp.DeclineRevision(user, &genhighbay.DeclineRevisionPayload{
+		ChangeID: agreed.ChangeID, RequestRevision: next.ProposedRevision.RequestRevision,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, agreed.RequestRevision, declined.RequestRevision)
+	require.Len(t, declined.SkepticFindings, 1)
+	assert.Equal(t, finding, declined.SkepticFindings[0])
+	notices, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	var repair []AssignmentGeneration
+	for _, notice := range notices.Unread {
+		if notice.Role == "guide" && notice.NoticeKind == NoticeSkepticFollowup && notice.ChangeID == agreed.ChangeID {
+			repair = append(repair, notice)
+		}
+	}
+	require.Len(t, repair, 1, "declining the repair proposal leaves the earlier defect owed once")
+
+	replayed, err := cp.SubmitDesignReview(skeptic, report)
+	require.NoError(t, err)
+	_, stillNoRecheck := replayed.Work.AsNoWork()
+	assert.True(t, stillNoRecheck, "a replay creates no recheck before the Architect proposes")
 }
 
 // TestReopeningLegacyWaiverKeepsItsAcceptedReport verifies that assigning an

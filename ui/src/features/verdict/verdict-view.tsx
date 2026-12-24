@@ -4,7 +4,7 @@ import React, { useRef, useState } from "react";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { changeRevisionKey, type VerdictAddress, type VerdictTab, type WorkspaceAddress } from "../../domain/journey";
 import type {
-  AgreedChangeSummary, BuildVerificationList, LiveTargetStatus, MergedBranch,
+  AgreedChangeSummary, AgreementIndependentReview, BuildVerificationList, LiveTargetStatus, MergedBranch,
   MergeReview, ModelConnection, Operations, VerificationReviewResult, WorkspaceVerdict,
 } from "../../types";
 import {
@@ -71,6 +71,48 @@ interface VerdictViewProps {
   onSetAside?: (agreement: AgreedChangeSummary) => void;
   pending: boolean;
   error?: string;
+}
+
+// AgreementReview shows only evidence for an Agreement the selected run checked.
+function AgreementReview({ evidence, showAgreement, onNavigate }: {
+  evidence: AgreementIndependentReview;
+  showAgreement: boolean;
+  onNavigate: (address: WorkspaceAddress) => void;
+}) {
+  const late = evidence.review_after_agreement;
+  const lateFindings = late?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [];
+  return (
+    <>
+      {showAgreement ? <h3><WorkspaceLink address={agreementAddress(evidence.agreement)} onNavigate={onNavigate}>
+        {evidence.agreement.summary}
+      </WorkspaceLink></h3> : null}
+      {late === undefined ? null : (
+        <Ledger label="Review after agreement">
+          {!late.reported ? (
+            <LedgerRow icon="info"><p>The independent review has yet to report on the design you agreed to.</p></LedgerRow>
+          ) : lateFindings.length === 0 ? (
+            <LedgerRow icon="check" tone="ok"><p>The independent review finished after you agreed and reported no issues.</p></LedgerRow>
+          ) : lateFindings.map((finding) => (
+            <LedgerRow key={finding.id} icon="warn" tone="warn">
+              <strong>{finding.title}</strong>
+              {renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })}
+            </LedgerRow>
+          ))}
+        </Ledger>
+      )}
+      {evidence.followup_defects.length === 0 ? null : (
+        <Ledger label="Design defects awaiting a fix">
+          {evidence.followup_defects.map((finding) => (
+            <LedgerRow key={finding.id} icon="warn" tone="warn">
+              <strong>{finding.title}</strong>
+              {renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })}
+              <small>Reported on proposal <code>{finding.reviewed_revision.slice(0, 8)}</code></small>
+            </LedgerRow>
+          ))}
+        </Ledger>
+      )}
+    </>
+  );
 }
 
 // VerdictView renders the three-tab Validate stage (Overview, Try it live, Evidence & runs)
@@ -148,8 +190,6 @@ export function VerdictView({
   const flowQualifiers = flowTitleQualifiers(agreedFlows, (flow) => flow.flowKey);
   const checkedServices = story.state === "recorded" ? story.checked_services : [];
   const earlierFailures = verificationEarlierFailures(result, history);
-  const lateReview = currentNotice?.early_agreement_review;
-  const lateFindings = lateReview?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [];
   const blocking = currentNotice?.blocking_defect_proposal;
   const enhancement = currentNotice?.waiting_enhancement;
   const waiting = blocking ?? (enhancement !== undefined && !deferredProposals.has(changeRevisionKey(enhancement))
@@ -473,27 +513,13 @@ export function VerdictView({
               </>
             )}
 
-            {lateReview === undefined ? null : (
-              <section className="verification-record" aria-labelledby="review-after-agreement-title">
-                <h2 id="review-after-agreement-title" className="stage-eyebrow">Review after agreement</h2>
-                {!lateReview.reported ? (
-                  <Ledger label="Review after agreement">
-                    <LedgerRow icon="info"><p>The independent review has yet to report on the design you agreed to.</p></LedgerRow>
-                  </Ledger>
-                ) : lateFindings.length === 0 ? (
-                  <Ledger label="Review after agreement">
-                    <LedgerRow icon="check" tone="ok"><p>The independent review finished after you agreed and reported no issues.</p></LedgerRow>
-                  </Ledger>
-                ) : (
-                  <Ledger label="Issues reported after agreement">
-                    {lateFindings.map((finding) => (
-                      <LedgerRow key={finding.id} icon="warn" tone="warn">
-                        <strong>{finding.title}</strong>
-                        {renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })}
-                      </LedgerRow>
-                    ))}
-                  </Ledger>
-                )}
+            {result.review.independent_reviews.length === 0 ? null : (
+              <section className="verification-record" aria-labelledby="independent-review-title">
+                <h2 id="independent-review-title" className="stage-eyebrow">Independent review</h2>
+                {result.review.independent_reviews.map((evidence) => (
+                  <AgreementReview key={changeRevisionKey(evidence.agreement)} evidence={evidence}
+                    showAgreement={result.agreements.length > 1} onNavigate={onNavigate} />
+                ))}
               </section>
             )}
 

@@ -474,7 +474,9 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	isLatest, adopting, historical := selected.isLatest, selected.adopting, selected.historical
 
 	if subjectKind == "confirmed" {
-		targetRev.skepticFindings = record.agreementSkepticFindings(targetRev)
+		targetRev.skepticFindings = record.agreementFindingsWithFollowup(targetRev)
+	} else {
+		targetRev.skepticFindings = record.skepticFindingsOnRevision(targetRev, targetRev.skepticFindings)
 	}
 	agreedPredecessors, earlierRequests, err := c.designPredecessors(record.owner, targetRev.card.BasedOn)
 	if err != nil {
