@@ -396,20 +396,20 @@ export function AdoptionPanel({
                   )}
                 </div>
               )}
-              {runningCheck !== undefined ? (
+              {runningCheck === undefined && baselineDetail === undefined ? null : (
                 <RunningCheckNotice running={runningCheck} id={baselineNoticeID}
-                  outdated={currentRun ? undefined : baselineDetail}
-                  holds={currentRun && stopBaseline !== undefined ? stopHoldsDesign("baseline") : undefined} />
-              ) : baselineDetail === undefined ? null : (
-                <p id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
-                  {failedCheck && requestSaved ? "Your request is saved. " : null}
-                  {optionalOpeningTest ? "Run now to spot existing failures, or let Highbay check when you start." : diagnosticExcerpt === undefined ? baselineDetail : (
+                  outdated={runningCheck === undefined ? (
                     <>
-                      <code className="check-diagnostic-excerpt">{diagnosticExcerpt}</code>
-                      {canRunBaseline && continuesRequest !== undefined ? ` ${continuesRequest}` : null}
+                      {failedCheck && requestSaved ? "Your request is saved. " : null}
+                      {optionalOpeningTest ? "Run now to spot existing failures, or let Highbay check when you start." : diagnosticExcerpt === undefined ? baselineDetail : (
+                        <>
+                          <code className="check-diagnostic-excerpt">{diagnosticExcerpt}</code>
+                          {canRunBaseline && continuesRequest !== undefined ? ` ${continuesRequest}` : null}
+                        </>
+                      )}
                     </>
-                  )}
-                </p>
+                  ) : currentRun ? undefined : baselineDetail}
+                  holds={currentRun && stopBaseline !== undefined ? stopHoldsDesign("baseline") : undefined} />
               )}
             </>
           )}

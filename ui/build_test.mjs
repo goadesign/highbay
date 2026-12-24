@@ -6704,6 +6704,81 @@ test("a Restart pressed from the keyboard leaves the focus on its check's notice
   }
 });
 
+// A read can show the stopped check while the page still counts its Stop as
+// in flight, so Restart first appears disabled. The focus Stop dropped waits
+// for Restart to become usable, then moves there once.
+test("the focus a Stop dropped reaches Restart once Restart can take it", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const dom = new JSDOM("<!doctype html><button id='other'>Other work</button><div id='root'></div>", {
+    url: "http://localhost/", pretendToBeVisual: true,
+  });
+  const { window } = dom;
+  const { document } = window;
+  const other = document.getElementById("other");
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const runtime = {
+    window, document, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+    MutationObserver: window.MutationObserver, getComputedStyle: window.getComputedStyle,
+    requestAnimationFrame: window.requestAnimationFrame, cancelAnimationFrame: window.cancelAnimationFrame,
+    AbortController, TextEncoder, IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  try {
+    const { DependencyCheckSection } = bundleChannelModule("src/features/project/repository-check-actions.tsx", new Map(), runtime);
+    const opID = "d".repeat(32);
+    let stopInFlight = true;
+    let claim = opID;
+    const controls = {
+      changeFor: (op) => stopInFlight && op === opID ? { opID, step: "stop", pending: "stop", error: null } : undefined,
+      onStop: () => {}, onRestart: () => {},
+      takeRestartFocus: (op) => {
+        if (claim !== op) return false;
+        claim = undefined;
+        return true;
+      },
+    };
+    const root = createRoot(document.getElementById("root"));
+    const show = () => React.act(async () => root.render(React.createElement(DependencyCheckSection, {
+      adoption: { next_action: "restart_check", dependency_check: { op_id: opID, state: "stopped" } },
+      inFeatureBrief: true, controls, disabled: false,
+    })));
+    const restart = () => [...document.querySelectorAll("#root button")]
+      .find((item) => item.textContent === "Restart dependency check");
+    try {
+      await show();
+      assert.equal(restart()?.disabled, true, "Restart waits for the Stop in flight");
+      assert.equal(document.activeElement === document.body, true, "a disabled Restart cannot take the focus");
+      stopInFlight = false;
+      await show();
+      assert.equal(document.activeElement === restart(), true, "the usable Restart takes the focus Stop dropped");
+      restart().blur();
+      await show();
+      assert.equal(document.activeElement === document.body, true, "Restart takes the focus only once");
+
+      // The owner moves on while the Stop is in flight: the claim ends there.
+      stopInFlight = true;
+      claim = opID;
+      await show();
+      other.focus();
+      stopInFlight = false;
+      await show();
+      assert.equal(document.activeElement === other, true, "the usable Restart leaves the focus the owner moved");
+      other.blur();
+      await show();
+      assert.equal(document.activeElement === document.body, true, "a later render never pulls the focus back");
+    } finally {
+      await React.act(async () => root.unmount());
+    }
+  } finally {
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  }
+});
+
 test("silent dismissal calls dismiss_person_question without posting to Chorus and reloads missing request context", async () => {
   const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts");
   const target = "#team";

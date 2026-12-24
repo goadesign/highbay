@@ -27,14 +27,17 @@ export function RunningCheckBadge({ running }: { running: RunningRepositoryCheck
 // RunningCheckNotice says what Highbay observed of the running check, kept
 // while an answer is late or contact is lost, then when the page last heard
 // from Highbay. outdated provides the wording for a settled check or an
-// earlier commit, whose progress moves to the contact line. The notice keeps
-// its focus when a restarted check begins. holds follows while Stop can be used.
-export function RunningCheckNotice({ running, id, outdated, holds, label }: {
+// earlier commit, whose progress moves to the contact line. A card renders
+// its notice here in every state, so the notice keeps its focus when a
+// restarted check begins. holds follows while Stop can be used. live makes
+// the notice a status region.
+export function RunningCheckNotice({ running, id, outdated, holds, label, live = false }: {
   running?: RunningRepositoryCheck;
   id: string;
-  outdated?: string;
+  outdated?: React.ReactNode;
   holds?: string;
   label?: string;
+  live?: boolean;
 }) {
   const contact = checkContact(useServerContact(), running);
   const reconnecting = contact?.state === "reconnecting";
@@ -48,7 +51,7 @@ export function RunningCheckNotice({ running, id, outdated, holds, label }: {
   const observation = [outdated === undefined ? undefined : progress, contactLine].filter(Boolean).join(" ");
   return (
     <>
-      <p id={id} className="adoption-baseline-copy" role={running === undefined ? "status" : undefined} tabIndex={-1}>{status}</p>
+      <p id={id} className="adoption-baseline-copy" role={live ? "status" : undefined} tabIndex={-1}>{status}</p>
       {observation === "" ? null : <p className="adoption-baseline-copy">{observation}</p>}
       {holds === undefined || reconnecting ? null : <p className="adoption-baseline-copy">{holds}</p>}
     </>

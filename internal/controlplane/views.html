@@ -125691,10 +125691,10 @@ default:
 return running.progress.type === "unsaved" ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "warning", children: unsavedResultLabel }) : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "accent", children: "Running" });
 }
 }
-function RunningCheckNotice({ running, id, outdated, holds, label }) {
+function RunningCheckNotice({ running, id, outdated, holds, label, live = !1 }) {
 let contact2 = checkContact(useServerContact(), running), reconnecting = contact2?.state === "reconnecting", progress = running === void 0 ? void 0 : runningCheckStatus(running, reconnecting), unobserved = running?.progress.type === "unobserved", wait = reconnecting ? holds === void 0 ? "Reconnecting to Highbay." : "Stop is available after reconnecting." : contact2?.state === "stale" ? "Waiting for an update from Highbay." : unobserved ? unobservedCheckDetail : void 0, status = outdated ?? [label, progress, wait].filter(Boolean).join(" "), contactLine = contact2 === void 0 ? void 0 : "".concat(contact2.state === "recent" ? "Contact" : "Last contact", " with Highbay ").concat(contactTime(contact2.at)), observation = [outdated === void 0 ? void 0 : progress, contactLine].filter(Boolean).join(" ");
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)(import_jsx_runtime62.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { id, className: "adoption-baseline-copy", role: running === void 0 ? "status" : void 0, tabIndex: -1, children: status }),
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { id, className: "adoption-baseline-copy", role: live ? "status" : void 0, tabIndex: -1, children: status }),
 observation === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", children: observation }),
 holds === void 0 || reconnecting ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", children: holds })
 ] });
@@ -125724,7 +125724,7 @@ restart === void 0 || onRestart === void 0 ? null : /* @__PURE__ */ (0, import_j
 Button,
 {
 ref: (button) => {
-button !== null && takeRestartFocus(restart.opID) && document.activeElement === document.body && button.focus({ preventScroll: !0 });
+button !== null && !button.disabled && takeRestartFocus(restart.opID) && document.activeElement === document.body && button.focus({ preventScroll: !0 });
 },
 variant: "primary",
 disabled: disabled || (restarting ?? null) !== null,
@@ -125747,6 +125747,7 @@ RunningCheckNotice,
 {
 running: observation,
 id: noticeID,
+live: observation === void 0,
 outdated: observation === void 0 ? notice : void 0,
 holds: stop === void 0 ? void 0 : stopHoldsDesign("dependencies")
 }
@@ -126033,21 +126034,21 @@ optionalOpeningTest ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("div", { cla
 /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("strong", { children: summary.heading }),
 currentRun ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(RunningCheckBadge, { running: runningCheck }) : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(Badge, { variant: summary.badgeVariant, children: summary.badgeLabel })
 ] }),
-runningCheck !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
+runningCheck === void 0 && baselineDetail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
 RunningCheckNotice,
 {
 running: runningCheck,
 id: baselineNoticeID,
-outdated: currentRun ? void 0 : baselineDetail,
-holds: currentRun && stopBaseline !== void 0 ? stopHoldsDesign("baseline") : void 0
-}
-) : baselineDetail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("p", { id: baselineNoticeID, className: "adoption-baseline-copy", tabIndex: -1, children: [
+outdated: runningCheck === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(import_jsx_runtime65.Fragment, { children: [
 failedCheck && requestSaved ? "Your request is saved. " : null,
 optionalOpeningTest ? "Run now to spot existing failures, or let Highbay check when you start." : diagnosticExcerpt2 === void 0 ? baselineDetail : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(import_jsx_runtime65.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("code", { className: "check-diagnostic-excerpt", children: diagnosticExcerpt2 }),
 canRunBaseline && continuesRequest !== void 0 ? " ".concat(continuesRequest) : null
 ] })
-] })
+] }) : currentRun ? void 0 : baselineDetail,
+holds: currentRun && stopBaseline !== void 0 ? stopHoldsDesign("baseline") : void 0
+}
+)
 ] }),
 baselineError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("p", { className: "workspace-error", role: "alert", children: baselineError }),
 baselineChangeError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("p", { className: "workspace-error", role: "alert", children: baselineChangeError }),

@@ -34,7 +34,8 @@ const checkActionLabels = {
 
 // RepositoryCheckButtons renders Stop for the running check and Restart for
 // the stopped one, named for the check they affect. The Restart of a check
-// this page stopped takes the focus once, if Stop left the focus nowhere.
+// this page stopped takes the focus once it can be used, if Stop left the
+// focus nowhere.
 // Restart is replaced once the check runs again, and the server names no new
 // check to hand the focus to, so the Restart the owner just pressed moves the
 // focus to the notice describedBy names: it stays beside the check whatever
@@ -65,7 +66,10 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, desc
       {restart === undefined || onRestart === undefined ? null : (
         <Button
           ref={(button) => {
-            if (button !== null && takeRestartFocus(restart.opID) && document.activeElement === document.body) {
+            // A read can show the stopped check while its Stop is still in
+            // flight: the focus waits until Restart can take it.
+            if (button !== null && !button.disabled && takeRestartFocus(restart.opID) &&
+              document.activeElement === document.body) {
               button.focus({ preventScroll: true });
             }
           }}
@@ -111,7 +115,7 @@ export function DependencyCheckSection({ adoption, openRequest, controls, disabl
   const notice = held ? heldDesign("dependencies", openRequest) : designStartNotice(adoption);
   return (
     <div className="adoption-baseline" aria-label="Design dependency check">
-      <RunningCheckNotice running={observation} id={noticeID}
+      <RunningCheckNotice running={observation} id={noticeID} live={observation === undefined}
         outdated={observation === undefined ? notice : undefined}
         holds={stop === undefined ? undefined : stopHoldsDesign("dependencies")} />
       {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}

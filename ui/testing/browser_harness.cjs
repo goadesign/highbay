@@ -7609,10 +7609,12 @@ async function runTestRepairScenario(dt, input, facts) {
   const { candidate_commit: candidateCommit } = await workerResp.json();
 
   // The fixture holds the test verdict until Chromium opens the saved patch.
+  // While the fix's tests run, the card states the check's current step.
   const duringCheck = await until(tab, `(() => {
     const card = document.querySelector('.repair-card');
     const buttons = Array.from(card?.querySelectorAll('button') ?? []);
-    return /Tests on commit [a-f0-9]+ are running/.test(card?.querySelector('[data-kind="candidate"]')?.textContent ?? '') &&
+    return /^(Copying the committed module|Downloading Go modules|Running tests)/
+      .test(card?.querySelector('.adoption-baseline-copy')?.textContent ?? '') &&
       buttons.some((button) => button.textContent.trim() === 'Review files' && !button.disabled) &&
       !buttons.some((button) => button.textContent.trim() === 'Approve and merge fix');
   })()`);
