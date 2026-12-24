@@ -77,7 +77,7 @@ export interface DetailPaneProps {
   onExpand?: () => void;
   onCollapse?: () => void;
   onClose: () => void;
-  returnFocusTo?: HTMLElement;
+  returnFocusTo?: HTMLElement | React.RefObject<HTMLElement | null>;
   back?: { onClick: () => void; ref: React.Ref<HTMLButtonElement>; text?: string };
   headingRef?: React.RefObject<HTMLHeadingElement | null>;
   bodyRef?: React.Ref<HTMLDivElement>;
@@ -124,7 +124,8 @@ export function DetailPane({
   useLayoutEffect(() => {
     const aside = asideRef.current;
     const active = document.activeElement;
-    openerRef.current = returnFocusTo ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active)
+    const opener = returnFocusTo instanceof HTMLElement ? returnFocusTo : returnFocusTo?.current;
+    openerRef.current = opener ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active)
       ? active : null);
   }, []);
   useLayoutEffect(() => {
