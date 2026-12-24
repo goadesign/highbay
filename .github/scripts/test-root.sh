@@ -155,7 +155,7 @@ if [ "$#" -eq 2 ] && [ "$1" = --prepare-fixtures ]; then
       ;;
     *) echo "Unknown root group: $2" >&2; exit 1 ;;
   esac
-  exec go run -mod=readonly ./.github/scripts/modprime root "$profile"
+  GOWORK=off exec go run -mod=readonly ./.github/scripts/modprime root "$profile"
 fi
 
 if [ "$#" -eq 2 ] && [ "$1" = --check-shards ]; then

@@ -544,6 +544,7 @@ jobs:
       runner: ${{ matrix.os }}
       packages: ./internal/designeval ./verify/suite
       tests: '^Test(GenerateFinalizesGRPC|NativeInfrastructureOutlivesStartup)$'
+      prepare-declared-fixtures: true
       # The test compiles a generated evaluator and services with the real Go
       # compiler. On the three-core macOS runner that took 130 to over 300
       # seconds in nightly runs, whether or not compiled packages were
