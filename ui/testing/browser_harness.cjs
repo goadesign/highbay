@@ -6322,8 +6322,15 @@ async function checkBaselineEvidenceAvailability(tab, input) {
         body.scrollTop = body.scrollHeight;
         const bounds = row.getBoundingClientRect();
         const reader = body.getBoundingClientRect();
-        const toggle = document.querySelector('#highbay-agents-toggle');
-        const shelf = toggle?.getBoundingClientRect();
+        // At 1280px Agents can be a compact box or an open bottom dock.
+        const surfaces = Array.from(document.querySelectorAll(
+          '.workspace-activity-panel, #highbay-agents[data-state="open"]:not([hidden])'
+        )).filter(element => element.checkVisibility({ visibilityProperty: true }))
+          .map(element => ({ element, rect: element.getBoundingClientRect() }))
+          .filter(({ rect }) => rect.width > 0 && rect.height > 0 && rect.top < innerHeight && rect.bottom > 0 &&
+            rect.left < reader.right && reader.left < rect.right)
+          .sort((first, second) => first.rect.top - second.rect.top);
+        const agents = surfaces[0];
         const x = bounds.left + 12;
         const y = bounds.bottom - 8;
         const hit = document.elementFromPoint(x, y);
@@ -6331,31 +6338,32 @@ async function checkBaselineEvidenceAvailability(tab, input) {
         const hasMovement = (element) => element?.getAnimations().some(animation =>
           animation.pending || animation.playState === 'running') ?? false;
         return {
-          shelfVisible: shelf?.height > 0,
-          aboveShelf: bounds.bottom <= shelf?.top,
+          agentsVisible: agents !== undefined,
+          aboveAgents: bounds.bottom <= agents?.rect.top,
           aboveReaderBottom: bounds.bottom <= reader.bottom + 1,
           hitsRow: row.contains(hit),
           viewport: [innerWidth, innerHeight],
           pane: body.closest('.dp')?.dataset.place,
           row: [bounds.top, bounds.bottom],
           reader: [reader.top, reader.bottom],
-          shelf: shelf ? [shelf.top, shelf.bottom, shelf.height] : null,
+          agents: agents ? { kind: agents.element.id === 'highbay-agents' ? 'dock' : 'box',
+            top: agents.rect.top, bottom: agents.rect.bottom } : null,
           scroll: [body.scrollTop, body.scrollHeight - body.clientHeight],
-          hit: { x, y, tag: hit?.tagName, inReader: body.contains(hit), inShelf: toggle?.contains(hit) },
+          hit: { x, y, tag: hit?.tagName, inReader: body.contains(hit), inAgents: agents?.element.contains(hit) },
           focus: { tag: focus?.tagName, inReader: body.contains(focus), inRow: row.contains(focus) },
           movement: {
             pane: hasMovement(body.closest('.dp')),
             row: hasMovement(row),
-            shelf: hasMovement(toggle?.closest('.workspace-activity-panel')),
+            agents: hasMovement(agents?.element),
           },
         };
       })()`;
       const readEnd = `(() => {
         const end = ${endGeometry};
-        return end.shelfVisible && end.aboveShelf && end.aboveReaderBottom && end.hitsRow;
+        return end.agentsVisible && end.aboveAgents && end.aboveReaderBottom && end.hitsRow;
       })()`;
       if ((await until(tab, readEnd)).timed_out) {
-        throw new Error("The last saved test could not scroll above the Agents shelf: " +
+        throw new Error("The last saved test could not scroll above Agents: " +
           JSON.stringify(await evaluate(tab, endGeometry)));
       }
       await captureBriefScreens(tab, input.capture_directory, "adoption-incomplete-list-end", async () => {
