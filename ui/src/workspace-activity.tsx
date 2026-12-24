@@ -12,8 +12,9 @@ import {
   canStartRoleSession, describeRoleChip, describeRoleError, firstTurnWithoutTools, formatSenderName,
   isConfigurableAgentRole, needsYouLabel, terminalActivityNotice,
 } from "./domain/roles";
+import { isRunningOriginalTestProof } from "./domain/test-repair";
 import type {
-  DesignCheckProgress, PersonQuestionRequest, RunningRepositoryCheck, TeamRoleState,
+  DesignCheckProgress, PersonQuestionRequest, TeamRoleState,
   WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
 } from "./types";
 import {
@@ -236,7 +237,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         label: "Open",
         onClick: () => onNavigate({ kind: "verdict", id: run.change_id, runID: run.run_id }),
       } : undefined;
-      return [describeOperation(actor.value, open, run?.run_id, runningCheckFor(workspace.adoption, workspace.adoption?.baseline?.op_id))];
+      return [describeOperation(actor.value, open, run?.run_id, workspace, props.disconnected)];
     });
     return presented.length === 0 ? [] : [{ id, title: onPage ? undefined : title, onPage, presented }];
   });
@@ -934,21 +935,26 @@ function describeDesignCheck({ step }: DesignCheckProgress): ActivityPresentatio
 }
 
 // describeOperation formats work the server already selected. A running
-// baseline adds what Highbay observed of it, in the card's words.
+// repository check adds what Highbay observed of it, in the card's words.
 function describeOperation(
   kind: Extract<WorkspaceActivityWork["actor"], { type: "highbay" }>["value"],
   open: ActivityPanelAction | undefined,
   runID: string | undefined,
-  running: RunningRepositoryCheck | undefined,
+  workspace: WorkspaceOverview,
+  disconnected: boolean | undefined,
 ): ActivityPresentation {
   const operation = {
     initializing: "Preparing the project",
     baseline: "Checking the repository",
+    repair_check: isRunningOriginalTestProof(workspace.test_repair) ? "Checking the original tests"
+      : workspace.test_repair?.reason.type === "dependency_floor" ? "Checking the dependency update" : "Checking the fix",
     build_setup: "Preparing the build",
     verification_running: "Checking the build",
     verification_passed: "Verification passed",
   }[kind];
-  const detail = kind === "baseline" && running !== undefined ? `${operation} · ${runningCheckStatus(running)}` : operation;
+  const running = kind === "repair_check" ? workspace.test_repair?.running_check
+    : kind === "baseline" ? runningCheckFor(workspace.adoption, workspace.adoption?.baseline?.op_id) : undefined;
+  const detail = running === undefined ? operation : `${operation} · ${runningCheckStatus(running, disconnected)}`;
   const tone = kind === "verification_passed" ? "done" : "working";
   return {
     runID,

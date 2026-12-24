@@ -168,6 +168,13 @@ export function canDiscardTestRepair(repair: TestRepair): boolean {
     repair.state !== "discarding" && repair.state !== "discarded";
 }
 
+// isRunningOriginalTestProof identifies a separate execution of the starting
+// tests. A shared candidate verdict never starts a second count.
+export function isRunningOriginalTestProof(repair: TestRepair | undefined): boolean {
+  const operation = repair?.running_check?.op_id;
+  return operation !== undefined && operation === repair?.candidate?.original_test_proof?.op_id;
+}
+
 // partitionRepairFiles groups changed candidate paths into tests/fixtures,
 // dependency manifests, and production files without dropping any entry.
 export function partitionRepairFiles(files: readonly RepairFileChange[]): PartitionedRepairFiles {

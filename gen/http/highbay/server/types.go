@@ -2966,6 +2966,9 @@ type StartTestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Live progress of the candidate check or a separate original test execution,
+	// identified by its operation ID. Present while this server runs that check.
+	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
@@ -2994,6 +2997,9 @@ type ApproveTestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Live progress of the candidate check or a separate original test execution,
+	// identified by its operation ID. Present while this server runs that check.
+	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
@@ -3022,6 +3028,9 @@ type DiscardTestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Live progress of the candidate check or a separate original test execution,
+	// identified by its operation ID. Present while this server runs that check.
+	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
@@ -19000,6 +19009,9 @@ type TestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Live progress of the candidate check or a separate original test execution,
+	// identified by its operation ID. Present while this server runs that check.
+	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
@@ -45120,6 +45132,9 @@ func NewStartTestRepairResponseBody(res *highbay.TestRepair) *StartTestRepairRes
 	if res.Candidate != nil {
 		body.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(res.Candidate)
 	}
+	if res.RunningCheck != nil {
+		body.RunningCheck = marshalHighbayRunningRepositoryCheckToRunningRepositoryCheckResponseBody(res.RunningCheck)
+	}
 	if res.Approval.Kind() != "" {
 		switch string(res.Approval.Kind()) {
 		case "available":
@@ -45182,6 +45197,9 @@ func NewApproveTestRepairResponseBody(res *highbay.TestRepair) *ApproveTestRepai
 	if res.Candidate != nil {
 		body.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(res.Candidate)
 	}
+	if res.RunningCheck != nil {
+		body.RunningCheck = marshalHighbayRunningRepositoryCheckToRunningRepositoryCheckResponseBody(res.RunningCheck)
+	}
 	if res.Approval.Kind() != "" {
 		switch string(res.Approval.Kind()) {
 		case "available":
@@ -45243,6 +45261,9 @@ func NewDiscardTestRepairResponseBody(res *highbay.TestRepair) *DiscardTestRepai
 	}
 	if res.Candidate != nil {
 		body.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(res.Candidate)
+	}
+	if res.RunningCheck != nil {
+		body.RunningCheck = marshalHighbayRunningRepositoryCheckToRunningRepositoryCheckResponseBody(res.RunningCheck)
 	}
 	if res.Approval.Kind() != "" {
 		switch string(res.Approval.Kind()) {

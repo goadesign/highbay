@@ -5026,8 +5026,8 @@ func ValidateBeginChangeResultRepositoryCheckPreparationTransport(value *BeginCh
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
 	}
 	if value.Step != nil {
-		if !(string(*value.Step) == "source" || string(*value.Step) == "modules" || string(*value.Step) == "dependency_source" || string(*value.Step) == "dependencies") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules", "dependency_source", "dependencies"}))
+		if !(string(*value.Step) == "source" || string(*value.Step) == "modules" || string(*value.Step) == "dependency_source" || string(*value.Step) == "dependencies" || string(*value.Step) == "repair_design") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
 		}
 	}
 	return err
@@ -5038,8 +5038,8 @@ type BeginChangeResultRepositoryCheckStepTransport string
 
 // ValidateBeginChangeResultRepositoryCheckStepTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultRepositoryCheckStepTransport(value BeginChangeResultRepositoryCheckStepTransport) (err error) {
-	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules", "dependency_source", "dependencies"}))
+	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies" || string(value) == "repair_design") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
 	}
 	return err
 }
@@ -6671,8 +6671,8 @@ func ValidateBeginMigrationChangeResultRepositoryCheckPreparationTransport(value
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
 	}
 	if value.Step != nil {
-		if !(string(*value.Step) == "source" || string(*value.Step) == "modules" || string(*value.Step) == "dependency_source" || string(*value.Step) == "dependencies") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules", "dependency_source", "dependencies"}))
+		if !(string(*value.Step) == "source" || string(*value.Step) == "modules" || string(*value.Step) == "dependency_source" || string(*value.Step) == "dependencies" || string(*value.Step) == "repair_design") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
 		}
 	}
 	return err
@@ -6683,8 +6683,8 @@ type BeginMigrationChangeResultRepositoryCheckStepTransport string
 
 // ValidateBeginMigrationChangeResultRepositoryCheckStepTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultRepositoryCheckStepTransport(value BeginMigrationChangeResultRepositoryCheckStepTransport) (err error) {
-	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules", "dependency_source", "dependencies"}))
+	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies" || string(value) == "repair_design") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
 	}
 	return err
 }
@@ -15110,8 +15110,8 @@ func ValidateGetBriefResultRepositoryCheckPreparationTransport(value *GetBriefRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
 	}
 	if value.Step != nil {
-		if !(string(*value.Step) == "source" || string(*value.Step) == "modules" || string(*value.Step) == "dependency_source" || string(*value.Step) == "dependencies") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules", "dependency_source", "dependencies"}))
+		if !(string(*value.Step) == "source" || string(*value.Step) == "modules" || string(*value.Step) == "dependency_source" || string(*value.Step) == "dependencies" || string(*value.Step) == "repair_design") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
 		}
 	}
 	return err
@@ -15122,8 +15122,8 @@ type GetBriefResultRepositoryCheckStepTransport string
 
 // ValidateGetBriefResultRepositoryCheckStepTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultRepositoryCheckStepTransport(value GetBriefResultRepositoryCheckStepTransport) (err error) {
-	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules", "dependency_source", "dependencies"}))
+	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies" || string(value) == "repair_design") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
 	}
 	return err
 }

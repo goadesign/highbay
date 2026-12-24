@@ -59054,6 +59054,7 @@ definitions:
                     - modules
                     - dependency_source
                     - dependencies
+                    - repair_design
         description: Highbay is checking the selected commit's dependencies or preparing its module for tests.
         example:
             step: dependency_source
@@ -78898,6 +78899,8 @@ definitions:
                 description: Identifier for reading the diff, approving, or discarding this repair.
                 example: 7704542efcce2b9fb23190347d0a500a
                 pattern: ^[0-9a-f]{32}$
+            running_check:
+                $ref: '#/definitions/RunningRepositoryCheck'
             state:
                 type: string
                 description: Progress of the isolated repair.
@@ -79014,6 +79017,12 @@ definitions:
                           module: "35"
                           resolved_version: o
             repair_id: 7704542efcce2b9fb23190347d0a500a
+            running_check:
+                op_id: Deserunt tenetur nesciunt est minus architecto.
+                progress:
+                    type: preparing
+                    value:
+                        step: dependency_source
             state: ready_for_approval
             target_branch: Occaecati distinctio nihil quod.
             worker_action: resume
@@ -85754,6 +85763,7 @@ definitions:
                             enum:
                                 - initializing
                                 - baseline
+                                - repair_check
                                 - build_setup
                                 - verification_running
                                 - verification_passed
@@ -87728,6 +87738,12 @@ definitions:
                               module: "35"
                               resolved_version: o
                 repair_id: 7704542efcce2b9fb23190347d0a500a
+                running_check:
+                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                    progress:
+                        type: preparing
+                        value:
+                            step: dependency_source
                 state: ready_for_approval
                 target_branch: Occaecati distinctio nihil quod.
                 worker_action: resume

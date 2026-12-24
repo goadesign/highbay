@@ -2966,6 +2966,9 @@ type StartTestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Live progress of the candidate check or a separate original test execution,
+	// identified by its operation ID. Present while this server runs that check.
+	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable *bool `form:"diff_available,omitempty" json:"diff_available,omitempty" xml:"diff_available,omitempty"`
@@ -2994,6 +2997,9 @@ type ApproveTestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Live progress of the candidate check or a separate original test execution,
+	// identified by its operation ID. Present while this server runs that check.
+	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable *bool `form:"diff_available,omitempty" json:"diff_available,omitempty" xml:"diff_available,omitempty"`
@@ -3022,6 +3028,9 @@ type DiscardTestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Live progress of the candidate check or a separate original test execution,
+	// identified by its operation ID. Present while this server runs that check.
+	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable *bool `form:"diff_available,omitempty" json:"diff_available,omitempty" xml:"diff_available,omitempty"`
@@ -19000,6 +19009,9 @@ type TestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Live progress of the candidate check or a separate original test execution,
+	// identified by its operation ID. Present while this server runs that check.
+	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable *bool `form:"diff_available,omitempty" json:"diff_available,omitempty" xml:"diff_available,omitempty"`
@@ -51445,6 +51457,9 @@ func NewStartTestRepairTestRepairAccepted(body *StartTestRepairResponseBody) *hi
 	if body.Candidate != nil {
 		v.Candidate = unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(body.Candidate)
 	}
+	if body.RunningCheck != nil {
+		v.RunningCheck = unmarshalRunningRepositoryCheckResponseBodyToHighbayRunningRepositoryCheck(body.RunningCheck)
+	}
 	switch string(body.Approval.Kind()) {
 	case "available":
 		actual, _ := body.Approval.AsAvailable()
@@ -51578,6 +51593,9 @@ func NewApproveTestRepairTestRepairOK(body *ApproveTestRepairResponseBody) *high
 	}
 	if body.Candidate != nil {
 		v.Candidate = unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(body.Candidate)
+	}
+	if body.RunningCheck != nil {
+		v.RunningCheck = unmarshalRunningRepositoryCheckResponseBodyToHighbayRunningRepositoryCheck(body.RunningCheck)
 	}
 	switch string(body.Approval.Kind()) {
 	case "available":
@@ -51787,6 +51805,9 @@ func NewDiscardTestRepairTestRepairOK(body *DiscardTestRepairResponseBody) *high
 	}
 	if body.Candidate != nil {
 		v.Candidate = unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(body.Candidate)
+	}
+	if body.RunningCheck != nil {
+		v.RunningCheck = unmarshalRunningRepositoryCheckResponseBodyToHighbayRunningRepositoryCheck(body.RunningCheck)
 	}
 	switch string(body.Approval.Kind()) {
 	case "available":
@@ -62893,6 +62914,11 @@ func ValidateStartTestRepairResponseBody(body *StartTestRepairResponseBody) (err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.RunningCheck != nil {
+		if err2 := validateRunningRepositoryCheckResponseBody(body.RunningCheck, "body.running_check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Approval != nil {
 
 		if err2 := body.Approval.Validate(); err2 != nil {
@@ -62985,6 +63011,11 @@ func ValidateApproveTestRepairResponseBody(body *ApproveTestRepairResponseBody) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.RunningCheck != nil {
+		if err2 := validateRunningRepositoryCheckResponseBody(body.RunningCheck, "body.running_check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Approval != nil {
 
 		if err2 := body.Approval.Validate(); err2 != nil {
@@ -63074,6 +63105,11 @@ func ValidateDiscardTestRepairResponseBody(body *DiscardTestRepairResponseBody) 
 	}
 	if body.Candidate != nil {
 		if err2 := validateRepairCandidateResponseBody(body.Candidate, "body.candidate"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RunningCheck != nil {
+		if err2 := validateRunningRepositoryCheckResponseBody(body.RunningCheck, "body.running_check"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -90077,8 +90113,8 @@ func ValidateWorkspaceActivityWorkResponseBody(body *WorkspaceActivityWorkRespon
 				}
 			case "highbay":
 				actual, _ := body.Actor.AsHighbay()
-				if !(actual == "initializing" || actual == "baseline" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", actual, []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+				if !(actual == "initializing" || actual == "baseline" || actual == "repair_check" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", actual, []any{"initializing", "baseline", "repair_check", "build_setup", "verification_running", "verification_passed"}))
 				}
 			case "design_check":
 				actual, _ := body.Actor.AsDesignCheck()
@@ -90122,8 +90158,8 @@ func validateWorkspaceActivityWorkResponseBody(body *WorkspaceActivityWorkRespon
 				}
 			case "highbay":
 				actual, _ := body.Actor.AsHighbay()
-				if !(actual == "initializing" || actual == "baseline" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".actor.value", actual, []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+				if !(actual == "initializing" || actual == "baseline" || actual == "repair_check" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".actor.value", actual, []any{"initializing", "baseline", "repair_check", "build_setup", "verification_running", "verification_passed"}))
 				}
 			case "design_check":
 				actual, _ := body.Actor.AsDesignCheck()
@@ -94330,8 +94366,8 @@ func ValidateRepositoryCheckPreparationResponseBody(body *RepositoryCheckPrepara
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
 	}
 	if body.Step != nil {
-		if !(*body.Step == "source" || *body.Step == "modules" || *body.Step == "dependency_source" || *body.Step == "dependencies") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *body.Step, []any{"source", "modules", "dependency_source", "dependencies"}))
+		if !(*body.Step == "source" || *body.Step == "modules" || *body.Step == "dependency_source" || *body.Step == "dependencies" || *body.Step == "repair_design") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *body.Step, []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
 		}
 	}
 	return
@@ -94345,8 +94381,8 @@ func validateRepositoryCheckPreparationResponseBody(body *RepositoryCheckPrepara
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", path))
 	}
 	if body.Step != nil {
-		if !(*body.Step == "source" || *body.Step == "modules" || *body.Step == "dependency_source" || *body.Step == "dependencies") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".step", *body.Step, []any{"source", "modules", "dependency_source", "dependencies"}))
+		if !(*body.Step == "source" || *body.Step == "modules" || *body.Step == "dependency_source" || *body.Step == "dependencies" || *body.Step == "repair_design") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".step", *body.Step, []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
 		}
 	}
 	return
@@ -94904,6 +94940,11 @@ func ValidateTestRepairResponseBody(body *TestRepairResponseBody) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.RunningCheck != nil {
+		if err2 := validateRunningRepositoryCheckResponseBody(body.RunningCheck, "body.running_check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Approval != nil {
 
 		if err2 := body.Approval.Validate(); err2 != nil {
@@ -94993,6 +95034,11 @@ func validateTestRepairResponseBody(body *TestRepairResponseBody, path string) (
 	}
 	if body.Candidate != nil {
 		if err2 := validateRepairCandidateResponseBody(body.Candidate, path+".candidate"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RunningCheck != nil {
+		if err2 := validateRunningRepositoryCheckResponseBody(body.RunningCheck, path+".running_check"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}

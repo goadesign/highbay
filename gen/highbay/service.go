@@ -5893,10 +5893,11 @@ type RepositoryCheckPreparation struct {
 	Step RepositoryCheckStep
 }
 
-// source: Highbay copies the committed module and reads its service imports.
-// modules: Go downloads the module's dependencies. dependency_source: Highbay
-// prepares the checked repository for dependency resolution. dependencies:
-// Highbay checks the selected commit's Go dependency graph.
+// source: Highbay copies the committed module. modules: Go prepares
+// dependencies and selects test packages. dependency_source: Highbay prepares
+// the checked repository for dependency resolution. dependencies: Highbay
+// checks the selected commit's Go dependency graph. repair_design: Highbay
+// evaluates a dependency update's committed design.
 type RepositoryCheckStep string
 
 // The selected checkout offers a check or a new repair once Highbay settles
@@ -8695,6 +8696,9 @@ type TestRepair struct {
 	Message *string
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidate
+	// Live progress of the candidate check or a separate original test execution,
+	// identified by its operation ID. Present while this server runs that check.
+	RunningCheck *RunningRepositoryCheck
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable bool
@@ -23822,8 +23826,8 @@ func validatejsonRepositoryCheckPreparationTransport(value *jsonRepositoryCheckP
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
 	}
 	if value.Step != nil {
-		if !(string(*value.Step) == "source" || string(*value.Step) == "modules" || string(*value.Step) == "dependency_source" || string(*value.Step) == "dependencies") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules", "dependency_source", "dependencies"}))
+		if !(string(*value.Step) == "source" || string(*value.Step) == "modules" || string(*value.Step) == "dependency_source" || string(*value.Step) == "dependencies" || string(*value.Step) == "repair_design") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
 		}
 	}
 	return err
@@ -23834,8 +23838,8 @@ type jsonRepositoryCheckStepTransport string
 
 // validatejsonRepositoryCheckStepTransport checks decoded JSON before it becomes a service value.
 func validatejsonRepositoryCheckStepTransport(value jsonRepositoryCheckStepTransport) (err error) {
-	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules", "dependency_source", "dependencies"}))
+	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies" || string(value) == "repair_design") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
 	}
 	return err
 }
@@ -31958,6 +31962,9 @@ type jsonTestRepairTransport struct {
 	Message *string `json:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *jsonRepairCandidateTransport `json:"candidate,omitempty"`
+	// Live progress of the candidate check or a separate original test execution,
+	// identified by its operation ID. Present while this server runs that check.
+	RunningCheck *jsonRunningRepositoryCheckTransport `json:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable *bool `json:"diff_available"`
@@ -32014,6 +32021,11 @@ func validatejsonTestRepairTransport(value *jsonTestRepairTransport) (err error)
 	}
 	if value.Candidate != nil {
 		if err2 := validatejsonRepairCandidateTransport(value.Candidate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RunningCheck != nil {
+		if err2 := validatejsonRunningRepositoryCheckTransport(value.RunningCheck); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -35406,8 +35418,8 @@ func validatejsonWorkspaceActivityWorkTransport(value *jsonWorkspaceActivityWork
 				}
 			case "highbay":
 				actual, _ := value.Actor.AsHighbay()
-				if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", string(actual), []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+				if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "repair_check" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", string(actual), []any{"initializing", "baseline", "repair_check", "build_setup", "verification_running", "verification_passed"}))
 				}
 			case "design_check":
 				actual, _ := value.Actor.AsDesignCheck()
@@ -35926,8 +35938,8 @@ type jsonWorkspaceOperationActivityTransport string
 
 // validatejsonWorkspaceOperationActivityTransport checks decoded JSON before it becomes a service value.
 func validatejsonWorkspaceOperationActivityTransport(value jsonWorkspaceOperationActivityTransport) (err error) {
-	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "repair_check" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"initializing", "baseline", "repair_check", "build_setup", "verification_running", "verification_passed"}))
 	}
 	return err
 }
@@ -37644,8 +37656,8 @@ func validateRunningRepositoryCheckOriginal(value *RunningRepositoryCheck) (err 
 
 // validateRepositoryCheckPreparationOriginal checks the original typed value before JSON conversion.
 func validateRepositoryCheckPreparationOriginal(value *RepositoryCheckPreparation) (err error) {
-	if !(string(value.Step) == "source" || string(value.Step) == "modules" || string(value.Step) == "dependency_source" || string(value.Step) == "dependencies") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.step", string(value.Step), []any{"source", "modules", "dependency_source", "dependencies"}))
+	if !(string(value.Step) == "source" || string(value.Step) == "modules" || string(value.Step) == "dependency_source" || string(value.Step) == "dependencies" || string(value.Step) == "repair_design") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.step", string(value.Step), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
 	}
 	return err
 }
@@ -43777,8 +43789,8 @@ func validateReportedSkepticRecheckOriginal(value *ReportedSkepticRecheck) (err 
 
 // validateRepositoryCheckStepOriginal checks the original typed value before JSON conversion.
 func validateRepositoryCheckStepOriginal(value RepositoryCheckStep) (err error) {
-	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"source", "modules", "dependency_source", "dependencies"}))
+	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies" || string(value) == "repair_design") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
 	}
 	return err
 }
@@ -46427,6 +46439,11 @@ func validateTestRepairOriginal(value *TestRepair) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.RunningCheck != nil {
+		if err2 := validateRunningRepositoryCheckOriginal(value.RunningCheck); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 
 	if err2 := value.Approval.Validate(); err2 != nil {
 		err = goa.MergeErrors(err, err2)
@@ -47311,8 +47328,8 @@ func validateWorkspaceActivityWorkOriginal(value *WorkspaceActivityWork) (err er
 			}
 		case "highbay":
 			actual, _ := value.Actor.AsHighbay()
-			if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.actor.value", string(actual), []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+			if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "repair_check" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.actor.value", string(actual), []any{"initializing", "baseline", "repair_check", "build_setup", "verification_running", "verification_passed"}))
 			}
 		case "design_check":
 			actual, _ := value.Actor.AsDesignCheck()
@@ -47519,8 +47536,8 @@ func validateWorkspaceOpenBuildOriginal(value *WorkspaceOpenBuild) (err error) {
 
 // validateWorkspaceOperationActivityOriginal checks the original typed value before JSON conversion.
 func validateWorkspaceOperationActivityOriginal(value WorkspaceOperationActivity) (err error) {
-	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "repair_check" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"initializing", "baseline", "repair_check", "build_setup", "verification_running", "verification_passed"}))
 	}
 	return err
 }
@@ -117132,6 +117149,9 @@ func EncodeTestRepair(in *TestRepair) ([]byte, error) {
 		if in.Candidate != nil {
 			body.Candidate = encodeRepairCandidateToRepairCandidateTransport(in.Candidate)
 		}
+		if in.RunningCheck != nil {
+			body.RunningCheck = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport2(in.RunningCheck)
+		}
 		var approvalValue jsonRepairApprovalTransport
 		switch string(in.Approval.Kind()) {
 		case "available":
@@ -117220,6 +117240,9 @@ func ValidateTestRepairValue(in *TestRepair) error {
 		if in.Candidate != nil {
 			body.Candidate = encodeRepairCandidateToRepairCandidateTransport(in.Candidate)
 		}
+		if in.RunningCheck != nil {
+			body.RunningCheck = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport2(in.RunningCheck)
+		}
 		var approvalValue jsonRepairApprovalTransport
 		switch string(in.Approval.Kind()) {
 		case "available":
@@ -117307,6 +117330,9 @@ func DecodeTestRepair(data []byte) (out *TestRepair, err error) {
 		}
 		if body.Candidate != nil {
 			out.Candidate = decodeRepairCandidateTransportToRepairCandidate(body.Candidate)
+		}
+		if body.RunningCheck != nil {
+			out.RunningCheck = decodeRunningRepositoryCheckTransportToRunningRepositoryCheck(body.RunningCheck)
 		}
 		switch string(body.Approval.Kind()) {
 		case "available":
@@ -135016,6 +135042,9 @@ func decodeTestRepairTransportToTestRepair(v *jsonTestRepairTransport) *TestRepa
 	if v.Candidate != nil {
 		res.Candidate = decodeRepairCandidateTransportToRepairCandidate(v.Candidate)
 	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = decodeRunningRepositoryCheckTransportToRunningRepositoryCheck(v.RunningCheck)
+	}
 	switch string(v.Approval.Kind()) {
 	case "available":
 		actual, _ := v.Approval.AsAvailable()
@@ -142688,6 +142717,45 @@ func encodeRunningRepositoryCheckToRunningRepositoryCheckTransport(v *RunningRep
 	return res
 }
 
+func encodeRunningRepositoryCheckToRunningRepositoryCheckTransport2(v *RunningRepositoryCheck) *jsonRunningRepositoryCheckTransport {
+	res := &jsonRunningRepositoryCheckTransport{
+		OpID: &v.OpID,
+	}
+	var progressValue jsonRepositoryCheckProgressTransport
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *jsonRepositoryCheckPreparationTransport
+		if actual != nil {
+			obj = encodeRepositoryCheckPreparationToRepositoryCheckPreparationTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*jsonRepositoryCheckPreparationTransport)(obj))
+		progressValue = u
+	case "testing":
+		actual, _ := v.Progress.AsTesting()
+		var obj *jsonGoTestPackagesTransport
+		if actual != nil {
+			obj = encodeGoTestPackagesToGoTestPackagesTransport(actual)
+		}
+		u := progressValue
+		u.SetTesting((*jsonGoTestPackagesTransport)(obj))
+		progressValue = u
+	case "unobserved":
+		actual, _ := v.Progress.AsUnobserved()
+		var obj *jsonUnobservedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnobservedRepositoryCheckToUnobservedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnobserved((*jsonUnobservedRepositoryCheckTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
+
+	return res
+}
+
 func encodeSavedAgentChoiceToSavedAgentChoiceTransport(v *SavedAgentChoice) *jsonSavedAgentChoiceTransport {
 	res := &jsonSavedAgentChoiceTransport{
 		Client:   &v.Client,
@@ -145955,6 +146023,9 @@ func encodeTestRepairToTestRepairTransport(v *TestRepair) *jsonTestRepairTranspo
 	res.WorkerAction = &workerAction
 	if v.Candidate != nil {
 		res.Candidate = encodeRepairCandidateToRepairCandidateTransport(v.Candidate)
+	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport2(v.RunningCheck)
 	}
 	var approvalValue jsonRepairApprovalTransport
 	switch string(v.Approval.Kind()) {
@@ -150504,11 +150575,11 @@ func validateArchitectBriefJSONValue17(path string, value any, description strin
 	}
 	switch discriminator {
 	case "preparing":
-		return validateArchitectBriefJSONValue18(generatedJSONChildPath(path, "value", false), branch, "The current server is checking design dependencies or preparing the module for tests. stop_repository_check can stop it.")
+		return validateArchitectBriefJSONValue18(generatedJSONChildPath(path, "value", false), branch, "The current server is checking design dependencies or preparing the module for tests.")
 	case "testing":
-		return validateArchitectBriefJSONValue19(generatedJSONChildPath(path, "value", false), branch, "go test is running. stop_repository_check can stop it.")
+		return validateArchitectBriefJSONValue19(generatedJSONChildPath(path, "value", false), branch, "go test is running.")
 	case "unobserved":
-		return validateArchitectBriefJSONValue20(generatedJSONChildPath(path, "value", false), branch, "stop_repository_check refuses this check.")
+		return validateArchitectBriefJSONValue20(generatedJSONChildPath(path, "value", false), branch, "The current server cannot follow the earlier first-use check.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -185983,6 +186054,13 @@ func validateTestRepairJSONValue(path string, value any, description string) err
 			); err != nil {
 				return err
 			}
+		case "running_check":
+			if err := validateArchitectBriefJSONValue16(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Live progress of the candidate check or a separate original test execution, identified by its operation ID. Present while this server runs that check.",
+			); err != nil {
+				return err
+			}
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -186013,6 +186091,7 @@ func validateTestRepairJSONValue(path string, value any, description string) err
 				"message",
 				"reason",
 				"repair_id",
+				"running_check",
 				"state",
 				"target_branch",
 				"worker_action",
@@ -211987,6 +212066,9 @@ func checkTestRepairTestRepairValue(in *TestRepair, active map[any]bool) (string
 		}
 		if suffix, err := checkRepairCandidateRepairCandidateValue(in.Candidate, active); err != nil {
 			return generatedJSONChildPath("", "candidate", false) + suffix, err
+		}
+		if suffix, err := checkArchitectBriefRunningRepositoryCheckValue(in.RunningCheck, active); err != nil {
+			return generatedJSONChildPath("", "running_check", false) + suffix, err
 		}
 		if branch1, ok := in.Approval.AsAvailable(); ok {
 			_ = branch1

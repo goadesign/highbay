@@ -2648,6 +2648,15 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(renderRepair({ ...checkingUpdate, diff_available: false }), /Review files/);
   assert.doesNotMatch(updateHtml, /Tests in the update|View update test output/);
   assert.match(updateHtml, /evaluates the committed design before running tests/);
+  const designProgress = renderRepair({
+    ...checkingUpdate,
+    running_check: {
+      op_id: checkingUpdate.candidate.candidate_check.op_id,
+      progress: { type: "preparing", value: { step: "repair_design" } },
+    },
+  });
+  assert.match(designProgress, /Evaluating the committed design\./);
+  assert.doesNotMatch(designProgress, /Tests in the update|View update test output/);
 
   // A published result can identify which tests are running and expose completed output.
   const proofHtml = renderRepair({
@@ -2663,6 +2672,32 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(proofHtml, /Tests in the update passed/);
   assert.match(proofHtml, /View update test output/);
   assert.match(proofHtml, /The original tests from commit \w+ are running/);
+  const checkingOriginal = {
+    ...checkingUpdate,
+    candidate: {
+      ...checkingUpdate.candidate,
+      candidate_check: pureProdCandidate.candidate_check,
+      original_test_proof: { ...pureProdCandidate.original_test_proof, state: "running" },
+    },
+    running_check: {
+      op_id: pureProdCandidate.original_test_proof.op_id,
+      progress: { type: "testing", value: { finished: 3, failed: 1 } },
+    },
+  };
+  const originalProgress = renderRepair(checkingOriginal);
+  assert.match(originalProgress, /Original tests.*?3 packages finished.*?1 failed/s);
+  const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
+  const repairActivity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true, stageAgents: [], working: new Set(),
+    observed: [{ subject: { type: "project", value: {} }, work: [{ actor: { type: "highbay", value: "repair_check" } }] }],
+    workspace: {
+      designing: [], merged: [], waiting: [], test_repair: checkingOriginal,
+      team: { roles: [], recent_messages: [], channel: "#team" },
+    },
+    address: { kind: "project" }, changes: [], serviceTitles: new Map(),
+    agents: { state: { agentMessageDrafts: new Map() } }, disconnected: true,
+  }));
+  assert.match(repairActivity, /Checking the original tests · Running tests: 3 packages finished, 1 failed, when last heard/);
 
   // One execution has one output action, including when its original coverage is incomplete.
   const unchangedCandidate = {

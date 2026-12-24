@@ -444,12 +444,14 @@ func incompleteImportReview(unparsable error) error {
 // runExportedModuleCheck prepares the committed source and starts the check
 // supervisor under the caller's operation context.
 func (c *ControlPlane) runExportedModuleCheck(
-	ctx context.Context, operationID, tool string, export func(source string, evidence *os.Root) (string, error),
+	ctx context.Context, operationID, tool string, observe func(checkHelperProgress),
+	export func(source string, evidence *os.Root) (string, error),
 ) (checkHelperResult, error) {
 	op, lock, originalModule, err := c.stageExportedModuleCheck(operationID, export)
 	if err != nil {
 		return checkHelperResult{}, err
 	}
+	op.progress = observe
 	return c.runBoundModuleCheck(ctx, op, tool, lock, originalModule, c.checkTimeout)
 }
 

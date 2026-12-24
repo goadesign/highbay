@@ -1099,7 +1099,7 @@ export interface ReportedAgentActivity {
 }
 
 export interface RepositoryCheckPreparation {
-  step: "source" | "modules" | "dependency_source" | "dependencies";
+  step: "source" | "modules" | "dependency_source" | "dependencies" | "repair_design";
 }
 
 export interface RepositoryCheckWait {
@@ -2120,6 +2120,7 @@ export interface TestRepair {
   message?: string;
   reason: ({ "type": "failed_baseline"; "value": BaselineCheck } | { "type": "dependency_floor"; "value": DependencyFloorBlock });
   repair_id: string;
+  running_check?: RunningRepositoryCheck;
   state: "preparing" | "working" | "checking" | "ready_for_approval" | "interrupted" | "merging" | "merged" | "discarding" | "discarded" | "setup_failed";
   target_branch: string;
   worker_action: "none" | "resume" | "retry";
@@ -2442,7 +2443,7 @@ export interface WorkspaceActivity {
 }
 
 export interface WorkspaceActivityWork {
-  actor: ({ "type": "agent"; "value": WorkspaceAgentActivity } | { "type": "highbay"; "value": "initializing" | "baseline" | "build_setup" | "verification_running" | "verification_passed" } | { "type": "design_check"; "value": DesignCheckProgress } | { "type": "design_update"; "value": WorkspaceDesignUpdateActivity });
+  actor: ({ "type": "agent"; "value": WorkspaceAgentActivity } | { "type": "highbay"; "value": "initializing" | "baseline" | "repair_check" | "build_setup" | "verification_running" | "verification_passed" } | { "type": "design_check"; "value": DesignCheckProgress } | { "type": "design_update"; "value": WorkspaceDesignUpdateActivity });
 }
 
 export interface WorkspaceAdoption {
@@ -11121,7 +11122,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "source",
           "modules",
           "dependency_source",
-          "dependencies"
+          "dependencies",
+          "repair_design"
         ]
       }
     },
@@ -16658,6 +16660,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "repair_id": {
         "type": "string"
       },
+      "running_check": {
+        "$ref": "#/$defs/RunningRepositoryCheck"
+      },
       "state": {
         "type": "string",
         "enum": [
@@ -18797,6 +18802,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "enum": [
                   "initializing",
                   "baseline",
+                  "repair_check",
                   "build_setup",
                   "verification_running",
                   "verification_passed"

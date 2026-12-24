@@ -1433,6 +1433,12 @@ paths:
                                                   module: "35"
                                                   resolved_version: o
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: preparing
+                                            value:
+                                                step: dependency_source
                                     state: ready_for_approval
                                     target_branch: Occaecati distinctio nihil quod.
                                     worker_action: resume
@@ -2463,6 +2469,12 @@ paths:
                                                   module: "35"
                                                   resolved_version: o
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: preparing
+                                            value:
+                                                step: dependency_source
                                     state: ready_for_approval
                                     target_branch: Occaecati distinctio nihil quod.
                                     worker_action: resume
@@ -10373,6 +10385,12 @@ paths:
                                                   module: "35"
                                                   resolved_version: o
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: preparing
+                                            value:
+                                                step: dependency_source
                                     state: ready_for_approval
                                     target_branch: Occaecati distinctio nihil quod.
                                     worker_action: resume
@@ -33522,6 +33540,12 @@ paths:
                                               module: "35"
                                               resolved_version: o
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
+                                running_check:
+                                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                                    progress:
+                                        type: preparing
+                                        value:
+                                            step: dependency_source
                                 state: ready_for_approval
                                 target_branch: Odit qui quis sequi consectetur.
                                 worker_action: resume
@@ -33713,6 +33737,12 @@ paths:
                                               module: "35"
                                               resolved_version: o
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
+                                running_check:
+                                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                                    progress:
+                                        type: preparing
+                                        value:
+                                            step: dependency_source
                                 state: ready_for_approval
                                 target_branch: Nostrum voluptatem in dolore est commodi accusantium.
                                 worker_action: resume
@@ -33983,6 +34013,12 @@ paths:
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: passed
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
+                                running_check:
+                                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                                    progress:
+                                        type: preparing
+                                        value:
+                                            step: dependency_source
                                 state: ready_for_approval
                                 target_branch: Ipsa itaque culpa voluptatem nemo voluptatem autem.
                                 worker_action: resume
@@ -36428,6 +36464,12 @@ paths:
                                                   module: "35"
                                                   resolved_version: o
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: preparing
+                                            value:
+                                                step: dependency_source
                                     state: ready_for_approval
                                     target_branch: Occaecati distinctio nihil quod.
                                     worker_action: resume
@@ -57416,6 +57458,7 @@ components:
                         - modules
                         - dependency_source
                         - dependencies
+                        - repair_design
             description: Highbay is checking the selected commit's dependencies or preparing its module for tests.
             example:
                 step: dependency_source
@@ -78405,6 +78448,8 @@ components:
                     description: Identifier for reading the diff, approving, or discarding this repair.
                     example: 7704542efcce2b9fb23190347d0a500a
                     pattern: ^[0-9a-f]{32}$
+                running_check:
+                    $ref: '#/components/schemas/RunningRepositoryCheck'
                 state:
                     type: string
                     description: Progress of the isolated repair.
@@ -78521,6 +78566,12 @@ components:
                               module: "35"
                               resolved_version: o
                 repair_id: 7704542efcce2b9fb23190347d0a500a
+                running_check:
+                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                    progress:
+                        type: preparing
+                        value:
+                            step: dependency_source
                 state: ready_for_approval
                 target_branch: Occaecati distinctio nihil quod.
                 worker_action: resume
@@ -86827,10 +86878,11 @@ components:
                             value:
                                 type: string
                                 description: An observed Highbay operation, including a passing verification result that does not require action.
-                                example: build_setup
+                                example: baseline
                                 enum:
                                     - initializing
                                     - baseline
+                                    - repair_check
                                     - build_setup
                                     - verification_running
                                     - verification_passed
@@ -88796,6 +88848,12 @@ components:
                                   module: "35"
                                   resolved_version: o
                     repair_id: 7704542efcce2b9fb23190347d0a500a
+                    running_check:
+                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                        progress:
+                            type: preparing
+                            value:
+                                step: dependency_source
                     state: ready_for_approval
                     target_branch: Occaecati distinctio nihil quod.
                     worker_action: resume

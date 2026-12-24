@@ -26,19 +26,20 @@ export function RunningCheckBadge({ running }: { running: RunningRepositoryCheck
 // from Highbay. outdated provides the wording for a settled check or an
 // earlier commit, whose progress moves to the contact line. The notice keeps
 // its focus when a restarted check begins. holds follows while Stop can be used.
-export function RunningCheckNotice({ running, id, outdated, holds }: {
+export function RunningCheckNotice({ running, id, outdated, holds, label }: {
   running?: RunningRepositoryCheck;
   id: string;
   outdated?: string;
   holds?: string;
+  label?: string;
 }) {
   const contact = checkContact(useServerContact(), running);
   const reconnecting = contact?.state === "reconnecting";
   const progress = running === undefined ? undefined : runningCheckStatus(running, reconnecting);
   const unobserved = running?.progress.type === "unobserved";
-  const wait = reconnecting ? unobserved ? "Reconnecting to Highbay." : "Stop is available after reconnecting."
+  const wait = reconnecting ? holds === undefined ? "Reconnecting to Highbay." : "Stop is available after reconnecting."
     : contact?.state === "stale" ? "Waiting for an update from Highbay." : unobserved ? unobservedCheckDetail : undefined;
-  const status = outdated ?? [progress, wait].filter(Boolean).join(" ");
+  const status = outdated ?? [label, progress, wait].filter(Boolean).join(" ");
   const contactLine = contact === undefined ? undefined
     : `${contact.state === "recent" ? "Contact" : "Last contact"} with Highbay ${contactTime(contact.at)}`;
   const observation = [outdated === undefined ? undefined : progress, contactLine].filter(Boolean).join(" ");
@@ -54,5 +55,5 @@ export function RunningCheckNotice({ running, id, outdated, holds }: {
 // checkContact returns the contact when the page confirmed it while showing
 // this check, so a contact from an earlier check never describes this one.
 function checkContact(contact: ServerContact | undefined, running: RunningRepositoryCheck | undefined) {
-  return running !== undefined && contact?.opID === running.op_id ? contact : undefined;
+  return running !== undefined && contact?.opIDs.includes(running.op_id) ? contact : undefined;
 }

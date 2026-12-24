@@ -28586,6 +28586,9 @@ func unmarshalTestRepairResponseBodyToHighbayTestRepair(v *TestRepairResponseBod
 	if v.Candidate != nil {
 		res.Candidate = unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(v.Candidate)
 	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = unmarshalRunningRepositoryCheckResponseBodyToHighbayRunningRepositoryCheck(v.RunningCheck)
+	}
 	switch string(v.Approval.Kind()) {
 	case "available":
 		actual, _ := v.Approval.AsAvailable()

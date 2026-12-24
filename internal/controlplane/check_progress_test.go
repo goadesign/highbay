@@ -12,6 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -221,6 +222,43 @@ func TestObserveCheckProgress(t *testing.T) {
 	assert.Nil(t, c.runningCheck.Load(), "progress after the outcome is dropped")
 	_, ok = c.runningCheckProgress("a").AsUnobserved()
 	assert.True(t, ok)
+}
+
+// TestRunningRepairProgress keeps the original test run separate from the
+// candidate and from the first-use check. Saved evidence ends live progress.
+func TestRunningRepairProgress(t *testing.T) {
+	const repairID = "repair"
+	candidate := newRunningRepairCheck("candidate")
+	proof := newRunningRepairCheck("original")
+	c := &ControlPlane{repositoryWork: &repositoryWorkTask{id: repairID, repairCheck: candidate}}
+	c.activeAdoptionBaseline, c.stopActiveCheck = "baseline", func(error) {}
+	c.beginRunningCheck("baseline", checkStepSource)
+	repair := testRepairRecord{ID: repairID, State: "checking", Candidate: &genhighbay.RepairCandidate{
+		CandidateCheck: &genhighbay.RepairCheck{OpID: "candidate", State: "running"},
+	}}
+	candidate.observe(checkHelperProgress{Step: checkStepTests, Packages: &goTestPackageCounts{Finished: 4}})
+	running := c.runningRepairProgress(repair)
+	require.NotNil(t, running)
+	tests, ok := running.Progress.AsTesting()
+	require.True(t, ok)
+	assert.Equal(t, 4, tests.Finished)
+
+	repair.Candidate.CandidateCheck.State = "passed"
+	repair.Candidate.OriginalTestProof = &genhighbay.RepairCheck{OpID: "original", State: "running"}
+	assert.Nil(t, c.runningRepairProgress(repair), "outdated candidate output cannot describe the original tests")
+	c.repositoryWork.repairCheck = proof
+	candidate.observe(checkHelperProgress{Step: checkStepTests, Packages: &goTestPackageCounts{Finished: 9}})
+	running = c.runningRepairProgress(repair)
+	require.NotNil(t, running)
+	assert.Equal(t, "original", running.OpID)
+	preparing, ok := running.Progress.AsPreparing()
+	require.True(t, ok)
+	assert.EqualValues(t, checkStepSource, preparing.Step)
+	_, ok = c.runningCheckProgress("baseline").AsPreparing()
+	assert.True(t, ok, "the first-use check remains independent")
+
+	repair.State = "ready_for_approval"
+	assert.Nil(t, c.runningRepairProgress(repair))
 }
 
 // Write keeps one record per line, or fails without keeping anything.

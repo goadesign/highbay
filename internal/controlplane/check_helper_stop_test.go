@@ -145,7 +145,7 @@ func TestHelperResultStandsOnceItsFilesAreRecovered(t *testing.T) {
 			ctx, span := tp.Tracer("test").Start(t.Context(), "check")
 			id := newOperationID()
 			var scratch string
-			result, err := cp.runExportedModuleCheck(ctx, id, checkToolBaseline, func(source string, evidence *os.Root) (string, error) {
+			result, err := cp.runExportedModuleCheck(ctx, id, checkToolBaseline, nil, func(source string, evidence *os.Root) (string, error) {
 				if dir := filepath.Dir(source); dir != evidence.Name() {
 					scratch = dir
 					t.Cleanup(func() {
@@ -229,7 +229,7 @@ func TestRepairSetupVerdictStandsOnceItsFilesAreRecovered(t *testing.T) {
 				return cmd
 			}
 			var scratch string
-			result, err := cp.runExportedModuleCheck(t.Context(), newOperationID(), checkToolOriginalTests,
+			result, err := cp.runExportedModuleCheck(t.Context(), newOperationID(), checkToolOriginalTests, nil,
 				func(source string, evidence *os.Root) (string, error) {
 					if dir := filepath.Dir(source); dir != evidence.Name() {
 						scratch = dir
@@ -320,7 +320,7 @@ func TestKeptActiveMarkerOutranksTheHelpersReport(t *testing.T) {
 				}()
 			}
 			id := newOperationID()
-			result, err := cp.runExportedModuleCheck(ctx, id, tc.tool, func(source string, _ *os.Root) (string, error) {
+			result, err := cp.runExportedModuleCheck(ctx, id, tc.tool, nil, func(source string, _ *os.Root) (string, error) {
 				return "", os.WriteFile(filepath.Join(source, "go.mod"), []byte("module example.test/source\n"), 0o600)
 			})
 			span.End()

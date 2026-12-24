@@ -7589,7 +7589,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The current server is checking design dependencies or preparing the module for tests. stop_repository_check can stop it.",
+		Description: "The current server is checking design dependencies or preparing the module for tests.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -7611,7 +7611,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "go test is running. stop_repository_check can stop it.",
+		Description: "go test is running.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -7644,7 +7644,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "stop_repository_check refuses this check.",
+		Description: "The current server cannot follow the earlier first-use check.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -9329,7 +9329,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The current server is checking design dependencies or preparing the module for tests. stop_repository_check can stop it.",
+		Description: "The current server is checking design dependencies or preparing the module for tests.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -9351,7 +9351,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "go test is running. stop_repository_check can stop it.",
+		Description: "go test is running.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -9384,7 +9384,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "stop_repository_check refuses this check.",
+		Description: "The current server cannot follow the earlier first-use check.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -18582,7 +18582,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The current server is checking design dependencies or preparing the module for tests. stop_repository_check can stop it.",
+		Description: "The current server is checking design dependencies or preparing the module for tests.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -18604,7 +18604,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "go test is running. stop_repository_check can stop it.",
+		Description: "go test is running.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -18637,7 +18637,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "stop_repository_check refuses this check.",
+		Description: "The current server cannot follow the earlier first-use check.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -86527,11 +86527,11 @@ func validateBeginChangeResultRunningRepositoryCheckTransportProgressJSONValue(p
 	}
 	switch discriminator {
 	case "preparing":
-		return validateBeginChangeResultRepositoryCheckPreparationTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The current server is checking design dependencies or preparing the module for tests. stop_repository_check can stop it.")
+		return validateBeginChangeResultRepositoryCheckPreparationTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The current server is checking design dependencies or preparing the module for tests.")
 	case "testing":
-		return validateBeginChangeResultGoTestPackagesTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "go test is running. stop_repository_check can stop it.")
+		return validateBeginChangeResultGoTestPackagesTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "go test is running.")
 	case "unobserved":
-		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "stop_repository_check refuses this check.")
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The current server cannot follow the earlier first-use check.")
 	default:
 		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"preparing", "testing", "unobserved"})
 	}

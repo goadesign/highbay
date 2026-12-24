@@ -111185,7 +111185,8 @@ enum: [
 "source",
 "modules",
 "dependency_source",
-"dependencies"
+"dependencies",
+"repair_design"
 ]
 }
 },
@@ -116722,6 +116723,9 @@ additionalProperties: !1
 repair_id: {
 type: "string"
 },
+running_check: {
+$ref: "#/$defs/RunningRepositoryCheck"
+},
 state: {
 type: "string",
 enum: [
@@ -118861,6 +118865,7 @@ type: "string",
 enum: [
 "initializing",
 "baseline",
+"repair_check",
 "build_setup",
 "verification_running",
 "verification_passed"
@@ -121491,6 +121496,10 @@ return adoption === void 0 || adoption.repository.commit === void 0 || adoption.
 function canDiscardTestRepair(repair) {
 return repair.state !== "merging" && repair.state !== "merged" && repair.state !== "discarding" && repair.state !== "discarded";
 }
+function isRunningOriginalTestProof(repair) {
+let operation = repair?.running_check?.op_id;
+return operation !== void 0 && operation === repair?.candidate?.original_test_proof?.op_id;
+}
 function partitionRepairFiles(files) {
 let tests = [], manifests = [], production = [];
 for (let file2 of files)
@@ -122094,7 +122103,8 @@ let steps = {
 source: "Copying the committed module",
 modules: "Downloading Go modules",
 dependency_source: "Preparing the repository for the dependency check",
-dependencies: "Checking Go dependencies"
+dependencies: "Checking Go dependencies",
+repair_design: "Evaluating the committed design"
 };
 return "".concat(steps[progress.value.step]).concat(heard, ".");
 }
@@ -125232,7 +125242,11 @@ var import_react40 = __toESM(require_react());
 
 var import_react39 = __toESM(require_react()), staleAfterMS = 1e4, contact, staleTimer, listeners2 = /* @__PURE__ */ new Set();
 function confirmServerContact(shown2, answered = shown2?.version, now = Date.now()) {
-shown2 === null || shown2.version !== answered || (clearTimeout(staleTimer), contact = { opID: shown2.adoption?.running_check?.op_id, at: now, state: "recent" }, staleTimer = setTimeout(markStale, staleAfterMS), publish2());
+shown2 === null || shown2.version !== answered || (clearTimeout(staleTimer), contact = {
+opIDs: [shown2.adoption?.running_check?.op_id, shown2.test_repair?.running_check?.op_id],
+at: now,
+state: "recent"
+}, staleTimer = setTimeout(markStale, staleAfterMS), publish2());
 }
 function loseServerContact() {
 clearTimeout(staleTimer), staleTimer = void 0, !(contact === void 0 || contact.state === "reconnecting") && (contact = { ...contact, state: "reconnecting" }, publish2());
@@ -125265,8 +125279,8 @@ default:
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "accent", children: "Running" });
 }
 }
-function RunningCheckNotice({ running, id, outdated, holds }) {
-let contact2 = checkContact(useServerContact(), running), reconnecting = contact2?.state === "reconnecting", progress = running === void 0 ? void 0 : runningCheckStatus(running, reconnecting), unobserved = running?.progress.type === "unobserved", wait = reconnecting ? unobserved ? "Reconnecting to Highbay." : "Stop is available after reconnecting." : contact2?.state === "stale" ? "Waiting for an update from Highbay." : unobserved ? unobservedCheckDetail : void 0, status = outdated ?? [progress, wait].filter(Boolean).join(" "), contactLine = contact2 === void 0 ? void 0 : "".concat(contact2.state === "recent" ? "Contact" : "Last contact", " with Highbay ").concat(contactTime(contact2.at)), observation = [outdated === void 0 ? void 0 : progress, contactLine].filter(Boolean).join(" ");
+function RunningCheckNotice({ running, id, outdated, holds, label }) {
+let contact2 = checkContact(useServerContact(), running), reconnecting = contact2?.state === "reconnecting", progress = running === void 0 ? void 0 : runningCheckStatus(running, reconnecting), unobserved = running?.progress.type === "unobserved", wait = reconnecting ? holds === void 0 ? "Reconnecting to Highbay." : "Stop is available after reconnecting." : contact2?.state === "stale" ? "Waiting for an update from Highbay." : unobserved ? unobservedCheckDetail : void 0, status = outdated ?? [label, progress, wait].filter(Boolean).join(" "), contactLine = contact2 === void 0 ? void 0 : "".concat(contact2.state === "recent" ? "Contact" : "Last contact", " with Highbay ").concat(contactTime(contact2.at)), observation = [outdated === void 0 ? void 0 : progress, contactLine].filter(Boolean).join(" ");
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)(import_jsx_runtime62.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { id, className: "adoption-baseline-copy", role: running === void 0 ? "status" : void 0, tabIndex: -1, children: status }),
 observation === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", children: observation }),
@@ -125274,7 +125288,7 @@ holds === void 0 || reconnecting ? null : /* @__PURE__ */ (0, import_jsx_runtime
 ] });
 }
 function checkContact(contact2, running) {
-return running !== void 0 && contact2?.opID === running.op_id ? contact2 : void 0;
+return running !== void 0 && contact2?.opIDs.includes(running.op_id) ? contact2 : void 0;
 }
 
 var import_jsx_runtime63 = __toESM(require_jsx_runtime()), checkActionLabels = {
@@ -128789,7 +128803,7 @@ onOpenOutput,
 onOpenBaselineOutput,
 onRefresh
 }) {
-let headingID2 = (0, import_react50.useId)(), headingRef = (0, import_react50.useRef)(null), recoverFocus = useFocusOnRemoval(headingRef), confirmID = (0, import_react50.useId)(), dependencyUpdate = repair.reason.type === "dependency_floor", workName = dependencyUpdate ? "update" : "repair", mergeName = dependencyUpdate ? "update" : "fix", startingCheck = repairStartingBaseline(repair), underwayCheck = underway ? startingCheck : void 0, baseShort = shortCommit(repair.base_commit), candidate = repair.candidate, sharedProof = sharedOriginalTestProof(candidate), candidateShort = shortCommit(candidate?.commit), partitioned = candidate === void 0 ? null : partitionRepairFiles(candidate.changed_files), hasModifiedOrDeletedTests = partitioned !== null && partitioned.tests.some((file2) => file2.change !== "added"), confirmKey = repairConfirmationKey(repair), needsConfirmation = candidate !== void 0 && requiresDeliberateRepairConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, canApproveNow = repair.state === "ready_for_approval" && repair.approval.type === "available" && candidate !== void 0 && diffProblem === void 0, status = repairStatusSummary(repair, canApproveNow), showUnavailableReason = repair.state === "ready_for_approval" && repair.approval.type === "unavailable", approvalReasonVisible = repair.state === "ready_for_approval" && (diffProblem !== void 0 || showUnavailableReason), showResume = repair.worker_action !== "none", showDiscard = canDiscardTestRepair(repair), busy = disabled || pending !== null, checkingCandidate = candidate?.candidate_check.state === "running", showTopResume = !canApproveNow && showResume, showTopDiscard = !canApproveNow && showDiscard, totalChangedFiles = candidate?.changed_files.length ?? 0, canReviewFiles = totalChangedFiles > 0 && repair.state !== "discarding" && repair.state !== "discarded", showTopActions = startingCheck !== void 0 || showTopResume || canReviewFiles || showTopDiscard;
+let headingID2 = (0, import_react50.useId)(), checkNoticeID = (0, import_react50.useId)(), headingRef = (0, import_react50.useRef)(null), recoverFocus = useFocusOnRemoval(headingRef), confirmID = (0, import_react50.useId)(), dependencyUpdate = repair.reason.type === "dependency_floor", workName = dependencyUpdate ? "update" : "repair", mergeName = dependencyUpdate ? "update" : "fix", startingCheck = repairStartingBaseline(repair), underwayCheck = underway ? startingCheck : void 0, baseShort = shortCommit(repair.base_commit), candidate = repair.candidate, running = repair.running_check, checkingOriginal = isRunningOriginalTestProof(repair), sharedProof = sharedOriginalTestProof(candidate), candidateShort = shortCommit(candidate?.commit), partitioned = candidate === void 0 ? null : partitionRepairFiles(candidate.changed_files), hasModifiedOrDeletedTests = partitioned !== null && partitioned.tests.some((file2) => file2.change !== "added"), confirmKey = repairConfirmationKey(repair), needsConfirmation = candidate !== void 0 && requiresDeliberateRepairConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, canApproveNow = repair.state === "ready_for_approval" && repair.approval.type === "available" && candidate !== void 0 && diffProblem === void 0, status = repairStatusSummary(repair, canApproveNow), showUnavailableReason = repair.state === "ready_for_approval" && repair.approval.type === "unavailable", approvalReasonVisible = repair.state === "ready_for_approval" && (diffProblem !== void 0 || showUnavailableReason), showResume = repair.worker_action !== "none", showDiscard = canDiscardTestRepair(repair), busy = disabled || pending !== null, checkingCandidate = candidate?.candidate_check.state === "running", showTopResume = !canApproveNow && showResume, showTopDiscard = !canApproveNow && showDiscard, totalChangedFiles = candidate?.changed_files.length ?? 0, canReviewFiles = totalChangedFiles > 0 && repair.state !== "discarding" && repair.state !== "discarded", showTopActions = startingCheck !== void 0 || showTopResume || canReviewFiles || showTopDiscard;
 return /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(
 "section",
 {
@@ -128819,16 +128833,24 @@ dependencyUpdate ? "Update commit" : "Repair commit",
 totalChangedFiles > 0 ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("span", { children: totalChangedFiles === 1 ? "1 changed file" : "".concat(totalChangedFiles, " changed files") }) : null
 ] })
 ] }),
-approvalReasonVisible ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Badge, { variant: status.badgeVariant, children: status.badgeLabel })
+approvalReasonVisible ? null : running === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Badge, { variant: status.badgeVariant, children: status.badgeLabel }) : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(RunningCheckBadge, { running })
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("h2", { id: headingID2, ref: headingRef, tabIndex: -1, children: underwayCheck.module_path === "." ? "Failing baseline tests" : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(import_jsx_runtime73.Fragment, { children: [
 "Failing tests in ",
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("code", { children: underwayCheck.module_path })
 ] }) }),
-underwayCheck === void 0 ? approvalReasonVisible ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "repair-copy", children: status.detail }) : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("p", { className: "repair-copy", children: [
+underwayCheck === void 0 ? approvalReasonVisible || running !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "repair-copy", children: status.detail }) : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("p", { className: "repair-copy", children: [
 "Highbay works in a separate copy. Changes reach ",
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("code", { children: repair.target_branch }),
 " only if you approve the fix."
 ] }),
+running === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
+RunningCheckNotice,
+{
+running,
+id: checkNoticeID,
+label: checkingOriginal ? "Original tests against the ".concat(mergeName, ".") : void 0
+}
+),
 diffProblem !== void 0 && candidate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
 ReviewDiffNotice,
 {
@@ -128896,7 +128918,7 @@ children: pending === "discard" ? "Discarding\u2026" : "Discard ".concat(workNam
 ] }) : null,
 !canApproveNow && error62 !== null ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }) : null,
 candidate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "repair-evidence", children: [
-dependencyUpdate && checkingCandidate ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "repair-checks", children: [
+checkingCandidate && (dependencyUpdate || running !== void 0) ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "repair-checks", children: [
 candidate.design_check === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("section", { className: "repair-check", children: [
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("h3", { children: "Design check" }),
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { children: candidate.design_check.message }),
@@ -128925,7 +128947,7 @@ disabled,
 onOpenOutput
 }
 ),
-candidate.original_test_proof === void 0 || sharedProof !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
+candidate.original_test_proof === void 0 || sharedProof !== void 0 || checkingOriginal ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
 RepairCheckCard,
 {
 heading: "Original tests against the ".concat(mergeName),
@@ -131891,7 +131913,7 @@ let open2 = finished && run !== void 0 ? {
 label: "Open",
 onClick: () => onNavigate({ kind: "verdict", id: run.change_id, runID: run.run_id })
 } : void 0;
-return [describeOperation(actor.value, open2, run?.run_id, runningCheckFor(workspace.adoption, workspace.adoption?.baseline?.op_id))];
+return [describeOperation(actor.value, open2, run?.run_id, workspace, props.disconnected)];
 });
 return presented.length === 0 ? [] : [{ id, title: onPage ? void 0 : title, onPage, presented }];
 });
@@ -132411,14 +132433,15 @@ actions: []
 }
 };
 }
-function describeOperation(kind, open2, runID, running) {
+function describeOperation(kind, open2, runID, workspace, disconnected) {
 let operation = {
 initializing: "Preparing the project",
 baseline: "Checking the repository",
+repair_check: isRunningOriginalTestProof(workspace.test_repair) ? "Checking the original tests" : workspace.test_repair?.reason.type === "dependency_floor" ? "Checking the dependency update" : "Checking the fix",
 build_setup: "Preparing the build",
 verification_running: "Checking the build",
 verification_passed: "Verification passed"
-}[kind], detail = kind === "baseline" && running !== void 0 ? "".concat(operation, " \xB7 ").concat(runningCheckStatus(running)) : operation;
+}[kind], running = kind === "repair_check" ? workspace.test_repair?.running_check : kind === "baseline" ? runningCheckFor(workspace.adoption, workspace.adoption?.baseline?.op_id) : void 0, detail = running === void 0 ? operation : "".concat(operation, " \xB7 ").concat(runningCheckStatus(running, disconnected));
 return {
 runID,
 row: { title: "Highbay", detail, tone: kind === "verification_passed" ? "done" : "working", announcement: detail, action: open2 },

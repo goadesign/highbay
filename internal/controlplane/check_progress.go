@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -19,10 +20,10 @@ import (
 
 type (
 	// checkHelperProgress is one progress record. The helper sends the
-	// modules and tests steps; the server records the source step itself when
-	// it accepts the check, before any helper starts.
+	// module and test steps. The server reports the work it owns before the
+	// helper starts, including export and evaluation of a dependency update.
 	checkHelperProgress struct {
-		// Step is checkStepSource, checkStepModules or checkStepTests.
+		// Step names the work this check has reached.
 		Step string `json:"step"`
 		// Packages counts what go test reported. Present exactly when Step is
 		// checkStepTests.
@@ -46,7 +47,7 @@ type (
 		// mu orders writes from the command's copy goroutine against the
 		// caller's read after Wait.
 		mu sync.Mutex
-		// tool is the helper's operation; only a baseline sends progress.
+		// tool is the helper operation the stream accepts progress from.
 		tool string
 		// observe receives each valid progress record; nil drops them. It
 		// runs under mu and must not block.
@@ -94,6 +95,15 @@ type (
 		// progress is what the check reported last.
 		progress checkHelperProgress
 	}
+
+	// runningRepairCheck carries one operation's progress for the running
+	// repository task. Only callbacks from this operation hold its pointer.
+	runningRepairCheck struct {
+		// opID names this candidate or original test execution.
+		opID string
+		// progress is the latest phase or package counts it has reported.
+		progress atomic.Pointer[checkHelperProgress]
+	}
 )
 
 const (
@@ -108,6 +118,8 @@ const (
 	checkStepDependencySource = "dependency_source"
 	// checkStepDependencies checks the selected commit's dependency graph.
 	checkStepDependencies = "dependencies"
+	// checkStepRepairDesign is the server's evaluation of the update's design.
+	checkStepRepairDesign = "repair_design"
 	// checkProgressInterval is the least time between two package-count
 	// records, which bounds how often a running check changes the workspace.
 	checkProgressInterval = 5 * time.Second
@@ -255,7 +267,7 @@ func (s *checkHelperStream) record(line []byte) {
 		s.result = append([]byte(nil), line...)
 		return
 	}
-	if s.tool != checkToolBaseline {
+	if s.tool != checkToolBaseline && s.tool != checkToolRepair && s.tool != checkToolOriginalTests {
 		s.err = fmt.Errorf("a %s helper reports no progress", s.tool)
 		return
 	}
@@ -334,4 +346,34 @@ func (c *ControlPlane) runningCheckProgress(opID string) genhighbay.RepositoryCh
 		return observed.progress.view()
 	}
 	return genhighbay.NewRepositoryCheckProgressUnobserved(&genhighbay.UnobservedRepositoryCheck{})
+}
+
+// newRunningRepairCheck starts reporting when a committed check begins its
+// private export. The task drops the observation when the operation settles.
+func newRunningRepairCheck(opID string) *runningRepairCheck {
+	check := &runningRepairCheck{opID: opID}
+	check.observe(checkHelperProgress{Step: checkStepSource})
+	return check
+}
+
+// observe replaces this operation's report without blocking its helper.
+func (check *runningRepairCheck) observe(progress checkHelperProgress) {
+	check.progress.Store(&progress)
+}
+
+// runningRepairProgress describes the operation still running in the saved
+// repair. A superseded report cannot describe a different check. Caller holds mu.
+func (c *ControlPlane) runningRepairProgress(repair testRepairRecord) *genhighbay.RunningRepositoryCheck {
+	if repair.State != "checking" || repair.Candidate == nil {
+		return nil
+	}
+	running := repair.Candidate.CandidateCheck
+	if proof := repair.Candidate.OriginalTestProof; proof != nil && proof.State == "running" {
+		running = proof
+	}
+	task := c.repositoryTask(string(repair.ID))
+	if running.State != "running" || task == nil || task.repairCheck == nil || task.repairCheck.opID != running.OpID {
+		return nil
+	}
+	return &genhighbay.RunningRepositoryCheck{OpID: running.OpID, Progress: task.repairCheck.progress.Load().view()}
 }

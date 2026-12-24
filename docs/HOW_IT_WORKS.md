@@ -222,7 +222,10 @@ observed repository class, module path, commit, and any readiness findings:
   tests and verifies that the starting commit's test packages were checked
   against the fix. One execution supplies both results when the tests and fixtures
   are identical. Changed tests or fixtures require a separate run with the
-  originals. Discover shows the evidence and counts changed files by category.
+  originals. While Highbay checks a repair, Discover and Activity show what
+  the active run is doing and the test package counts it has reported. A
+  separate run of the original tests starts its own count. Discover also
+  shows the saved evidence and counts changed files by category.
   Select **Review files** to search the checked paths. Open a file to compare it
   with the starting commit. **Back to files** returns to the same search and
   row. Select **Open complete file** to read the checked version,

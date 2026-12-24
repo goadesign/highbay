@@ -5,8 +5,8 @@ import . "goa.design/goa/v3/dsl"
 
 // RepositoryCheckStep names work a running repository check reports outside Go tests.
 var RepositoryCheckStep = Type("RepositoryCheckStep", String, func() {
-	Description("source: Highbay copies the committed module and reads its service imports. modules: Go downloads the module's dependencies. dependency_source: Highbay prepares the checked repository for dependency resolution. dependencies: Highbay checks the selected commit's Go dependency graph.")
-	Enum("source", "modules", "dependency_source", "dependencies")
+	Description("source: Highbay copies the committed module. modules: Go prepares dependencies and selects test packages. dependency_source: Highbay prepares the checked repository for dependency resolution. dependencies: Highbay checks the selected commit's Go dependency graph. repair_design: Highbay evaluates a dependency update's committed design.")
+	Enum("source", "modules", "dependency_source", "dependencies", "repair_design")
 })
 
 // RepositoryCheckPreparation reports a dependency check or preparation for tests.
@@ -39,9 +39,9 @@ var RunningRepositoryCheck = Type("RunningRepositoryCheck", func() {
 	Attribute("op_id", String, "Operation ID of the running check this observation describes.")
 	OneOf("progress", "What the check reported last, or that Highbay cannot observe it.", func() {
 		TypeName("RepositoryCheckProgress")
-		Attribute("preparing", RepositoryCheckPreparation, "The current server is checking design dependencies or preparing the module for tests. stop_repository_check can stop it.")
-		Attribute("testing", GoTestPackages, "go test is running. stop_repository_check can stop it.")
-		Attribute("unobserved", UnobservedRepositoryCheck, "stop_repository_check refuses this check.")
+		Attribute("preparing", RepositoryCheckPreparation, "The current server is checking design dependencies or preparing the module for tests.")
+		Attribute("testing", GoTestPackages, "go test is running.")
+		Attribute("unobserved", UnobservedRepositoryCheck, "The current server cannot follow the earlier first-use check.")
 	})
 	Required("op_id", "progress")
 })

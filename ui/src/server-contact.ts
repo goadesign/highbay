@@ -7,8 +7,8 @@ import type { WorkspaceOverview } from "./types";
 
 // ServerContact is the page's last confirmed contact with the server.
 export interface ServerContact {
-  // opID names the running check the confirmed workspace showed, if any.
-  opID: string | undefined;
+  // opIDs name the independent checks the confirmed workspace showed.
+  opIDs: readonly (string | undefined)[];
   // at is when the answer arrived, in milliseconds since the epoch.
   at: number;
   // state is "recent" until staleAfterMS passes without a newer answer
@@ -31,11 +31,15 @@ const listeners = new Set<() => void>();
 // version, while the page shows shown: a read that returned shown itself, or
 // a wait that found answered unchanged. An answer about any other version,
 // such as a wait a newer read overtook, proves nothing about what the page
-// shows and is ignored. The contact names the running check shown has.
+// shows and is ignored. The contact names the running checks it confirmed.
 export function confirmServerContact(shown: WorkspaceOverview | null, answered = shown?.version, now = Date.now()) {
   if (shown === null || shown.version !== answered) return;
   clearTimeout(staleTimer);
-  contact = { opID: shown.adoption?.running_check?.op_id, at: now, state: "recent" };
+  contact = {
+    opIDs: [shown.adoption?.running_check?.op_id, shown.test_repair?.running_check?.op_id],
+    at: now,
+    state: "recent",
+  };
   staleTimer = setTimeout(markStale, staleAfterMS);
   publish();
 }

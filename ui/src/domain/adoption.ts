@@ -360,6 +360,7 @@ export function runningCheckStatus({ progress }: RunningRepositoryCheck, lastHea
         modules: "Downloading Go modules",
         dependency_source: "Preparing the repository for the dependency check",
         dependencies: "Checking Go dependencies",
+        repair_design: "Evaluating the committed design",
       } satisfies Record<typeof progress.value.step, string>;
       return `${steps[progress.value.step]}${heard}.`;
     }

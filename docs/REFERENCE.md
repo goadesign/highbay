@@ -2484,6 +2484,13 @@ changes the workspace version, so an open
 [`wait_for_changes`](#wait_for_changes) returns. The field is absent once
 the check stops reporting as running.
 
+While this server checks a Test Repair, `test_repair.running_check` follows
+the candidate's operation, then the original tests' operation if they need
+a separate run. A dependency update also reports the `repair_design` step
+while Highbay evaluates the committed design. The workspace uses these
+reports for the Highbay row in Activity. The repair's saved candidate and
+test evidence keep their own verdicts and output IDs.
+
 The workspace includes the cause of an incomplete baseline when Highbay
 recorded it. `time_limit` means an `interrupted` check reached its deadline.
 `dependency_preparation` and `service_imports_unreadable` identify a

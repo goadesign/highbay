@@ -22416,6 +22416,9 @@ func marshalHighbayTestRepairToTestRepairResponseBody(v *highbay.TestRepair) *Te
 	if v.Candidate != nil {
 		res.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(v.Candidate)
 	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = marshalHighbayRunningRepositoryCheckToRunningRepositoryCheckResponseBody(v.RunningCheck)
+	}
 	if v.Approval.Kind() != "" {
 		switch string(v.Approval.Kind()) {
 		case "available":
