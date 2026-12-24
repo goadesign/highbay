@@ -5249,42 +5249,64 @@ async function checkStartingSourceResize(tab, input, source, capture) {
     window.startingSourcePlace = { line, inset: bounds.top - viewport.top, width: code.clientWidth };
     return code.scrollTop > 0;
   })()`;
-  const samePlace = (wider) => `(() => {
+  const observe = `(() => {
     const code = ${source};
     const { line, inset, width } = window.startingSourcePlace;
     const viewport = code.getBoundingClientRect();
     const bounds = line.getBoundingClientRect();
-    return code.contains(line.startContainer) && document.activeElement === code &&
-      (${wider} ? code.clientWidth > width : code.clientWidth === width) &&
-      bounds.bottom > viewport.top && bounds.top < viewport.bottom && Math.abs(bounds.top - viewport.top - inset) <= 1;
+    const caret = document.caretPositionFromPoint(viewport.left + code.clientWidth / 2, viewport.top + 5);
+    return {
+      placement: (${pane}).dataset.place,
+      width: code.clientWidth, startingWidth: width, height: code.clientHeight,
+      sourceOffset: code.scrollTop, paneOffset: code.closest('.dp-body').scrollTop,
+      focus: document.activeElement === code ? 'checked source' : document.activeElement?.tagName,
+      savedCharacter: line.toString(), savedInset: inset, currentInset: bounds.top - viewport.top,
+      savedCharacterVisible: code.contains(line.startContainer) && bounds.bottom > viewport.top && bounds.top < viewport.bottom,
+      firstVisibleLine: caret?.offsetNode.parentElement?.closest('[data-line]')?.dataset.line,
+    };
   })()`;
+  const record = {};
+  async function resize(width, placement) {
+    await setViewport(tab, width, 844);
+    const immediate = await evaluate(tab, observe);
+    const settled = await until(tab, `(() => {
+      const place = ${observe};
+      const measuredWidth = ${placement === "sheet"} ? place.width > place.startingWidth : place.width === place.startingWidth;
+      return place.placement === ${JSON.stringify(placement)} && measuredWidth && place.focus === 'checked source' &&
+        place.savedCharacterVisible && Math.abs(place.currentInset - place.savedInset) <= 1;
+    })()`);
+    record[width] = { immediate, settled: await evaluate(tab, observe) };
+    if (input.capture_directory) {
+      await captureScreenshot(tab, path.join(input.capture_directory, `${capture}-${placement}-${width}.png`));
+    }
+    return !settled.timed_out;
+  }
   try {
     if ((await until(tab, sample)).timed_out) throw new Error("The narrow checked file did not show a scrolled source line");
-    if (input.capture_directory) await captureScreenshot(tab, path.join(input.capture_directory, `${capture}-split-824.png`));
-    await setViewport(tab, 823, 844);
-    if ((await until(tab, `(${pane})?.dataset.place === 'sheet' && ${samePlace(true)}`)).timed_out) {
-      throw new Error("Opening the sheet moved the visible checked source text");
-    }
-    if (input.capture_directory) await captureScreenshot(tab, path.join(input.capture_directory, `${capture}-sheet-823.png`));
-    await setViewport(tab, 824, 844);
-    if ((await until(tab, `(${pane})?.dataset.place === 'side' && ${samePlace(false)}`)).timed_out) {
-      throw new Error("Returning to the split moved the visible checked source text");
+    record.before = await evaluate(tab, observe);
+    if (input.capture_directory) await captureScreenshot(tab, path.join(input.capture_directory, `${capture}-side-before-824.png`));
+    const sheet = await resize(823, "sheet");
+    const side = await resize(824, "side");
+    if (!sheet || !side) {
+      throw new Error("Resizing changed the checked source reading position: " + JSON.stringify(record));
     }
   } finally {
+    if (input.capture_directory) {
+      fs.writeFileSync(path.join(input.capture_directory, `${capture}-resize.json`), JSON.stringify(record, null, 2));
+    }
     await evaluate(tab, "delete window.startingSourcePlace; true");
   }
 }
 
-// Compare the same starting result in Work and in its saved repair at 601px.
-async function captureStartingReaderAt601(tab, directory, where) {
-  const content = `document.querySelector('[data-baseline-output] .baseline-source-file')?.textContent`;
-  if ((await until(tab, `(${content})?.includes('t.Fatal("wrong")')`)).timed_out) {
-    throw new Error("The starting result had no checked source to compare at 601px");
+// Compare the same saved failure list or selected test in both 601px readers.
+async function captureBaselineReaderAt601(tab, directory, name, ready) {
+  if ((await until(tab, ready)).timed_out) {
+    throw new Error("The reader did not load enough evidence to capture " + name);
   }
   await setViewport(tab, 601, 844);
   for (const theme of ["light", "dark"]) {
     await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
-    await captureScreenshot(tab, path.join(directory, `starting-reader-${where}-601-${theme}.png`));
+    await captureScreenshot(tab, path.join(directory, `${name}-601-${theme}.png`));
   }
   await setViewport(tab, 1440, 900);
 }
@@ -6936,12 +6958,15 @@ async function runTestRepairScenario(dt, input, facts) {
     throw new Error("Failed baseline did not offer Prepare a fix: " +
       await evaluate(tab, "document.querySelector('.adoption-card')?.innerText"));
   }
+  const startingRow = `Boolean(document.querySelector('[data-baseline-output] button[aria-label="View TestTotal in example.com/orders/internal/calc"]'))`;
+  const startingSource = `document.querySelector('[data-baseline-output] .baseline-source-file')?.textContent.includes('t.Fatal("wrong")')`;
   if (input.capture_directory) {
     const baselineResults = `Array.from(document.querySelectorAll('.adoption-actions button'))
       .find(button => button.textContent.trim() === 'View test results')`;
     await activateLogControl(tab, baselineResults);
+    await captureBaselineReaderAt601(tab, input.capture_directory, "starting-list-work", startingRow);
     await showBaselineLog(tab, "TestTotal", "example.com/orders/internal/calc");
-    await captureStartingReaderAt601(tab, input.capture_directory, "work");
+    await captureBaselineReaderAt601(tab, input.capture_directory, "starting-reader-work", startingSource);
     await activateLogControl(tab, `document.querySelector('[data-baseline-output] .dp-close')`);
     if ((await until(tab, `document.activeElement === (${baselineResults})`)).timed_out) {
       throw new Error("Closing the starting result did not restore its Work control");
@@ -7211,12 +7236,13 @@ async function runTestRepairScenario(dt, input, facts) {
     throw new Error("The reopened repair lost its starting check");
   }
   await evaluate(tab, `(${startingOutput}).click(), true`);
+  if (input.capture_directory) await captureBaselineReaderAt601(tab, input.capture_directory, "starting-list-request", startingRow);
   await showBaselineLog(tab, "TestTotal", "example.com/orders/internal/calc");
   if ((await until(tab, `Boolean(document.querySelector('[data-baseline-output] .check-output-text')?.textContent.includes('FAIL: TestTotal'))`)).timed_out) {
     const detail = await evaluate(tab, `document.querySelector('[data-baseline-output]')?.innerText.slice(0, 400)`);
     throw new Error("The repair did not reopen its starting check and saved log: " + detail);
   }
-  if (input.capture_directory) await captureStartingReaderAt601(tab, input.capture_directory, "request");
+  if (input.capture_directory) await captureBaselineReaderAt601(tab, input.capture_directory, "starting-reader-request", startingSource);
   await checkStartingTestSource(tab, input, {
     test: "TestTotal", pkg: "example.com/orders/internal/calc",
     path: "internal/calc/calc_test.go", expected: 't.Fatal("wrong")',
