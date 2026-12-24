@@ -106,7 +106,7 @@ func stopHighbayTerminals(
 	}
 	liveServers := make(map[string]bool)
 	for _, term := range listed {
-		if !isLocalHerdrTerminal(term.Address) || term.State != hc.StateLive {
+		if !hc.IsLocal(term.Address) || term.State != hc.StateLive {
 			continue
 		}
 		if id := term.Labels["highbay_project"]; id != "" {
@@ -115,7 +115,7 @@ func stopHighbayTerminals(
 	}
 	var finishedOrphans []hc.Terminal
 	for _, term := range listed {
-		if !isLocalHerdrTerminal(term.Address) {
+		if !hc.IsLocal(term.Address) {
 			continue
 		}
 		serverProject := term.Labels["highbay_project"]
@@ -222,7 +222,7 @@ func listLiveLocalHerdrTerminals(ctx context.Context, client herdrDownClient) ([
 		return nil, fmt.Errorf("list live Herdr terminals: %w", err)
 	}
 	return slices.DeleteFunc(listed, func(term hc.Terminal) bool {
-		return !isLocalHerdrTerminal(term.Address) || term.State != hc.StateLive
+		return !hc.IsLocal(term.Address) || term.State != hc.StateLive
 	}), nil
 }
 
@@ -232,12 +232,6 @@ func managedAgentProject(term hc.Terminal) string {
 		return ""
 	}
 	return term.Labels["highbay.project"]
-}
-
-// isLocalHerdrTerminal reports whether address names a terminal on this machine
-// rather than a connected remote Herdr machine (`<machine>/<id>`).
-func isLocalHerdrTerminal(address string) bool {
-	return address != "" && !strings.ContainsRune(address, '/')
 }
 
 // stopChorusIfIdle probes Chorus, preserves shared external swarms unless
