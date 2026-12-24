@@ -26,22 +26,22 @@ import (
 // repositoryBriefTeam lets a test act while the Architect notification is in flight.
 type repositoryBriefTeam struct {
 	*teamServiceFixture
-	started chan string
+	started chan ArchitectNotice
 	release <-chan struct{}
 }
 
 // WakeArchitect exposes the in-flight change to the test before returning a delivery result.
 func (f *repositoryBriefTeam) WakeArchitect(
-	ctx context.Context, task ArchitectTask, adoption *genhighbay.WorkspaceAdoption,
+	ctx context.Context, notice ArchitectNotice, adoption *genhighbay.WorkspaceAdoption,
 ) error {
 	select {
-	case f.started <- task.ChangeID:
+	case f.started <- notice:
 	case <-ctx.Done():
 		return ctx.Err()
 	}
 	select {
 	case <-f.release:
-		return f.teamServiceFixture.WakeArchitect(ctx, task, adoption)
+		return f.teamServiceFixture.WakeArchitect(ctx, notice, adoption)
 	case <-ctx.Done():
 		return ctx.Err()
 	}
@@ -56,12 +56,12 @@ type failingFirstNotice struct {
 
 // WakeArchitect records which change's notification failed.
 func (f *failingFirstNotice) WakeArchitect(
-	ctx context.Context, task ArchitectTask, adoption *genhighbay.WorkspaceAdoption,
+	ctx context.Context, notice ArchitectNotice, adoption *genhighbay.WorkspaceAdoption,
 ) error {
-	if f.failed.CompareAndSwap(nil, &task.ChangeID) {
+	if f.failed.CompareAndSwap(nil, &notice.Task.ChangeID) {
 		return errors.New("the team call was interrupted")
 	}
-	return f.teamServiceFixture.WakeArchitect(ctx, task, adoption)
+	return f.teamServiceFixture.WakeArchitect(ctx, notice, adoption)
 }
 
 // choiceSaveHook runs during as a request's model choices are saved: after
@@ -914,7 +914,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	unblockWake := sync.OnceFunc(func() { close(releaseWake) })
 	fixture := &repositoryBriefTeam{
 		teamServiceFixture: team.Service.(*teamServiceFixture),
-		started:            make(chan string, 8), release: releaseWake,
+		started:            make(chan ArchitectNotice, 8), release: releaseWake,
 	}
 	team.Service = fixture
 	opts := Options{
@@ -980,7 +980,8 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	}
 	var inFlight string
 	select {
-	case inFlight = <-fixture.started:
+	case notice := <-fixture.started:
+		inFlight = notice.Task.ChangeID
 	case <-time.After(15 * time.Second):
 		t.Fatal("the Architect was not told about the request while its baseline ran")
 	}
@@ -997,7 +998,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	// before the baseline is released.
 	select {
 	case told := <-fixture.started:
-		require.Equal(t, second.ChangeID, told)
+		require.Equal(t, second.ChangeID, told.Task.ChangeID)
 	case <-time.After(15 * time.Second):
 		t.Fatal("the second request did not reach the Architect while the shared baseline ran")
 	}

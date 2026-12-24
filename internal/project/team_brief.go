@@ -31,20 +31,12 @@ func (key launchTaskKey) String() string {
 	}
 }
 
-// WakeArchitect delivers a saved brief task in a new Architect's first task
+// WakeArchitect delivers a saved task in a new Architect's first instruction
 // or posts it to an Architect who is already running or attached.
 func (s *Server) WakeArchitect(
-	ctx context.Context, task controlplane.ArchitectTask, adoption *genhighbay.WorkspaceAdoption,
+	ctx context.Context, notice controlplane.ArchitectNotice, adoption *genhighbay.WorkspaceAdoption,
 ) error {
-	_, err := s.wakeArchitect(ctx, task, adoption)
-	return err
-}
-
-// WakeRepositoryMigration asks the Architect to frame the authorized migration.
-func (s *Server) WakeRepositoryMigration(ctx context.Context, featureID string, commit genhighbay.RepositoryCommit) error {
-	_, err := s.wakeArchitect(ctx, controlplane.ArchitectTask{
-		Kind: controlplane.ArchitectMigration, ChangeID: featureID, StartingCommit: commit,
-	}, nil)
+	_, err := s.wakeArchitect(ctx, notice, adoption)
 	return err
 }
 
@@ -129,13 +121,14 @@ func parseLaunchTaskKey(label string) launchTaskKey {
 	return key
 }
 
-// wakeArchitect starts an Architect if needed. It posts the notice unless a
-// managed terminal already carries the same task in its first message. It
-// returns the sequence of any notice it publishes.
+// wakeArchitect starts an Architect if needed. A matching first instruction
+// in that new terminal delivers the notice. An existing first instruction can
+// cover an automatic notice when the caller's claim allows it. The sequence
+// identifies any Project channel post.
 func (s *Server) wakeArchitect(
-	ctx context.Context, work controlplane.ArchitectTask, adoption *genhighbay.WorkspaceAdoption,
+	ctx context.Context, notice controlplane.ArchitectNotice, adoption *genhighbay.WorkspaceAdoption,
 ) (int, error) {
-	task, message := architectLaunchTask(work, adoption)
+	task, message := architectLaunchTask(notice.Task, adoption)
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
 	s.team.Lock()
@@ -146,7 +139,7 @@ func (s *Server) wakeArchitect(
 	record, roles := s.currentTeam()
 	guide := s.guide(record, roles)
 	carryingTask, existing, err := s.startDesignRole(ctx, record, roles, guide, nil, &task)
-	if err != nil || carryingTask {
+	if err != nil || carryingTask && (existing == nil || !notice.FreshDelivery) {
 		return 0, err
 	}
 	var delivered func()

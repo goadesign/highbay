@@ -784,9 +784,9 @@ func (s *Server) rolesWithLiveSlices(ctx context.Context, roles []teamRole) []te
 
 // startDesignRole starts the managed terminal for a design role ("guide" or
 // "skeptic") when no running or attached agent can receive the request. It
-// reports whether a new or existing terminal carries firstTask and, if a
-// single managed terminal needs a notice, returns its current turn. The team
-// lock is held.
+// reports whether a new or existing terminal carries firstTask. An existing
+// match, or the sole running managed terminal, also returns its current
+// terminal record. The team lock is held.
 func (s *Server) startDesignRole(
 	ctx context.Context, record Record, roles []teamRole, role teamRole,
 	requested *genhighbay.RoleAgentChoice, firstTask *roleTask,
@@ -807,12 +807,11 @@ func (s *Server) startDesignRole(
 				if terminal.Labels[labelManaged] != "true" || !hc.RoleRunning(terminal, s.team.dependencies.Shell) {
 					continue
 				}
-				// A delayed wake can find its task already in the launch prompt.
-				// Once that first turn ends, the label cannot stand in for a new
-				// notice of the same task, such as the owner's retry.
+				// The caller decides whether an existing first instruction can
+				// satisfy its notice while the terminal is still in that turn.
 				carrying := parseLaunchTaskKey(terminal.Labels[labelLaunchTask]) == firstTask.key && terminal.Turn == 0
 				if carrying {
-					return true, nil, nil
+					return true, &terminal, nil
 				}
 				liveCount++
 				existing = &terminal

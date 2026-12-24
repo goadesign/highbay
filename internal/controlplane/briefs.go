@@ -35,7 +35,7 @@ func (c *ControlPlane) SubmitBrief(ctx context.Context, p *genhighbay.SubmitBrie
 		return nil, err
 	}
 	if created && c.team.Service != nil {
-		if err := c.wakeArchitect(ctx, brief); err != nil {
+		if err := c.sendInitialBriefNotice(ctx, brief); err != nil {
 			trace.SpanFromContext(ctx).AddEvent("brief_saved_wake_failed")
 		}
 	}
@@ -87,7 +87,23 @@ func (c *ControlPlane) SendBriefToArchitect(
 	if err != nil {
 		return err
 	}
-	return c.wakeArchitect(ctx, brief)
+	adoption, err := c.briefNoticeAdoption(ctx, brief)
+	if err != nil {
+		return err
+	}
+	if briefNeedsMigration(brief) {
+		c.workspaceMu.RLock()
+		defer c.workspaceMu.RUnlock()
+		return c.deliverMigrationNotice(ctx, brief.ChangeID, true)
+	}
+	if brief.Delivery != nil && brief.Delivery.Migration != nil {
+		return c.deliverMigratedFeature(ctx, brief, true)
+	}
+	// A retry offered while checks still run sends the notice before drafting is allowed.
+	if brief.Delivery != nil && c.briefNextAction(brief, adoption, nil) == "retry" {
+		return c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, adoption, true)
+	}
+	return c.deliverBriefWhenReady(ctx, brief, adoption, true)
 }
 
 // BeginChange accepts a new brief given to the Architect in the user's coding session.
@@ -533,27 +549,35 @@ func checkBriefSourcePrivacy(brief briefRecord, authored map[string]string) erro
 	return nil
 }
 
-// wakeArchitect records delivery separately from the already committed brief.
-func (c *ControlPlane) wakeArchitect(ctx context.Context, brief briefRecord) error {
-	if _, err := c.ownedTeam(ctx); err != nil {
-		return err
-	}
-	if briefNeedsMigration(brief) {
-		c.workspaceMu.RLock()
-		defer c.workspaceMu.RUnlock()
-		return c.deliverMigrationNotice(ctx, brief.ChangeID, true)
-	}
-	if brief.Delivery != nil && brief.Delivery.Migration != nil {
-		return c.deliverMigratedFeature(ctx, brief, true)
-	}
-	adoption, err := c.readWorkspaceAdoption(ctx)
+// sendInitialBriefNotice tells the Architect about a newly saved browser brief.
+// An equivalent delivery can satisfy this first notice.
+func (c *ControlPlane) sendInitialBriefNotice(ctx context.Context, brief briefRecord) error {
+	adoption, err := c.briefNoticeAdoption(ctx, brief)
 	if err != nil {
 		return err
 	}
-	// A retry offered while checks still run sends the notice before drafting is allowed.
-	if brief.Delivery != nil && c.briefNextAction(brief, adoption, nil) == "retry" {
-		return c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, adoption, true)
+	return c.deliverBriefWhenReady(ctx, brief, adoption, false)
+}
+
+// briefNoticeAdoption authorizes delivery for the project team and reads the
+// workspace step. Migration delivery checks its own saved checkout instead.
+func (c *ControlPlane) briefNoticeAdoption(
+	ctx context.Context, brief briefRecord,
+) (*genhighbay.WorkspaceAdoption, error) {
+	if _, err := c.ownedTeam(ctx); err != nil {
+		return nil, err
 	}
+	if brief.Delivery != nil && brief.Delivery.Migration != nil {
+		return nil, nil
+	}
+	return c.readWorkspaceAdoption(ctx)
+}
+
+// deliverBriefWhenReady validates setup and delivers a brief without a
+// repository delivery record. A repository notice is sent only by its claim.
+func (c *ControlPlane) deliverBriefWhenReady(
+	ctx context.Context, brief briefRecord, adoption *genhighbay.WorkspaceAdoption, freshDelivery bool,
+) error {
 	if err := requireBriefAdoption(brief, adoption); err != nil {
 		if brief.Delivery != nil && (brief.Delivery.State == "sent" || brief.Delivery.State == "sending") {
 			return nil
@@ -563,20 +587,23 @@ func (c *ControlPlane) wakeArchitect(ctx context.Context, brief briefRecord) err
 	if brief.Delivery != nil {
 		return nil
 	}
-	return c.notifyArchitect(ctx, ArchitectTask{Kind: ArchitectBrief, ChangeID: brief.ChangeID}, adoption)
+	return c.notifyArchitect(ctx, ArchitectNotice{
+		Task: ArchitectTask{Kind: ArchitectBrief, ChangeID: brief.ChangeID}, FreshDelivery: freshDelivery,
+	}, adoption)
 }
 
 // notifyArchitect passes the saved brief task to the team after the caller
 // authorizes its delivery. The task's kind tells a first notice from the
 // follow-up that the request's checks passed.
 func (c *ControlPlane) notifyArchitect(
-	ctx context.Context, task ArchitectTask, adoption *genhighbay.WorkspaceAdoption,
+	ctx context.Context, notice ArchitectNotice, adoption *genhighbay.WorkspaceAdoption,
 ) error {
+	task := notice.Task
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.wake_architect",
 		trace.WithAttributes(attribute.String("highbay.change_id", task.ChangeID),
 			attribute.String("highbay.architect_task", string(task.Kind))))
 	defer span.End()
-	if err := c.team.Service.WakeArchitect(ctx, task, adoption); err != nil {
+	if err := c.team.Service.WakeArchitect(ctx, notice, adoption); err != nil {
 		var refusal *TeamPolicyRefusal
 		if errors.As(err, &refusal) {
 			err = genhighbay.MakeUnprocessable(errors.New(refusal.Step("then send the brief to the Architect again.")))
