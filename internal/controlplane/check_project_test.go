@@ -468,37 +468,37 @@ func TestCheckAdmissionIsOrderedWithClose(t *testing.T) {
 	assert.Len(t, entries, 1, "no new operation directory")
 }
 
-// TestCheckOperationsInUse protects a project with commands still using it,
-// including a folder or marker Highbay cannot read.
-func TestCheckOperationsInUse(t *testing.T) {
+// TestRecoverCheckOperationsReportsInUse protects a project with commands
+// still using it, including a folder or marker Highbay cannot read.
+func TestRecoverCheckOperationsReportsInUse(t *testing.T) {
 	cards := realTempDir(t)
 	work := filepath.Join(cards, checkWorkFolder)
 	require.NoError(t, os.Mkdir(work, 0o700))
 	dir := filepath.Join(work, strings.Repeat("a", 32))
 	lock, err := lockNewOperationDir(dir)
 	require.NoError(t, err)
-	inUse, err := CheckOperationsInUse(cards)
+	recovered, err := RecoverCheckOperations(cards)
 	require.NoError(t, err)
-	assert.True(t, inUse)
+	assert.True(t, recovered.InUse)
 	active := filepath.Join(dir, activeCheckFile)
 	require.NoError(t, os.WriteFile(active, nil, 0o600))
 	require.NoError(t, lock.Close())
-	inUse, err = CheckOperationsInUse(cards)
+	recovered, err = RecoverCheckOperations(cards)
 	require.NoError(t, err)
-	assert.True(t, inUse, "an abruptly stopped supervisor can leave a running command")
+	assert.True(t, recovered.InUse, "an abruptly stopped supervisor can leave a running command")
 	require.NoError(t, os.Remove(active))
 	for _, mode := range []os.FileMode{0, 0o400} {
 		// Mode 0 keeps the folder from opening; 0o400 opens it but keeps
 		// its marker from being read.
 		require.NoError(t, os.Chmod(dir, mode))
-		inUse, err = CheckOperationsInUse(cards)
+		recovered, err = RecoverCheckOperations(cards)
 		require.NoError(t, os.Chmod(dir, 0o700))
 		assert.ErrorIs(t, err, fs.ErrPermission, "mode %o", mode)
-		assert.True(t, inUse, "mode %o: an unreadable folder may still hold running commands", mode)
+		assert.True(t, recovered.InUse, "mode %o: an unreadable folder may still hold running commands", mode)
 	}
-	inUse, err = CheckOperationsInUse(cards)
+	recovered, err = RecoverCheckOperations(cards)
 	require.NoError(t, err)
-	assert.False(t, inUse)
+	assert.False(t, recovered.InUse)
 }
 
 // TestCheckFinishPreservesFailureCauses verifies that output recovery leaves

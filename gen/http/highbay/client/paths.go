@@ -284,6 +284,11 @@ func RerunBaselineCheckHighbayPath() string {
 	return "/workspace/adoption/baseline/rerun"
 }
 
+// RetryCheckCleanupHighbayPath returns the URL path to the highbay service retry_check_cleanup HTTP endpoint.
+func RetryCheckCleanupHighbayPath(opID string) string {
+	return fmt.Sprintf("/workspace/adoption/checks/%v/retry-cleanup", opID)
+}
+
 // ConfirmCheckStoppedHighbayPath returns the URL path to the highbay service confirm_check_stopped HTTP endpoint.
 func ConfirmCheckStoppedHighbayPath(opID string) string {
 	return fmt.Sprintf("/workspace/adoption/checks/%v/confirm-stopped", opID)

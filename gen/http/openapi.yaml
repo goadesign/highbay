@@ -8755,7 +8755,7 @@ paths:
             tags:
                 - highbay
             summary: rerun_baseline_check highbay
-            description: Rerun the project owner's displayed test failure against the same committed Go module. An accepted action starts a new server-owned operation and keeps the previous check's output and source. Read get_workspace for progress and the new result.
+            description: 'Rerun the project owner''s displayed baseline against the same committed Go module: a test failure, or a cleanup_pending or cleanup_unverified check whose verdict Highbay cannot use yet. An accepted action starts a new server-owned operation. A rerun of a test failure keeps the previous check''s output and source; a rerun of a cleanup_pending or cleanup_unverified check replaces it and keeps the earlier previous baseline. Read get_workspace for progress and the new result.'
             operationId: highbay#rerun_baseline_check
             parameters:
                 - name: rerun_baseline_check_request_body
@@ -8788,7 +8788,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The displayed failure no longer matches the selected commit or another repository operation is running.'
+                    description: 'conflict: The displayed baseline no longer matches the selected commit or another repository operation is running.'
                     schema:
                         $ref: '#/definitions/HighbayRerunBaselineCheckConflictResponseBody'
                     examples:
@@ -8800,7 +8800,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The displayed baseline does not report a test failure that can be rerun.'
+                    description: 'unprocessable: The displayed baseline does not report a test failure or a verdict waiting for cleanup that can be rerun.'
                     schema:
                         $ref: '#/definitions/HighbayRerunBaselineCheckUnprocessableResponseBody'
                     examples:
@@ -9149,6 +9149,80 @@ paths:
                     description: 'unavailable: The project server is shutting down.'
                     schema:
                         $ref: '#/definitions/HighbayRetryRepositoryCheckUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/checks/{op_id}/retry-cleanup:
+        post:
+            tags:
+                - highbay
+            summary: retry_check_cleanup highbay
+            description: Retry removing the temporary files of the project owner's displayed cleanup_pending baseline, whose commands already ended. When Highbay confirms the removal, the check's verdict becomes its state and requests waiting for it continue. Read get_workspace for the next action.
+            operationId: highbay#retry_check_cleanup
+            parameters:
+                - name: op_id
+                  in: path
+                  description: Operation ID of the cleanup_pending baseline displayed in Discover.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/BaselineCheck'
+                        required:
+                            - op_id
+                            - commit
+                            - module_path
+                            - state
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryCheckCleanupForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: No cleanup_pending baseline of the selected commit has this operation ID, or another process holds the check''s files. Read get_workspace for the current step.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryCheckCleanupConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: Highbay still cannot remove the check''s temporary files. The message states why; the verdict stays saved and the retry can be repeated.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryCheckCleanupUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The project server is shutting down.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryCheckCleanupUnavailableResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
@@ -12596,7 +12670,8 @@ definitions:
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
-                    state: passed
+                    state: running
+                    verdict: tests_failed
                 dependency_check:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     message: "0"
@@ -12604,14 +12679,15 @@ definitions:
                     state: running
                 import_check_failure:
                     message: f
-                next_action: retry_service_imports
+                next_action: send_request
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
-                    state: passed
+                    state: running
+                    verdict: tests_failed
                 repository:
                     branch: Laborum deleniti natus.
                     class: not_go
@@ -13258,7 +13334,7 @@ definitions:
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             failure_reason:
                 type: string
-                description: A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.
+                description: A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed, or a verdict of setup_failed. Absent for outcomes without a confirmed cause.
                 example: dependency_preparation
                 enum:
                     - time_limit
@@ -13269,7 +13345,7 @@ definitions:
                     - service_imports_unreadable
             message:
                 type: string
-                description: Original diagnostic or result from the operation, available beside its saved output.
+                description: Original diagnostic or result from the operation, available beside its saved output. For a cleanup_pending or cleanup_unverified check, the verdict's own message.
                 example: Quaerat et occaecati quasi iusto.
             module_path:
                 type: string
@@ -13281,8 +13357,8 @@ definitions:
                 example: Est incidunt esse ut delectus ad reprehenderit.
             state:
                 type: string
-                description: 'Progress or outcome of the selected module''s check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.'
-                example: setup_failed
+                description: 'Progress or outcome of the selected module''s check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check''s commands ended with verdict, but Highbay has not yet confirmed that the check''s temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.'
+                example: running
                 enum:
                     - running
                     - stopping
@@ -13290,6 +13366,16 @@ definitions:
                     - tests_failed
                     - setup_failed
                     - interrupted
+                    - cleanup_pending
+                    - cleanup_unverified
+            verdict:
+                type: string
+                description: The outcome a cleanup_pending or cleanup_unverified check reached. Present exactly in those two states.
+                example: tests_failed
+                enum:
+                    - passed
+                    - tests_failed
+                    - setup_failed
         description: An owner-requested check of the selected committed Go module. Highbay runs go test ./... with GOWORK=off inside that module.
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -13297,7 +13383,8 @@ definitions:
             message: Quaerat et occaecati quasi iusto.
             module_path: Qui et quo et.
             op_id: Est incidunt esse ut delectus ad reprehenderit.
-            state: setup_failed
+            state: running
+            verdict: tests_failed
         required:
             - op_id
             - commit
@@ -13517,7 +13604,8 @@ definitions:
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
-                    state: passed
+                    state: running
+                    verdict: tests_failed
                 dependency_check:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     message: "0"
@@ -13525,14 +13613,15 @@ definitions:
                     state: running
                 import_check_failure:
                     message: f
-                next_action: retry_service_imports
+                next_action: send_request
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
-                    state: passed
+                    state: running
+                    verdict: tests_failed
                 repository:
                     branch: Laborum deleniti natus.
                     class: not_go
@@ -14505,7 +14594,7 @@ definitions:
             action:
                 type: string
                 description: The workspace next step from the brief's adoption.
-                example: retry_service_imports
+                example: send_request
                 enum:
                     - write_request
                     - resolve_findings
@@ -14519,6 +14608,8 @@ definitions:
                     - restart_check
                     - confirm_check_stopped
                     - wait_for_repository_check
+                    - retry_check_cleanup
+                    - rerun_baseline
                     - prepare_service_imports
                     - checking_service_imports
                     - retry_service_imports
@@ -14526,7 +14617,7 @@ definitions:
                     - send_request
         description: The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.
         example:
-            action: retry_service_imports
+            action: send_request
         required:
             - action
     BrowserSession:
@@ -43255,7 +43346,7 @@ definitions:
         properties:
             op_id:
                 type: string
-                description: Operation ID of the current failed baseline displayed in Discover.
+                description: Operation ID of the current failed, cleanup_pending or cleanup_unverified baseline displayed in Discover.
                 example: 6f379bedfdd3c1a82c3f9eb2684626c6
                 pattern: ^[0-9a-f]{32}$
         example:
@@ -44386,6 +44477,178 @@ definitions:
             name: bad_request
             temporary: true
             timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryCheckCleanupConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryCheckCleanupForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryCheckCleanupUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryCheckCleanupUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
         required:
             - name
             - id
@@ -85686,7 +85949,7 @@ definitions:
             next_action:
                 type: string
                 description: The one next step for this workspace, derived by the server from the inspection and repository checks.
-                example: retry_service_imports
+                example: send_request
                 enum:
                     - write_request
                     - resolve_findings
@@ -85700,6 +85963,8 @@ definitions:
                     - restart_check
                     - confirm_check_stopped
                     - wait_for_repository_check
+                    - retry_check_cleanup
+                    - rerun_baseline
                     - prepare_service_imports
                     - checking_service_imports
                     - retry_service_imports
@@ -85723,7 +85988,8 @@ definitions:
                 message: Provident ullam consequatur quos non ullam.
                 module_path: A suscipit dolores minus.
                 op_id: Perferendis iste suscipit error et magni tenetur.
-                state: passed
+                state: running
+                verdict: tests_failed
             dependency_check:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 message: "0"
@@ -85731,14 +85997,15 @@ definitions:
                 state: running
             import_check_failure:
                 message: f
-            next_action: retry_service_imports
+            next_action: send_request
             previous_baseline:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 failure_reason: dependency_preparation
                 message: Provident ullam consequatur quos non ullam.
                 module_path: A suscipit dolores minus.
                 op_id: Perferendis iste suscipit error et magni tenetur.
-                state: passed
+                state: running
+                verdict: tests_failed
             repository:
                 branch: Laborum deleniti natus.
                 class: not_go
@@ -86785,7 +87052,8 @@ definitions:
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
-                    state: passed
+                    state: running
+                    verdict: tests_failed
                 dependency_check:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     message: "0"
@@ -86793,14 +87061,15 @@ definitions:
                     state: running
                 import_check_failure:
                     message: f
-                next_action: retry_service_imports
+                next_action: send_request
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
-                    state: passed
+                    state: running
+                    verdict: tests_failed
                 repository:
                     branch: Laborum deleniti natus.
                     class: not_go

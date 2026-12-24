@@ -4102,8 +4102,13 @@ func ValidateBaselineCheckTransport(body *BaselineCheckTransport) (err error) {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.State != nil {
-		if !(*body.State == "running" || *body.State == "stopping" || *body.State == "passed" || *body.State == "tests_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "stopping", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		if !(*body.State == "running" || *body.State == "stopping" || *body.State == "passed" || *body.State == "tests_failed" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "cleanup_pending" || *body.State == "cleanup_unverified") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "stopping", "passed", "tests_failed", "setup_failed", "interrupted", "cleanup_pending", "cleanup_unverified"}))
+		}
+	}
+	if body.Verdict != nil {
+		if !(string(*body.Verdict) == "passed" || string(*body.Verdict) == "tests_failed" || string(*body.Verdict) == "setup_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verdict", string(*body.Verdict), []any{"passed", "tests_failed", "setup_failed"}))
 		}
 	}
 	if body.FailureReason != nil {
@@ -4118,6 +4123,14 @@ func ValidateBaselineCheckTransport(body *BaselineCheckTransport) (err error) {
 func ValidateBaselineFailureReasonTransport(body BaselineFailureReasonTransport) (err error) {
 	if !(string(body) == "time_limit" || string(body) == "stopped" || string(body) == "cleanup_failed" || string(body) == "cleanup_confirmed" || string(body) == "dependency_preparation" || string(body) == "service_imports_unreadable") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable"}))
+	}
+	return
+}
+
+// ValidateBaselineVerdictTransport runs the validations defined on BaselineVerdictTransport.
+func ValidateBaselineVerdictTransport(body BaselineVerdictTransport) (err error) {
+	if !(string(body) == "passed" || string(body) == "tests_failed" || string(body) == "setup_failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"passed", "tests_failed", "setup_failed"}))
 	}
 	return
 }
@@ -4534,8 +4547,8 @@ func ValidateBriefWorkspaceActionTransport(body *BriefWorkspaceActionTransport) 
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if body.Action != nil {
-		if !(string(*body.Action) == "write_request" || string(*body.Action) == "resolve_findings" || string(*body.Action) == "run_baseline" || string(*body.Action) == "wait_for_baseline" || string(*body.Action) == "fix_tests" || string(*body.Action) == "prepare_dependency_update" || string(*body.Action) == "check_design_dependencies" || string(*body.Action) == "checking_design_dependencies" || string(*body.Action) == "retry_design_dependencies" || string(*body.Action) == "restart_check" || string(*body.Action) == "confirm_check_stopped" || string(*body.Action) == "wait_for_repository_check" || string(*body.Action) == "prepare_service_imports" || string(*body.Action) == "checking_service_imports" || string(*body.Action) == "retry_service_imports" || string(*body.Action) == "review_service_imports" || string(*body.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*body.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*body.Action) == "write_request" || string(*body.Action) == "resolve_findings" || string(*body.Action) == "run_baseline" || string(*body.Action) == "wait_for_baseline" || string(*body.Action) == "fix_tests" || string(*body.Action) == "prepare_dependency_update" || string(*body.Action) == "check_design_dependencies" || string(*body.Action) == "checking_design_dependencies" || string(*body.Action) == "retry_design_dependencies" || string(*body.Action) == "restart_check" || string(*body.Action) == "confirm_check_stopped" || string(*body.Action) == "wait_for_repository_check" || string(*body.Action) == "retry_check_cleanup" || string(*body.Action) == "rerun_baseline" || string(*body.Action) == "prepare_service_imports" || string(*body.Action) == "checking_service_imports" || string(*body.Action) == "retry_service_imports" || string(*body.Action) == "review_service_imports" || string(*body.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*body.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -11232,8 +11245,8 @@ func ValidateWorkspaceAdoptionTransport(body *WorkspaceAdoptionTransport) (err e
 		}
 	}
 	if body.NextAction != nil {
-		if !(string(*body.NextAction) == "write_request" || string(*body.NextAction) == "resolve_findings" || string(*body.NextAction) == "run_baseline" || string(*body.NextAction) == "wait_for_baseline" || string(*body.NextAction) == "fix_tests" || string(*body.NextAction) == "prepare_dependency_update" || string(*body.NextAction) == "check_design_dependencies" || string(*body.NextAction) == "checking_design_dependencies" || string(*body.NextAction) == "retry_design_dependencies" || string(*body.NextAction) == "restart_check" || string(*body.NextAction) == "confirm_check_stopped" || string(*body.NextAction) == "wait_for_repository_check" || string(*body.NextAction) == "prepare_service_imports" || string(*body.NextAction) == "checking_service_imports" || string(*body.NextAction) == "retry_service_imports" || string(*body.NextAction) == "review_service_imports" || string(*body.NextAction) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*body.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*body.NextAction) == "write_request" || string(*body.NextAction) == "resolve_findings" || string(*body.NextAction) == "run_baseline" || string(*body.NextAction) == "wait_for_baseline" || string(*body.NextAction) == "fix_tests" || string(*body.NextAction) == "prepare_dependency_update" || string(*body.NextAction) == "check_design_dependencies" || string(*body.NextAction) == "checking_design_dependencies" || string(*body.NextAction) == "retry_design_dependencies" || string(*body.NextAction) == "restart_check" || string(*body.NextAction) == "confirm_check_stopped" || string(*body.NextAction) == "wait_for_repository_check" || string(*body.NextAction) == "retry_check_cleanup" || string(*body.NextAction) == "rerun_baseline" || string(*body.NextAction) == "prepare_service_imports" || string(*body.NextAction) == "checking_service_imports" || string(*body.NextAction) == "retry_service_imports" || string(*body.NextAction) == "review_service_imports" || string(*body.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*body.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -11241,8 +11254,8 @@ func ValidateWorkspaceAdoptionTransport(body *WorkspaceAdoptionTransport) (err e
 
 // ValidateWorkspaceNextActionTransport runs the validations defined on WorkspaceNextActionTransport.
 func ValidateWorkspaceNextActionTransport(body WorkspaceNextActionTransport) (err error) {
-	if !(string(body) == "write_request" || string(body) == "resolve_findings" || string(body) == "run_baseline" || string(body) == "wait_for_baseline" || string(body) == "fix_tests" || string(body) == "prepare_dependency_update" || string(body) == "check_design_dependencies" || string(body) == "checking_design_dependencies" || string(body) == "retry_design_dependencies" || string(body) == "restart_check" || string(body) == "confirm_check_stopped" || string(body) == "wait_for_repository_check" || string(body) == "prepare_service_imports" || string(body) == "checking_service_imports" || string(body) == "retry_service_imports" || string(body) == "review_service_imports" || string(body) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	if !(string(body) == "write_request" || string(body) == "resolve_findings" || string(body) == "run_baseline" || string(body) == "wait_for_baseline" || string(body) == "fix_tests" || string(body) == "prepare_dependency_update" || string(body) == "check_design_dependencies" || string(body) == "checking_design_dependencies" || string(body) == "retry_design_dependencies" || string(body) == "restart_check" || string(body) == "confirm_check_stopped" || string(body) == "wait_for_repository_check" || string(body) == "retry_check_cleanup" || string(body) == "rerun_baseline" || string(body) == "prepare_service_imports" || string(body) == "checking_service_imports" || string(body) == "retry_service_imports" || string(body) == "review_service_imports" || string(body) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 	}
 	return
 }

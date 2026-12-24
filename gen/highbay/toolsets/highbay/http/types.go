@@ -2411,17 +2411,26 @@ type (
 		ModulePath *string `json:"module_path"`
 		// Progress or outcome of the selected module's check. Only a running check can
 		// be stopped, with stop_repository_check. stopping: the owner stopped it and
-		// Highbay is ending its commands.
+		// Highbay is ending its commands. cleanup_pending: the check's commands ended
+		// with verdict, but Highbay has not yet confirmed that the check's temporary
+		// files were removed, so the verdict is not used; retry_check_cleanup confirms
+		// the removal and makes verdict the state. cleanup_unverified: Highbay can no
+		// longer confirm the removal, so the verdict is never used and only a fresh
+		// check (rerun_baseline_check) replaces it.
 		State *string `json:"state"`
+		// The outcome a cleanup_pending or cleanup_unverified check reached. Present
+		// exactly in those two states.
+		Verdict *BaselineVerdictTransport `json:"verdict,omitempty"`
 		// A confirmed cause of an incomplete check. time_limit, stopped,
 		// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
 		// starts again only with retry_repository_check, and a cleanup_confirmed check
 		// only with run_baseline_check, while a saved request on its checkout waits.
-		// The other causes require setup_failed. Absent for outcomes without a
-		// confirmed cause.
+		// The other causes require setup_failed, or a verdict of setup_failed. Absent
+		// for outcomes without a confirmed cause.
 		FailureReason *BaselineFailureReasonTransport `json:"failure_reason,omitempty"`
 		// Original diagnostic or result from the operation, available beside its saved
-		// output.
+		// output. For a cleanup_pending or cleanup_unverified check, the verdict's own
+		// message.
 		Message *string `json:"message,omitempty"`
 	}
 	// BaselineFailureReasonTransport is the internal JSON transport type for BaselineFailureReasonTransport.
@@ -2429,6 +2438,11 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	BaselineFailureReasonTransport string
+	// BaselineVerdictTransport is the internal JSON transport type for BaselineVerdictTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BaselineVerdictTransport string
 	// BranchCommitTransport is the internal JSON transport type for BranchCommitTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into

@@ -123,7 +123,8 @@ export interface BaselineCheck {
   message?: string;
   module_path: string;
   op_id: string;
-  state: "running" | "stopping" | "passed" | "tests_failed" | "setup_failed" | "interrupted";
+  state: "running" | "stopping" | "passed" | "tests_failed" | "setup_failed" | "interrupted" | "cleanup_pending" | "cleanup_unverified";
+  verdict?: "passed" | "tests_failed" | "setup_failed";
 }
 
 export interface BaselineSourceLocation {
@@ -2433,7 +2434,7 @@ export interface WorkspaceAdoption {
   baseline?: BaselineCheck;
   dependency_check?: DependencyCheck;
   import_check_failure?: ServiceImportCheckFailure;
-  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "check_design_dependencies" | "checking_design_dependencies" | "retry_design_dependencies" | "restart_check" | "confirm_check_stopped" | "wait_for_repository_check" | "prepare_service_imports" | "checking_service_imports" | "retry_service_imports" | "review_service_imports" | "send_request";
+  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "check_design_dependencies" | "checking_design_dependencies" | "retry_design_dependencies" | "restart_check" | "confirm_check_stopped" | "wait_for_repository_check" | "retry_check_cleanup" | "rerun_baseline" | "prepare_service_imports" | "checking_service_imports" | "retry_service_imports" | "review_service_imports" | "send_request";
   previous_baseline?: BaselineCheck;
   repository: RepositoryInspection;
   repository_check_wait?: RepositoryCheckWait;
@@ -2570,6 +2571,10 @@ export type GetWorkspaceRequest = Record<string, never>;
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
 
 export type RerunBaselineCheckRequest = RerunBaselineCheckRequestBody;
+
+export interface RetryCheckCleanupRequest {
+  "op_id": string;
+}
 
 export interface ConfirmCheckStoppedRequest {
   "op_id": string;
@@ -2956,6 +2961,7 @@ export interface Operations {
   get_workspace: { request: GetWorkspaceRequest; result: WorkspaceOverview; failure: ServerError };
   run_baseline_check: { request: RunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
   rerun_baseline_check: { request: RerunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
+  retry_check_cleanup: { request: RetryCheckCleanupRequest; result: BaselineCheck; failure: ServerError };
   confirm_check_stopped: { request: ConfirmCheckStoppedRequest; result: undefined; failure: ServerError };
   stop_repository_check: { request: StopRepositoryCheckRequest; result: undefined; failure: ServerError };
   retry_repository_check: { request: RetryRepositoryCheckRequest; result: undefined; failure: ServerError };
@@ -3131,6 +3137,10 @@ function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedReques
 
 function encodeRerunBaselineCheck(request: RerunBaselineCheckRequest): EncodedRequest {
   return { path: "/workspace/adoption/baseline/rerun", body: JSON.stringify(request) };
+}
+
+function encodeRetryCheckCleanup(request: RetryCheckCleanupRequest): EncodedRequest {
+  return { path: "/workspace/adoption/checks/" + encodeURIComponent(String(request.op_id)) + "/retry-cleanup", body: undefined };
 }
 
 function encodeConfirmCheckStopped(request: ConfirmCheckStoppedRequest): EncodedRequest {
@@ -3757,6 +3767,10 @@ function decodeRerunBaselineCheckFailure(_status: number, value: unknown): value
   return isServerError(value);
 }
 
+function decodeRetryCheckCleanupFailure(_status: number, value: unknown): value is Operations["retry_check_cleanup"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeConfirmCheckStoppedFailure(_status: number, value: unknown): value is Operations["confirm_check_stopped"]["failure"] {
   return isServerError(value);
 }
@@ -4184,6 +4198,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
   run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
   rerun_baseline_check: { method: "POST", success: 202, encode: encodeRerunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRerunBaselineCheckFailure },
+  retry_check_cleanup: { method: "POST", success: 200, encode: encodeRetryCheckCleanup, decode: isBaselineCheck, decodeFailure: decodeRetryCheckCleanupFailure },
   confirm_check_stopped: { method: "POST", success: 204, encode: encodeConfirmCheckStopped, decode: isNoContent, decodeFailure: decodeConfirmCheckStoppedFailure },
   stop_repository_check: { method: "POST", success: 204, encode: encodeStopRepositoryCheck, decode: isNoContent, decodeFailure: decodeStopRepositoryCheckFailure },
   retry_repository_check: { method: "POST", success: 204, encode: encodeRetryRepositoryCheck, decode: isNoContent, decodeFailure: decodeRetryRepositoryCheckFailure },
@@ -4839,7 +4854,17 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "passed",
           "tests_failed",
           "setup_failed",
-          "interrupted"
+          "interrupted",
+          "cleanup_pending",
+          "cleanup_unverified"
+        ]
+      },
+      "verdict": {
+        "type": "string",
+        "enum": [
+          "passed",
+          "tests_failed",
+          "setup_failed"
         ]
       }
     },
@@ -18747,6 +18772,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "restart_check",
           "confirm_check_stopped",
           "wait_for_repository_check",
+          "retry_check_cleanup",
+          "rerun_baseline",
           "prepare_service_imports",
           "checking_service_imports",
           "retry_service_imports",

@@ -115,14 +115,15 @@ func runStandInCheckHelper(result string) int {
 // TestHelperResultStandsOnceItsFilesAreRecovered verifies the project
 // server's answer when a check helper's verdict was ready but the helper
 // could not remove the check's files. Once the helper exits, the server's
-// recovery removes the files the helper left and the verdict stands, with
-// the helper's failure on the trace. Without the receipt recovery reads, the
-// server finds nothing to remove, so the failure stays the answer. So it
-// does when another operation's folder took the check's name: recovery
-// leaves that folder and its owner record as they are, and the check's own
-// folder where it was moved. A folder that moved away with nothing at its
-// name was not removed by the recovery either, so the failure stays the
-// answer and the moved folder keeps its files.
+// settlement removes the files the helper left and the verdict stands, with
+// the helper's failure on the trace and no receipt left. Otherwise the
+// verdict is held, not used: the caller gets the failure with the verdict and
+// whether a retry can still verify the cleanup. Without the receipt that
+// names the folder, nothing can. When another operation's folder took the
+// check's name, the settlement leaves that folder and its owner record as
+// they are, and the check's own folder where it was moved, and keeps a held
+// receipt for a retry. A folder that moved away with nothing at its name
+// keeps its files and a held receipt, which can no longer verify them.
 func TestHelperResultStandsOnceItsFilesAreRecovered(t *testing.T) {
 	t.Parallel()
 	for _, fault := range []string{
@@ -159,33 +160,51 @@ func TestHelperResultStandsOnceItsFilesAreRecovered(t *testing.T) {
 			if scratch == "" {
 				t.Skip("the test host has no short executable directory on the data volume")
 			}
+			opDir := filepath.Join(cp.checkWorkDir, id)
+			held := func(cleanup checkCleanup) {
+				t.Helper()
+				var kept *checkFilesKept
+				require.ErrorAs(t, err, &kept)
+				assert.Equal(t, cleanup, kept.cleanup)
+				require.NotNil(t, kept.result.Baseline, "the verdict waits with the cleanup")
+				assert.Equal(t, "passed", kept.result.Baseline.State)
+				assert.Equal(t, checkHelperResult{}, result, "no verdict is accepted")
+			}
 			switch fault {
 			case checkScratchFaultReceiptRemoved:
 				require.ErrorContains(t, err, "could not remove its files: "+checkScratchFault)
-				assert.Equal(t, checkHelperResult{}, result, "no verdict is accepted")
+				held(checkFilesUnverified)
 				assert.DirExists(t, scratch, "the files the helper left remain")
+				for _, receipt := range checkReceiptFiles[claimedCheckReceipt:] {
+					assert.NoFileExists(t, filepath.Join(opDir, receipt), "no receipt names a folder nothing recorded")
+				}
 				return
 			case checkScratchFaultMoved:
 				require.ErrorContains(t, err, "could not remove its files: "+checkScratchFault)
-				assert.Equal(t, checkHelperResult{}, result, "no verdict is accepted")
+				held(checkFilesUnverified)
 				assert.NoDirExists(t, scratch, "nothing took the folder's name")
 				assert.DirExists(t, filepath.Join(scratch+checkScratchMovedSuffix, "src"), "the check's own files remain")
+				assert.FileExists(t, filepath.Join(opDir, checkHeldFile), "the held receipt still names the folder")
+				assert.NoFileExists(t, filepath.Join(opDir, checkScratchFile))
 				return
 			case checkScratchFaultReplaced:
 				require.ErrorContains(t, err, "no longer matches its receipt")
-				assert.Equal(t, checkHelperResult{}, result, "no verdict is accepted")
+				held(checkFilesPending)
 				owner, readErr := os.ReadFile(filepath.Join(scratch, checkScratchOwner))
 				require.NoError(t, readErr, "the other operation's folder remains")
 				assert.Equal(t, checkScratchReplacementOwner, string(owner), "its owner record is not overwritten")
 				assert.DirExists(t, filepath.Join(scratch+checkScratchMovedSuffix, "src"), "the check's own files remain")
-				assert.FileExists(t, filepath.Join(cp.checkWorkDir, id, checkScratchFile), "the receipt remains")
+				assert.FileExists(t, filepath.Join(opDir, checkHeldFile), "the held receipt keeps the cleanup")
+				assert.NoFileExists(t, filepath.Join(opDir, checkScratchFile))
 				return
 			}
 			require.NoError(t, err)
 			require.NotNil(t, result.Baseline)
 			assert.Equal(t, "passed", result.Baseline.State, "the verdict stands")
 			assert.NoDirExists(t, scratch)
-			assert.NoFileExists(t, filepath.Join(cp.checkWorkDir, id, checkScratchFile))
+			for _, receipt := range checkReceiptFiles[claimedCheckReceipt:] {
+				assert.NoFileExists(t, filepath.Join(opDir, receipt), "a verified cleanup leaves no receipt")
+			}
 			spans := exporter.GetSpans()
 			require.Len(t, spans, 1)
 			var recorded []string

@@ -671,6 +671,10 @@ func (c *ControlPlane) workspaceAdoption(
 			}
 		case "tests_failed":
 			readiness = "fix_tests"
+		case "cleanup_pending":
+			readiness = "retry_check_cleanup"
+		case "cleanup_unverified":
+			readiness = "rerun_baseline"
 		default:
 			readiness = "run_baseline"
 		}
@@ -860,7 +864,16 @@ func (saved savedAdoption) validate() error {
 		if !opIDPattern.MatchString(baseline.OpID) {
 			return errors.New("saved baseline has an invalid operation ID")
 		}
-		if !validBaselineFailureReason(baseline.State, baseline.FailureReason) {
+		// A hold keeps the verdict it waits on, and the failure reason
+		// belongs to that verdict.
+		outcome, held := baseline.State, baseline.State == "cleanup_pending" || baseline.State == "cleanup_unverified"
+		if held != (baseline.Verdict != nil) {
+			return fmt.Errorf("saved baseline operation %s has a verdict that does not match its state", baseline.OpID)
+		}
+		if held {
+			outcome = string(*baseline.Verdict)
+		}
+		if !validBaselineFailureReason(outcome, baseline.FailureReason) {
 			return fmt.Errorf("saved baseline operation %s has an invalid failure reason", baseline.OpID)
 		}
 		if err := genhighbay.ValidateBaselineCheckValue(baseline); err != nil {

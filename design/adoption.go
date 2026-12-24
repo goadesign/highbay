@@ -130,26 +130,34 @@ var BaselineFailureReason = Type("BaselineFailureReason", String, func() {
 	Enum("time_limit", "stopped", "cleanup_failed", "cleanup_confirmed", "dependency_preparation", "service_imports_unreadable")
 })
 
+// BaselineVerdict is the outcome a finished baseline check reached before
+// Highbay could confirm that its temporary files were removed.
+var BaselineVerdict = Type("BaselineVerdict", String, func() {
+	Description("The outcome the check's commands reached: its tests passed, some tests failed, or Highbay could not set the tests up.")
+	Enum("passed", "tests_failed", "setup_failed")
+})
+
 // BaselineCheck reports what Highbay tested before beginning feature design.
 var BaselineCheck = Type("BaselineCheck", func() {
 	Description("An owner-requested check of the selected committed Go module. Highbay runs go test ./... with GOWORK=off inside that module.")
 	Attribute("op_id", String, "Server-issued operation ID. Use it to open the check's recorded output.")
 	Attribute("commit", RepositoryCommit, "Exact commit of the files used by the test runner.")
 	Attribute("module_path", String, "Import path of the selected Go module at that commit.")
-	Attribute("state", String, "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.", func() {
-		Enum("running", "stopping", "passed", "tests_failed", "setup_failed", "interrupted")
+	Attribute("state", String, "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.", func() {
+		Enum("running", "stopping", "passed", "tests_failed", "setup_failed", "interrupted", "cleanup_pending", "cleanup_unverified")
 	})
-	Attribute("failure_reason", BaselineFailureReason, "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed. Absent for outcomes without a confirmed cause.")
-	Attribute("message", String, "Original diagnostic or result from the operation, available beside its saved output.")
+	Attribute("verdict", BaselineVerdict, "The outcome a cleanup_pending or cleanup_unverified check reached. Present exactly in those two states.")
+	Attribute("failure_reason", BaselineFailureReason, "A confirmed cause of an incomplete check. time_limit, stopped, cleanup_failed and cleanup_confirmed require interrupted; a stopped check starts again only with retry_repository_check, and a cleanup_confirmed check only with run_baseline_check, while a saved request on its checkout waits. The other causes require setup_failed, or a verdict of setup_failed. Absent for outcomes without a confirmed cause.")
+	Attribute("message", String, "Original diagnostic or result from the operation, available beside its saved output. For a cleanup_pending or cleanup_unverified check, the verdict's own message.")
 	Required("op_id", "commit", "module_path", "state")
 })
 
 // WorkspaceNextAction names the one next step Discover offers for the bound workspace.
 var WorkspaceNextAction = Type("WorkspaceNextAction", String, func() {
-	Description("The next workspace step from the repository inspection, saved checks and active check. restart_check: the owner stopped this commit's dependency check or baseline and only retry_repository_check starts it again. wait_for_repository_check: Highbay must settle a check before the owner can start a repository check or a new repair on the current checkout.")
+	Description("The next workspace step from the repository inspection, saved checks and active check. restart_check: the owner stopped this commit's dependency check or baseline and only retry_repository_check starts it again. wait_for_repository_check: Highbay must settle a check before the owner can start a repository check or a new repair on the current checkout. retry_check_cleanup: the baseline is cleanup_pending; retry_check_cleanup confirms its files were removed, and rerun_baseline_check replaces it with a fresh check. rerun_baseline: the baseline is cleanup_unverified; only rerun_baseline_check replaces it with a fresh check. A saved request on the checkout waits in both and starts no check.")
 	Enum("write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update",
 		"check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check",
-		"prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request")
+		"retry_check_cleanup", "rerun_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request")
 })
 
 // ServiceImportCheckFailure explains why design cannot begin after a passing baseline.
@@ -463,16 +471,16 @@ func adoptionMethods() {
 		})
 	})
 	Method("rerun_baseline_check", func() {
-		Description("Rerun the project owner's displayed test failure against the same committed Go module. An accepted action starts a new server-owned operation and keeps the previous check's output and source. Read get_workspace for progress and the new result.")
+		Description("Rerun the project owner's displayed baseline against the same committed Go module: a test failure, or a cleanup_pending or cleanup_unverified check whose verdict Highbay cannot use yet. An accepted action starts a new server-owned operation. A rerun of a test failure keeps the previous check's output and source; a rerun of a cleanup_pending or cleanup_unverified check replaces it and keeps the earlier previous baseline. Read get_workspace for progress and the new result.")
 		Payload(func() {
-			Attribute("op_id", String, "Operation ID of the current failed baseline displayed in Discover.", func() {
+			Attribute("op_id", String, "Operation ID of the current failed, cleanup_pending or cleanup_unverified baseline displayed in Discover.", func() {
 				Pattern("^[0-9a-f]{32}$")
 			})
 			Required("op_id")
 		})
 		Result(BaselineCheck)
-		Error("conflict", ErrorResult, "The displayed failure no longer matches the selected commit or another repository operation is running.")
-		Error("unprocessable", ErrorResult, "The displayed baseline does not report a test failure that can be rerun.")
+		Error("conflict", ErrorResult, "The displayed baseline no longer matches the selected commit or another repository operation is running.")
+		Error("unprocessable", ErrorResult, "The displayed baseline does not report a test failure or a verdict waiting for cleanup that can be rerun.")
 		Error("not_implemented", ErrorResult, "The project server has no configured check runner.")
 		Error("unavailable", ErrorResult, "The project server is shutting down.")
 		HTTP(func() {
@@ -481,6 +489,26 @@ func adoptionMethods() {
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 			Response("not_implemented", StatusNotImplemented)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("retry_check_cleanup", func() {
+		Description("Retry removing the temporary files of the project owner's displayed cleanup_pending baseline, whose commands already ended. When Highbay confirms the removal, the check's verdict becomes its state and requests waiting for it continue. Read get_workspace for the next action.")
+		Payload(func() {
+			Attribute("op_id", String, "Operation ID of the cleanup_pending baseline displayed in Discover.", func() {
+				Pattern("^[0-9a-f]{32}$")
+			})
+			Required("op_id")
+		})
+		Result(BaselineCheck)
+		Error("conflict", ErrorResult, "No cleanup_pending baseline of the selected commit has this operation ID, or another process holds the check's files. Read get_workspace for the current step.")
+		Error("unprocessable", ErrorResult, "Highbay still cannot remove the check's temporary files. The message states why; the verdict stays saved and the retry can be repeated.")
+		Error("unavailable", ErrorResult, "The project server is shutting down.")
+		HTTP(func() {
+			POST("/workspace/adoption/checks/{op_id}/retry-cleanup")
+			Response(StatusOK)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
 			Response("unavailable", StatusServiceUnavailable)
 		})
 	})

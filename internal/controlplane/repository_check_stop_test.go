@@ -343,15 +343,17 @@ func TestStoppingCheckStartsNothingAndWakesNoArchitect(t *testing.T) {
 // TestStopDecidesAgainstTheOutcomeInTheSameHold covers a stop that races the
 // end of a dependency check or baseline tests. A stop accepted before the
 // outcome is saved replaces any verdict in the saved check and in Discover,
-// but never a report that the check's Go commands may still run, which keeps
-// the slot and asks the owner to confirm; a stop after the outcome is saved is
-// refused and changes nothing.
+// also one waiting for its files to be removed, but never a report that the
+// check's Go commands may still run, which keeps the slot and asks the owner
+// to confirm; a stop after the outcome is saved is refused and changes
+// nothing, also for a verdict waiting for its files.
 func TestStopDecidesAgainstTheOutcomeInTheSameHold(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
 		check     string
 		stopFirst bool
 		outcome   string
+		cleanup   checkCleanup
 		want      decidedCheck
 		step      genhighbay.WorkspaceNextAction
 		slot      bool
@@ -371,6 +373,11 @@ func TestStopDecidesAgainstTheOutcomeInTheSameHold(t *testing.T) {
 			want: decidedCheck{state: "interrupted", reason: "cleanup_failed"}, step: "confirm_check_stopped", slot: true},
 		{name: "a stop after the tests failed", check: stoppedBaseline, outcome: "tests_failed",
 			want: decidedCheck{state: "tests_failed"}, step: "fix_tests"},
+		{name: "a stop before tests whose files remain", check: stoppedBaseline, stopFirst: true,
+			outcome: "tests_failed", cleanup: checkFilesPending,
+			want: decidedCheck{state: "interrupted", reason: "stopped"}, step: "restart_check"},
+		{name: "a stop after tests whose files remain", check: stoppedBaseline, outcome: "tests_failed",
+			cleanup: checkFilesPending, want: decidedCheck{state: "cleanup_pending"}, step: "retry_check_cleanup"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newSavedDependencyCheck(t, testCheckHelper(t))
@@ -403,7 +410,7 @@ func TestStopDecidesAgainstTheOutcomeInTheSameHold(t *testing.T) {
 				if tc.outcome == "cleanup_failed" {
 					outcome = interruptedBaseline("cleanup_failed", "Highbay could not confirm that go test ended.")
 				}
-				require.NoError(t, s.cp.saveBaselineOutcome(accepted, outcome))
+				require.NoError(t, s.cp.saveBaselineOutcome(accepted, outcome, tc.cleanup))
 				saved := s.load(t).Baseline
 				got.state = saved.State
 				if saved.FailureReason != nil {

@@ -11,10 +11,12 @@ import (
 // resumeFirstUseWork recovers the accepted operations that can run before a
 // workspace has its first design. It runs after check and team configuration.
 // The saved dependency check comes first: while its Go commands may still
-// run, it holds the slot every other check needs. When the saved adoption
+// run, it holds the slot every other check needs. A baseline verdict waiting
+// for its files then settles before the saved requests read it. When the saved adoption
 // cannot be read, the pass that first reads it resumes the import scan.
 func (c *ControlPlane) resumeFirstUseWork() {
 	c.resumeDependencyCheck()
+	c.resumeHeldBaseline()
 	if err := c.resumeAdoptionImports(); err != nil && !expectedRequestRefusal(err) {
 		otel.Handle(err)
 	}

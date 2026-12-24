@@ -347,18 +347,18 @@ func TestCheckLaunchFailureUnlocksBeforeAnInheritedDescriptorCloses(t *testing.T
 	cp := &ControlPlane{checkHelper: func() *exec.Cmd {
 		return exec.Command(filepath.Join(t.TempDir(), "missing-helper"))
 	}}
-	inUse, err := CheckOperationsInUse(cards)
+	recovered, err := RecoverCheckOperations(cards)
 	require.NoError(t, err)
-	require.True(t, inUse, "the operation is locked before the launch")
+	require.True(t, recovered.InUse, "the operation is locked before the launch")
 	_, err = cp.startCheckHelper(t.Context(), checkHelperSpec{Tool: checkToolProject, OpID: id, Dir: dir}, lock, op)
 	require.ErrorContains(t, err, "start the check helper")
 	assert.ErrorContains(t, err, fmt.Sprintf("read_check_output(op_id: %q)", id))
 	assert.Equal(t, 1, strings.Count(err.Error(), "read_check_output"))
 	_, err = inherited.Stat()
 	require.NoError(t, err, "the simulated sibling has not reached exec")
-	inUse, err = CheckOperationsInUse(cards)
+	recovered, err = RecoverCheckOperations(cards)
 	require.NoError(t, err)
-	assert.False(t, inUse, "the failed launch releases the lock while the sibling descriptor is still open")
+	assert.False(t, recovered.InUse, "the failed launch releases the lock while the sibling descriptor is still open")
 }
 
 func TestCheckHelperSpansJoinTheServerTrace(t *testing.T) {

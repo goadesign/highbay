@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -154,43 +153,9 @@ const (
 
 // removeCheckScratch removes the files of an operation whose Go commands
 // stopped, for the helper that ran it. Tests replace it inside a helper
-// process to fail that helper's removal; the server's recovery calls
-// removeOperationScratch itself.
-var removeCheckScratch = removeOperationScratch
-
-// CheckOperationsInUse recovers registered idle scratch and protects project
-// state while a helper holds its lock or did not confirm process cleanup.
-// Its caller keeps operation admission closed while acting on this result.
-func CheckOperationsInUse(cardsDir string) (bool, error) {
-	work := filepath.Join(cardsDir, checkWorkFolder)
-	entries, err := os.ReadDir(work)
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	var inUse bool
-	var recoveryErr error
-	for _, entry := range entries {
-		if !entry.IsDir() || !opIDPattern.MatchString(entry.Name()) {
-			continue
-		}
-		busy, err := recoverIdleCheck(filepath.Join(work, entry.Name()))
-		inUse = inUse || busy
-		if err != nil {
-			recoveryErr = errors.Join(recoveryErr, fmt.Errorf("recover check %s: %w", entry.Name(), err))
-		}
-	}
-	return inUse, recoveryErr
-}
-
-// recoverIdleCheck uses the operation lock to clean a registered directory
-// that a server or helper left before starting a Go command.
-func recoverIdleCheck(dir string) (bool, error) {
-	state, err := readCheckOperation(dir)
-	return state != checkOperationIdle, err
-}
+// process to fail that helper's removal; the server settles the check's
+// files itself once the helper exits.
+var removeCheckScratch = releaseCheckFiles
 
 // readCheckOperation reads the operation folder dir without waiting for its
 // lock, and while it holds the lock removes scratch a stopped check left. A
@@ -199,22 +164,10 @@ func recoverIdleCheck(dir string) (bool, error) {
 // reading it. An unconfirmed folder that still records its scratch comes with
 // the error naming the marker the person clears once they verified the
 // commands exited. An idle folder's error says only that its scratch remains.
+// A removed receipt stays for the project server's saved check.
 func readCheckOperation(dir string) (checkOperationState, error) {
-	lock, held, err := lockCheckOperation(dir)
-	switch {
-	case held:
-		return checkOperationHeld, err
-	case lock == nil && err == nil:
-		return checkOperationIdle, nil
-	case lock == nil:
-		return checkOperationUnconfirmed, err
-	}
-	inUse, _, err := recoverHeldCheck(lock)
-	err = errors.Join(err, releaseCheckLock(lock))
-	if inUse {
-		return checkOperationUnconfirmed, err
-	}
-	return checkOperationIdle, err
+	state, _, err := recoverCheckOperation(dir, false)
+	return state, err
 }
 
 // clearConfirmedCheck removes the active marker and the recorded scratch of
@@ -263,31 +216,6 @@ func openCheckOperation(dir string, mode int) (lock *os.File, held bool, err err
 		return nil, false, errors.Join(err, lock.Close())
 	}
 	return lock, false, nil
-}
-
-// recoverHeldCheck uses the original operation directory held by the server
-// or acquired by recovery, and reports whether the check's Go commands may
-// still be running. An active marker keeps its cleanup out of scope, and so
-// does a folder whose name or marker cannot be read. Otherwise recovered
-// reports that it verified and removed the temporary folder the check's
-// receipt records, along with the operation's other scratch. A recorded
-// folder that is no longer at its name was not removed by this recovery, so
-// recovered stays false.
-func recoverHeldCheck(lock *os.File) (inUse, recovered bool, err error) {
-	active, err := activeCheckEvidence(lock)
-	if active || err != nil {
-		return active, false, err
-	}
-	var entryStat unix.Stat_t
-	receiptErr := unix.Fstatat(int(lock.Fd()), checkScratchFile, &entryStat, unix.AT_SYMLINK_NOFOLLOW)
-	if receiptErr == nil {
-		removed, err := removeOperationScratch(lock)
-		return false, removed && err == nil, err
-	}
-	if errors.Is(receiptErr, os.ErrNotExist) {
-		return false, false, nil
-	}
-	return false, false, receiptErr
 }
 
 // activeCheckEvidence reads the locked operation's command evidence before
@@ -686,53 +614,25 @@ func writeCheckEvidence(evidence *os.Root, name string, write func(*os.File) err
 }
 
 // removeOperationScratch removes only scratch belonging to the held
-// operation. It leaves the evidence directory itself to the project state
-// owner because removing it by name could unlink a replacement.
-// scratchRemoved reports that this call verified and removed the temporary
-// folder the operation's receipt records. Callers that need only the
-// operation's files gone ignore it: a recorded folder already absent is no
-// error.
-func removeOperationScratch(lock *os.File) (scratchRemoved bool, retErr error) {
-	root, err := openCheckEvidence(lock)
-	if err != nil {
+// operation, for callers whose check no saved verdict waits on: an operation
+// discarded before its helper started, a claimed receipt that recovery
+// found idle, and a check whose owner confirmed its commands ended. It
+// releases the check's files as releaseCheckFiles does, then deletes the
+// claimed or removed receipt; a held receipt stays. It leaves the evidence
+// directory itself to the project state owner because removing it by name
+// could unlink a replacement. scratchRemoved reports that this call verified
+// and removed the temporary folder the operation's receipt records. Callers
+// that need only the operation's files gone ignore it: a recorded folder
+// already absent is no error.
+func removeOperationScratch(lock *os.File) (scratchRemoved bool, err error) {
+	if scratchRemoved, err = releaseCheckFiles(lock); err != nil {
 		return false, err
 	}
-	defer func() { retErr = errors.Join(retErr, root.Close()) }()
-	fd := int(lock.Fd())
-	// All callers have either stopped their command groups or established
-	// that none can be running. A crash during removal can now be recovered.
-	if err := unix.Unlinkat(fd, activeCheckFile, 0); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return false, err
+	receipt, _, err := readCheckReceipt(int(lock.Fd()))
+	if err != nil || receipt == noCheckReceipt || receipt == heldCheckReceipt {
+		return scratchRemoved, err
 	}
-	scratchRemoved, err = removeRecordedCheckScratch(lock.Name(), fd)
-	if err != nil {
-		return false, err
-	}
-	entries, err := fs.ReadDir(root.FS(), ".")
-	if err != nil {
-		return false, err
-	}
-	var errs []error
-	for _, e := range entries {
-		if slices.Contains([]string{
-			outputFile, outputMetaFile, repositoryDiffFile, serviceImportsFile, importReportFile,
-			baselineTestFailuresFile, baselineSourceFile,
-		}, e.Name()) {
-			continue
-		}
-		// Go can leave read-only temporary directories.
-		walkErr := fs.WalkDir(root.FS(), e.Name(), func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() {
-				return root.Chmod(path, 0o700)
-			}
-			return nil
-		})
-		errs = append(errs, errors.Join(walkErr, root.RemoveAll(e.Name())))
-	}
-	return scratchRemoved, errors.Join(errors.Join(errs...), verifyCheckEvidenceName(lock))
+	return scratchRemoved, deleteCheckReceipt(lock, receipt)
 }
 
 // openLive binds the operation to the live source. The grant is the

@@ -103789,6 +103789,9 @@ return { path: "/workspace/adoption/baseline", body: JSON.stringify(request) };
 function encodeRerunBaselineCheck(request) {
 return { path: "/workspace/adoption/baseline/rerun", body: JSON.stringify(request) };
 }
+function encodeRetryCheckCleanup(request) {
+return { path: "/workspace/adoption/checks/" + encodeURIComponent(String(request.op_id)) + "/retry-cleanup", body: void 0 };
+}
 function encodeConfirmCheckStopped(request) {
 return { path: "/workspace/adoption/checks/" + encodeURIComponent(String(request.op_id)) + "/confirm-stopped", body: void 0 };
 }
@@ -104217,6 +104220,9 @@ return isServerError(value);
 function decodeRerunBaselineCheckFailure(_status, value) {
 return isServerError(value);
 }
+function decodeRetryCheckCleanupFailure(_status, value) {
+return isServerError(value);
+}
 function decodeConfirmCheckStoppedFailure(_status, value) {
 return isServerError(value);
 }
@@ -104528,6 +104534,7 @@ apply_update: { method: "POST", success: 200, encode: encodeApplyUpdate, decode:
 get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
 run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
 rerun_baseline_check: { method: "POST", success: 202, encode: encodeRerunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRerunBaselineCheckFailure },
+retry_check_cleanup: { method: "POST", success: 200, encode: encodeRetryCheckCleanup, decode: isBaselineCheck, decodeFailure: decodeRetryCheckCleanupFailure },
 confirm_check_stopped: { method: "POST", success: 204, encode: encodeConfirmCheckStopped, decode: isNoContent, decodeFailure: decodeConfirmCheckStoppedFailure },
 stop_repository_check: { method: "POST", success: 204, encode: encodeStopRepositoryCheck, decode: isNoContent, decodeFailure: decodeStopRepositoryCheckFailure },
 retry_repository_check: { method: "POST", success: 204, encode: encodeRetryRepositoryCheck, decode: isNoContent, decodeFailure: decodeRetryRepositoryCheckFailure },
@@ -105164,7 +105171,17 @@ enum: [
 "passed",
 "tests_failed",
 "setup_failed",
-"interrupted"
+"interrupted",
+"cleanup_pending",
+"cleanup_unverified"
+]
+},
+verdict: {
+type: "string",
+enum: [
+"passed",
+"tests_failed",
+"setup_failed"
 ]
 }
 },
@@ -119072,6 +119089,8 @@ enum: [
 "restart_check",
 "confirm_check_stopped",
 "wait_for_repository_check",
+"retry_check_cleanup",
+"rerun_baseline",
 "prepare_service_imports",
 "checking_service_imports",
 "retry_service_imports",

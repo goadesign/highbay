@@ -843,10 +843,11 @@ func (c *ControlPlane) startCheckHelper(
 	waitErr := cmd.Wait()
 	stop()
 	// A helper that exited before accepting the operation may have left
-	// the server's staged source. Recover this operation alone when idle.
-	// A folder still in use tells the caller the operation's Go commands
-	// may be running: the helper kept their files or ended without saying.
-	inUse, recovered, recoveryErr := recoverHeldCheck(lock)
+	// the server's staged source. Settle this operation's files alone when
+	// idle. A folder still in use tells the caller the operation's Go
+	// commands may be running: the helper kept their files or ended without
+	// saying.
+	inUse, cleanup, recoveryErr := settleExitedCheck(lock, op.scratchDir != "")
 	op.keepScratch = inUse
 	closeErr = errors.Join(closeErr, releaseCheckLock(lock))
 	result, err := decodeCheckHelperResult(stdout.Bytes(), spec.Tool)
@@ -870,28 +871,40 @@ func (c *ControlPlane) startCheckHelper(
 			trace.WithAttributes(attribute.String("highbay.check.helper_report", report)))
 		return checkHelperResult{}, errCheckCommandsMayRun
 	}
+	// The check's own answer comes first; its files then decide whether
+	// that answer stands.
+	var cause error
 	if err != nil {
-		return checkHelperResult{}, fmt.Errorf("the check helper of operation %s ended without a result: %w: %s",
-			spec.OpID, errors.Join(err, waitErr, writeErr, closeErr, closeStdin(), recoveryErr), stderr.buf.String())
-	}
-	if err := errors.Join(waitErr, writeErr, closeErr, closeStdin(), recoveryErr); err != nil {
-		trace.SpanFromContext(ctx).RecordError(err)
-	}
-	if result.Error != nil {
-		return checkHelperResult{}, result.Error.err()
-	}
-	if recoveryErr != nil {
-		return checkHelperResult{}, fmt.Errorf("recover check %s after the helper exited: %w", spec.OpID, recoveryErr)
+		cause = fmt.Errorf("the check helper of operation %s ended without a result: %w: %s",
+			spec.OpID, errors.Join(err, waitErr, writeErr, closeErr, closeStdin()), stderr.buf.String())
+	} else {
+		if err := errors.Join(waitErr, writeErr, closeErr, closeStdin()); err != nil {
+			trace.SpanFromContext(ctx).RecordError(err)
+		}
+		if result.Error != nil {
+			cause = result.Error.err()
+		}
 	}
 	// A helper whose result was ready but whose files remained left them to
-	// the recovery above. Its result stands only if that recovery removed
-	// them; otherwise the files the helper could not remove are still there.
+	// the settlement above. Its answer stands only once every file of the
+	// check is verified removed; otherwise the caller gets the answer with
+	// the cleanup that holds it.
 	if result.CleanupError != "" {
-		cleanupErr := fmt.Errorf("check %s could not remove its files: %s", spec.OpID, result.CleanupError)
-		if !recovered {
-			return checkHelperResult{}, cleanupErr
+		recoveryErr = errors.Join(errors.New(result.CleanupError), recoveryErr)
+	}
+	if cleanup != checkFilesRemoved {
+		kept := &checkFilesKept{opID: spec.OpID, cause: cause, cleanup: cleanup, detail: recoveryErr}
+		if cause == nil {
+			kept.result = result
 		}
-		trace.SpanFromContext(ctx).RecordError(cleanupErr)
+		trace.SpanFromContext(ctx).RecordError(fmt.Errorf("check %s could not remove its files: %w", spec.OpID, recoveryErr))
+		return checkHelperResult{}, kept
+	}
+	if recoveryErr != nil {
+		trace.SpanFromContext(ctx).RecordError(fmt.Errorf("check %s could not remove its files: %w", spec.OpID, recoveryErr))
+	}
+	if cause != nil {
+		return checkHelperResult{}, cause
 	}
 	return result, nil
 }
