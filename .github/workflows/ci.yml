@@ -28,15 +28,14 @@ jobs:
   root:
     name: Linux / root-${{ matrix.group }}
     runs-on: ubuntu-24.04
-    # Existing full-root bounds remain cold/hang backstops, not timing claims.
-    timeout-minutes: 30
+    # The paired job has two test steps, each with a 30-minute cap.
+    timeout-minutes: ${{ matrix.group == 'controlplane-parallel' && 60 || 30 }}
     strategy:
       fail-fast: false
       matrix:
         # One group per split package lists its tests from the same Go build cache.
         include:
           - {group: pages, catalog: true}
-          - {group: controlplane-first}
           - {group: controlplane-parallel}
           - {group: controlplane-build}
           - {group: controlplane-review}
@@ -89,10 +88,21 @@ jobs:
             GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null
           fi
       - name: Run the full root group
+        id: root_tests
+        timeout-minutes: 30
         env:
           ROOT_GROUP: ${{ matrix.group }}
         run: |
           bash .github/scripts/test-root.sh "$ROOT_GROUP" </dev/null \
+            | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
+      # These two groups share setup and keep separate test processes and results.
+      - name: Run the controlplane-first group
+        if: >-
+          ${{ !cancelled() && matrix.group == 'controlplane-parallel' &&
+              (steps.root_tests.outcome == 'success' || steps.root_tests.outcome == 'failure') }}
+        timeout-minutes: 30
+        run: |
+          bash .github/scripts/test-root.sh controlplane-first </dev/null \
             | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
       - name: Check production concurrency and structural ownership
         if: ${{ !cancelled() && matrix.group == 'other-plain' && steps.go.outcome == 'success' }}
