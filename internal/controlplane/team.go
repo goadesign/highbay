@@ -91,11 +91,9 @@ type (
 		// DismissPersonQuestion silently dismisses one open person question
 		// from Needs you without posting to Chorus or waking any agent.
 		DismissPersonQuestion(context.Context, string) error
-		// WakeArchitect starts a missing Architect and tells it which saved
-		// brief task to open: a first notice or the follow-up that checks passed.
-		WakeArchitect(context.Context, ArchitectTask, *genhighbay.WorkspaceAdoption) error
-		// WakeRepositoryMigration asks the Architect to frame a separate migration.
-		WakeRepositoryMigration(context.Context, string, genhighbay.RepositoryCommit) error
+		// WakeArchitect delivers a saved task through a new terminal's
+		// first instruction or a notice in Project channel.
+		WakeArchitect(context.Context, ArchitectNotice, *genhighbay.WorkspaceAdoption) error
 		// StartTestRepairWorker binds and starts a credential for one isolated repair.
 		StartTestRepairWorker(ctx context.Context, handle, folder string, reason genhighbay.RepairReasonKind) error
 		// RepositoryWorkerNeedsResume observes whether an exact repair or cleanup worker stopped.

@@ -501,11 +501,11 @@ func (c *ControlPlane) migrationBaselineCheckout(
 // deliverMigrationNotice sends the Architect a separate request after the
 // original baseline passes. The caller holds the workspace lock.
 func (c *ControlPlane) deliverMigrationNotice(ctx context.Context, featureID string, explicit bool) error {
-	commit, err := c.claimMigrationNotice(ctx, featureID, explicit)
-	if err != nil || commit == "" {
+	notice, err := c.claimMigrationNotice(ctx, featureID, explicit)
+	if err != nil || notice.Task.Kind == "" {
 		return err
 	}
-	noticeErr := c.team.Service.WakeRepositoryMigration(ctx, featureID, commit)
+	noticeErr := c.team.Service.WakeArchitect(ctx, notice, nil)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	feature, found, err := c.cards.loadBrief(featureID)
@@ -524,28 +524,36 @@ func (c *ControlPlane) deliverMigrationNotice(ctx context.Context, featureID str
 
 // claimMigrationNotice records one sender's right to notify the Architect.
 // A failed delivery is eligible for the owner's explicit retry.
-func (c *ControlPlane) claimMigrationNotice(ctx context.Context, featureID string, explicit bool) (genhighbay.RepositoryCommit, error) {
+func (c *ControlPlane) claimMigrationNotice(
+	ctx context.Context, featureID string, explicit bool,
+) (ArchitectNotice, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	feature, found, err := c.cards.loadBrief(featureID)
 	if err != nil {
-		return "", err
+		return ArchitectNotice{}, err
 	}
 	if !found || feature.Owner != c.team.Owner || !briefNeedsMigration(feature) {
-		return "", genhighbay.MakeNotFound(errors.New("there is no repository migration for that saved feature"))
+		return ArchitectNotice{}, genhighbay.MakeNotFound(errors.New("there is no repository migration for that saved feature"))
 	}
 	migration := feature.Delivery.Migration
 	if migration.Notice != "queued" && !(explicit && migration.Notice == "retry") {
-		return "", nil
+		return ArchitectNotice{}, nil
 	}
 	if _, err := c.migrationStartingPoint(ctx, *feature.Delivery); err != nil {
-		return "", err
+		return ArchitectNotice{}, err
+	}
+	notice := ArchitectNotice{
+		Task: ArchitectTask{
+			Kind: ArchitectMigration, ChangeID: featureID, StartingCommit: migration.Target.Commit,
+		},
+		FreshDelivery: migration.Notice == "retry",
 	}
 	migration.Notice = "sending"
 	if err := c.cards.replaceBriefManifest(feature); err != nil {
-		return "", err
+		return ArchitectNotice{}, err
 	}
-	return migration.Target.Commit, nil
+	return notice, nil
 }
 
 // repositoryMigrationProgress projects the saved feature and its separate
