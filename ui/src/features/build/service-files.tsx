@@ -295,9 +295,7 @@ export function ServiceFilesPane({
         </section>
       )}
       {busy ? <p role="status">{showingFile ? "Reading this file…" : "Reading files…"}</p> : null}
-      {failure === undefined || busy ? null : <p role="status">
-        {failure.message}{sourceEnded ? " Return to Build to see which files can be opened." : null}
-      </p>}
+      {failure === undefined || busy ? null : <p role="status">{failure.message}</p>}
     </DetailPane>
   );
 }
@@ -380,7 +378,10 @@ async function readFile(
 // current source once it reads the new target.
 function readFailure(failure: Failure): Extract<ReadOutcome<never>, { ok: false }> {
   const name = failure.body?.name;
-  const refusal: ReadRefusal = failure.status === 403 || name === "target_changed" ? "ended"
+  if (name === "target_changed") {
+    return { ok: false, refusal: "ended", message: "The build changed. Reopen files from Build." };
+  }
+  const refusal: ReadRefusal = failure.status === 403 ? "ended"
     : name === "not_found" ? "list_missing"
     : name === "conflict" || name === "working_copy_file_missing" || name === "service_commit_file_missing" ||
       name === "service_not_checked" || name === "service_not_in_progress" ? "changed"

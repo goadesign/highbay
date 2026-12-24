@@ -132864,10 +132864,7 @@ file2?.type === "checked" ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(FileRe
 earlierNote
 ] }) : null,
 busy ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { role: "status", children: showingFile ? "Reading this file\u2026" : "Reading files\u2026" }) : null,
-failure2 === void 0 || busy ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("p", { role: "status", children: [
-failure2.message,
-sourceEnded ? " Return to Build to see which files can be opened." : null
-] })
+failure2 === void 0 || busy ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { role: "status", children: failure2.message })
 ]
 }
 );
@@ -132934,7 +132931,10 @@ let outcome = await request("get_service_commit_file", { target_id, service_key,
 return outcome.ok ? { ok: !0, result: { type: "checked", value: outcome.result } } : readFailure(outcome);
 }
 function readFailure(failure2) {
-let name = failure2.body?.name, refusal = failure2.status === 403 || name === "target_changed" ? "ended" : name === "not_found" ? "list_missing" : name === "conflict" || name === "working_copy_file_missing" || name === "service_commit_file_missing" || name === "service_not_checked" || name === "service_not_in_progress" ? "changed" : "failed";
+let name = failure2.body?.name;
+if (name === "target_changed")
+return { ok: !1, refusal: "ended", message: "The build changed. Reopen files from Build." };
+let refusal = failure2.status === 403 ? "ended" : name === "not_found" ? "list_missing" : name === "conflict" || name === "working_copy_file_missing" || name === "service_commit_file_missing" || name === "service_not_checked" || name === "service_not_in_progress" ? "changed" : "failed";
 return { ok: !1, message: failure2.message, refusal };
 }
 function CommittedChangesNote({ committed }) {

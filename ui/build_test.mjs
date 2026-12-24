@@ -21940,14 +21940,17 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
   const requests = [];
   let workingLists = 0;
   const checkedCommit = "a".repeat(40);
+  let nextCheckedListing;
+  const checkedListing = (commit, name = "checked.go") => ({ ok: true, result: {
+    base: "d".repeat(40), commit, total: 1, files: [{ key: name, name, status: "A" }],
+  } });
   const unchanged = { content: { type: "unchanged", value: {} } };
   const request = async (operation, payload) => {
     requests.push({ operation, payload });
     if (operation === "list_service_commit_files") {
-      return { ok: true, result: {
-        base: "d".repeat(40), commit: checkedCommit, total: 1,
-        files: [{ key: "checked.go", name: "checked.go", status: "A" }],
-      } };
+      const listing = nextCheckedListing;
+      nextCheckedListing = undefined;
+      return listing ?? checkedListing(checkedCommit);
     }
     if (operation === "get_service_commit_file") {
       assert.equal(payload.commit, checkedCommit);
@@ -22069,6 +22072,26 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
       "Back focuses the heading when no replacement source is available");
     await React.act(async () => root.render(null));
     assert.equal(document.activeElement, buildOpener, "closing checked files returns to the original Build opener");
+
+    const ownerOnly = "Only the project owner can read a service's commits.";
+    const refusedRefreshes = [
+      { response: checkedListing("b".repeat(40), "new.go"),
+        message: "Highbay checked a newer version of this service. Reopen its files from Build." },
+      { response: { ok: false, status: 403, message: ownerOnly, body: { name: "forbidden" } }, message: ownerOnly },
+    ];
+    for (const { response, message } of refusedRefreshes) {
+      await React.act(async () => root.render(React.createElement(view.exports.ServiceFilesPane, {
+        ...props(true), key: checkedCommit, selection: checkedSelection,
+      })));
+      nextCheckedListing = response;
+      await React.act(async () => button("Refresh").click());
+      assert.deepEqual(texts('.dp [role="status"]'), ["1 file", message]);
+      assert.deepEqual(texts(".file-review-row > code.file-review-name"), ["checked.go"],
+        "a refused refresh keeps the last successful listing as text");
+      assert.equal(button("Refresh"), undefined);
+      assert.equal(button("Search"), undefined);
+      await React.act(async () => root.render(null));
+    }
   } finally {
     await React.act(async () => root.unmount());
     dom.window.close();
@@ -22341,11 +22364,9 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
     // prove the service left this build.
     serverTarget = "tgt-3";
     agreements = [orders];
-    const ended = "Review the current build before trying this action again.";
-    const endedWithNextStep = ended + " Return to Build to see which files can be opened.";
+    const ended = "The build changed. Reopen files from Build.";
     await React.act(async () => fileRow().click());
-    assert.equal(Array.from(document.querySelectorAll('.dp [role="status"]')).some((node) =>
-      node.textContent.startsWith(ended)), true, "the refused file says why");
+    assert.equal(refusalShown(ended), true, "the refused file says what changed and where to reopen it");
     const beforeEnded = requests.length;
     await React.act(async () => document.querySelector('.dp [aria-label="Back to files"]').click());
     assert.equal(requests.length, beforeEnded, "Back reads nothing from a target that ended");
@@ -22354,7 +22375,7 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
     assert.equal(document.activeElement === document.querySelector(".dp h2"), true,
       "Back gives focus to the pane heading, not a control that cannot read");
     assert.equal(searchInput() === null, true, "earlier files have no editable search field");
-    assert.equal(refusalShown(endedWithNextStep), true, "the refusal stays beside the list and says how to return");
+    assert.equal(refusalShown(ended), true, "the refusal stays beside the list and says how to return");
     assert.equal(paneTitle(), "Shipments Builder’s earlier files");
     assert.deepEqual(notes(), ["Earlier search for rate"], "the list names the completed search and leaves out the draft");
     assert.equal(paneButton("Refresh"), undefined);
@@ -22364,7 +22385,7 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
       "the last successful listing keeps the filename as text");
     await React.act(async () => root.render(stage("tgt-3", details("tgt-2"))));
     assert.deepEqual(notes(), ["These files are from an earlier state of this service.", "Earlier search for rate"]);
-    assert.equal(refusalShown(endedWithNextStep), false, "the earlier-state note replaces the refusal");
+    assert.equal(refusalShown(ended), false, "the earlier-state note replaces the refusal");
     await React.act(async () => root.render(stage("tgt-3", details("tgt-3", ["orders"]))));
     assert.deepEqual(notes(), ["This service is no longer in this build. You’re viewing its earlier files.", "Earlier search for rate"]);
     assert.equal(paneButton("Open working files") === undefined, true, "a service that left offers no source");
