@@ -18,16 +18,23 @@ import (
 )
 
 // projectStatusSelection holds the selected card, its build placement, and
-// the work roles owe at the same read of project state. readable are the
-// owner's cards whose original brief can be read, the cards GetWorkspace
-// shows; shown reports whether the selected card is among them. Every status
-// decision drawn from cards uses readable, so the status names a next step or
-// a role's recovery only when the workspace offers it. builds is the project
-// build record the selection came from. history is the selected build's
-// verification history as readBuildRuns returns it, and historyUnknown
-// reports that its newest target's latest result could not be read.
+// the work roles owe at the same read of project state. While build is set,
+// record is its card; otherwise record is newest, the owner's most recently
+// saved card. owned are the owner's saved cards, the ones Start build checks
+// readiness against, and provenance is the made-from record of the same read.
+// readable are the owned cards whose original brief can be read, the cards
+// GetWorkspace shows; shown reports whether the selected card is among them.
+// Every status step or role recovery is named from readable cards, so the
+// status names it only when the workspace can show it.
+// builds is the project build record as Highbay saves it once it records a
+// merge Git already shows. history is the open build's verification history
+// as readBuildRuns returns it, and historyUnknown reports that its newest
+// target's latest result could not be read.
 type projectStatusSelection struct {
 	record         storedChangeCard
+	newest         storedChangeCard
+	owned          []storedChangeCard
+	provenance     madeFromRecord
 	readable       []storedChangeCard
 	shown          bool
 	builds         projectBuilds
@@ -35,7 +42,6 @@ type projectStatusSelection struct {
 	history        []verifyrun.Run
 	historyUnknown bool
 	merged         bool
-	setAside       bool
 	work           roleAttentionContext
 }
 
@@ -52,10 +58,10 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 	if err != nil {
 		return nil, fmt.Errorf("read project team: %w", err)
 	}
-	if err := c.observeProjectStatusBuild(ctx, &selected, wt.RestartingWorkers); err != nil {
+	if err := c.observeProjectStatusBuild(ctx, &selected); err != nil {
 		return nil, err
 	}
-	stage, attention, err := c.projectChangeStage(selected)
+	stage, attention, err := c.projectChangeStage(ctx, selected)
 	if err != nil {
 		return nil, err
 	}
@@ -129,13 +135,15 @@ func projectSavedChoice(choice *genhighbay.SavedAgentChoice) *genproject.SavedAg
 	return status
 }
 
-// projectStatusCard reads the selected card, its build placement, and owed-work
-// facts under the same lock. It selects the usable owned open build's card or
-// the owner's most recently saved card, breaking saved-time ties by ascending
-// change ID as ListChanges does. Without owned cards it selects no record. The
-// selection includes cards whose brief is unreadable, as the stage does; the
+// projectStatusCard reads the project state the status chooses from under
+// one lock: the build record, the usable owned open build with its card, the
+// owner's most recently saved card (newest), breaking saved-time ties by
+// ascending change ID as ListChanges does, and the owed-work facts. newest
+// includes cards whose brief is unreadable, as the stage does; the
 // Architect's owed work comes only from readable cards, as GetWorkspace
-// derives it. observeProjectStatusBuild later reads the build's disposition.
+// derives it. Without owned cards there is no record. Whether the open build
+// stays open is a Git read, so observeProjectStatusBuild makes the choice
+// after the lock is released.
 func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -147,17 +155,28 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 	if err != nil {
 		return projectStatusSelection{}, err
 	}
+	selected := projectStatusSelection{builds: state}
 	ownedRecords := make([]storedChangeCard, 0, len(records))
 	for _, record := range records {
-		if record.owner == c.team.Owner {
-			ownedRecords = append(ownedRecords, record)
+		if record.owner != c.team.Owner {
+			continue
+		}
+		ownedRecords = append(ownedRecords, record)
+		newest := selected.newest
+		if newest.card == nil || record.savedAt.After(newest.savedAt) ||
+			record.savedAt.Equal(newest.savedAt) && record.card.ChangeID < newest.card.ChangeID {
+			selected.newest = record
 		}
 	}
 	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, records, unreadable)
 	if err != nil {
 		return projectStatusSelection{}, err
 	}
-	selected := projectStatusSelection{builds: state}
+	selected.owned = ownedRecords
+	if selected.provenance, _, err = c.cards.loadMadeFrom(); err != nil {
+		return projectStatusSelection{}, err
+	}
+	selected.record = selected.newest
 	if build := state.Current; build != nil {
 		active, err := c.activeBuildFound(*build, true)
 		if err != nil {
@@ -177,80 +196,41 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 			}
 		}
 	}
-
-	if selected.build == nil {
-		for _, record := range ownedRecords {
-			latest := selected.record
-			if latest.card == nil || record.savedAt.After(latest.savedAt) ||
-				record.savedAt.Equal(latest.savedAt) && record.card.ChangeID < latest.card.ChangeID {
-				selected.record = record
-			}
-		}
-	}
-	// From here on the owned cards are the ones GetWorkspace shows: those
-	// whose original brief can be read. ownedRecords is this read's own copy.
-	ownedRecords = slices.DeleteFunc(ownedRecords, func(record storedChangeCard) bool {
+	// The cards GetWorkspace shows are those whose original brief can be read.
+	unreadableBrief := func(record storedChangeCard) bool {
 		_, err := c.cards.originalBrief(record)
-		if err == nil && selected.record.card != nil &&
-			record.card.ChangeID == selected.record.card.ChangeID {
-			selected.shown = true
-		}
 		return err != nil
-	})
-	selected.readable = ownedRecords
-	selected.work.architectOwesWork = architectOwesWork(briefs.pending, ownedRecords)
-	if record := selected.record; record.card != nil {
-		revision := record.agreedRevision()
-		selected.setAside = slices.Contains(state.SetAside, buildAgreement{
-			ChangeID: record.card.ChangeID, RequestRevision: revision,
-		})
-		if selected.build == nil {
-			selected.merged = selected.agreedRevisionLanded()
-		}
 	}
+	selected.readable = slices.DeleteFunc(slices.Clone(ownedRecords), unreadableBrief)
+	selected.work.architectOwesWork = architectOwesWork(briefs.pending, selected.readable)
 	return selected, nil
 }
 
-// observeProjectStatusBuild reads the selected build's disposition as
-// GetWorkspace does: one history read through readBuildRuns, its eligible
-// passes, and one bounded Git read through buildRunTaken. A build the branch
-// took is closed for every later step, as recording the take will close it:
-// the selection keeps no build or history, so its pause, target and passes
-// quiet no worker and offer no approval. The selected card is merged only
-// when the taken target holds its agreed revision (agreedRevisionLanded), as
-// the workspace lists merges; a take of an earlier target or revision never
-// labels the newer agreement merged. While the newest target's latest result
-// is unknown the build stays open, as the workspace shows it, and the stage
-// refuses only for the agreed revision's build. A build of an earlier revision
-// is read only when its pause or target could quiet a worker the workspace
-// shows; its failed Git read then fails the status, as it fails the workspace.
+// observeProjectStatusBuild reads the open build's disposition as GetWorkspace
+// does, then chooses the card the status follows. The disposition is one
+// history read through readBuildRuns and, only when it holds an eligible
+// pass, one bounded Git read through buildRunTaken. A build the branch took is
+// closed for every later step, as recording the take will close it: builds
+// becomes the record that save writes, and the selection keeps no build or
+// history, so its pause, target and passes quiet no worker and offer no
+// approval. The status then follows newest, the card it follows once the take
+// is recorded, so its title, stage and next step read the same before and
+// after that save. While the newest target's latest result is unknown the
+// build stays open, as the workspace shows it, and the stage refuses only for
+// the agreed revision's build. A failed Git read fails the status, as it
+// fails the workspace.
 func (c *ControlPlane) observeProjectStatusBuild(
-	ctx context.Context, selected *projectStatusSelection, restarting map[string]genhighbay.BuildTargetID,
+	ctx context.Context, selected *projectStatusSelection,
 ) error {
-	build, record := selected.build, selected.record
-	if build == nil {
-		return nil
-	}
-	// GetWorkspace shows the pause and target of an open build only for a
-	// card whose brief reads, and only once the build has a target.
-	var target genhighbay.BuildTargetID
-	if accepted := build.newestAcceptedTarget(); accepted != nil && selected.shown {
-		target = genhighbay.BuildTargetID(accepted.ID)
-	}
-	canQuiet := target != "" && build.Paused
-	for _, restartTarget := range restarting {
-		// A closed build leaves no active target, so a worker restarting for
-		// another target is quiet only then.
-		canQuiet = canQuiet || target != "" && restartTarget != "" && restartTarget != target
-	}
-	if buildInForce(*build, record) || canQuiet {
-		history, err := c.readBuildRuns(ctx, record.owner, *build)
+	if build := selected.build; build != nil {
+		history, err := c.readBuildRuns(ctx, selected.record.owner, *build)
 		switch {
 		case errors.Is(err, errBuildRunsUnreadable):
 			selected.historyUnknown = true
 		case err != nil:
 			return err
 		default:
+			selected.history = history
 			if passed := eligibleBuildRuns(*build, history); len(passed) > 0 {
 				taken, err := c.projectBuildTaken(ctx, *build, passed)
 				if err != nil {
@@ -260,17 +240,29 @@ func (c *ControlPlane) observeProjectStatusBuild(
 					selected.builds = selected.builds.withObservedMerge(&buildMerge{
 						TargetID: taken.Request.StoryContext.TargetID, RunID: taken.Request.RunID,
 					})
-					selected.build = nil
-					selected.merged = selected.agreedRevisionLanded()
-					return nil
+					selected.record, selected.build, selected.history = selected.newest, nil, nil
 				}
 			}
-			selected.history = history
 		}
 	}
-	if target != "" {
+	record := selected.record
+	if record.card == nil {
+		return nil
+	}
+	selected.shown = selected.shows(record.card.ChangeID)
+	build := selected.build
+	if build == nil {
+		// The card is merged only when a landing holds its agreed revision,
+		// as the workspace lists merges; a take of an earlier target or
+		// revision never labels the newer agreement merged.
+		selected.merged = selected.agreedRevisionLanded()
+		return nil
+	}
+	// GetWorkspace shows the pause and target of an open build only for a
+	// card whose brief reads, and only once the build has a target.
+	if target := build.newestAcceptedTarget(); target != nil && selected.shown {
 		selected.work.buildPaused = build.Paused
-		selected.work.activeTargetID = target
+		selected.work.activeTargetID = genhighbay.BuildTargetID(target.ID)
 	}
 	return nil
 }
@@ -327,12 +319,15 @@ func (c *ControlPlane) projectStatusCardAttention(
 }
 
 // projectChangeStage follows the agreed revision of the selected card. An
-// open build stays active while a proposal waits. An exact agreement set
-// aside gives the person nothing to start. Only matching verification inputs
+// open build stays active while a proposal waits. An agreement no build in
+// force holds is at the build step, whose action projectStatusBuildStep
+// names from the ready agreements. Only matching verification inputs
 // in the build's history drive Check and Approve. A recorded landing, or an
 // eligible pass the branch took (observeProjectStatusBuild), makes the agreed
 // revision merged even if the project has since chosen different tests.
-func (c *ControlPlane) projectChangeStage(selected projectStatusSelection) (string, string, error) {
+func (c *ControlPlane) projectChangeStage(
+	ctx context.Context, selected projectStatusSelection,
+) (string, string, error) {
 	record, build := selected.record, selected.build
 	switch {
 	case selected.merged:
@@ -345,10 +340,8 @@ func (c *ControlPlane) projectChangeStage(selected projectStatusSelection) (stri
 		if record.proposed != nil {
 			return "agree", "", nil
 		}
-		if selected.setAside {
-			return "build", "", nil
-		}
-		return "build", "Start a build for the current agreement.", nil
+		step, err := c.projectStatusBuildStep(ctx, selected)
+		return "build", step, err
 	case c.runsDir == "":
 		return "build", "", nil
 	case selected.historyUnknown:
@@ -392,6 +385,57 @@ func (c *ControlPlane) projectChangeStage(selected projectStatusSelection) (stri
 	return stage, attention, nil
 }
 
+// projectStatusBuildStep names the build action the person can take while the
+// selected agreement has no build in force. Start build and Add to build
+// accept only the leading ready agreements in order (checkReadyAgreements),
+// so what can start comes from the same placement over the same owned cards
+// and effective build record. The step names only the leading ready
+// agreements whose cards the workspace shows: one it cannot show still holds
+// the later ones back. None, which includes an agreement set aside or
+// waiting behind an earlier one, names no step. The current agreement is
+// named only when it is the one such agreement; otherwise the step names the
+// ready agreements, so a later one never reads as starting alone. While the
+// selected card's build is still open no new build can start, so the step
+// adds to that build, and the workspace offers Add only for a build with a
+// target whose verification it can read and whose agreements it can all name.
+func (c *ControlPlane) projectStatusBuildStep(
+	ctx context.Context, selected projectStatusSelection,
+) (string, error) {
+	if build := selected.build; build != nil {
+		target := build.newestAcceptedTarget()
+		if target == nil || selected.historyUnknown || slices.ContainsFunc(target.Agreements,
+			func(agreement buildAgreement) bool { return !selected.shows(agreement.ChangeID) }) {
+			return "", nil
+		}
+	}
+	placed, err := c.projectAgreements(ctx, selected.owned, selected.builds, selected.provenance)
+	if err != nil {
+		return "", err
+	}
+	ready := buildAgreements(placed.Ready)
+	shown := 0
+	for shown < len(ready) && selected.shows(ready[shown].ChangeID) {
+		shown++
+	}
+	ready = ready[:shown]
+	record := selected.record
+	only := slices.Equal(ready, []buildAgreement{{
+		ChangeID: record.card.ChangeID, RequestRevision: record.agreedRevision(),
+	}})
+	switch {
+	case len(ready) == 0:
+		return "", nil
+	case selected.build != nil && only:
+		return "Add the current agreement to the open build.", nil
+	case selected.build != nil:
+		return "Add the ready agreements to the open build.", nil
+	case only:
+		return "Start a build for the current agreement.", nil
+	default:
+		return "Start a build for the ready agreements.", nil
+	}
+}
+
 // projectBuildTaken returns the eligible pass the current branch already
 // contains, if any. One read deadline bounds the branch and commit checks.
 func (c *ControlPlane) projectBuildTaken(
@@ -408,4 +452,12 @@ func (c *ControlPlane) projectBuildTaken(
 		return nil, err
 	}
 	return buildRunTaken(work, repo, strings.TrimSpace(string(head)), build, passed)
+}
+
+// shows reports whether the workspace shows the owned card with this change
+// ID, which it does only when the card's original brief reads.
+func (selected projectStatusSelection) shows(changeID string) bool {
+	return slices.ContainsFunc(selected.readable, func(record storedChangeCard) bool {
+		return record.card.ChangeID == changeID
+	})
 }
