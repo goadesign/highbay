@@ -324,40 +324,35 @@
 }
 
 /* Reading navigation remains in reach while the evidence body scrolls. */
-.dp[data-reading-footer] .dp-head {
+.dp[data-reading-header] .dp-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   padding: 10px 18px;
 }
 
-.dp[data-reading-footer] .dp-sub {
+.dp[data-reading-header] .dp-sub {
   grid-column: 1;
   overflow-wrap: anywhere;
 }
 
-.dp[data-reading-footer] .dp-body {
+.dp[data-reading-header] .dp-sub > .ui-link-button {
+  margin-inline-start: var(--s2);
+}
+
+.dp[data-reading-header] .dp-body {
   padding-block: var(--s2);
   scroll-padding-block: var(--s2);
 }
 
-.dp-reading-footer {
-  display: flex;
-  align-items: center;
-  flex: none;
-  gap: var(--s2);
-  padding: var(--s2) var(--s4) max(var(--s2), env(safe-area-inset-bottom));
-  border-top: 1px solid var(--border);
-}
-
-.dp-reading-close {
-  margin-inline-start: auto;
-}
-
-.dp-reading-footer .ui-button,
-.dp-reading-footer .ui-link-button,
+.dp[data-reading-header] .dp-head .ui-link-button,
+.dp[data-reading-header] .dp-close,
 .dp-reading-width .ui-button {
   min-block-size: 44px;
   min-inline-size: 44px;
+}
+
+.dp[data-reading-header] .dp-close {
+  display: inline-flex;
 }
 
 @media (max-width: 600px) {
@@ -513,7 +508,7 @@
 /* The sheet place at any width, and every place on a phone: one 56 px
    top app bar, a 48 px back-arrow icon button named from returnTo, and
    the title beside it; content starts right below. */
-.dp[data-place="sheet"]:not([data-reading-footer]) .dp-head {
+.dp[data-place="sheet"]:not([data-reading-header]) .dp-head {
   grid-template-columns: 48px minmax(0, 1fr);
   align-items: center;
   gap: 4px;
@@ -549,7 +544,7 @@
   letter-spacing: -0.01em;
 }
 
-.dp[data-place="sheet"]:not([data-reading-footer]) .dp-sub {
+.dp[data-place="sheet"]:not([data-reading-header]) .dp-sub {
   grid-column: 2;
 }
 

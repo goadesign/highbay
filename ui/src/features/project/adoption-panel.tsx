@@ -16,7 +16,7 @@ import {
 } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
 import { BaselineTestFailures, CodeIdentifier } from "./baseline-test-failures";
-import { BaselineTestSourceView } from "./baseline-test-source";
+import { BaselineTestSourceView, type BaselineSourcePosition } from "./baseline-test-source";
 import { CheckOutputLog } from "./check-output-log";
 import type { AffectedFilesSelection } from "./affected-files-pane";
 import {
@@ -231,6 +231,9 @@ export function AdoptionPanel({
         : "View check output";
   const rerunnable = failedCheck ? baseline : undefined;
   const recovery = failedCheck && canStartRepair;
+  const repairHelp = recovery && onStartRepair !== undefined
+    ? "Prepare a fix starts a repair on a separate branch and runs the original tests. You review the changes before merging."
+    : undefined;
   const compactRecovery = inFeatureBrief && recovery;
   const outputPaneTitle = baseline?.state === "tests_failed" ? "Baseline tests failed"
     : baselineOnlyOutput ? "Baseline test output" : checkDetails?.title ?? "Baseline check output";
@@ -354,9 +357,6 @@ export function AdoptionPanel({
               {baseline === undefined ? null : <>Checked commit <code>{shortCommit(baseline.commit)}</code>.{" "}</>}
               {requestSaved ? "Your request is saved. " : null}
               Rerun the tests locally. Commit your fix to test it here. {continuesRequest ?? "Tests must pass before design can continue."}
-              {canStartRepair && onStartRepair !== undefined
-                ? " Highbay can prepare a fix on a separate branch for your review."
-                : null}
             </p>
           ) : (
             <>
@@ -384,6 +384,7 @@ export function AdoptionPanel({
             <p className="workspace-error" role="alert">{baselineChangeError}</p>
           )}
           {canStartRepair && repairError !== null ? <p className="workspace-error" role="alert">{repairError}</p> : null}
+          {repairHelp === undefined ? null : <p className="adoption-baseline-copy">{repairHelp}</p>}
           <div className="adoption-actions">
             {recovery ? openOutput : null}
             {canStartRepair && currentCommit !== undefined && onStartRepair !== undefined ? (
@@ -392,7 +393,7 @@ export function AdoptionPanel({
                 disabled={disabled || startingRepair || startingBaseline}
                 onClick={() => onStartRepair(currentCommit)}
               >
-                {startingRepair ? "Starting repair…" : "Have Highbay fix tests"}
+                {startingRepair ? "Starting repair…" : "Prepare a fix"}
               </Button>
             ) : null}
             {firstCommitTest ? null : baselineAction}
@@ -665,11 +666,10 @@ interface BaselineOutputPaneProps {
   onClose: () => void;
   onLoadMore: () => void;
   onLoadFailures: () => void;
-  onReadFailure: (failure: BaselineTestFailure, cursor: string) => boolean;
+  onOpenFailure: (failure: BaselineTestFailure, readThrough?: string | null) => boolean;
   onReadFullOutput: () => boolean;
   onReturnToResults: () => void;
-  onViewSource: (failure: Pick<BaselineTestFailure, "package" | "test">) => void;
-  onReturnToOutput: () => void;
+  onReadSource: () => void;
 }
 
 // EvidencePosition identifies the exact control and scroll position restored by Back.
@@ -678,36 +678,48 @@ interface EvidencePosition {
   opener: HTMLButtonElement;
 }
 
+// TestEvidencePosition keeps only the selected test's reading positions and
+// the continuation to replay when returning from the full log.
+interface TestEvidencePosition {
+  failure: BaselineTestFailure;
+  readThrough?: string | null;
+  logScrollTop: number;
+  sources: ReadonlyMap<string, BaselineSourcePosition>;
+}
+
+interface LogReturn {
+  position: EvidencePosition;
+  test?: TestEvidencePosition;
+}
+
 // BaselineOutputPane displays bounded pages of captured baseline check
 // output in a detail pane docked beside the Work column (which slides by
 // transform, never resized; see detail-pane.css). Expand widens the pane to
 // the full sheet place for long logs; Collapse returns it to the side.
 export function BaselineOutputPane({
-  output, opener, baselineEvidence, disabled, onClose, onLoadMore, onLoadFailures, onReadFailure, onReadFullOutput,
-  onReturnToResults, onViewSource, onReturnToOutput,
+  output, opener, baselineEvidence, disabled, onClose, onLoadMore, onLoadFailures, onOpenFailure, onReadFullOutput,
+  onReturnToResults, onReadSource,
 }: BaselineOutputPaneProps) {
   const [expanded, setExpanded] = useState(false);
   const [returned, setReturned] = useState<BaselineTestFailure>();
   const [diagnosticOpen, setDiagnosticOpen] = useState(false);
   const diagnosticID = useId();
-  const log = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const back = useRef<HTMLButtonElement>(null);
   const listPosition = useRef<EvidencePosition>(null);
-  const sourcePosition = useRef<EvidencePosition>(null);
+  const logReturn = useRef<LogReturn>(null);
+  const testReadingPosition = useRef<LogReturn>(null);
   const fullLogOpener = useRef<HTMLButtonElement>(null);
-  const pendingFocus = useRef<EvidencePosition | "log">(null);
-  const showingSource = output.source !== undefined;
+  const pendingFocus = useRef<EvidencePosition | "content">(null);
   const selection = output.selection;
   const index = output.failures;
-  const hasList = index !== undefined &&
-    (index.page === null || index.page.failures.length > 0 || index.error !== null);
   const details = output.details;
   const logStatus = index?.page?.log_status;
-  const canOpenSavedLog = index === undefined || logStatus === "available";
-  const showingDetails = details !== undefined && selection === undefined && !showingSource;
-  const showingLog = (!hasList && details === undefined) || selection !== undefined;
-  const selectedTest = selection?.kind === "test" ? selection : undefined;
+  const canOpenSavedLog = index === undefined || logStatus === "available" ||
+    (logStatus === undefined && index.error !== null);
+  const showingDetails = details !== undefined && selection === undefined;
+  const showingLog = selection?.kind === "full" || (index === undefined && details === undefined);
+  const selectedTest = selection?.kind === "test" ? selection.failure : undefined;
   const checkedCommit = baselineEvidence === undefined ? undefined : (
     <>
       {baselineEvidence.earlier ? "Earlier check · commit" : "Checked commit"}{" "}
@@ -715,21 +727,15 @@ export function BaselineOutputPane({
     </>
   );
 
-  // Each nested view preserves the opener behind it until navigation returns.
+  // Return the reader to the control and position from which they opened evidence.
   useLayoutEffect(() => {
     const viewport = body.current;
     if (viewport === null) return;
-    if (showingSource) {
-      viewport.scrollTop = 0;
-      back.current?.focus({ preventScroll: true });
-      return;
-    }
-    const focus = sourcePosition.current ?? pendingFocus.current;
-    sourcePosition.current = null;
+    const focus = pendingFocus.current;
     pendingFocus.current = null;
-    if (focus === "log") {
+    if (focus === "content") {
       viewport.scrollTop = 0;
-      log.current?.focus({ preventScroll: true });
+      content.current?.focus({ preventScroll: true });
     } else if (focus !== null) {
       viewport.scrollTop = focus.scrollTop;
       const target = focus.opener.isConnected ? focus.opener : fullLogOpener.current;
@@ -743,16 +749,25 @@ export function BaselineOutputPane({
         else if (bounds.bottom > visible.bottom) viewport.scrollTop += bounds.bottom - visible.bottom;
       }
     }
-  }, [showingSource, showingLog, selection]);
+  }, [selection]);
 
-  const navigateBack = showingSource ? onReturnToOutput : selection === undefined ? undefined : () => {
-    pendingFocus.current = listPosition.current;
-    listPosition.current = null;
-    onReturnToResults();
-  };
-  const title = showingSource ? "Test source"
-    : selectedTest?.test ?? (selection?.kind === "full" ? "Full check log" : output.title);
-  const packageName = showingSource ? output.source?.package : selectedTest?.package;
+  // Reopening a test after the full log reads the saved evidence again.
+  // Restore its scroll after those reads if the reader kept the opener focused.
+  useLayoutEffect(() => {
+    const restored = testReadingPosition.current;
+    const viewport = body.current;
+    if (restored?.test === undefined || viewport === null || selectedTest === undefined || output.loading ||
+      output.source === undefined || output.source.state === "loading") return;
+    testReadingPosition.current = null;
+    const control = restored.position.opener.isConnected ? restored.position.opener : fullLogOpener.current;
+    if (viewport.ownerDocument.activeElement !== control) return;
+    const log = content.current?.querySelector<HTMLElement>(".check-output-text");
+    if (log !== null && log !== undefined) log.scrollTop = restored.test.logScrollTop;
+    viewport.scrollTop = restored.position.scrollTop;
+  }, [selectedTest, output.loading, output.source]);
+
+  const title = selectedTest?.test ?? (selection?.kind === "full" ? "Full check log" : output.title);
+  const packageName = selectedTest?.package;
   const subtitle = packageName === undefined && checkedCommit === undefined ? undefined : (
     <>
       {packageName === undefined ? null : (
@@ -762,19 +777,44 @@ export function BaselineOutputPane({
     </>
   );
 
-  function openFullLog() {
+  function openFullLog(control: HTMLButtonElement) {
+    const position = evidencePosition(control);
+    const test = selectedTest === undefined ? undefined : {
+      failure: selectedTest,
+      readThrough: output.pages.length === 0 ? undefined : output.nextCursor ?? null,
+      logScrollTop: content.current?.querySelector(".check-output-text")?.scrollTop ?? 0,
+      sources: checkedSourcePositions(content.current),
+    };
     if (!onReadFullOutput()) return false;
-    pendingFocus.current = "log";
+    testReadingPosition.current = null;
+    logReturn.current = { position, test };
+    pendingFocus.current = "content";
     return true;
+  }
+
+  function navigateBack() {
+    testReadingPosition.current = null;
+    if (selection?.kind === "full") {
+      const origin = logReturn.current;
+      logReturn.current = null;
+      if (origin?.test !== undefined) {
+        testReadingPosition.current = origin;
+        if (onOpenFailure(origin.test.failure, origin.test.readThrough)) {
+          pendingFocus.current = origin.position;
+          return;
+        }
+        testReadingPosition.current = null;
+      }
+      pendingFocus.current = origin?.test === undefined ? origin?.position ?? null : listPosition.current;
+    } else {
+      pendingFocus.current = listPosition.current;
+    }
+    listPosition.current = null;
+    onReturnToResults();
   }
 
   function evidencePosition(control: HTMLButtonElement): EvidencePosition {
     return { scrollTop: body.current?.scrollTop ?? 0, opener: control };
-  }
-
-  function openSource(failure: Pick<BaselineTestFailure, "package" | "test">, opener: HTMLButtonElement) {
-    sourcePosition.current = evidencePosition(opener);
-    onViewSource(failure);
   }
 
   return (
@@ -783,26 +823,21 @@ export function BaselineOutputPane({
         place={expanded ? "sheet" : "side"}
         title={title}
         sub={subtitle}
-        returnTo={showingSource && showingLog ? "test log" : details === undefined ? "results" : "check details"}
+        returnTo={logReturn.current?.test !== undefined ? "test evidence" : details === undefined ? "failed tests" : "check details"}
         onExpand={expanded ? undefined : () => setExpanded(true)}
         onCollapse={expanded ? () => setExpanded(false) : undefined}
         onClose={onClose}
         returnFocusTo={opener}
-        back={navigateBack === undefined ? undefined : { onClick: navigateBack, ref: back }}
+        back={selection === undefined ? undefined : { onClick: navigateBack, ref: null,
+          text: logReturn.current?.test !== undefined ? "Back to test" : details === undefined ? "All failed tests" : "Check details" }}
         bodyRef={body}
-        readingFooter={{ leading: hasList && details === undefined ? (
-          <LinkButton hidden={showingLog || showingSource} ref={fullLogOpener} variant="text" disabled={disabled}
-            onClick={(event) => {
-              if (openFullLog()) listPosition.current = evidencePosition(event.currentTarget);
-            }}>
+        readingHeader={{ action: index !== undefined && canOpenSavedLog && !showingDetails ? (
+          <LinkButton hidden={showingLog} ref={fullLogOpener} variant="text" disabled={disabled}
+            onClick={(event) => openFullLog(event.currentTarget)}>
             Full check log
           </LinkButton>
         ) : undefined }}
       >
-        {output.source === undefined ? null : (
-          <BaselineTestSourceView source={output.source}
-            onRetry={() => { if (output.source !== undefined) onViewSource(output.source); }} />
-        )}
         {showingDetails ? (
           <div className="check-output-diagnostic">
             <p>{details.summary.kind === "diagnostic"
@@ -810,10 +845,8 @@ export function BaselineOutputPane({
               : details.summary.text}</p>
             {!canOpenSavedLog && !details.diagnostic ? null : <div className="adoption-actions">
               {canOpenSavedLog ? (
-                <Button variant="secondary" disabled={disabled} onClick={(event) => {
-                  const position = evidencePosition(event.currentTarget);
-                  if (openFullLog()) listPosition.current = position;
-                }}>View saved log</Button>
+                <Button variant="secondary" disabled={disabled}
+                  onClick={(event) => openFullLog(event.currentTarget)}>View saved log</Button>
               ) : null}
               {details.diagnostic ? (
                 <LinkButton variant="text" aria-expanded={diagnosticOpen} aria-controls={diagnosticID}
@@ -830,31 +863,37 @@ export function BaselineOutputPane({
             ) : null}
           </div>
         ) : null}
-        <div ref={log} className="check-output-log" role="region" aria-label={title} tabIndex={-1}
-          hidden={!showingLog || showingSource}>
-          {showingLog ? (
-            <CheckOutputLog output={output} disabled={disabled}
-              onLoadMore={onLoadMore} onReadFullOutput={openFullLog}
-              viewSource={selectedTest === undefined ? undefined : (opener) => openSource(selectedTest, opener)} />
-          ) : null}
-        </div>
+        {showingLog || selectedTest !== undefined ? (
+          <div ref={content} role="region" aria-label={title} tabIndex={-1}
+            className="check-output-log" data-test-evidence={selectedTest !== undefined || undefined}>
+            {selectedTest === undefined ? <CheckOutputLog output={output} disabled={disabled} onLoadMore={onLoadMore} /> : (
+              <>
+                <section className="check-output-log" aria-label="Saved check output">
+                  <CheckOutputLog output={output} disabled={disabled} onLoadMore={onLoadMore} />
+                </section>
+                {output.source === undefined ? null : <BaselineTestSourceView source={output.source}
+                  positions={testReadingPosition.current?.test?.sources} onRetry={onReadSource} />}
+              </>
+            )}
+          </div>
+        ) : null}
         {index === undefined || (details !== undefined && index.page?.capture === "unavailable") ? null : (
-          <div hidden={showingLog || showingSource}>
+          <div hidden={selection !== undefined}>
+            {logStatus === "unreadable" && !showingDetails ? <p role="alert">Highbay couldn’t read the saved check log.</p> : null}
+            {logStatus === "absent" && !showingDetails ? <p>This check saved no output.</p> : null}
             <BaselineTestFailures
               evidence={index}
+              modulePath={baselineEvidence?.modulePath}
               viewport={body}
               disabled={disabled}
               returned={returned}
               onLoad={onLoadFailures}
-              onRead={(failure, cursor, opener) => {
-                if (!onReadFailure(failure, cursor)) return;
+              onOpen={(failure, opener) => {
+                const position = evidencePosition(opener);
+                if (!onOpenFailure(failure)) return;
                 setReturned(failure);
-                listPosition.current = evidencePosition(opener);
-                pendingFocus.current = "log";
-              }}
-              onSource={(failure, opener) => {
-                setReturned(failure);
-                openSource(failure, opener);
+                listPosition.current = position;
+                pendingFocus.current = "content";
               }}
             />
           </div>
@@ -862,4 +901,17 @@ export function BaselineOutputPane({
       </DetailPane>
     </div>
   );
+}
+
+// The checked files own their inner scrolling areas. Remember those offsets
+// and which files were expanded while the reader visits the full log.
+function checkedSourcePositions(content: HTMLElement | null): ReadonlyMap<string, BaselineSourcePosition> {
+  const positions = new Map<string, BaselineSourcePosition>();
+  for (const file of content?.querySelectorAll<HTMLElement>("[data-checked-source]") ?? []) {
+    const path = file.dataset.checkedSource;
+    const code = file.querySelector("pre");
+    if (path === undefined || code === null) continue;
+    positions.set(path, { full: file.hasAttribute("data-full-source"), scrollTop: code.scrollTop });
+  }
+  return positions;
 }

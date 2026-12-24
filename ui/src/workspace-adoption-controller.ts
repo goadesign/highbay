@@ -151,12 +151,11 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     host.render();
   }
 
-  // clearEvidence cancels a source read in the discarded pane.
+  // clearEvidence cancels reads in the discarded pane.
   function clearEvidence() {
     stopReadingOutput();
+    stopReadingSource();
     evidenceSeq += 1;
-    sourceRead?.abort();
-    sourceRead = undefined;
     state.evidence = null;
   }
 
@@ -228,34 +227,39 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     return state.evidence?.kind === "check_guide" && state.evidence.opID === opID;
   }
 
-  // Admit the view and its requested output together. Only the admitted
-  // view can receive pages, including when the same check is opened again.
-  function readOutput(selection: BaselineLogSelection | undefined, append = false): boolean {
+  // Admit the view and its retained output together. A reported test without
+  // a cursor can still show checked source, with no log request.
+  function readOutput(selection: BaselineLogSelection | undefined, append = false, readThrough?: string | null): boolean {
     const evidence = state.evidence;
     if (!host.canAct() || evidence?.kind !== "output") return false;
     const current = evidence.output;
     stopReadingOutput();
-    const controller = new AbortController();
+    if (!append) stopReadingSource();
+    const cursor = append ? current.nextCursor : selection?.kind === "test" ? selection.failure.output_cursor : undefined;
+    const loading = selection?.kind !== "test" || cursor !== undefined;
+    const controller = loading ? new AbortController() : undefined;
     outputRead = controller;
-    const cursor = append ? current.nextCursor : selection?.kind === "test" ? selection.cursor : undefined;
     const output = evidence.output = {
       ...current,
-      loading: true,
+      loading,
       error: null,
       pages: append ? current.pages : [],
       nextCursor: cursor,
       selection,
       capturedBytes: append ? current.capturedBytes : 0,
       droppedBytes: append ? current.droppedBytes : 0,
+      source: append ? current.source : undefined,
     };
     host.render();
-    void readOutputPages(output, cursor, controller);
+    if (controller !== undefined) void readOutputPages(output, cursor, controller, readThrough);
     return true;
   }
 
-  // Whole-log reads follow all retained cursors. Named tests read one
-  // portion at a time and let the person decide when to read further.
-  async function readOutputPages(output: BaselineOutputState, cursor: string | undefined, controller: AbortController) {
+  // Whole-log reads follow all retained cursors. Named tests read one portion
+  // at a time, or replay to a saved continuation when the reader returns.
+  async function readOutputPages(
+    output: BaselineOutputState, cursor: string | undefined, controller: AbortController, readThrough?: string | null,
+  ) {
     const wholeLog = output.selection?.kind !== "test";
     do {
       const result = await host.request("read_check_output",
@@ -272,9 +276,9 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       output.nextCursor = cursor;
       output.capturedBytes = result.result.captured_bytes;
       output.droppedBytes = result.result.dropped_bytes;
-      output.loading = cursor !== undefined && wholeLog;
+      output.loading = cursor !== undefined && (wholeLog || (readThrough !== undefined && cursor !== readThrough));
       host.render();
-    } while (cursor !== undefined && wholeLog);
+    } while (output.loading);
     if (outputRead === controller) outputRead = undefined;
   }
 
@@ -302,23 +306,20 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     const result = await host.request("get_baseline_test_failures", {
       op_id: opID,
       cursor,
-      log_details: output.details === undefined ? undefined : true,
+      log_details: cursor === undefined ? true : undefined,
     });
     if (shownOutput()?.failures !== failures) return;
     failures.loading = false;
     if (result.ok) {
       failures.page = {
         ...result.result,
+        log_status: result.result.log_status ?? failures.page?.log_status,
         failures: [...(failures.page?.failures ?? []), ...result.result.failures],
       };
     } else {
       failures.error = result.message;
     }
     host.render();
-    if (result.ok && output.details === undefined && shownOutput()?.selection === undefined &&
-      failures.page?.failures.length === 0) {
-      readOutput(undefined);
-    }
   }
 
   // Open the saved check and load its failure index independently of the log.
@@ -333,8 +334,12 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     void loadBaselineFailures();
   }
 
-  function readOutputFromFailure(failure: Pick<BaselineTestFailure, "test" | "package">, cursor: string) {
-    return readOutput({ kind: "test", test: failure.test, package: failure.package, cursor });
+  // openBaselineFailure reads the exact test's output and checked source.
+  // A continuation restores the previously loaded range, with null for its end.
+  function openBaselineFailure(failure: BaselineTestFailure, readThrough?: string | null): boolean {
+    if (!readOutput({ kind: "test", failure }, false, readThrough)) return false;
+    void readBaselineSource();
+    return true;
   }
 
   function readFullOutput() {
@@ -346,6 +351,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     if (evidence?.kind !== "output") return;
     const { opID, title, failures, details } = evidence.output;
     stopReadingOutput();
+    stopReadingSource();
     evidence.output = { ...newOutput(opID, title), failures, details };
     host.render();
   }
@@ -567,36 +573,34 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     clearEvidence();
   }
 
-  // Read source for a recorded test without moving the saved output cursor.
-  async function viewBaselineSource(failure: Pick<BaselineTestFailure, "package" | "test">) {
+  // Read source for the selected test without moving the saved output cursor.
+  async function readBaselineSource() {
     const output = shownOutput();
-    if (!host.canAct() || output === undefined) return;
+    const selection = output?.selection;
+    if (!host.canAct() || output === undefined || selection?.kind !== "test") return;
     const { opID } = output;
     const seq = evidenceSeq;
-    sourceRead?.abort();
+    stopReadingSource();
     const controller = new AbortController();
     sourceRead = controller;
-    const selected = { package: failure.package, test: failure.test };
-    output.source = { ...selected, state: "loading" };
+    const { package: pkg, test } = selection.failure;
+    output.source = { state: "loading" };
     host.render();
-    const read = await host.request("get_baseline_test_source", { op_id: opID, ...selected }, controller.signal);
+    const read = await host.request("get_baseline_test_source", { op_id: opID, package: pkg, test }, controller.signal);
     if (controller.signal.aborted || seq !== evidenceSeq) return;
     const shown = shownOutput();
-    if (shown?.opID !== opID) return;
+    if (shown?.selection !== selection) return;
     sourceRead = undefined;
     shown.source = read.ok
-      ? { ...selected, state: "ready", result: read.result }
-      : { ...selected, state: "unavailable", message: read.message };
+      ? { state: "ready", result: read.result }
+      : { state: "unavailable", message: read.message };
     host.render();
   }
 
-  function returnToBaselineOutput() {
-    const output = shownOutput();
-    if (output?.source === undefined) return;
+  // stopReadingSource cancels a source fetch when the reader leaves that test.
+  function stopReadingSource() {
     sourceRead?.abort();
     sourceRead = undefined;
-    delete output.source;
-    host.render();
   }
 
   function loadMoreOutput() {
@@ -738,10 +742,9 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     openBaselineOutput,
     returnToBaselineFailures,
     loadBaselineFailures,
-    readOutputFromFailure,
+    openBaselineFailure,
     readFullOutput,
-    viewBaselineSource,
-    returnToBaselineOutput,
+    readBaselineSource,
     loadMoreOutput,
     startTestRepair,
     approveTestRepair,

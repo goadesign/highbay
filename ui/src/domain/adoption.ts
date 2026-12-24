@@ -1,6 +1,6 @@
 // Pure presentation helpers for first-use existing-repository Discover state.
 import type {
-  BaselineCheck, BaselineTestFailurePage, BaselineTestSource, BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration, ServiceImportReview,
+  BaselineCheck, BaselineTestFailure, BaselineTestFailurePage, BaselineTestSource, BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration, ServiceImportReview,
   TestRepair, WorkspaceAdoption, WorkspaceChange,
 } from "../types";
 import { migrationRowLabel } from "./migration";
@@ -57,10 +57,10 @@ export interface CheckDetails {
   diagnostic?: string;
 }
 
-// BaselineLogSelection identifies the bytes requested from the saved check.
+// BaselineLogSelection opens the whole saved log or the evidence for a reported test.
 export type BaselineLogSelection =
   | { kind: "full" }
-  | { kind: "test"; test: string; package: string; cursor: string };
+  | { kind: "test"; failure: BaselineTestFailure };
 
 // OpenCheckOutput names the check and the button that owns the return focus.
 export type OpenCheckOutput = (opID: string, title: string, opener: HTMLButtonElement, details?: CheckDetails) => void;
@@ -68,6 +68,7 @@ export type OpenCheckOutput = (opID: string, title: string, opener: HTMLButtonEl
 // BaselineEvidence identifies the check that produced the open log or source.
 export interface BaselineEvidence {
   commit: string;
+  modulePath: string;
   earlier: boolean;
   state: BaselineCheck["state"];
 }
@@ -84,6 +85,7 @@ export function baselineEvidenceForOperation(
   if (baseline !== undefined) {
     return {
       commit: baseline.commit,
+      modulePath: baseline.module_path,
       earlier: baseline === previous || baseline.commit !== adoption?.repository.commit ||
         (adoption?.repository.module_path !== undefined && baseline.module_path !== adoption.repository.module_path),
       state: baseline.state,
@@ -91,16 +93,15 @@ export function baselineEvidenceForOperation(
   }
   const start = repair?.reason;
   if (start?.type === "failed_baseline" && start.value.op_id === opID) {
-    return { commit: start.value.commit, earlier: true, state: "tests_failed" };
+    return { commit: start.value.commit, modulePath: start.value.module_path, earlier: true, state: "tests_failed" };
   }
 }
 
-// BaselineSourceRead opens one failed test from the log without losing its saved pages.
-export type BaselineSourceRead = { package: string; test: string } & (
+// BaselineSourceRead describes the source for the selected test in the checked commit.
+export type BaselineSourceRead =
   | { state: "loading" }
   | { state: "ready"; result: BaselineTestSource }
-  | { state: "unavailable"; message: string }
-);
+  | { state: "unavailable"; message: string };
 
 // BaselineFailureList holds pages opened for the currently visible check.
 export interface BaselineFailureList {

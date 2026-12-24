@@ -6820,35 +6820,30 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .dp-body :where(h3, p) {
     margin: 0;
   }
-  .dp[data-reading-footer] .dp-head {
+  .dp[data-reading-header] .dp-head {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     padding: 10px 18px;
   }
-  .dp[data-reading-footer] .dp-sub {
+  .dp[data-reading-header] .dp-sub {
     grid-column: 1;
     overflow-wrap: anywhere;
   }
-  .dp[data-reading-footer] .dp-body {
+  .dp[data-reading-header] .dp-sub > .ui-link-button {
+    margin-inline-start: var(--s2);
+  }
+  .dp[data-reading-header] .dp-body {
     padding-block: var(--s2);
     scroll-padding-block: var(--s2);
   }
-  .dp-reading-footer {
-    display: flex;
-    align-items: center;
-    flex: none;
-    gap: var(--s2);
-    padding: var(--s2) var(--s4) max(var(--s2), env(safe-area-inset-bottom));
-    border-top: 1px solid var(--border);
-  }
-  .dp-reading-close {
-    margin-inline-start: auto;
-  }
-  .dp-reading-footer .ui-button,
-  .dp-reading-footer .ui-link-button,
+  .dp[data-reading-header] .dp-head .ui-link-button,
+  .dp[data-reading-header] .dp-close,
   .dp-reading-width .ui-button {
     min-block-size: 44px;
     min-inline-size: 44px;
+  }
+  .dp[data-reading-header] .dp-close {
+    display: inline-flex;
   }
   @media (max-width: 600px) {
     .dp-reading-width {
@@ -6975,7 +6970,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .dp-back-icon {
     display: none;
   }
-  .dp[data-place=sheet]:not([data-reading-footer]) .dp-head {
+  .dp[data-place=sheet]:not([data-reading-header]) .dp-head {
     grid-template-columns: 48px minmax(0, 1fr);
     align-items: center;
     gap: 4px;
@@ -7003,7 +6998,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     line-height: 1.3;
     letter-spacing: -.01em;
   }
-  .dp[data-place=sheet]:not([data-reading-footer]) .dp-sub {
+  .dp[data-place=sheet]:not([data-reading-header]) .dp-sub {
     grid-column: 2;
   }
   .dp[data-place=sheet] .dp-body {
@@ -12572,7 +12567,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .check-output-pagination {
     margin-block-start: var(--s2);
   }
-  .check-output-context,
   .check-output-tools,
   .check-output-search {
     display: flex;
@@ -12580,16 +12574,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     align-items: center;
     gap: var(--s2);
   }
-  .check-output-context {
-    column-gap: var(--s4);
-    color: var(--muted);
-  }
   .check-output-package {
     display: block;
     margin-block-end: var(--s1);
   }
   .check-output-tools {
     justify-content: flex-end;
+  }
+  .check-output-tools > h3 {
+    margin-inline-end: auto;
   }
   .check-output-search {
     position: sticky;
@@ -12617,6 +12610,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     background: var(--term-bg);
     color: var(--term-text);
     scroll-margin-block: var(--s3);
+  }
+  .check-output-text[data-scroll-within-log] {
+    max-block-size: min(24dvh, 9rem);
+    overflow: auto;
   }
   .check-output-section {
     content-visibility: auto;
@@ -12655,6 +12652,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--muted);
     font-size: 13px;
   }
+  .baseline-test-failures .ui-pill-option {
+    max-inline-size: 100%;
+    min-block-size: 44px;
+    overflow-wrap: anywhere;
+  }
   .baseline-test-failures > button[data-exhausted]:not(:focus) {
     display: none;
   }
@@ -12674,34 +12676,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding: 0;
     list-style: none;
   }
-  .baseline-failure-group[data-grouped] {
-    border-block-end: 1px solid var(--border);
-  }
   .baseline-failure-group[data-grouped] > ul {
     border-inline-start: 1px solid var(--border);
     margin-inline-start: var(--s2);
     padding-inline-start: var(--s3);
   }
-  .baseline-failure-group > button {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    inline-size: 100%;
-    padding-block: var(--s2);
+  .baseline-failure-group > h5 {
+    margin: var(--s2) 0 var(--s1);
     font-size: 13px;
-  }
-  .baseline-failure-group > button code {
-    background: transparent;
-    padding: 0;
-    font-weight: 600;
-  }
-  .baseline-failure-group > button small {
-    display: block;
-    color: var(--muted);
-    font-size: 12px;
-  }
-  .baseline-failure-group > button[aria-expanded=true] svg {
-    transform: rotate(90deg);
+    overflow-wrap: anywhere;
   }
   .baseline-failure-row {
     display: flex;
@@ -12738,8 +12721,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--muted);
     font-weight: 400;
   }
-  .baseline-failure-row > button:only-child svg,
-  .baseline-failure-group > button > svg {
+  .baseline-failure-row > button:only-child svg {
     flex: none;
   }
   .baseline-failure-row[data-returned] {
@@ -12747,6 +12729,23 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     box-shadow: inset 3px 0 var(--accent);
     border-radius: var(--r-sm);
     padding-inline-start: var(--s2);
+  }
+  .check-output-log[data-test-evidence] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    align-items: start;
+    gap: var(--s4);
+    min-inline-size: 0;
+  }
+  .check-output-log[data-test-evidence] > section {
+    min-inline-size: 0;
+  }
+  .check-output-log[data-test-evidence] > .check-output-log {
+    margin-block-end: 0;
+  }
+  .check-output-log[data-test-evidence] .check-output-log h3 {
+    margin-block: 0 var(--s2);
+    font-size: 15px;
   }
   .baseline-source {
     display: grid;
@@ -12762,6 +12761,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: var(--s2);
     inline-size: 100%;
     min-inline-size: 0;
+  }
+  .baseline-source-file-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s1) var(--s2);
+  }
+  .baseline-source-file-head .ui-link-button {
+    font-size: 12px;
   }
   .baseline-source-file h4 {
     margin: 0;
@@ -94146,7 +94154,7 @@ returnFocusTo,
 back,
 headingRef: hostHeading,
 bodyRef,
-readingFooter,
+readingHeader,
 children
 }) {
 let asideRef = (0, import_react25.useRef)(null), ownHeading = (0, import_react25.useRef)(null), headingRef = hostHeading ?? ownHeading, openerRef = (0, import_react25.useRef)(null), onCloseRef = (0, import_react25.useRef)(onClose);
@@ -94206,12 +94214,12 @@ ref: asideRef,
 className: "dp",
 "data-place": place,
 "data-detail-pane": "",
-"data-reading-footer": readingFooter === void 0 ? void 0 : !0,
+"data-reading-header": readingHeader === void 0 ? void 0 : !0,
 "data-has-parent": back === void 0 ? void 0 : !0,
 "aria-labelledby": headingID2,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("header", { className: "dp-head", children: [
-readingFooter === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(
+readingHeader === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(
 "button",
 {
 type: "button",
@@ -94241,10 +94249,14 @@ returnTo
 ] })
 ]
 }
-) : null,
+) : back === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(LinkButton, { ref: back.ref, variant: "text", "aria-label": "Back to " + returnTo, onClick: back.onClick, children: [
+/* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Icon, { name: "back" }),
+" ",
+back.text ?? "Back to ".concat(returnTo)
+] }),
 /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "dp-titlerow", children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("h2", { id: headingID2, ref: headingRef, tabIndex: -1, children: title }),
-readingFooter === void 0 ? onExpand === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("button", { type: "button", className: "dp-expand", onClick: onExpand, children: "Expand" }) : (onExpand ?? onCollapse) === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { className: "dp-reading-width", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
+readingHeader === void 0 ? onExpand === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("button", { type: "button", className: "dp-expand", onClick: onExpand, children: "Expand" }) : (onExpand ?? onCollapse) === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { className: "dp-reading-width", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
 Button,
 {
 variant: "ghost",
@@ -94254,7 +94266,7 @@ onClick: onCollapse ?? onExpand,
 children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Icon, { name: onCollapse === void 0 ? "maximize" : "restore" })
 }
 ) }),
-readingFooter === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
 "button",
 {
 type: "button",
@@ -94274,25 +94286,14 @@ children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("path", { d: "m5 5 10 10
 }
 )
 }
-) : null
+)
 ] }),
-sub === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { className: "dp-sub", children: sub })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("div", { className: "dp-body", ref: bodyRef, children }),
-readingFooter === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("footer", { className: "dp-reading-footer", children: [
-back === void 0 ? readingFooter.leading : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
-Button,
-{
-ref: back.ref,
-variant: "ghost",
-"aria-label": "Back to " + returnTo,
-title: "Back to " + returnTo,
-onClick: back.onClick,
-children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Icon, { name: "back" })
-}
-),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { className: "dp-reading-close", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { variant: "ghost", "aria-label": "Close " + title, title: "Close", onClick: onClose, children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Icon, { name: "close" }) }) })
+sub === void 0 && readingHeader?.action === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("p", { className: "dp-sub", children: [
+sub,
+readingHeader?.action
 ] })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("div", { className: "dp-body", ref: bodyRef, children })
 ]
 }
 );
@@ -94349,10 +94350,10 @@ return append(source.slice(cursor)), rows;
 }
 
 var import_jsx_runtime46 = __toESM(require_jsx_runtime()), gutterWidth = 7, hangingIndent = 4;
-function SourceCode({ label, lines, finalNewline }) {
-let rows = (0, import_react26.useMemo)(() => tokenizeSource(lines.map((line) => line.text).join("\n")), [lines]);
-return /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("pre", { className: "source-code", "aria-label": label, tabIndex: 0, children: /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("code", { children: lines.map((line, index2) => {
-let start = (line.number === void 0 ? 0 : gutterWidth) + indentWidth(line.text) + hangingIndent, lineStyle = {
+function SourceCode({ label, lines, finalNewline, excerpt }) {
+let rows = (0, import_react26.useMemo)(() => tokenizeSource(lines.map((line) => line.text).join("\n")), [lines]), displayed = excerpt === void 0 ? lines : lines.slice(excerpt.start, excerpt.end);
+return /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("pre", { className: "source-code", "aria-label": label, tabIndex: 0, children: /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("code", { children: displayed.map((line, index2) => {
+let fileIndex = (excerpt?.start ?? 0) + index2, start = (line.number === void 0 ? 0 : gutterWidth) + indentWidth(line.text) + hangingIndent, lineStyle = {
 "--source-wrap-indent": "".concat(start, "ch")
 };
 return /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)(
@@ -94363,11 +94364,11 @@ className: "source-code-line",
 "data-mark": line.mark,
 style: lineStyle,
 children: [
-(rows[index2] ?? []).map((token) => /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { "data-token": token.kind, children: token.kind === "string" ? breakAfterSlashes(token.text) : token.text }, token.column)),
-index2 < lines.length - 1 || finalNewline ? "\n" : null
+(rows[fileIndex] ?? []).map((token) => /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { "data-token": token.kind, children: token.kind === "string" ? breakAfterSlashes(token.text) : token.text }, token.column)),
+fileIndex < lines.length - 1 || finalNewline ? "\n" : null
 ]
 },
-index2
+fileIndex
 );
 }) }) });
 }
@@ -94543,7 +94544,7 @@ return name.slice(0, name.lastIndexOf("/") + 1);
 }
 
 var import_react28 = __toESM(require_react()), import_jsx_runtime49 = __toESM(require_jsx_runtime()), scrollHeightBudget = 16e6;
-function CheckLogText({ pages, match, matchLength, outputRef }) {
+function CheckLogText({ pages, match, matchLength, outputRef, scrollWithinLog = !1 }) {
 let [columns, setColumns] = (0, import_react28.useState)(24), highlight = (0, import_react28.useRef)(null);
 (0, import_react28.useLayoutEffect)(() => {
 let log = outputRef.current;
@@ -94555,7 +94556,7 @@ measure();
 let observer = new ResizeObserver(measure);
 return observer.observe(log), () => observer.disconnect();
 }, [outputRef]), (0, import_react28.useLayoutEffect)(() => {
-let marker = highlight.current, pane = outputRef.current?.closest(".dp-body");
+let marker = highlight.current, log = outputRef.current, pane = log === null ? null : logScrollport(log, scrollWithinLog);
 if (marker === null || pane == null) return;
 let reveal = () => marker.scrollIntoView({ block: "center", inline: "nearest" });
 reveal();
@@ -94565,10 +94566,10 @@ document.activeElement?.closest(".check-output-search") && (cancelAnimationFrame
 return observer.observe(pane), () => {
 observer.disconnect(), cancelAnimationFrame(frame);
 };
-}, [columns, match, outputRef]);
+}, [columns, match, outputRef, scrollWithinLog]);
 let estimates = pages.map(({ text, lines }) => (lines + Math.ceil(text.length / columns)) * 19), windowed = estimates.reduce((sum, size4) => sum + size4, 0) > scrollHeightBudget, heightBudgetPerSection = Math.floor(scrollHeightBudget / pages.length);
 (0, import_react28.useLayoutEffect)(() => {
-let log = outputRef.current, root = log?.closest(".dp-body");
+let log = outputRef.current, root = log === null ? null : logScrollport(log, scrollWithinLog);
 if (!windowed || log == null || root == null) return;
 let sections = Array.from(log.children), observer = new IntersectionObserver((entries) => {
 for (let entry of entries) entry.target.toggleAttribute("data-log-near", entry.isIntersecting);
@@ -94576,7 +94577,7 @@ for (let entry of entries) entry.target.toggleAttribute("data-log-near", entry.i
 return sections.forEach((section2) => observer.observe(section2)), () => {
 observer.disconnect(), sections.forEach((section2) => section2.removeAttribute("data-log-near"));
 };
-}, [outputRef, pages.length, windowed]);
+}, [outputRef, pages.length, scrollWithinLog, windowed]);
 let highlightRemaining = 0;
 return /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(
 "div",
@@ -94587,7 +94588,8 @@ role: "region",
 tabIndex: 0,
 ref: outputRef,
 "data-check-log-windowed": windowed || void 0,
-onKeyDown: readBoundary,
+"data-scroll-within-log": scrollWithinLog || void 0,
+onKeyDown: (event) => readBoundary(event, scrollWithinLog),
 children: pages.map(({ text }, index2) => {
 let startsMatch = match?.page === index2, start = startsMatch ? match.offset : 0, length = startsMatch ? matchLength : highlightRemaining, end = Math.min(text.length, start + length);
 highlightRemaining = Math.max(0, start + length - text.length);
@@ -94613,9 +94615,12 @@ index2
 }
 );
 }
-function readBoundary(event) {
+function logScrollport(log, scrollWithinLog) {
+return scrollWithinLog ? log : log.closest(".dp-body");
+}
+function readBoundary(event, scrollWithinLog) {
 if (event.shiftKey || event.target !== event.currentTarget || event.key !== "Home" && event.key !== "End") return;
-let pane = event.currentTarget.closest(".dp-body");
+let pane = logScrollport(event.currentTarget, scrollWithinLog);
 if (pane === null) return;
 event.preventDefault();
 let atEnd = event.key === "End", section2 = (atEnd ? event.currentTarget.querySelector("[data-check-log-end]") : event.currentTarget.firstElementChild)?.closest(".check-output-section");
@@ -121570,12 +121575,13 @@ let current = adoption?.baseline, previous = adoption?.previous_baseline, baseli
 if (baseline !== void 0)
 return {
 commit: baseline.commit,
+modulePath: baseline.module_path,
 earlier: baseline === previous || baseline.commit !== adoption?.repository.commit || adoption?.repository.module_path !== void 0 && baseline.module_path !== adoption.repository.module_path,
 state: baseline.state
 };
 let start = repair?.reason;
 if (start?.type === "failed_baseline" && start.value.op_id === opID)
-return { commit: start.value.commit, earlier: !0, state: "tests_failed" };
+return { commit: start.value.commit, modulePath: start.value.module_path, earlier: !0, state: "tests_failed" };
 }
 function isUnblockedNewWorkspace(adoption) {
 return adoption === void 0 ? !0 : adoption.repository.class === "new" && adoption.next_action === "write_request" && adoption.repository.findings.length === 0;
@@ -122838,7 +122844,7 @@ function showEvidence(next) {
 clearEvidence(), state.evidence = next, host.closeReference(), host.render();
 }
 function clearEvidence() {
-stopReadingOutput(), evidenceSeq += 1, sourceRead?.abort(), sourceRead = void 0, state.evidence = null;
+stopReadingOutput(), stopReadingSource(), evidenceSeq += 1, state.evidence = null;
 }
 function closeEvidence() {
 clearEvidence(), host.render();
@@ -122883,26 +122889,27 @@ subject !== void 0 && showEvidence({ kind: "check_guide", opID, subject });
 function isCheckGuideOpen(opID) {
 return state.evidence?.kind === "check_guide" && state.evidence.opID === opID;
 }
-function readOutput(selection, append = !1) {
+function readOutput(selection, append = !1, readThrough2) {
 let evidence = state.evidence;
 if (!host.canAct() || evidence?.kind !== "output") return !1;
 let current = evidence.output;
-stopReadingOutput();
-let controller = new AbortController();
+stopReadingOutput(), append || stopReadingSource();
+let cursor = append ? current.nextCursor : selection?.kind === "test" ? selection.failure.output_cursor : void 0, loading = selection?.kind !== "test" || cursor !== void 0, controller = loading ? new AbortController() : void 0;
 outputRead = controller;
-let cursor = append ? current.nextCursor : selection?.kind === "test" ? selection.cursor : void 0, output2 = evidence.output = {
+let output2 = evidence.output = {
 ...current,
-loading: !0,
+loading,
 error: null,
 pages: append ? current.pages : [],
 nextCursor: cursor,
 selection,
 capturedBytes: append ? current.capturedBytes : 0,
-droppedBytes: append ? current.droppedBytes : 0
+droppedBytes: append ? current.droppedBytes : 0,
+source: append ? current.source : void 0
 };
-return host.render(), readOutputPages(output2, cursor, controller), !0;
+return host.render(), controller !== void 0 && readOutputPages(output2, cursor, controller, readThrough2), !0;
 }
-async function readOutputPages(output2, cursor, controller) {
+async function readOutputPages(output2, cursor, controller, readThrough2) {
 let wholeLog = output2.selection?.kind !== "test";
 do {
 let result = await host.request(
@@ -122915,8 +122922,8 @@ if (!result.ok) {
 output2.loading = !1, output2.error = { status: result.status, message: result.message }, host.render();
 break;
 }
-cursor = result.result.next_cursor, output2.pages = appendCheckOutput(output2.pages, result.result.text), output2.nextCursor = cursor, output2.capturedBytes = result.result.captured_bytes, output2.droppedBytes = result.result.dropped_bytes, output2.loading = cursor !== void 0 && wholeLog, host.render();
-} while (cursor !== void 0 && wholeLog);
+cursor = result.result.next_cursor, output2.pages = appendCheckOutput(output2.pages, result.result.text), output2.nextCursor = cursor, output2.capturedBytes = result.result.captured_bytes, output2.droppedBytes = result.result.dropped_bytes, output2.loading = cursor !== void 0 && (wholeLog || readThrough2 !== void 0 && cursor !== readThrough2), host.render();
+} while (output2.loading);
 outputRead === controller && (outputRead = void 0);
 }
 function stopReadingOutput() {
@@ -122933,12 +122940,13 @@ failures.loading = !0, failures.error = null, host.render();
 let result = await host.request("get_baseline_test_failures", {
 op_id: opID,
 cursor,
-log_details: output2.details === void 0 ? void 0 : !0
+log_details: cursor === void 0 ? !0 : void 0
 });
 shownOutput()?.failures === failures && (failures.loading = !1, result.ok ? failures.page = {
 ...result.result,
+log_status: result.result.log_status ?? failures.page?.log_status,
 failures: [...failures.page?.failures ?? [], ...result.result.failures]
-} : failures.error = result.message, host.render(), result.ok && output2.details === void 0 && shownOutput()?.selection === void 0 && failures.page?.failures.length === 0 && readOutput(void 0));
+} : failures.error = result.message, host.render());
 }
 function openBaselineOutput(opID, title, opener, details2) {
 if (!host.canAct()) return;
@@ -122949,8 +122957,8 @@ failures: { page: null, loading: !1, error: null }
 };
 showEvidence({ kind: "output", output: output2, opener }), loadBaselineFailures();
 }
-function readOutputFromFailure(failure2, cursor) {
-return readOutput({ kind: "test", test: failure2.test, package: failure2.package, cursor });
+function openBaselineFailure(failure2, readThrough2) {
+return readOutput({ kind: "test", failure: failure2 }, !1, readThrough2) ? (readBaselineSource(), !0) : !1;
 }
 function readFullOutput() {
 return readOutput({ kind: "full" });
@@ -122959,7 +122967,7 @@ function returnToBaselineFailures() {
 let evidence = state.evidence;
 if (evidence?.kind !== "output") return;
 let { opID, title, failures, details: details2 } = evidence.output;
-stopReadingOutput(), evidence.output = { ...newOutput(opID, title), failures, details: details2 }, host.render();
+stopReadingOutput(), stopReadingSource(), evidence.output = { ...newOutput(opID, title), failures, details: details2 }, host.render();
 }
 function openAffectedFiles(selection) {
 host.canAct() && showEvidence({ kind: "affected_files", selection });
@@ -123077,23 +123085,22 @@ error: { message: "This report no longer belongs to the current cleanup. Return 
 function followAddress(from, to, toShowsOpenBuild) {
 from !== to && (reviewDiff.clearRepairDiff(), !(state.evidence?.kind === "service_files" && toShowsOpenBuild) && clearEvidence());
 }
-async function viewBaselineSource(failure2) {
-let output2 = shownOutput();
-if (!host.canAct() || output2 === void 0) return;
+async function readBaselineSource() {
+let output2 = shownOutput(), selection = output2?.selection;
+if (!host.canAct() || output2 === void 0 || selection?.kind !== "test") return;
 let { opID } = output2, seq = evidenceSeq;
-sourceRead?.abort();
+stopReadingSource();
 let controller = new AbortController();
 sourceRead = controller;
-let selected = { package: failure2.package, test: failure2.test };
-output2.source = { ...selected, state: "loading" }, host.render();
-let read = await host.request("get_baseline_test_source", { op_id: opID, ...selected }, controller.signal);
+let { package: pkg, test } = selection.failure;
+output2.source = { state: "loading" }, host.render();
+let read = await host.request("get_baseline_test_source", { op_id: opID, package: pkg, test }, controller.signal);
 if (controller.signal.aborted || seq !== evidenceSeq) return;
 let shown2 = shownOutput();
-shown2?.opID === opID && (sourceRead = void 0, shown2.source = read.ok ? { ...selected, state: "ready", result: read.result } : { ...selected, state: "unavailable", message: read.message }, host.render());
+shown2?.selection === selection && (sourceRead = void 0, shown2.source = read.ok ? { state: "ready", result: read.result } : { state: "unavailable", message: read.message }, host.render());
 }
-function returnToBaselineOutput() {
-let output2 = shownOutput();
-output2?.source !== void 0 && (sourceRead?.abort(), sourceRead = void 0, delete output2.source, host.render());
+function stopReadingSource() {
+sourceRead?.abort(), sourceRead = void 0;
 }
 function loadMoreOutput() {
 let output2 = shownOutput();
@@ -123221,10 +123228,9 @@ openOutput,
 openBaselineOutput,
 returnToBaselineFailures,
 loadBaselineFailures,
-readOutputFromFailure,
+openBaselineFailure,
 readFullOutput,
-viewBaselineSource,
-returnToBaselineOutput,
+readBaselineSource,
 loadMoreOutput,
 startTestRepair,
 approveTestRepair,
@@ -124420,20 +124426,46 @@ return text[0] === " " ? "\\x20".repeat(text.length) : text.split("").map((unit)
 
 var import_react36 = __toESM(require_react());
 var import_jsx_runtime59 = __toESM(require_jsx_runtime());
-function BaselineTestFailures({ evidence, onLoad, viewport, ...actions }) {
-let { page, loading, error: error62 } = evidence, load = (0, import_react36.useRef)(null), hasContinuation = page?.next_cursor !== void 0 || error62 !== null, failures = page?.failures ?? [], packages = /* @__PURE__ */ new Map();
+function BaselineTestFailures({ evidence, modulePath, onLoad, viewport, ...actions }) {
+let { page, loading, error: error62 } = evidence, load = (0, import_react36.useRef)(null), [selectedPackage, setSelectedPackage] = (0, import_react36.useState)(), hasContinuation = page?.next_cursor !== void 0 || error62 !== null, complete = page?.capture === "complete" && !hasContinuation, failures = page?.failures ?? [], packages = /* @__PURE__ */ new Map(), shortNameCounts = /* @__PURE__ */ new Map(), shortName = (pkg) => pkg.slice(pkg.lastIndexOf("/") + 1);
 for (let [index2, failure2] of failures.entries()) {
 let roots = packages.get(failure2.package);
-roots === void 0 && (roots = /* @__PURE__ */ new Map(), packages.set(failure2.package, roots));
+if (roots === void 0) {
+roots = /* @__PURE__ */ new Map(), packages.set(failure2.package, roots);
+let name = shortName(failure2.package);
+shortNameCounts.set(name, (shortNameCounts.get(name) ?? 0) + 1);
+}
 let [root] = failure2.test.split("/", 1), rows = roots.get(root);
 rows === void 0 ? roots.set(root, [{ failure: failure2, index: index2 }]) : rows.push({ failure: failure2, index: index2 });
 }
+let visiblePackages = [...packages].filter(([pkg]) => selectedPackage === void 0 || selectedPackage === pkg);
 return /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("section", { className: "baseline-test-failures", "aria-label": "Reported test failures", children: [
 loading && page === null ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { role: "status", children: "Loading failed tests\u2026" }) : null,
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { role: "alert", children: error62 }),
 page?.capture === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: "A list of failed tests is unavailable." }) : null,
 page?.capture === "partial" ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: "The failed-test list is incomplete." }) : null,
 page?.capture === "complete" && page.failures.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: "Go did not identify an individual failed test." }) : null,
+complete && failures.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("p", { children: [
+failures.length,
+" named ",
+failures.length === 1 ? "failure" : "failures",
+" in ",
+packages.size,
+" ",
+packages.size === 1 ? "package" : "packages"
+] }) : null,
+packages.size < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(PillSwitch, { label: "Filter by package", options: [
+{ key: "all-packages", label: "All packages", selected: selectedPackage === void 0, onSelect: () => setSelectedPackage(void 0) },
+...Array.from(packages, ([pkg, roots]) => {
+let short = shortName(pkg), label = modulePath !== void 0 && pkg.startsWith("".concat(modulePath, "/")) ? ".".concat(pkg.slice(modulePath.length)) : pkg === modulePath ? "." : shortNameCounts.get(short) === 1 ? short : pkg, count3 = Array.from(roots.values()).reduce((sum, rows) => sum + rows.length, 0);
+return {
+key: "package:".concat(pkg),
+label: complete ? "".concat(label, " (").concat(count3, ")") : label,
+selected: pkg === selectedPackage,
+onSelect: () => setSelectedPackage(pkg)
+};
+})
+] }),
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
 BaselineFailureRows,
 {
@@ -124441,18 +124473,9 @@ count: failures.length,
 viewport,
 load,
 hasContinuation,
-children: Array.from(packages, ([pkg, roots], packageIndex) => /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("li", { children: [
+children: visiblePackages.map(([pkg, roots]) => /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("h4", { children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(CodeIdentifier, { value: pkg }) }),
-/* @__PURE__ */ (0, import_jsx_runtime59.jsx)("ul", { children: Array.from(roots, ([root, rows], rootIndex) => /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
-BaselineFailureGroup,
-{
-root,
-rows,
-...actions,
-first: packageIndex === 0 && rootIndex === 0
-},
-root
-)) })
+/* @__PURE__ */ (0, import_jsx_runtime59.jsx)("ul", { children: Array.from(roots, ([root, rows]) => /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(BaselineFailureGroup, { root, rows, ...actions }, root)) })
 ] }, pkg))
 }
 ),
@@ -124489,9 +124512,12 @@ if (!position || viewport === null) return;
 let active = viewport.ownerDocument.activeElement;
 if (position.kind === "continuation") {
 if (active !== this.props.load.current) return;
-let row = this.list.current?.querySelector('[data-failure-index="'.concat(position.index, '"]'));
-if (!row) return;
-(row.closest("ul[hidden]") === null ? row.querySelector("button") : row.closest(".baseline-failure-group")?.querySelector(":scope > button"))?.focus();
+let rows = this.list.current?.querySelectorAll("[data-failure-index]") ?? [], firstNewRow, firstNewIndex = 1 / 0;
+for (let row of rows) {
+let index2 = Number(row.dataset.failureIndex);
+index2 < position.index || index2 >= firstNewIndex || (firstNewRow = row, firstNewIndex = index2);
+}
+firstNewRow?.querySelector("button")?.focus();
 return;
 }
 if (active !== position.control) return;
@@ -124502,58 +124528,27 @@ render() {
 return this.props.count === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("ul", { className: "baseline-test-failure-list", ref: this.list, children: this.props.children });
 }
 };
-function BaselineFailureGroup({ root, rows, first, disabled, returned, onRead, onSource }) {
-let subtests = rows.filter(({ failure: failure2 }) => failure2.test !== root).length, grouped = subtests > 1, [open2, setOpen] = (0, import_react36.useState)(first || !grouped), listID = (0, import_react36.useId)();
+function BaselineFailureGroup({ root, rows, disabled, returned, onOpen }) {
+let grouped = rows.filter(({ failure: failure2 }) => failure2.test !== root).length > 1;
 return /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("li", { className: "baseline-failure-group", "data-grouped": grouped || void 0, children: [
-grouped ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(
-LinkButton,
-{
-variant: "quiet",
-"aria-expanded": open2,
-"aria-controls": listID,
-onClick: () => setOpen(!open2),
-children: [
-/* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Icon, { name: "chevron" }),
-/* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("span", { children: [
-/* @__PURE__ */ (0, import_jsx_runtime59.jsx)(CodeIdentifier, { value: root }),
-/* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("small", { children: [
-subtests,
-" subtests loaded"
-] })
-] })
-]
-}
-) : null,
-/* @__PURE__ */ (0, import_jsx_runtime59.jsx)("ul", { id: listID, hidden: grouped && !open2, children: rows.map(({ failure: failure2, index: index2 }) => {
-let cursor = failure2.output_cursor, { package: pkg, test } = failure2, name = grouped && test !== root ? test.slice(root.length + 1) : test, identifier = /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(CodeIdentifier, { value: name, root: grouped || name === root ? void 0 : root });
+grouped ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("h5", { children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(CodeIdentifier, { value: root }) }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime59.jsx)("ul", { children: rows.map(({ failure: failure2, index: index2 }) => {
+let { package: pkg, test } = failure2, name = grouped && test.startsWith("".concat(root, "/")) ? test.slice(root.length + 1) : test;
 return /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
 "li",
 {
 className: "baseline-failure-row",
 "data-failure-index": index2,
 "data-returned": returned?.package === pkg && returned.test === test ? !0 : void 0,
-children: cursor === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(import_jsx_runtime59.Fragment, { children: [
-identifier,
-/* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
-LinkButton,
-{
-variant: "text",
-disabled,
-"aria-label": "View source for ".concat(test, " in ").concat(pkg),
-onClick: (event) => onSource(failure2, event.currentTarget),
-children: "View source"
-}
-)
-] }) : /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(
+children: /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(
 LinkButton,
 {
 variant: "quiet",
 disabled,
-"aria-label": "Read output for ".concat(test, " in ").concat(pkg),
-onClick: (event) => onRead(failure2, cursor, event.currentTarget),
+"aria-label": "View ".concat(test, " in ").concat(pkg),
+onClick: (event) => onOpen(failure2, event.currentTarget),
 children: [
-identifier,
-" ",
+/* @__PURE__ */ (0, import_jsx_runtime59.jsx)(CodeIdentifier, { value: name, root: grouped || name === root ? void 0 : root }),
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Icon, { name: "chevron" })
 ]
 }
@@ -124582,40 +124577,86 @@ var import_jsx_runtime60 = __toESM(require_jsx_runtime()), locationNames = {
 reported_failure: "Reported failure",
 test_declaration: "Test declaration",
 both: "Failure and test declaration"
-};
-function BaselineTestSourceView({ source, onRetry }) {
+}, contextLines = 6;
+function BaselineTestSourceView({ source, positions, onRetry }) {
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "baseline-source", children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(CodeIdentifier, { value: source.test }) }),
-source.state === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { role: "status", children: "Loading source from the starting commit\u2026" }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h3", { children: "Checked source" }),
+source.state === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { role: "status", children: "Loading source from the checked commit\u2026" }) : null,
 source.state === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "workspace-error", role: "alert", children: source.message }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Button, { variant: "secondary", onClick: onRetry, children: "Try again" })
 ] }) : null,
-source.state !== "ready" ? null : source.result.files.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { children: "The saved check has no source locations to display." }) : source.result.files.map((file2) => /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(BaselineSourceFile, { file: file2 }, file2.path))
+source.state !== "ready" ? null : source.result.files.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { children: "Highbay could not identify the exact source location in the checked commit." }) : source.result.files.map((file2) => /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(BaselineSourceFile, { file: file2, position: positions?.get(file2.path) }, file2.path))
 ] });
 }
-function BaselineSourceFile({ file: file2 }) {
-let content = (0, import_react37.useRef)(null), marks = new Map(file2.locations.map(({ line, kind }) => [line, kind])), rows = file2.text.split("\n"), finalNewline = file2.text.endsWith("\n");
-return finalNewline && rows.pop(), (0, import_react37.useLayoutEffect)(() => {
-let first = file2.locations[0];
-first !== void 0 && showSourceLine(content.current, first.line);
-}, [file2]), /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("section", { ref: content, className: "baseline-source-file", children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h4", { children: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("code", { children: displayFilePath(file2.path) }) }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "adoption-actions", children: file2.locations.map(({ line, kind }) => /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(LinkButton, { variant: "text", onClick: () => showSourceLine(content.current, line), children: [
+function BaselineSourceFile({ file: file2, position }) {
+let [full, setFull] = (0, import_react37.useState)(position?.full ?? !1), sourceID = (0, import_react37.useId)(), content = (0, import_react37.useRef)(null), pendingLine = (0, import_react37.useRef)(void 0), returnedPosition = (0, import_react37.useRef)(position), primary = file2.locations.find(({ kind }) => kind !== "test_declaration") ?? file2.locations[0], marks = new Map(file2.locations.map(({ line, kind }) => [line, kind])), rows = file2.text.split("\n"), finalNewline = file2.text.endsWith("\n");
+finalNewline && rows.pop();
+let start = full ? 0 : Math.max(0, primary.line - 1 - contextLines), end = full ? rows.length : Math.min(rows.length, primary.line + contextLines), canShowExcerpt = primary.line > contextLines + 1 || primary.line + contextLines < rows.length;
+(0, import_react37.useLayoutEffect)(() => {
+if (returnedPosition.current !== void 0) {
+let code = content.current?.querySelector("pre");
+code != null && (code.scrollTop = returnedPosition.current.scrollTop), returnedPosition.current = void 0;
+return;
+}
+showSourceLine(content.current, pendingLine.current ?? primary.line), pendingLine.current = void 0;
+}, [file2, full, primary.line]);
+function showLocation(line) {
+if (line > start && line <= end) {
+showSourceLine(content.current, line);
+return;
+}
+pendingLine.current = line, setFull(!0);
+}
+return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("section", { ref: content, className: "baseline-source-file", "data-checked-source": file2.path, "data-full-source": full || void 0, children: [
+/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "baseline-source-file-head", children: [
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h4", { children: canShowExcerpt ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+LinkButton,
+{
+variant: "text",
+"aria-expanded": full,
+"aria-controls": sourceID,
+"aria-label": "".concat(full ? "Show reported lines in" : "Show full checked file", " ").concat(displayFilePath(file2.path)),
+onClick: () => setFull(!full),
+children: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("code", { children: displayFilePath(file2.path) })
+}
+) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("code", { children: displayFilePath(file2.path) }) }),
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "adoption-actions", children: file2.locations.map(({ line, kind }) => /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(LinkButton, { variant: "text", onClick: () => showLocation(line), children: [
 locationNames[kind],
 " \xB7 line ",
 line
-] }, line)) }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(SourceCode, { label: displayFilePath(file2.path), finalNewline, lines: rows.map((text, index2) => ({
-text,
-number: index2 + 1,
-mark: marks.get(index2 + 1)
-})) })
+] }, line)) })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { id: sourceID, children: [
+start === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "adoption-output-meta", children: [
+start,
+" preceding ",
+start === 1 ? "line" : "lines",
+" omitted"
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+SourceCode,
+{
+label: displayFilePath(file2.path),
+finalNewline,
+excerpt: full || !canShowExcerpt ? void 0 : { start, end },
+lines: rows.map((text, index2) => ({ text, number: index2 + 1, mark: marks.get(index2 + 1) }))
+}
+),
+end === rows.length ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "adoption-output-meta", children: [
+rows.length - end,
+" following ",
+rows.length - end === 1 ? "line" : "lines",
+" omitted"
+] })
+] })
 ] });
 }
 function showSourceLine(content, line) {
 let code = content?.querySelector("pre"), row = code?.querySelector('[data-line="'.concat(line, '"]'));
-code == null || row === null || row === void 0 || (code.scrollTop += row.getBoundingClientRect().top - code.getBoundingClientRect().top - 12);
+if (code == null || row === null || row === void 0) return;
+let bounds = row.getBoundingClientRect();
+code.scrollTop += bounds.top - code.getBoundingClientRect().top - (code.clientHeight - bounds.height) / 2;
 }
 
 var import_react38 = __toESM(require_react());
@@ -124623,41 +124664,50 @@ var import_jsx_runtime61 = __toESM(require_jsx_runtime());
 function CheckOutputLog({
 output: output2,
 disabled,
-onLoadMore,
-onReadFullOutput,
-viewSource
+onLoadMore
 }) {
-let { pages, selection, loading, error: error62, droppedBytes, nextCursor } = output2, cursor = selection?.kind === "test" ? selection.cursor : void 0, atTest = cursor !== void 0, missing = error62?.status === 404, complete = !atTest && nextCursor === void 0 && error62 === null && !loading;
+let { pages, selection, loading, error: error62, droppedBytes, nextCursor } = output2, atTest = selection?.kind === "test", cursor = atTest ? selection.failure.output_cursor : void 0;
+if (atTest && cursor === void 0)
 return /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragment, { children: [
-atTest ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "check-output-context", children: [
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("span", { children: "From this test onward" }),
-viewSource === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(LinkButton, { variant: "text", disabled, onClick: (event) => viewSource(event.currentTarget), children: "View source" })
-] }) : null,
-droppedBytes === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("p", { className: "adoption-output-meta", children: [
+/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h3", { children: "Saved test output" }),
+/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { className: "adoption-baseline-copy", children: "The saved log has no starting point for this test." })
+] });
+let missing = error62?.status === 404, complete = !atTest && nextCursor === void 0 && error62 === null && !loading, heading = atTest ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h3", { children: "Saved test output" }) : null, status = /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragment, { children: [
+!atTest && droppedBytes === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("p", { className: "adoption-output-meta", children: [
+atTest ? "Starts at this test and can include later tests. " : null,
+droppedBytes === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragment, { children: [
 "Original output truncated. ",
 formatBytes(droppedBytes),
 " omitted."
+] })
 ] }),
 error62 === null ? null : missing ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { className: "adoption-baseline-copy", children: "The saved check log is unavailable." }) : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "check-output-actions", role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { children: error62.message }),
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(LinkButton, { variant: "text", disabled, onClick: onLoadMore, children: "Retry log read" })
 ] }),
-loading ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { role: "status", className: "adoption-output-meta", children: "Reading saved output\u2026" }) : null,
+loading ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { role: "status", className: "adoption-output-meta", children: "Reading saved output\u2026" }) : null
+] });
+return /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragment, { children: [
 pages.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
 LoadedOutput,
 {
 pages,
 loading,
 complete,
-disabled,
-onReadFullOutput: atTest ? onReadFullOutput : void 0
+scrollWithinLog: atTest,
+heading,
+status
 },
 cursor ?? "full"
-) : !loading && error62 === null ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { className: "adoption-baseline-copy", children: "This check saved no output." }) : null,
+) : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragment, { children: [
+heading,
+status,
+loading || error62 !== null ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { className: "adoption-baseline-copy", children: "This check saved no output." })
+] }),
 atTest && nextCursor !== void 0 && error62 === null ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("div", { className: "adoption-actions check-output-pagination", children: /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Button, { variant: "secondary", disabled: disabled || loading, onClick: onLoadMore, children: "Load more output" }) }) : null
 ] });
 }
-function LoadedOutput({ pages, complete, loading, disabled, onReadFullOutput }) {
+function LoadedOutput({ pages, complete, loading, scrollWithinLog, heading, status }) {
 let [findOpen, setFindOpen] = (0, import_react38.useState)(!1), [query, setQuery] = (0, import_react38.useState)(""), [searchFrom, setSearchFrom] = (0, import_react38.useState)({ page: 0, offset: 0 }), [match, setMatch] = (0, import_react38.useState)(), [copyStatus, setCopyStatus] = (0, import_react38.useState)(""), searchInput = (0, import_react38.useRef)(null), focusSearch = (0, import_react38.useRef)(!1), output2 = (0, import_react38.useRef)(null);
 (0, import_react38.useEffect)(() => {
 if (query === "" || loading) return;
@@ -124680,7 +124730,9 @@ setCopyStatus("Clipboard unavailable. Select and copy text from the log.");
 }
 }
 return /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("div", { className: "check-output-tools", children: /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(
+/* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "check-output-tools", children: [
+heading,
+/* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(
 DropdownMenu2,
 {
 label: "Check log options",
@@ -124702,11 +124754,12 @@ complete ? "saved" : "loaded",
 " Copy ",
 complete ? "saved" : "loaded",
 " output"
-] }),
-onReadFullOutput === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(DropdownItem, { disabled, onSelect: onReadFullOutput, children: "Read log from start" })
+] })
 ]
 }
-) }),
+)
+] }),
+status,
 findOpen ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "check-output-search", onKeyDown: (event) => {
 event.key === "Escape" && (event.stopPropagation(), closeFind());
 }, children: [
@@ -124748,7 +124801,8 @@ CheckLogText,
 pages,
 match,
 matchLength: query.length,
-outputRef: output2
+outputRef: output2,
+scrollWithinLog
 }
 )
 ] });
@@ -124963,7 +125017,7 @@ disabled: disabled || startingBaseline,
 onClick: () => onRunBaseline(currentCommit),
 children: baselineButtonLabel
 }
-) : null, openCheckOutput = baseline?.state === "tests_failed" || checkDetails !== void 0 ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.state !== "stopping" && baseline.failure_reason !== "stopped" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test results" : baselineOnlyOutput ? "View baseline test output" : checkDetails !== void 0 ? "View check details" : "View check output", rerunnable = failedCheck ? baseline : void 0, recovery = failedCheck && canStartRepair, compactRecovery = inFeatureBrief && recovery, outputPaneTitle = baseline?.state === "tests_failed" ? "Baseline tests failed" : baselineOnlyOutput ? "Baseline test output" : checkDetails?.title ?? "Baseline check output", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = dependencyCheckFailure(adoption) ?? adoption.import_check_failure?.message, dependencyRestart = restartable?.check === "dependencies", homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
+) : null, openCheckOutput = baseline?.state === "tests_failed" || checkDetails !== void 0 ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.state !== "stopping" && baseline.failure_reason !== "stopped" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test results" : baselineOnlyOutput ? "View baseline test output" : checkDetails !== void 0 ? "View check details" : "View check output", rerunnable = failedCheck ? baseline : void 0, recovery = failedCheck && canStartRepair, repairHelp = recovery && onStartRepair !== void 0 ? "Prepare a fix starts a repair on a separate branch and runs the original tests. You review the changes before merging." : void 0, compactRecovery = inFeatureBrief && recovery, outputPaneTitle = baseline?.state === "tests_failed" ? "Baseline tests failed" : baselineOnlyOutput ? "Baseline test output" : checkDetails?.title ?? "Baseline check output", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = dependencyCheckFailure(adoption) ?? adoption.import_check_failure?.message, dependencyRestart = restartable?.check === "dependencies", homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
 "ul",
 {
 className: "adoption-findings",
@@ -125065,8 +125119,7 @@ baseline === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(impo
 ] }),
 requestSaved ? "Your request is saved. " : null,
 "Rerun the tests locally. Commit your fix to test it here. ",
-continuesRequest ?? "Tests must pass before design can continue.",
-canStartRepair && onStartRepair !== void 0 ? " Highbay can prepare a fix on a separate branch for your review." : null
+continuesRequest ?? "Tests must pass before design can continue."
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(import_jsx_runtime64.Fragment, { children: [
 summary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div", { className: "adoption-baseline-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("strong", { children: summary.heading }),
@@ -125083,6 +125136,7 @@ canRunBaseline && continuesRequest !== void 0 ? " ".concat(continuesRequest) : n
 baselineError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "workspace-error", role: "alert", children: baselineError }),
 baselineChangeError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "workspace-error", role: "alert", children: baselineChangeError }),
 canStartRepair && repairError !== null ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "workspace-error", role: "alert", children: repairError }) : null,
+repairHelp === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "adoption-baseline-copy", children: repairHelp }),
 /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div", { className: "adoption-actions", children: [
 recovery ? openOutput : null,
 canStartRepair && currentCommit !== void 0 && onStartRepair !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
@@ -125091,7 +125145,7 @@ Button,
 variant: recovery && canViewOutput ? "secondary" : "primary",
 disabled: disabled || startingRepair || startingBaseline,
 onClick: () => onStartRepair(currentCommit),
-children: startingRepair ? "Starting repair\u2026" : "Have Highbay fix tests"
+children: startingRepair ? "Starting repair\u2026" : "Prepare a fix"
 }
 ) : null,
 firstCommitTest ? null : baselineAction,
@@ -125379,13 +125433,12 @@ disabled,
 onClose,
 onLoadMore,
 onLoadFailures,
-onReadFailure,
+onOpenFailure,
 onReadFullOutput,
 onReturnToResults,
-onViewSource,
-onReturnToOutput
+onReadSource
 }) {
-let [expanded, setExpanded] = (0, import_react41.useState)(!1), [returned, setReturned] = (0, import_react41.useState)(), [diagnosticOpen, setDiagnosticOpen] = (0, import_react41.useState)(!1), diagnosticID = (0, import_react41.useId)(), log = (0, import_react41.useRef)(null), body = (0, import_react41.useRef)(null), back = (0, import_react41.useRef)(null), listPosition = (0, import_react41.useRef)(null), sourcePosition = (0, import_react41.useRef)(null), fullLogOpener = (0, import_react41.useRef)(null), pendingFocus = (0, import_react41.useRef)(null), showingSource = output2.source !== void 0, selection = output2.selection, index2 = output2.failures, hasList = index2 !== void 0 && (index2.page === null || index2.page.failures.length > 0 || index2.error !== null), details2 = output2.details, logStatus = index2?.page?.log_status, canOpenSavedLog = index2 === void 0 || logStatus === "available", showingDetails = details2 !== void 0 && selection === void 0 && !showingSource, showingLog = !hasList && details2 === void 0 || selection !== void 0, selectedTest = selection?.kind === "test" ? selection : void 0, checkedCommit = baselineEvidence === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(import_jsx_runtime64.Fragment, { children: [
+let [expanded, setExpanded] = (0, import_react41.useState)(!1), [returned, setReturned] = (0, import_react41.useState)(), [diagnosticOpen, setDiagnosticOpen] = (0, import_react41.useState)(!1), diagnosticID = (0, import_react41.useId)(), content = (0, import_react41.useRef)(null), body = (0, import_react41.useRef)(null), listPosition = (0, import_react41.useRef)(null), logReturn = (0, import_react41.useRef)(null), testReadingPosition = (0, import_react41.useRef)(null), fullLogOpener = (0, import_react41.useRef)(null), pendingFocus = (0, import_react41.useRef)(null), selection = output2.selection, index2 = output2.failures, details2 = output2.details, logStatus = index2?.page?.log_status, canOpenSavedLog = index2 === void 0 || logStatus === "available" || logStatus === void 0 && index2.error !== null, showingDetails = details2 !== void 0 && selection === void 0, showingLog = selection?.kind === "full" || index2 === void 0 && details2 === void 0, selectedTest = selection?.kind === "test" ? selection.failure : void 0, checkedCommit = baselineEvidence === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(import_jsx_runtime64.Fragment, { children: [
 baselineEvidence.earlier ? "Earlier check \xB7 commit" : "Checked commit",
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("code", { title: baselineEvidence.commit, children: shortCommit(baselineEvidence.commit) })
@@ -125393,13 +125446,9 @@ baselineEvidence.earlier ? "Earlier check \xB7 commit" : "Checked commit",
 (0, import_react41.useLayoutEffect)(() => {
 let viewport = body.current;
 if (viewport === null) return;
-if (showingSource) {
-viewport.scrollTop = 0, back.current?.focus({ preventScroll: !0 });
-return;
-}
-let focus2 = sourcePosition.current ?? pendingFocus.current;
-if (sourcePosition.current = null, pendingFocus.current = null, focus2 === "log")
-viewport.scrollTop = 0, log.current?.focus({ preventScroll: !0 });
+let focus2 = pendingFocus.current;
+if (pendingFocus.current = null, focus2 === "content")
+viewport.scrollTop = 0, content.current?.focus({ preventScroll: !0 });
 else if (focus2 !== null) {
 viewport.scrollTop = focus2.scrollTop;
 let target = focus2.opener.isConnected ? focus2.opener : fullLogOpener.current;
@@ -125408,21 +125457,45 @@ let bounds = target.getBoundingClientRect(), visible = viewport.getBoundingClien
 bounds.top < visible.top ? viewport.scrollTop -= visible.top - bounds.top : bounds.bottom > visible.bottom && (viewport.scrollTop += bounds.bottom - visible.bottom);
 }
 }
-}, [showingSource, showingLog, selection]);
-let navigateBack = showingSource ? onReturnToOutput : selection === void 0 ? void 0 : () => {
-pendingFocus.current = listPosition.current, listPosition.current = null, onReturnToResults();
-}, title = showingSource ? "Test source" : selectedTest?.test ?? (selection?.kind === "full" ? "Full check log" : output2.title), packageName = showingSource ? output2.source?.package : selectedTest?.package, subtitle = packageName === void 0 && checkedCommit === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(import_jsx_runtime64.Fragment, { children: [
+}, [selection]), (0, import_react41.useLayoutEffect)(() => {
+let restored = testReadingPosition.current, viewport = body.current;
+if (restored?.test === void 0 || viewport === null || selectedTest === void 0 || output2.loading || output2.source === void 0 || output2.source.state === "loading") return;
+testReadingPosition.current = null;
+let control = restored.position.opener.isConnected ? restored.position.opener : fullLogOpener.current;
+if (viewport.ownerDocument.activeElement !== control) return;
+let log = content.current?.querySelector(".check-output-text");
+log != null && (log.scrollTop = restored.test.logScrollTop), viewport.scrollTop = restored.position.scrollTop;
+}, [selectedTest, output2.loading, output2.source]);
+let title = selectedTest?.test ?? (selection?.kind === "full" ? "Full check log" : output2.title), packageName = selectedTest?.package, subtitle = packageName === void 0 && checkedCommit === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(import_jsx_runtime64.Fragment, { children: [
 packageName === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("span", { className: "check-output-package", children: /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(CodeIdentifier, { value: packageName }) }),
 checkedCommit
 ] });
-function openFullLog() {
-return onReadFullOutput() ? (pendingFocus.current = "log", !0) : !1;
+function openFullLog(control) {
+let position = evidencePosition(control), test = selectedTest === void 0 ? void 0 : {
+failure: selectedTest,
+readThrough: output2.pages.length === 0 ? void 0 : output2.nextCursor ?? null,
+logScrollTop: content.current?.querySelector(".check-output-text")?.scrollTop ?? 0,
+sources: checkedSourcePositions(content.current)
+};
+return onReadFullOutput() ? (testReadingPosition.current = null, logReturn.current = { position, test }, pendingFocus.current = "content", !0) : !1;
+}
+function navigateBack() {
+if (testReadingPosition.current = null, selection?.kind === "full") {
+let origin = logReturn.current;
+if (logReturn.current = null, origin?.test !== void 0) {
+if (testReadingPosition.current = origin, onOpenFailure(origin.test.failure, origin.test.readThrough)) {
+pendingFocus.current = origin.position;
+return;
+}
+testReadingPosition.current = null;
+}
+pendingFocus.current = origin?.test === void 0 ? origin?.position ?? null : listPosition.current;
+} else
+pendingFocus.current = listPosition.current;
+listPosition.current = null, onReturnToResults();
 }
 function evidencePosition(control) {
 return { scrollTop: body.current?.scrollTop ?? 0, opener: control };
-}
-function openSource(failure2, opener2) {
-sourcePosition.current = evidencePosition(opener2), onViewSource(failure2);
 }
 return /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("div", { "data-baseline-output": !0, children: /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(
 DetailPane,
@@ -125430,43 +125503,41 @@ DetailPane,
 place: expanded ? "sheet" : "side",
 title,
 sub: subtitle,
-returnTo: showingSource && showingLog ? "test log" : details2 === void 0 ? "results" : "check details",
+returnTo: logReturn.current?.test !== void 0 ? "test evidence" : details2 === void 0 ? "failed tests" : "check details",
 onExpand: expanded ? void 0 : () => setExpanded(!0),
 onCollapse: expanded ? () => setExpanded(!1) : void 0,
 onClose,
 returnFocusTo: opener,
-back: navigateBack === void 0 ? void 0 : { onClick: navigateBack, ref: back },
+back: selection === void 0 ? void 0 : {
+onClick: navigateBack,
+ref: null,
+text: logReturn.current?.test !== void 0 ? "Back to test" : details2 === void 0 ? "All failed tests" : "Check details"
+},
 bodyRef: body,
-readingFooter: { leading: hasList && details2 === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
+readingHeader: { action: index2 !== void 0 && canOpenSavedLog && !showingDetails ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
 LinkButton,
 {
-hidden: showingLog || showingSource,
+hidden: showingLog,
 ref: fullLogOpener,
 variant: "text",
 disabled,
-onClick: (event) => {
-openFullLog() && (listPosition.current = evidencePosition(event.currentTarget));
-},
+onClick: (event) => openFullLog(event.currentTarget),
 children: "Full check log"
 }
 ) : void 0 },
 children: [
-output2.source === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
-BaselineTestSourceView,
-{
-source: output2.source,
-onRetry: () => {
-output2.source !== void 0 && onViewSource(output2.source);
-}
-}
-),
 showingDetails ? /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div", { className: "check-output-diagnostic", children: [
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { children: details2.summary.kind === "diagnostic" ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("code", { className: "check-diagnostic-excerpt", children: details2.summary.text }) : details2.summary.text }),
 !canOpenSavedLog && !details2.diagnostic ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div", { className: "adoption-actions", children: [
-canOpenSavedLog ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Button, { variant: "secondary", disabled, onClick: (event) => {
-let position = evidencePosition(event.currentTarget);
-openFullLog() && (listPosition.current = position);
-}, children: "View saved log" }) : null,
+canOpenSavedLog ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
+Button,
+{
+variant: "secondary",
+disabled,
+onClick: (event) => openFullLog(event.currentTarget),
+children: "View saved log"
+}
+) : null,
 details2.diagnostic ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
 LinkButton,
 {
@@ -125481,46 +125552,58 @@ children: diagnosticOpen ? "Hide original diagnostic" : "Show original diagnosti
 logStatus === "unreadable" ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { role: "alert", children: "Highbay couldn\u2019t read the saved check log." }) : null,
 details2.diagnostic ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("pre", { id: diagnosticID, className: "adoption-output-pre", tabIndex: 0, hidden: !diagnosticOpen, children: diagnosticOpen ? details2.diagnostic : null }) : null
 ] }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
+showingLog || selectedTest !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
 "div",
 {
-ref: log,
-className: "check-output-log",
+ref: content,
 role: "region",
 "aria-label": title,
 tabIndex: -1,
-hidden: !showingLog || showingSource,
-children: showingLog ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
-CheckOutputLog,
+className: "check-output-log",
+"data-test-evidence": selectedTest !== void 0 || void 0,
+children: selectedTest === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(CheckOutputLog, { output: output2, disabled, onLoadMore }) : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(import_jsx_runtime64.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("section", { className: "check-output-log", "aria-label": "Saved check output", children: /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(CheckOutputLog, { output: output2, disabled, onLoadMore }) }),
+output2.source === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
+BaselineTestSourceView,
 {
-output: output2,
-disabled,
-onLoadMore,
-onReadFullOutput: openFullLog,
-viewSource: selectedTest === void 0 ? void 0 : (opener2) => openSource(selectedTest, opener2)
+source: output2.source,
+positions: testReadingPosition.current?.test?.sources,
+onRetry: onReadSource
 }
-) : null
+)
+] })
 }
-),
-index2 === void 0 || details2 !== void 0 && index2.page?.capture === "unavailable" ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("div", { hidden: showingLog || showingSource, children: /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
+) : null,
+index2 === void 0 || details2 !== void 0 && index2.page?.capture === "unavailable" ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div", { hidden: selection !== void 0, children: [
+logStatus === "unreadable" && !showingDetails ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { role: "alert", children: "Highbay couldn\u2019t read the saved check log." }) : null,
+logStatus === "absent" && !showingDetails ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { children: "This check saved no output." }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
 BaselineTestFailures,
 {
 evidence: index2,
+modulePath: baselineEvidence?.modulePath,
 viewport: body,
 disabled,
 returned,
 onLoad: onLoadFailures,
-onRead: (failure2, cursor, opener2) => {
-onReadFailure(failure2, cursor) && (setReturned(failure2), listPosition.current = evidencePosition(opener2), pendingFocus.current = "log");
-},
-onSource: (failure2, opener2) => {
-setReturned(failure2), openSource(failure2, opener2);
+onOpen: (failure2, opener2) => {
+let position = evidencePosition(opener2);
+onOpenFailure(failure2) && (setReturned(failure2), listPosition.current = position, pendingFocus.current = "content");
 }
 }
-) })
+)
+] })
 ]
 }
 ) });
+}
+function checkedSourcePositions(content) {
+let positions = /* @__PURE__ */ new Map();
+for (let file2 of content?.querySelectorAll("[data-checked-source]") ?? []) {
+let path = file2.dataset.checkedSource, code = file2.querySelector("pre");
+path === void 0 || code === null || positions.set(path, { full: file2.hasAttribute("data-full-source"), scrollTop: code.scrollTop });
+}
+return positions;
 }
 
 var import_jsx_runtime65 = __toESM(require_jsx_runtime());
@@ -132100,11 +132183,10 @@ disabled,
 onClose: adoption.closeEvidence,
 onLoadMore: adoption.loadMoreOutput,
 onLoadFailures: () => void adoption.loadBaselineFailures(),
-onReadFailure: adoption.readOutputFromFailure,
+onOpenFailure: adoption.openBaselineFailure,
 onReadFullOutput: adoption.readFullOutput,
 onReturnToResults: adoption.returnToBaselineFailures,
-onViewSource: (failure2) => void adoption.viewBaselineSource(failure2),
-onReturnToOutput: adoption.returnToBaselineOutput
+onReadSource: () => void adoption.readBaselineSource()
 },
 adoption.evidenceVersion
 ) : null,

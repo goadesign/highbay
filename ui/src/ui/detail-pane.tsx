@@ -14,8 +14,8 @@
 // every place becomes the full-screen sheet under the 56 px top bar, whose
 // 48 px back-arrow button is named "Back to {returnTo}".
 // A parent view inside the pane uses that back action at every width.
-// Panes with a reading footer keep Back and Close beside the log at every
-// scroll position. The header still holds the heading and width control.
+// A reading header keeps labelled Back, Close, and related evidence in
+// view while the log or source scrolls.
 //
 // Opening moves keyboard focus to the pane heading; Escape, Back or ×
 // closes it and returns focus to the control that opened it. Entry motion
@@ -24,7 +24,7 @@
 import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { restoreDialogReturnFocus } from "./dialog";
 import { Icon } from "./icon";
-import { Button } from "./primitives";
+import { Button, LinkButton } from "./primitives";
 import { closeDetailSlot, openDetailSlot, retitleDetailSlot } from "./right-slot";
 
 // DetailPanePlace names where a detail pane sits: "rail" replaces a page's
@@ -57,9 +57,8 @@ export type DetailPanePlace = "rail" | "side" | "overlay" | "sheet";
 //     navigation removes the control that previously held focus.
 //   - bodyRef: lets a host preserve the pane body's reading position when
 //     it swaps between related views inside the same pane.
-//   - readingFooter: gives long evidence a persistent navigation bar. On
-//     the root view, leading holds the route to related evidence, if any.
-//     A nested view uses Back in that position instead.
+//   - readingHeader: keeps reading controls visible around the title and names
+//     an optional action next to the detail's identifying information.
 export interface DetailPaneProps {
   place: DetailPanePlace;
   title: string;
@@ -69,10 +68,10 @@ export interface DetailPaneProps {
   onCollapse?: () => void;
   onClose: () => void;
   returnFocusTo?: HTMLElement;
-  back?: { onClick: () => void; ref: React.Ref<HTMLButtonElement> };
+  back?: { onClick: () => void; ref: React.Ref<HTMLButtonElement>; text?: string };
   headingRef?: React.RefObject<HTMLHeadingElement | null>;
   bodyRef?: React.Ref<HTMLDivElement>;
-  readingFooter?: { leading?: React.ReactNode };
+  readingHeader?: { action?: React.ReactNode };
   children: React.ReactNode;
 }
 
@@ -82,7 +81,7 @@ export interface DetailPaneProps {
 // from the rail's left edge to the window's right edge and bottom.
 export function DetailPane({
   place, title, returnTo, sub, onExpand, onCollapse, onClose, returnFocusTo, back,
-  headingRef: hostHeading, bodyRef, readingFooter, children,
+  headingRef: hostHeading, bodyRef, readingHeader, children,
 }: DetailPaneProps) {
   const asideRef = useRef<HTMLElement | null>(null);
   const ownHeading = useRef<HTMLHeadingElement | null>(null);
@@ -225,10 +224,10 @@ export function DetailPane({
 
   return (
     <aside ref={asideRef} className="dp" data-place={place} data-detail-pane=""
-      data-reading-footer={readingFooter === undefined ? undefined : true}
+      data-reading-header={readingHeader === undefined ? undefined : true}
       data-has-parent={back === undefined ? undefined : true} aria-labelledby={headingID}>
       <header className="dp-head">
-        {readingFooter === undefined ? <button type="button" className="dp-back" aria-label={"Back to " + returnTo}
+        {readingHeader === undefined ? <button type="button" className="dp-back" aria-label={"Back to " + returnTo}
           ref={back?.ref} onClick={() => (back?.onClick ?? onClose)()}>
           <svg className="dp-back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -236,10 +235,14 @@ export function DetailPane({
           </svg>
           <span aria-hidden="true">←</span>
           <span>Back to {returnTo}</span>
-        </button> : null}
+        </button> : back === undefined ? null : (
+          <LinkButton ref={back.ref} variant="text" aria-label={"Back to " + returnTo} onClick={back.onClick}>
+            <Icon name="back" /> {back.text ?? `Back to ${returnTo}`}
+          </LinkButton>
+        )}
         <div className="dp-titlerow">
           <h2 id={headingID} ref={headingRef} tabIndex={-1}>{title}</h2>
-          {readingFooter === undefined ? onExpand === undefined ? null : (
+          {readingHeader === undefined ? onExpand === undefined ? null : (
             <button type="button" className="dp-expand" onClick={onExpand}>Expand</button>
           ) : (onExpand ?? onCollapse) === undefined ? null : (
             <span className="dp-reading-width">
@@ -250,32 +253,19 @@ export function DetailPane({
               </Button>
             </span>
           )}
-          {readingFooter === undefined ? <button type="button" className="dp-close" aria-label={"Close " + title}
+          <button type="button" className="dp-close" aria-label={"Close " + title}
             onClick={() => onClose()}>
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8"
               strokeLinecap="round" aria-hidden="true">
               <path d="m5 5 10 10M15 5 5 15" />
             </svg>
-          </button> : null}
+          </button>
         </div>
-        {sub === undefined ? null : <p className="dp-sub">{sub}</p>}
+        {sub === undefined && readingHeader?.action === undefined ? null : (
+          <p className="dp-sub">{sub}{readingHeader?.action}</p>
+        )}
       </header>
       <div className="dp-body" ref={bodyRef}>{children}</div>
-      {readingFooter === undefined ? null : (
-        <footer className="dp-reading-footer">
-          {back === undefined ? readingFooter.leading : (
-            <Button ref={back.ref} variant="ghost" aria-label={"Back to " + returnTo}
-              title={"Back to " + returnTo} onClick={back.onClick}>
-              <Icon name="back" />
-            </Button>
-          )}
-          <span className="dp-reading-close">
-            <Button variant="ghost" aria-label={"Close " + title} title="Close" onClick={onClose}>
-              <Icon name="close" />
-            </Button>
-          </span>
-        </footer>
-      )}
     </aside>
   );
 }

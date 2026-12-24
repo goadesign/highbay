@@ -4,10 +4,9 @@
 // under each line's own indentation, and marked lines. Nothing scrolls
 // sideways, so a refused import path is readable where the reader lands.
 //
-// Each line keeps its exact text and its newline, and the last line ends in
-// one only when the file's does, so selecting and copying the block yields
-// the file's bytes. Line numbers are drawn by CSS
-// and are never part of the copied text.
+// Each displayed line keeps its exact text and its newline so copying the
+// block yields the displayed file bytes. CSS draws the line numbers outside
+// the copied text.
 
 import React, { Fragment, useMemo } from "react";
 import { tokenizeSource } from "./source-text";
@@ -25,13 +24,14 @@ export interface SourceCodeLine {
   mark?: SourceLineMark;
 }
 
-// SourceCodeProps names the block for assistive technology (usually the file
-// path), supplies its lines in order without their newlines, and says
-// whether the last line ends with one, so the block's text is the file's.
+// SourceCodeProps names the code block and supplies its lines in order without
+// their newlines. An excerpt selects the displayed range by zero-based line
+// offsets, from start inclusive to end exclusive. All lines inform highlighting.
 export interface SourceCodeProps {
   label: string;
   lines: readonly SourceCodeLine[];
   finalNewline: boolean;
+  excerpt?: { start: number; end: number };
 }
 
 // gutterWidth is the width of the drawn line number column, in ch.
@@ -39,25 +39,27 @@ const gutterWidth = 7;
 // hangingIndent is how far a wrapped line continues past its own indentation, in ch.
 const hangingIndent = 4;
 
-export function SourceCode({ label, lines, finalNewline }: SourceCodeProps) {
+export function SourceCode({ label, lines, finalNewline, excerpt }: SourceCodeProps) {
   const rows = useMemo(() => tokenizeSource(lines.map((line) => line.text).join("\n")), [lines]);
+  const displayed = excerpt === undefined ? lines : lines.slice(excerpt.start, excerpt.end);
   return (
     <pre className="source-code" aria-label={label} tabIndex={0}>
       <code>
-        {lines.map((line, index) => {
+        {displayed.map((line, index) => {
+          const fileIndex = (excerpt?.start ?? 0) + index;
           const start = (line.number === undefined ? 0 : gutterWidth) + indentWidth(line.text) + hangingIndent;
           const lineStyle: React.CSSProperties & { "--source-wrap-indent": string } = {
             "--source-wrap-indent": `${start}ch`,
           };
           return (
-            <span key={index} className="source-code-line" data-line={line.number} data-mark={line.mark}
+            <span key={fileIndex} className="source-code-line" data-line={line.number} data-mark={line.mark}
               style={lineStyle}>
-              {(rows[index] ?? []).map((token) => (
+              {(rows[fileIndex] ?? []).map((token) => (
                 <span key={token.column} data-token={token.kind}>
                   {token.kind === "string" ? breakAfterSlashes(token.text) : token.text}
                 </span>
               ))}
-              {index < lines.length - 1 || finalNewline ? "\n" : null}
+              {fileIndex < lines.length - 1 || finalNewline ? "\n" : null}
             </span>
           );
         })}

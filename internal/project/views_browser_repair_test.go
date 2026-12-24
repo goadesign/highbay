@@ -114,7 +114,33 @@ func checkTestRepairInBrowser(t *testing.T) {
 		[]byte("package calc\nfunc Total(a, b int) int { return a - b }\n"+unchangedSource), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "internal/calc/legacy.go"),
 		[]byte("package calc\n\n// The starting version of a helper the fix removes.\nfunc legacy() {}\n"), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(module, "internal/calc/calc_test.go"), []byte("package calc\nimport \"testing\"\nfunc TestTotal(t *testing.T) { if Total(2, 3) != 5 { t.Fatal(\"wrong\") } }\n"), 0o600))
+	const checkedCases = `
+var additionalTotals = [][3]int{
+	{0, 0, 0},
+	{0, 1, 1},
+	{1, 0, 1},
+	{-1, 1, 0},
+	{1, -1, 0},
+	{1, 2, 3},
+	{2, 4, 6},
+	{3, 6, 9},
+	{4, 8, 12},
+	{5, 10, 15},
+	{6, 12, 18},
+	{7, 14, 21},
+	{8, 16, 24},
+	{9, 18, 27},
+	{10, 20, 30},
+	{11, 22, 33},
+	{12, 24, 36},
+	{13, 26, 39},
+	{14, 28, 42},
+	{15, 30, 45},
+	{60, 7, 67},
+}
+`
+	const startingTest = "package calc\nimport \"testing\"\nfunc TestTotal(t *testing.T) { if Total(2, 3) != 5 { t.Fatal(\"wrong\") } }\n"
+	require.NoError(t, os.WriteFile(filepath.Join(module, "internal/calc/calc_test.go"), []byte(startingTest+checkedCases), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "internal/calc/testdata/case.json"), []byte("{\"expected\":5}\n"), 0o600))
 	runBrowserGit(t, repo, "init", "--initial-branch=work/preserve-exact-order-total-and-existing-tax-rounding")
 	runBrowserGit(t, repo, "config", "user.name", "Highbay Test")
@@ -150,7 +176,7 @@ func checkTestRepairInBrowser(t *testing.T) {
 		}
 		edits := map[string]string{
 			"internal/calc/calc.go":            "package calc\nfunc Total(a, b int) int { return a + b }\n" + unchangedSource,
-			"internal/calc/calc_test.go":       "package calc\nimport \"testing\"\nfunc TestTotal(t *testing.T) { if Total(2, 3) != 5 { t.Fatal(\"sum mismatch\") } }\n",
+			"internal/calc/calc_test.go":       strings.Replace(startingTest, "wrong", "sum mismatch", 1) + checkedCases,
 			"internal/calc/snapshot.bin":       "fixture\x00data",
 			"internal/calc/testdata/case.json": "{\"expected\":5,\"checked\":true}\n",
 			"orders/price.go":                  "package orders\n\n// The orders package inside the orders module.\n",
@@ -186,7 +212,7 @@ func checkTestRepairInBrowser(t *testing.T) {
 		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
 	require.NotNil(t, facts.TestRepair)
-	assert.True(t, facts.TestRepair.StartOffered, "Discover did not offer Have Highbay fix tests after baseline failure")
+	assert.True(t, facts.TestRepair.StartOffered, "Discover did not offer Prepare a fix after baseline failure")
 	assert.True(t, facts.TestRepair.WorkingShown, "starting repair did not show the active Fixing tests state")
 	assert.True(t, facts.TestRepair.ReviewShown, "checked candidate did not show separate Candidate tests, Original tests, Changed tests and fixtures, and Module dependencies changed sections")
 	assert.True(t, facts.TestRepair.CandidateOutputOpened, "View candidate test output did not open the candidate test output sheet")

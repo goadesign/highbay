@@ -6123,20 +6123,18 @@ commit. **Test this commit** uses [`run_baseline_check`](#run_baseline_check).
 **Rerun tests** uses [`rerun_baseline_check`](#rerun_baseline_check).
 **View test results** on a failed baseline and **View starting test results**
 in its repair use [`get_baseline_test_failures`](#get_baseline_test_failures) to
-list reported tests by package. A test opens the log at its saved position.
-**Full check log** reads all retained output via [`read_check_output`](#read_check_output).
-When a completed failure has no named tests, the log opens directly.
+list reported tests by package. Selecting a test opens the log at its saved
+position and uses [`get_baseline_test_source`](#get_baseline_test_source) to show
+the reported line or test declaration in the checked commit when identifiable.
+**Full check log** reads all retained output via [`read_check_output`](#read_check_output),
+including when the completed check reports no named tests.
 For an incomplete baseline, Work shows a known cause or the first line of the
 diagnostic. **View check details** shows the failures Go reported before the
 check ended and can open the original diagnostic. **View saved log** appears
 when Highbay has readable output. This partial evidence leaves the check incomplete,
 so retry the check for a verdict before starting a repair or using that baseline
 for new work.
-**View source** uses
-[`get_baseline_test_source`](#get_baseline_test_source) to open the reported
-line and test declaration from the checked commit when the saved run can
-identify them. **Have Highbay fix tests**
-starts an isolated repair via [`start_test_repair`](#start_test_repair).
+**Prepare a fix** starts an isolated repair via [`start_test_repair`](#start_test_repair).
 **Review files** opens the saved paths for the checked commit. Selecting a path
 calls [`get_test_repair_file`](#get_test_repair_file) for its comparison.
 **Open complete file** reads its committed source via

@@ -1890,7 +1890,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     }));
     assert.match(failedHtml, /<h1>Existing tests failed<\/h1>/);
     assert.match(failedHtml, /Checked commit <code>bbbbbbb<\/code>/);
-    assert.match(failedHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests/);
+    assert.match(failedHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Prepare a fix/);
     assert.match(failedHtml, /Commit your fix to test it here\.[\s\S]*Add refund webhooks\.[\s\S]*requirements\.txt/);
     assert.doesNotMatch(failedHtml, /Check for repository changes/);
     assert.equal((failedHtml.match(/class="brief-original"/g) ?? []).length, 1);
@@ -2585,7 +2585,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onOpenBaselineOutput: () => {},
     onRefresh: () => {},
   }));
-  assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests[\s\S]*Rerun tests/);
+  assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Prepare a fix[\s\S]*Rerun tests/);
   assert.match(canStartHtml, /Commit your fix to test it here\./);
   assert.doesNotMatch(canStartHtml, /Check for repository changes/);
   const activeRepairAdoptionHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
@@ -2599,7 +2599,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
-  assert.doesNotMatch(activeRepairAdoptionHtml, /Have Highbay fix tests/);
+  assert.doesNotMatch(activeRepairAdoptionHtml, /Prepare a fix/);
 
   const renderRepair = (repair) => renderToStaticMarkup(React.createElement(TestRepairPanel, {
     repair,
@@ -4787,7 +4787,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     for (const page of [discover, brief]) {
       const html = renderToStaticMarkup(page);
       for (const pattern of visible) assert.match(html, pattern, adoption.repository_check_wait.blocked_step);
-      assert.doesNotMatch(html, />Restart tests<|>Rerun tests<|>Have Highbay fix tests<|>Prepare dependency update<|>Confirm commands stopped</);
+      assert.doesNotMatch(html, />Restart tests<|>Rerun tests<|>Prepare a fix<|>Prepare dependency update<|>Confirm commands stopped</);
     }
   }
   // While a migration holds the request, its panel presents the running
@@ -7192,7 +7192,7 @@ test("starting test source cancels when the check is replaced, but a repair can 
   const repairBase = { op_id: oldCheck, commit: "a".repeat(40), state: "tests_failed" };
   const current = { op_id: newCheck, commit: "b".repeat(40), state: "tests_failed" };
   const workspace = { baseline: current, repository: { commit: current.commit } };
-  const failure = { package: "example.com/project", test: "TestBehavior" };
+  const failure = { package: "example.com/project", test: "TestBehavior", output_cursor: "test-cursor" };
   let canAct = true;
   let sourceSignal;
   let resolveSource;
@@ -7201,10 +7201,11 @@ test("starting test source cancels when the check is replaced, but a repair can 
   let holdLog = false;
   let logReads = 0;
   let failureCapture = "complete";
+  let reported = [failure];
   const controller = createAdoptionController({
     request: (op, payload, signal) => {
       if (op === "get_baseline_test_source") {
-        assert.deepEqual({ ...payload }, { op_id: oldCheck, ...failure });
+        assert.deepEqual({ ...payload }, { op_id: oldCheck, package: failure.package, test: failure.test });
         sourceSignal = signal;
         return new Promise((resolve) => { resolveSource = resolve; });
       }
@@ -7217,7 +7218,8 @@ test("starting test source cancels when the check is replaced, but a repair can 
         return Promise.resolve({ ok: true, result: { text: "saved output", captured_bytes: 12, dropped_bytes: 0 } });
       }
       assert.equal(op, "get_baseline_test_failures");
-      return Promise.resolve({ ok: true, result: { capture: failureCapture, failures: [failure] } });
+      assert.equal(payload.log_details, true);
+      return Promise.resolve({ ok: true, result: { capture: failureCapture, log_status: "available", failures: reported } });
     },
     refresh: async () => true,
     render() {},
@@ -7226,7 +7228,7 @@ test("starting test source cancels when the check is replaced, but a repair can 
     closeReference() {},
   });
   controller.openBaselineOutput(oldCheck, "Starting test output");
-  const source = controller.viewBaselineSource(failure);
+  assert.equal(controller.openBaselineFailure(failure), true);
   const opened = controller.state.evidence.output;
   controller.reconcileWorkspace(workspace, {
     reason: { type: "failed_baseline", value: repairBase },
@@ -7238,18 +7240,18 @@ test("starting test source cancels when the check is replaced, but a repair can 
   controller.reconcileWorkspace(workspace, undefined, undefined);
   assert.equal(sourceSignal.aborted, true);
   resolveSource({ ok: true, result: { files: [] } });
-  await source;
+  await nextTurn();
   assert.equal(controller.state.evidence, null);
 
   const opener = {};
   controller.openBaselineOutput(oldCheck, "Starting test output", opener);
   await new Promise((resolve) => setImmediate(resolve));
   const version = controller.evidenceVersion;
-  assert.equal(controller.readOutputFromFailure(failure, "test-cursor"), true);
+  assert.equal(controller.openBaselineFailure(failure), true);
   await new Promise((resolve) => setImmediate(resolve));
   const namedLog = controller.state.evidence.output;
   assert.equal(namedLog.selection.kind, "test");
-  assert.equal(namedLog.selection.test, failure.test);
+  assert.equal(namedLog.selection.failure, failure);
   assert.equal(controller.evidenceVersion, version, "drilling into the same check keeps its opener");
   canAct = false;
   const readsBeforeReconnect = logReads;
@@ -7259,8 +7261,10 @@ test("starting test source cancels when the check is replaced, but a repair can 
 
   canAct = true;
   holdLog = true;
+  const abandonedSource = sourceSignal;
   assert.equal(controller.readFullOutput(), true);
-  const pendingSource = controller.viewBaselineSource(failure);
+  assert.equal(abandonedSource.aborted, true);
+  assert.equal(controller.openBaselineFailure(failure), true);
   const otherOpener = {};
   controller.openBaselineOutput(oldCheck, "Starting test output", otherOpener);
   assert.equal(logSignal.aborted, true);
@@ -7269,13 +7273,27 @@ test("starting test source cancels when the check is replaced, but a repair can 
   assert.equal(controller.state.evidence.opener, otherOpener);
   resolveLog({ ok: true, result: { text: "late page", captured_bytes: 9, dropped_bytes: 0 } });
   resolveSource({ ok: true, result: { files: [] } });
-  await pendingSource;
+  await nextTurn();
   assert.equal(controller.state.evidence.output.selection, undefined);
   assert.equal(controller.state.evidence.output.source, undefined);
   assert.equal(controller.state.evidence.output.pages.length, 0);
   assert.equal(controller.state.evidence.output.failures.page.failures[0].test, failure.test);
 
+  reported = [];
+  const noTestLogReads = logReads;
+  controller.openBaselineOutput(oldCheck, "Baseline tests failed", opener);
+  await nextTurn();
+  assert.equal(controller.state.evidence.output.failures.page.log_status, "available");
+  assert.equal(logReads, noTestLogReads, "a package-only failure leaves the saved log available on request");
+
+  const withoutCursor = { package: failure.package, test: failure.test };
+  assert.equal(controller.openBaselineFailure(withoutCursor), true);
+  assert.equal(controller.state.evidence.output.source.state, "loading");
+  assert.equal(controller.state.evidence.output.loading, false);
+  assert.equal(logReads, noTestLogReads, "a test without retained output still opens its checked source");
+
   failureCapture = "partial";
+  reported = [failure];
   const priorLogReads = logReads;
   const details = { title: "Check timed out", summary: { kind: "guidance", text: "Highbay stopped the check at its time limit." } };
   controller.openBaselineOutput(oldCheck, details.title, opener, details);
@@ -8987,7 +9005,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   }));
   assert.ok(baselineHtml.includes('data-place="side"'), baselineHtml);
   assert.ok(baselineHtml.includes('aria-label="Expand"'), baselineHtml);
-  assert.ok(baselineHtml.includes('class="dp-reading-footer"'), baselineHtml);
+  assert.ok(baselineHtml.includes('data-reading-header="true"'), baselineHtml);
   assert.ok(baselineHtml.includes("go test ok"), baselineHtml);
   assert.equal(baselineHtml.includes('role="dialog"'), false);
   const timeoutOutput = {
@@ -9001,6 +9019,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       page: { capture: "partial", log_status: "available", failures: [
         { package: "example.com/shop", test: "TestShop/currency", output_cursor: "test-cursor" },
         { package: "example.com/shop", test: "TestShop/tax" },
+        { package: "example.com/shop/cmd/worker", test: "TestQueue" },
+        { package: "example.com/shop/internal/worker", test: "TestDispatch" },
       ] },
       loading: false,
       error: null,
@@ -9008,27 +9028,35 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   };
   const timeoutHtml = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
     output: timeoutOutput, disabled: false,
+    baselineEvidence: { commit: "b".repeat(40), modulePath: "example.com/shop", earlier: false, state: "setup_failed" },
   }));
   assert.match(timeoutHtml, /stopped the check at its time limit[\s\S]*View saved log[\s\S]*Show original diagnostic/);
   assert.match(timeoutHtml, /failed-test list is incomplete/);
-  assert.match(timeoutHtml, /Read output for TestShop\/currency/);
-  assert.match(timeoutHtml, /View source for TestShop\/tax/);
+  assert.match(timeoutHtml, /View TestShop\/currency/);
+  assert.match(timeoutHtml, /View TestShop\/tax/);
+  assert.match(timeoutHtml, />\.\/cmd\/worker<\/button>[\s\S]*>\.\/internal\/worker<\/button>/);
+  assert.doesNotMatch(timeoutHtml, />\.\/(?:cmd|internal)\/worker \(1\)|named failures in/);
   assert.doesNotMatch(timeoutHtml, /Full check log/);
   assert.doesNotMatch(timeoutHtml, /read_check_output|saved test progress/);
   const timeoutLog = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
     output: { ...timeoutOutput, selection: { kind: "full" } }, disabled: false,
   }));
   assert.match(timeoutLog, /saved test progress/);
+  const earlierTest = { package: "example.com/project", test: "TestBehavior", output_cursor: "old-cursor" };
   const earlierBaseline = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
     output: {
       title: "Existing tests", opID: "op-old", loading: false, pages: [{ text: "Earlier output", lines: 1 }],
-      source: { package: "example.com/project", test: "TestBehavior", state: "loading" },
+      selection: { kind: "test", failure: earlierTest },
+      source: { state: "loading" },
+      failures: { page: { capture: "complete", failures: [earlierTest], log_status: "available" }, loading: false, error: null },
       capturedBytes: 0, droppedBytes: 0, error: null,
     },
-    baselineEvidence: { commit: "a".repeat(40), earlier: true },
-    disabled: false, onClose() {}, onReturnToOutput() {},
+    baselineEvidence: { commit: "a".repeat(40), modulePath: "example.com/project", earlier: true, state: "tests_failed" },
+    disabled: false, onClose() {},
   }));
-  assert.match(earlierBaseline, /Test source[\s\S]*Earlier check · commit <code title="a{40}">aaaaaaa<\/code>/);
+  assert.match(earlierBaseline, /TestBehavior[\s\S]*Earlier check · commit <code title="a{40}">aaaaaaa<\/code>/);
+  assert.match(earlierBaseline, /Earlier output[\s\S]*Loading source from the checked commit/);
+  assert.match(earlierBaseline, /class="dp-head"[\s\S]*Back to failed tests[\s\S]*Close TestBehavior[\s\S]*>Full check log</);
 
   // The review record content is shared by the proposal rail and the
   // Architecture overlay: the same findings render in both places.
@@ -22180,13 +22208,42 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     assert.equal(document.querySelector(".dp-head h2")?.textContent, trailingLabel);
     assert.equal(document.querySelector(".source-code").getAttribute("aria-label"), trailingLabel);
 
+    const checkedLines = Array.from({ length: 25 }, (_, index) => `// checked line ${index + 1}`);
+    checkedLines[0] = "package a";
+    checkedLines[4] = "const sample = `";
+    checkedLines[5] = "First fixture line";
+    checkedLines[6] = "Second fixture line";
+    checkedLines[7] = "Inside the multiline literal";
+    checkedLines[8] = "`";
     await React.act(async () => root.render(React.createElement(labels.BaselineTestSourceView, {
-      source: { package: "./internal", test: "TestA", state: "ready",
-        result: { commit: "d".repeat(40), files: [{ path: trailing, text: "package a\n", locations: [] }] } },
+      source: { state: "ready",
+        result: { commit: "d".repeat(40), files: [{
+          path: trailing, text: checkedLines.join("\n") + "\n",
+          locations: [{ line: 4, kind: "test_declaration" }, { line: 14, kind: "reported_failure" }],
+        }] } },
       onRetry: () => {},
     })));
     assert.equal(document.querySelector(".baseline-source-file h4").textContent, trailingLabel);
     assert.equal(document.querySelector(".source-code").getAttribute("aria-label"), trailingLabel);
+    const shownLines = () => [...document.querySelectorAll(".source-code [data-line]")];
+    assert.deepEqual(shownLines().map(({ dataset }) => Number(dataset.line)),
+      Array.from({ length: 13 }, (_, index) => index + 8));
+    assert.equal(shownLines()[0].querySelector('[data-token="string"]')?.textContent, checkedLines[7]);
+    assert.equal(shownLines()[6].dataset.mark, "reported_failure");
+    assert.deepEqual(texts(document, ".baseline-source-file .adoption-output-meta"), [
+      "7 preceding lines omitted", "5 following lines omitted",
+    ]);
+    const pathControl = document.querySelector(".baseline-source-file h4 button");
+    assert.equal(pathControl.getAttribute("aria-expanded"), "false");
+    const declaration = [...document.querySelectorAll(".baseline-source-file button")]
+      .find(({ textContent }) => textContent === "Test declaration · line 4");
+    await React.act(async () => declaration.click());
+    assert.equal(pathControl.getAttribute("aria-expanded"), "true");
+    assert.deepEqual(shownLines().map(({ textContent }) => textContent), checkedLines.map((line) => line + "\n"));
+    assert.equal(shownLines()[3].dataset.mark, "test_declaration");
+    await React.act(async () => pathControl.click());
+    assert.equal(pathControl.getAttribute("aria-expanded"), "false");
+    assert.equal(shownLines()[0].dataset.line, "8");
   } finally {
     await React.act(async () => root.unmount());
     dom.window.close();
