@@ -101,7 +101,9 @@ func architectLaunchTask(work controlplane.ArchitectTask, adoption *genhighbay.W
 
 // parseLaunchTaskKey reads the exact work carried by an observed managed
 // terminal. A label String could not have written reads as no task, so it
-// never matches a notice.
+// never matches a notice. A readiness label also reads as no task: it names
+// the request rather than one readiness, and a request can owe readiness
+// again during the first turn, so that turn never covers a readiness notice.
 func parseLaunchTaskKey(label string) launchTaskKey {
 	kind, identity, ok := strings.Cut(label, ":")
 	if !ok || identity == "" {
@@ -112,15 +114,22 @@ func parseLaunchTaskKey(label string) launchTaskKey {
 	case controlplane.ArchitectBrief:
 		key.ChangeID = identity
 		return key
-	case controlplane.ArchitectDesignUpdate:
-		// Change, update and return IDs never contain ':', so the label has
-		// two fields, or three once the update has returned to the queue.
+	case controlplane.ArchitectBriefCorrection, controlplane.ArchitectDesignUpdate:
+		// Change, correction, update and return IDs never contain ':', so the
+		// label has two fields. A Design update that returned to the queue
+		// has a third.
 		fields := strings.Split(identity, ":")
-		if len(fields) > 3 || len(fields) < 2 || slices.Contains(fields, "") {
+		returned := key.Kind == controlplane.ArchitectDesignUpdate && len(fields) == 3
+		if len(fields) != 2 && !returned || slices.Contains(fields, "") {
 			return launchTaskKey{}
 		}
-		key.ChangeID, key.UpdateID = fields[0], fields[1]
-		if len(fields) == 3 {
+		key.ChangeID = fields[0]
+		if key.Kind == controlplane.ArchitectBriefCorrection {
+			key.CorrectionID = fields[1]
+			return key
+		}
+		key.UpdateID = fields[1]
+		if returned {
 			key.ReturnID = fields[2]
 		}
 		return key
