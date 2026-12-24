@@ -2,6 +2,8 @@
 package controlplane
 
 import (
+	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -146,18 +148,81 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	require.NoError(t, err)
 	check("approve", "Review the passing check for approval.", confirmed)
 
+	// While the build is paused, its Builder's permission request stays out
+	// of Needs you; the status line names the build's step first.
+	cp.mu.Lock()
+	paused, found, err := cp.cards.loadOpenBuild()
+	if err == nil && found {
+		paused.Paused = true
+		err = cp.cards.saveOpenBuild(paused)
+	}
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	require.True(t, found)
+	builderRequests := func() []string {
+		t.Helper()
+		view, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		var kinds []string
+		for _, item := range view.Waiting {
+			if request, ok := item.Request.AsAgent(); ok && request.Role == "builder" {
+				kinds = append(kinds, request.Kind)
+			}
+		}
+		return kinds
+	}
+	builder.State, builder.Attention, builder.Assignment = "needs_you", "permission", "unread"
+	check("approve", "Review the passing check for approval.", confirmed)
+	assert.Empty(t, builderRequests())
+
+	// Taking the passed commit outside Highbay closes the build, so its pause
+	// no longer quiets the Builder in either view.
 	productionBuildGit(t, workspace, "merge", "--quiet", "--ff-only", candidate)
-	check("merged", "", confirmed)
+	check("merged", "The Builder needs your attention.", confirmed)
+	assert.Equal(t, []string{"permission"}, builderRequests())
+
+	// Adopting the postponed revision makes an agreement the taken build
+	// never held: the status asks for its build instead of calling it merged,
+	// and the closed build still quiets no worker once the step is set aside.
+	adopted := adoptProposal(t, cp, confirmed.ChangeID, revision.ProposedRevision)
+	check("build", "Start a build for the current agreement.", adopted)
+	_, err = cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
+		Agreement: &genhighbay.BuildAgreement{ChangeID: adopted.ChangeID, RequestRevision: adopted.RequestRevision},
+		From:      genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
+	})
+	require.NoError(t, err)
+	check("build", "The Builder needs your attention.", adopted)
+	assert.Equal(t, []string{"permission"}, builderRequests())
+	builder.State, builder.Attention, builder.Assignment = "not_started", "none", "no_work"
+	// Whether the branch took the paused build of the earlier agreement
+	// decides whether it quiets workers, so a failed Git read fails the
+	// status, as it fails the workspace. Once the build is no longer paused,
+	// no answer depends on that read and the status does not make it.
+	headFile := filepath.Join(workspace, ".git", "HEAD")
+	head, err := os.ReadFile(headFile)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(headFile, []byte("ref: refs/heads/missing\n"), 0o644))
+	_, err = cp.ProjectStatus(t.Context())
+	var gitFailure *exec.ExitError
+	assert.ErrorAs(t, err, &gitFailure)
+	cp.mu.Lock()
+	paused.Paused = false
+	err = cp.cards.saveOpenBuild(paused)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	check("build", "", adopted)
+	require.NoError(t, os.WriteFile(headFile, head, 0o644))
+
 	require.NoError(t, cp.cards.saveMadeFrom(madeFromRecord{
 		Write: 2,
 		Start: madeFromStart{Write: 2, Dropped: &droppedBuild{
 			ChangeID: confirmed.ChangeID, StartedAt: startedAt, Number: build.Number,
 		}},
 	}))
-	// The postponed revision saved the built change last, so once its build
-	// is dropped the status follows that change, which asks nothing.
-	check("agree", "", confirmed)
-	assert.Len(t, team.calls, 17)
+	// Once its build is dropped the status follows the adopted agreement,
+	// which is set aside and asks nothing.
+	check("build", "", adopted)
+	assert.Len(t, team.calls, 26)
 	for _, call := range team.calls {
 		assert.Equal(t, "read", call)
 	}
