@@ -98,8 +98,12 @@ const (
 	// with the check's temporary folder moved aside and another operation's
 	// folder at its name, both of which the server's recovery leaves alone.
 	checkScratchFaultReplaced = "replaced"
-	// checkScratchMovedSuffix ends the name the replaced fault moves the
-	// check's own temporary folder to.
+	// checkScratchFaultMoved fails the removal after the active marker,
+	// with the check's temporary folder moved aside and nothing at its
+	// name, so the server's recovery finds the receipt but not the folder.
+	checkScratchFaultMoved = "moved"
+	// checkScratchMovedSuffix ends the name the replaced and moved faults
+	// move the check's own temporary folder to.
 	checkScratchMovedSuffix = ".moved"
 	// checkScratchReplacementOwner is the owner record of the other
 	// operation's folder the replaced fault puts at the check's name.
@@ -509,9 +513,10 @@ func readExportedSpans(t *testing.T, path string) []exportedSpan {
 // failCheckScratchRemoval is a check helper's removal of the files of the
 // operation lock holds that fails as fault says: it removes the active
 // marker, as the removal does first, then reports checkScratchFault. For
-// checkScratchFaultReceiptRemoved it removes the receipt too, and for
-// checkScratchFaultReplaced it moves the temporary folder aside and puts a
-// folder of another operation at its name.
+// checkScratchFaultReceiptRemoved it removes the receipt too. For
+// checkScratchFaultMoved it moves the temporary folder aside, and for
+// checkScratchFaultReplaced it also puts a folder of another operation at
+// its name.
 func failCheckScratchRemoval(lock *os.File, fault string) error {
 	fd := int(lock.Fd())
 	if err := unix.Unlinkat(fd, activeCheckFile, 0); err != nil {
@@ -523,7 +528,7 @@ func failCheckScratchRemoval(lock *os.File, fault string) error {
 		if err := unix.Unlinkat(fd, checkScratchFile, 0); err != nil {
 			return err
 		}
-	case checkScratchFaultReplaced:
+	case checkScratchFaultMoved, checkScratchFaultReplaced:
 		parent, err := abspath.Eval(tempLinkRoot)
 		if err != nil {
 			return err
@@ -531,6 +536,9 @@ func failCheckScratchRemoval(lock *os.File, fault string) error {
 		dir := filepath.Join(parent, checkScratchLeaf(filepath.Base(lock.Name())))
 		if err := os.Rename(dir, dir+checkScratchMovedSuffix); err != nil {
 			return err
+		}
+		if fault == checkScratchFaultMoved {
+			break
 		}
 		if err := os.Mkdir(dir, 0o700); err != nil {
 			return err
@@ -601,7 +609,7 @@ func runTestCheckHelper() int {
 		}
 	}
 	if fault := os.Getenv(checkHelperScratchFaultEnv); fault != "" {
-		removeCheckScratch = func(lock *os.File) error { return failCheckScratchRemoval(lock, fault) }
+		removeCheckScratch = func(lock *os.File) (bool, error) { return false, failCheckScratchRemoval(lock, fault) }
 	}
 	resolveGo := testGoToolchain
 	unavailable := os.Getenv(checkHelperGoUnavailableEnv) != ""

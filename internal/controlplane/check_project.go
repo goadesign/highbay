@@ -234,7 +234,8 @@ func clearConfirmedCheck(dir string) error {
 	if err := verifyCheckEvidenceName(lock); err != nil {
 		return errors.Join(err, releaseCheckLock(lock))
 	}
-	return errors.Join(removeOperationScratch(lock), releaseCheckLock(lock))
+	_, err = removeOperationScratch(lock)
+	return errors.Join(err, releaseCheckLock(lock))
 }
 
 // lockCheckOperation opens the operation folder dir and takes its lock without
@@ -268,7 +269,10 @@ func openCheckOperation(dir string, mode int) (lock *os.File, held bool, err err
 // or acquired by recovery, and reports whether the check's Go commands may
 // still be running. An active marker keeps its cleanup out of scope, and so
 // does a folder whose name or marker cannot be read. Otherwise recovered
-// reports whether it removed scratch the check had left.
+// reports that it verified and removed the temporary folder the check's
+// receipt records, along with the operation's other scratch. A recorded
+// folder that is no longer at its name was not removed by this recovery, so
+// recovered stays false.
 func recoverHeldCheck(lock *os.File) (inUse, recovered bool, err error) {
 	active, err := activeCheckEvidence(lock)
 	if active || err != nil {
@@ -277,8 +281,8 @@ func recoverHeldCheck(lock *os.File) (inUse, recovered bool, err error) {
 	var entryStat unix.Stat_t
 	receiptErr := unix.Fstatat(int(lock.Fd()), checkScratchFile, &entryStat, unix.AT_SYMLINK_NOFOLLOW)
 	if receiptErr == nil {
-		err := removeOperationScratch(lock)
-		return false, err == nil, err
+		removed, err := removeOperationScratch(lock)
+		return false, removed && err == nil, err
 	}
 	if errors.Is(receiptErr, os.ErrNotExist) {
 		return false, false, nil
@@ -529,7 +533,9 @@ func (op *checkOperation) release() (closeErr, tempErr, scratchErr error) {
 	if op.keepScratch {
 		return closeErr, nil, errors.New("the check files were kept because a Go command group may still be running")
 	}
-	return closeErr, op.removeTempLink(), removeCheckScratch(op.evidenceLock)
+	tempErr = op.removeTempLink()
+	_, scratchErr = removeCheckScratch(op.evidenceLock)
+	return closeErr, tempErr, scratchErr
 }
 
 // checkFailure keeps the name and flags of a service error among err's
@@ -682,24 +688,29 @@ func writeCheckEvidence(evidence *os.Root, name string, write func(*os.File) err
 // removeOperationScratch removes only scratch belonging to the held
 // operation. It leaves the evidence directory itself to the project state
 // owner because removing it by name could unlink a replacement.
-func removeOperationScratch(lock *os.File) (retErr error) {
+// scratchRemoved reports that this call verified and removed the temporary
+// folder the operation's receipt records. Callers that need only the
+// operation's files gone ignore it: a recorded folder already absent is no
+// error.
+func removeOperationScratch(lock *os.File) (scratchRemoved bool, retErr error) {
 	root, err := openCheckEvidence(lock)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
 	fd := int(lock.Fd())
 	// All callers have either stopped their command groups or established
 	// that none can be running. A crash during removal can now be recovered.
 	if err := unix.Unlinkat(fd, activeCheckFile, 0); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+		return false, err
 	}
-	if err := removeRecordedCheckScratch(lock.Name(), fd); err != nil {
-		return err
+	scratchRemoved, err = removeRecordedCheckScratch(lock.Name(), fd)
+	if err != nil {
+		return false, err
 	}
 	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
-		return err
+		return false, err
 	}
 	var errs []error
 	for _, e := range entries {
@@ -721,7 +732,7 @@ func removeOperationScratch(lock *os.File) (retErr error) {
 		})
 		errs = append(errs, errors.Join(walkErr, root.RemoveAll(e.Name())))
 	}
-	return errors.Join(errors.Join(errs...), verifyCheckEvidenceName(lock))
+	return scratchRemoved, errors.Join(errors.Join(errs...), verifyCheckEvidenceName(lock))
 }
 
 // openLive binds the operation to the live source. The grant is the

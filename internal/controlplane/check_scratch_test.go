@@ -79,8 +79,8 @@ func TestCheckCleanupPreservesReplacedEvidence(t *testing.T) {
 // cannot nominate an unrelated directory or replace the original ownership.
 func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 	for _, state := range []string{
-		"idle", "active", "replaced", "wrong owner", "lost owner", "invalid receipt", "remounted absent",
-		"remounted present", "same volume new device",
+		"idle", "active", "replaced", "wrong owner", "lost owner", "ownerless empty", "invalid receipt",
+		"remounted absent", "remounted present", "same volume new device",
 	} {
 		t.Run(state, func(t *testing.T) {
 			cards := filepath.Join(realTempDir(t), "project data", "cards")
@@ -143,6 +143,14 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 				assert.NoFileExists(t, op.workPath(checkScratchOwner), "recovery never restores an owner by name")
 				assert.FileExists(t, filepath.Join(op.dir, checkScratchFile))
 				require.NoError(t, os.WriteFile(op.workPath(checkScratchOwner), []byte(op.id), 0o600))
+			case "ownerless empty":
+				// Cleanup that unlinked the owner record and stopped before
+				// removing the emptied folder leaves it for the next sweep.
+				entries, err := os.ReadDir(op.scratchDir)
+				require.NoError(t, err)
+				for _, entry := range entries {
+					require.NoError(t, os.RemoveAll(filepath.Join(op.scratchDir, entry.Name())))
+				}
 			case "invalid receipt":
 				record, err := os.ReadFile(filepath.Join(op.dir, checkScratchFile))
 				require.NoError(t, err)
@@ -193,32 +201,51 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 
 // TestCheckScratchKeepsItsOwnerWhenRemovalFails removes a check's emptied
 // temporary folder after a late writer added a file to it. The removal fails
-// and the folder keeps its owner record, so once that file is gone the next
-// attempt still verifies the folder as the operation's and removes it.
+// and the folder keeps the owner record the removal unlinked, so once that
+// file is gone the next attempt still verifies the folder as the
+// operation's and removes it. When the record was already gone, the failed
+// removal creates none, so a later attempt cannot claim the late file.
 func TestCheckScratchKeepsItsOwnerWhenRemovalFails(t *testing.T) {
 	t.Parallel()
-	parent, id := t.TempDir(), newOperationID()
-	leaf := checkScratchLeaf(id)
-	dir := filepath.Join(parent, leaf)
-	require.NoError(t, os.Mkdir(dir, 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, checkScratchOwner), []byte(id), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "late"), nil, 0o600))
-	parentFD, err := unix.Open(parent, openDirFlags, 0)
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, unix.Close(parentFD)) })
-	fd, err := unix.Open(dir, openDirFlags, 0)
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, unix.Close(fd)) })
+	for _, tc := range []struct {
+		name  string
+		owned bool
+	}{
+		{"owner record unlinked here", true},
+		{"owner record already gone", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			parent, id := t.TempDir(), newOperationID()
+			leaf := checkScratchLeaf(id)
+			dir := filepath.Join(parent, leaf)
+			require.NoError(t, os.Mkdir(dir, 0o700))
+			if tc.owned {
+				require.NoError(t, os.WriteFile(filepath.Join(dir, checkScratchOwner), []byte(id), 0o600))
+			}
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "late"), nil, 0o600))
+			parentFD, err := unix.Open(parent, openDirFlags, 0)
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, unix.Close(parentFD)) })
+			fd, err := unix.Open(dir, openDirFlags, 0)
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, unix.Close(fd)) })
 
-	require.ErrorIs(t, removeOwnedCheckScratch(parentFD, fd, leaf, id), unix.ENOTEMPTY)
-	owner, err := os.ReadFile(filepath.Join(dir, checkScratchOwner))
-	require.NoError(t, err, "the owner record is back")
-	assert.Equal(t, id, string(owner))
-	assert.FileExists(t, filepath.Join(dir, "late"))
+			require.ErrorIs(t, removeOwnedCheckScratch(parentFD, fd, leaf, id), unix.ENOTEMPTY)
+			assert.FileExists(t, filepath.Join(dir, "late"))
+			if tc.owned {
+				owner, err := os.ReadFile(filepath.Join(dir, checkScratchOwner))
+				require.NoError(t, err, "the owner record is back")
+				assert.Equal(t, id, string(owner))
+			} else {
+				assert.NoFileExists(t, filepath.Join(dir, checkScratchOwner), "no owner record is created")
+			}
 
-	require.NoError(t, os.Remove(filepath.Join(dir, "late")))
-	require.NoError(t, removeOwnedCheckScratch(parentFD, fd, leaf, id))
-	assert.NoDirExists(t, dir)
+			require.NoError(t, os.Remove(filepath.Join(dir, "late")))
+			require.NoError(t, removeOwnedCheckScratch(parentFD, fd, leaf, id))
+			assert.NoDirExists(t, dir)
+		})
+	}
 }
 
 // TestCheckCompleteKeepsAReadyResult finishes operations whose result is

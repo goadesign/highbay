@@ -120,10 +120,14 @@ func runStandInCheckHelper(result string) int {
 // server finds nothing to remove, so the failure stays the answer. So it
 // does when another operation's folder took the check's name: recovery
 // leaves that folder and its owner record as they are, and the check's own
-// folder where it was moved.
+// folder where it was moved. A folder that moved away with nothing at its
+// name was not removed by the recovery either, so the failure stays the
+// answer and the moved folder keeps its files.
 func TestHelperResultStandsOnceItsFilesAreRecovered(t *testing.T) {
 	t.Parallel()
-	for _, fault := range []string{checkScratchFaultFilesLeft, checkScratchFaultReceiptRemoved, checkScratchFaultReplaced} {
+	for _, fault := range []string{
+		checkScratchFaultFilesLeft, checkScratchFaultReceiptRemoved, checkScratchFaultReplaced, checkScratchFaultMoved,
+	} {
 		t.Run(fault, func(t *testing.T) {
 			t.Parallel()
 			checkGo := newFakeCheckGo(t)
@@ -160,6 +164,12 @@ func TestHelperResultStandsOnceItsFilesAreRecovered(t *testing.T) {
 				require.ErrorContains(t, err, "could not remove its files: "+checkScratchFault)
 				assert.Equal(t, checkHelperResult{}, result, "no verdict is accepted")
 				assert.DirExists(t, scratch, "the files the helper left remain")
+				return
+			case checkScratchFaultMoved:
+				require.ErrorContains(t, err, "could not remove its files: "+checkScratchFault)
+				assert.Equal(t, checkHelperResult{}, result, "no verdict is accepted")
+				assert.NoDirExists(t, scratch, "nothing took the folder's name")
+				assert.DirExists(t, filepath.Join(scratch+checkScratchMovedSuffix, "src"), "the check's own files remain")
 				return
 			case checkScratchFaultReplaced:
 				require.ErrorContains(t, err, "no longer matches its receipt")

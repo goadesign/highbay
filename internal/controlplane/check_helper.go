@@ -257,7 +257,9 @@ func RunCheckHelper(
 		// The operation's end stopped the read only if the resolver's error
 		// carries the cause it ended with; a genuine failure never does.
 		canceled := errors.Is(err, context.Cause(prepare))
-		cleanupErr := errors.Join(op.closeLive(), removeOperationScratch(dir))
+		closeErr := op.closeLive()
+		_, scratchErr := removeOperationScratch(dir)
+		cleanupErr := errors.Join(closeErr, scratchErr)
 		if canceled {
 			err = errors.Join(
 				fmt.Errorf("check was canceled while reading the local Go settings: %w", context.Cause(prepare)),
@@ -347,7 +349,8 @@ func releaseCheckLock(lock *os.File) error {
 // discardUnstartedCheck removes staged files before releasing a lock that
 // was never handed to a running helper.
 func discardUnstartedCheck(lock *os.File) error {
-	return errors.Join(removeOperationScratch(lock), releaseCheckLock(lock))
+	_, err := removeOperationScratch(lock)
+	return errors.Join(err, releaseCheckLock(lock))
 }
 
 // dupDirectory returns a close-on-exec duplicate of the held directory fd,

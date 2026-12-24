@@ -169,7 +169,7 @@ func (c *ControlPlane) confirmServiceImportStop(
 	if err := c.cards.saveAdoption(saved); err != nil {
 		return err
 	}
-	if err := removeOperationScratch(lock); err != nil {
+	if _, err := removeOperationScratch(lock); err != nil {
 		return err
 	}
 	err = c.clearServiceImportGeneration(lock, baselineID)

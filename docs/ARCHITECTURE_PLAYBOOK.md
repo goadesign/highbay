@@ -1541,11 +1541,14 @@ the helper holds its copy while it stops the Go commands and finishes the
 saved output. It removes scratch after confirming the processes stopped.
 If that removal fails once the check's result is ready, the helper sends the
 result with the failure. After the helper exits, the server's recovery removes
-the files the helper left only once it verifies that the folder is still the
-one the operation's receipt records and that it belongs to the operation. When
-that removal succeeds, the result stands and the failure goes on the trace.
-When the recovery finds no receipt, cannot verify the folder, or cannot remove
-it, the check reports the failure instead of its result.
+the files the helper left only once it verifies that the folder at the recorded
+name is still the one the operation's receipt records and that its owner record
+names the operation. A folder that lost its owner record is removed only while
+it is empty: recovery never removes files from it or writes an owner record
+into it. When that removal succeeds, the result stands and the failure goes on
+the trace. When the recovery finds no receipt or no folder at the recorded
+name, cannot verify the folder, or cannot remove it, the check reports the
+failure instead of its result.
 For the design dependency check, the helper marks the operation directory
 before Go starts and unlinks that marker first when it cleans up. A restarted
 server that finds the directory unlocked with its marker cannot confirm that
