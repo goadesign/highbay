@@ -82,6 +82,7 @@
   --shadow-lg: 0 18px 54px light-dark(rgba(15, 23, 42, 0.18), rgba(0, 0, 0, 0.6));
 
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, "Segoe UI", Roboto, sans-serif;
+  --source-wrap-indent: 0px;
   --source-background: light-dark(#f8faff, #111a2a);
   --source-gutter: light-dark(#526380, #a0aec5);
   --source-selection: light-dark(#e0eaff, #212f4a);
@@ -124,6 +125,7 @@
   /* Project channel's reading column; the panel header below the stage aligns to it. */
   --channel-column-w: 840px;
   --workspace-activity-h: 0px;
+  --answer-editor-clearance: 0px;
   --activity-panel-w: 384px;
   --select-opening-height: 380px;
   --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));

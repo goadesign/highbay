@@ -546,7 +546,7 @@ function openWorkspace(
         return result;
       }
     }
-    if (operation === "change_design_answer") {
+    if (operation === "change_design_answer" || operation === "answer_decisions" && !result.ok && result.body?.name === "answer_changed") {
       if (result.ok) await refresh();
       else render();
       return result;

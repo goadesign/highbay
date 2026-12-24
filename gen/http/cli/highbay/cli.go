@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -403,6 +403,9 @@ func ParseEndpoint(
 		highbayApproveTestRepairBodyFlag     = new(cliStringFlag)
 		highbayApproveTestRepairRepairIDFlag = new(cliStringFlag)
 
+		highbayRecoverRepositoryDiffFlags    = flag.NewFlagSet("recover-repository-diff", flag.ExitOnError)
+		highbayRecoverRepositoryDiffBodyFlag = new(cliStringFlag)
+
 		highbayDiscardTestRepairFlags        = flag.NewFlagSet("discard-test-repair", flag.ExitOnError)
 		highbayDiscardTestRepairRepairIDFlag = new(cliStringFlag)
 
@@ -736,6 +739,7 @@ func ParseEndpoint(
 	highbayStartTestRepairFlags.Var(highbayStartTestRepairBodyFlag, "body", "")
 	highbayApproveTestRepairFlags.Var(highbayApproveTestRepairBodyFlag, "body", "")
 	highbayApproveTestRepairFlags.Var(highbayApproveTestRepairRepairIDFlag, "repair-id", "The repair whose candidate the owner reviewed.")
+	highbayRecoverRepositoryDiffFlags.Var(highbayRecoverRepositoryDiffBodyFlag, "body", "")
 	highbayDiscardTestRepairFlags.Var(highbayDiscardTestRepairRepairIDFlag, "repair-id", "The owner's attempt to discard.")
 	highbayGetTestRepairDiffFlags.Var(highbayGetTestRepairDiffRepairIDFlag, "repair-id", "The repair to inspect.")
 	highbayGetTestRepairDiffFlags.Var(highbayGetTestRepairDiffCursorFlag, "cursor", "")
@@ -942,6 +946,7 @@ func ParseEndpoint(
 	highbayCheckLegacyCleanupFlags.Usage = highbayCheckLegacyCleanupUsage
 	highbayStartTestRepairFlags.Usage = highbayStartTestRepairUsage
 	highbayApproveTestRepairFlags.Usage = highbayApproveTestRepairUsage
+	highbayRecoverRepositoryDiffFlags.Usage = highbayRecoverRepositoryDiffUsage
 	highbayDiscardTestRepairFlags.Usage = highbayDiscardTestRepairUsage
 	highbayGetTestRepairDiffFlags.Usage = highbayGetTestRepairDiffUsage
 	highbayGetTestRepairFileFlags.Usage = highbayGetTestRepairFileUsage
@@ -1343,6 +1348,9 @@ func ParseEndpoint(
 
 			case "approve-test-repair":
 				epf = highbayApproveTestRepairFlags
+
+			case "recover-repository-diff":
+				epf = highbayRecoverRepositoryDiffFlags
 
 			case "discard-test-repair":
 				epf = highbayDiscardTestRepairFlags
@@ -1819,6 +1827,9 @@ func ParseEndpoint(
 			case "approve-test-repair":
 				endpoint = c.ApproveTestRepair()
 				data, err = highbayc.BuildApproveTestRepairPayload(highbayApproveTestRepairBodyFlag.value, highbayApproveTestRepairRepairIDFlag.value)
+			case "recover-repository-diff":
+				endpoint = c.RecoverRepositoryDiff()
+				data, err = highbayc.BuildRecoverRepositoryDiffPayload(highbayRecoverRepositoryDiffBodyFlag.value)
 			case "discard-test-repair":
 				endpoint = c.DiscardTestRepair()
 				data, err = highbayc.BuildDiscardTestRepairPayload(highbayDiscardTestRepairRepairIDFlag.value)
@@ -2288,6 +2299,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    check-legacy-cleanup: Check a worker's clean commit of retired-file deletions. Highbay runs the selected module tests and the accepted migration Story on that exact commit.`)
 	fmt.Fprintln(os.Stderr, `    start-test-repair: Start an isolated repair for failed baseline tests or incompatible dependencies. Highbay observes the reason at the selected commit and prepares a separate copy.`)
 	fmt.Fprintln(os.Stderr, `    approve-test-repair: Apply the exact inspected candidate to the original clean local branch. Highbay fast-forwards only from the saved starting commit, then records the candidate's passing baseline.`)
+	fmt.Fprintln(os.Stderr, `    recover-repository-diff: Recreate the complete patch for the exact settled repair or cleanup review from its recorded Git commits when its saved patch is unavailable. The owner reopens the diff to read it. An available patch is kept. The check, test results and Story verification are unchanged.`)
 	fmt.Fprintln(os.Stderr, `    discard-test-repair: Stop the repair worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The project branch and any saved feature request are preserved.`)
 	fmt.Fprintln(os.Stderr, `    get-test-repair-diff: Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair, commit and check that captured the diff.`)
 	fmt.Fprintln(os.Stderr, `    get-test-repair-file: Open one changed file from the exact repair the project owner is reviewing. Highbay compares the recorded commits and returns text hunks when the file fits the inline limit.`)
@@ -3918,7 +3930,7 @@ func highbayApproveLegacyCleanupUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay approve-legacy-cleanup --body '{\n      \"candidate_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }' --cleanup-id \"4dc224631cc453c440334702329f9b6e\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay approve-legacy-cleanup --body '{\n      \"candidate_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"check_op_id\": \"cc9d8e08762b0edcaedf5b9e75e4b287\"\n   }' --cleanup-id \"4dc224631cc453c440334702329f9b6e\"")
 }
 
 func highbayDiscardLegacyCleanupUsage() {
@@ -4048,7 +4060,25 @@ func highbayApproveTestRepairUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay approve-test-repair --body '{\n      \"candidate_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }' --repair-id \"11c4da01e17bf9674d5413f4d212b30b\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay approve-test-repair --body '{\n      \"candidate_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"check_op_id\": \"43d8ff4dbd50d5def5822fa404755e4d\"\n   }' --repair-id \"11c4da01e17bf9674d5413f4d212b30b\"")
+}
+
+func highbayRecoverRepositoryDiffUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay recover-repository-diff", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Recreate the complete patch for the exact settled repair or cleanup review from its recorded Git commits when its saved patch is unavailable. The owner reopens the diff to read it. An available patch is kept. The check, test results and Story verification are unchanged.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay recover-repository-diff --body '{\n      \"candidate_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"check_op_id\": \"ae3c97ab602ec60361602a7877cf6b24\",\n      \"review\": {\n         \"type\": \"cleanup\",\n         \"value\": \"358c772fba4fc858d00f5adc045b9885\"\n      }\n   }'")
 }
 
 func highbayDiscardTestRepairUsage() {

@@ -184,7 +184,8 @@
 }
 
 .ui-question-option[data-preview="true"],
-.ui-question-option:focus-within,
+.ui-question-option:has(> .ui-question-pick[aria-pressed="true"]),
+.ui-question-option:focus-within:not(:has(> .ui-question-pick[aria-pressed])),
 .ui-question-option:hover {
   background: var(--accent-soft);
 }

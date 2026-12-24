@@ -1,13 +1,14 @@
 // The answer receipt stays beside the question and follows its saved update.
-import React, { useState } from "react";
+import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { designChangePosition, formatChangedDocTitle } from "../../domain/design-path";
 import type { AnswerReceiptAddress, WorkspaceAddress } from "../../domain/journey";
 import type { Outcome } from "../../transport";
-import type { AnswerDecisionsResponseBody, DecisionSubmission, DesignUpdate, StudioChange, StudioSnapshot } from "../../types";
+import { isAnswerChangeConflict } from "../../types";
+import type { AcceptedDecisionAnswer, AnswerChangeConflict, AnswerDecisionsResponseBody, DecisionSubmission, DesignUpdate, StudioChange, StudioSnapshot } from "../../types";
 import { Button, Icon, ModalDialog, Textarea, WorkspaceLink, renderMessageMarkdown, useNarrowViewport } from "../../ui";
 import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
 import {
-  decisionRemovalLabel, proposalDecisionStorageKey, readProposalAnswer, reviewableUpdateAnswers, savedUpdateAnswers, saveProposalAnswer,
+  decisionRemovalLabel, hasProposalAnswerDraft, proposalDecisionStorageKey, readProposalAnswer, reviewableUpdateAnswers, savedUpdateAnswers, saveProposalAnswer,
   type StoredProposalAnswer, type SubmittedAnswerDraft,
 } from "../../workspace-route";
 
@@ -17,7 +18,137 @@ export interface ReceiptChoice {
   question?: string;
   seenRevision: string;
   answer: string;
+  accepted?: AcceptedDecisionAnswer;
   removal?: boolean;
+}
+
+// acceptedAnswerLabel shows the words or action the receipt records for the person.
+export function acceptedAnswerLabel({ choice }: AcceptedDecisionAnswer): string {
+  return choice.type === "commitment_action" || choice.type === "question_action"
+    ? decisionRemovalLabel[choice.value] : choice.value;
+}
+
+// sameAcceptedAnswer compares the exact choice on its accepted proposal.
+export function sameAcceptedAnswer(left: AcceptedDecisionAnswer, right: AcceptedDecisionAnswer): boolean {
+  return left.seen_revision === right.seen_revision && left.choice.type === right.choice.type && left.choice.value === right.choice.value;
+}
+
+// submittedAnswerLabel displays the choice that the person is about to send.
+export function submittedAnswerLabel(answer: DecisionSubmission["answer"]): string {
+  switch (answer.type) {
+    case "selected_option":
+    case "custom_answer":
+      return answer.value;
+    case "resolve_removal":
+      return decisionRemovalLabel[answer.value.action];
+    case "resolve_example":
+      return exampleReviewLabel[answer.value.action];
+    case "resolve_preserved":
+      return preservedReviewLabel[answer.value.action];
+  }
+}
+
+// receiptChoiceSelected marks a staged choice or the exact accepted choice
+// while the person is still deciding whether to change it.
+export function receiptChoiceSelected(
+  answer: DecisionSubmission["answer"], attempted?: DecisionSubmission, accepted?: AcceptedDecisionAnswer,
+): boolean {
+  if (attempted !== undefined) {
+    return attempted.answer.type === answer.type && submittedAnswerLabel(attempted.answer) === submittedAnswerLabel(answer);
+  }
+  const choice = accepted?.choice;
+  if (choice === undefined) return false;
+  switch (answer.type) {
+    case "selected_option":
+    case "custom_answer":
+      return (choice.type === answer.type || choice.type === "question_answer") && choice.value === answer.value;
+    case "resolve_removal":
+      return (choice.type === "commitment_action" || choice.type === "question_action") && choice.value === answer.value.action;
+    default:
+      return false;
+  }
+}
+
+// AnswerConflictNotice puts the saved and attempted answers together for review.
+export function AnswerConflictNotice({ title, current, attempt, children }: {
+  title: string;
+  current: AcceptedDecisionAnswer;
+  attempt?: DecisionSubmission;
+  children?: React.ReactNode;
+}) {
+  return <div className="answer-conflict">
+    <div role="alert">
+      <strong tabIndex={-1}>{title}</strong>
+      <dl>
+        <dt>Saved now</dt><dd>{acceptedAnswerLabel(current)}</dd>
+        {attempt === undefined ? null : <><dt>Your answer</dt><dd>{submittedAnswerLabel(attempt.answer)}</dd></>}
+      </dl>
+    </div>
+    {children}
+  </div>;
+}
+
+export function ReceiptEditorNotice({ current, attempt, changed, taken, error }: {
+  current?: AcceptedDecisionAnswer; attempt?: DecisionSubmission; changed: boolean; taken: boolean; error?: string;
+}) {
+  return <>
+    {current === undefined ? null : <AnswerConflictNotice title={changed ? "This answer has changed" : "Review the saved answer"}
+      current={current} attempt={attempt} />}
+    {taken ? <p>The Architect has started on these answers. Sending starts a new update.</p> : null}
+    {error === undefined ? null : <p className="workspace-error" role="alert">{error}</p>}
+  </>;
+}
+
+export function ReceiptEditorActions({ save, cancel, saveDisabled, taken, replacing, pending }: {
+  save: () => void; cancel: () => void; saveDisabled: boolean; taken: boolean; replacing: boolean; pending: boolean;
+}) {
+  return <div className="workspace-actions">
+    {pending ? null : <Button variant="primary" disabled={saveDisabled} onClick={save}>
+      {taken ? "Send as a new answer" : replacing ? "Replace with your answer" : "Save answer"}
+    </Button>}
+    <Button variant="secondary" onClick={cancel}>
+      {replacing || taken ? "Keep saved answer" : "Cancel"}
+    </Button>
+  </div>;
+}
+
+// useAnswerEditorFocus moves focus after the receipt commits the closed
+// editor or the response to the person's save. Live reads leave it in place.
+export function useAnswerEditorFocus(editing: string | undefined, updateID: string | undefined) {
+  type Destination = "row" | "comparison";
+  const pending = useRef<{ key: string; updateID?: string; focus: Element | null; to: Destination } | undefined>(undefined);
+  useLayoutEffect(() => {
+    const target = pending.current;
+    if (target === undefined || (target.to === "row" && editing === target.key)) return;
+    pending.current = undefined;
+    if (updateID !== target.updateID) return;
+    const { key, focus, to } = target;
+    if (document.activeElement !== focus && document.activeElement !== document.body) return;
+    const receipt = Array.from(document.querySelectorAll<HTMLElement>(".answer-receipt"))
+      .find((node) => node.dataset.answerUpdate === updateID);
+    const row = Array.from(receipt?.querySelectorAll<HTMLLIElement>("li[data-answer-key]") ?? [])
+      .find((item) => item.dataset.answerKey === key);
+    if (to === "comparison") {
+      if (editing !== key) return;
+      const editor = row?.querySelector<HTMLElement>(".answer-receipt-editor");
+      const comparison = editor?.querySelector<HTMLElement>(".answer-conflict strong");
+      if (editor != null && comparison != null) {
+        revealAnswerEditor(editor, comparison);
+      }
+      return;
+    }
+    if (editing !== undefined) return;
+    const rowAction = row?.querySelector<HTMLButtonElement>("button[data-answer-key]:not(:disabled)");
+    (rowAction ?? receipt?.querySelector("h2"))?.focus({ preventScroll: true });
+  });
+  return (to: Destination, submittedFrom: Element | null) => {
+    if (editing === undefined) return;
+    const focus = document.activeElement;
+    const fromSubmission = submittedFrom !== null && (focus === submittedFrom || focus === document.body);
+    if (fromSubmission || (to === "row" && focus?.closest(".answer-receipt-editor") != null)) {
+      pending.current = { key: editing, updateID, focus, to };
+    }
+  };
 }
 
 // ReceiptDraftActions lets an applied receipt show the current evaluated question
@@ -35,12 +166,13 @@ export function savedReceiptChoices(
   const choices = new Map<string, ReceiptChoice>();
   if (receipt === undefined) return choices;
   const answers = snapshot?.decision_answers ?? [];
-  function add(key: string, answer: string, seenRevision: string, updateID?: string) {
-    choices.set(key, { key, answer, seenRevision, updateID, question: snapshot?.decisions.find((item) => item.key === key)?.prompt });
+  function add(choice: ReceiptChoice) {
+    const question = snapshot?.decisions.find((item) => item.key === choice.key)?.prompt;
+    choices.set(choice.key, { question, ...choice });
   }
   if (receipt.kind === "recorded") {
     const answer = answers.find((item) => item.decision_key === receipt.decisionKey);
-    if (answer !== undefined) add(answer.decision_key, answer.answer, answer.seen_revision);
+    if (answer !== undefined) add({ key: answer.decision_key, answer: answer.answer, seenRevision: answer.seen_revision });
   } else if (update !== undefined) {
     const { input, base } = update;
     if (input.kind === "resolve_removal" && base.from.kind === "revision") {
@@ -49,6 +181,7 @@ export function savedReceiptChoices(
         question: snapshot?.decisions.find((item) => item.key === input.decision_key)?.prompt
           ?? snapshot?.decision_removals.find((item) => item.decision_key === input.decision_key)?.prompt,
         answer: decisionRemovalLabel[input.action],
+        accepted: { seen_revision: base.from.request_revision, choice: { type: "commitment_action", value: input.action } },
       });
     }
     if (input.kind === "resolve_question_answer" && base.from.kind === "revision") {
@@ -57,6 +190,9 @@ export function savedReceiptChoices(
         key: previous.question_id, seenRevision: base.from.request_revision, updateID: update.update_id,
         removal: true, question: previous.question,
         answer: response.kind === "choose" ? response.answer : decisionRemovalLabel[response.kind],
+        accepted: { seen_revision: base.from.request_revision, choice: response.kind === "choose"
+          ? { type: "question_answer", value: response.answer }
+          : { type: "question_action", value: response.kind } },
       });
     }
     if (input.kind === "resolve_example_review" && base.from.kind === "revision") {
@@ -76,13 +212,16 @@ export function savedReceiptChoices(
         answer: preservedReviewLabel[response.kind],
       });
     }
-    for (const choice of savedUpdateAnswers(update)) add(choice.decision_key, choice.answer, choice.seen_revision, update.update_id);
+    for (const choice of savedUpdateAnswers(update)) add({
+      key: choice.decision_key, answer: choice.answer, seenRevision: choice.seen_revision, updateID: update.update_id,
+      accepted: { seen_revision: choice.seen_revision, choice: { type: choice.selection, value: choice.answer } },
+    });
   }
   const openedRevision = update?.base.from.kind === "revision"
     ? update.base.from.request_revision : update?.reply?.seen_revision ?? snapshot?.request_revision;
   for (const answer of answers) {
     if (answer.status === "confirmed" && answer.seen_revision === openedRevision && !choices.has(answer.decision_key)) {
-      add(answer.decision_key, answer.answer, answer.seen_revision);
+      add({ key: answer.decision_key, answer: answer.answer, seenRevision: answer.seen_revision });
     }
   }
   return choices;
@@ -90,13 +229,14 @@ export function savedReceiptChoices(
 
 interface AnswerReceiptProps {
   draftScope: string;
+  draftRevision?: string;
   changeID: string;
   update?: DesignUpdate;
   choices: readonly ReceiptChoice[];
   decisions?: StudioSnapshot["decisions"];
   compact: boolean;
   disabled: boolean;
-  editing?: string;
+  editor?: { key: string; comparison?: boolean; render: (labelledBy: string) => React.ReactNode };
   draftActions?: ReceiptDraftActions;
   onChange: (key: string) => void;
   onOpenChannel?: () => void;
@@ -106,11 +246,16 @@ interface AnswerReceiptProps {
 
 // AnswerReceipt shows accepted words and results after the question is sent.
 export function AnswerReceipt({
-  draftScope, changeID, update, choices, decisions = [], compact, disabled, editing, draftActions, onChange, onOpenChannel, onOpenUpdate, onNavigate,
+  draftScope, draftRevision, changeID, update, choices, decisions = [], compact, disabled, editor, draftActions, onChange, onOpenChannel, onOpenUpdate, onNavigate,
 }: AnswerReceiptProps) {
   const narrow = useNarrowViewport();
+  const questionID = useId();
+  const editorRef = useRef<HTMLDivElement>(null);
+  const editing = editor?.key;
   const [draft, setDraft] = useState<{
     storage: string; choice: ReceiptChoice; words: string; stored?: string;
+    attempt?: DecisionSubmission;
+    conflict?: AnswerChangeConflict;
     loading: boolean; sending: boolean; revision?: string; error?: string;
   }>();
   const status = update?.status;
@@ -128,8 +273,20 @@ export function AnswerReceipt({
     choice.updateID === update?.update_id && reviewable.has(choice.key));
   const singleFailure = failedChoices.length === 1 ? failedChoices[0] : undefined;
 
+  // Find the first control once, when the editor opens. The save handler owns
+  // focus after a submitted answer is refused or accepted.
+  useLayoutEffect(() => {
+    const opened = editorRef.current;
+    if (opened === null) return;
+    const target = opened.querySelector<HTMLElement>(
+      ".ui-question-pick:not(:disabled), [data-answer-choice]:not(:disabled), textarea:not([readonly]), .workspace-actions button:not(:disabled)",
+    );
+    revealAnswerEditor(opened, target);
+  }, [editing]);
+
   async function openDraft(choice: ReceiptChoice, storage: string, saved: StoredProposalAnswer) {
-    const opened = { choice, storage, words: saved.words, stored: saved.stored, loading: draftActions !== undefined, sending: false };
+    const opened = { choice, storage, words: saved.words, stored: saved.stored, attempt: saved.attempt,
+      loading: draftActions !== undefined, sending: false };
     setDraft(opened);
     const current = await draftActions?.readCurrent();
     if (current === undefined) return;
@@ -143,18 +300,40 @@ export function AnswerReceipt({
   }
 
   async function sendDraft() {
-    if (draft?.revision === undefined || draftActions === undefined || draft.words.trim() === "" || draft.sending) return;
-    const sending = { ...draft, sending: true, error: undefined };
+    if (draft?.revision === undefined || draftActions === undefined || draft.sending) return;
+    const answer: DecisionSubmission["answer"] | undefined = draft.attempt?.answer ?? (draft.words.trim() === "" ? undefined
+      : { type: "custom_answer", value: draft.words });
+    if (answer === undefined) return;
+    const sending = { ...draft, sending: true, error: undefined, conflict: undefined };
     setDraft(sending);
     const result = await draftActions.send(draft.revision, {
       decision_key: draft.choice.key,
-      answer: { type: "custom_answer", value: draft.words },
+      answer,
     }, { key: draft.storage, stored: draft.stored });
     if (result?.ok) {
       setDraft((value) => value === sending ? undefined : value);
+    } else if (result !== undefined && isAnswerChangeConflict(result.body)) {
+      const conflict = result.body;
+      setDraft((value) => value === sending ? { ...value, sending: false, conflict } : value);
     } else {
       setDraft((value) => value === sending ? { ...value, sending: false, error: result?.message } : value);
     }
+  }
+
+  function reviewDraftConflict() {
+    if (draft?.conflict === undefined || draft.revision === undefined) return;
+    const { update_id: updateID, decision_key: key, current_answer: previous } = draft.conflict;
+    const storage = proposalDecisionStorageKey(draftScope, changeID, draft.revision, key, updateID);
+    const attempt: DecisionSubmission = draft.attempt ?? { decision_key: key, answer: { type: "custom_answer", value: draft.words } };
+    const next = saveProposalAnswer(storage, {
+      words: draft.words, choice: "", attempt, previous, conflict: draft.conflict,
+    }, draft.choice.question, storage === draft.storage ? undefined : { key: draft.storage, stored: draft.stored });
+    if (next.stored === undefined) {
+      setDraft({ ...draft, error: "The draft couldn’t be moved. Your answer is still here." });
+      return;
+    }
+    setDraft(undefined);
+    onNavigate({ kind: "change", id: changeID, proposal: { revision: draft.revision, receipt: { kind: "update", updateID } } });
   }
 
   return (
@@ -171,32 +350,42 @@ export function AnswerReceipt({
         </header>
       ) : null}
       <ul>
-        {choices.map((choice) => {
-          const storage = proposalDecisionStorageKey(draftScope, changeID, choice.seenRevision, choice.key, choice.updateID);
-          const saved = readProposalAnswer(choice.updateID === undefined || choice.removal ? null : storage);
-          const { words } = saved;
-          const reserveAction = !compact && choice.updateID !== undefined &&
-            (waiting || applied !== undefined) && words === "";
+        {choices.map((choice, index) => {
+          const savedRevision = applied === undefined ? draftRevision ?? choice.seenRevision : choice.seenRevision;
+          const storage = proposalDecisionStorageKey(draftScope, changeID, savedRevision, choice.key, choice.updateID);
+          const saved = readProposalAnswer(choice.updateID === undefined ? null : storage);
+          const hasDraft = hasProposalAnswerDraft(saved);
+          const label = `${questionID}-${index}`;
+          const choosingAgain = singleFailure?.key === choice.key;
+          const comparing = editor?.key === choice.key && editor.comparison && choice.question !== undefined;
+          const reserveAction = editing !== choice.key && !compact && choice.updateID !== undefined &&
+            (waiting || applied !== undefined) && !hasDraft;
           return (
-            <li key={choice.key} data-reserve-action={reserveAction || undefined}>
+            <li key={choice.key} data-answer-key={choice.key} data-reserve-action={reserveAction || undefined}>
               {compact ? <span className="answer-receipt-mark"><Icon name="check" /></span> : null}
               <div className="answer-receipt-choice">
-                {choice.question === undefined ? null : <span>{choice.question}</span>}
-                <strong>{choice.answer}</strong>
+                {choice.question === undefined ? null : <span id={label}>{choice.question}</span>}
+                {comparing ? null : <strong id={choice.question === undefined ? label : undefined}>{choice.answer}</strong>}
               </div>
-              {words !== "" && (waiting || applied !== undefined) ? (
+              {editing === choice.key ? null : hasDraft && (waiting || applied !== undefined || failedChoices.includes(choice)) ? (
                 <Button variant="ghost" disabled={applied === undefined && disabled}
+                  data-answer-key={choice.key}
                   aria-haspopup={applied === undefined ? undefined : "dialog"}
                   aria-expanded={applied === undefined ? editing === choice.key : undefined}
                   aria-label={choice.question === undefined ? undefined : "Unsent change · Open for " + choice.question}
                   onClick={() => applied === undefined ? onChange(choice.key) : void openDraft(choice, storage, saved)}>
                   Unsent change · Open
                 </Button>
-              ) : canChange || choice.updateID === undefined || (failedChoices.length > 1 && failedChoices.includes(choice)) ? (
-                <Button variant="ghost" disabled={disabled} aria-expanded={editing === choice.key}
-                  aria-label={choice.question === undefined ? "Change answer" : "Change answer to " + choice.question}
-                  onClick={() => onChange(choice.key)}>Change</Button>
+              ) : canChange || choice.updateID === undefined || failedChoices.includes(choice) ? (
+                <Button variant={choosingAgain ? "secondary" : "ghost"} disabled={disabled} aria-expanded={editing === choice.key}
+                  data-answer-key={choice.key}
+                  aria-label={choosingAgain ? (choice.question === undefined ? "Choose again" : "Choose again for " + choice.question)
+                    : choice.question === undefined ? "Change answer" : "Change answer to " + choice.question}
+                  onClick={() => onChange(choice.key)}>{choosingAgain ? "Choose again" : "Change"}</Button>
               ) : null}
+              {editor?.key === choice.key ? <div className="answer-receipt-editor" ref={editorRef} tabIndex={-1} aria-labelledby={label}>
+                {editor.render(label)}
+              </div> : null}
             </li>
           );
         })}
@@ -233,9 +422,6 @@ export function AnswerReceipt({
         <div className="answer-receipt-result">
           <strong>Couldn’t apply these answers</strong>
           {renderMessageMarkdown(failure, { softBreak: "space" })}
-          {singleFailure === undefined ? null : (
-            <Button variant="secondary" disabled={disabled} onClick={() => onChange(singleFailure.key)}>Choose again</Button>
-          )}
         </div>
       )}
       {status?.state === "cancelled" || status?.state === "not_applied" ? (
@@ -244,18 +430,23 @@ export function AnswerReceipt({
       <ModalDialog id="workspace-receipt-unsent-change" open={draft !== undefined}
         title="Unsent change" onClose={() => setDraft(undefined)}
         footer={draft?.revision === undefined ? undefined : (
-          <Button variant="primary" disabled={draft.sending || draft.words.trim() === ""} onClick={() => void sendDraft()}>
+          draft.conflict !== undefined ? <Button variant="primary" onClick={reviewDraftConflict}>Review saved answer</Button>
+          : <Button variant="primary" disabled={draft.sending || (draft.words.trim() === "" && draft.attempt === undefined)}
+            onClick={() => void sendDraft()}>
             {draft.sending ? "Sending…" : "Send as a new answer"}
           </Button>
         )}>
         {draft === undefined ? null : <>
           {draft.choice.question === undefined ? null : <p>{draft.choice.question}</p>}
-          <Textarea aria-label="Unsent answer" value={draft.words} rows={3} readOnly={draft.revision === undefined || draft.sending}
+          {draft.attempt !== undefined && draft.attempt.answer.type !== "custom_answer"
+            ? <p>{submittedAnswerLabel(draft.attempt.answer)}</p>
+            : <Textarea aria-label="Unsent answer" value={draft.words} rows={3} readOnly={draft.revision === undefined || draft.sending}
             onChange={(event) => {
               const words = event.currentTarget.value;
               const saved = saveProposalAnswer(draft.storage, { choice: "", words });
-              setDraft({ ...draft, words, stored: saved.stored });
-            }} />
+              setDraft({ ...draft, words, attempt: undefined, stored: saved.stored });
+            }} />}
+          {draft.conflict === undefined ? null : <AnswerConflictNotice title="This question was already answered" current={draft.conflict.current_answer} />}
           {draft.error !== undefined ? <p role="alert">{draft.error}</p> : draft.loading ? <p role="status">Checking the current proposal…</p>
             : draft.revision === undefined ? <p>The current proposal has changed this question. Your words are still saved here.</p>
               : <p>Sending starts a new design update on the current proposal.</p>}
@@ -263,6 +454,25 @@ export function AnswerReceipt({
       </ModalDialog>
     </section>
   );
+}
+
+// revealAnswerEditor exposes the whole editor when it fits above the shelf.
+// In a short viewport the row starts in view and later controls can scroll.
+function revealAnswerEditor(editor: HTMLElement, target: HTMLElement | null) {
+  const scrollRoot = document.scrollingElement ?? document.documentElement;
+  const padding = Number.parseFloat(getComputedStyle(scrollRoot).scrollPaddingBlockEnd) || 0;
+  const shelf = Number.parseFloat(getComputedStyle(editor).getPropertyValue("--workspace-activity-h")) || 0;
+  editor.style.setProperty("--answer-editor-clearance", `${Math.max(0, shelf - padding)}px`);
+  const style = getComputedStyle(editor);
+  const margins = (Number.parseFloat(style.scrollMarginBlockStart) || 0) + (Number.parseFloat(style.scrollMarginBlockEnd) || 0);
+  const height = window.visualViewport?.height ?? window.innerHeight;
+  if (editor.getBoundingClientRect().height <= height - padding - margins) {
+    editor.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  } else {
+    editor.parentElement?.scrollIntoView?.({ block: "start", inline: "nearest" });
+  }
+  const focus = target !== null && target.getBoundingClientRect().top < height - shelf ? target : editor;
+  focus.focus({ preventScroll: true });
 }
 
 // appliedSummary counts the saved result’s changed flow, contract, and document targets.

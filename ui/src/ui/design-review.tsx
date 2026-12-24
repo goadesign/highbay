@@ -243,6 +243,7 @@ interface QuestionCardProps {
   options: readonly QuestionChoice[];
   answer?: string;
   answerNotice?: React.ReactNode;
+  submissionNotice?: React.ReactNode;
   // channelNotify names, as a sentence names them, the agents every answer
   // the card posts to Project channel notifies: "the Architect". Choosing an
   // option posts at once, so the card's own notice says who reads the answer
@@ -252,6 +253,14 @@ interface QuestionCardProps {
   channelNotify?: string;
   // answerField lets the caller identify the active answer editor.
   answerField: React.Ref<HTMLTextAreaElement>;
+  // edit uses the receipt row as the question label and submits explicitly.
+  edit?: {
+    labelledBy: string;
+    selected: (answer: DecisionSubmission["answer"]) => boolean;
+    notice?: React.ReactNode;
+    actions: React.ReactNode;
+    submit: () => void;
+  };
   draft: QuestionDraft;
   draftSaveFailed: boolean;
   disabled: boolean;
@@ -271,32 +280,36 @@ export interface QuestionDraft {
 // QuestionCard sends an option on activation and keeps impact preview beside it.
 // A card that posts its answers says so before its options.
 export function QuestionCard({
-  question, explanation, progress, headerAction, options, answer, answerNotice, channelNotify, answerField,
+  question, explanation, progress, headerAction, options, answer, answerNotice, submissionNotice, channelNotify, answerField, edit,
   draft, draftSaveFailed, disabled,
   impactSummary, onDraft, onAnswer, onSkip, onBack,
 }: QuestionCardProps) {
   const id = useId();
   const audienceID = channelNotify === undefined ? undefined : `${id}-audience`;
   const words = draft.words.trim();
-  function sendWords() {
-    if (!disabled && words !== "") onAnswer({ type: "custom_answer", value: words });
+  function submit() {
+    if (disabled) return;
+    if (edit !== undefined) edit.submit();
+    else if (words !== "") onAnswer({ type: "custom_answer", value: words });
   }
   return (
     <form className="ui-question-card" onSubmit={(event) => {
       event.preventDefault();
-      sendWords();
+      submit();
     }}>
-      {progress === undefined && headerAction === undefined ? null : (
+      {edit !== undefined || progress === undefined && headerAction === undefined ? null : (
         <div className="ui-question-header">
           <p className="ui-question-turn">{progress === undefined ? "1 question" : `Question ${progress.position} of ${progress.count}`}</p>
           {headerAction}
         </div>
       )}
-      <h2 id={id} tabIndex={-1}>{question}</h2>
+      {edit === undefined ? <h2 id={id} tabIndex={-1}>{question}</h2> : null}
+      {edit?.notice}
+      {submissionNotice}
       {explanation ? <div className="ui-question-sub">{renderMessageMarkdown(explanation, { softBreak: "space" })}</div> : null}
       {answerNotice !== undefined ? (
         <p className="ui-question-current" role="status">{answerNotice}</p>
-      ) : answer === undefined ? null : (
+      ) : answer === undefined || edit !== undefined ? null : (
         <p className="ui-question-current">Current answer · <strong>{answer}</strong></p>
       )}
       {channelNotify === undefined ? null : (
@@ -306,7 +319,7 @@ export function QuestionCard({
         </p>
       )}
       <div className="ui-question-box">
-        <div role="group" aria-labelledby={id} onKeyDown={(event) => {
+        <div role="group" aria-labelledby={edit?.labelledBy ?? id} onKeyDown={(event) => {
           if (disabled || event.metaKey || event.ctrlKey || event.altKey) return;
           const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(".ui-question-pick"));
           const index = buttons.findIndex((button) => button === event.target);
@@ -319,9 +332,11 @@ export function QuestionCard({
         }}>
           {options.map((item, index) => {
             const labelID = `${id}-option-${index}`;
+            const selected = edit?.selected(item.answer);
             return (
               <div className="ui-question-option" key={item.answer.type + ":" + item.label} data-preview={item.previewOpen || undefined}>
                 <button className="ui-question-pick" type="button" disabled={disabled} aria-labelledby={labelID}
+                  aria-pressed={selected}
                   aria-describedby={[item.detail === undefined ? undefined : labelID + "-detail", audienceID]
                     .filter((value) => value !== undefined).join(" ") || undefined}
                   onClick={() => onAnswer(item.answer)}>
@@ -330,7 +345,7 @@ export function QuestionCard({
                     {item.inDraft ? <Badge variant="accent">In this draft</Badge> : null}
                     {item.detail === undefined ? null : <span id={labelID + "-detail"}>{item.detail}</span>}
                   </span>
-                  <Icon name="chevron" />
+                  {edit === undefined ? <Icon name="chevron" /> : selected ? <Icon name="check" /> : null}
                 </button>
                 {item.preview === undefined ? null : (
                   <Button variant="ghost" disabled={disabled} aria-expanded={item.previewOpen ?? false}
@@ -353,11 +368,13 @@ export function QuestionCard({
             onKeyDown={(event) => {
               if (!event.nativeEvent.isComposing && (event.metaKey || event.ctrlKey) && event.key === "Enter") {
                 event.preventDefault();
-                sendWords();
+                submit();
               }
             }} />
-          <Button type="submit" variant="primary" disabled={disabled || words === ""} aria-describedby={audienceID}>Send</Button>
+          {edit === undefined ? <Button type="submit" variant="primary" disabled={disabled || words === ""}
+            aria-describedby={audienceID}>Send</Button> : null}
         </div>
+        {edit?.actions}
         {draftSaveFailed ? <p id={`${id}-save-warning`} className="workspace-error" role="alert">
           Your changes couldn’t be saved. Copy your answer before leaving this page.
         </p> : null}

@@ -912,8 +912,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             change_id: changeID, request_revision: requestRevision, answers: [{ decision_key: question.key, answer }],
           }, afterAnswer, submittedDraft);
         }}
-        onChangeAnswer={(updateID, answer, submittedDraft) => onUpdateProposal("change_design_answer", {
-          change_id: changeID, update_id: updateID, request_revision: requestRevision, answer,
+        onChangeAnswer={(updateID, previous, answer, submittedDraft) => onUpdateProposal("change_design_answer", {
+          change_id: changeID, update_id: updateID, request_revision: requestRevision, previous_answer: previous, answer,
         }, address, submittedDraft)}
         replacingBuild={replacingBuild}
         onDefer={!currentDesign || design.deferred || (!readyProposal && questionsToAnswer.size === 0) ? undefined : () => onUpdateProposal("defer_proposal", {
@@ -984,9 +984,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   return (
     <ProposalReadFallback error={subjectError} answers={receiptUpdate === undefined ? unsentAnswers : []} notice={revisionNotice}
       receipt={address.kind !== "change" || receiptUpdate === undefined ? undefined : (
-        <AnswerReceipt draftScope={draftScope} key={receiptUpdate.update_id} changeID={address.id} update={receiptUpdate} draftActions={receiptDrafts}
+        <AnswerReceipt changeID={address.id} update={receiptUpdate} key={receiptUpdate.update_id} draftScope={draftScope}
           choices={[...savedReceiptChoices(receipt, receiptUpdate, selected?.earlierDesign).values()]}
-          compact={false} disabled onChange={() => {}} onOpenChannel={askAboutPendingAnswer}
+          compact={false} disabled onChange={() => {}} onOpenChannel={askAboutPendingAnswer} draftActions={receiptDrafts}
           onOpenUpdate={(id) => companion.showDesignUpdates(address.id, id)} onNavigate={onNavigate} />
       )}
       earlierDesign={selected?.earlierDesign} decisionKey={address.kind === "change" ? address.proposal?.decision : undefined}

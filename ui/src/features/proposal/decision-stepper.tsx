@@ -163,6 +163,8 @@ interface DecisionStepperProps {
   draftSource?: { changeId: string; revision: string };
   // answerField identifies the editor whose focus ProposalView preserves on resize.
   answerField: React.Ref<HTMLTextAreaElement>;
+  edit?: React.ComponentProps<typeof QuestionCard>["edit"];
+  submissionNotice?: React.ReactNode;
   disabled: boolean;
   previewOption: RevisionOption | undefined;
   reviewLater?: React.ReactNode;
@@ -177,7 +179,7 @@ interface DecisionStepperProps {
 
 // DecisionStepper sends one answer to the question the person is reading.
 export function DecisionStepper({
-  snapshot, questions, questionIdentity, activeKey, draft, draftSource, answerField, disabled, previewOption, onPreview, reviewLater,
+  snapshot, questions, questionIdentity, activeKey, draft, draftSource, answerField, edit, submissionNotice, disabled, previewOption, onPreview, reviewLater,
   onDraft, onAnswer, onNavigate, onSkip, onBack, onLeaveRemoval,
 }: DecisionStepperProps) {
   const index = questions.findIndex((item) => item.key === activeKey);
@@ -186,7 +188,7 @@ export function DecisionStepper({
     return (
       <div className="decision-stepper">
         <p>This question is no longer in the proposal.</p>
-        {onBack === undefined ? null : <Button variant="secondary" onClick={onBack}>Back to design</Button>}
+        {edit?.actions ?? (onBack === undefined ? null : <Button variant="secondary" onClick={onBack}>Back to design</Button>)}
       </div>
     );
   }
@@ -281,10 +283,17 @@ export function DecisionStepper({
   }
   const removed = active.removal?.previous ?? (earlierAnswer?.change === "removed" ? earlierAnswer.previous : undefined);
   if (removed !== undefined) {
+    const responses: readonly Extract<DecisionSubmission["answer"], { type: "resolve_removal" }>[] = [
+      { type: "resolve_removal", value: { action: "keep" } },
+      { type: "resolve_removal", value: { action: "remove" } },
+    ];
     return (
-      <section className="decision-stepper" aria-label="Design questions" data-activity-question={questionIdentity}>
+      <section className="decision-stepper" aria-label={edit === undefined ? "Design questions" : undefined}
+        aria-labelledby={edit?.labelledBy} data-activity-question={questionIdentity}>
         <div className="ui-question-card">
-          <h2 tabIndex={-1}>{active.text}</h2>
+          {edit === undefined ? <h2 tabIndex={-1}>{active.text}</h2> : null}
+          {edit?.notice}
+          {submissionNotice}
           <p className="ui-question-current">
             You chose <strong>{"commitment" in removed ? removed.option : removed.answer}</strong>
             {removed.source.change_id === snapshot.change_id ? "." : <> in{" "}
@@ -294,13 +303,14 @@ export function DecisionStepper({
           </p>
           <div className="ui-question-box">
             <div className="workspace-actions">
-              <Button variant="primary" disabled={disabled}
-                onClick={() => onAnswer(active, { type: "resolve_removal", value: { action: "keep" } })}>{decisionRemovalLabel.keep}</Button>
-              <Button variant="secondary" disabled={disabled}
-                onClick={() => onAnswer(active, { type: "resolve_removal", value: { action: "remove" } })}>{decisionRemovalLabel.remove}</Button>
+              {responses.map((response) => <Button key={response.value.action}
+                variant={edit === undefined && response.value.action === "keep" ? "primary" : "secondary"}
+                aria-pressed={edit?.selected(response)} data-answer-choice disabled={disabled}
+                onClick={() => onAnswer(active, response)}>{decisionRemovalLabel[response.value.action]}</Button>)}
             </div>
           </div>
-          {onLeaveRemoval === undefined && reviewLater === undefined ? null : (
+          {edit?.actions}
+          {edit !== undefined || onLeaveRemoval === undefined && reviewLater === undefined ? null : (
             <div className="ui-question-skip">
               {onLeaveRemoval === undefined ? reviewLater : <Button variant="ghost" onClick={onLeaveRemoval}>Not now</Button>}
             </div>
@@ -348,13 +358,15 @@ export function DecisionStepper({
     </div>
   ) : null;
   return (
-    <section className="decision-stepper" aria-label="Design questions" data-activity-question={questionIdentity}>
-      <QuestionCard key={active.key} question={active.text} answerField={answerField}
+    <section className="decision-stepper" aria-label={edit === undefined ? "Design questions" : undefined}
+      aria-labelledby={edit?.labelledBy} data-activity-question={questionIdentity}>
+      <QuestionCard key={active.key} question={active.text} answerField={answerField} edit={edit}
+        submissionNotice={submissionNotice}
         explanation={decision?.architect_view ?? active.ambiguity?.explanation}
         options={options}
         progress={localQuestions.length > 1 ? { position: localQuestions.indexOf(active) + 1, count: localQuestions.length } : undefined}
         headerAction={changedChoice ? undefined : reviewLater}
-        channelNotify={answerPostsToChannel(active) ? "the Architect" : undefined}
+        channelNotify={edit === undefined && answerPostsToChannel(active) ? "the Architect" : undefined}
         answer={active.answer} answerNotice={draftSource === undefined ? answerNotice : (
           <WorkspaceLink variant="quiet" onNavigate={onNavigate}
             address={{ kind: "change", id: draftSource.changeId, proposal: { revision: draftSource.revision, saved: true } }}>

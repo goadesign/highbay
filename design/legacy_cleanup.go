@@ -87,18 +87,21 @@ func legacyCleanupMethods() {
 		Payload(func() {
 			Attribute("cleanup_id", LegacyCleanupID, "The cleanup being reviewed.")
 			Attribute("candidate_commit", RepositoryCommit, "Exact cleanup commit the owner inspected.")
-			Required("cleanup_id", "candidate_commit")
+			Attribute("check_op_id", String, "Exact module check whose deletions the owner reviewed.", func() { Pattern("^[0-9a-f]{32}$") })
+			Required("cleanup_id", "candidate_commit", "check_op_id")
 		})
 		Result(LegacyCleanup)
 		Error("not_found", ErrorResult, "That cleanup no longer exists.")
 		Error("conflict", ErrorResult, "The candidate or original branch changed.")
 		Error("unprocessable", ErrorResult, "The candidate does not have both passing checks or the worktree is busy.")
+		Error("unavailable", ErrorResult, "The complete cleanup diff is unavailable or the project server is stopping.")
 		HTTP(func() {
 			POST("/workspace/adoption/cleanups/{cleanup_id}/approve")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
 	Method("discard_legacy_cleanup", func() {
@@ -127,7 +130,7 @@ func legacyCleanupMethods() {
 		Result(RepairDiffPage)
 		Error("not_found", ErrorResult, "The cleanup has no candidate diff.")
 		Error("unprocessable", ErrorResult, "The cursor is invalid or belongs to an earlier check. Open the diff again.")
-		Error("unavailable", ErrorResult, "The complete diff is unavailable.")
+		Error("unavailable", ErrorResult, "The complete cleanup diff is pending, missing, or could not be verified. For a settled check, restore the saved diff from its recorded commits.")
 		HTTP(func() {
 			GET("/workspace/adoption/cleanups/{cleanup_id}/diff")
 			Param("cursor")

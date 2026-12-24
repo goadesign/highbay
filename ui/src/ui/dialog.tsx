@@ -16,7 +16,8 @@ export function useDialogPortalContainer(): HTMLDialogElement | undefined {
 
 // ModalDialogProps configures a native modal <dialog>. bodyRef lets a host
 // preserve the body's reading position when it swaps between related views
-// inside the same dialog.
+// inside the same dialog. headingRef lets it focus the title before replacing
+// a focused control.
 export interface ModalDialogProps {
   id: string;
   open: boolean;
@@ -31,6 +32,7 @@ export interface ModalDialogProps {
   children: React.ReactNode;
   footer?: React.ReactNode;
   bodyRef?: React.Ref<HTMLDivElement>;
+  headingRef?: React.Ref<HTMLHeadingElement>;
 }
 
 // resolveDialogReturnFocus decides which element should receive focus after
@@ -93,6 +95,7 @@ export function ModalDialog({
   children,
   footer,
   bodyRef,
+  headingRef,
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [portalContainer, setPortalContainer] = useState<HTMLDialogElement>();
@@ -238,7 +241,8 @@ export function ModalDialog({
         <div className="highbay-modal-surface">
           <div className="highbay-modal-header">
             <div>
-              <h2 id={titleId} className="highbay-modal-title">
+              <h2 ref={headingRef} id={titleId} className="highbay-modal-title"
+                tabIndex={headingRef === undefined ? undefined : -1}>
                 {title}
               </h2>
               {description !== undefined ? (

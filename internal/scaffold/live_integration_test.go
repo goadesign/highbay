@@ -273,8 +273,18 @@ func confirmCard(
 		},
 	})
 	require.NoError(t, err)
+	// This starter journey has no Skeptic agent, so the owner waives the assigned review.
+	snapshot, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &card.ChangeID, RequestRevision: &card.RequestRevision,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, snapshot.Agreement)
+	require.Equal(t, "skeptic_running", snapshot.Agreement.State)
+	require.NotNil(t, snapshot.Agreement.ReviewID)
+	require.NotEmpty(t, *snapshot.Agreement.ReviewID)
 	card, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: brief.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples,
+		WaiveSkeptic: true, WaiveReviewID: snapshot.Agreement.ReviewID,
 	})
 	require.NoError(t, err)
 	require.Equal(t, controlplane.StatusConfirmed, card.Status)

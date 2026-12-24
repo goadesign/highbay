@@ -53,6 +53,7 @@ const PAGE_OPERATIONS = [
   "highbay#read_check_output",
   "highbay#start_test_repair",
   "highbay#approve_test_repair",
+  "highbay#recover_repository_diff",
   "highbay#discard_test_repair",
   "highbay#get_test_repair_diff",
   "highbay#get_test_repair_file",
@@ -600,7 +601,9 @@ export function generateTypesModule(openApi) {
       ...operations.flatMap((op) => [...op.failureRefs].map(tsName)),
       ...wsOperations.flatMap((op) => [...op.failureRefs].map(tsName)),
       tsName(ERROR_SCHEMA),
-      // The saved browser drafts restore model choices and exact edit bases.
+      // Browser drafts restore model choices, exact edit bases, and answers.
+      "AcceptedDecisionAnswer",
+      "DecisionSubmission",
       "RoleAgentModel",
       "DesignTextOrigin",
     ]),

@@ -10,7 +10,7 @@ import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domai
 import { needsYouLabel } from "../../domain/roles";
 import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
 import { decisionRemovalLabel, reviewableUpdateAnswers } from "../../workspace-route";
-import { Button, DetailPane, LinkButton, WorkspaceLink, renderMessageMarkdown } from "../../ui";
+import { Button, DetailPane, LinkButton, WorkspaceLink, renderMessageMarkdown, useNarrowViewport } from "../../ui";
 
 type ConflictChoice = Operations["resolve_design_update"]["request"]["resolution"];
 
@@ -19,6 +19,7 @@ interface DesignUpdatesProps {
   revision: string;
   updates: SavedDesignUpdates;
   decisions?: readonly RevisionDecision[];
+  shownReceipt?: string;
   open: boolean;
   selected?: string;
   disabled: boolean;
@@ -49,6 +50,7 @@ const STATUS: Record<DesignUpdate["status"]["state"], string> = {
 
 /** DesignUpdates keeps current work above the history and links to exact saved results. */
 export function DesignUpdates(props: DesignUpdatesProps) {
+  const narrow = useNarrowViewport();
   useEffect(() => {
     if (!props.open || props.selected === undefined) return;
     const row = document.getElementById("design-update-" + props.selected);
@@ -80,16 +82,17 @@ export function DesignUpdates(props: DesignUpdatesProps) {
   if (!props.open) return null;
   const current = props.updates.items.filter(isCurrentUpdate);
   const history = props.updates.items.filter((item) => !isCurrentUpdate(item)).reverse();
+  const controls = { ...props, shownReceipt: narrow ? undefined : props.shownReceipt, onViewVersion: viewVersion };
   // Both groups share one keyed list so a status change can move a row
   // without remounting its controls or closing its saved text.
   const rows = [
     ...(current.length === 0 ? [] : [
       <p className="hp-group" key="now-heading">Now</p>,
-      ...current.map((item) => <UpdateRow key={item.update_id} item={item} controls={{ ...props, onViewVersion: viewVersion }} />),
+      ...current.map((item) => <UpdateRow key={item.update_id} item={item} controls={controls} />),
     ]),
     ...(history.length === 0 ? [] : [
       <p className="hp-group" key="earlier-heading">Earlier</p>,
-      ...history.map((item) => <UpdateRow key={item.update_id} item={item} controls={{ ...props, onViewVersion: viewVersion }} />),
+      ...history.map((item) => <UpdateRow key={item.update_id} item={item} controls={controls} />),
     ]),
   ];
   return (
@@ -172,6 +175,8 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   const { input, source, status, update_id: id } = item;
   const current = isCurrentUpdate(item);
   const pill = statusPill(item);
+  const canReviewAnswers = controls.shownReceipt !== id && controls.decisions !== undefined &&
+    reviewableUpdateAnswers(item, controls.decisions).size > 0;
 
   // Moving a focused row or removing a completed action can drop DOM focus.
   // Restore it within this update while leaving focus elsewhere untouched.
@@ -186,12 +191,11 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
     const focused = focusedControl.current;
     if (focused === null || document.activeElement !== document.body) return;
     (focused.isConnected ? focused : heading.current)?.focus({ preventScroll: true });
-  }, [controls.disabled, current]);
+  }, [controls.disabled, current, canReviewAnswers]);
 
   const request = input.kind === "change_request" ? input : undefined;
   const canCancel = status.state === "pending" || (request !== undefined && status.state === "applying") ||
     (status.state === "needs_attention" && status.attention.kind !== "conflict");
-  const canReviewAnswers = controls.decisions !== undefined && reviewableUpdateAnswers(item, controls.decisions).size > 0;
   const path = input.kind === "document_edit" ? input.path : undefined;
   const title = path !== undefined ? formatUpdatePath(path)
     : input.kind === "resolve_removal" || input.kind === "resolve_question_answer" ? "Earlier choice"

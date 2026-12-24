@@ -11,10 +11,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -171,6 +173,7 @@ func checkTestRepairInBrowser(t *testing.T) {
 		}
 		return nil
 	})
+	installRepairDiffRecoveryRoute(t, vp)
 
 	link, err := vp.link()
 	require.NoError(t, err)
@@ -188,7 +191,7 @@ func checkTestRepairInBrowser(t *testing.T) {
 	assert.True(t, facts.TestRepair.ReviewShown, "checked candidate did not show separate Candidate tests, Original tests, Changed tests and fixtures, and Module dependencies changed sections")
 	assert.True(t, facts.TestRepair.CandidateOutputOpened, "View candidate test output did not open the candidate test output sheet")
 	assert.True(t, facts.TestRepair.OriginalOutputOpened, "View original test output did not open the original test output sheet")
-	assert.True(t, facts.TestRepair.DiffOpened, "View diff did not open the candidate repair diff sheet")
+	assert.True(t, facts.TestRepair.DiffOpened, "View full diff did not open the candidate repair diff sheet")
 	assert.True(t, facts.TestRepair.ApproveGated, "Approve and merge fix was not gated behind the deliberate confirmation checkbox")
 	assert.True(t, facts.TestRepair.ApprovedAndPassed, "approving the fix did not settle the repair and report Passed baseline tests")
 	assert.Empty(t, facts.TestRepair.Violations, "baseline test repair flow triggered CSP violations")
@@ -206,6 +209,71 @@ func checkTestRepairInBrowser(t *testing.T) {
 	require.NoError(t, err, string(statusOut))
 	assert.Empty(t, strings.TrimSpace(string(statusOut)), "project worktree must stay clean after repair merge")
 	browser.stopAndCheck(t)
+}
+
+// installRepairDiffRecoveryRoute removes only the settled fixture's saved patch.
+// Its next recovery request goes through the real HTTP handler, then the fixture
+// interrupts the successful reply so Chrome must read the published patch.
+func installRepairDiffRecoveryRoute(t *testing.T, vp *viewsProject) {
+	t.Helper()
+	retiredPatch := filepath.Join(t.TempDir(), "changes.diff")
+	upstream := *vp.handler.Load()
+	var interruptRestore atomic.Bool
+	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/__test/remove-saved-repair-diff":
+			owner := controlplane.WithPrincipal(r.Context(), controlplane.Principal{
+				ID: vp.state.Record.Owner, Kind: controlplane.CallerUser,
+			})
+			workspace, err := vp.cp.Load().GetWorkspace(owner)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			repair := workspace.TestRepair
+			if repair == nil || repair.State != "ready_for_approval" || !repair.DiffAvailable {
+				http.Error(w, "the fixture has no settled repair patch", http.StatusConflict)
+				return
+			}
+			candidate := repair.Candidate
+			checkID := candidate.CandidateCheck.OpID
+			patch := filepath.Join(vp.state.CardsDir(), "check-work", checkID, "changes.diff")
+			if err := os.Rename(patch, retiredPatch); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			interruptRestore.Store(true)
+			w.Header().Set("Content-Type", "application/json")
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+				"repair_id": string(repair.RepairID), "candidate_commit": string(candidate.Commit), "check_op_id": checkID,
+			}))
+		case r.Method == http.MethodPost && r.URL.Path == "/workspace/adoption/review-diff/recover" &&
+			interruptRestore.CompareAndSwap(true, false):
+			response := httptest.NewRecorder()
+			upstream.ServeHTTP(response, r)
+			if response.Code != http.StatusNoContent {
+				for key, values := range response.Header() {
+					w.Header()[key] = values
+				}
+				w.WriteHeader(response.Code)
+				_, err := w.Write(response.Body.Bytes())
+				assert.NoError(t, err)
+				return
+			}
+			// Write headers before aborting so Chrome observes the interrupted
+			// response rather than replaying a request on a reused connection.
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Content-Length", "32")
+			w.WriteHeader(http.StatusOK)
+			_, err := io.WriteString(w, `{"result":`)
+			assert.NoError(t, err)
+			assert.NoError(t, http.NewResponseController(w).Flush())
+			panic(http.ErrAbortHandler)
+		default:
+			upstream.ServeHTTP(w, r)
+		}
+	})
+	vp.handler.Store(&routed)
 }
 
 // writeRepairCheckHelper writes the node check helper shared by the repair

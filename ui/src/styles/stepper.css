@@ -210,8 +210,7 @@
   justify-content: space-between;
 }
 
-.answer-receipt-result,
-.answer-receipt-confirm {
+.answer-receipt-result {
   display: grid;
   gap: var(--s3);
   padding: var(--s3) var(--s5);
@@ -224,8 +223,57 @@
 }
 
 .answer-receipt-result[data-outcome] {
-  grid-template-rows: 2.5rem 2.75rem;
   align-items: center;
+}
+
+.answer-receipt-editor {
+  flex: 1 0 100%;
+  min-inline-size: 0;
+  scroll-margin-block-start: calc(var(--topbar-h) + var(--s3));
+}
+
+.answer-receipt > ul > li:has(> .answer-receipt-editor) {
+  flex-wrap: wrap;
+  scroll-margin-block-start: calc(var(--topbar-h) + var(--s3));
+}
+
+.answer-receipt-editor,
+.answer-receipt-editor .ui-question-pick,
+.answer-receipt-editor [data-answer-choice],
+.answer-receipt-editor textarea,
+.answer-receipt-editor .workspace-actions > .ui-button {
+  scroll-margin-block-end: calc(var(--answer-editor-clearance) + var(--s3));
+}
+
+.answer-receipt-editor [data-answer-choice][aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.answer-conflict {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+}
+
+.answer-conflict strong:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.answer-conflict dl {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr);
+  gap: var(--s2);
+  margin: var(--s2) 0 0;
+}
+
+.answer-conflict dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .answer-receipt-result[data-outcome="applied"] > strong::before {
@@ -238,14 +286,8 @@
   background: var(--success);
 }
 
-.answer-receipt-result p,
-.answer-receipt-confirm p {
+.answer-receipt-result p {
   margin: 0;
-}
-
-.answer-receipt-confirm {
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
 }
 
 .answer-receipt-links {
@@ -287,8 +329,7 @@
 @media (max-width: 600px) {
   .answer-receipt-heading,
   .answer-receipt > ul > li,
-  .answer-receipt-result,
-  .answer-receipt-confirm {
+  .answer-receipt-result {
     padding-inline: var(--s4);
   }
 

@@ -1,5 +1,5 @@
 // File review controls display one caller-owned page and preserve exact row keys.
-import React from "react";
+import React, { useId, useLayoutEffect, useRef } from "react";
 import { Tabs } from "radix-ui";
 import type { FileChangeDetail } from "../types";
 import { FileComparison, FileVersion } from "./file-text";
@@ -22,34 +22,38 @@ export function FileReviewRows({ label, files, disabled, onOpen }: {
   disabled: boolean;
   onOpen?: (key: string, opener: HTMLButtonElement) => void;
 }) {
+  const listID = useId();
   return <ul className="file-review-rows" aria-label={label}>
     {files.map((file, index) => {
       const parent = parentPath(file.name);
       const sameAsPrevious = parent !== "" && parentPath(files[index - 1]?.name) === parent;
       const sameAsNext = parent !== "" && parentPath(files[index + 1]?.name) === parent;
       const basename = file.name.slice(parent.length);
-      const dot = basename.lastIndexOf(".");
-      const name = <>
-        <code className="file-review-name">
-          {dot <= 0 ? basename : <>{basename.slice(0, dot)}<span>{basename.slice(dot)}</span></>}
-        </code>
-        {parent === "" || sameAsPrevious || sameAsNext
-          ? null : <code className="file-review-parent" aria-hidden="true">{parent}</code>}
+      const grouped = sameAsPrevious || sameAsNext;
+      const withDetails = file.status !== undefined || file.detail !== undefined;
+      const detailsID = withDetails ? `${listID}-file-${index}` : undefined;
+      const details = <>
+        {file.status === undefined ? null : <span className="file-review-kind">{file.status}</span>}
+        {file.detail === undefined ? null : <span className="file-review-kind" data-file-detail>{file.detail}</span>}
       </>;
       return <li className="file-review-row" key={file.key}>
         {!sameAsPrevious && sameAsNext
           ? <code className="file-review-parent file-review-folder" aria-hidden="true">{parent}</code> : null}
         {file.nonRegular || onOpen === undefined ? (
-          <code className="file-review-name" data-non-regular={file.nonRegular || undefined}>
-            {sameAsPrevious || sameAsNext
-              ? <><span className="highbay-visually-hidden">{parent}</span>{basename}</> : file.name}
-          </code>
+          <>
+            <code className="file-review-name" data-non-regular={file.nonRegular || undefined}>
+              {grouped ? <><span className="highbay-visually-hidden">{parent}</span>{basename}</> : file.name}
+            </code>
+            {details}
+          </>
         ) : (
-          <LinkButton variant="text" data-file-key={file.key} aria-label={`Open ${file.name}`} disabled={disabled}
-            onClick={(event) => onOpen(file.key, event.currentTarget)}>{name}</LinkButton>
+          <LinkButton variant="text" data-file-key={file.key} aria-label={`Open ${file.name}`}
+            aria-describedby={detailsID} disabled={disabled}
+            onClick={(event) => onOpen(file.key, event.currentTarget)}>
+            <code className="file-review-name">{grouped ? basename : file.name}</code>
+            {withDetails ? <span className="file-review-details" id={detailsID}>{details}</span> : null}
+          </LinkButton>
         )}
-        {file.status === undefined ? null : <span className="file-review-kind">{file.status}</span>}
-        {file.detail === undefined ? null : <span className="file-review-kind" data-file-detail>{file.detail}</span>}
       </li>;
     })}
   </ul>;
@@ -82,12 +86,25 @@ export function FileReviewPager({ offset, shown, total, matching = false, unit =
   }
   const previousDisabled = navigation?.busy === true || navigation?.onPrevious === undefined;
   const nextDisabled = navigation?.busy === true || navigation?.onNext === undefined;
+  const next = useRef<HTMLButtonElement>(null);
+  const previous = useRef<HTMLButtonElement>(null);
+  const pageRange = useRef<HTMLParagraphElement>(null);
+  // A response can exhaust the focused paging direction. A temporary loading
+  // state or a focus move the reader made during the request leaves focus alone.
+  useLayoutEffect(() => {
+    if (navigation?.busy || navigation === undefined) return;
+    const focused = document.activeElement;
+    if ((previousDisabled && focused === previous.current) || (nextDisabled && focused === next.current)) {
+      pageRange.current?.focus({ preventScroll: true });
+    }
+  }, [navigation, nextDisabled, previousDisabled]);
+
   return <div className="file-review-pager">
-    <p role="status">{range}</p>
+    <p ref={pageRange} role="status" tabIndex={-1}>{range}</p>
     {navigation === undefined ? null : <div className="workspace-actions">
-      <Button variant="secondary" aria-disabled={previousDisabled} tabIndex={previousDisabled ? -1 : undefined}
+      <Button ref={previous} variant="secondary" aria-disabled={previousDisabled} tabIndex={previousDisabled ? -1 : undefined}
         onClick={() => { if (!previousDisabled) navigation.onPrevious?.(); }}>Previous {unit}s</Button>
-      <Button variant="secondary" aria-disabled={nextDisabled} tabIndex={nextDisabled ? -1 : undefined}
+      <Button ref={next} variant="secondary" aria-disabled={nextDisabled} tabIndex={nextDisabled ? -1 : undefined}
         onClick={() => { if (!nextDisabled) navigation.onNext?.(); }}>Next {unit}s</Button>
     </div>}
   </div>;

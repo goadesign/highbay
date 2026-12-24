@@ -667,7 +667,7 @@ func removeOperationScratch(lock *os.File) (retErr error) {
 	var errs []error
 	for _, e := range entries {
 		if slices.Contains([]string{
-			outputFile, outputMetaFile, repositoryDiffFile, unprovenDiffFile, serviceImportsFile, importReportFile,
+			outputFile, outputMetaFile, repositoryDiffFile, serviceImportsFile, importReportFile,
 			baselineTestFailuresFile, baselineSourceFile,
 		}, e.Name()) {
 			continue

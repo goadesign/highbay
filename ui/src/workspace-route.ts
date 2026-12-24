@@ -6,8 +6,9 @@ import type { CorrectionTarget, CorrectionVersion, DiscoverCorrectionTarget } fr
 import type { SubjectReadError } from "./domain/subject-read";
 import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
+import { isAcceptedDecisionAnswer, isAnswerChangeConflict, isDecisionSubmission } from "./types";
 import type {
-  BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DecisionSubmission, DesignUpdate,
+  AcceptedDecisionAnswer, AnswerChangeConflict, BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DecisionSubmission, DesignUpdate,
   OperationName, Operations, ProposedRevision, StudioSnapshot, SubmittedBrief, TeamSnapshot,
   TestFindings, VerificationReviewResult, WorkspaceOverview,
 } from "./types";
@@ -248,6 +249,10 @@ export interface ProposalAnswerDraft extends StoredProposalAnswer {
 export interface StoredProposalAnswer extends QuestionDraft {
   question?: string;
   stored?: string;
+  // The attempted submission and its comparison survive a refresh.
+  attempt?: DecisionSubmission;
+  previous?: AcceptedDecisionAnswer;
+  conflict?: AnswerChangeConflict;
   // earlier stays with an in-memory edit until it can replace the earlier draft.
   earlier?: SubmittedAnswerDraft;
 }
@@ -259,20 +264,27 @@ export type SubmittedAnswerDraft = Pick<ProposalAnswerDraft, "key" | "stored">;
 // earlier draft requires a free destination and a successful write. Clearing
 // the borrowed words removes only the exact earlier value the person saw.
 export function saveProposalAnswer(
-  key: string, answer: QuestionDraft, question?: string, earlier?: SubmittedAnswerDraft,
+  key: string, answer: QuestionDraft & Pick<StoredProposalAnswer, "attempt" | "previous" | "conflict">,
+  question?: string, earlier?: SubmittedAnswerDraft,
 ): StoredProposalAnswer {
-  const { choice, words } = answer;
-  if (words === "") {
+  const { choice, words, attempt, previous, conflict } = answer;
+  const draft = { choice, words, question, attempt, previous, conflict };
+  if (words === "" && attempt === undefined) {
     if (earlier === undefined) saveStoredValue(key, null);
     else clearProposalAnswer(earlier);
-    return { choice, words, question };
+    return draft;
   }
-  const stored = JSON.stringify({ choice, words, question });
+  const stored = JSON.stringify(draft);
   if ((earlier !== undefined && storedValue(key) !== null) || !saveStoredValue(key, stored)) {
-    return { choice, words, question, earlier };
+    return { ...draft, earlier };
   }
   if (earlier !== undefined) clearProposalAnswer(earlier);
-  return { choice, words, question, stored };
+  return { ...draft, stored };
+}
+
+// hasProposalAnswerDraft includes an attempted option as well as typed words.
+export function hasProposalAnswerDraft(draft: StoredProposalAnswer): boolean {
+  return draft.choice !== "" || draft.words !== "" || draft.attempt !== undefined;
 }
 
 // clearProposalAnswer clears the acted-on value if it still matches the editor.
@@ -296,7 +308,7 @@ export function readProposalDrafts(draftScope: string, changeID: string, revisio
         typeof parts[1] !== "string" || typeof parts[2] !== "string" ||
         (parts.length === 4 && typeof parts[3] !== "string")) continue;
       const draft = readProposalAnswer(key);
-      if (draft.choice !== "" || draft.words !== "") {
+      if (hasProposalAnswerDraft(draft)) {
         found.push({
           ...draft, key, revision: parts[1], decisionKey: parts[2],
           updateID: typeof parts[3] === "string" ? parts[3] : undefined,
@@ -314,12 +326,12 @@ export function readProposalDrafts(draftScope: string, changeID: string, revisio
 export function hasUnsentProposalDraft(
   draftScope: string,
   address: WorkspaceAddress,
-  inMemoryDraft: { key: string; value: { choice: string; words: string } } | null,
+  inMemoryDraft: { key: string; value: StoredProposalAnswer } | null,
 ): boolean {
   const key = proposalAnswerKey(draftScope, address);
   if (key !== null) {
     const draft = inMemoryDraft?.key === key ? inMemoryDraft.value : readProposalAnswer(key);
-    if (draft.choice !== "" || draft.words !== "") return true;
+    if (hasProposalAnswerDraft(draft)) return true;
   }
   return address.kind === "change" && address.proposal !== undefined &&
     readProposalRevisionDrafts(draftScope, address.id, address.proposal.revision,
@@ -377,6 +389,10 @@ export function readProposalAnswer(key: string | null): StoredProposalAnswer {
         return {
           choice: draft.choice, words: draft.words,
           question: "question" in draft && typeof draft.question === "string" ? draft.question : undefined,
+          attempt: "attempt" in draft && isDecisionSubmission(draft.attempt) ? draft.attempt : undefined,
+          previous: "previous" in draft && isAcceptedDecisionAnswer(draft.previous) ? draft.previous : undefined,
+          conflict: "conflict" in draft && isAnswerChangeConflict(draft.conflict) && draft.conflict.name === "answer_changed"
+            ? draft.conflict : undefined,
           stored,
         };
       }
