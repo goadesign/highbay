@@ -261,9 +261,8 @@ is your name there.
 
 When Chorus tools are available and `handle` is not empty, join swarm `<team>`
 on channel `<channel>` as agent `<handle>` right after your first `open_views`
-call. Use exactly the returned names. If you attached this session to Highbay,
-follow the installed Chorus skill for how it wakes. If Highbay started your
-terminal, follow the waiting instructions in its first message.
+call. Use exactly the returned names.
+When you have no action to take, follow the current waiting instructions from Chorus.
 Highbay recognizes the returned handle as this project's
 guide. The user, Highbay and the other roles reach you there. A message the
 user writes on the page arrives marked `(human)`. Reply in the same channel
