@@ -45992,9 +45992,9 @@ previous === void 0 || previous.title === title && previous.besideAgents === bes
 }
 function closeDetailSlot(id) {
 let heldSlot = shown === "detail" && overlappingSlot()?.detail.id === id;
-details = details.filter((detail) => detail.id !== id), publish();
+if (details = details.filter((detail) => detail.id !== id), publish(), !heldSlot || shown !== "detail") return;
 let remaining = overlappingSlot()?.detail;
-if (!(!heldSlot || shown !== "detail" || remaining === void 0))
+if (remaining !== void 0)
 return () => shown === "detail" && overlappingSlot()?.detail.id === remaining.id ? remaining.heading() : null;
 }
 function agentsWaiting() {

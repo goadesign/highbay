@@ -96,8 +96,9 @@ export function closeDetailSlot(id: number): (() => HTMLElement | null) | undefi
   const heldSlot = shown === "detail" && overlappingSlot()?.detail.id === id;
   details = details.filter((detail) => detail.id !== id);
   publish();
+  if (!heldSlot || shown !== "detail") return undefined;
   const remaining = overlappingSlot()?.detail;
-  if (!heldSlot || shown !== "detail" || remaining === undefined) return undefined;
+  if (remaining === undefined) return undefined;
   return () => shown === "detail" && overlappingSlot()?.detail.id === remaining.id ? remaining.heading() : null;
 }
 
