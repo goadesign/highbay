@@ -296,7 +296,7 @@ func confirmedAnswers(card *genhighbay.ChangeCard) []*genhighbay.ConfirmedAnswer
 // trace of the test writer's assignment read, which records the cause.
 func preparationFailure(ctx context.Context, err error) (reason, step string) {
 	if reason, stopped := stopUnconfirmed(err, "build setup"); stopped {
-		return reason, stepUnconfirmedTestStop
+		return reason, "Read the server trace for the failed operation and the files Highbay kept."
 	}
 	const buildAgain = "Build this change again on the views page."
 	switch {

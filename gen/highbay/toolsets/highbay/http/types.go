@@ -3806,9 +3806,9 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	EarlierRepositoryCheckTransport struct {
-		// Which check holds the slot: dependencies for the design dependency check, or
-		// baseline for the baseline check, while its tests run or, after they pass,
-		// while Highbay checks the committed design.
+		// Which check holds the slot: dependencies selects Go modules, baseline runs
+		// the module's tests, and service_imports checks the committed design's
+		// service boundaries after its tests pass.
 		Check *string `json:"check"`
 		// Exact commit read by the earlier check.
 		Commit *RepositoryCommitTransport `json:"commit"`
@@ -5808,9 +5808,9 @@ type (
 	UnconfirmedCheckTransport struct {
 		// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
 		OpID *string `json:"op_id"`
-		// Which check it was: dependencies, the design dependency check that downloads
-		// and selects modules, or baseline, the check that downloads modules and runs
-		// the module's tests.
+		// Which check it was: dependencies selects Go modules, baseline runs the
+		// module's tests, and service_imports runs the committed design to check
+		// service boundaries.
 		Check *string `json:"check"`
 		// Exact commit the check read.
 		Commit *RepositoryCommitTransport `json:"commit"`

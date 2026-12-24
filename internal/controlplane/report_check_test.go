@@ -10,6 +10,7 @@ package controlplane
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 	"unicode/utf8"
 
@@ -188,8 +190,8 @@ func TestAReportIsJudgedWithoutAnotherCall(t *testing.T) {
 }
 
 // TestASecondReportDuringACheckIsJudgedAfterIt reports again while the first
-// report's check runs. The second report owns the saved verdict even when the
-// first check found a problem, passed, or could not confirm its commands ended.
+// report's check runs. If its commands stopped, the second report is judged.
+// An unconfirmed stop holds both reports until confirmation and a fresh report.
 func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -250,18 +252,40 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 			assert.False(t, stopped, "an accepted report keeps the project server running while its checks execute")
 			report("Statement from report two")
 			release <- struct{}{}
-			require.Equal(t, 2, receive(t, checking), "the second report is checked after the first")
-			build := mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg")
-			assert.Equal(t, genhighbay.WrittenTestProgressKindReported, build.TestWriter.Tests.Kind(), "nothing was saved for the first report")
-			assert.Equal(t, 2, build.TestWriter.Report)
-			assert.Empty(t, tests.recorded(), "nothing was recorded for the first report")
-			assert.Empty(t, build.CoverageStatements, "pending statements are not accepted coverage")
+			owner := asCaller("alice@example.com", CallerUser)
+			wantReport := 2
+			wantStatement := "Statement from report two"
 			if tc.firstError != nil {
-				span := waitForSpan(t, exporter, "highbay.controlplane.check_reported_tests")
+				waitForTesterJudgments(t, exporter, 2)
+				spans := exporter.GetSpans()
+				first := slices.IndexFunc(spans, func(span tracetest.SpanStub) bool {
+					return span.Name == "highbay.controlplane.check_reported_tests"
+				})
+				require.NotEqual(t, -1, first)
+				span := spans[first]
 				assert.Equal(t, codes.Error, span.Status.Code)
 				assert.Contains(t, fmt.Sprint(span.Events), tc.firstError.Error())
 				assert.Contains(t, fmt.Sprint(span.Events), replacedEvent)
+				require.Equal(t, 1, tests.checked(), "the queued report cannot reuse the held copy")
+				workspace, err := cp.GetWorkspace(owner)
+				require.NoError(t, err)
+				require.NotNil(t, workspace.TesterCheckRecovery)
+				require.Equal(t, 1, workspace.TesterCheckRecovery.ReportNumber)
+				require.NoError(t, cp.ConfirmCheckStopped(owner, &genhighbay.ConfirmCheckStoppedPayload{
+					OpID: workspace.TesterCheckRecovery.OpID,
+				}))
+				blocked := waitForTests(t, cp, genhighbay.WrittenTestProgressKindCouldNotRun)
+				require.Equal(t, 2, blocked.TestWriter.Report)
+				wantReport = 3
+				wantStatement = "Statement from report three"
+				report(wantStatement)
 			}
+			require.Equal(t, 2, receive(t, checking), "the next permitted report is checked")
+			build := mustStartedBuild(t, cp, owner, "chg")
+			assert.Equal(t, genhighbay.WrittenTestProgressKindReported, build.TestWriter.Tests.Kind(), "the latest report awaits its verdict")
+			assert.Equal(t, wantReport, build.TestWriter.Report)
+			assert.Empty(t, tests.recorded(), "nothing was recorded for the first report")
+			assert.Empty(t, build.CoverageStatements, "pending statements are not accepted coverage")
 			release <- struct{}{}
 			if tc.accept {
 				build = waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
@@ -278,12 +302,12 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 			waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
 			findings, err := cp.GetTestFindings(asCaller("alice@example.com", CallerUser), &genhighbay.GetTestFindingsPayload{ChangeID: "chg"})
 			require.NoError(t, err)
-			assert.Equal(t, 2, findings.Report)
+			assert.Equal(t, wantReport, findings.Report)
 			assert.Equal(t, []string{"finding of check 2"}, findings.Findings)
 			assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 			require.NoError(t, err)
 			require.Len(t, assignment.CoverageStatements, 1)
-			assert.Equal(t, "Statement from report two", assignment.CoverageStatements[0].Explanation)
+			assert.Equal(t, wantStatement, assignment.CoverageStatements[0].Explanation)
 		})
 	}
 }
@@ -334,48 +358,77 @@ func TestAReportDuringRecordWaitsAndKeepsItsNumber(t *testing.T) {
 
 // TestAVerdictThatCannotBeSavedIsJudgedAgain makes the save of a verdict
 // fail once, by putting a folder where the card store writes its staging
-// file: the build stays reported, and the checker judges it again by itself
-// after its retry delay, with no other report, and saves that verdict. The
-// report's own wake is spent on the first judgment, so only the retry can
-// wake the checker again.
+// file. Only the retry timer wakes the checker again. Storage is restored
+// before the retry saves a new operation for the same report.
 func TestAVerdictThatCannotBeSavedIsJudgedAgain(t *testing.T) {
 	t.Parallel()
+	const judgmentSpan = "highbay.controlplane.check_reported_tests"
+	hold := &spanHold{name: judgmentSpan, started: make(chan struct{}), release: make(chan struct{})}
+	defer hold.releaseOnce()
+	exporter := tracetest.NewInMemoryExporter()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(hold), sdktrace.WithSyncer(exporter))
+	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
 	checking, release := make(chan int, 2), make(chan struct{}, 2)
+	defer close(release)
 	tests := &standInCopy{check: func(_ context.Context, call int) (testwriter.Verdict, error) {
 		checking <- call
 		<-release
 		return testwriter.Verdict{}, nil
 	}}
-	cp, revision := newReportFixture(t, Options{}, tests)
+	cp, revision := newReportFixture(t, Options{TracerProvider: provider}, tests)
 	readBothAssignments(t, cp)
 	cp.reports.retry = 200 * time.Millisecond
 	reportTests(t, cp, revision)
 	require.Equal(t, 1, receive(t, checking))
 	staging := filepath.Join(cp.cards.dir, openBuildStagingFile)
 	require.NoError(t, os.Mkdir(staging, 0o700))
+	hold.armed.Store(true)
 	release <- struct{}{}
-	require.Equal(t, 2, receive(t, checking), "the checker judges the build again by itself")
+	receive(t, hold.started)
+	require.Equal(t, 1, tests.checked(), "the retry has reached the point before saving admission")
+	first, err := cp.cards.loadProjectBuilds()
+	require.NoError(t, err)
+	require.NotNil(t, first.TesterCheck)
 	assert.Equal(t, genhighbay.WrittenTestProgressKindReported, mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg").TestWriter.Tests.Kind(),
 		"the first verdict was not saved")
 	require.NoError(t, os.Remove(staging))
+	hold.releaseOnce()
+	require.Equal(t, 2, receive(t, checking), "the checker judges the build again by itself")
+	second, err := cp.cards.loadProjectBuilds()
+	require.NoError(t, err)
+	require.NotNil(t, second.TesterCheck)
+	assert.Equal(t, first.TesterCheck.Report, second.TesterCheck.Report)
+	assert.NotEqual(t, first.TesterCheck.ID, second.TesterCheck.ID)
 	release <- struct{}{}
 	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	assert.Equal(t, 1, build.TestWriter.Report, "no other report was needed")
+
+	waitForTesterJudgments(t, exporter, 2)
+	judgments := slices.DeleteFunc(exporter.GetSpans(), func(span tracetest.SpanStub) bool {
+		return span.Name != judgmentSpan
+	})
+	require.Len(t, judgments, 2)
+	assert.Equal(t, codes.Error, judgments[0].Status.Code)
+	assert.Equal(t, "save verdict", judgments[0].Status.Description)
+	assert.NotEqual(t, codes.Error, judgments[1].Status.Code)
 }
 
-// TestRetriesAfterAFailedSaveAreBounded makes every save of a verdict fail.
-// The checker judges the report and then again by itself, each failure an
-// error on the judgment's span, but only maxRetriesAfterFailure times: after
-// that it stays idle, the build still reported, however long the test waits.
+// TestRetriesAfterAFailedSaveAreBounded breaks storage after a check starts.
+// Its verdict cannot save, and the checker retries saving admission at most
+// maxRetriesAfterFailure times without running another check. Each failure
+// is visible in the trace and the build stays reported.
 // Once saving works again, the next report is judged and its verdict saved.
 func TestRetriesAfterAFailedSaveAreBounded(t *testing.T) {
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
-	// The first check waits until saving is broken, after the report saved.
-	broken := make(chan struct{})
+	// Break saving after the first check has durably claimed its operation.
+	checking := make(chan int, 1)
+	broken := make(chan struct{}, 1)
+	defer close(broken)
 	tests := &standInCopy{check: func(_ context.Context, call int) (testwriter.Verdict, error) {
 		if call == 1 {
+			checking <- call
 			<-broken
 		}
 		return testwriter.Verdict{}, nil
@@ -384,32 +437,35 @@ func TestRetriesAfterAFailedSaveAreBounded(t *testing.T) {
 	readBothAssignments(t, cp)
 	cp.reports.retry = 50 * time.Millisecond
 	reportTests(t, cp, revision)
+	require.Equal(t, 1, receive(t, checking))
 	staging := filepath.Join(cp.cards.dir, openBuildStagingFile)
 	require.NoError(t, os.Mkdir(staging, 0o700))
-	close(broken)
+	broken <- struct{}{}
 
 	judgments := 1 + maxRetriesAfterFailure
-	require.Eventually(t, func() bool { return tests.checked() == judgments }, 10*time.Second, 10*time.Millisecond)
+	waitForTesterJudgments(t, exporter, judgments)
 	time.Sleep(10 * cp.reports.retry)
-	assert.Equal(t, judgments, tests.checked(), "no judgment after the last retry")
+	assert.Equal(t, 1, tests.checked(), "no check can start without saving its own operation")
 	assert.Equal(t, genhighbay.WrittenTestProgressKindReported, mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg").TestWriter.Tests.Kind())
-	// Each span ends after its failed save, which under load can outlast the
-	// fixed wait above; wait for the count instead of sleeping for it.
-	require.Eventually(t, func() bool {
-		var failed int
-		for _, span := range exporter.GetSpans() {
-			if span.Name == "highbay.controlplane.check_reported_tests" && span.Status.Code == codes.Error {
-				failed++
-			}
+	var failures []string
+	for _, span := range exporter.GetSpans() {
+		if span.Name == "highbay.controlplane.check_reported_tests" {
+			assert.Equal(t, codes.Error, span.Status.Code)
+			failures = append(failures, span.Status.Description)
 		}
-		return failed == judgments
-	}, 10*time.Second, 10*time.Millisecond, "each failed save is an error on its judgment's span")
+	}
+	require.Len(t, failures, judgments)
+	assert.Equal(t, "save verdict", failures[0])
+	for _, failure := range failures[1:] {
+		assert.Equal(t, "save tester check admission", failure)
+	}
 
 	require.NoError(t, os.Remove(staging))
 	second := reportTests(t, cp, revision)
 	secondReported, _ := second.Work.AsReported()
 	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	assert.Equal(t, secondReported.Report, build.TestWriter.Report)
+	assert.Equal(t, 2, tests.checked())
 }
 
 // TestAReportedBuildThatCouldNotBeReadIsJudgedOnceItCanBe makes the checker
@@ -632,8 +688,7 @@ func TestReportWithUnconfirmedStopStaysStoppedAfterRestart(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, 1, build.TestWriter.Report)
 	assert.Contains(t, failure.Reason, "could not confirm that the test check's Go commands stopped")
-	assert.Contains(t, failure.Reason, "Make sure none of them is still running")
-	assert.Equal(t, "Read the server trace for the failed operation and the files Highbay kept.", failure.Step)
+	assert.Contains(t, failure.Step, "Ask the project owner to open How to check")
 	assert.Empty(t, reopened.reports.reported(t.Context()))
 	writer := asCaller("alice@example.com", CallerTestWriter)
 	work, err := reopened.GetTestWriterAssignment(writer)
@@ -647,8 +702,22 @@ func TestReportWithUnconfirmedStopStaysStoppedAfterRestart(t *testing.T) {
 		return needsChanges("Review the fixture's assertions."), nil
 	}}
 	reopened.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return recheck, nil }
-	// The operator has confirmed the first commands ended before asking for
-	// this separate report. The earlier outcome has already been delivered.
+	// A fresh report cannot replace the process hold before the owner confirms.
+	_, err = reopened.ReportTestsFinished(writer, &genhighbay.ReportTestsFinishedPayload{
+		ChangeID: "chg", RequestRevision: revision, CoverageStatements: []*genhighbay.TestCoverageStatement{},
+	})
+	assertServiceError(t, err, "conflict")
+	state, err := reopened.cards.loadProjectBuilds()
+	require.NoError(t, err)
+	require.NotNil(t, state.TesterCheck)
+	require.NoError(t, reopened.ConfirmCheckStopped(asCaller("alice@example.com", CallerUser),
+		&genhighbay.ConfirmCheckStoppedPayload{OpID: state.TesterCheck.ID}))
+	assert.Zero(t, recheck.checked(), "confirming does not start a check")
+	work, err = reopened.GetTestWriterAssignment(writer)
+	require.NoError(t, err)
+	stopped, ok = work.Work.AsCouldNotRun()
+	require.True(t, ok)
+	assert.Contains(t, stopped.Step, "Report the tests again")
 	reportTests(t, reopened, revision)
 	retried := waitForTests(t, reopened, genhighbay.WrittenTestProgressKindNeedsChanges)
 	assert.Equal(t, 2, retried.TestWriter.Report)
@@ -1188,27 +1257,63 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 	})
 
 	t.Run("wait between retries ends when check context ends", func(t *testing.T) {
-		firstAttempt := make(chan struct{})
-		tests := &standInCopy{
-			check: accepting,
-			record: func(_ context.Context, call int, _ string) (string, error) {
-				if call == 1 {
-					close(firstAttempt)
-				}
-				return "", &testwriter.IndexLockError{Path: "/tmp/index.lock", Err: errors.New("index.lock")}
-			},
-		}
-		cp, revision := newReportFixture(t, Options{}, tests)
-		readBothAssignments(t, cp)
-		reportTests(t, cp, revision)
-		reported := readBuildFile(t, cp, "chg")
+		synctest.Test(t, func(t *testing.T) {
+			firstAttempt := make(chan struct{})
+			tests := &standInCopy{
+				check: accepting,
+				record: func(_ context.Context, call int, _ string) (string, error) {
+					if call == 1 {
+						close(firstAttempt)
+					}
+					return "", &testwriter.IndexLockError{Path: "index.lock", Err: errors.New("index.lock")}
+				},
+			}
+			cp, revision := newReportFixture(t, Options{}, tests)
+			readBothAssignments(t, cp)
+			workspace := cp.currentWorkspaceDir()
+			branch := testwriter.TestsRole.Branch(mustOpenBuildFile(t, cp).Number)
+			tip := productionBuildGit(t, workspace, "rev-parse", branch)
 
-		receive(t, firstAttempt)
-		time.Sleep(20 * time.Millisecond)
-		require.NoError(t, cp.Close())
-		assert.Equal(t, 1, tests.checked())
-		assert.Equal(t, 1, tests.recordCalls(), "canceling checkCtx during the retry wait must stop before a second Record attempt")
-		assert.Equal(t, reported, readBuildFile(t, cp, "chg"), "build file stays reported when stopped during Record retry wait")
+			// Capture the accepted report before the checker can claim the copy.
+			cp.workingCopyTurn <- struct{}{}
+			reportTests(t, cp, revision)
+			before, err := cp.cards.loadProjectBuilds()
+			<-cp.workingCopyTurn
+			require.NoError(t, err)
+			require.NotNil(t, before.Current)
+			require.Equal(t, testsReported, before.Current.TestWriter.State)
+			require.Nil(t, before.TesterCheck)
+
+			// Let Record return its lock error and the checker wait on the retry timer.
+			receive(t, firstAttempt)
+			synctest.Wait()
+			during, err := cp.cards.loadProjectBuilds()
+			require.NoError(t, err)
+			require.Equal(t, before.Current, during.Current)
+			operation := during.TesterCheck
+			require.NotNil(t, operation)
+			assert.Equal(t, reportIdentityOf(*before.Current), operation.Report)
+			assert.Equal(t, before.Current.Number, operation.BuildNumber)
+			state, err := cp.testerCheckState(operation)
+			require.NoError(t, err)
+			assert.Equal(t, checkOperationHeld, state)
+			_, err = os.Lstat(filepath.Join(cp.testerCheckDir(operation.ID), activeCheckFile))
+			assert.ErrorIs(t, err, os.ErrNotExist, "the Go commands have already stopped")
+			assert.Equal(t, tip, productionBuildGit(t, workspace, "rev-parse", branch))
+
+			require.NoError(t, cp.Close())
+			var stopped projectBuilds
+			require.NoError(t, json.Unmarshal(readBuildFile(t, cp, "chg"), &stopped))
+			assert.Equal(t, before.Current, stopped.Current, "the same report still awaits a verdict")
+			assert.Equal(t, operation, stopped.TesterCheck, "the pending report keeps its matching admission")
+			state, err = cp.testerCheckState(stopped.TesterCheck)
+			require.NoError(t, err)
+			assert.Equal(t, checkOperationIdle, state)
+			assert.Nil(t, cp.testerCheckRecovery(t.Context(), stopped.TesterCheck))
+			assert.Equal(t, tip, productionBuildGit(t, workspace, "rev-parse", branch))
+			assert.Equal(t, 1, tests.checked(), "closing does not run the check again")
+			assert.Equal(t, 1, tests.recordCalls(), "closing during the retry wait stops before a second Record")
+		})
 	})
 }
 

@@ -814,7 +814,9 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			result.Dropped = hasProvenance && buildDropped(provenance, saved)
 			result.Paused = saved.Paused
 			result.WorkerWorkBlocked = saved.workerWaitReason() != ""
-			result.ReportCheckInFlight = !result.Dropped && saved.TestWriter.State == testsReported
+			checkState, _ := c.testerCheckState(buildState.TesterCheck)
+			result.ReportCheckInFlight = !result.Dropped && saved.TestWriter.State == testsReported &&
+				checkState != checkOperationUnconfirmed
 			target := saved.newestAcceptedTarget()
 			if target != nil {
 				result.Target = buildTargetResult(target)

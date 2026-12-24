@@ -577,7 +577,7 @@ func buildMethods() {
 	})
 
 	Method("report_tests_finished", func() {
-		Description("The test writer reports that its tests for a change at the build's revision are finished. Every report raises the build's report number by one and makes the outcome reported, from any state, clearing an earlier verdict, and returns that outcome at once with its valid next calls and no assignment material. Highbay then checks the tests in the working folder against the build's Story; its verdict replaces the reported outcome, counts as unread news for this session, and is read with get_test_writer_assignment. A report for another revision, or in a project with stored verification settings, where no test writer is used, is refused and changes nothing.")
+		Description("The test writer reports that its tests for a change at the build's revision are finished. An accepted report raises the report number by one, clears the earlier verdict, and returns reported with its valid next calls and no assignment material. Highbay checks the tests against the saved Story and returns the verdict through get_test_writer_assignment. If an earlier test check is waiting for the project owner to confirm its commands stopped, the call refuses the report and saves nothing.")
 		Payload(func() {
 			Attribute("change_id", String, "Change Card identifier from your test assignment.", func() { MinLength(1) })
 			Attribute("request_revision", String, "request_revision of your test assignment.", func() { MinLength(1) })
@@ -586,7 +586,7 @@ func buildMethods() {
 		})
 		Result(TestWriterAssignmentOutcome)
 		Error("not_found", ErrorResult, "You have no test assignment for this change_id.")
-		Error("conflict", ErrorResult, "request_revision is not the revision of your test assignment (read it again with get_test_writer_assignment), or no test writer is used because the project has stored verification settings. Nothing changed.")
+		Error("conflict", ErrorResult, "The assignment is for another revision, the project uses stored verification settings, or the owner's confirmation or cleanup of an earlier test check is still pending. The message names the step. Nothing changed.")
 		Error("no_build", ErrorResult, "The user dropped this change's build: stop work on it and make no more edits or commits for it. The user starts builds on the views page.")
 		Error("copy_off_branch", CopyOffBranch, "Your working copy cannot join or serve this build: the message states its branch, the build's branch, any Git operation and what is uncommitted, and the goal. Put your test files on the build's branch, uncommitted, because Highbay commits what it accepts; then call again.")
 		Error("working_folder_missing", ErrorResult, "Your working folder is missing; ask the user to build this change again on the views page.")

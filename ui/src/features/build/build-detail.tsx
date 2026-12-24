@@ -77,6 +77,7 @@ export interface BuildDetailPaneProps {
   preparationSteps: readonly BuildSetupStepRow[];
   services: readonly BuildServiceDetailRow[];
   testerStatus?: BuildTesterStatus;
+  testerRecovery?: React.ReactNode;
   testerRole?: TeamRoleState;
   // testerActivity is the Tester's activity while it owes work, for its actions.
   testerActivity?: WorkspaceAgentActivity;
@@ -289,7 +290,7 @@ function filterServiceFailureReasons(
 export function BuildDetailPane({
   selectedRow, targetID, workerActions, phase, paused, offline, busy, nowMs,
   allReady = false, loadingSlices = false, preparationSteps, services,
-  testerStatus, testerRole, testerActivity, testerReport, testerBlocker, verification, verificationReplies, autoVerifyFailure, hasRecovery,
+  testerStatus, testerRecovery, testerRole, testerActivity, testerReport, testerBlocker, verification, verificationReplies, autoVerifyFailure, hasRecovery,
   serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
   onNavigate, onFocusAgent, onReviewFiles, onVerifyNow, onApproveStartup, onMessageTester, onOpenRow, serviceStartup,
   startupChanges,
@@ -462,6 +463,7 @@ export function BuildDetailPane({
           {!testerStatus.ready && role.availability === "connected" ? <span className="build-detail-model">in your session</span> : null}
         </div>
       )}
+      {testerRecovery}
       {testerStatus.ready ? (
         <p className="build-detail-note">
           Acceptance tests are accepted. {phase === "review_ready"
@@ -473,7 +475,12 @@ export function BuildDetailPane({
                 : "Ready for verification."}
         </p>
       ) : <>
-        {testerStatus.detail === undefined ? null : <p className="build-detail-note">{testerStatus.detail}</p>}
+        {testerStatus.detail === undefined ? null : (
+          <p className="build-detail-note">
+            {testerStatus.state === "could_not_run" ? <><strong>Last test check.</strong>{" "}</> : null}
+            {testerStatus.detail}
+          </p>
+        )}
         {blockerText === undefined ? null : <p className="build-detail-note">{blockerText}</p>}
         {testFeedback}
       </>}

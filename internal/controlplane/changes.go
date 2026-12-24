@@ -46,6 +46,7 @@ type projectChanges struct {
 	terminalRequests   []*genhighbay.WorkspaceAgentRequest
 	activity           []*genhighbay.WorkspaceActivity
 	testRepair         *genhighbay.TestRepair
+	testerRecovery     *genhighbay.TesterCheckRecovery
 	migration          *genhighbay.RepositoryMigration
 	storyEvaluation    storyEvaluationVersion
 	unreadableCards    []unreadableChangeFile
@@ -609,6 +610,7 @@ func (c *ControlPlane) readProjectChanges(
 		checkableMerges: checkable, mergedChanges: merged, currentDesign: currentDesign, targetBranchCommit: targetBranchCommit,
 		waitingEnhancement: waitingEnhancement, requiredFixes: requiredFixes,
 		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyEvaluation: story,
+		testerRecovery:  c.testerCheckRecovery(ctx, projectBuild.TesterCheck),
 		unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}
 	if team != nil {
@@ -641,6 +643,7 @@ func (c *ControlPlane) readProjectChanges(
 		Adoption           string                                  `json:"adoption,omitempty"`
 		TestRepair         *genhighbay.TestRepair                  `json:"test_repair,omitempty"`
 		Migration          *genhighbay.RepositoryMigration         `json:"migration,omitempty"`
+		TesterRecovery     *genhighbay.TesterCheckRecovery         `json:"tester_check_recovery,omitempty"`
 		Designing          []*genhighbay.DesigningChange           `json:"designing"`
 		Deliveries         map[string]*briefDelivery               `json:"brief_deliveries,omitempty"`
 		BriefOutcomes      map[string]briefDirectionVersion        `json:"brief_outcomes,omitempty"`
@@ -666,7 +669,7 @@ func (c *ControlPlane) readProjectChanges(
 		UnreadableFiles    []string                                `json:"unreadable_files,omitempty"`
 		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
 		Activity           []*genhighbay.WorkspaceActivity         `json:"activity,omitempty"`
-	}{ViewsPageScriptSHA256, adoption, testRepair, migration, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, baselineLayoutVer, currentDesign, approvalAvailable, team, workspaceTeam.PersonQuestions, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
+	}{ViewsPageScriptSHA256, adoption, testRepair, migration, state.testerRecovery, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, baselineLayoutVer, currentDesign, approvalAvailable, team, workspaceTeam.PersonQuestions, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
 		openBuild, targetWire, agreements, requiredFixes, checkable, unreadableNames, unknown, state.activity})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)

@@ -27,6 +27,9 @@ type (
 		Current  *buildFile       `json:"current,omitempty"`
 		SetAside []buildAgreement `json:"set_aside,omitempty"`
 		Finished []finishedBuild  `json:"finished,omitempty"`
+		// TesterCheck owns the single Tester copy, even if a report or build
+		// replaced the one that started the operation.
+		TesterCheck *testerCheckOperation `json:"tester_check,omitempty"`
 		// Startup holds the project's approval across numbered builds.
 		Startup serviceStartupRecord `json:"startup,omitzero"`
 		// retiredMergeReview names the private objects to release after this close becomes durable.
@@ -544,6 +547,9 @@ func (s *cardStore) saveOpenBuild(saved buildFile) error {
 // validateProjectBuilds rejects an ambiguous agreement or build record before
 // the project uses it to offer work.
 func validateProjectBuilds(state projectBuilds) error {
+	if err := state.TesterCheck.validate(); err != nil {
+		return err
+	}
 	if err := state.Startup.validate(); err != nil {
 		return fmt.Errorf("read project service startup: %w", err)
 	}
@@ -712,10 +718,11 @@ func (s *cardStore) commitProjectBuilds(ctx context.Context, state projectBuilds
 	if err != nil {
 		return fmt.Errorf("save project builds: %w", err)
 	}
-	if err := syncDir(s.dir); err != nil {
-		return fmt.Errorf("project builds are saved but may not survive a crash: %w", err)
-	}
+	syncErr := s.syncBuildRecord()
 	notifyAssignmentsChanged(s.assignmentsChanged)
+	if syncErr != nil {
+		return &unflushedSaveError{err: fmt.Errorf("sync project builds: %w", syncErr)}
+	}
 	if state.retiredMergeReview != "" {
 		dir := filepath.Join(s.dir, mergeReviewDirectory, state.retiredMergeReview)
 		if err := os.RemoveAll(dir); err != nil {
@@ -723,6 +730,15 @@ func (s *cardStore) commitProjectBuilds(ctx context.Context, state projectBuilds
 		}
 	}
 	return nil
+}
+
+// syncBuildRecord makes the published build record's directory entry durable.
+func (s *cardStore) syncBuildRecord() error {
+	dir, err := os.Open(s.dir)
+	if err != nil {
+		return err
+	}
+	return errors.Join(s.syncBuildDir(dir), dir.Close())
 }
 
 // notifyAssignmentsChanged asks the team to reread available work after a write.

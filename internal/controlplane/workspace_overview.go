@@ -120,6 +120,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		Version: list.Version, Team: state.workspaceTeam.Snapshot, Unreadable: state.unknown,
 		Activity:            nonNilSlice(state.activity),
 		TestRepair:          state.testRepair,
+		TesterCheckRecovery: state.testerRecovery,
 		Migration:           state.migration,
 		Designing:           []*genhighbay.WorkspaceChange{},
 		ReadyProposals:      []*genhighbay.WorkspaceProposal{},

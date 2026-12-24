@@ -66,13 +66,14 @@ type (
 	// checked for. Only the report checker saves a verdict, so a build that
 	// answers to the identity is still reported.
 	reportIdentity struct {
-		// target is the exact accepted target that owns the report.
-		target string
-		// changeID, revision and startedAt identify the build.
-		changeID, revision string
-		startedAt          time.Time
-		// report is the build's report number.
-		report int
+		// Target is the exact accepted target that owns the report.
+		Target string `json:"target"`
+		// ChangeID, Revision and StartedAt identify the build.
+		ChangeID  string    `json:"change_id"`
+		Revision  string    `json:"revision"`
+		StartedAt time.Time `json:"started_at"`
+		// Report is the build's report number.
+		Report int `json:"report"`
 	}
 
 	// openCopyError is a failure to open the test writer's working copy.
@@ -130,9 +131,12 @@ const (
 		"then ask the test writer to report again."
 	stepFailure = "Make sure the project's git repository works (git status in the project folder) " +
 		"and the disk has free space, then ask the test writer to report again."
-	// stepUnconfirmedTestStop points the operator to the evidence for Tester
-	// preparation or checking when its Go commands may still use their files.
-	stepUnconfirmedTestStop = "Read the server trace for the failed operation and the files Highbay kept."
+	// stepConfirmTesterCheckStop points the Tester to the owner's confirmation
+	// for an admitted test check whose Go commands may still use their files.
+	stepConfirmTesterCheckStop = "Ask the project owner to open How to check in Project or Build and confirm that the earlier commands ended."
+	// stepTesterReportAgain tells the Tester how to resume after the owner
+	// has confirmed the earlier commands ended.
+	stepTesterReportAgain = "The project owner confirmed the earlier commands ended. Report the tests again when they are ready."
 
 	// stepDependencies is what the user does when the test module's
 	// dependencies could not be downloaded where Highbay runs for a cause
@@ -313,11 +317,29 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	}
 	id := reportIdentityOf(saved)
 	ctx, span := r.cp.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.check_reported_tests", trace.WithAttributes(
-		attribute.String("highbay.change_id", id.changeID),
-		attribute.String("highbay.request_revision", id.revision),
-		attribute.Int("highbay.report_number", id.report),
+		attribute.String("highbay.change_id", id.ChangeID),
+		attribute.String("highbay.request_revision", id.Revision),
+		attribute.Int("highbay.report_number", id.Report),
 	))
 	defer span.End()
+
+	operation, lock, err := r.cp.startTesterCheck(ctx, id, saved.Number)
+	if err != nil {
+		if !errors.Is(err, errTesterCheckHeld) && ctx.Err() == nil {
+			recordJudgeFailure(span, err, "save tester check admission")
+			r.retryLater(span, id)
+		}
+		return false
+	}
+	if lock == nil {
+		return false
+	}
+	defer func() {
+		if err := releaseCheckLock(lock); err != nil {
+			span.RecordError(err)
+		}
+	}()
+	span.SetAttributes(attribute.String("highbay.check.op_id", operation.ID))
 
 	// Phase 3: carry uncommitted eval/ tests onto the current target base when
 	// needed, then prepare and check within the limit.
@@ -338,14 +360,24 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	if err == nil && v.Accepted() {
 		v.Findings = coverageScenarioFindings(saved.TestWriter.CoverageStatements, v.DeclaredScenarios)
 	}
-	reason, unconfirmed := stopUnconfirmed(err, "test check")
+	unconfirmed := goCommandsMayRun(err)
+	if !unconfirmed {
+		if cleanupErr := r.cp.cards.clearTesterCheckEvidence(lock); cleanupErr != nil {
+			recordJudgeFailure(span, cleanupErr, "save tester check cleanup")
+			r.retryLater(span, id)
+			return false
+		}
+	}
 	if ctx.Err() != nil && !unconfirmed {
 		span.AddEvent("stopped before a verdict; the build stays reported")
 		return false
 	}
 	var verdict testWriterAssignment
 	if unconfirmed {
-		verdict = testWriterAssignment{State: testsCouldNotRun, Reason: reason, Step: stepUnconfirmedTestStop}
+		verdict = testWriterAssignment{
+			State: testsCouldNotRun, Step: stepConfirmTesterCheckStop,
+			Reason: "Highbay could not confirm that the test check's Go commands stopped, so it kept their files.",
+		}
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "confirm test check commands stopped")
 	} else {
@@ -369,7 +401,7 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 		case !tipVerdict.Accepted():
 			verdict = r.verdictOf(tipVerdict, nil, deadline)
 		default:
-			message := fmt.Sprintf("Add the tests Highbay accepted for change %s, report %d", id.changeID, id.report)
+			message := fmt.Sprintf("Add the tests Highbay accepted for change %s, report %d", id.ChangeID, id.Report)
 			commit, current, confirmErr, recordErr := r.recordAccepted(checkCtx, id, copy, v, branch, checkedTip, message)
 			if confirmErr != nil {
 				recordJudgeFailure(span, confirmErr, "confirm build")
@@ -404,13 +436,15 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 			}
 		}
 	}
-	saved, current, err := r.saveVerdict(id, verdict)
+	saved, current, err := r.saveVerdict(id, verdict, operation.ID, unconfirmed)
 	if err != nil {
 		recordJudgeFailure(span, err, "save verdict")
-		if !unconfirmed {
-			r.retryLater(span, id)
+		if !current {
+			if !unconfirmed {
+				r.retryLater(span, id)
+			}
+			return false
 		}
-		return false
 	}
 	delete(r.failures, id)
 	if !current {
@@ -614,16 +648,19 @@ func (r *reportChecker) recordAccepted(
 
 // saveVerdict saves verdict on id's build, with its time, when the build
 // still answers to id, and marks it unread for the Tester. It returns the
-// saved build, or false and
-// saves nothing when a newer report/build replaced id or the user dropped
-// that start. Callers hold reportMu.
-func (r *reportChecker) saveVerdict(id reportIdentity, verdict testWriterAssignment) (buildFile, bool, error) {
+// saved build when its record becomes readable, including if its directory
+// sync later fails. A newer report, a replacement or a drop takes precedence.
+// Callers hold reportMu.
+func (r *reportChecker) saveVerdict(
+	id reportIdentity, verdict testWriterAssignment, operationID string, unconfirmed bool,
+) (buildFile, bool, error) {
 	r.cp.mu.Lock()
 	defer r.cp.mu.Unlock()
-	saved, found, err := r.cp.cards.loadOpenBuild()
-	if err != nil || !found || reportIdentityOf(saved) != id {
+	state, err := r.cp.cards.loadProjectBuilds()
+	if err != nil || state.Current == nil || reportIdentityOf(*state.Current) != id {
 		return buildFile{}, false, err
 	}
+	saved := *state.Current
 	provenance, hasProvenance, err := r.cp.cards.loadMadeFrom()
 	if err != nil {
 		return buildFile{}, false, err
@@ -634,10 +671,15 @@ func (r *reportChecker) saveVerdict(id reportIdentity, verdict testWriterAssignm
 	verdict.CheckedAt = r.now().UTC()
 	verdict.CoverageStatements = cloneCoverageStatements(saved.TestWriter.CoverageStatements)
 	saved.TestWriter = verdict
-	if err := r.cp.cards.saveOpenBuild(saved); err != nil {
+	state.Current = &saved
+	if !unconfirmed && state.TesterCheck != nil && state.TesterCheck.ID == operationID {
+		state.TesterCheck = nil
+	}
+	err = r.cp.cards.saveProjectBuilds(state)
+	if !savePublished(err) {
 		return buildFile{}, false, err
 	}
-	return saved, true, nil
+	return saved, true, err
 }
 
 // retryLater wakes the checker after r.retry, as a report would, so the build
@@ -698,13 +740,13 @@ func (r *reportChecker) recordReadFailure(ctx context.Context, err error) {
 // reportIdentityOf returns the identity of saved's latest report.
 func reportIdentityOf(saved buildFile) reportIdentity {
 	identity := reportIdentity{
-		changeID:  saved.ChangeID,
-		revision:  saved.RequestRevision,
-		startedAt: saved.StartedAt,
-		report:    saved.ReportNumber,
+		ChangeID:  saved.ChangeID,
+		Revision:  saved.RequestRevision,
+		StartedAt: saved.StartedAt,
+		Report:    saved.ReportNumber,
 	}
 	if target := saved.newestAcceptedTarget(); target != nil {
-		identity.target = target.ID
+		identity.Target = target.ID
 	}
 	return identity
 }

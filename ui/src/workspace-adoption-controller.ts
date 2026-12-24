@@ -12,9 +12,9 @@ import type { ServiceFilesSource } from "./features/build/build-model";
 import type { Outcome } from "./transport";
 import type {
   BaselineTestFailure, CheckedFileSource, GetLegacyCleanupFileSourceRequest,
-  GetTestRepairFileRequest, LegacyCleanup, Operations, TestRepair, WorkspaceAdoption, WorkspaceOverview,
+  GetTestRepairFileRequest, LegacyCleanup, Operations, TesterCheckRecovery, TestRepair, WorkspaceAdoption, WorkspaceOverview,
 } from "./types";
-import { changedCheckStatus, createCheckActions, type CheckActionsHost } from "./workspace-check-actions";
+import { changedCheckStatus, createCheckActions, type CheckActionsHost, type CheckSubject } from "./workspace-check-actions";
 
 export interface AdoptionControllerHost extends CheckActionsHost {
   acceptDiscard: (attempt: TestRepair | LegacyCleanup) => void;
@@ -56,7 +56,7 @@ export type Evidence =
   | { kind: "cleanup_source"; selected: GetLegacyCleanupFileSourceRequest; baseCommit: string; source: CheckedFileSourceRead }
   | { kind: "service_files"; selection: ServiceFilesSelection; opener?: HTMLElement }
   // check_guide is How to check for the unconfirmed check opID.
-  | { kind: "check_guide"; opID: string };
+  | { kind: "check_guide"; opID: string; subject: CheckSubject };
 
 // checkedSourceRead keeps a stale selection distinct from a Git read failure.
 function checkedSourceRead(result: Outcome<CheckedFileSource>): CheckedFileSourceRead {
@@ -150,7 +150,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     diff: emptyDiff(),
     storyReport: emptyStoryReport(),
   };
-  // checks owns Confirm, Stop and Restart for one repository check and their
+  // checks owns Confirm, Stop and Restart for the check the person acted on and its
   // notice. A confirmation closes How to check for its check.
   const checks = createCheckActions(host, (opID) => {
     if (isCheckGuideOpen(opID)) clearEvidence();
@@ -253,7 +253,8 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   // How to check opens in the side place it shares with check output and
   // Reference. It stays open only while the workspace still shows its check.
   function openCheckGuide(opID: string) {
-    showEvidence({ kind: "check_guide", opID });
+    const subject = checks.confirmationSubject(opID);
+    if (subject !== undefined) showEvidence({ kind: "check_guide", opID, subject });
   }
 
   function isCheckGuideOpen(opID: string): boolean {
@@ -506,17 +507,18 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     adoption: WorkspaceAdoption | undefined,
     repair: TestRepair | undefined,
     cleanup: LegacyCleanup | undefined,
+    testerCheck?: TesterCheckRecovery,
   ) {
-    const checkOpID = adoption?.unconfirmed_check?.op_id;
-    checks.reconcile(adoption);
+    const pendingChecks = [adoption?.unconfirmed_check?.op_id, testerCheck?.op_id];
+    checks.reconcile(adoption, pendingChecks);
     const output = shownOutput();
     if (output?.failures !== undefined && baselineEvidenceForOperation(output.opID, adoption, repair) === undefined) {
       clearEvidence();
     }
     const guide = state.evidence;
-    if (guide?.kind === "check_guide" && checkOpID !== guide.opID) {
+    if (guide?.kind === "check_guide" && !pendingChecks.includes(guide.opID)) {
       clearEvidence();
-      host.announceStatus(changedCheckStatus);
+      host.announceStatus(changedCheckStatus(guide.subject));
     }
     reconcileAffectedFiles(adoption);
     reconcileRepairReview(repair);

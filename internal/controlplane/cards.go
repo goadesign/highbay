@@ -89,6 +89,9 @@ type (
 		// repository setup record into it. It is syncDir; tests replace it to
 		// fail only that flush.
 		syncAdoptionDir func(dir string) error
+		// syncBuildDir makes changes to the build record or Tester evidence
+		// durable. Tests can fail the sync after the change is visible.
+		syncBuildDir func(*os.File) error
 	}
 
 	// savedCard is the on-disk JSON representation of one Change Card. It
@@ -420,7 +423,8 @@ func cardStoreDir(dir string) (string, error) {
 // lock, which the store owns from here on.
 func startCardStore(physDir string, lock *os.File) (*cardStore, error) {
 	store := &cardStore{
-		dir: physDir, lock: lock, assignmentsChanged: make(chan struct{}, 1), syncAdoptionDir: syncDir,
+		dir: physDir, lock: lock, assignmentsChanged: make(chan struct{}, 1),
+		syncAdoptionDir: syncDir, syncBuildDir: (*os.File).Sync,
 	}
 	if err := store.convertInlineEvaluations(); err != nil {
 		return nil, errors.Join(err, store.close())
