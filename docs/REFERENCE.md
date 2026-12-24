@@ -6430,20 +6430,26 @@ Developers can opt in with the `herdr` build tag. With `hc`, `chorus`, and
 The separate **Full / browser (Linux)** job runs native browser tests for
 sessions, phone layout, build and test review, keyboard access, browser
 cleanup, stopping and restarting a first-use check, and confirming that a
-lost check's commands ended. The page-policy journey checks browser session recovery, vertical
-Story journeys, and layouts down to 375 pixels. See the exact selections in
-[the integration workflow](../.github/workflows/integration.yml). This job and
-the three UX scenario jobs restore the browser archive that the Linux producer
-prepares on `main`, not the root module and compiler archives. Go downloads and
-compiles any package the archive lacks. A cold run skips that restore, so these
-jobs start with empty Go module and build caches.
+lost check's commands ended. The page-policy journey checks browser session
+recovery, vertical Story journeys, and layouts down to 375 pixels.
+End the name of a top-level test in `internal/project` or
+`internal/controlplane` with `InARealBrowser` to include it in this job.
+The job also runs `TestRealBrowserEndsWithItsTest`, which launches its own
+child helper. The UX scenario jobs run `TestUXScenariosInBrowser`. See
+[the integration workflow](../.github/workflows/integration.yml).
+
+The browser and UX scenario jobs restore the browser archive the Linux
+producer prepares on `main`. Go downloads and compiles any package the
+archive lacks. A cold run skips that restore, so these jobs start with empty
+Go module and build caches.
 
 Local native checks need Chrome or Chromium and Node 22 or later. Set
 `HIGHBAY_TEST_BROWSER` when the browser is not installed in a standard place.
-For example, run the phone layout contract with:
+To check that the proposal shows service locations and fits at phone widths, run:
 
 ```bash
-go test -race -count=1 -timeout 5m -tags browser -run '^TestTeamAndBuildAtPhoneWidth$' ./internal/project </dev/null
+go test -race -count=1 -timeout 5m -tags browser \
+  -run '^TestViewsPageShowsServicePlacementInARealBrowser$' ./internal/controlplane </dev/null
 ```
 
 ### Project layout
