@@ -108,6 +108,7 @@
    An expanded terminal covers the stage in both places. */
 @media (min-width: 1360px) {
   #highbay-workspace-view {
+    --dock-width-maximum: calc(var(--dock-workspace-width) - 920px);
     --dock-width: clamp(var(--dock-width-minimum), var(--dock-preferred-width, var(--dock-side-width)), var(--dock-width-maximum));
   }
 

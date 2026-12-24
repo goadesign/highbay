@@ -708,7 +708,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --workspace-pane-w: 0px;
     --dock-side-width: 440px;
     --dock-width-minimum: 360px;
-    --dock-width-maximum: calc(100dvw - 920px) ;
+    --dock-workspace-width: initial;
+    --dock-width-maximum: initial;
     --dock-preferred-width: initial;
     --dock-width: var(--dock-side-width);
     --channel-column-w: 840px;
@@ -2115,6 +2116,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   @media (min-width: 1360px) {
     #highbay-workspace-view {
+      --dock-width-maximum: calc(var(--dock-workspace-width) - 920px);
       --dock-width: clamp(var(--dock-width-minimum), var(--dock-preferred-width, var(--dock-side-width)), var(--dock-width-maximum));
     }
     .ui-dock:is([data-state=open], [data-state=closing]):not([data-expanded=true]) {
@@ -46558,13 +46560,13 @@ children
 var import_jsx_runtime25 = __toESM(require_jsx_runtime()), useIsomorphicLayoutEffect2 = typeof window > "u" ? import_react9.useEffect : import_react9.useLayoutEffect, dockSizeKeys = {
 height: "highbay.agents.dock-height",
 width: "highbay.agents.dock-width"
-}, openingHeight = "--dock-opening-height", preferredWidthProperty = "--dock-preferred-width", channelHeight = "--dock-channel-height", workspaceStage = "#highbay-workspace-view > main", fittedIn = /* @__PURE__ */ new WeakMap(), awaitingFit = /* @__PURE__ */ new WeakSet();
+}, openingHeight = "--dock-opening-height", preferredWidthProperty = "--dock-preferred-width", workspaceWidthProperty = "--dock-workspace-width", channelHeight = "--dock-channel-height", workspaceStage = "#highbay-workspace-view > main", fittedIn = /* @__PURE__ */ new WeakMap(), awaitingFit = /* @__PURE__ */ new WeakSet();
 function measureWorkspaceDock(dock, reportSize) {
 let host = dock?.parentElement;
 if (dock === null || host === null || host === void 0) return;
 let style = window.getComputedStyle(dock), place = style.getPropertyValue("--dock-place").trim(), normalOpen = !dock.hidden && dock.dataset.state === "open" && dock.dataset.expanded !== "true";
 if (place === "right") {
-dock.style.getPropertyValue(openingHeight) === "" && awaitingFit.add(dock), host.style.setProperty("--workspace-dock-h", "0px");
+dock.style.getPropertyValue(openingHeight) === "" && awaitingFit.add(dock), host.style.setProperty("--workspace-dock-h", "0px"), host.style.setProperty(workspaceWidthProperty, "".concat(host.clientWidth, "px"));
 let minimum2 = Number.parseFloat(style.minInlineSize), maximum2 = Number.parseFloat(style.maxInlineSize);
 reportSize(normalOpen && Number.isFinite(minimum2) && Number.isFinite(maximum2) ? { axis: "width", pixels: dock.offsetWidth, minimum: minimum2, maximum: maximum2 } : void 0);
 return;
@@ -46616,8 +46618,8 @@ if (dock === null || host === null || host === void 0) return () => {
 let update = () => measureWorkspaceDock(dock, reportSize);
 update();
 let observer = typeof ResizeObserver > "u" ? void 0 : new ResizeObserver(update);
-return observer?.observe(dock), window.addEventListener("resize", update), () => {
-observer?.disconnect(), window.removeEventListener("resize", update), dock.style.removeProperty(openingHeight), host.style.removeProperty("--workspace-dock-h");
+return observer?.observe(dock), observer?.observe(host, { box: "border-box" }), window.addEventListener("resize", update), () => {
+observer?.disconnect(), window.removeEventListener("resize", update), dock.style.removeProperty(openingHeight), host.style.removeProperty("--workspace-dock-h"), host.style.removeProperty(workspaceWidthProperty);
 };
 }
 var DockTabActive = import_react9.default.createContext(!0);

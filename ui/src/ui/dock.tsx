@@ -17,6 +17,7 @@ const dockSizeKeys = {
 };
 const openingHeight = "--dock-opening-height";
 const preferredWidthProperty = "--dock-preferred-width";
+const workspaceWidthProperty = "--dock-workspace-width";
 // channelHeight is the height Project channel needs below the stage for its
 // reading room and composer (team.css). It raises the panel's normal height
 // (dock.css) for every tab until the panel closes.
@@ -57,6 +58,9 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size?: Dock
   if (place === "right") {
     if (dock.style.getPropertyValue(openingHeight) === "") awaitingFit.add(dock);
     host.style.setProperty("--workspace-dock-h", "0px");
+    // The workspace can be narrower than the viewport when the page reserves
+    // a scrollbar gutter. Its client width includes the space the dock takes.
+    host.style.setProperty(workspaceWidthProperty, `${host.clientWidth}px`);
     const minimum = Number.parseFloat(style.minInlineSize);
     const maximum = Number.parseFloat(style.maxInlineSize);
     reportSize(normalOpen && Number.isFinite(minimum) && Number.isFinite(maximum)
@@ -145,12 +149,16 @@ function syncWorkspaceDockMetrics(dock: HTMLElement | null, reportSize: (size?: 
   update();
   const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
   observer?.observe(dock);
+  // Observe the workspace's outside size so changing its dock reservation
+  // cannot itself trigger a new width measurement.
+  observer?.observe(host, { box: "border-box" });
   window.addEventListener("resize", update);
   return () => {
     observer?.disconnect();
     window.removeEventListener("resize", update);
     dock.style.removeProperty(openingHeight);
     host.style.removeProperty("--workspace-dock-h");
+    host.style.removeProperty(workspaceWidthProperty);
   };
 }
 

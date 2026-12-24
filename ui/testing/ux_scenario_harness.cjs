@@ -3894,6 +3894,9 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   const dockWidth = `document.querySelector("#highbay-agents")?.offsetWidth`;
   const orientation = `document.querySelector(${grip})?.getAttribute("aria-orientation")`;
   const rightGrip = `${orientation} === "vertical"`;
+  const rightBreakpoint = { ...laptop, width: 1360 };
+  const widestDock = `(document.querySelector("#highbay-workspace-view").clientWidth - 920)`;
+  const widthPreference = `localStorage.getItem("highbay.agents.dock-width")`;
   const dockGeometry = `(() => {
     const workspace = document.querySelector("#highbay-workspace-view");
     const dock = document.querySelector("#highbay-agents");
@@ -3934,14 +3937,15 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   // Discover centers a capped stage inside the width reserved for it, so
   // measure the available workspace as well as the stage's rendered edge.
   const rightStageFits = `(() => {
-    const { availableWidth, reservedWidth, stage, dock, dockWidth, value } = ${dockGeometry};
+    const { availableWidth, reservedWidth, stage, dock, dockWidth, minimum, maximum, value } = ${dockGeometry};
     return stage && dock && availableWidth >= 920 && reservedWidth === dock.width &&
-      stage.right <= dock.left && Number(value) === dockWidth;
+      stage.right <= dock.left && Number(minimum) === 360 && Number(maximum) === ${widestDock} &&
+      Number(value) === dockWidth;
   })()`;
-  await setViewportAndTheme(tab, { ...laptop, width: 1360 }, theme);
+  await setViewportAndTheme(tab, rightBreakpoint, theme);
   await expectDock(rightGrip, "the ordinary dock lacked its right separator at 1360 pixels");
-  await expectDock(rightStageFits, "the default right dock did not leave 920 pixels for the workspace at 1360 pixels");
-  await expectDock(`${dockWidth} === 440`, "the right dock width differed from its 440-pixel default at 1360 pixels");
+  await expectDock(`${dockWidth} === Math.min(440, ${widestDock}) && ${rightStageFits}`,
+    "the default right dock did not leave 920 pixels for the workspace at 1360 pixels");
   await setViewportAndTheme(tab, desktop, theme);
   await expectDock(rightGrip, "the right edge did not offer a vertical resize separator");
   const initialWidth = await evaluate(tab, dockWidth);
@@ -3954,8 +3958,15 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   await key("Home", 36);
   await expectDock(`${dockWidth} === 360`, "Home did not set the right minimum width");
   await key("End", 35);
-  await expectDock(`${dockWidth} === innerWidth - 920 && ${rightStageFits}`,
+  await expectDock(`${dockWidth} === ${widestDock} && ${rightStageFits}`,
     "End did not set the right maximum width and leave 920 pixels for the workspace");
+  const widestPreference = await evaluate(tab, dockWidth);
+  await setViewportAndTheme(tab, rightBreakpoint, theme);
+  await expectDock(`${rightGrip} && ${dockWidth} === ${widestDock} && ${rightStageFits} &&
+    ${widthPreference} === "${widestPreference}"`, "clamping the right dock overwrote its saved width");
+  await setViewportAndTheme(tab, desktop, theme);
+  await expectDock(`${dockWidth} === ${widestPreference} && ${rightStageFits}`,
+    "widening the window did not recover the saved right dock width");
   await key("Enter", 13);
   await expectDock(`${dockWidth} === ${initialWidth}`, "Enter did not restore the default right width");
   await key("ArrowLeft", 37);
@@ -4022,7 +4033,7 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   }
   await evaluate(tab, `document.querySelector(${grip}).focus({ preventScroll: true })`);
   await key("Enter", 13);
-  if ((await until(tab, `${dockWidth} === ${initialWidth} && localStorage.getItem("highbay.agents.dock-width") === null`)).timed_out) {
+  if ((await until(tab, `${dockWidth} === ${initialWidth} && ${widthPreference} === null`)).timed_out) {
     throw new Error("Enter did not reset the right width");
   }
   await setViewportAndTheme(tab, laptop, theme);
