@@ -19,6 +19,7 @@ import (
 // TestBaselineTestEvidenceAnchorsTheOriginalLog distinguishes interlaced
 // subtests with the same name, and preserves ordinary non-event output.
 func TestBaselineTestEvidenceAnchorsTheOriginalLog(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	output, err := newTestCapWriter(t, dir)
 	require.NoError(t, err)
@@ -70,6 +71,7 @@ plain fallback diagnostic
 // TestBaselineTestEvidenceKeepsOnlyRetainedAnchors proves that a real
 // failure beyond the saved output limit still has a name but no cursor.
 func TestBaselineTestEvidenceKeepsOnlyRetainedAnchors(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	output, err := newTestCapWriter(t, dir)
 	require.NoError(t, err)
@@ -99,6 +101,7 @@ func TestBaselineTestEvidenceKeepsOnlyRetainedAnchors(t *testing.T) {
 // TestBaselineTestEvidenceReadsAnOldCheck opens the original output even
 // when an earlier build saved no named-evidence file.
 func TestBaselineTestEvidenceReadsAnOldCheck(t *testing.T) {
+	t.Parallel()
 	team := testTeamBinding()
 	cp := newControlPlane(t, Options{CardsDir: t.TempDir(), Team: team})
 	owner := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
@@ -145,6 +148,7 @@ func TestBaselineTestEvidenceReadsAnOldCheck(t *testing.T) {
 // TestBaselineTestEvidenceContinuesFromTheSavedCheck verifies cursors stay
 // with the originating check and only link to retained text.
 func TestBaselineTestEvidenceContinuesFromTheSavedCheck(t *testing.T) {
+	t.Parallel()
 	team := testTeamBinding()
 	spans := tracetest.NewSpanRecorder()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))

@@ -88,6 +88,7 @@ func (f *choiceSaveHook) PrepareAgentModels(
 // TestRepositoryBriefSavesWithoutCheckRunner keeps the owner's words and files
 // readable until a baseline passes, even when the owner replaces the checkout.
 func TestRepositoryBriefSavesWithoutCheckRunner(t *testing.T) {
+	t.Parallel()
 	parent := realTempDir(t)
 	repo := filepath.Join(parent, "checkout")
 	writeWorkspaceFiles(t, repo, map[string]string{
@@ -728,6 +729,7 @@ var _ = Service("shop", func() {})
 // TestRepositoryBriefReportsMissingDesignManifest verifies the workspace can
 // show the recovery action after saving an existing Goa repository request.
 func TestRepositoryBriefReportsMissingDesignManifest(t *testing.T) {
+	t.Parallel()
 	repo := realTempDir(t)
 	writeWorkspaceFiles(t, repo, map[string]string{
 		"go.mod": "module example.com/orders\n\ngo 1.27\n\nrequire goa.design/goa/v3 v3.37.1\n",
@@ -1226,6 +1228,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 // TestSavedRepositoryBriefActions checks the admission and proposal decisions
 // together, including a read request that must be restarted on a newer commit.
 func TestSavedRepositoryBriefActions(t *testing.T) {
+	t.Parallel()
 	const current genhighbay.RepositoryCommit = "1111111111111111111111111111111111111111"
 	const previous genhighbay.RepositoryCommit = "2222222222222222222222222222222222222222"
 	existing := genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."})

@@ -12,6 +12,7 @@ import (
 // is evidence, including in a table-driven subtest. Mere uses of a command,
 // optional lookups and unrelated error assertions provide no evidence.
 func TestCheckToolRequirements(t *testing.T) {
+	t.Parallel()
 	const source = `package example
 import (
 	runner "os/exec"
@@ -86,6 +87,7 @@ func TestUnrelatedCallback(t *testing.T) {
 // TestCheckToolHintRecognizesSplitLookup keeps discovery independent of the
 // chunk sizes used to copy a selected source file.
 func TestCheckToolHintRecognizesSplitLookup(t *testing.T) {
+	t.Parallel()
 	var hint checkToolHint
 	for _, chunk := range []string{"exec.Lo", "ok", "Pa", "th(\"probe\")"} {
 		n, err := hint.Write([]byte(chunk))

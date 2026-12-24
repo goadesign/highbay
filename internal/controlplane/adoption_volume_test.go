@@ -17,6 +17,7 @@ import (
 // TestAdoptionReopensOnRenumberedVolume covers a saved passing baseline and
 // confirms that reading it never writes a new identity to disk.
 func TestAdoptionReopensOnRenumberedVolume(t *testing.T) {
+	t.Parallel()
 	repo := realTempDir(t)
 	writeWorkspaceFiles(t, repo, map[string]string{
 		"go.mod":  "module example.com/shop\n",
@@ -96,6 +97,7 @@ func TestAdoptionReopensOnRenumberedVolume(t *testing.T) {
 // TestRepairRecoveryCanBeDiscarded checks the startup identity gate and the
 // cancellation path that waits for preparation while holding the workspace.
 func TestRepairRecoveryCanBeDiscarded(t *testing.T) {
+	t.Parallel()
 	repo := realTempDir(t)
 	writeWorkspaceFiles(t, repo, map[string]string{
 		"go.mod":  "module example.com/shop\n",

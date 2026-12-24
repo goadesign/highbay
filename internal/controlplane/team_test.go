@@ -949,6 +949,7 @@ func TestTeamUserTransport(t *testing.T) {
 // TestVerificationReplyRefusesOtherDestinations verifies that a failed check
 // cannot be sent with routing fields that name someone or something else.
 func TestVerificationReplyRefusesOtherDestinations(t *testing.T) {
+	t.Parallel()
 	team := &teamServiceFixture{}
 	cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: "owner", Service: team}})
 	ctx := asCaller("owner", CallerUser)

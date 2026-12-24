@@ -17,6 +17,7 @@ import (
 // the context only when Wait reports the process killed. An exit with an error
 // that happened before the kill took effect stays go env's own failure.
 func TestGoEnvFailureNamesTheStopOnlyWhenItEndedGoEnv(t *testing.T) {
+	t.Parallel()
 	cause := errors.New("the operation ended")
 	read, end := context.WithCancelCause(t.Context())
 	end(cause)

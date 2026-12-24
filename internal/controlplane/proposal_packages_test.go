@@ -24,6 +24,7 @@ import (
 //   - the lookalike sibling wei, which the unescaped glob we[ird] would
 //     match, is never crossed into from the we[ird] module.
 func TestProposalPackageDirectoriesSelectsEligibleSources(t *testing.T) {
+	t.Parallel()
 	const svcImport = "example.com/orders/gen/orders"
 	source := "package x\n\nimport _ \"" + svcImport + "\"\n"
 	repo := t.TempDir()

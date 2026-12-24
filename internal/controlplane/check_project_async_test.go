@@ -99,6 +99,7 @@ func TestCheckProjectReturnsRunningWhenSlowAndDeliversOnce(t *testing.T) {
 // client canceling check_project mid-flight. The server-owned check must finish
 // without killing the command and return its completed verdict on retry.
 func TestCheckProjectSurvivesCallerDisconnectAndReattaches(t *testing.T) {
+	t.Parallel()
 
 	daemon := newFakeCheckGo(t)
 

@@ -17,6 +17,7 @@ import (
 // fixture gives for its path, even when the repository's own settings change
 // prefixes, quoting and submodule summaries.
 func TestRepositoryDiffKeepsOneFormatWhateverTheRepositorySettings(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("../../ui/testing/saved_patch_headings.json")
 	require.NoError(t, err)
 	var fixture struct {

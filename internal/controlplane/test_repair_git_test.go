@@ -16,6 +16,7 @@ import (
 // module, but nothing below a directory with its own go.mod at the base
 // commit, even a module the selected one replaces with a local directory.
 func TestIsolatedCommitChangesStayInSelectedModule(t *testing.T) {
+	t.Parallel()
 	repo := realTempDir(t)
 	writeTree(t, repo, map[string]string{
 		".gitmodules":                "[submodule \"lib\"]\n path = lib\n ignore = all\n",

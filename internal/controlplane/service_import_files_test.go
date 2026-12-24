@@ -24,6 +24,7 @@ import (
 // TestServiceImportFilesReadTheCheckedCommit lists a check's files by rule
 // family and opens each from the tested commit, not from the working tree.
 func TestServiceImportFilesReadTheCheckedCommit(t *testing.T) {
+	t.Parallel()
 	const rates = "example.com/shop/services/billing/rates"
 	const money = "example.com/shop/services/billing/money"
 	refunds := "package shipping\n\nimport (\n\t\"fmt\"\n//line generated.go:500\n\t\"" + rates + "\"\n" +

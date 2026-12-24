@@ -305,6 +305,7 @@ exec "$HIGHBAY_TEST_REPAIR_REAL_GIT" "$@"
 // TestRepositoryDiffRefusesCursorFromReplacedCheck keeps a retry of the same
 // commit from attaching a new artifact's bytes to an already opened diff.
 func TestRepositoryDiffRefusesCursorFromReplacedCheck(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	cp.checkWorkDir = t.TempDir()
 	firstOp, secondOp := newOperationID(), newOperationID()

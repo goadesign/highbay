@@ -17,6 +17,7 @@ import (
 // TestTestWriterWorkWithoutAnAssignmentWaitsForANotice checks that a Tester
 // with no work is not instructed to call again.
 func TestTestWriterWorkWithoutAnAssignmentWaitsForANotice(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	outcome := testWriterOutcome(t, cp, asCaller("alice@example.com", CallerTestWriter))
@@ -136,6 +137,7 @@ func TestTestWriterWorkWaitsWhileFindingsArePaused(t *testing.T) {
 // TestTestWriterWorkReplacedReportsOnce checks the notice and read for a
 // replaced report. The next read gives the Tester its new assignment.
 func TestTestWriterWorkReplacedReportsOnce(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := buildableChange(t, cp, "chg")
 	saveAssignedBuildFixture(t, cp, card)
@@ -205,6 +207,7 @@ func TestTestWriterWorkReplacedReportsOnce(t *testing.T) {
 // candidates is refused as invalid coverage and records nothing, while the
 // same statement with an offered example reports and waits for the verdict.
 func TestReportRefusesIDOutsideScenarioCandidates(t *testing.T) {
+	t.Parallel()
 	tests := &standInCopy{check: accepting}
 	cp, revision := newReportFixture(t, Options{}, tests)
 
@@ -260,6 +263,7 @@ func TestReportRefusesIDOutsideScenarioCandidates(t *testing.T) {
 // notice even after the assignment was read. Recovery reads still return
 // the drop, after waiting for a newer build.
 func TestTestWriterWorkReadDroppedWaitsOnceRead(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	card := buildableChange(t, cp, "chg")
@@ -311,6 +315,7 @@ func TestTestWriterWorkReadDroppedWaitsOnceRead(t *testing.T) {
 // for a check that could not run: once the verdict has been read, reads
 // wait server-side for the next news, and the Tester has no calls to make.
 func TestTestWriterWorkCouldNotRunWaitsOnceRead(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	card := buildableChange(t, cp, "chg")

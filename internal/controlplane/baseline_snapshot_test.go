@@ -18,6 +18,7 @@ import (
 // command groups were not confirmed stopped is kept and named, and the
 // caller still finds the stop failure; any other result removes the export.
 func TestReleaseExportKeepsAFolderGoCommandsMayStillUse(t *testing.T) {
+	t.Parallel()
 	failed := errors.New("go list exited 1")
 	stuck := &procgroup.StopError{PGID: 4242, Err: errors.New("the group did not empty")}
 	cases := []struct {

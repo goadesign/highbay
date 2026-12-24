@@ -19,6 +19,7 @@ import (
 // TestVerificationReplyUsesSavedCheckAndAssignment exercises bounded report
 // projection and the actual repair assignment with two separate services.
 func TestVerificationReplyUsesSavedCheckAndAssignment(t *testing.T) {
+	t.Parallel()
 	started := time.Date(2026, 12, 18, 14, 0, 0, 0, time.UTC)
 	stories := []designeval.StorySummary{{
 		Name: "Stock",

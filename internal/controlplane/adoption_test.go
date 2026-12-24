@@ -28,6 +28,7 @@ import (
 // TestWorkspaceReportsOutsideServiceDesignPackages verifies the HTTP workspace
 // read on an existing Go module before and after it acquires off-layout Goa designs.
 func TestWorkspaceReportsOutsideServiceDesignPackages(t *testing.T) {
+	t.Parallel()
 	repo := realTempDir(t)
 	writeWorkspaceFiles(t, repo, map[string]string{
 		"go.mod":  "module example.com/shop\n\ngo 1.27\n",
@@ -173,6 +174,7 @@ func everyAdoption(savedAdoption) bool { return true }
 // TestLoadAdoptionRefusesAnImpossibleFailureReason keeps invalid saved
 // outcomes from reaching callers that consume the closed result.
 func TestLoadAdoptionRefusesAnImpossibleFailureReason(t *testing.T) {
+	t.Parallel()
 	store := &cardStore{dir: t.TempDir(), syncAdoptionDir: syncDir}
 	opID := newOperationID()
 	require.NoError(t, store.saveAdoption(savedAdoption{
@@ -904,6 +906,7 @@ func runInitWithRealGit(ctx context.Context, dir, logPath string, args ...string
 // commits: it classifies as new, so the workspace step and the brief step
 // agree on initialize_project.
 func TestBriefSetupActionDerivesOneStepPerResult(t *testing.T) {
+	t.Parallel()
 	current := genhighbay.RepositoryCommit("1111111111111111111111111111111111111111")
 	previous := genhighbay.RepositoryCommit("2222222222222222222222222222222222222222")
 	existing := genhighbay.NewAdoptionServiceExisting(

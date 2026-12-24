@@ -292,6 +292,7 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 // TestBuildStartErrorKeepsUnconfirmedStop preserves the error classification
 // for the endpoint when the build-start context also ended.
 func TestBuildStartErrorKeepsUnconfirmedStop(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	stop := &procgroup.StopError{PGID: 4242, Err: errors.New("process group 4242 remains")}

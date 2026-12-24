@@ -225,6 +225,7 @@ func TestAdoptionUpgradesPassingCheck(t *testing.T) {
 // an earlier passing baseline while a saved request waits for its import scan.
 // Only a published workspace result can release the request's notice.
 func TestPublishedStaticImportScanNotifiesSavedRequest(t *testing.T) {
+	t.Parallel()
 	pass := saveLegacyPass(t, map[string]string{
 		"go.mod":                  "module example.com/shop\n\ngo 1.27\n",
 		"main.go":                 "package main\n\nfunc main() {}\n",

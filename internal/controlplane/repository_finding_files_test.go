@@ -23,6 +23,7 @@ import (
 // TestCommittedRepositoryFindingFiles exercises the same view, listing and
 // read operations as Discover, against a nested selected module.
 func TestCommittedRepositoryFindingFiles(t *testing.T) {
+	t.Parallel()
 	repo := realTempDir(t)
 	module := filepath.Join(repo, "backend")
 	files := map[string]string{
@@ -191,6 +192,7 @@ func TestCommittedRepositoryFindingFiles(t *testing.T) {
 // TestLocalRepositoryFindingFiles checks that the pre-commit reader cannot
 // leave the selected folder even when an authorized entry changes during a read.
 func TestLocalRepositoryFindingFiles(t *testing.T) {
+	t.Parallel()
 	repo := realTempDir(t)
 	module := filepath.Join(repo, "backend")
 	writeTree(t, repo, map[string]string{

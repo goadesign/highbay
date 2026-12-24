@@ -17,6 +17,7 @@ import (
 // design, and an acceptance-example or preserved-behavior response, which
 // changes only the Change Card and always revises directly.
 func TestDesignUpdateApplyWithPerKind(t *testing.T) {
+	t.Parallel()
 	designed := storedChangeCard{proposed: &storedRevision{systemEval: &designeval.SystemEvaluation{}}}
 	undesigned := storedChangeCard{proposed: &storedRevision{}}
 	questionResponse := func(response genhighbay.QuestionAnswerResponse) genhighbay.DesignUpdateEdit {
@@ -94,6 +95,7 @@ func TestDesignUpdateApplyWithPerKind(t *testing.T) {
 // including a choose response on a designed proposal, which revises only
 // once the Story has been refreshed.
 func TestDesignUpdateForRevisionRequiresRefreshedStory(t *testing.T) {
+	t.Parallel()
 	designed := &designeval.SystemEvaluation{}
 	questionResponse := func(response genhighbay.QuestionAnswerResponse) genhighbay.DesignUpdateEdit {
 		return genhighbay.NewDesignUpdateEditResolveQuestionAnswer(

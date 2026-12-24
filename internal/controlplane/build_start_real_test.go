@@ -228,6 +228,7 @@ func TestBuildSetupRecordsUnconfirmedStopDuringShutdown(t *testing.T) {
 // TestPreviousBuildDesignStopPreventsFallback keeps a failed evaluation that
 // may still be running separate from an old design that simply cannot compile.
 func TestPreviousBuildDesignStopPreventsFallback(t *testing.T) {
+	t.Parallel()
 	stop := &procgroup.StopError{PGID: 4242, Err: errors.New("group 4242 remains")}
 	for _, contextErr := range []error{nil, context.Canceled} {
 		previous, err := usablePreviousBuildDesign(nil, errors.Join(errors.New("compiler failed"), stop), contextErr)

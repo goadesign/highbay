@@ -11,6 +11,7 @@ import (
 // TestRepairTestEvents separates a build failure from an executed test failure
 // and requires a complete package verdict before treating either as evidence.
 func TestRepairTestEvents(t *testing.T) {
+	t.Parallel()
 	const failedBuild = `{"Action":"fail","Package":"example.com/compile","FailedBuild":"example.com/dependency"}`
 	const failedTest = `{"Action":"fail","Package":"example.com/runtime","Test":"TestRequest/empty"}`
 	const failedPackage = `{"Action":"fail","Package":"example.com/runtime"}`

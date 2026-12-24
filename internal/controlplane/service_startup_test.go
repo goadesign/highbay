@@ -22,6 +22,7 @@ import (
 // TestTesterProposesStartupForAnExistingSuite exercises the operating path
 // when the Tester has startup work even though the Build has its own tests.
 func TestTesterProposesStartupForAnExistingSuite(t *testing.T) {
+	t.Parallel()
 	const owner = "alice@example.com"
 	const source = ".env.example"
 	const compose = "compose.yaml"

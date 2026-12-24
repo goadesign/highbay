@@ -21,12 +21,14 @@ func TestRepairRetainsFindingsAfterCheckTimeout(t *testing.T) {
 // TestRepairRetainsFindingsWhenServerStops verifies that shutdown preserves
 // the same evidence and leaves the repair available to resume after reopen.
 func TestRepairRetainsFindingsWhenServerStops(t *testing.T) {
+	t.Parallel()
 	checkRepairRetainsFindings(t, true)
 }
 
 // TestRepairRecoversAcceptedWork checks the saved decisions that span a
 // shutdown, including cleanup of a discarded copy with edits of its own.
 func TestRepairRecoversAcceptedWork(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name     string
 		state    genhighbay.TestRepairState

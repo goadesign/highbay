@@ -42,6 +42,7 @@ func seedPersonAnswers(
 // waiting read carries its undelivered answer and the next read carries
 // none.
 func TestTesterWorkReadDeliversPersonAnswersOnce(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	cp.assignmentWait = 300 * time.Millisecond
 	tester := asCaller("alice@example.com", CallerTestWriter)
@@ -91,6 +92,7 @@ func TestTesterWaitingReadEndsWhenAnswerArrives(t *testing.T) {
 // TestBuilderWorkReadDeliversPersonAnswersOnce verifies the Builder's
 // waiting read carries its undelivered answer exactly once.
 func TestBuilderWorkReadDeliversPersonAnswersOnce(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	cp.assignmentWait = 300 * time.Millisecond
 	builder := asCaller("alice@example.com", CallerBuilder)
@@ -111,6 +113,7 @@ func TestBuilderWorkReadDeliversPersonAnswersOnce(t *testing.T) {
 // TestSkepticWorkReadDeliversPersonAnswersOnce verifies the Skeptic's
 // no-work read carries its undelivered answer exactly once.
 func TestSkepticWorkReadDeliversPersonAnswersOnce(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	cp.assignmentWait = 300 * time.Millisecond
 	skeptic := asCaller("alice@example.com", CallerSkeptic)
@@ -132,6 +135,7 @@ func TestSkepticWorkReadDeliversPersonAnswersOnce(t *testing.T) {
 // carries the Architect's undelivered answer on its idle outcome and
 // delivers it exactly once.
 func TestArchitectTakeDeliversPersonAnswersOnce(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	card := confirmedChange(t, cp, "chg-answers")
 	guide := asCaller("alice@example.com", CallerGuide)
@@ -156,6 +160,7 @@ func TestArchitectTakeDeliversPersonAnswersOnce(t *testing.T) {
 // already consumed the verdict: the read returns the verdict with an
 // empty answers list, and the next read delivers the answer.
 func TestTesterReadServesVerdictWhenAnswerDeliveryFails(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	card := buildableChange(t, cp, "chg")
@@ -194,6 +199,7 @@ func TestTesterReadServesVerdictWhenAnswerDeliveryFails(t *testing.T) {
 // delivery across delivery points: after a work read delivered the
 // answer, the same agent's next ask_person carries no answers.
 func TestWorkReadDeliverySuppressesAskPersonAnswers(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	cp.assignmentWait = 300 * time.Millisecond
 	tester := asCaller("alice@example.com", CallerTestWriter)

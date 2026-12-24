@@ -16,6 +16,7 @@ import (
 // start has its own identity, cannot race with a joint start, cannot advance
 // after Stop, and can be started under a fresh authorization on the same commit.
 func TestStandaloneMigrationStopsWithoutLosingEvidence(t *testing.T) {
+	t.Parallel()
 	repo := realTempDir(t)
 	writeWorkspaceFiles(t, repo, map[string]string{
 		"go.mod": "module example.com/migrate\n\ngo 1.27\n", "main.go": "package main\nfunc main() {}\n",
