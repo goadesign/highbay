@@ -6533,7 +6533,7 @@ async function openBuilderCopyReview(tab, captureDir, scenario, viewports, theme
     .find(link => link.textContent.includes("working copy")).click()`);
   const build = await until(tab, `(() => {
     const review = document.querySelector("[data-copy-review]");
-    return review?.textContent.includes("1 uncommitted file") && review.textContent.includes("library-notes.txt") &&
+    return review?.textContent.includes("found 1 file.") && review.textContent.includes("library-notes.txt") &&
       document.querySelector(".build-detail-head") &&
       document.activeElement === review.querySelector('[data-copy-review-heading]');
   })()`);
@@ -6729,7 +6729,7 @@ async function recheckBuilderCopy(tab, origin, remaining, checkingCapture) {
       const files = review?.querySelector('[aria-label="Files from the last check"]');
       const recheck = review?.querySelector("[data-copy-review-check]");
       return review?.dataset.copyReview === ${JSON.stringify(reviewID)} &&
-        review.textContent.includes("${remaining} uncommitted file${remaining === 1 ? "" : "s"}") &&
+        review.textContent.includes("found ${remaining} file${remaining === 1 ? "" : "s"}.") &&
         files?.querySelectorAll("li button code").length === ${Math.min(remaining, 5)} &&
         ${remaining > 5 ? `files.lastElementChild.textContent.trim() === "and ${remaining - 5} more"` :
       'files.lastElementChild.textContent.trim() === "library-notes.txt"'} &&
@@ -8896,11 +8896,15 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
           const button = review?.querySelector('[data-copy-review-check]');
           if (!heading || !file || !button || document.activeElement !== heading) return false;
           const bounds = heading.getBoundingClientRect();
+          const action = button.getBoundingClientRect();
+          const actionX = action.left + action.width / 2;
           return file.textContent.trim() === "library-notes.txt" &&
             Boolean(button.compareDocumentPosition(file) & Node.DOCUMENT_POSITION_FOLLOWING) &&
-            heading.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2));
+            heading.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)) &&
+            button.contains(document.elementFromPoint(actionX, action.top + 2)) &&
+            button.contains(document.elementFromPoint(actionX, action.bottom - 2));
         })()`);
-        if (visible.timed_out) throw new Error("The phone review did not show its focused heading and list the saved path before recheck");
+        if (visible.timed_out) throw new Error("The phone review did not keep its heading focused and its recheck visible above the saved paths");
         if (captureDir) {
           await capturePNG(phoneReader, path.join(captureDir, scenarioName, "copy-review-phone-opened-from-needs-you-light.png"));
         }

@@ -127109,13 +127109,11 @@ detailRequested.current = !0, onSelectRow(key);
 },
 selectedRow?.key
 ),
-copyReviews?.requests.map(({ review, title, role, serviceKey }) => /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(Alert, { variant: "warning", "data-copy-review": review.id, children: [
-/* @__PURE__ */ (0, import_jsx_runtime69.jsx)("h3", { className: "build-copy-review-title", "data-copy-review-heading": "", tabIndex: -1, children: title }),
+copyReviews?.requests.map(({ review, role, serviceKey }) => /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(Alert, { variant: "warning", "data-copy-review": review.id, children: [
+/* @__PURE__ */ (0, import_jsx_runtime69.jsx)("h3", { className: "build-copy-review-title", "data-copy-review-heading": "", tabIndex: -1, children: review.path_count > 0 && (review.checkout.kind === "detached" || review.checkout.name !== review.expected_branch) ? "Uncommitted changes block the branch switch" : "Review the working copy" }),
 /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("div", { className: "build-copy-evidence", children: [
 /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("p", { children: [
-"The last completed check found ",
-uncommittedCopyFiles(review.path_count),
-" in ",
+selectedRow?.key === "service:".concat(serviceKey) ? "Last check in " : "Last check of the ".concat(serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey), "\u2019s copy in "),
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("code", { children: displayFilePath(review.folder) }),
 review.checkout.kind === "on_branch" ? /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(import_jsx_runtime69.Fragment, { children: [
 " on ",
@@ -127124,16 +127122,14 @@ review.checkout.kind === "on_branch" ? /* @__PURE__ */ (0, import_jsx_runtime69.
 " at commit ",
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("code", { children: shortCommit(review.commit) })
 ] }),
+" ",
+"found ",
+review.path_count,
+" ",
+review.path_count === 1 ? "file" : "files",
 "."
 ] }),
-review.path_count === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(import_jsx_runtime69.Fragment, { children: [
-review.checkout.kind === "detached" || review.checkout.name !== review.expected_branch ? /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("p", { children: "The Builder couldn\u2019t switch to its assigned branch while these changes were uncommitted." }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("p", { children: [
-review.checkout.kind === "detached" ? "Create a branch in this copy before committing. You can also stash the changes, including new files." : "Commit the changes on this branch or stash them, including new files.",
-" ",
-"Then check again to let the Builder resume."
-] })
-] })
+review.path_count === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("p", { children: review.checkout.kind === "detached" ? "Create a branch and commit, or stash the changes, including new files. Then check again to resume." : "Commit or stash the changes, including new files, then check again to resume." })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
@@ -132584,7 +132580,6 @@ notice: buildError ?? subjectError ?? void 0
 }
 let { target: activeTarget, paused, phase, setup, worker_blockers, verification } = targetProgress, startableBlockers = worker_blockers.filter(isStartableBlocker), copyReviews = worker_blockers.flatMap(({ blocker, worker }) => blocker.kind === "working_copy_review" && worker.service_key !== void 0 ? [{
 review: blocker,
-title: copyReviewTitle(worker.service_key, serviceTitles, singleServiceKey),
 handle: worker.handle,
 serviceKey: worker.service_key,
 role: team.roles.find(({ handle }) => handle === worker.handle)

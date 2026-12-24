@@ -252,7 +252,7 @@ export function formatSenderName(
   return `${base} · ${title}`;
 }
 
-// copyReviewTitle names the Builder who owns the copy in Build and Needs you.
+// copyReviewTitle names the Builder who owns the copy in Needs you.
 export function copyReviewTitle(
   serviceKey: string | undefined,
   serviceTitles?: ReadonlyMap<string, string>,

@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { shortCommit } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
 import type { BuildAddress, WorkspaceAddress } from "../../domain/journey";
-import { uncommittedCopyFiles } from "../../domain/roles";
+import { serviceBuilderTitle } from "../../domain/roles";
 import { compareStartup } from "../../domain/service-startup";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorkerBlocker,
@@ -123,7 +123,7 @@ interface BuildViewProps {
   onApproveStartup?: (version: string) => void;
   onMessageTester?: () => void;
   copyReviews?: {
-    requests: readonly { review: WorkingCopyReview; title: string; handle: string; serviceKey: string; role?: TeamRoleState }[];
+    requests: readonly { review: WorkingCopyReview; handle: string; serviceKey: string; role?: TeamRoleState }[];
     recheck: (reviewID: WorkingCopyReview["id"]) => void;
   };
   // filesPane is the open pane of a service Builder's files, beside Build.
@@ -783,26 +783,28 @@ export function BuildView({
               onSelectRow(key);
             }}
           />
-          {copyReviews?.requests.map(({ review, title, role, serviceKey }) => (
+          {copyReviews?.requests.map(({ review, role, serviceKey }) => (
             <Alert key={review.id} variant="warning" data-copy-review={review.id}>
-              <h3 className="build-copy-review-title" data-copy-review-heading="" tabIndex={-1}>{title}</h3>
+              <h3 className="build-copy-review-title" data-copy-review-heading="" tabIndex={-1}>
+                {review.path_count > 0 && (review.checkout.kind === "detached" || review.checkout.name !== review.expected_branch)
+                  ? "Uncommitted changes block the branch switch" : "Review the working copy"}
+              </h3>
               <div className="build-copy-evidence">
                 <p>
-                  The last completed check found {uncommittedCopyFiles(review.path_count)} in <code>{displayFilePath(review.folder)}</code>
+                  {selectedRow?.key === `service:${serviceKey}` ? "Last check in "
+                    : `Last check of the ${serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey)}’s copy in `}
+                  <code>{displayFilePath(review.folder)}</code>
                   {review.checkout.kind === "on_branch" ? <> on <code>{review.checkout.name}</code></>
-                    : <> at commit <code>{shortCommit(review.commit)}</code></>}.
+                    : <> at commit <code>{shortCommit(review.commit)}</code></>}
+                  {" "}found {review.path_count} {review.path_count === 1 ? "file" : "files"}.
                 </p>
-                {review.path_count === 0 ? null : <>
-                  {review.checkout.kind === "detached" || review.checkout.name !== review.expected_branch
-                    ? <p>The Builder couldn’t switch to its assigned branch while these changes were uncommitted.</p>
-                    : null}
+                {review.path_count === 0 ? null : (
                   <p>
                     {review.checkout.kind === "detached"
-                      ? "Create a branch in this copy before committing. You can also stash the changes, including new files."
-                      : "Commit the changes on this branch or stash them, including new files."}
-                    {" "}Then check again to let the Builder resume.
+                      ? "Create a branch and commit, or stash the changes, including new files. Then check again to resume."
+                      : "Commit or stash the changes, including new files, then check again to resume."}
                   </p>
-                </>}
+                )}
               </div>
               <div className="workspace-actions">
                 <Button variant="primary" disabled={busy || offline} aria-busy={checkingCopy === review.id || undefined}

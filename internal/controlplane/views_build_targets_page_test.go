@@ -102,9 +102,9 @@ func TestViewsPageRechecksTheBuilderCopy(t *testing.T) {
 const selector = '[data-copy-review="' + input.review + '"]';
 const openBuild = link => openPage(origin, {link, search: "?view=build"});
 const openReview = async page => {
-  await until(() => page.$(selector)?.textContent.includes("2 uncommitted files"), "Build lost the working copy review");
-  expect(page.text(selector).includes(".highbay-build on topic") &&
-    page.text(selector).includes("Commit the changes on this branch or stash them, including new files."),
+  await until(() => page.$(selector)?.textContent.includes("Uncommitted changes block the branch switch"), "Build lost the working copy review");
+  expect(page.text(selector).includes(".highbay-build on topic found 2 files.") &&
+    page.text(selector).includes("Commit or stash the changes, including new files, then check again to resume."),
     "the review did not explain the blocking checkout and how to preserve the work");
   page.$("#highbay-needs-you-toggle").click();
   await until(() => page.text("#highbay-needs-you-tray").includes("2 uncommitted files"), "Needs you lost the same review");
@@ -238,7 +238,7 @@ func TestViewsPageExplainsHowToPreserveDetachedWork(t *testing.T) {
 const page = await openPage(origin, {link: input.link, search: "?view=build"});
 const warning = await until(() => page.$("[data-copy-review]"), "Build did not show the detached copy review");
 expect(warning.textContent.includes(".highbay-build at commit aaaaaaa") &&
-  warning.textContent.includes("Create a branch in this copy before committing."),
+  warning.textContent.includes("Create a branch and commit, or stash the changes, including new files."),
   "the detached copy did not name its commit and preserve the changes on a branch");
 expect(warning.textContent.includes("stash the changes, including new files"),
   "the stash instruction omitted untracked work");

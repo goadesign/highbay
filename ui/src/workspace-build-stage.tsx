@@ -3,7 +3,7 @@
 // into the List-Detail BuildView.
 import React from "react";
 import { changeRevisionKey, type BuildAddress, type DesignPosition, type WorkspaceAddress } from "./domain/journey";
-import { copyReviewTitle, serviceBuilderTitle } from "./domain/roles";
+import { serviceBuilderTitle } from "./domain/roles";
 import type { BuildFlowLabel } from "./features/build/build-detail";
 import {
   activeAutoVerifyFailure, buildPreparationSteps,
@@ -99,7 +99,6 @@ export function WorkspaceBuildStage({
   const copyReviews = worker_blockers.flatMap(({ blocker, worker }) =>
     blocker.kind === "working_copy_review" && worker.service_key !== undefined ? [{
       review: blocker,
-      title: copyReviewTitle(worker.service_key, serviceTitles, singleServiceKey),
       handle: worker.handle,
       serviceKey: worker.service_key,
       role: team.roles.find(({ handle }) => handle === worker.handle),

@@ -21467,7 +21467,6 @@ test("file path labels keep look-alike names apart in every Build and Discover l
           commit: "f".repeat(40), expected_branch: "highbay/build-1/orders", expected_base: "d".repeat(40),
           path_count: 2, paths: [plain, trailing], observed_at: "2026-12-22T10:00:00Z",
         },
-        title: "Check the copy",
         serviceKey: "orders",
       }],
       recheck: () => {},
