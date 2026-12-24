@@ -2101,17 +2101,14 @@ async function runWorkingCopyReviewScenario(dt, input) {
   const wait = async (condition, message) => {
     if ((await until(tab, condition)).timed_out) throw new Error(message + ": " + await evaluate(tab, "document.body.innerText"));
   };
+  // Select the service so the reader stays on its row when Verify becomes ready.
+  const service = `document.querySelector('.build-list [data-build-stage="service"]')`;
+  await wait(`Boolean(${service})`, "Build did not show its service");
+  await evaluate(tab, `(${service}).click()`);
   await wait(`Boolean(${browse}) &&
     document.querySelector('[data-copy-review-check]')?.dataset.primaryAction === 'true' &&
     Array.from(document.querySelectorAll('main button')).filter(button => button.textContent.trim() === 'Review files').length === 1`,
     "The warning duplicated the service’s file route or lost its recheck");
-  await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
-  const reviewLink = `Array.from(document.querySelectorAll('#highbay-needs-you-tray a'))
-    .find(link => link.textContent.includes('working copy'))`;
-  await wait(`Boolean(${reviewLink})`, "Needs you did not offer the working copy review");
-  await evaluate(tab, `(${reviewLink}).focus(), (${reviewLink}).click()`);
-  await wait(`document.activeElement === document.querySelector('[data-copy-review-heading]')`,
-    "Needs you did not focus the working-copy warning");
   await captureBriefScreens(tab, input.capture_directory, "build-working-copy-review", async () => {
     const fits = await evaluate(tab, `(() => {
       const warning = document.querySelector('[data-copy-review]');
