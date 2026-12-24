@@ -7625,12 +7625,12 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "running: Go is selecting the dependencies; only a running check can be stopped. stopping: the owner stopped it and Highbay is ending its commands. stopped: the owner stopped it, and it starts again only with retry_repository_check. failed: Go could not select the dependencies. passed: the dependencies are selected and the next check is starting.",
+		Description: "Running means Go is selecting dependencies and the owner can stop the check. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Why Go could not select the dependencies and what the owner can do before retrying. Present exactly when the state is failed.",
+		Description: "Why the check could not advance design, any dependency evidence it collected, and what the owner can do before retrying. Present exactly when the state is failed.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("import_check_failure")},
@@ -9285,12 +9285,12 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "running: Go is selecting the dependencies; only a running check can be stopped. stopping: the owner stopped it and Highbay is ending its commands. stopped: the owner stopped it, and it starts again only with retry_repository_check. failed: Go could not select the dependencies. passed: the dependencies are selected and the next check is starting.",
+		Description: "Running means Go is selecting dependencies and the owner can stop the check. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Why Go could not select the dependencies and what the owner can do before retrying. Present exactly when the state is failed.",
+		Description: "Why the check could not advance design, any dependency evidence it collected, and what the owner can do before retrying. Present exactly when the state is failed.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("import_check_failure")},
@@ -18458,12 +18458,12 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "running: Go is selecting the dependencies; only a running check can be stopped. stopping: the owner stopped it and Highbay is ending its commands. stopped: the owner stopped it, and it starts again only with retry_repository_check. failed: Go could not select the dependencies. passed: the dependencies are selected and the next check is starting.",
+		Description: "Running means Go is selecting dependencies and the owner can stop the check. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Why Go could not select the dependencies and what the owner can do before retrying. Present exactly when the state is failed.",
+		Description: "Why the check could not advance design, any dependency evidence it collected, and what the owner can do before retrying. Present exactly when the state is failed.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("import_check_failure")},
@@ -85505,7 +85505,7 @@ func validateBeginChangeResultDependencyCheckTransportJSONValue(path string, val
 		case "message":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Why Go could not select the dependencies and what the owner can do before retrying. Present exactly when the state is failed.",
+				typed[key], "Why the check could not advance design, any dependency evidence it collected, and what the owner can do before retrying. Present exactly when the state is failed.",
 			); err != nil {
 				return err
 			}
@@ -85519,7 +85519,7 @@ func validateBeginChangeResultDependencyCheckTransportJSONValue(path string, val
 		case "state":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "running: Go is selecting the dependencies; only a running check can be stopped. stopping: the owner stopped it and Highbay is ending its commands. stopped: the owner stopped it, and it starts again only with retry_repository_check. failed: Go could not select the dependencies. passed: the dependencies are selected and the next check is starting.",
+				typed[key], "Running means Go is selecting dependencies and the owner can stop the check. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
 			); err != nil {
 				return err
 			}

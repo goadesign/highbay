@@ -28,6 +28,9 @@ const (
 	repairCandidateModule = "candidate"
 	// repairHybridModule names the candidate with the original tests restored.
 	repairHybridModule = "hybrid"
+	// repairCleanupWarning tells the worker and owner how to replace a check
+	// whose outcome is readable but cannot be used for approval.
+	repairCleanupWarning = unverifiedCheckCleanup + " Run a fresh check before continuing."
 )
 
 // goaValidationLocation matches the declaration prefix Goa prints for
@@ -45,7 +48,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 	var originalFiles, candidateFiles, originalTests []baselineFile
 	var shared bool
 	var unparsable error
-	checked := c.runRepairVerdict(ctx, checkID, func(work context.Context) (checkHelperResult, error) {
+	checked, candidateNeedsFreshCheck := c.runRepairVerdict(ctx, checkID, func(work context.Context) (checkHelperResult, error) {
 		return c.runExportedModuleCheck(work, checkID, checkToolRepair, func(root string, evidence *os.Root) (string, error) {
 			if err := captureRepositoryDiff(work, repair.Repo, string(repair.Target.Commit),
 				string(repair.Candidate.Commit), evidence); err != nil {
@@ -93,14 +96,17 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 		})
 	})
 	check := checked.Repair
-	if unparsable != nil && check.State == "passed" {
+	if !candidateNeedsFreshCheck && unparsable != nil && check.State == "passed" {
 		check = repairSetupFailure(checkID, validText([]byte(clipText(incompleteImportReview(unparsable).Error(), 1500))))
 	}
 	candidate.CandidateCheck = check
-	if check.State != "passed" {
+	if candidateNeedsFreshCheck || check.State != "passed" {
 		c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) {
 			current.State = "working"
-			if check.State == "interrupted" && (ctx.Err() != nil || c.serverCtx.Err() != nil) {
+			if candidateNeedsFreshCheck {
+				candidate.OriginalTestProof = checked.OriginalTestProof
+				current.Message = repairCleanupWarning
+			} else if check.State == "interrupted" && (ctx.Err() != nil || c.serverCtx.Err() != nil) {
 				current.State = "interrupted"
 			}
 			current.Candidate = &candidate
@@ -109,12 +115,13 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 		return
 	}
 	proof := checked.OriginalTestProof
+	var originalNeedsFreshCheck bool
 	if !shared {
 		originalID := newOperationID()
 		candidate.OriginalTestProof = repairSetupFailure(originalID, "Checking the starting commit's original tests and fixtures.")
 		candidate.OriginalTestProof.State = "running"
 		c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) { current.Candidate = &candidate })
-		original := c.runRepairVerdict(ctx, originalID, func(work context.Context) (checkHelperResult, error) {
+		original, needsFreshCheck := c.runRepairVerdict(ctx, originalID, func(work context.Context) (checkHelperResult, error) {
 			return c.runExportedModuleCheck(work, originalID, checkToolOriginalTests, func(root string, _ *os.Root) (string, error) {
 				if err := stageDeclaredTestModules(work, repair.Repo, root, originalFiles); err != nil {
 					return "", err
@@ -136,11 +143,14 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 			})
 		})
 		proof = original.Repair
+		originalNeedsFreshCheck = needsFreshCheck
 	}
 	candidate.OriginalTestProof = proof
 	c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) {
 		current.State = "working"
-		if originalRepairProofComplete(proof) {
+		if originalNeedsFreshCheck {
+			current.Message = repairCleanupWarning
+		} else if originalRepairProofComplete(proof) {
 			current.State = "ready_for_approval"
 		} else if proof != nil && proof.State == "interrupted" && (ctx.Err() != nil || c.serverCtx.Err() != nil) {
 			current.State = "interrupted"
@@ -153,20 +163,22 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 func (c *ControlPlane) runRepairModuleCheck(
 	ctx context.Context, opID, tool string,
 	export func(ctx context.Context, source string, evidence *os.Root) (string, error),
-) *genhighbay.RepairCheck {
-	checked := c.runRepairVerdict(ctx, opID, func(work context.Context) (checkHelperResult, error) {
+) (*genhighbay.RepairCheck, bool) {
+	checked, needsFreshCheck := c.runRepairVerdict(ctx, opID, func(work context.Context) (checkHelperResult, error) {
 		return c.runExportedModuleCheck(work, opID, tool, func(source string, evidence *os.Root) (string, error) {
 			return export(work, source, evidence)
 		})
 	})
-	return checked.Repair
+	return checked.Repair, needsFreshCheck
 }
 
 // runRepairVerdict turns one supervised check result into a public verdict.
+// A true second result means the verdict is evidence only and a fresh check
+// is required before starting another check or accepting this candidate.
 // Only the server can distinguish the deadline from a shutdown.
 func (c *ControlPlane) runRepairVerdict(
 	ctx context.Context, opID string, run func(context.Context) (checkHelperResult, error),
-) checkHelperResult {
+) (checkHelperResult, bool) {
 	work, cancel := c.checkDeadline(ctx)
 	defer cancel()
 	result, err := run(work)
@@ -179,15 +191,31 @@ func (c *ControlPlane) runRepairVerdict(
 		span := trace.SpanFromContext(ctx)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, message)
-		return checkHelperResult{Repair: repairSetupFailure(opID, message)}
+		return checkHelperResult{Repair: repairSetupFailure(opID, message)}, false
+	}
+	var kept *checkFilesKept
+	if errors.As(err, &kept) && kept.cause == nil {
+		result = kept.result
+		check := result.Repair
+		// When one run covered both sets of tests, the reader shows the
+		// original proof in their shared row.
+		if result.OriginalTestProof != nil {
+			check = result.OriginalTestProof
+		}
+		message := repairCleanupWarning
+		if check.Message != nil {
+			message = clipText(*check.Message, 2000-len(message)-1) + " " + message
+		}
+		check.Message = &message
+		return result, true
 	}
 	// A returned request refusal is already the check's outcome, even if the
 	// server stops or the deadline expires before it can publish that result.
 	if err != nil && (cause == nil || expectedRequestRefusal(err)) {
-		return checkHelperResult{Repair: repairSetupFailure(opID, validText([]byte(clipText(err.Error(), 1500))))}
+		return checkHelperResult{Repair: repairSetupFailure(opID, validText([]byte(clipText(err.Error(), 1500))))}, false
 	}
 	if cause == nil || (err == nil && check.State != "interrupted") {
-		return result
+		return result, false
 	}
 	var message string
 	switch {
@@ -202,7 +230,7 @@ func (c *ControlPlane) runRepairVerdict(
 		check = repairSetupFailure(opID, message)
 	}
 	check.State, check.Message = "interrupted", &message
-	return checkHelperResult{Repair: check}
+	return checkHelperResult{Repair: check}, false
 }
 
 // checkRepairDesign evaluates the committed design and its replacement modules

@@ -5,6 +5,7 @@ package controlplane
 
 import (
 	"context"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -21,6 +22,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/repoclass"
+	"github.com/goadesign/highbay/internal/testmodule"
 )
 
 // savedDependencyCheck is a project server with a dependency check saved as
@@ -752,15 +754,7 @@ func TestDependencyCheckResultStandsOnceItsFilesAreRecovered(t *testing.T) {
 	})
 	// The check claims a short temporary folder only where the host has one
 	// on the data volume; without it there is no folder for recovery to find.
-	probe := &checkOperation{id: newOperationID()}
-	probe.dir = filepath.Join(s.cp.checkWorkDir, probe.id)
-	require.NoError(t, os.MkdirAll(s.cp.checkWorkDir, 0o700))
-	lock, err := lockNewOperationDir(probe.dir)
-	require.NoError(t, err)
-	require.NoError(t, probe.prepareScratch(lock, ""))
-	claimed := probe.scratchDir != ""
-	require.NoError(t, discardUnstartedCheck(lock))
-	if !claimed {
+	if !checkClaimsShortScratch(t, s.cp.checkWorkDir) {
 		t.Skip("the test host has no short executable directory on the data volume")
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -774,6 +768,101 @@ func TestDependencyCheckResultStandsOnceItsFilesAreRecovered(t *testing.T) {
 	require.NoError(t, err)
 	assert.NoDirExists(t, filepath.Join(parent, checkScratchLeaf(s.pending.OpID)), "recovery removed the recorded folder")
 	assert.NoFileExists(t, filepath.Join(s.dir, checkScratchFile))
+}
+
+// TestDependencyCheckKeepsObservedVersionsUntilRetry follows the saved
+// request through an unverified cleanup, reopening Discover, and retrying
+// until a verified check offers the dependency repair.
+func TestDependencyCheckKeepsObservedVersionsUntilRetry(t *testing.T) {
+	update := testmodule.HighbayVersion(t, "goa.design/goa/v3")
+	for _, tc := range []struct{ name, selected, message string }{
+		{"compatible", "v3.99.0", "Go selected compatible design dependencies."},
+		{"below the floor", "v3.20.0", "goa.design/goa/v3 uses v3.20.0. Highbay would update it to " + update + "."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			checkGo, bin := newFakeEvaluatorGo(t)
+			start := checkGo.checkHelper(t)
+			var hold atomic.Bool
+			hold.Store(true)
+			s := newSavedDependencyCheck(t, func() *exec.Cmd {
+				cmd := start()
+				if hold.Load() {
+					cmd.Env = append(cmd.Env, checkHelperScratchFaultEnv+"="+checkScratchFaultReceiptRemoved)
+				}
+				return cmd
+			})
+			if !checkClaimsShortScratch(t, s.cp.checkWorkDir) {
+				t.Skip("the test host has no short executable directory on the data volume")
+			}
+			scratch := ownHeldCheckScratch(t, s.pending.OpID)
+			checkGo.mu.Lock()
+			goEnv := checkGo.onRun
+			checkGo.mu.Unlock()
+			checkGo.setOnRun(func(command *checkGoCommand) (string, string, int) {
+				if command.Args[0] == "list" {
+					version := "v3.20.0"
+					if hold.Load() {
+						version = tc.selected
+					}
+					return fmt.Sprintf(`{"Path":"goa.design/goa/v3","Version":%q}`+"\n", version), "", 0
+				}
+				return goEnv(command)
+			})
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			s.cp.mu.Lock()
+			s.cp.activeAdoptionBaseline = s.pending.OpID
+			s.cp.mu.Unlock()
+			brief := s.saveRequest(t, s.target.Commit, "80db091c-1a0c-4a57-96b3-c0119dede585")
+			require.NoError(t, s.cp.finishAdoptionDependencyCheck(s.user, s.insp, s.pending))
+			require.NotEmpty(t, checkGo.recorded())
+			require.DirExists(t, scratch, "the helper left the check's scratch")
+
+			readHeld := func() *genhighbay.DependencyCheck {
+				view, err := s.cp.GetWorkspace(s.user)
+				require.NoError(t, err)
+				require.EqualValues(t, "retry_design_dependencies", view.Adoption.NextAction)
+				assert.Nil(t, view.Adoption.Repository.DependencyFloorBlock)
+				assert.Nil(t, view.Adoption.Baseline)
+				assert.Nil(t, view.Adoption.UnconfirmedCheck)
+				held := view.Adoption.DependencyCheck
+				require.NotNil(t, held)
+				assert.Equal(t, s.pending.OpID, held.OpID)
+				assert.EqualValues(t, "failed", held.State)
+				require.NotNil(t, held.Message)
+				assert.Contains(t, *held.Message, tc.message)
+				assert.Contains(t, *held.Message, "could not verify removal")
+				assert.NotContains(t, *held.Message, scratch)
+				return held
+			}
+			held := readHeld()
+			s.restart(t)
+			assert.Equal(t, held, readHeld())
+			commands := len(checkGo.recorded())
+			_, err := s.cp.StartTestRepair(s.user, &genhighbay.StartTestRepairPayload{Commit: s.target.Commit})
+			assertRefusalSays(t, err, "unprocessable", "retry the dependency check in Discover")
+			assert.Len(t, checkGo.recorded(), commands, "a held check must not start another Go probe")
+
+			hold.Store(false)
+			_, err = s.cp.StartSavedRepositoryBrief(s.user, &genhighbay.StartSavedRepositoryBriefPayload{
+				ChangeID: brief.ChangeID, Commit: s.target.Commit,
+				Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
+			})
+			require.NoError(t, err)
+			s.cp.work.wait(checkWork)
+			view, err := s.cp.GetWorkspace(s.user)
+			require.NoError(t, err)
+			require.EqualValues(t, "prepare_dependency_update", view.Adoption.NextAction)
+			assert.Nil(t, view.Adoption.DependencyCheck)
+			require.NotNil(t, view.Adoption.Repository.DependencyFloorBlock)
+			assert.NotEqual(t, held.OpID, s.load(t).Dependencies.OpID)
+			repair, err := s.cp.StartTestRepair(s.user, &genhighbay.StartTestRepairPayload{Commit: s.target.Commit})
+			require.NoError(t, err)
+			reason, ok := repair.Reason.AsDependencyFloor()
+			require.True(t, ok)
+			assert.Equal(t, view.Adoption.Repository.DependencyFloorBlock, reason)
+			s.cp.work.wait(checkWork)
+		})
+	}
 }
 
 // newSavedDependencyCheck starts a project server with helper as its check

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -296,11 +297,21 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 
 	team := testTeamBinding()
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	startCheck := daemon.checkHelper(t)
+	var holdCheckIn atomic.Int32
 	options := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: module, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: daemon.checkHelper(t), CheckTimeout: time.Minute,
+		CheckTimeout: time.Minute,
+		CheckHelper: func() *exec.Cmd {
+			cmd := startCheck()
+			if holdCheckIn.Load() > 0 && holdCheckIn.Add(-1) == 0 {
+				cmd.Env = append(cmd.Env, checkHelperScratchFaultEnv+"="+checkScratchFaultReceiptRemoved)
+			}
+			return cmd
+		},
 	}
 	cp := newControlPlane(t, options)
+	shortScratch := checkClaimsShortScratch(t, cp.checkWorkDir)
 	request := &genhighbay.StartTestRepairPayload{Commit: base}
 	_, err := cp.StartTestRepair(user, request)
 	require.ErrorContains(t, err, "run the current commit's baseline")
@@ -451,6 +462,46 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	_, incompleteAvailable := incomplete.TestRepair.Approval.AsAvailable()
 	assert.False(t, incompleteAvailable, "one test run cannot hide a missing starting test package")
 	originalProof.Store(0)
+	checkHeldRepair := func() *genhighbay.TestRepair {
+		t.Helper()
+		view, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		held := view.TestRepair
+		require.NotNil(t, held)
+		assert.EqualValues(t, "working", held.State)
+		require.NotNil(t, held.Message)
+		assert.Contains(t, *held.Message, "could not verify removal")
+		_, available := held.Approval.AsAvailable()
+		assert.False(t, available)
+		workerView, err := cp.GetTestRepairAssignment(worker)
+		require.NoError(t, err)
+		proof := workerView.Progress.OriginalTestProof
+		require.NotNil(t, proof)
+		require.NotNil(t, proof.Message)
+		assert.Contains(t, *proof.Message, "Run a fresh check")
+		assert.Equal(t, held.Candidate.OriginalTestProof.OpID, proof.OpID)
+		return held
+	}
+	if shortScratch {
+		repairRuns.Store(0)
+		holdCheckIn.Store(1)
+		check, err := cp.CheckTestRepair(worker)
+		require.NoError(t, err)
+		scratch := ownHeldCheckScratch(t, check.CandidateCheck.OpID)
+		cp.work.wait(checkWork)
+		require.DirExists(t, scratch)
+		held := checkHeldRepair()
+		proof := held.Candidate.OriginalTestProof
+		require.NotNil(t, proof)
+		assert.EqualValues(t, "passed", held.Candidate.CandidateCheck.State)
+		assert.EqualValues(t, "passed", proof.State)
+		assert.Equal(t, check.CandidateCheck.OpID, proof.OpID)
+		assert.EqualValues(t, 1, repairRuns.Load(), "the held shared result never starts another check")
+		require.NoError(t, cp.Close())
+		cp = newControlPlane(t, options)
+		cp.work.wait(checkWork)
+		assert.Equal(t, held.Candidate, checkHeldRepair().Candidate)
+	}
 	repairRuns.Store(0)
 	_, err = cp.CheckTestRepair(worker)
 	require.NoError(t, err)
@@ -459,6 +510,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, shared.TestRepair.Candidate.OriginalTestProof)
 	assert.Equal(t, genhighbay.TestRepairState("ready_for_approval"), shared.TestRepair.State)
+	assert.Nil(t, shared.TestRepair.Message, "a fresh check replaces the cleanup warning")
 	assert.Equal(t, shared.TestRepair.Candidate.CandidateCheck.OpID, shared.TestRepair.Candidate.OriginalTestProof.OpID)
 	assert.EqualValues(t, 1, repairRuns.Load(), "identical inputs require one actual test invocation")
 	assert.Positive(t, candidateDownloads.Load())
@@ -521,6 +573,21 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 		assert.False(t, available)
 	}
 	originalProof.Store(0)
+	if shortScratch {
+		holdCheckIn.Store(2)
+		_, err = cp.CheckTestRepair(worker)
+		require.NoError(t, err)
+		cp.work.wait(checkWork)
+		held := checkHeldRepair()
+		proof := held.Candidate.OriginalTestProof
+		require.NotNil(t, proof)
+		require.DirExists(t, ownHeldCheckScratch(t, proof.OpID))
+		assert.NotEqual(t, held.Candidate.CandidateCheck.OpID, proof.OpID)
+		assert.EqualValues(t, "passed", held.Candidate.CandidateCheck.State)
+		assert.EqualValues(t, "failed", proof.State)
+		require.Len(t, proof.FailedPackages, 1)
+		assert.Equal(t, []string{"TestStartingBehavior"}, proof.FailedPackages[0].FailedTests)
+	}
 	repairRuns.Store(0)
 	initialCheck, err := cp.CheckTestRepair(worker)
 	require.NoError(t, err)

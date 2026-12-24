@@ -4718,14 +4718,15 @@ type BeginChangeResultDependencyCheckTransport struct {
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
-	// running: Go is selecting the dependencies; only a running check can be
-	// stopped. stopping: the owner stopped it and Highbay is ending its commands.
-	// stopped: the owner stopped it, and it starts again only with
-	// retry_repository_check. failed: Go could not select the dependencies.
-	// passed: the dependencies are selected and the next check is starting.
+	// Running means Go is selecting dependencies and the owner can stop the check.
+	// Stopping means Highbay is ending the commands after the owner's stop. A
+	// stopped check restarts only with retry_repository_check. Failed means the
+	// check could not advance design. Passed means the next check is starting with
+	// the selected dependencies.
 	State *string `json:"state"`
-	// Why Go could not select the dependencies and what the owner can do before
-	// retrying. Present exactly when the state is failed.
+	// Why the check could not advance design, any dependency evidence it
+	// collected, and what the owner can do before retrying. Present exactly when
+	// the state is failed.
 	Message *string `json:"message,omitempty"`
 }
 
@@ -6253,14 +6254,15 @@ type BeginMigrationChangeResultDependencyCheckTransport struct {
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
-	// running: Go is selecting the dependencies; only a running check can be
-	// stopped. stopping: the owner stopped it and Highbay is ending its commands.
-	// stopped: the owner stopped it, and it starts again only with
-	// retry_repository_check. failed: Go could not select the dependencies.
-	// passed: the dependencies are selected and the next check is starting.
+	// Running means Go is selecting dependencies and the owner can stop the check.
+	// Stopping means Highbay is ending the commands after the owner's stop. A
+	// stopped check restarts only with retry_repository_check. Failed means the
+	// check could not advance design. Passed means the next check is starting with
+	// the selected dependencies.
 	State *string `json:"state"`
-	// Why Go could not select the dependencies and what the owner can do before
-	// retrying. Present exactly when the state is failed.
+	// Why the check could not advance design, any dependency evidence it
+	// collected, and what the owner can do before retrying. Present exactly when
+	// the state is failed.
 	Message *string `json:"message,omitempty"`
 }
 
@@ -14544,14 +14546,15 @@ type GetBriefResultDependencyCheckTransport struct {
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
-	// running: Go is selecting the dependencies; only a running check can be
-	// stopped. stopping: the owner stopped it and Highbay is ending its commands.
-	// stopped: the owner stopped it, and it starts again only with
-	// retry_repository_check. failed: Go could not select the dependencies.
-	// passed: the dependencies are selected and the next check is starting.
+	// Running means Go is selecting dependencies and the owner can stop the check.
+	// Stopping means Highbay is ending the commands after the owner's stop. A
+	// stopped check restarts only with retry_repository_check. Failed means the
+	// check could not advance design. Passed means the next check is starting with
+	// the selected dependencies.
 	State *string `json:"state"`
-	// Why Go could not select the dependencies and what the owner can do before
-	// retrying. Present exactly when the state is failed.
+	// Why the check could not advance design, any dependency evidence it
+	// collected, and what the owner can do before retrying. Present exactly when
+	// the state is failed.
 	Message *string `json:"message,omitempty"`
 }
 

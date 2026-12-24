@@ -20,7 +20,7 @@ func (c *ControlPlane) checkLegacyCandidate(ctx context.Context, start migration
 	cleanup := *migration.Cleanup
 	commit := string(cleanup.Candidate.Commit)
 	opID := cleanup.Candidate.ModuleCheck.OpID
-	report := c.runRepairModuleCheck(ctx, opID, checkToolRepair, func(work context.Context, dir string, evidence *os.Root) (string, error) {
+	report, needsFreshCheck := c.runRepairModuleCheck(ctx, opID, checkToolRepair, func(work context.Context, dir string, evidence *os.Root) (string, error) {
 		if err := captureRepositoryDiff(work, migration.Repo, string(cleanup.Base), commit, evidence); err != nil {
 			return "", err
 		}
@@ -40,10 +40,12 @@ func (c *ControlPlane) checkLegacyCandidate(ctx context.Context, start migration
 	// A finished verdict, such as a machine without Go, is saved for this
 	// candidate even while the server stops. Only a check the stop ended
 	// leaves the cleanup interrupted.
-	if report.State != "passed" {
+	if needsFreshCheck || report.State != "passed" {
 		c.updateLegacyCleanup(start, "checking", func(current *legacyCleanupRecord) {
 			current.State = "working"
-			if stopping && report.State == "interrupted" {
+			if needsFreshCheck {
+				current.Message = repairCleanupWarning
+			} else if stopping && report.State == "interrupted" {
 				current.State = "interrupted"
 			}
 			current.Candidate.ModuleCheck = report

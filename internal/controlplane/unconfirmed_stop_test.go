@@ -125,12 +125,13 @@ func TestRepairCheckSavesTheStop(t *testing.T) {
 	assert.Equal(t, stopped, design.Message)
 	assert.Nil(t, output, "no design output is saved for a check that did not finish")
 	require.ErrorAs(t, stoppedErr, new(*procgroup.StopError), "the stop ends the candidate check")
-	verdict := cp.runRepairVerdict(ctx, opID, func(context.Context) (checkHelperResult, error) {
+	verdict, needsFreshCheck := cp.runRepairVerdict(ctx, opID, func(context.Context) (checkHelperResult, error) {
 		expire(errCheckTimeLimit)
 		return checkHelperResult{}, stoppedErr
 	})
 	span.End()
 
+	assert.False(t, needsFreshCheck)
 	require.NotNil(t, verdict.Repair)
 	assert.Equal(t, "setup_failed", verdict.Repair.State)
 	assert.Equal(t, new(stopped), verdict.Repair.Message)
@@ -156,10 +157,11 @@ func TestRepairCheckReadsAKeptMarker(t *testing.T) {
 	interrupted := repairSetupFailure(newOperationID(), "The check was canceled before it finished.")
 	interrupted.State = "interrupted"
 	standInCheckHelper(t, cp, checkHelperResult{Repair: interrupted})
-	check := cp.runRepairModuleCheck(t.Context(), newOperationID(), checkToolRepair,
+	check, needsFreshCheck := cp.runRepairModuleCheck(t.Context(), newOperationID(), checkToolRepair,
 		func(_ context.Context, source string, _ *os.Root) (string, error) {
 			return "", os.WriteFile(filepath.Join(source, "go.mod"), []byte("module example.test/source\n"), 0o600)
 		})
+	assert.False(t, needsFreshCheck)
 	require.NotNil(t, check)
 	assert.Equal(t, "setup_failed", check.State)
 	assert.Equal(t, new("Highbay could not confirm that the repair check's Go commands stopped, so it kept their "+

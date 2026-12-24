@@ -49,7 +49,7 @@ func (c *ControlPlane) resumeTestRepair() {
 			}
 			return
 		}
-		repair.State, repair.Message = "preparing", ""
+		repair.State = "preparing"
 		if err := c.cards.saveTestRepair(repair); err != nil {
 			otel.Handle(err)
 			return

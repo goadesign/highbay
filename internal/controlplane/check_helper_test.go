@@ -513,6 +513,31 @@ func readExportedSpans(t *testing.T, path string) []exportedSpan {
 	return spans
 }
 
+// checkClaimsShortScratch reports whether this test host can give a helper a
+// short executable scratch folder on the operation's data volume.
+func checkClaimsShortScratch(t *testing.T, workDir string) bool {
+	t.Helper()
+	opID := newOperationID()
+	probe := &checkOperation{id: opID, dir: filepath.Join(workDir, opID)}
+	require.NoError(t, os.MkdirAll(workDir, 0o700))
+	lock, err := lockNewOperationDir(probe.dir)
+	require.NoError(t, err)
+	require.NoError(t, probe.prepareScratch(lock, ""))
+	require.NoError(t, discardUnstartedCheck(lock))
+	return probe.scratchDir != ""
+}
+
+// ownHeldCheckScratch returns the short folder of a fixture-owned operation
+// and takes responsibility for removing it when the test ends.
+func ownHeldCheckScratch(t *testing.T, opID string) string {
+	t.Helper()
+	parent, err := abspath.Eval(tempLinkRoot)
+	require.NoError(t, err)
+	scratch := filepath.Join(parent, checkScratchLeaf(opID))
+	t.Cleanup(func() { assert.NoError(t, os.RemoveAll(scratch)) })
+	return scratch
+}
+
 // failCheckScratchRemoval is a check helper's removal of the files of the
 // operation lock holds that fails as fault says: it removes the active
 // marker, as the removal does first, then reports checkScratchFault. For

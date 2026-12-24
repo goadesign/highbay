@@ -303,10 +303,10 @@ var DependencyCheck = Type("DependencyCheck", func() {
 		Pattern("^[0-9a-f]{32}$")
 	})
 	Attribute("commit", RepositoryCommit, "Exact commit whose dependencies Go selects.")
-	Attribute("state", String, "running: Go is selecting the dependencies; only a running check can be stopped. stopping: the owner stopped it and Highbay is ending its commands. stopped: the owner stopped it, and it starts again only with retry_repository_check. failed: Go could not select the dependencies. passed: the dependencies are selected and the next check is starting.", func() {
+	Attribute("state", String, "Running means Go is selecting dependencies and the owner can stop the check. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.", func() {
 		Enum("running", "stopping", "stopped", "failed", "passed")
 	})
-	Attribute("message", String, "Why Go could not select the dependencies and what the owner can do before retrying. Present exactly when the state is failed.", func() {
+	Attribute("message", String, "Why the check could not advance design, any dependency evidence it collected, and what the owner can do before retrying. Present exactly when the state is failed.", func() {
 		MinLength(1)
 	})
 	Required("op_id", "commit", "state")

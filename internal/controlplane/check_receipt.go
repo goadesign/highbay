@@ -28,10 +28,10 @@ type (
 
 	// checkFilesKept reports an exited check whose Go commands stopped but
 	// whose files Highbay has not verified are removed. Its verdict waits:
-	// startCheckHelper returns it in place of the helper's answer, and the
-	// baseline saves that answer as cleanup_pending or cleanup_unverified.
-	// Other callers receive the original helper error or a public cleanup
-	// message. The server traces the raw recovery details before returning it.
+	// startCheckHelper returns it in place of the helper's answer. The
+	// baseline can settle its saved answer after recovery. Repair, legacy
+	// cleanup, and adoption keep the verdict as evidence for a fresh check.
+	// The server traces raw recovery details before returning it.
 	checkFilesKept struct {
 		// result is the helper's answer when cause is nil.
 		result checkHelperResult
@@ -93,6 +93,9 @@ const (
 )
 
 const (
+	// unverifiedCheckCleanup is the public explanation when Highbay lacks
+	// proof that the temporary files of a stopped check were removed.
+	unverifiedCheckCleanup = "Highbay could not verify removal of the check's temporary files."
 	// checkHeldFile is the receipt of a stopped check whose recorded folder
 	// is not verified removed.
 	checkHeldFile = "execution-held.json"
@@ -135,7 +138,7 @@ func (k *checkFilesKept) Error() string {
 	if k.cause != nil {
 		return k.cause.Error()
 	}
-	return "Highbay could not verify removal of the check's temporary files."
+	return unverifiedCheckCleanup
 }
 
 // Unwrap returns the helper's own error, so callers keep reading its service

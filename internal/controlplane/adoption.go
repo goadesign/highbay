@@ -506,8 +506,9 @@ func (c *ControlPlane) designReadiness(
 			state.Repository.DependencyFloorBlock = result.Block
 			state.NextAction = "prepare_dependency_update"
 		case result != nil && result.retriedByPerson():
+			message := result.failureMessage()
 			state.DependencyCheck = &genhighbay.DependencyCheck{
-				OpID: result.OpID, Commit: target.Commit, State: "failed", Message: &result.Message,
+				OpID: result.OpID, Commit: target.Commit, State: "failed", Message: &message,
 			}
 			state.NextAction = "retry_design_dependencies"
 		case result != nil && result.State == "missing_manifest":
@@ -906,11 +907,13 @@ func validateSavedDependencyCheck(check *adoptionDependencies) error {
 		if check.StartedAt.IsZero() {
 			return errors.New("saved dependency check has no start time")
 		}
-	case "update":
-		if err := genhighbay.ValidateDependencyFloorBlockValue(check.Block); err != nil {
-			return fmt.Errorf("invalid saved dependency update: %w", err)
+	case "update", "failed":
+		if check.State == "update" || check.Block != nil {
+			if err := genhighbay.ValidateDependencyFloorBlockValue(check.Block); err != nil {
+				return fmt.Errorf("invalid saved dependency update: %w", err)
+			}
 		}
-	case "passed", "missing_manifest", "failed", "stopped":
+	case "passed", "missing_manifest", "stopped":
 	default:
 		return fmt.Errorf("invalid dependency check state %q", check.State)
 	}

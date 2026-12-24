@@ -3111,14 +3111,15 @@ type DependencyCheck struct {
 	OpID string
 	// Exact commit whose dependencies Go selects.
 	Commit RepositoryCommit
-	// running: Go is selecting the dependencies; only a running check can be
-	// stopped. stopping: the owner stopped it and Highbay is ending its commands.
-	// stopped: the owner stopped it, and it starts again only with
-	// retry_repository_check. failed: Go could not select the dependencies.
-	// passed: the dependencies are selected and the next check is starting.
+	// Running means Go is selecting dependencies and the owner can stop the check.
+	// Stopping means Highbay is ending the commands after the owner's stop. A
+	// stopped check restarts only with retry_repository_check. Failed means the
+	// check could not advance design. Passed means the next check is starting with
+	// the selected dependencies.
 	State string
-	// Why Go could not select the dependencies and what the owner can do before
-	// retrying. Present exactly when the state is failed.
+	// Why the check could not advance design, any dependency evidence it
+	// collected, and what the owner can do before retrying. Present exactly when
+	// the state is failed.
 	Message *string
 }
 
@@ -16588,14 +16589,15 @@ type jsonDependencyCheckTransport struct {
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
-	// running: Go is selecting the dependencies; only a running check can be
-	// stopped. stopping: the owner stopped it and Highbay is ending its commands.
-	// stopped: the owner stopped it, and it starts again only with
-	// retry_repository_check. failed: Go could not select the dependencies.
-	// passed: the dependencies are selected and the next check is starting.
+	// Running means Go is selecting dependencies and the owner can stop the check.
+	// Stopping means Highbay is ending the commands after the owner's stop. A
+	// stopped check restarts only with retry_repository_check. Failed means the
+	// check could not advance design. Passed means the next check is starting with
+	// the selected dependencies.
 	State *string `json:"state"`
-	// Why Go could not select the dependencies and what the owner can do before
-	// retrying. Present exactly when the state is failed.
+	// Why the check could not advance design, any dependency evidence it
+	// collected, and what the owner can do before retrying. Present exactly when
+	// the state is failed.
 	Message *string `json:"message,omitempty"`
 }
 
@@ -148739,7 +148741,7 @@ func validateArchitectBriefJSONValue24(path string, value any, description strin
 		case "message":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Why Go could not select the dependencies and what the owner can do before retrying. Present exactly when the state is failed.",
+				typed[key], "Why the check could not advance design, any dependency evidence it collected, and what the owner can do before retrying. Present exactly when the state is failed.",
 			); err != nil {
 				return err
 			}
@@ -148753,7 +148755,7 @@ func validateArchitectBriefJSONValue24(path string, value any, description strin
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "running: Go is selecting the dependencies; only a running check can be stopped. stopping: the owner stopped it and Highbay is ending its commands. stopped: the owner stopped it, and it starts again only with retry_repository_check. failed: Go could not select the dependencies. passed: the dependencies are selected and the next check is starting.",
+				typed[key], "Running means Go is selecting dependencies and the owner can stop the check. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
 			); err != nil {
 				return err
 			}
