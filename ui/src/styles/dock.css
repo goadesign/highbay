@@ -103,10 +103,14 @@
 /* Where the panel sits follows the window width only, so it never changes
    sides while the person works: below the stage, or at the stage's right on
    a window of 1360 px and wider (pane-slot.ts reads the same width), where
-   the stage keeps at least 920 px beside the 440 px panel. Moving restyles
+   the stage keeps at least 920 px beside the resizable panel. Moving restyles
    the same elements, so every tab, draft, terminal and reading place stays.
    An expanded terminal covers the stage in both places. */
 @media (min-width: 1360px) {
+  #highbay-workspace-view {
+    --dock-width: clamp(var(--dock-width-minimum), var(--dock-preferred-width, var(--dock-side-width)), var(--dock-width-maximum));
+  }
+
   /* Read by dock.tsx: a panel at the right takes no height from the stage. */
   .ui-dock:is([data-state="open"], [data-state="closing"]):not([data-expanded="true"]) {
     --dock-place: right;
@@ -115,7 +119,7 @@
   /* The stage, its container queries and its centring use the width left
      beside the panel (frame.css reserves it). */
   #highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden], [data-expanded="true"])) {
-    --workspace-dock-w: var(--dock-side-width);
+    --workspace-dock-w: var(--dock-width);
   }
 
   .ui-dock:is([data-state="open"], [data-state="closing"]):not([data-expanded="true"]) {
@@ -123,7 +127,9 @@
     inset-block: var(--topbar-h) 0;
     inset-inline: auto 0;
     z-index: 24;
-    inline-size: var(--dock-side-width);
+    inline-size: var(--dock-width);
+    min-inline-size: var(--dock-width-minimum);
+    max-inline-size: var(--dock-width-maximum);
     block-size: auto;
     min-block-size: 0;
     max-block-size: none;
@@ -134,7 +140,25 @@
 
   .ui-dock[data-state="closing"]:not([data-expanded="true"]) { transform: translateX(100%); }
 
-  .ui-dock:is([data-state="open"], [data-state="closing"]):not([data-expanded="true"]) .ui-dock-grip { display: none; }
+  .ui-dock[data-state="open"]:not([data-expanded="true"]) .ui-dock-grip {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: -6px;
+    z-index: 1;
+    inline-size: 12px;
+    block-size: auto;
+    margin: 0;
+    cursor: ew-resize;
+  }
+  .ui-dock[data-state="open"]:not([data-expanded="true"]) .ui-dock-grip::before {
+    inline-size: 2px;
+    block-size: 100%;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .ui-dock[data-state="open"]:not([data-expanded="true"]) .ui-dock-grip:is(:hover, :focus-visible)::before,
+  .ui-dock[data-state="open"][data-dragging="true"] .ui-dock-grip::before { background: var(--accent); }
   .ui-dock[data-state="open"]:not([data-expanded="true"]) .ui-dock-header { padding: 0 var(--s4); }
   .ui-dock[data-state="open"][data-tab="channel"]:not([data-expanded="true"]) .ui-dock-content { padding-inline: var(--s4); }
   .ui-dock[data-state="open"]:not([data-expanded="true"]) .ui-dock-window > .icon { transform: rotate(-90deg); }
@@ -172,7 +196,7 @@
   min-height: 0;
 }
 
-.ui-dock[data-state="open"][data-dragging] {
+.ui-dock[data-state="open"][data-dragging]:has(> .ui-dock-grip[aria-orientation="horizontal"]) {
   block-size: var(--dock-preferred-height);
 }
 
@@ -194,6 +218,8 @@
   border-radius: var(--r-pill);
   background: var(--border-strong);
 }
+
+.ui-dock-grip:is(:hover, :focus-visible)::before { background: var(--accent); }
 
 .ui-dock-header {
   display: flex;

@@ -118,6 +118,8 @@ happening, whether they need to do anything, and what they can do if they want t
      stage, or at its right on a window of 1360 px and wider, where the stage
      keeps at least 920 px. The window's width alone decides the place, so
      the panel never changes sides while the person works.
+     Resize it at the edge with a pointer or with the separator's arrow keys.
+     Right width and bottom height are saved separately across layouts.
      Activity shows work outside the current stage. An agent's card shows their
      state and checklist and opens the questions for their request. Open the
      original question in Project channel from the selected card. Without

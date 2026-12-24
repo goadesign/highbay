@@ -131,6 +131,10 @@
      (detail-pane.css). */
   --workspace-pane-w: 0px;
   --dock-side-width: 440px;
+  --dock-width-minimum: 360px;
+  --dock-width-maximum: calc(100dvw - 920px);
+  --dock-preferred-width: initial;
+  --dock-width: var(--dock-side-width);
   /* Project channel's reading column; the panel header below the stage aligns to it. */
   --channel-column-w: 840px;
   --workspace-activity-h: 0px;
