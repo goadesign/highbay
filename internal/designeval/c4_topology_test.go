@@ -101,11 +101,12 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 		"acceptance/hooks.go": fixture.hooks,
 	}))
 	binary := filepath.Join(dir, "evaluator")
-	buildEnv := append(GoEnv(), "GOCACHE="+testmodule.CompilerCache(t), "GOPROXY=off")
+	fixtureEnv := append(GoEnv(), "GOCACHE="+testmodule.CompilerCache(t))
+	buildEnv := append(slices.Clone(fixtureEnv), "GOPROXY=off")
 	build := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "-o", binary, "./gen/cmd/design-evals")
 	build.Dir = dir
 	build.Env = buildEnv
-	resolveGeneratedFixturePackages(t, dir, buildEnv, "./gen/cmd/design-evals")
+	resolveGeneratedFixturePackages(t, dir, fixtureEnv, "./gen/cmd/design-evals")
 	out, err := build.CombinedOutput()
 	require.NoError(t, err, "%s", out)
 	describe := exec.CommandContext(t.Context(), binary, "--describe")
@@ -135,7 +136,7 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	t.Cleanup(func() { assert.NoError(t, project.Close()) })
 	_, err = genpublish.Publish(t.Context(), project, candidateCode)
 	require.NoError(t, err)
-	resolveGeneratedFixturePackages(t, stagedSystem, buildEnv,
+	resolveGeneratedFixturePackages(t, stagedSystem, fixtureEnv,
 		"./services/intake/cmd/intake", "./services/alerts/cmd/alerts")
 	// Compile the shared dependency graph once for both commands.
 	candidateBuild := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "-o", dir,
@@ -164,15 +165,15 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	})
 }
 
-// resolveGeneratedFixturePackages records dependencies of the actual staged
-// packages using the archives already prepared for the test. The subsequent
-// readonly build uses the same module restrictions as candidate verification.
+// resolveGeneratedFixturePackages records dependencies of the staged packages
+// with the test runner's download settings. Baseline supplies the declared
+// archives and disables downloads before running tests. The subsequent build
+// uses readonly module mode.
 func resolveGeneratedFixturePackages(t *testing.T, dir string, env []string, packages ...string) {
 	t.Helper()
 	args := append([]string{"list", "-mod=mod", "-deps", "-test"}, packages...)
 	cmd := exec.CommandContext(t.Context(), "go", args...)
-	cmd.Dir = dir
-	cmd.Env = append(slices.Clone(env), "GOPROXY=off", "GONOPROXY=none", "GOSUMDB=off", "GOAUTH=off")
+	cmd.Dir, cmd.Env = dir, env
 	var diagnostics bytes.Buffer
 	cmd.Stderr = &diagnostics
 	require.NoError(t, cmd.Run(), "%s", diagnostics.String())
