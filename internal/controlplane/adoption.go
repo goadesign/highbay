@@ -853,7 +853,9 @@ func adoptionPackages(insp repoclass.Inspection) []string {
 	return packages
 }
 
-// loadAdoption reads and validates one current state under the card lock.
+// loadAdoption reads and validates one current state under the card lock. A
+// failed read is a storageError; content that fails to decode or validate is
+// not.
 func (s *cardStore) loadAdoption() (savedAdoption, error) {
 	path := filepath.Join(s.dir, adoptionFile)
 	raw, err := readCardRegularFileNoFollow(path)
@@ -861,11 +863,11 @@ func (s *cardStore) loadAdoption() (savedAdoption, error) {
 		return savedAdoption{}, nil
 	}
 	if errors.Is(err, fs.ErrPermission) {
-		return savedAdoption{}, fmt.Errorf(
-			"read workspace adoption: the user running Highbay cannot read %s; restore that user's access to it: %w", path, err)
+		return savedAdoption{}, &storageError{err: fmt.Errorf(
+			"read workspace adoption: the user running Highbay cannot read %s; restore that user's access to it: %w", path, err)}
 	}
 	if err != nil {
-		return savedAdoption{}, fmt.Errorf("read workspace adoption %s: %w", path, err)
+		return savedAdoption{}, &storageError{err: fmt.Errorf("read workspace adoption %s: %w", path, err)}
 	}
 	var saved savedAdoption
 	if err := decodeObject(raw, &saved); err != nil {
@@ -968,7 +970,7 @@ func validateSavedTarget(target adoptionTarget) error {
 // lock. Once the rename publishes the new state, a failed flush of the
 // directory returns *unflushedSaveError, so callers can finish what the
 // published state says (savePublished); any earlier failure leaves the
-// previous state.
+// previous state, and a failure in storage is a storageError.
 func (s *cardStore) saveAdoption(saved savedAdoption) error {
 	raw, err := json.Marshal(saved)
 	if err != nil {
@@ -977,17 +979,17 @@ func (s *cardStore) saveAdoption(saved savedAdoption) error {
 	staging := filepath.Join(s.dir, adoptionStaging)
 	f, err := openRegularStaging(unix.AT_FDCWD, staging)
 	if err != nil {
-		return err
+		return &storageError{err: err}
 	}
 	_, err = f.Write(raw)
 	if err == nil {
 		err = f.Sync()
 	}
 	if err := errors.Join(err, f.Close()); err != nil {
-		return err
+		return &storageError{err: err}
 	}
 	if err := os.Rename(staging, filepath.Join(s.dir, adoptionFile)); err != nil {
-		return err
+		return &storageError{err: err}
 	}
 	if err := s.syncAdoptionDir(s.dir); err != nil {
 		return &unflushedSaveError{err: err}

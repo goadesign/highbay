@@ -629,6 +629,21 @@ func (c *ControlPlane) checkRecoveryRetry() time.Duration {
 	return cmp.Or(c.dependencyRecoveryRetry, retryAfterFailure)
 }
 
+// waitCheckRecovery waits checkRecoveryRetry before a check's next try to save
+// its result. The caller holds no lock. It reports false, at once, when ctx
+// ends first: the server's context, or an operation's own when its owner can
+// end the retry.
+func (c *ControlPlane) waitCheckRecovery(ctx context.Context) bool {
+	timer := time.NewTimer(c.checkRecoveryRetry())
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
+}
+
 // runModuleFloorsHelper runs check in a check helper, in the operation folder
 // named by check.OpID, so its Go commands stop with the operation even when
 // this server dies. The helper reads the commit the check saved, in the Git
