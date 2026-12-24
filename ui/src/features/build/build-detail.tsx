@@ -2,7 +2,7 @@
 // List-Detail Build selection: setup preparation, service slices, acceptance
 // tests, or verification attempts,
 // persistent repair causes, and the in-place completion hero.
-import React, { useId, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import { agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine } from "../../domain/activity";
 import { displayFilePath } from "../../domain/file-paths";
 import type { WorkspaceAddress } from "../../domain/journey";
@@ -21,8 +21,8 @@ import {
 import { ServiceStartupReviewCard } from "./service-startup-review";
 import { VerificationFailureReply, type VerificationReplyActions } from "./verification-failure-reply";
 import {
-  Alert, Badge, Button, Icon, LinkButton, ProgressChecklist, RoleAvatar, WorkspaceLink,
-  useCheckSettling,
+  Alert, Badge, Button, CopyRecoveryDialog, FileReviewRows, Icon, LinkButton, ProgressChecklist, RoleAvatar,
+  WorkspaceLink, canFocusCopyRecovery, useCheckSettling, writeClipboardText,
 } from "../../ui";
 
 // BuildServiceDetailRow carries the data required to render one service slice detail pane.
@@ -284,6 +284,103 @@ function filterServiceFailureReasons(
     if (item.service_key !== undefined) return item.service_key === serviceID;
     return item.flow_key !== undefined && flowServices?.get(item.flow_key)?.has(serviceID) === true;
   });
+}
+
+export type WorkingCopyReview = Extract<BuildWorkerBlocker["blocker"], { kind: "working_copy_review" }>;
+
+// CopyFeedback belongs to the most recent copy action in the open disclosure.
+type CopyFeedback = { kind: "copied" | "failed"; label: string } |
+  { kind: "manual"; label: string; value: string; opener: HTMLButtonElement };
+
+// The saved checkout uses testwriter.UnshownName for a branch Git returned
+// with unprintable bytes. Git branch names cannot contain the marker's spaces.
+const unshownBranch = "a name that is not shown";
+
+// BuilderCopyReview shows the last check before the action that reads the copy again.
+export function BuilderCopyReview({ review, builder, checkFor, busy, checking, onCheck, onOpenPath, onBrowse, actions }: {
+  review: WorkingCopyReview;
+  builder?: string;
+  checkFor?: string;
+  busy: boolean;
+  checking: boolean;
+  onCheck: () => void;
+  onOpenPath?: (path: string, opener: HTMLButtonElement) => void;
+  onBrowse?: (opener: HTMLButtonElement) => void;
+  actions: React.ReactNode;
+}) {
+  const disclosureID = useId();
+  const [expanded, setExpanded] = useState(false);
+  const [copy, setCopy] = useState<CopyFeedback>();
+  const copyAttempt = useRef(0);
+  const { checkout, expected_branch: expectedBranch, commit, paths, path_count: pathCount } = review;
+  const detached = checkout.kind === "detached";
+  const checkedOutBranch = detached || checkout.name === unshownBranch ? undefined : checkout.name;
+  const blocked = pathCount > 0 && (detached || checkout.name !== expectedBranch);
+  const folder = displayFilePath(review.folder);
+  const details = [
+    { label: "Working copy folder", value: review.folder, shown: folder, action: "Copy folder" },
+    checkedOutBranch === undefined ? { label: "Checked-out commit", value: commit, shown: commit, action: "Copy commit" }
+      : { label: "Checked-out branch", value: checkedOutBranch, shown: displayFilePath(checkedOutBranch), action: "Copy checked-out branch" },
+    { label: "Build branch", value: expectedBranch, shown: displayFilePath(expectedBranch), action: "Copy Build branch" },
+  ];
+  const recovery = copy?.kind === "manual" ? copy : undefined;
+  const checkLabel = checkFor === undefined ? undefined
+    : checking ? `Checking the copy for ${checkFor}` : `Check again for ${checkFor}`;
+
+  async function copyValue(label: string, value: string, opener: HTMLButtonElement) {
+    const attempt = ++copyAttempt.current;
+    const previousFocus = opener.ownerDocument.activeElement;
+    setCopy(undefined);
+    const copied = await writeClipboardText(value);
+    if (attempt !== copyAttempt.current || !opener.isConnected) return;
+    if (copied) setCopy({ kind: "copied", label });
+    else if (canFocusCopyRecovery(opener, previousFocus)) setCopy({ kind: "manual", label, value, opener });
+    else setCopy({ kind: "failed", label });
+  }
+
+  return <Alert variant="warning" data-copy-review={review.id}>
+    <h3 className="build-copy-review-title" data-copy-review-heading="" tabIndex={-1}>
+      {blocked ? "Uncommitted changes block the branch switch" : "Review the working copy"}
+    </h3>
+    <div className="build-copy-evidence">
+      {builder === undefined ? null : <p>{builder}’s copy</p>}
+      <p>{pathCount > paths.length ? `Showing ${paths.length} of ${pathCount} affected paths from the last check`
+        : `${pathCount} ${pathCount === 1 ? "path" : "paths"} from the last check`}</p>
+      {paths.length === 0 ? null : <FileReviewRows label="Files from the last check"
+        files={paths.map((path, index) => ({ key: String(index), name: displayFilePath(path) }))} disabled={busy}
+        onOpen={onOpenPath === undefined ? undefined : (key, opener) => onOpenPath(paths[Number(key)], opener)} />}
+      <LinkButton variant="text" aria-controls={disclosureID} aria-expanded={expanded} onClick={() => {
+        copyAttempt.current++;
+        setCopy(undefined);
+        setExpanded(!expanded);
+      }}>Folder and branches</LinkButton>
+      <div id={disclosureID} hidden={!expanded}>
+        {checkedOutBranch === undefined && !detached ? <p>The checked-out branch name is unavailable.</p> : null}
+        <dl className="build-copy-location">
+          {details.map(({ label, shown, value, action }) => <div key={label}>
+            <dt>{label}</dt>
+            <dd><code>{shown}</code> <LinkButton variant="text" onClick={(event) =>
+              void copyValue(label, value, event.currentTarget)}>{action}</LinkButton></dd>
+          </div>)}
+        </dl>
+        {copy?.kind === "copied" ? <p role="status">Copied {copy.label.toLowerCase()}.</p> : null}
+        {copy?.kind === "failed" ? <p role="status">Couldn't copy {copy.label.toLowerCase()}. Try again.</p> : null}
+      </div>
+      {blocked ? <p>{detached ? "Create a branch and commit, or stash the changes, including new files. Then check again to resume."
+        : "Commit or stash the changes, including new files, then check again to resume."}</p> : null}
+    </div>
+    <div className="workspace-actions">
+      <Button variant="primary" disabled={busy} aria-busy={checking || undefined} aria-label={checkLabel}
+        data-copy-review-check="" onClick={onCheck}>
+        {checking ? "Checking…" : "Check again"}
+      </Button>
+      {onBrowse === undefined ? null : <Button variant="secondary" disabled={busy}
+        onClick={(event) => onBrowse(event.currentTarget)}>Browse current files</Button>}
+      {actions}
+    </div>
+    <CopyRecoveryDialog id={`${disclosureID}-copy`} title="Copy checkout value" label={recovery?.label ?? "Checkout value"}
+      text={recovery?.value} opener={recovery?.opener} onClose={() => setCopy(undefined)} />
+  </Alert>;
 }
 
 // BuildDetailPane displays the selected stage row inside the fixed-height detail surface.

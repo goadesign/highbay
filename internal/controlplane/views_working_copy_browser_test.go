@@ -32,6 +32,10 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 	}
 	fixture, review := newWorkingCopyPageFixture(t)
 	review.Folder = ".highbay-build/" + strings.Repeat("local-shipment-work-", 6) + "copy"
+	longBranchPrefix := "working/" + strings.Repeat("shipments-", 6)
+	checkoutBranch := longBranchPrefix + "reviewed/part/rate"
+	review.Checkout = genhighbay.NewWorkingCopyCheckoutOnBranch(&genhighbay.WorkingCopyBranch{Name: checkoutBranch})
+	review.ExpectedBranch = longBranchPrefix + "assigned/part/rate"
 	checkedCommit := strings.Repeat("e", 40)
 	// A second agreed change the owner adds from Build later in the journey.
 	const additionTitle = "Hold refunds for returns"
@@ -84,6 +88,7 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 	raw, err := json.Marshal(map[string]any{
 		"devtools": devtools, "origin": ps.server.URL, "link": pageLink,
 		"change": fixture.merged.Agreements[0].ChangeID, "checked_copy_commit": checkedCommit,
+		"checkout_folder": review.Folder, "checkout_branch": checkoutBranch, "build_branch": review.ExpectedBranch,
 		"working_copy_review": true, "capture_directory": os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
 	require.NoError(t, err)
