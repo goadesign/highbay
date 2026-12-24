@@ -4280,6 +4280,11 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       value: { check: "dependencies", commit: lostCheck.commit, module_path: lostCheck.module_path },
     }, `Highbay needs to finish the dependency check for ${lostCheck.module_path} at commit ${lostCheck.commit.slice(0, 7)} before you can run baseline tests here.`],
     [{
+      // An earlier baseline can hold the slot after its tests pass.
+      type: "earlier_check",
+      value: { check: "baseline", commit: lostCheck.commit, module_path: lostCheck.module_path },
+    }, `Highbay needs to finish checking ${lostCheck.module_path} at commit ${lostCheck.commit.slice(0, 7)} before you can run baseline tests here.`],
+    [{
       type: "reading_saved_check", value: {},
     }, "Highbay is recovering its saved repository check before you can run baseline tests here."],
   ]) {

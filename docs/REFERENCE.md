@@ -1513,9 +1513,13 @@ repair, `get_workspace` and saved requests report
 or says Highbay is still reconciling its saved check. The `blocked_step`
 identifies the checkout's own step whose operation must wait. A stopped
 check or saved failure remains available for review. The `accepts_requests`
-field says whether the owner can save a request for the current checkout
-while Highbay waits to start its baseline. Once a check needs the owner's
-confirmation, Discover presents that step instead.
+field says whether [`start_repository_brief`](#start_repository_brief) saves
+a request for the current checkout while it waits. It depends on the blocked
+step: it is false when that step itself refuses a new request, as
+`prepare_dependency_update` does, or while an earlier baseline's tests run.
+A baseline whose tests passed can keep the check slot while Highbay checks
+the committed design. Once a check needs the owner's confirmation, Discover
+presents that step instead.
 If setup fails because Go cannot fetch a private module, see
 [Using a local Go module proxy](#local-go-proxy).
 If the project has a saved failure on the same module and commit but its

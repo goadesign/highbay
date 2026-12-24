@@ -18001,16 +18001,19 @@ type RepositoryCheckWaitResponseBody struct {
 	// The selected checkout's step whose operation must wait. A stopped check or
 	// failed baseline still owns its existing evidence.
 	BlockedStep string `form:"blocked_step" json:"blocked_step" xml:"blocked_step"`
-	// Whether the owner can save a request for the checked-out commit while it
-	// waits.
+	// Whether start_repository_brief saves a new request on the checked-out commit
+	// now, while the step waits. False when blocked_step itself refuses a new
+	// request, as prepare_dependency_update does, or while an earlier baseline's
+	// tests run.
 	AcceptsRequests bool `form:"accepts_requests" json:"accepts_requests" xml:"accepts_requests"`
 }
 
 // EarlierRepositoryCheckResponseBody is used to define fields on response body
 // types.
 type EarlierRepositoryCheckResponseBody struct {
-	// The work Highbay must settle: dependencies for the design dependency check
-	// or baseline for baseline tests.
+	// Which check holds the slot: dependencies for the design dependency check, or
+	// baseline for the baseline check, while its tests run or, after they pass,
+	// while Highbay checks the committed design.
 	Check string `form:"check" json:"check" xml:"check"`
 	// Exact commit read by the earlier check.
 	Commit string `form:"commit" json:"commit" xml:"commit"`

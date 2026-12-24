@@ -320,7 +320,7 @@ var UnconfirmedCheck = Type("UnconfirmedCheck", func() {
 // needs to start a check or repair.
 var EarlierRepositoryCheck = Type("EarlierRepositoryCheck", func() {
 	Description("Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending.")
-	Attribute("check", String, "The work Highbay must settle: dependencies for the design dependency check or baseline for baseline tests.", func() {
+	Attribute("check", String, "Which check holds the slot: dependencies for the design dependency check, or baseline for the baseline check, while its tests run or, after they pass, while Highbay checks the committed design.", func() {
 		Enum("dependencies", "baseline")
 	})
 	Attribute("commit", RepositoryCommit, "Exact commit read by the earlier check.")
@@ -346,7 +346,7 @@ var RepositoryCheckWait = Type("RepositoryCheckWait", func() {
 	Attribute("blocked_step", String, "The selected checkout's step whose operation must wait. A stopped check or failed baseline still owns its existing evidence.", func() {
 		Enum("run_baseline", "restart_check", "fix_tests", "prepare_dependency_update")
 	})
-	Attribute("accepts_requests", Boolean, "Whether the owner can save a request for the checked-out commit while it waits.")
+	Attribute("accepts_requests", Boolean, "Whether start_repository_brief saves a new request on the checked-out commit now, while the step waits. False when blocked_step itself refuses a new request, as prepare_dependency_update does, or while an earlier baseline's tests run.")
 	Required("reason", "blocked_step", "accepts_requests")
 })
 

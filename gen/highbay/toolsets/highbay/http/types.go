@@ -3806,8 +3806,9 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	EarlierRepositoryCheckTransport struct {
-		// The work Highbay must settle: dependencies for the design dependency check
-		// or baseline for baseline tests.
+		// Which check holds the slot: dependencies for the design dependency check, or
+		// baseline for the baseline check, while its tests run or, after they pass,
+		// while Highbay checks the committed design.
 		Check *string `json:"check"`
 		// Exact commit read by the earlier check.
 		Commit *RepositoryCommitTransport `json:"commit"`
@@ -4578,8 +4579,10 @@ type (
 		// The selected checkout's step whose operation must wait. A stopped check or
 		// failed baseline still owns its existing evidence.
 		BlockedStep *string `json:"blocked_step"`
-		// Whether the owner can save a request for the checked-out commit while it
-		// waits.
+		// Whether start_repository_brief saves a new request on the checked-out commit
+		// now, while the step waits. False when blocked_step itself refuses a new
+		// request, as prepare_dependency_update does, or while an earlier baseline's
+		// tests run.
 		AcceptsRequests *bool `json:"accepts_requests"`
 	}
 	// RepositoryCommitTransport is the internal JSON transport type for RepositoryCommitTransport.

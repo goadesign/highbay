@@ -597,8 +597,10 @@ export function repositoryCheckWaitDetail(wait: NonNullable<WorkspaceAdoption["r
     return `Highbay is recovering its saved repository check before you can ${action}.`;
   }
   const { check, commit, module_path: modulePath } = wait.reason.value;
-  const subject = check === "dependencies" ? "the dependency check" : "the baseline check";
-  return `Highbay needs to finish ${subject} for ${modulePath} at commit ${shortCommit(commit)} before you can ${action}.`;
+  // An earlier baseline can hold the slot after its tests pass, while
+  // Highbay checks its committed design.
+  const work = check === "dependencies" ? `the dependency check for ${modulePath}` : `checking ${modulePath}`;
+  return `Highbay needs to finish ${work} at commit ${shortCommit(commit)} before you can ${action}.`;
 }
 
 // baselineSummary explains the latest baseline check, keeping earlier-commit

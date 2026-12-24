@@ -3692,8 +3692,9 @@ type EarlierProposal struct {
 // on the selected checkout. Its commands may still run, or its outcome or
 // follow-up may still be pending.
 type EarlierRepositoryCheck struct {
-	// The work Highbay must settle: dependencies for the design dependency check
-	// or baseline for baseline tests.
+	// Which check holds the slot: dependencies for the design dependency check, or
+	// baseline for the baseline check, while its tests run or, after they pass,
+	// while Highbay checks the committed design.
 	Check string
 	// Exact commit read by the earlier check.
 	Commit RepositoryCommit
@@ -5728,8 +5729,10 @@ type RepositoryCheckWait struct {
 	// The selected checkout's step whose operation must wait. A stopped check or
 	// failed baseline still owns its existing evidence.
 	BlockedStep string
-	// Whether the owner can save a request for the checked-out commit while it
-	// waits.
+	// Whether start_repository_brief saves a new request on the checked-out commit
+	// now, while the step waits. False when blocked_step itself refuses a new
+	// request, as prepare_dependency_update does, or while an earlier baseline's
+	// tests run.
 	AcceptsRequests bool
 }
 
@@ -18309,8 +18312,9 @@ func validatejsonEarlierProposalTransport(value *jsonEarlierProposalTransport) (
 
 // jsonEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
 type jsonEarlierRepositoryCheckTransport struct {
-	// The work Highbay must settle: dependencies for the design dependency check
-	// or baseline for baseline tests.
+	// Which check holds the slot: dependencies for the design dependency check, or
+	// baseline for the baseline check, while its tests run or, after they pass,
+	// while Highbay checks the committed design.
 	Check *string `json:"check"`
 	// Exact commit read by the earlier check.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
@@ -23212,8 +23216,10 @@ type jsonRepositoryCheckWaitTransport struct {
 	// The selected checkout's step whose operation must wait. A stopped check or
 	// failed baseline still owns its existing evidence.
 	BlockedStep *string `json:"blocked_step"`
-	// Whether the owner can save a request for the checked-out commit while it
-	// waits.
+	// Whether start_repository_brief saves a new request on the checked-out commit
+	// now, while the step waits. False when blocked_step itself refuses a new
+	// request, as prepare_dependency_update does, or while an earlier baseline's
+	// tests run.
 	AcceptsRequests *bool `json:"accepts_requests"`
 }
 
@@ -145534,7 +145540,7 @@ func validateArchitectBriefJSONValue11(path string, value any, description strin
 		case "accepts_requests":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the owner can save a request for the checked-out commit while it waits.",
+				typed[key], "Whether start_repository_brief saves a new request on the checked-out commit now, while the step waits. False when blocked_step itself refuses a new request, as prepare_dependency_update does, or while an earlier baseline's tests run.",
 			); err != nil {
 				return err
 			}
@@ -145622,7 +145628,7 @@ func validateArchitectBriefJSONValue14(path string, value any, description strin
 		case "check":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The work Highbay must settle: dependencies for the design dependency check or baseline for baseline tests.",
+				typed[key], "Which check holds the slot: dependencies for the design dependency check, or baseline for the baseline check, while its tests run or, after they pass, while Highbay checks the committed design.",
 			); err != nil {
 				return err
 			}

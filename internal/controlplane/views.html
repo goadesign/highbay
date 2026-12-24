@@ -121341,8 +121341,8 @@ prepare_dependency_update: "prepare the dependency update"
 }[wait.blocked_step];
 if (wait.reason.type === "reading_saved_check")
 return "Highbay is recovering its saved repository check before you can ".concat(action, ".");
-let { check: check2, commit, module_path: modulePath } = wait.reason.value, subject = check2 === "dependencies" ? "the dependency check" : "the baseline check";
-return "Highbay needs to finish ".concat(subject, " for ").concat(modulePath, " at commit ").concat(shortCommit(commit), " before you can ").concat(action, ".");
+let { check: check2, commit, module_path: modulePath } = wait.reason.value, work = check2 === "dependencies" ? "the dependency check for ".concat(modulePath) : "checking ".concat(modulePath);
+return "Highbay needs to finish ".concat(work, " at commit ").concat(shortCommit(commit), " before you can ").concat(action, ".");
 }
 function baselineSummary(adoption) {
 let { repository, baseline, repository_check_wait: wait } = adoption, currentCommit = repository.commit, currentShort = shortCommit(currentCommit), differentModule = baseline !== void 0 && repository.module_path !== void 0 && baseline.module_path !== repository.module_path, stale = baseline !== void 0 && currentCommit !== void 0 && (baseline.commit !== currentCommit || differentModule);

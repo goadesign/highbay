@@ -48079,7 +48079,7 @@ components:
             properties:
                 check:
                     type: string
-                    description: 'The work Highbay must settle: dependencies for the design dependency check or baseline for baseline tests.'
+                    description: 'Which check holds the slot: dependencies for the design dependency check, or baseline for the baseline check, while its tests run or, after they pass, while Highbay checks the committed design.'
                     example: baseline
                     enum:
                         - dependencies
@@ -55042,7 +55042,7 @@ components:
             properties:
                 accepts_requests:
                     type: boolean
-                    description: Whether the owner can save a request for the checked-out commit while it waits.
+                    description: Whether start_repository_brief saves a new request on the checked-out commit now, while the step waits. False when blocked_step itself refuses a new request, as prepare_dependency_update does, or while an earlier baseline's tests run.
                     example: true
                 blocked_step:
                     type: string
