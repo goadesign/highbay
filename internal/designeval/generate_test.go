@@ -213,13 +213,14 @@ func TestGenerateWithAStoryTableStarterEvaluatorLifecycle(t *testing.T) {
 	fullTree := starter.fullTree
 
 	// Round 1: two finished flows and one incomplete draft.
+	specialTitle := "Line 1: \"quoted\" `backtick` \\backslash\\\nLine 2"
 	round1Stories := []StorySummary{
 		{
 			Name: "Refunds",
 			Flows: []StoryFlow{
 				{
 					Key:      "refund-over-limit",
-					Title:    "A refund above the automatic limit waits for a manager.",
+					Title:    specialTitle,
 					Complete: true,
 					Steps: []StoryStep{
 						{Key: "ask-refund", ActorKey: "customer", Summary: "Customer asks for a refund", Kind: "start"},
@@ -228,7 +229,7 @@ func TestGenerateWithAStoryTableStarterEvaluatorLifecycle(t *testing.T) {
 				},
 				{
 					Key:      "store-credit-within-limit",
-					Title:    "A small refund is issued as instant store credit.",
+					Title:    "",
 					Complete: true,
 					Steps: []StoryStep{
 						{Key: "ask-credit", ActorKey: "customer", Summary: "Customer asks for credit", Kind: "start"},
@@ -269,6 +270,8 @@ func TestGenerateWithAStoryTableStarterEvaluatorLifecycle(t *testing.T) {
 	assert.Contains(t, suiteGo1, "RefundOverLimit(context.Context) (eval.Result, error)")
 	assert.Contains(t, suiteGo1, "StoreCreditWithinLimit(context.Context) (eval.Result, error)")
 	assert.NotContains(t, suiteGo1, "DisputedChargeback")
+	assert.Contains(t, suiteGo1, `Description: "Line 1: \"quoted\" `+"`"+`backtick`+"`"+` \\backslash\\\nLine 2"`)
+	assert.Contains(t, suiteGo1, `Description: "store-credit-within-limit"`)
 
 	// With the starter's unchanged hooks, building the suite command fails
 	// naming the missing methods on *acceptance.Hooks.
@@ -312,7 +315,7 @@ func (h *Hooks) StoreCreditWithinLimit(ctx context.Context) (eval.Result, error)
 			Flows: []StoryFlow{
 				{
 					Key:      "refund-over-limit",
-					Title:    "A refund above the automatic limit waits for a manager.",
+					Title:    specialTitle,
 					Complete: true,
 					Steps: []StoryStep{
 						{Key: "ask-refund", ActorKey: "customer", Summary: "Customer asks for a refund", Kind: "start"},
@@ -321,7 +324,7 @@ func (h *Hooks) StoreCreditWithinLimit(ctx context.Context) (eval.Result, error)
 				},
 				{
 					Key:      "store-credit-within-limit",
-					Title:    "A small refund is issued as instant store credit.",
+					Title:    "",
 					Complete: true,
 				},
 				{
@@ -361,7 +364,7 @@ func (h *Hooks) VipExchange(ctx context.Context) (eval.Result, error) {
 			Flows: []StoryFlow{
 				{
 					Key:      "refund-over-limit",
-					Title:    "A refund above the automatic limit waits for a manager.",
+					Title:    specialTitle,
 					Complete: true,
 					Steps: []StoryStep{
 						{
@@ -380,7 +383,7 @@ func (h *Hooks) VipExchange(ctx context.Context) (eval.Result, error) {
 				},
 				{
 					Key:      "instant-store-credit",
-					Title:    "A small refund is issued as instant store credit.",
+					Title:    "",
 					Complete: true,
 				},
 			},
@@ -585,60 +588,6 @@ var _ = Suite("second_suite", func() {
 			}
 		})
 	}
-}
-
-// TestGenerateWithAStoryTableQuotesSpecialTitlesAndBlankTitles generates
-// scenarios whose descriptions hold quotes, a backtick, backslashes and a line
-// break, or the flow's key for a blank title, and builds the program.
-func TestGenerateWithAStoryTableQuotesSpecialTitlesAndBlankTitles(t *testing.T) {
-	if testing.Short() {
-		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
-	}
-	starter := starterEvalModule(t)
-	fullTree := starter.fullTree
-	specialTitle := "Line 1: \"quoted\" `backtick` \\backslash\\\nLine 2"
-	stories := []StorySummary{
-		{
-			Name: "Refunds",
-			Flows: []StoryFlow{
-				{
-					Key:      "tricky-title",
-					Title:    specialTitle,
-					Complete: true,
-				},
-				{
-					Key:      "blank-title-flow",
-					Title:    "",
-					Complete: true,
-				},
-			},
-		},
-	}
-
-	gen, err := starter.generateWithTable(t, stories)
-	require.NoError(t, err)
-	suiteGo := string(gen.Files["gen/evals/shop_acceptance/suite.go"])
-	assert.Contains(t, suiteGo, `Description: "Line 1: \"quoted\" `+"`"+`backtick`+"`"+` \\backslash\\\nLine 2"`)
-	assert.Contains(t, suiteGo, `Description: "blank-title-flow"`)
-
-	fullTree["acceptance/acceptance.go"] += `
-func (h *Hooks) TrickyTitle(ctx context.Context) (eval.Result, error) {
-	return eval.Result{}, nil
-}
-
-func (h *Hooks) BlankTitleFlow(ctx context.Context) (eval.Result, error) {
-	return eval.Result{}, nil
-}
-`
-	modDir := starter.stage(t, fullTree, gen.Files)
-	bin, buildOut, buildErr := buildEvalCommand(t, modDir)
-	require.NoError(t, buildErr, "compile generated suite with special characters:\n%s", buildOut)
-	assert.Equal(t, []string{
-		"prices_tea",
-		"unknown_item",
-		"tricky_title",
-		"blank_title_flow",
-	}, scenarioIDs(describeEvalSuite(t, bin)))
 }
 
 func TestEvaluateAndGeneratePreserveGoaOnlyTargetWithGoModOnlyGoaAIChecksum(t *testing.T) {

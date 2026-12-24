@@ -55,7 +55,7 @@ export function ProposalReadFallback({
   const draftHeading = notice === undefined || single === undefined ? undefined :
     single.question ?? (single.decisionKey === decisionKey ? question?.prompt : undefined);
   const noticeHeading = draftHeading ?? (answers.length === 0 ? question?.prompt ?? "Review the new proposal" :
-    answers.length === 1 ? "Your unsent answer" : "Your unsent answers");
+    answers.length === 1 ? "Your answer draft" : "Your answer drafts");
   return (
     <WorkspaceStage layout={flow === undefined ? "solo" : "split"}>
       <StageLead>
@@ -85,7 +85,7 @@ export function ProposalReadFallback({
             <section className="proposal-section unsent-answer" key={answer.key}>
               {ownHeading === undefined ? null : <h2 id={ownHeading}>{answer.question}</h2>}
               <UnsentAnswerQuote words={answer.words} describedBy={draftHeading === undefined ? ownHeading : headingID}
-                caption={draftHeading !== undefined || notice === undefined ? "Unsent answer" : undefined} />
+                caption={draftHeading !== undefined || notice === undefined ? "Saved answer draft" : undefined} />
             </section>
           );
         })}

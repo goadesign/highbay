@@ -7094,7 +7094,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person kept the Architect's version and ended the update.",
+		Description: "The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -7105,7 +7105,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person cancelled the pending update or withdrew a change request before it produced a revision.",
+		Description: "The update ended before producing a revision because the person cancelled it, withdrew their request, or declined the proposal it answered.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -14659,7 +14659,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person kept the Architect's version and ended the update.",
+		Description: "The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -14670,7 +14670,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person cancelled the pending update or withdrew a change request before it produced a revision.",
+		Description: "The update ended before producing a revision because the person cancelled it, withdrew their request, or declined the proposal it answered.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -18124,7 +18124,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person kept the Architect's version and ended the update.",
+		Description: "The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -18135,7 +18135,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person cancelled the pending update or withdrew a change request before it produced a revision.",
+		Description: "The update ended before producing a revision because the person cancelled it, withdrew their request, or declined the proposal it answered.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -34978,7 +34978,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person kept the Architect's version and ended the update.",
+		Description: "The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -34989,7 +34989,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person cancelled the pending update or withdrew a change request before it produced a revision.",
+		Description: "The update ended before producing a revision because the person cancelled it, withdrew their request, or declined the proposal it answered.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -45560,7 +45560,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person kept the Architect's version and ended the update.",
+		Description: "The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -45571,7 +45571,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person cancelled the pending update or withdrew a change request before it produced a revision.",
+		Description: "The update ended before producing a revision because the person cancelled it, withdrew their request, or declined the proposal it answered.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -59098,7 +59098,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person kept the Architect's version and ended the update.",
+		Description: "The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -59109,7 +59109,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person cancelled the pending update or withdrew a change request before it produced a revision.",
+		Description: "The update ended before producing a revision because the person cancelled it, withdrew their request, or declined the proposal it answered.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},

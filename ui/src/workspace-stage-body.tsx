@@ -44,6 +44,7 @@ import { changeRevisionKey, isProposalOverview, type DesignPosition, type Verdic
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition, proposalWalkFlows } from "./domain/design-path";
 import { earlierRequestStates, earlierRequestUpdateWords, unavailableEarlierRequests } from "./domain/earlier-requests";
+import type { StoredProposalAnswer, SubmittedAnswerDraft } from "./domain/proposal-answer-storage";
 import { subjectReadNotice, type SubjectReadError } from "./domain/subject-read";
 import type { BuildAgreement, ChangeRevision, Operations, RoleAgentModel, StudioSnapshot, TestFindings, WorkspaceOverview } from "./types";
 import type { Outcome, Transport } from "./transport";
@@ -55,7 +56,7 @@ import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./wo
 import {
   confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage, selectedDesignRevisionFor,
   type AddAgreements, type BuildOperation,
-  type ProposalArrival, type SelectedChangeContent, type StoredProposalAnswer, type SubmittedAnswerDraft, type VerdictRead,
+  type ProposalArrival, type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";
 
 export interface WorkspaceStageBodyProps {
@@ -112,7 +113,7 @@ export interface WorkspaceStageBodyProps {
   proposalPending: boolean;
   questionDraft: StoredProposalAnswer;
   unsentAnswers: readonly UnsentProposalAnswer[];
-  onDraftAnswer: (draft: QuestionDraft, question: string, earlier?: SubmittedAnswerDraft) => void;
+  onDraftAnswer: (draft: QuestionDraft, question: string, source?: SubmittedAnswerDraft) => StoredProposalAnswer | undefined;
   historyButton: React.ReactNode;
   exportAgreed: AgreedDiagramExport;
   request: Transport;
@@ -865,7 +866,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         overviewAddress={next}
         onNavigate={(nextAddress, comparisonRevision) => onNavigate(nextAddress, selected, { comparisonRevision })}
         onOpenChannel={askAboutPendingAnswer}
-        onOpenUpdate={(id) => companion.showDesignUpdates(changeID, id)}
         disabled={proposalDisabled}
         error={subjectNotice?.message ?? proposalError} errorDetails={subjectNotice?.details}
         draft={questionDraft}
@@ -874,8 +874,14 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onDraft={onDraftAnswer}
         onSendUnsentAnswer={async (draft) => {
           const posted = await request("send_team_message", unsentAnswerMessage(changeID, draft));
-          if (posted.ok) agents.openChannel();
-          return posted.ok;
+          if (!posted.ok) {
+            return posted.body?.name === "delivery_unknown"
+              ? { kind: "delivery_unknown", message: posted.message }
+              : { kind: "failed" };
+          }
+          agents.rememberAcceptedMessage(posted.result);
+          agents.focusChannelMessage(posted.result.id);
+          return { kind: "sent" };
         }}
         openCurrent={revisionNotice === undefined && (subjectError !== null || (successor !== undefined &&
           requestRevision !== successor.request_revision)) ? currentDesignAction : undefined}
@@ -896,8 +902,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             change_id: changeID, request_revision: requestRevision, answers: [{ decision_key: question.key, answer }],
           }, afterAnswer, submittedDraft);
         }}
-        onChangeAnswer={(updateID, answer, submittedDraft) => onUpdateProposal("change_design_answer", {
-          change_id: changeID, update_id: updateID, request_revision: requestRevision, answer,
+        onChangeAnswer={(updateID, previous, answer, submittedDraft) => onUpdateProposal("change_design_answer", {
+          change_id: changeID, update_id: updateID, request_revision: requestRevision, previous_answer: previous, answer,
         }, address, submittedDraft)}
         replacingBuild={replacingBuild}
         onDefer={!currentDesign || design.deferred || (!readyProposal && questionsToAnswer.size === 0) ? undefined : () => onUpdateProposal("defer_proposal", {
@@ -968,10 +974,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   return (
     <ProposalReadFallback error={subjectError} answers={receiptUpdate === undefined ? unsentAnswers : []} notice={revisionNotice}
       receipt={address.kind !== "change" || receiptUpdate === undefined ? undefined : (
-        <AnswerReceipt draftScope={draftScope} key={receiptUpdate.update_id} changeID={address.id} update={receiptUpdate} draftActions={receiptDrafts}
+        <AnswerReceipt changeID={address.id} update={receiptUpdate} key={receiptUpdate.update_id} draftScope={draftScope}
           choices={[...savedReceiptChoices(receipt, receiptUpdate, selected?.earlierDesign).values()]}
-          compact={false} disabled onChange={() => {}} onOpenChannel={askAboutPendingAnswer}
-          onOpenUpdate={(id) => companion.showDesignUpdates(address.id, id)} onNavigate={onNavigate} />
+          compact={false} disabled onChange={() => {}} onOpenChannel={askAboutPendingAnswer} draftActions={receiptDrafts}
+          onNavigate={onNavigate} />
       )}
       earlierDesign={selected?.earlierDesign} decisionKey={address.kind === "change" ? address.proposal?.decision : undefined}
       earlierRequests={subjectError?.failure?.kind === "fault" && subjectError.failure.basedOn

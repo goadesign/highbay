@@ -241,6 +241,13 @@ func publishAnswerFlow(ctx context.Context, ws *workspace) error {
 	if !ok {
 		return errors.New("the Architect has no applying answer update")
 	}
+	folder, err := ws.draftFolder(ctx)
+	if err != nil {
+		return err
+	}
+	if err := finalizeReservationChoices(folder); err != nil {
+		return err
+	}
 	draft, err := prepareReservationDraft(ctx, ws, "docs/design/reservation-holds.md",
 		"# Reservation holds\n\nHold an unclaimed reservation for one full day. Notify the library member when it expires.\n")
 	if err != nil {
@@ -254,14 +261,9 @@ func publishAnswerFlow(ctx context.Context, ws *workspace) error {
 	return err
 }
 
-// finalizeAnswerFlow publishes a revision whose Story finalizes the two
-// options the person picked, with the same labels and concrete commitments,
-// so the saved answers meet the finalized design.
-func finalizeAnswerFlow(ctx context.Context, ws *workspace) error {
-	folder, err := ws.draftFolder(ctx)
-	if err != nil {
-		return err
-	}
+// finalizeReservationChoices gives both selected options concrete commitments
+// under the same labels before the Architect publishes their assignment.
+func finalizeReservationChoices(folder string) error {
 	story := filepath.Join(folder, "design", "stories", "story.go")
 	words, err := os.ReadFile(story)
 	if err != nil {
@@ -277,7 +279,33 @@ func finalizeAnswerFlow(ctx context.Context, ws *workspace) error {
 		}
 		finalized = strings.ReplaceAll(finalized, replacement[0], replacement[1])
 	}
-	if err := os.WriteFile(story, []byte(finalized), 0o600); err != nil {
+	return os.WriteFile(story, []byte(finalized), 0o600)
+}
+
+// proposeReservationHistory adds a separate open Decision in the next
+// revision, leaving the receipt for the two applied choices readable.
+func proposeReservationHistory(ctx context.Context, ws *workspace) error {
+	folder, err := ws.draftFolder(ctx)
+	if err != nil {
+		return err
+	}
+	story := filepath.Join(folder, "design", "stories", "story.go")
+	words, err := os.ReadFile(story)
+	if err != nil {
+		return err
+	}
+	service := libraryServices(ws.run.name)[0]
+	trigger := fmt.Sprintf("\tTrigger(\"%s_flow_2_request\"", service)
+	if !strings.Contains(string(words), trigger) {
+		return errors.New("the reservation expiry flow is missing its lookup trigger")
+	}
+	question := `	Decision("history_visibility", "Who can see an expired hold in reservation history?", func() {
+		DraftOption("Only the library member")
+		DraftOption("The member and desk staff")
+	})
+`
+	updated := strings.Replace(string(words), trigger, question+trigger, 1)
+	if err := os.WriteFile(story, []byte(updated), 0o600); err != nil {
 		return err
 	}
 	refreshed, err := ws.refresh(ctx)
@@ -290,9 +318,9 @@ func finalizeAnswerFlow(ctx context.Context, ws *workspace) error {
 		return err
 	}
 	err = reviseReservationProposal(ctx, ws, card, card.RequestRevision, nil,
-		refreshed.OpID, "Finalize the reservation window and notice options.")
+		refreshed.OpID, "Ask who can see expired holds in reservation history.")
 	if err == nil {
-		ws.run.summary = "The Architect finalized the options the person picked."
+		ws.run.summary = "The Architect saved a new question about reservation history."
 	}
 	return err
 }

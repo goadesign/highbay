@@ -16,6 +16,11 @@ export interface AcceptanceExample {
   verification_kind: "deterministic" | "model_judged";
 }
 
+export interface AcceptedDecisionAnswer {
+  choice: ({ "type": "selected_option"; "value": string } | { "type": "custom_answer"; "value": string } | { "type": "commitment_action"; "value": "keep" | "remove" } | { "type": "question_action"; "value": "keep" | "remove" } | { "type": "question_answer"; "value": string });
+  seen_revision: string;
+}
+
 export interface AddToBuildRequestBody {
   agreements: BuildAgreement[];
   base: ({ "choices"?: Record<string, RoleAgentModel>; "kind": "no_open_build" } | { "kind": "current_target"; "target_id": string });
@@ -68,6 +73,14 @@ export interface AmbiguityQuestion {
   id: string;
   options: string[];
   question: string;
+}
+
+export interface AnswerChangeConflict {
+  current_answer: AcceptedDecisionAnswer;
+  decision_key: string;
+  message: string;
+  name: string;
+  update_id: string;
 }
 
 export interface AnswerDecisionsRequestBody {
@@ -370,6 +383,7 @@ export interface ChangeCard {
 
 export interface ChangeDesignAnswerRequestBody {
   answer: DecisionSubmission;
+  previous_answer: AcceptedDecisionAnswer;
   request_revision: string;
 }
 
@@ -3067,8 +3081,8 @@ export interface Operations {
   resolve_design_update: { request: ResolveDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
   undo_design_update: { request: UndoDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
   restore_design_revision: { request: RestoreDesignRevisionRequest; result: DesignUpdate; failure: ServerError };
-  answer_decisions: { request: AnswerDecisionsRequest; result: AnswerDecisionsResponseBody; failure: ServerError };
-  change_design_answer: { request: ChangeDesignAnswerRequest; result: DesignUpdate; failure: ServerError };
+  answer_decisions: { request: AnswerDecisionsRequest; result: AnswerDecisionsResponseBody; failure: ServerError | AnswerChangeConflict };
+  change_design_answer: { request: ChangeDesignAnswerRequest; result: DesignUpdate; failure: ServerError | AnswerChangeConflict };
   decline_revision: { request: DeclineRevisionRequest; result: ChangeCard; failure: ServerError };
   defer_proposal: { request: DeferProposalRequest; result: WorkspaceOverview; failure: ServerError };
   get_team_conversation: { request: GetTeamConversationRequest; result: TeamConversation; failure: ServerError };
@@ -4138,12 +4152,14 @@ function decodeRestoreDesignRevisionFailure(_status: number, value: unknown): va
   return isServerError(value);
 }
 
-function decodeAnswerDecisionsFailure(_status: number, value: unknown): value is Operations["answer_decisions"]["failure"] {
-  return isServerError(value);
+function decodeAnswerDecisionsFailure(status: number, value: unknown): value is Operations["answer_decisions"]["failure"] {
+  return isServerError(value) ||
+    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/AnswerChangeConflict"}));
 }
 
-function decodeChangeDesignAnswerFailure(_status: number, value: unknown): value is Operations["change_design_answer"]["failure"] {
-  return isServerError(value);
+function decodeChangeDesignAnswerFailure(status: number, value: unknown): value is Operations["change_design_answer"]["failure"] {
+  return isServerError(value) ||
+    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/AnswerChangeConflict"}));
 }
 
 function decodeDeclineRevisionFailure(_status: number, value: unknown): value is Operations["decline_revision"]["failure"] {
@@ -4373,6 +4389,127 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "deterministic",
           "model_judged"
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "AcceptedDecisionAnswer": {
+    "type": "object",
+    "required": [
+      "seen_revision",
+      "choice"
+    ],
+    "properties": {
+      "choice": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "selected_option"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "custom_answer"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "commitment_action"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "keep",
+                  "remove"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "question_action"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "keep",
+                  "remove"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "question_answer"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "seen_revision": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -4678,6 +4815,34 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         }
       },
       "question": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "AnswerChangeConflict": {
+    "type": "object",
+    "required": [
+      "name",
+      "message",
+      "update_id",
+      "decision_key",
+      "current_answer"
+    ],
+    "properties": {
+      "current_answer": {
+        "$ref": "#/$defs/AcceptedDecisionAnswer"
+      },
+      "decision_key": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "update_id": {
         "type": "string"
       }
     },
@@ -6611,11 +6776,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "request_revision",
+      "previous_answer",
       "answer"
     ],
     "properties": {
       "answer": {
         "$ref": "#/$defs/DecisionSubmission"
+      },
+      "previous_answer": {
+        "$ref": "#/$defs/AcceptedDecisionAnswer"
       },
       "request_revision": {
         "type": "string"
@@ -19754,6 +19923,16 @@ export function isNoContent(value: unknown): value is undefined {
   return value === undefined;
 }
 
+// isAcceptedDecisionAnswer validates a parsed answer against the generated AcceptedDecisionAnswer schema.
+export function isAcceptedDecisionAnswer(value: unknown): value is AcceptedDecisionAnswer {
+  return matchesSchema(value, { $ref: "#/$defs/AcceptedDecisionAnswer" });
+}
+
+// isAnswerChangeConflict validates a parsed answer against the generated AnswerChangeConflict schema.
+export function isAnswerChangeConflict(value: unknown): value is AnswerChangeConflict {
+  return matchesSchema(value, { $ref: "#/$defs/AnswerChangeConflict" });
+}
+
 // isAnswerDecisionsResponseBody validates a parsed answer against the generated AnswerDecisionsResponseBody schema.
 export function isAnswerDecisionsResponseBody(value: unknown): value is AnswerDecisionsResponseBody {
   return matchesSchema(value, { $ref: "#/$defs/AnswerDecisionsResponseBody" });
@@ -19832,6 +20011,11 @@ export function isCheckOutputPage(value: unknown): value is CheckOutputPage {
 // isCheckedFileSource validates a parsed answer against the generated CheckedFileSource schema.
 export function isCheckedFileSource(value: unknown): value is CheckedFileSource {
   return matchesSchema(value, { $ref: "#/$defs/CheckedFileSource" });
+}
+
+// isDecisionSubmission validates a parsed answer against the generated DecisionSubmission schema.
+export function isDecisionSubmission(value: unknown): value is DecisionSubmission {
+  return matchesSchema(value, { $ref: "#/$defs/DecisionSubmission" });
 }
 
 // isDesignTextOrigin validates a parsed answer against the generated DesignTextOrigin schema.

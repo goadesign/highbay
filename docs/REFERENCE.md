@@ -3361,25 +3361,40 @@ implemented in that proposal records a fresh confirmation. Selecting an
 option that still requires structural changes queues a Design update for the
 Architect.
 
+If an answer is already waiting, submitting the same choice on the same
+revision returns its receipt. To replace it, open the saved answer and use
+`change_design_answer`. An answer about a different Decision can still join
+the pending update. To follow up after the Architect takes an answer, submit
+the new choice on the current revision.
+
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | No card or evaluated Decision has the given identifiers. |
 | `forbidden` (`403`) | The card belongs to another owner. |
+| `answer_changed` (`409`) | The Decision has a saved choice waiting for the Architect or for review after a decline. No answers in the submission are saved. The response gives its `update_id`, `decision_key`, and `current_answer`. |
 | `conflict` (`409`) | `request_revision` no longer identifies the current design, or the Decision still needs an answer in an earlier change. |
 | `unprocessable` (`422`) | A Decision key is repeated, the label selects no option, or a finalized option has no declared commitment. |
 
 #### `change_design_answer`
 
 `POST /changes/{change_id}/design-updates/{update_id}/answer`, the user only.
-Pass the revision on screen and an `answer` naming an existing decision in the
-update with its replacement choice. Highbay returns the update with the same
-ID and the replacement in its original position. A replacement also makes a
-failed answer update available for the Architect to take again.
+Pass the revision on screen, the `previous_answer` shown in the receipt, and
+an `answer` naming the Decision and its replacement. The previous answer
+includes the revision on which that choice was saved and the exact option,
+words or response. Highbay compares that choice as it writes. It returns the
+same update ID and keeps the replacement in the answer's original position.
+Repeating an identical accepted replacement on the current proposal returns
+the saved update. A change to another Decision leaves this choice editable.
+
+After a decline, the update returns to the Architect once the person has
+reviewed each choice that still needs review. A correction to an answer the
+Architect reported as blocked makes the update available again.
 
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | The card, update, or decision was not found in the addressed record. |
 | `forbidden` (`403`) | The card belongs to another owner. |
+| `answer_changed` (`409`) | A different choice has been saved for this Decision. The response gives its `update_id`, `decision_key`, and `current_answer` so the person can review it before trying again. |
 | `answer_update_started` (`409`) | The Architect is applying the update or has applied it. The person can submit a new answer to the current proposal. |
 | `conflict` (`409`) | The proposal changed, the update ended, or it is waiting for a question or a document conflict to be resolved. |
 | `unprocessable` (`422`) | The replacement option or custom answer is invalid for this proposal. |
@@ -3394,11 +3409,20 @@ opens a fresh copy after accepting newer words.
 
 Highbay announces the first pending update on each change. Taking it keeps
 the same work owed until the Architect applies it or asks the person for
-input. When the person responds to an update that waits for them, or
-declines the proposal that applied it, the update returns to the Architect
-and Highbay announces it again as new work. The
-[team reminder rules](#team-supervision) apply before and after the
-Architect takes the update.
+input. When the person resolves an update that waits for them, Highbay
+announces the work again. If the person declines a proposal while the
+Architect is applying a change request, the request can return to the
+Architect when its subject still exists. Otherwise it waits for the person.
+
+Declining a proposal also ends any answer update containing only choices made
+on that proposal. History keeps the saved words. For a mixed update, answers
+to Decisions absent from the kept design appear in History as **Not applied**.
+Other answers stay on the original receipt. Highbay names the choices to
+review on the kept design and saves each correction in place. Once that review
+is complete, the Architect receives the update. Answers already given on that
+design can proceed without another correction. The
+[team reminder rules](#team-supervision) apply before and after the Architect
+takes the update.
 
 The Architect calls `take_design_update` and receives the prepared source,
 accepted input and the exact assignment: the update's `update_id`, the
@@ -3418,6 +3442,12 @@ blocks the edit, `report_design_update_attention` keeps that update at the
 head of the queue until the person responds or cancels it, storing the
 decision's `question_id` and plain-English `prompt` (or the constraint's
 `reason`) on the saved update row.
+
+If the person picked an exploratory option and the evaluated design still
+offers that same exploratory choice, `revise_change` identifies the choices
+the Architect must finalize before publishing the answers. The draft files
+and the assignment stay available for the Architect to finish the work. A
+separate document edit can still publish through its own Design update.
 
 An owner can use `submit_design_change_request` to ask the Architect to change
 the scope, a flow, a step, or an example in an exact saved proposal. The

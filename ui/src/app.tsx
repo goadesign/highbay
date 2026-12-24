@@ -34,15 +34,16 @@ import { createCompanionController } from "./workspace-companion-controller";
 import { createCurrentDesignReader } from "./workspace-current-design";
 import { announceProposalUpdate, WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
 import { createReviewOpenState } from "./workspace-review";
+import { clearProposalAnswer, editProposalAnswer, hasUnsentProposalDraft, proposalAnswerEditTarget, readAddressedProposalAnswer,
+  type StoredProposalAnswer, type SubmittedAnswerDraft } from "./domain/proposal-answer-storage";
 import {
   addressForBuildTarget, browserLink, browserPause, buildVerdictAddress,
-  completedProposalArrival, hasUnsentProposalDraft,
-  clearProposalAnswer, proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer, readSelectedChange, saveProposalAnswer,
+  completedProposalArrival, readBookmarkedVerdict, readOpenBuild, readSelectedChange,
   selectedDesignRevisionFor, sessionKey, showsOpenBuild, stageScrollKey,
   verdictAgreementFor, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
   type AddAgreements, type BuildOperation,
-  type ProposalArrival, type SelectedChangeContent, type StoredProposalAnswer, type SubmittedAnswerDraft, type VerdictRead,
+  type ProposalArrival, type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";
 import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
 import { addressFromReadingEntry, createWorkspaceNavigation, latestFromEarlierProposal, replaceFollowedProposalAddress } from "./workspace-navigation";
@@ -79,7 +80,6 @@ export function bootstrapViewsPage() {
     }
     return link;
   }
-
   window.addEventListener("storage", (event) => {
     if (event.key === sessionKey) void sessionCtrl.resumeFromStorage();
   });
@@ -205,6 +205,7 @@ function openWorkspace(
     setAddress: (next) => {
       visit++;
       verdictSetAside = undefined;
+      if (answerDraft?.value.saveProblem === "clear_changed") answerDraft = null;
       currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design");
       adoption.followAddress(workspaceURL(address), workspaceURL(next), showsOpenBuild(next, workspace?.open_build));
       address = next;
@@ -227,7 +228,6 @@ function openWorkspace(
     render: () => render(),
     refresh: () => { void refresh(); },
   });
-
   async function refresh(preserveStage = false, scope: "address" | "workspace" = "address"): Promise<boolean> {
     if (!sessionCtrl.isActive()) return false;
     const session = sessionCtrl.state.session;
@@ -545,7 +545,7 @@ function openWorkspace(
         return result;
       }
     }
-    if (operation === "change_design_answer") {
+    if (operation === "change_design_answer" || operation === "answer_decisions" && !result.ok && result.body?.name === "answer_changed") {
       if (result.ok) await refresh();
       else render();
       return result;
@@ -605,8 +605,7 @@ function openWorkspace(
     const briefState = brief.state;
     root.dataset.session = sessionStatus;
     const disabled = sessionStatus !== "active" || reconnecting || sessionCtrl.isUpdating();
-    const answerKey = proposalAnswerKey(draftScope, address);
-    const questionDraft = answerDraft?.key === answerKey ? answerDraft.value : readProposalAnswer(answerKey);
+    const { key: answerKey, value: questionDraft } = readAddressedProposalAnswer(draftScope, address, answerDraft);
     const unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft);
     const unsentAnswerText = unsentAnswers.map(({ words }) => words).join("\n");
     const channelFiles = agents.state.channelFiles;
@@ -869,10 +868,12 @@ function openWorkspace(
           proposalPending={proposalPending}
           questionDraft={questionDraft}
           unsentAnswers={unsentAnswers}
-          onDraftAnswer={(nextDraft, question, earlier) => {
+          onDraftAnswer={(nextDraft, question, source) => {
             if (answerKey === null) return;
-            answerDraft = { key: answerKey, value: saveProposalAnswer(answerKey, nextDraft, question, earlier) };
+            const value = editProposalAnswer(proposalAnswerEditTarget(answerKey, questionDraft), nextDraft, question, source);
+            answerDraft = { key: answerKey, value };
             render();
+            return value;
           }}
           historyButton={historyButton}
           exportAgreed={exportAgreed}

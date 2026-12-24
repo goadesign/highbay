@@ -96,18 +96,11 @@ func TestStudioSuitePrepareAndCheckEnforcesIsolation(t *testing.T) {
 	skipInShortMode(t)
 	localHighbayVer, highbaySum := configureLocalHighbayProxy(t)
 
-	// The starter resolves the same Highbay version in both modules before
-	// evaluating the design so the suite cannot advance its dependencies.
+	// The root module's manifests are the committed studio-build-design
+	// fixture, renamed to example.com/studiotw below; the synthetic local
+	// Highbay version is pinned only in the eval module so the suite cannot
+	// advance its dependencies.
 	rootFiles := map[string]string{
-		"go.mod": "module example.com/studiotw\n\ngo 1.24\n\nrequire (\n" +
-			"\tgithub.com/goadesign/highbay " + localHighbayVer + "\n" +
-			"\tgithub.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story") + "\n" +
-			"\tgithub.com/kr/text " + testmodule.KRTextVersion + "\n" +
-			"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
-			"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
-			"\tgoa.design/model " + testmodule.HighbayVersion(t, "goa.design/model") + "\n" +
-			")\n",
-		"go.sum": highbaySum,
 		"design/design.go": `package design
 
 import (
@@ -191,8 +184,8 @@ var _ = Story("Ping", func() {
 		"docs/design/index.md": "# StudioTW\n\n@service:alpha handles @method:alpha.ping.\n",
 		"docs/design/alpha.md": "# Alpha\n\n@service:alpha implements @method:alpha.ping.\n",
 	}
-	tidiedRoot := testmodule.Tidy(t, rootFiles)
-	manifests := map[string]string{"go.mod": tidiedRoot["go.mod"], "go.sum": tidiedRoot["go.sum"]}
+	manifests := testmodule.FixtureManifests(t, "../testmodule/testdata/studio-build-design")
+	manifests = testmodule.Replace(t, manifests, "go.mod", "module example.com/studiobuild\n", "module example.com/studiotw\n")
 
 	authored := make(map[string]string)
 	for rel, content := range rootFiles {
