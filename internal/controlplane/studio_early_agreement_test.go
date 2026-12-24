@@ -13,6 +13,68 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
+// TestConfirmIntentRequiresAnExplicitReviewWaiver verifies both waiver fields
+// must name the same owner action before any Agreement is saved.
+func TestConfirmIntentRequiresAnExplicitReviewWaiver(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
+	guide, skeptic, user := asCaller(studioOwner, CallerGuide), asCaller(studioOwner, CallerSkeptic), asCaller(studioOwner, CallerUser)
+	design := baseStudioSystemEval()
+	design.Decisions = nil
+	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("a", 32), "approval", design)
+	card, err := proposeWithBriefFixture(t, cp, guide, "Require approval before rollback.", &genhighbay.ProposeChangePayload{
+		ChangeID: "explicit-review-waiver", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	id := fixtureReviewID(t, cp, card.ChangeID, card.RequestRevision)
+	mismatch := genhighbay.ReviewID("review_bbbbbbbbbbbbbbbbbbbbbbbbbb")
+	refuse := func(proposal *genhighbay.ChangeCard, waive bool, review *genhighbay.ReviewID, code, message string) {
+		t.Helper()
+		before := savedFile(t, cp, proposal.ChangeID)
+		_, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+			ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision, Examples: proposal.Examples,
+			Answers: map[string]string{}, WaiveSkeptic: waive, WaiveReviewID: review,
+		})
+		assertRefused(t, err, code)
+		require.ErrorContains(t, err, message)
+		require.Equal(t, before, savedFile(t, cp, proposal.ChangeID))
+	}
+	refuse(card, true, nil, "conflict", "requested waiver does not match")
+	refuse(card, true, &mismatch, "conflict", "requested waiver does not match")
+	refuse(card, false, &id, "unprocessable", "waive_review_id requires an explicit waiver")
+
+	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: card.ChangeID, ReviewedRevision: card.RequestRevision, ReviewID: id,
+		Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	})
+	require.NoError(t, err)
+	refuse(card, true, nil, "unprocessable", "Skeptic review already finished")
+	refuse(card, false, &id, "unprocessable", "waive_review_id requires an explicit waiver")
+	refuse(card, false, &mismatch, "unprocessable", "waive_review_id requires an explicit waiver")
+	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		Answers: map[string]string{}, Examples: card.Examples,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, StatusConfirmed, agreed.Status)
+	assert.Nil(t, agreed.EarlyAgreementReview)
+
+	legacy := saveProposedCardFixture(t, cp, studioOwner, "legacy-waiver", "Define retry behavior.", studioCP1Analysis())
+	refuse(legacy, true, &id, "unprocessable", "only to System Studio revisions")
+	refuse(legacy, false, &id, "unprocessable", "waive_review_id requires an explicit waiver")
+	confirmedLegacy, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: legacy.ChangeID, RequestRevision: legacy.RequestRevision,
+		Answers: map[string]string{}, Examples: legacy.Examples,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, StatusConfirmed, confirmedLegacy.Status)
+	assert.Nil(t, confirmedLegacy.EarlyAgreementReview)
+
+	_, waived := waiveStudioAgreementFixture(t, cp, studioOwner)
+	require.NotNil(t, waived.EarlyAgreementReview)
+	assert.Equal(t, skepticStatusWaivedWhileRunning, derefStr(waived.SkepticStatus))
+}
+
 // TestEarlyAgreementVerdictKeepsTheLateFinding proves a different proposal
 // can carry a defect without owning the original build's verdict evidence.
 func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {

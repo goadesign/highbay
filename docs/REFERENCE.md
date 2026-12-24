@@ -2907,7 +2907,9 @@ review. An adjacent summary edit or a proven link to an existing finding can
 reuse the current review when the reviewed inputs are unchanged.
 
 **Agree without review** sets `waive_skeptic: true` and sends the proposal's
-`agreement.review_id` as `waive_review_id`. Highbay records
+`agreement.review_id` as `waive_review_id`. Highbay refuses a review ID sent
+without an explicit waiver. Omit both fields for ordinary Agreement.
+Highbay records
 `skeptic_status: waived_while_running` for that occurrence, even if the Skeptic
 could not start. If another blocker remains, the call returns that blocker's
 message. If the review already finished, confirm normally. The associated build
