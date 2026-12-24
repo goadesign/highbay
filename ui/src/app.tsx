@@ -204,7 +204,7 @@ function openWorkspace(
       visit++;
       verdictSetAside = undefined;
       currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design");
-      adoption.followAddress(workspaceURL(address), workspaceURL(next));
+      adoption.followAddress(workspaceURL(address), workspaceURL(next), showsOpenBuild(next, workspace?.open_build));
       address = next;
     },
     setSelected: (content) => { selected = content; },
@@ -336,6 +336,7 @@ function openWorkspace(
     if (buildAdmission !== undefined && pendingBuild?.payload !== buildAdmission.request &&
         visibleAddition(buildAdmission.request, latest.open_build, undefined)) buildAdmission = undefined;
     adoption.reconcileWorkspace(latest.adoption, latest.test_repair, latest.migration?.cleanup, latest.tester_check_recovery);
+    adoption.reconcileOpenBuild(latest.open_build);
     agents.reconcileRoles(latest.team.roles, latest.waiting);
     reconnecting = false;
     readError = null;

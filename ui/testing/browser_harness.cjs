@@ -2095,7 +2095,8 @@ async function assertDesignNoticeInset(tab, selector) {
 async function runWorkingCopyReviewScenario(dt, input) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
-  await navigate(tab, input.origin + "/views?view=build#link=" + input.link);
+  // A Build of one change opens on that change's address, as after Start.
+  await navigate(tab, input.origin + "/views?change=" + encodeURIComponent(input.change) + "#link=" + input.link);
   const browse = `Array.from(document.querySelectorAll('main button'))
     .find(button => button.textContent.trim() === 'Review files')`;
   const wait = async (condition, message) => {
@@ -2283,6 +2284,141 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
   await wait(`!document.querySelector('.dp') && document.activeElement === (${browse})`,
     "Closing checked files did not restore the service's Review files focus");
+
+  // A later target of the same build mounts Build's rows again. The focused
+  // row gets focus back, and open files stay as the service's earlier files
+  // until the owner closes them.
+  const serviceTab = `document.getElementById('build-tab-service:shipments')`;
+  const nextTarget = async (version) => {
+    const moved = await fetch(input.origin + "/__test/act", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "next-target" }),
+    });
+    if (!moved.ok) throw new Error("Could not give the fixture's build its next target");
+    const published = await fetch(input.origin + "/__test/reply", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        key: "GET /change-updates", status: 200, body: { version },
+      }),
+    });
+    if (!published.ok) throw new Error("Could not publish the fixture's next target");
+  };
+  await evaluate(tab, `(${serviceTab}).focus(), window.highbayFocusedRow = document.activeElement, true`);
+  await nextTarget("next-target-row");
+  await wait(`document.activeElement === (${serviceTab}) && !window.highbayFocusedRow.isConnected`,
+    "The next target did not return focus to the row it displaced");
+  await evaluate(tab, `(${browse}).focus(), (${browse}).click()`);
+  await wait(`Boolean(${row})`, "Review files did not open the checked files");
+  await evaluate(tab, `window.highbayFocusedRow = (${serviceTab}), true`);
+  await nextTarget("next-target-files");
+  await wait(`!window.highbayFocusedRow.isConnected && Array.from(document.querySelectorAll('.dp .build-copy-note'))
+    .some(note => note.textContent.startsWith('These files are from an earlier state of this service.'))`,
+    "The next target did not keep the checked files as earlier evidence");
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  await wait(`!document.querySelector('.dp') && document.activeElement === (${browse})`,
+    "Closing files after the next target did not return to Review files");
+
+  // With the service's files open, the owner adds a ready change from Build.
+  // The added change becomes the build's design source and the page moves
+  // from the change's address to the Build address; the files and the
+  // selected row stay, now as the service's earlier files.
+  const earlierFiles = `Array.from(document.querySelectorAll('.dp .build-copy-note'))
+    .some(note => note.textContent.startsWith('These files are from an earlier state of this service.'))`;
+  const shipmentsSelected = `(${serviceTab})?.getAttribute('aria-selected') === 'true'`;
+  const included = (title) => `Array.from(document.querySelectorAll('main li'))
+    .some(item => item.textContent.includes(${JSON.stringify(title)}) && Boolean(item.querySelector('[aria-label="Actions for ' + ${JSON.stringify(title)} + '"]')))`;
+  if (await evaluate(tab, `location.search`) !== "?change=" + encodeURIComponent(input.change)) {
+    throw new Error("The one-change build did not stay on its change address");
+  }
+  await evaluate(tab, `(${browse}).focus(), (${browse}).click()`);
+  await wait(`Boolean(${row}) && ${shipmentsSelected}`, "Review files did not open the current checked files");
+  const offered = await fetch(input.origin + "/__test/act", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "offer-addition" }),
+  });
+  if (!offered.ok) throw new Error("Could not make the fixture's second change ready");
+  const ready = await fetch(input.origin + "/__test/reply", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      key: "GET /change-updates", status: 200, body: { version: "addition-ready" },
+    }),
+  });
+  if (!ready.ok) throw new Error("Could not publish the fixture's ready change");
+  const add = `Array.from(document.querySelectorAll('main button')).find(button => button.textContent.trim() === 'Add to this build now')`;
+  await wait(`Boolean(${add})`, "Build did not offer the ready change");
+  await evaluate(tab, `(${add}).click()`);
+  await wait(`location.search === '?view=build' && ${included("Hold refunds for returns")}`,
+    "Add did not move the page to the Build address with both changes");
+  await wait(`Boolean(document.querySelector('.dp')) && ${earlierFiles} && ${shipmentsSelected}`,
+    "Adding a change closed the service's files or its selected row");
+
+  // Setting the added change aside makes the first change the design source
+  // again. The files and the selected row still stay.
+  const actions = `document.querySelector('[aria-label="Actions for Hold refunds for returns"]')`;
+  const dialogOpen = `Boolean(document.querySelector('#build-set-aside[open]'))`;
+  const confirmSetAside = `Array.from(document.querySelectorAll('#build-set-aside[open] button')).find(button => button.textContent.trim() === 'Set aside')`;
+  const tapKey = async (key, windowsVirtualKeyCode) => {
+    for (const type of ["keyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode }, tab.sessionId);
+    }
+  };
+  const openSetAside = async () => {
+    await evaluate(tab, `(${actions}).focus()`);
+    await tapKey("ArrowDown", 40);
+    await wait(`document.activeElement?.getAttribute('role') === 'menuitem' && document.activeElement.textContent.trim() === 'Set aside'`,
+      "The added change's actions did not offer Set aside");
+    await pressEnter(tab);
+    await wait(`Boolean(${confirmSetAside}) && !document.querySelector('#build-set-aside').inert`, "Set aside did not ask to confirm");
+  };
+  const verifySetAsideFocus = async (result) => {
+    const heading = `document.querySelector('main h1')`;
+    await wait(`document.activeElement === (${heading})`, `${result} Set aside did not return focus to the Build heading`);
+    await tapKey("Tab", 9);
+    await wait(`document.activeElement?.getAttribute('aria-label') === 'Pause build'`,
+      `Tab after ${result} Set aside did not reach the next Build action`);
+  };
+  await openSetAside();
+  await tapKey("Escape", 27);
+  await wait(`!(${dialogOpen}) && document.activeElement === (${actions}) && ${shipmentsSelected} && ${earlierFiles}`,
+    "Canceling Set aside lost focus on the original action or changed the earlier files");
+
+  const refusedMessage = "Review the current Build before setting this request aside.";
+  const refused = await fetch(input.origin + "/__test/reply", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      key: "POST /build/set-aside", status: 409, body: { name: "target_changed", message: refusedMessage },
+    }),
+  });
+  if (!refused.ok) throw new Error("Could not queue the fixture's Set aside refusal");
+  await openSetAside();
+  await evaluate(tab, `(${confirmSetAside}).click()`);
+  await wait(`!(${dialogOpen}) && ${included("Hold refunds for returns")} &&
+    document.querySelector('main').textContent.includes(${JSON.stringify(refusedMessage)}) && ${shipmentsSelected} && ${earlierFiles}`,
+    "A refused Set aside did not show the refusal with both requests and earlier files still visible");
+  await verifySetAsideFocus("a refused");
+
+  await openSetAside();
+  await evaluate(tab, `(${confirmSetAside}).click()`);
+  await wait(`!(${included("Hold refunds for returns")}) && !(${dialogOpen})`,
+    "Set aside did not remove the added change from the build");
+  await wait(`Boolean(document.querySelector('.dp')) && ${earlierFiles} && ${shipmentsSelected} &&
+    document.querySelector('[aria-label="Pause build"]:not(:disabled)') !== null`,
+    "Setting the added change aside closed the service's files or its selected row");
+  await verifySetAsideFocus("a successful");
+
+  // A new numbered build replaces this one while focus is in the files. The
+  // files belong to the earlier build and close; the new build's heading
+  // takes focus. The set-aside dialog returns focus after it closes, so the
+  // files take focus once that has settled.
+  await wait(`document.activeElement === (${nextSource}) || ((${nextSource}).focus(), false)`,
+    "Focus did not move into the service's files");
+  const rebuilt = await fetch(input.origin + "/__test/act", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "new-build" }),
+  });
+  if (!rebuilt.ok) throw new Error("Could not start the fixture's new build");
+  const published = await fetch(input.origin + "/__test/reply", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      key: "GET /change-updates", status: 200, body: { version: "new-build" },
+    }),
+  });
+  if (!published.ok) throw new Error("Could not publish the fixture's new build");
+  await wait(`!document.querySelector('.dp') && document.activeElement === document.querySelector('main h1')`,
+    "A new build kept the earlier build's files or did not give its heading focus");
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 

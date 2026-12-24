@@ -7,9 +7,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,7 +21,10 @@ import (
 )
 
 // TestViewsPageShowsWorkingCopyFilesInARealBrowser inspects a current file
-// and goes back to its row on a phone and to the review on desktop.
+// and goes back to its row on a phone and to the review on desktop. A later
+// target of the same build then keeps the owner's keyboard place, including
+// when the owner adds a change from Build and when that change is set aside.
+// A new numbered build closes the files and gives focus to its heading.
 func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -28,7 +33,17 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 	fixture, review := newWorkingCopyPageFixture(t)
 	review.Folder = ".highbay-build/" + strings.Repeat("local-shipment-work-", 6) + "copy"
 	checkedCommit := strings.Repeat("e", 40)
-	ps := startPageServer(t, checkedWorkingCopyPageFixture{fixture, checkedCommit})
+	// A second agreed change the owner adds from Build later in the journey.
+	const additionTitle = "Hold refunds for returns"
+	guide, user := asCaller(pageOwner, CallerGuide), asCaller(pageOwner, CallerUser)
+	proposed := mustPropose(t, fixture.ControlPlane, guide, "returns", additionTitle, refundAnalysis(additionTitle))
+	addition, err := fixture.ControlPlane.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: proposed.ChangeID, RequestRevision: proposed.RequestRevision,
+		Answers: map[string]string{}, Examples: proposed.Examples,
+	})
+	require.NoError(t, err)
+	journey := &workingCopyBuildJourney{startedAt: time.Unix(1, 0).UTC().Format(time.RFC3339)}
+	ps := startPageServer(t, checkedWorkingCopyPageFixture{fixture, checkedCommit, journey})
 	ps.act("finish-copy-check", func() {
 		fixture.mu.Lock()
 		defer fixture.mu.Unlock()
@@ -39,11 +54,36 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 		progress.WorkerBlockers = []*genhighbay.BuildWorkerBlocker{}
 		fixture.progress = &progress
 	})
+	// next-target gives the same build its next target, as a dependency
+	// update does: the workspace keeps the build's start time.
+	ps.act("next-target", func() {
+		fixture.mu.Lock()
+		defer fixture.mu.Unlock()
+		journey.nextTarget(fixture, fixture.progress.Target.Agreements)
+	})
+	// offer-addition makes the second change ready, so Build offers Add to
+	// this build now; AddToBuild then makes it the build's design source.
+	ps.act("offer-addition", func() {
+		fixture.mu.Lock()
+		defer fixture.mu.Unlock()
+		journey.addition = &genhighbay.BuildAgreement{ChangeID: addition.ChangeID, RequestRevision: addition.RequestRevision}
+		fixture.summaries = append(fixture.summaries, &genhighbay.AgreedChangeSummary{
+			ChangeID: addition.ChangeID, RequestRevision: addition.RequestRevision, Summary: additionTitle,
+		})
+	})
+	// new-build replaces the open build with a new numbered build: its start
+	// time and target change.
+	ps.act("new-build", func() {
+		fixture.mu.Lock()
+		defer fixture.mu.Unlock()
+		journey.startedAt = time.Unix(2, 0).UTC().Format(time.RFC3339)
+		journey.nextTarget(fixture, fixture.progress.Target.Agreements)
+	})
 	devtools, stop := startMilestoneBrowser(t)
 	defer stop()
 	raw, err := json.Marshal(map[string]any{
 		"devtools": devtools, "origin": ps.server.URL, "link": pageLink,
-		"checked_copy_commit": checkedCommit,
+		"change": fixture.merged.Agreements[0].ChangeID, "checked_copy_commit": checkedCommit,
 		"working_copy_review": true, "capture_directory": os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
 	require.NoError(t, err)
@@ -59,7 +99,89 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 // the Build fixture replaces its live slice with the saved checked result.
 type checkedWorkingCopyPageFixture struct {
 	*buildOperationsPageFixture
-	commit string
+	commit  string
+	journey *workingCopyBuildJourney
+}
+
+// workingCopyBuildJourney holds what the journey's later steps change in the
+// open build, under the fixture's lock.
+type workingCopyBuildJourney struct {
+	// addition is the agreed change Build offers to add, until it is added.
+	addition *genhighbay.BuildAgreement
+	// startedAt is the open build's start time; only a new numbered build
+	// changes it.
+	startedAt string
+	// targets numbers the successor targets the journey accepted.
+	targets int
+}
+
+// GetWorkspace reports the journey's ready change, waiting outside the build
+// and eligible to add, and the build's start time.
+func (fixture checkedWorkingCopyPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+	workspace, err := fixture.buildOperationsPageFixture.GetWorkspace(ctx)
+	if err != nil {
+		return nil, err
+	}
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	if fixture.journey.addition != nil {
+		workspace.WaitingAgreements = []*genhighbay.BuildAgreement{fixture.journey.addition}
+		workspace.ReadyAgreements = []*genhighbay.BuildAgreement{fixture.journey.addition}
+	}
+	if workspace.OpenBuild != nil {
+		workspace.OpenBuild.StartedAt = fixture.journey.startedAt
+	}
+	return workspace, nil
+}
+
+// AddToBuild accepts exactly the offered change on the target the page showed.
+func (fixture checkedWorkingCopyPageFixture) AddToBuild(
+	_ context.Context, p *genhighbay.AddToBuildPayload,
+) (*genhighbay.BuildTargetProgress, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	base, current := p.Base.AsCurrentTarget()
+	addition := fixture.journey.addition
+	if !current || base.TargetID != fixture.progress.Target.ID || addition == nil || len(p.Agreements) != 1 ||
+		*p.Agreements[0] != *addition {
+		return nil, genhighbay.MakeConflict(errors.New("the page did not add the offered change to the shown target"))
+	}
+	fixture.journey.addition = nil
+	fixture.journey.nextTarget(fixture.buildOperationsPageFixture,
+		append(slices.Clone(fixture.progress.Target.Agreements), addition))
+	return fixture.progress, nil
+}
+
+// SetAsideChange accepts the build's next target without the added change,
+// the last of two or more on the target the page showed.
+func (fixture checkedWorkingCopyPageFixture) SetAsideChange(
+	ctx context.Context, p *genhighbay.SetAsideChangePayload,
+) (*genhighbay.WorkspaceOverview, error) {
+	fixture.mu.Lock()
+	agreements := fixture.progress.Target.Agreements
+	base, current := p.From.AsCurrentTarget()
+	if !current || base.TargetID != fixture.progress.Target.ID || len(agreements) < 2 ||
+		*p.Agreement != *agreements[len(agreements)-1] {
+		fixture.mu.Unlock()
+		return nil, genhighbay.MakeConflict(errors.New("the page did not set aside the added change of the shown target"))
+	}
+	fixture.journey.nextTarget(fixture.buildOperationsPageFixture, agreements[:len(agreements)-1])
+	fixture.mu.Unlock()
+	return fixture.GetWorkspace(ctx)
+}
+
+// nextTarget accepts the build's next target with agreements. The caller
+// holds the fixture's lock.
+func (journey *workingCopyBuildJourney) nextTarget(
+	fixture *buildOperationsPageFixture, agreements []*genhighbay.BuildAgreement,
+) {
+	journey.targets++
+	progress := *fixture.progress
+	target := *progress.Target
+	target.ID = genhighbay.BuildTargetID(fmt.Sprintf("%032x", journey.targets))
+	target.Agreements = agreements
+	progress.Target = &target
+	fixture.progress = &progress
 }
 
 func (fixture checkedWorkingCopyPageFixture) ListServiceCommitFiles(

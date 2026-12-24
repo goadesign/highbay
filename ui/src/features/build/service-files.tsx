@@ -16,9 +16,14 @@ import type { ServiceFilesSource } from "./build-model";
 
 interface ServiceFilesPaneProps {
   selection: ServiceFilesSelection;
-  title: string;
+  // builder names the service's Builder ("Orders Builder"). The title calls
+  // its files earlier while available is false.
+  builder: string;
   available: boolean;
   nextSource?: ServiceFilesSource;
+  // serviceLeft says the current build no longer has this service, which
+  // Build states only after reading the current target's services.
+  serviceLeft: boolean;
   returnFocusTo?: HTMLElement;
   onOpenSource?: (source: ServiceFilesSource) => void;
   request: WorkspaceRequest;
@@ -45,7 +50,19 @@ interface ListedPage {
   previous: readonly PagePosition[];
 }
 
-type ReadOutcome<T> = { ok: true; result: T } | { ok: false; message: string; stale: boolean; listUnavailable?: boolean };
+// ReadRefusal says what a refused read leaves the person able to do with
+// the same selection:
+//   - ended: its target, its checked commit or the session's access was
+//     replaced, so no read of it can succeed again. The workspace then
+//     reports the successor, and the pane offers the current source.
+//   - changed: the same target changed under the reader (another listing
+//     revision, a file that left it, a service between states). Reading the
+//     list again can recover; rows and pages of the old listing cannot.
+//   - list_missing: the service or its working copy is gone from the target.
+//   - failed: any other failure; Refresh retries.
+type ReadRefusal = "ended" | "changed" | "list_missing" | "failed";
+
+type ReadOutcome<T> = { ok: true; result: T } | { ok: false; message: string; refusal: ReadRefusal };
 
 const firstPage: PagePosition = { offset: 0 };
 const changeKind = { A: "Added", M: "Modified", D: "Deleted", T: "Type changed" } as const;
@@ -58,7 +75,7 @@ const notCompared: Record<Exclude<CommittedChanges["state"]["type"], "compared" 
 // ServiceFilesPane replaces one page at a time and keeps a file bound to its
 // original listing. When that source becomes unavailable, only new reads stop.
 export function ServiceFilesPane({
-  selection, title, available, nextSource, returnFocusTo, onOpenSource, request, onClose,
+  selection, builder, available, nextSource, serviceLeft, returnFocusTo, onOpenSource, request, onClose,
 }: ServiceFilesPaneProps) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState<ListedPage>();
@@ -77,9 +94,13 @@ export function ServiceFilesPane({
   const body = useRef<HTMLDivElement | null>(null);
   const back = useRef<HTMLButtonElement | null>(null);
   const listScrollTop = useRef(0);
-  const listUnavailable = failure?.listUnavailable === true;
+  const listUnavailable = failure?.refusal === "list_missing";
   const showingFile = selected !== undefined && !listUnavailable;
-  const canRead = available && !busy;
+  const sourceEnded = failure?.refusal === "ended";
+  const sourceReadable = available && !sourceEnded;
+  const canRead = sourceReadable && !busy;
+  // The rows and pages of a listing the same target replaced are not offered.
+  const canReadListing = canRead && failure?.refusal !== "changed";
 
   const beginRead = useCallback(() => {
     requestRef.current?.abort();
@@ -148,10 +169,13 @@ export function ServiceFilesPane({
 
   useEffect(() => () => requestRef.current?.abort(), []);
 
+  // An unavailable source offers no reads, so a refusal of an earlier read
+  // no longer applies; the note explains the change.
   useLayoutEffect(() => {
     if (available) return;
     requestRef.current?.abort();
     setBusy(false);
+    setFailure((current) => current?.refusal === "ended" || current?.refusal === "changed" ? undefined : current);
   }, [available]);
 
   useLayoutEffect(() => {
@@ -163,9 +187,12 @@ export function ServiceFilesPane({
     if (opener.current === null) return;
     const listAvailable = available && !listUnavailable && missingPath === undefined;
     if (listAvailable) {
+      // A row the list no longer offers gives way to search, or to the
+      // heading once a refusal ended every read of this selection.
       const rowAvailable = opener.current.isConnected && !opener.current.disabled;
       if (body.current !== null) body.current.scrollTop = listScrollTop.current;
-      (rowAvailable ? opener.current : searchInput.current)?.focus({ preventScroll: true });
+      const fallback = failure?.refusal === "ended" ? heading.current : searchInput.current;
+      (rowAvailable ? opener.current : fallback)?.focus({ preventScroll: true });
     } else {
       if (body.current !== null) body.current.scrollTop = 0;
       (nextSourceButton.current ?? heading.current)?.focus({ preventScroll: true });
@@ -174,16 +201,19 @@ export function ServiceFilesPane({
     // A changed source updates the content in place. Only navigation moves focus.
   }, [showingFile, missingPath]);
 
+  // backToFiles returns to the list already read. A refusal that ended the
+  // selection stays beside it and reads nothing; one the same target's change
+  // caused reads the current working list again.
   function backToFiles() {
     requestRef.current?.abort();
     setSelected(undefined);
     setFile(undefined);
     setBusy(false);
-    if (failure?.stale && available && selection.source.type === "working_copy") {
+    if (failure?.refusal === "changed" && available && selection.source.type === "working_copy") {
       void loadPage(page?.query ?? "");
       return;
     }
-    if (!failure?.stale) setFailure(undefined);
+    if (failure?.refusal !== "ended" && failure?.refusal !== "changed") setFailure(undefined);
   }
 
   const listing = page?.listing;
@@ -191,9 +221,25 @@ export function ServiceFilesPane({
   const readAt = live === undefined ? undefined : new Date(live.read_at).toLocaleTimeString([], {
     hour: "numeric", minute: "2-digit", second: "2-digit",
   });
-  const refresh = available && !showingFile && !listUnavailable && missingPath === undefined
+  const refresh = sourceReadable && !showingFile && !listUnavailable && missingPath === undefined
     ? () => void loadPage(page?.query ?? "") : undefined;
   const nextLabel = nextSource?.type === "checked" ? "Open checked files" : "Open working files";
+  // The title stays in view at any scroll position, so it names earlier files
+  // in place. The note gives the reason and the next source. It leads a list,
+  // whose rows lose their actions at the same moment; it ends an open file's
+  // section, so it never moves the lines the person is reading.
+  const title = `${builder}’s ${sourceReadable ? "files" : "earlier files"}`;
+  const earlierNote = available ? null : (
+    <div className="build-copy-note" role="status">
+      {serviceLeft ? "This service is no longer in this build. You’re viewing its earlier files."
+        : nextSource?.type === "checked" && selection.source.type === "working_copy"
+          ? "Highbay checked this service. You’re viewing the earlier working files."
+          : "These files are from an earlier state of this service."}
+      {nextSource === undefined || onOpenSource === undefined ? null : <>
+        {" "}<LinkButton ref={nextSourceButton} variant="text" onClick={() => onOpenSource(nextSource)}>{nextLabel}</LinkButton>
+      </>}
+    </div>
+  );
 
   return (
     <DetailPane place="side" title={title} returnTo={showingFile ? "files" : "Build"}
@@ -207,16 +253,7 @@ export function ServiceFilesPane({
       </>}
       headingRef={heading} bodyRef={body} back={showingFile ? { onClick: backToFiles, ref: back } : undefined}
       returnFocusTo={returnFocusTo} onClose={onClose}>
-      {available ? null : (
-        <div className="build-copy-note" role="status">
-          {nextSource?.type === "checked" && selection.source.type === "working_copy"
-            ? "Highbay checked this service. You’re viewing the earlier working files."
-            : "These files are from an earlier state of this service."}
-          {nextSource === undefined || onOpenSource === undefined ? null : <>
-            {" "}<LinkButton ref={nextSourceButton} variant="text" onClick={() => onOpenSource(nextSource)}>{nextLabel}</LinkButton>
-          </>}
-        </div>
-      )}
+      {showingFile ? null : earlierNote}
       {missingPath === undefined ? null : (
         <div className="build-copy-note">
           <p role="status">Highbay couldn’t match <code>{displayFilePath(missingPath)}</code> to a single current file.</p>
@@ -231,7 +268,7 @@ export function ServiceFilesPane({
           <p className="build-copy-note" role="status">Another Builder now works on this service. The list shows its copy.</p>
         )}
         {live === undefined ? null : <CommittedChangesNote committed={live.committed} />}
-        {available ? (
+        {sourceReadable ? (
           <form className="build-copy-search" onSubmit={(event) => {
             event.preventDefault();
             if (canRead) void loadPage(search);
@@ -243,7 +280,7 @@ export function ServiceFilesPane({
         ) : page === undefined || page.query === "" ? null : (
           <p className="build-copy-note">Earlier search for <code>{page.query}</code></p>
         )}
-        {page === undefined ? null : <FilesPage page={page} available={available} canRead={canRead && !failure?.stale}
+        {page === undefined ? null : <FilesPage page={page} available={sourceReadable} canRead={canReadListing}
           loadPage={loadPage} openFile={openFile} clearSearch={() => {
             setSearch("");
             void loadPage("");
@@ -252,8 +289,9 @@ export function ServiceFilesPane({
       {!showingFile ? null : (
         <section className="build-copy-file-detail">
           <h3><code>{selected}</code></h3>
-          {file?.type === "working_copy" ? <WorkingCopyFileRead file={file.value} earlier={!available} /> : null}
+          {file?.type === "working_copy" ? <WorkingCopyFileRead file={file.value} earlier={!sourceReadable} /> : null}
           {file?.type === "checked" ? <FileReviewVersions detail={file.value} name={selected} diffLabel="Checked change" /> : null}
+          {earlierNote}
         </section>
       )}
       {busy ? <p role="status">{showingFile ? "Reading this file…" : "Reading files…"}</p> : null}
@@ -315,7 +353,7 @@ async function readListing(
   const outcome = await request("list_service_commit_files", { target_id, service_key, query, cursor }, signal);
   if (!outcome.ok) return readFailure(outcome);
   if (outcome.result.commit !== source.commit) {
-    return { ok: false, stale: true, message: "Highbay checked a newer version of this service. Reopen its files from Build." };
+    return { ok: false, refusal: "ended", message: "Highbay checked a newer version of this service. Reopen its files from Build." };
   }
   return { ok: true, result: { type: "checked", value: outcome.result } };
 }
@@ -335,16 +373,20 @@ async function readFile(
   return outcome.ok ? { ok: true, result: { type: "checked", value: outcome.result } } : readFailure(outcome);
 }
 
-// readFailure keeps an obsolete selection distinct from a busy or failed read.
+// readFailure names what a refused read leaves possible (ReadRefusal). A
+// newer target leaves what was already read in place: Build offers its
+// current source once it reads the new target.
 function readFailure(failure: Failure): Extract<ReadOutcome<never>, { ok: false }> {
   const name = failure.body?.name;
-  return {
-    ok: false, message: failure.message,
-    listUnavailable: name === "not_found" || name === "target_changed",
-    stale: failure.status === 403 || name === "conflict" || name === "target_changed" ||
-      name === "working_copy_file_missing" || name === "service_commit_file_missing" ||
-      name === "service_not_checked" || name === "service_not_in_progress",
-  };
+  if (name === "target_changed") {
+    return { ok: false, refusal: "ended", message: "The build changed. Reopen files from Build." };
+  }
+  const refusal: ReadRefusal = failure.status === 403 ? "ended"
+    : name === "not_found" ? "list_missing"
+    : name === "conflict" || name === "working_copy_file_missing" || name === "service_commit_file_missing" ||
+      name === "service_not_checked" || name === "service_not_in_progress" ? "changed"
+    : "failed";
+  return { ok: false, message: failure.message, refusal };
 }
 
 // CommittedChangesNote explains why the working list has only uncommitted changes.
