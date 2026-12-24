@@ -2,17 +2,21 @@
 // explains instead of in a dialog that hides the screen: a person's saved
 // answers, the independent review, what the Architect assumed, design
 // checks, design history, and (for Build) check output and review notes.
-// It is never modal: there is no backdrop, and the page behind it stays
-// usable while it is open.
+// It is never modal: there is no backdrop and no focus trap. Beside the
+// work, the page stays usable; when it covers the stage as the sheet, only
+// what it covers leaves the Tab order and the accessibility tree, and the
+// top bar stays usable (detail-pane.css).
 //
 // The caller states where the pane sits (`place`) and what it returns to
 // (`returnTo`, for example "your request" or "Search the catalog"). The
 // place decides the close control on desktop: a rail or sheet pane
 // replaces what the person was reading, so it closes with
 // "← Back to {returnTo}"; a side or overlay pane is added beside or over
-// the page, so it closes with × named "Close {title}". On a phone width
-// every place becomes the full-screen sheet under the 56 px top bar, whose
-// 48 px back-arrow button is named "Back to {returnTo}".
+// the page, so it closes with × named "Close {title}". A side pane that
+// would leave the stage narrower than a phone column covers it as the
+// sheet instead, and on a phone width every place becomes the full-screen
+// sheet under the 56 px top bar, whose 48 px back-arrow button is named
+// "Back to {returnTo}".
 // A parent view inside the pane uses that back action at every width.
 // Panes with a reading footer keep Back and Close beside the log at every
 // scroll position. The header still holds the heading and width control.
@@ -21,7 +25,7 @@
 // closes it and returns focus to the control that opened it. Entry motion
 // is transform and opacity only, and reduced motion shows the pane at once.
 
-import React, { useEffect, useLayoutEffect, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { restoreDialogReturnFocus } from "./dialog";
 import { Icon } from "./icon";
 import { Button } from "./primitives";
@@ -29,14 +33,19 @@ import { closeDetailSlot, openDetailSlot, retitleDetailSlot } from "./right-slot
 
 // DetailPanePlace names where a detail pane sits: "rail" replaces a page's
 // rail column from its left edge to the window's right edge, "side" docks a
-// 480 px pane at the window's right edge with nothing under it, "overlay"
-// lies over a canvas with a shadow, and "sheet" is the phone full-screen
-// place under the top bar. Side and overlay share their top and bottom
+// 480 px pane at the window's right edge with nothing under it while the
+// stage keeps at least a phone column beside it (and is the sheet below
+// that), "overlay" lies over a canvas with a shadow, and "sheet" covers the
+// stage under the top bar. Side and overlay share their top and bottom
 // edges in detail-pane.css: the top bar's bottom at top, and the docks'
 // published heights at bottom, so neither pane covers the app bar or a dock.
 // Where the Agents panel docks at the right, side and overlay take its place
 // while open (right-slot.ts) instead of stacking beside it.
 export type DetailPanePlace = "rail" | "side" | "overlay" | "sheet";
+
+// narrowestStage is the narrowest stage every screen supports and is
+// tested at: a 320 px phone column.
+const narrowestStage = 320;
 
 // DetailPaneProps configures a detail pane:
 //   - place: where the pane sits (see DetailPanePlace).
@@ -94,6 +103,15 @@ export function DetailPane({
   const remainingHeading = useRef<(() => HTMLElement | null) | undefined>(undefined);
   const headingID = "dp-h-" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
   const sharesRightSlot = place === "side" || place === "overlay";
+  // A side pane that would leave the stage under a phone column covers it
+  // as the sheet; the width controls then have nothing left to change.
+  const sideFits = useSyncExternalStore(subscribeToUsableWidth, sideFitsBesideStage, () => true);
+  const shown: DetailPanePlace = place === "side" && !sideFits ? "sheet" : place;
+  const coversStage = shown !== place;
+  // Hide an unavailable width control in place so the browser reports
+  // focus leaving it just as it does for the other header controls.
+  const expand = coversStage ? undefined : onExpand;
+  const collapse = place === "sheet" && !sideFits ? undefined : onCollapse;
 
   // Record the opener before a side or overlay pane takes the right slot,
   // which can hide the Agents panel the opener sits in. Closing gives the
@@ -118,6 +136,26 @@ export function DetailPane({
   useLayoutEffect(() => {
     if (slotRef.current !== null) retitleDetailSlot(slotRef.current, title);
   }, [title]);
+
+  // When a pane covers the focused control or replaces it with another
+  // header action, the browser blurs the hidden control. Move focus to
+  // the pane's heading only if the browser left it on the page body.
+  useEffect(() => {
+    const pane = asideRef.current;
+    const workspace = document.getElementById("highbay-workspace-view");
+    if (workspace === null) return;
+    const returnToReading = (event: FocusEvent) => {
+      const previous = event.target;
+      if (event.relatedTarget !== null || document.activeElement !== document.body ||
+          !(previous instanceof HTMLElement) || previous.checkVisibility({ visibilityProperty: true })) return;
+      const previousPane = previous.closest("[data-detail-pane]");
+      if (previousPane !== null && previousPane !== pane) return;
+      const heading = headingRef.current;
+      if (heading?.checkVisibility({ visibilityProperty: true })) heading.focus({ preventScroll: true });
+    };
+    workspace.addEventListener("focusout", returnToReading);
+    return () => workspace.removeEventListener("focusout", returnToReading);
+  }, []);
 
   // Opening moves focus to the heading, and closing (by any control, or by
   // unmounting) returns focus to the control that opened the pane.
@@ -224,7 +262,7 @@ export function DetailPane({
   }, [place]);
 
   return (
-    <aside ref={asideRef} className="dp" data-place={place} data-detail-pane=""
+    <aside ref={asideRef} className="dp" data-place={shown} data-detail-pane=""
       data-reading-footer={readingFooter === undefined ? undefined : true}
       data-has-parent={back === undefined ? undefined : true} aria-labelledby={headingID}>
       <header className="dp-head">
@@ -240,13 +278,13 @@ export function DetailPane({
         <div className="dp-titlerow">
           <h2 id={headingID} ref={headingRef} tabIndex={-1}>{title}</h2>
           {readingFooter === undefined ? onExpand === undefined ? null : (
-            <button type="button" className="dp-expand" onClick={onExpand}>Expand</button>
+            <button type="button" className="dp-expand" hidden={expand === undefined} onClick={expand}>Expand</button>
           ) : (onExpand ?? onCollapse) === undefined ? null : (
-            <span className="dp-reading-width">
-              <Button variant="ghost" aria-label={onCollapse === undefined ? "Expand" : "Collapse"}
-                title={onCollapse === undefined ? "Expand" : "Collapse"}
-                onClick={onCollapse ?? onExpand}>
-                <Icon name={onCollapse === undefined ? "maximize" : "restore"} />
+            <span className="dp-reading-width" hidden={(expand ?? collapse) === undefined}>
+              <Button variant="ghost" aria-label={collapse === undefined ? "Expand" : "Collapse"}
+                title={collapse === undefined ? "Expand" : "Collapse"}
+                onClick={collapse ?? expand}>
+                <Icon name={collapse === undefined ? "maximize" : "restore"} />
               </Button>
             </span>
           )}
@@ -278,6 +316,31 @@ export function DetailPane({
       )}
     </aside>
   );
+}
+
+// subscribeToUsableWidth calls back whenever the document's usable width
+// changes: a window resize, or a classic scrollbar appearing or going,
+// which resizes the root element without a resize event. Without a layout
+// engine there is nothing to observe.
+function subscribeToUsableWidth(onChange: () => void): () => void {
+  if (typeof ResizeObserver === "undefined") return () => {};
+  const observer = new ResizeObserver(onChange);
+  observer.observe(document.documentElement);
+  return () => observer.disconnect();
+}
+
+// sideFitsBesideStage reports whether the document's usable width (the
+// window without a classic scrollbar) holds a side pane, its gutter and the
+// narrowest stage. The pane width and gutter are the stylesheet's tokens,
+// so the two cannot drift apart. A document that is not laid out reports
+// no width: nothing is measured then, and a side pane docks.
+function sideFitsBesideStage(): boolean {
+  const root = document.documentElement;
+  if (root.clientWidth === 0) return true;
+  const tokens = window.getComputedStyle(root);
+  const needed = Number.parseFloat(tokens.getPropertyValue("--dp-side-width")) +
+    Number.parseFloat(tokens.getPropertyValue("--dp-side-gutter")) + narrowestStage;
+  return root.clientWidth >= needed;
 }
 
 // restingTop is an element's top edge in document coordinates: its current

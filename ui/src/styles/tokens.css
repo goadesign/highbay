@@ -111,6 +111,9 @@
      docked pane or --dp-overlay-width when insetting the design canvas. */
   --dp-rest-top: var(--topbar-h);
   --dp-side-width: 480px;
+  /* The space a docked side pane keeps between itself and the stage;
+     detail-pane.tsx reads both to decide whether the pane fits. */
+  --dp-side-gutter: 24px;
   --dp-overlay-width: 480px;
   --workspace-wide-width: 1200px;
   /* The horizontal inset every design tab's content shares (flows,
@@ -120,6 +123,9 @@
   --workspace-dock-h: 0px;
   /* The Agents panel's width while it docks at the stage's right (dock.css). */
   --workspace-dock-w: 0px;
+  /* The width a docked side pane and its gutter take at the stage's right
+     (detail-pane.css). */
+  --workspace-pane-w: 0px;
   --dock-side-width: 440px;
   /* Project channel's reading column; the panel header below the stage aligns to it. */
   --channel-column-w: 840px;

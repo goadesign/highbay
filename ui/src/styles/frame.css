@@ -1,10 +1,18 @@
 /* Workspace shell: top bar, responsive stage frames, supporting rails, recovery banners, and reference modals.
    The view is the "workspace" container: stage layouts follow the width left
-   for the stage, which the Agents panel narrows while docked at its right. */
+   for the stage. The Agents panel docked at the right (dock.css) or a docked
+   side pane (detail-pane.css) narrows it by the width it takes, so every
+   stage centres, wraps and switches layout in the space beside the panel,
+   and nothing sits under it. The top bar keeps the full window width. */
 #highbay-workspace-view {
   container: workspace / inline-size;
   min-height: 100dvh;
   outline: none;
+  padding-inline-end: calc(var(--workspace-dock-w) + var(--workspace-pane-w));
+}
+
+#highbay-workspace-view > .workspace-bar {
+  margin-inline-end: calc(-1 * (var(--workspace-dock-w) + var(--workspace-pane-w)));
 }
 
 .workspace-bar {
@@ -474,12 +482,13 @@ button.workspace-link:disabled {
   width: min(100%, var(--workspace-wide-width));
 }
 
-@media (min-width: 901px) {
-  .workspace-main[data-layout="wide"][data-view="build"]:has(.startup-review [data-detail-pane]:not(:root[data-right-slot="agents"] *)) {
-    width: min(var(--workspace-wide-width), calc(100% - var(--dp-side-width)));
-    margin-inline: auto calc(var(--dp-side-width) + max(0px, (100% - var(--dp-side-width) - var(--workspace-wide-width)) / 2));
-  }
+/* Build arranges its list and detail by the width its stage has, which a
+   docked side pane or the Agents panel narrows without changing the window
+   (build.css). */
+.workspace-main[data-view="build"] {
+  container: build / inline-size;
 }
+
 
 .workspace-main[data-layout="recovery"] {
   padding-top: clamp(32px, 9vh, 84px);

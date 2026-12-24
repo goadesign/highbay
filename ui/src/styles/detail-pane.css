@@ -2,8 +2,9 @@
    answers, independent review, what the Architect assumed, design checks, design
    history). Ported from the approved board's detail-pane component: the
    page decides the place, and the pane owns its header, close control,
-   focus, and entry motion. It is never modal: no backdrop, the page
-   behind it stays usable. */
+   focus, and entry motion. It is never modal: no backdrop and no focus
+   trap. Beside the work the page stays usable; a sheet removes only what
+   it covers from use (below), and the top bar stays usable. */
 
 .dp-slot {
   min-width: 0;
@@ -116,69 +117,36 @@
 
 /* Hosts that inset their canvas by the overlay pane read its width
    from --dp-overlay-width so the two cannot drift. */
-/* A side pane docks beside the stage: the stage reflows into the width
-   left of it (plus a 24 px gutter, as beside the baseline pane) in the
-   same frame, so nothing sits under the pane, wherever the host renders
-   it (the pane is fixed to the window). Stage mains size themselves as
-   min(100%, cap); the max-inline-size cap keeps that percentage from
-   overflowing under the pane. The baseline output pane joins on every
-   stage except the project column, which slides by transform below
-   instead of reflowing. Build's wide view sizes itself beside its
-   startup review pane (frame.css), so it is left to that rule. On a
-   phone every pane is the sheet, which covers the stage, so the stage
-   keeps its width. */
+/* A side pane docks beside the stage: the pane is fixed to the window,
+   wherever its host renders it, and the workspace takes its width and
+   gutter from the stage (frame.css), so the stage and its layout rules
+   use the width left beside it and nothing sits under the pane. A side
+   pane exists only while the stage keeps a phone column beside it
+   (detail-pane.tsx); otherwise it is the sheet, which covers the stage,
+   so the stage keeps its width. */
 @media (min-width: 601px) {
-  /* Keep the whole request stepper visible above a supporting side pane. */
-  #highbay-workspace-view:has(.dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) > .change-header {
+  #highbay-workspace-view:has(.dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) {
+    --workspace-pane-w: calc(var(--dp-side-width) + var(--dp-side-gutter));
+  }
+
+  /* Keep the whole request stepper visible above a side pane or the
+     sheet: the header spans the window, and the pane starts below it. */
+  #highbay-workspace-view:has(.dp:is([data-place="side"], [data-place="sheet"]):not(:root[data-right-slot="agents"] .dp)) > .change-header {
     position: sticky;
     inset-block-start: var(--topbar-h);
     z-index: 19;
+    margin-inline-end: calc(-1 * var(--workspace-pane-w));
   }
 
-  #highbay-workspace-view:has(> .change-header) .dp[data-place="side"] {
+  #highbay-workspace-view:has(> .change-header) .dp:is([data-place="side"], [data-place="sheet"]) {
     top: calc(var(--topbar-h) + var(--change-header-block-size));
   }
 
-  #highbay-workspace-view:has(.dp[data-place="side"]:not([data-baseline-output] .dp, :root[data-right-slot="agents"] .dp)) >
-    main:not([data-view="build"]:has(.startup-review [data-detail-pane]:not(:root[data-right-slot="agents"] *))),
-  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) >
-    main:not(.workspace-main[data-layout="project"]) {
-    min-width: 0;
-    margin-right: calc(var(--dp-side-width) + 24px);
-    max-inline-size: calc(100% - var(--dp-side-width) - 24px);
+  /* The Agents panel below the stage spans the window under the pane,
+     which ends above it. */
+  #highbay-workspace-view > .ui-dock:not([data-expanded="true"]) {
+    margin-inline-end: calc(-1 * var(--workspace-pane-w));
   }
-
-  /* The project column keeps its 760 px cap beside the pane only while
-     the stage is wider than the pane plus its gutter. */
-  #highbay-workspace-view:has(.dp[data-place="side"]:not([data-baseline-output] .dp, :root[data-right-slot="agents"] .dp)) >
-    main.workspace-main[data-layout="project"] {
-    width: min(760px, calc(100vw - var(--dp-side-width) - 24px));
-  }
-}
-
-/* Baseline output docks beside the Work column (760 px, centred): the
-   column slides left by transform just enough to keep a 24 px gutter
-   before the pane; it is never resized. */
-#highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) .workspace-main[data-layout="project"] {
-  transform: translateX(calc(-1 * max(0px, calc(var(--dp-side-width) + 24px - (100vw - min(760px, 100vw)) / 2))));
-}
-
-.brief-request-jump { display: none; }
-
-/* Below a full desktop width the open baseline pane leaves room for one
-   Discover column. Keep its supporting request below the lead, as on phones. */
-@media (min-width: 861px) and (max-width: 1599px) {
-  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp))
-    > .workspace-main[data-layout="split"][data-view="brief"] {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--s7);
-  }
-  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) .brief-request-jump {
-    display: block;
-  }
-}
-@media (max-width: 860px) {
-  .brief-request-jump { display: block; }
 }
 
 .dp[data-place="overlay"] {
@@ -202,15 +170,40 @@
    --workspace-activity-h (activity-panel.tsx) — and both pane places
    read the sum here, plus --s6, the gutter the floating panel itself
    floats by. The panes observe nothing; the bounds live in this one
-   rule. On a phone every pane is the sheet below instead. */
-.dp[data-place="side"],
-.dp[data-place="overlay"] {
+   rule. The sheet ends above the docks too, and beside the Agents panel
+   docked at the right, so both stay in use. On a phone every pane covers
+   everything below the top bar instead (below). */
+.dp:is([data-place="side"], [data-place="overlay"], [data-place="sheet"]) {
   bottom: calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--s6));
 }
 
 .dp[data-place="sheet"] {
+  right: var(--workspace-dock-w);
   left: 0;
   border-left: 0;
+}
+
+/* While a pane covers the stage as the sheet, what it covers keeps its
+   layout, so nothing moves when the sheet closes or the window widens,
+   but leaves the Tab order and the accessibility tree. The top bar, the
+   request stepper above the sheet and the docks below it stay in use;
+   the sheet shows through a host it is rendered in. */
+#highbay-workspace-view:has(.dp[data-place="sheet"]) > :is(main, .project-header-band, .recovery-banner) {
+  visibility: hidden;
+}
+
+#highbay-workspace-view .dp[data-place="sheet"] {
+  visibility: visible;
+}
+
+@media (max-width: 600px) {
+  #highbay-workspace-view:has(.dp) > :is(main, .project-header-band, .recovery-banner, .change-header) {
+    visibility: hidden;
+  }
+
+  #highbay-workspace-view .dp {
+    visibility: visible;
+  }
 }
 
 /* The close rule (desktop): a pane that replaces what the person was
