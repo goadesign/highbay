@@ -75,7 +75,7 @@ observed repository class, module path, commit, and any readiness findings:
   Select an example under a finding to read the version from the displayed
   commit. For a finding with several paths, select **Review affected paths**.
   Search the full finding with **Find a path**, or move between pages. Select
-  **Back to affected files** to return from a file to the same row. Discover
+  **Back to affected paths** to return from a file to the same row. Discover
   shows symlinks as paths you can locate without opening their targets. Before
   the first commit, the pane labels files it reads from the selected folder
   **Current local file**. Commit the fix, then select **Check again**. You can keep an

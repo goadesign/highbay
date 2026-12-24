@@ -94399,7 +94399,10 @@ parent === "" || sameAsPrevious || sameAsNext ? null : /* @__PURE__ */ (0, impor
 ] });
 return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("li", { className: "file-review-row", children: [
 !sameAsPrevious && sameAsNext ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("code", { className: "file-review-parent file-review-folder", "aria-hidden": "true", children: parent }) : null,
-file2.nonRegular ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("code", { className: "file-review-name", "data-non-regular": !0, children: file2.name }) : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(
+file2.nonRegular ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("code", { className: "file-review-name", "data-non-regular": !0, children: sameAsPrevious || sameAsNext ? /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(import_jsx_runtime48.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime48.jsx)("span", { className: "highbay-visually-hidden", children: parent }),
+basename
+] }) : file2.name }) : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(
 LinkButton,
 {
 variant: "text",
@@ -124356,7 +124359,7 @@ omitHeading ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("strong", { c
 /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(Badge, { variant: "warning", children: [
 total,
 " ",
-total === 1 ? "finding" : "findings",
+total === 1 ? "exception" : "exceptions",
 " in commit ",
 shortCommit(baseline.commit)
 ] })
@@ -128200,7 +128203,7 @@ DetailPane,
 {
 place: "side",
 title: file2 === void 0 ? selection.kind === "finding" ? selection.title : "Affected files" : displayFilePath(file2),
-returnTo: file2 !== void 0 && !direct ? "affected files" : "Discover",
+returnTo: file2 === void 0 || direct ? "Discover" : selection.kind === "finding" ? "affected paths" : "affected files",
 returnFocusTo: selection.opener,
 bodyRef: body,
 onClose,
