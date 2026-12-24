@@ -1,11 +1,11 @@
 // Discover asks what the owner wants to do before it asks for a request.
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { draftKey, saveStoredValue, storedValue } from "../../browser-storage";
-import { currentServiceImports, needsServiceChoice, resolveServiceSelection, shortCommit, type AdoptionService } from "../../domain/adoption";
+import { needsServiceChoice, resolveServiceSelection, shortCommit, type AdoptionService, type BoundaryReview } from "../../domain/adoption";
 import type { WorkspaceAdoption } from "../../types";
 import type { AdoptionController } from "../../workspace-adoption-controller";
 import { Button, DetailPane, Icon, LinkButton } from "../../ui";
-import { ServiceChoiceSection } from "./adoption-panel";
+import { ServiceBoundaryReview, ServiceChoiceSection } from "./adoption-panel";
 
 // DiscoverGoal selects the inputs shown before the owner authorizes work.
 type DiscoverGoal = "start" | "feature" | "migration";
@@ -13,14 +13,16 @@ type DiscoverGoal = "start" | "feature" | "migration";
 // ExistingRepositoryOpening connects observed repository facts to preview,
 // feature entry and standalone migration without changing a feature draft.
 export function ExistingRepositoryOpening({
-  scope, projectName, adoption, controller, disabled, renderComposer,
+  scope, projectName, adoption, controller, disabled, review, renderComposer, renderReadiness,
 }: {
   scope: string;
   projectName: string;
   adoption: WorkspaceAdoption;
   controller: AdoptionController;
   disabled: boolean;
+  review?: BoundaryReview;
   renderComposer: (keepImportsAt?: string) => React.ReactNode;
+  renderReadiness?: (importEvidence?: React.ReactNode) => React.ReactNode;
 }) {
   const viewKey = draftKey(scope, "discover-goal");
   const [goal, setGoal] = useState<DiscoverGoal>(() => {
@@ -34,7 +36,6 @@ export function ExistingRepositoryOpening({
   const migrationButton = useRef<HTMLButtonElement>(null);
   const focus = useRef<DiscoverGoal>(undefined);
   const { repository } = adoption;
-  const review = adoption.next_action === "review_service_imports" ? currentServiceImports(adoption) : undefined;
   const outside = repository.outside_service_design_packages;
   const plain = repository.class === "go";
   const layoutChoice = plain || repository.class === "goa_off_path";
@@ -109,7 +110,7 @@ export function ExistingRepositoryOpening({
       {view !== "start" && !direct ? (
         <div className="discover-return"><LinkButton variant="text" onClick={() => show("start")}>
           ← Back
-        </LinkButton>{layoutChoice ? compare : null}</div>
+        </LinkButton>{layoutChoice && review === undefined ? compare : null}</div>
       ) : null}
       {view === "start" ? (
         <section className="discover-choices" aria-label="Choose how to start">
@@ -163,6 +164,11 @@ export function ExistingRepositoryOpening({
           </div>
         </section>
       )}
+      {renderReadiness?.(view === "start" && review !== undefined ? (
+        <ServiceBoundaryReview review={review} continuingRequest={false} omitHeading
+          disabled={disabled} outputOpen={controller.isOutputOpen(review.baseline.op_id)}
+          onOpenFiles={controller.openAffectedFiles} onOpenOutput={controller.openOutput} />
+      ) : undefined)}
       {comparison === undefined ? null : (
         <DetailPane place="side" title="Compare layouts" returnTo="Discover" returnFocusTo={comparison} onClose={() => setComparison(undefined)}>
           <div className="discover-comparison">

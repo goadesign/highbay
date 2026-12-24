@@ -12579,6 +12579,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: var(--s4);
     min-inline-size: 0;
   }
+  .discover-opening h1:focus:not(:focus-visible) {
+    outline: none;
+  }
   .discover-repository {
     display: flex;
     flex-wrap: wrap;
@@ -134013,12 +134016,14 @@ projectName,
 adoption,
 controller,
 disabled,
-renderComposer
+review,
+renderComposer,
+renderReadiness
 }) {
 let viewKey = draftKey(scope, "discover-goal"), [goal, setGoal] = (0, import_react68.useState)(() => {
 let saved = storedValue(viewKey);
 return saved === "feature" || saved === "migration" ? saved : "start";
-}), [service, setService] = (0, import_react68.useState)(), [comparison, setComparison] = (0, import_react68.useState)(), container = (0, import_react68.useRef)(null), featureButton = (0, import_react68.useRef)(null), migrationButton = (0, import_react68.useRef)(null), focus2 = (0, import_react68.useRef)(void 0), { repository } = adoption, review = adoption.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, outside = repository.outside_service_design_packages, plain = repository.class === "go", layoutChoice = plain || repository.class === "goa_off_path", canOfferMigration = review === void 0 ? layoutChoice : review.findings.migration.type === "available", direct = !layoutChoice && review === void 0, view = direct ? "feature" : goal === "migration" && !canOfferMigration ? "start" : goal, serviceChoice = needsServiceChoice(adoption), commit = repository.commit, branch = repository.branch, baselinePassed = adoption.baseline?.commit === commit && adoption.baseline?.state === "passed", serviceRequired = serviceChoice && repository.main_packages.length > 0 && (service === void 0 || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir)), action = controller.state.migration;
+}), [service, setService] = (0, import_react68.useState)(), [comparison, setComparison] = (0, import_react68.useState)(), container = (0, import_react68.useRef)(null), featureButton = (0, import_react68.useRef)(null), migrationButton = (0, import_react68.useRef)(null), focus2 = (0, import_react68.useRef)(void 0), { repository } = adoption, outside = repository.outside_service_design_packages, plain = repository.class === "go", layoutChoice = plain || repository.class === "goa_off_path", canOfferMigration = review === void 0 ? layoutChoice : review.findings.migration.type === "available", direct = !layoutChoice && review === void 0, view = direct ? "feature" : goal === "migration" && !canOfferMigration ? "start" : goal, serviceChoice = needsServiceChoice(adoption), commit = repository.commit, branch = repository.branch, baselinePassed = adoption.baseline?.commit === commit && adoption.baseline?.state === "passed", serviceRequired = serviceChoice && repository.main_packages.length > 0 && (service === void 0 || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir)), action = controller.state.migration;
 (0, import_react68.useLayoutEffect)(() => {
 focus2.current !== void 0 && (view === "start" ? ((focus2.current === "feature" ? featureButton.current : migrationButton.current) ?? featureButton.current)?.focus() : container.current?.querySelector("h1[tabindex='-1']")?.focus(), focus2.current = void 0);
 }, [view]);
@@ -134051,7 +134056,7 @@ commit === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("code",
 ] }),
 view !== "start" && !direct ? /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("div", { className: "discover-return", children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(LinkButton, { variant: "text", onClick: () => show("start"), children: "\u2190 Back" }),
-layoutChoice ? compare : null
+layoutChoice && review === void 0 ? compare : null
 ] }) : null,
 view === "start" ? /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("section", { className: "discover-choices", "aria-label": "Choose how to start", children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("h1", { children: review === void 0 ? layoutHeading : "Review existing imports" }),
@@ -134151,6 +134156,18 @@ children: action.pending === "start" ? "Starting\u2026" : startLabel
 )
 ] })
 ] }),
+renderReadiness?.(view === "start" && review !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(
+ServiceBoundaryReview,
+{
+review,
+continuingRequest: !1,
+omitHeading: !0,
+disabled,
+outputOpen: controller.isOutputOpen(review.baseline.op_id),
+onOpenFiles: controller.openAffectedFiles,
+onOpenOutput: controller.openOutput
+}
+) : void 0),
 comparison === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(DetailPane, { place: "side", title: "Compare layouts", returnTo: "Discover", returnFocusTo: comparison, onClose: () => setComparison(void 0), children: /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("div", { className: "discover-comparison", children: [
 plain ? null : /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("section", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("h3", { children: "Custom Goa layout \xB7 this project" }),
@@ -134364,9 +134381,17 @@ activeRepair,
 controller,
 disabled,
 composer,
-hasUnsavedRequest
+hasUnsavedRequest,
+renderAdoptionPanel
 }) {
-let { adoption, migration } = workspace, canStart = canStartRepositoryBrief(adoption), keepChecksFirst = adoptionLeadsProjectHome(adoption, workspace.test_repair, migration !== void 0), featureID = migration?.feature_change_id, heldDelivery = featureID === void 0 ? void 0 : workspace.designing.find((item) => item.change_id === featureID)?.delivery, heldService = heldDelivery?.service !== void 0 && (adoption?.repository.commit === void 0 || heldDelivery.commit === adoption.repository.commit), showComposer = !isUnsupportedRepository(adoption) && repositoryBlockers(adoption).length === 0 && migration === void 0, discoverOpening = showComposer && adoption !== void 0 && activeRepair === void 0 && canStart, adoptionFirst = keepChecksFirst && !discoverOpening;
+let { adoption, migration } = workspace, canStart = canStartRepositoryBrief(adoption), keepChecksFirst = adoptionLeadsProjectHome(adoption, workspace.test_repair, migration !== void 0), featureID = migration?.feature_change_id, heldDelivery = featureID === void 0 ? void 0 : workspace.designing.find((item) => item.change_id === featureID)?.delivery, heldService = heldDelivery?.service !== void 0 && (adoption?.repository.commit === void 0 || heldDelivery.commit === adoption.repository.commit), showComposer = !isUnsupportedRepository(adoption) && repositoryBlockers(adoption).length === 0 && migration === void 0, discoverOpening = showComposer && adoption !== void 0 && activeRepair === void 0 && canStart, adoptionFirst = keepChecksFirst && !discoverOpening, review = discoverOpening && adoption.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, options = {
+hideServiceNotice: discoverOpening || !keepChecksFirst && canStart && needsServiceChoice(adoption) || heldService,
+strategyChoiceShown: showComposer && firstRequestStrategyRepository(adoption) !== void 0,
+requestSaved: featureID !== void 0,
+discoverOpening,
+hasUnsavedRequest,
+placement: adoptionFirst ? "above" : "below"
+};
 return { entry: discoverOpening ? /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
 ExistingRepositoryOpening,
 {
@@ -134375,17 +134400,12 @@ projectName,
 adoption,
 controller,
 disabled,
-renderComposer: composer
+review,
+renderComposer: composer,
+renderReadiness: review === void 0 ? void 0 : (importReviewEvidence) => renderAdoptionPanel({ ...options, importReviewEvidence })
 },
 scope
-) : showComposer ? composer() : migration !== void 0 && featureID === void 0 && hasUnsavedRequest ? /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(UnsentFeatureDraft, { children: composer() }) : null, adoptionFirst, options: {
-hideServiceNotice: discoverOpening || !keepChecksFirst && canStart && needsServiceChoice(adoption) || heldService,
-strategyChoiceShown: showComposer && firstRequestStrategyRepository(adoption) !== void 0,
-requestSaved: featureID !== void 0,
-discoverOpening,
-hasUnsavedRequest,
-placement: adoptionFirst ? "above" : "below"
-} };
+) : showComposer ? composer() : migration !== void 0 && featureID === void 0 && hasUnsavedRequest ? /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(UnsentFeatureDraft, { children: composer() }) : null, adoptionFirst, adoptionPanel: review === void 0 ? renderAdoptionPanel(options) : null };
 }
 function CheckNotice({ message, adoption }) {
 return /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
@@ -134431,18 +134451,17 @@ onOpenTerminal,
 onNavigate,
 onRefresh
 }) {
-let activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, startingCheck = repairStartingBaseline(activeRepair), repairShowsCurrentOutput = startingCheck !== void 0 && startingCheck.op_id === workspaceAdoption?.baseline?.op_id, previous = workspaceAdoption?.previous_baseline, showEarlierOutput = !options?.inFeatureBrief && previous !== void 0 && previous.op_id !== startingCheck?.op_id, discardedNotice = discardedRepairNotice(testRepair), underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== void 0, migrationCheckAction = migration === void 0 ? void 0 : serviceCheckStep(workspaceAdoption, migration), unconfirmedCheck = workspaceAdoption?.unconfirmed_check, confirmation = unconfirmedCheck === void 0 ? void 0 : adoption.confirmationFor(unconfirmedCheck.op_id), showAdoptionPanel = unconfirmedCheck === void 0 && !underway && workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption) && !(migration !== void 0 && migrationCheckAction === void 0 && hasServiceCheck(workspaceAdoption)) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && checkoutSetupStep(workspaceAdoption) === "prepare_dependency_update"), migrationCheck = migrationCheckAction !== void 0 ? workspaceAdoption : void 0, showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== void 0 || migrationOffersImportReview(migration) || migration.state === "ready" && migration.migration_commit === void 0)), openingImportReview = options?.discoverOpening && workspaceAdoption?.next_action === "review_service_imports", standaloneImportReview = migration?.feature_change_id === void 0 && migrationOffersImportReview(migration), importReview = openingImportReview || standaloneImportReview ? currentServiceImports(workspaceAdoption) : void 0, importReviewEvidence = importReview === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
+let activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, startingCheck = repairStartingBaseline(activeRepair), repairShowsCurrentOutput = startingCheck !== void 0 && startingCheck.op_id === workspaceAdoption?.baseline?.op_id, previous = workspaceAdoption?.previous_baseline, showEarlierOutput = !options?.inFeatureBrief && previous !== void 0 && previous.op_id !== startingCheck?.op_id, discardedNotice = discardedRepairNotice(testRepair), underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== void 0, migrationCheckAction = migration === void 0 ? void 0 : serviceCheckStep(workspaceAdoption, migration), unconfirmedCheck = workspaceAdoption?.unconfirmed_check, confirmation = unconfirmedCheck === void 0 ? void 0 : adoption.confirmationFor(unconfirmedCheck.op_id), showAdoptionPanel = unconfirmedCheck === void 0 && !underway && workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption) && !(migration !== void 0 && migrationCheckAction === void 0 && hasServiceCheck(workspaceAdoption)) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && checkoutSetupStep(workspaceAdoption) === "prepare_dependency_update"), migrationCheck = migrationCheckAction !== void 0 ? workspaceAdoption : void 0, showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== void 0 || migrationOffersImportReview(migration) || migration.state === "ready" && migration.migration_commit === void 0)), importReview = migration?.feature_change_id === void 0 && migrationOffersImportReview(migration) ? currentServiceImports(workspaceAdoption) : void 0, importReviewEvidence = options?.importReviewEvidence ?? (importReview === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
 ServiceBoundaryReview,
 {
 review: importReview,
 continuingRequest: !1,
-omitHeading: openingImportReview,
 disabled,
 outputOpen: adoption.isOutputOpen(importReview.baseline.op_id),
 onOpenFiles: adoption.openAffectedFiles,
 onOpenOutput: adoption.openOutput
 }
-), checkNotice = options?.inFeatureBrief ? null : adoption.checkNotice();
+)), checkNotice = options?.inFeatureBrief ? null : adoption.checkNotice();
 if (checkNotice === null && unconfirmedCheck === void 0 && !showAdoptionPanel && activeRepair === void 0 && !showMigrationPanel && discardedNotice === void 0 && !showEarlierOutput) return null;
 let repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal), evidence = adoption.state.evidence, cleanupAttention = workerAttentionTerminal(roles, roleAttention, "legacy_cleanup", "Legacy cleanup", onOpenTerminal), serviceCheckCommit = workspaceAdoption?.repository.commit, serviceCheckBrief = workspaceAdoption !== void 0 && hasServiceCheck(workspaceAdoption) && serviceCheckCommit !== void 0 ? designing?.find((item) => item.state !== "proposal" && item.delivery?.commit === serviceCheckCommit && (migration === void 0 || item.change_id === migration.feature_change_id)) : void 0, onRetryServiceCheck = onStartSavedBrief !== void 0 && serviceCheckCommit !== void 0 && (serviceCheckBrief !== void 0 ? serviceCheckBrief.action === "start" : migration !== void 0) ? () => {
 let id = serviceCheckBrief?.change_id ?? migration?.feature_change_id;
@@ -142031,7 +142050,8 @@ activeRepair,
 controller: adoption,
 disabled,
 composer,
-hasUnsavedRequest
+hasUnsavedRequest,
+renderAdoptionPanel
 });
 return /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(
 ProjectHome,
@@ -142039,7 +142059,7 @@ ProjectHome,
 mergeNotice,
 workspace,
 adoptionFirst: discover.adoptionFirst,
-adoptionPanel: renderAdoptionPanel(discover.options),
+adoptionPanel: discover.adoptionPanel,
 composer: discover.entry,
 onNavigate,
 build: workspace.tester_check_recovery === void 0 || heading !== void 0 ? build : /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(import_jsx_runtime123.Fragment, { children: [

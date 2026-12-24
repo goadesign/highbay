@@ -37,6 +37,7 @@ import type { CorrectionRow, DiscoverCorrectionTarget } from "./domain/correctio
 
 export interface AdoptionCardsOptions {
   discoverOpening?: boolean;
+  importReviewEvidence?: React.ReactNode;
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
   requestSaved?: boolean;
@@ -52,7 +53,7 @@ export interface AdoptionCardsOptions {
 // projectDiscoverEntry chooses the opening for the current repository and
 // places its check evidence. The composer retains its browser-owned draft.
 export function projectDiscoverEntry({
-  scope, projectName, workspace, activeRepair, controller, disabled, composer, hasUnsavedRequest,
+  scope, projectName, workspace, activeRepair, controller, disabled, composer, hasUnsavedRequest, renderAdoptionPanel,
 }: {
   scope: string;
   projectName: string;
@@ -62,7 +63,8 @@ export function projectDiscoverEntry({
   disabled: boolean;
   composer: (keepImportsAt?: string) => React.ReactNode;
   hasUnsavedRequest: boolean;
-}): { entry: React.ReactNode; adoptionFirst: boolean; options: AdoptionCardsOptions } {
+  renderAdoptionPanel: (options: AdoptionCardsOptions) => React.ReactNode;
+}): { entry: React.ReactNode; adoptionFirst: boolean; adoptionPanel: React.ReactNode } {
   const { adoption, migration } = workspace;
   const canStart = canStartRepositoryBrief(adoption);
   const keepChecksFirst = adoptionLeadsProjectHome(adoption, workspace.test_repair, migration !== undefined);
@@ -73,19 +75,23 @@ export function projectDiscoverEntry({
   const showComposer = !isUnsupportedRepository(adoption) && repositoryBlockers(adoption).length === 0 && migration === undefined;
   const discoverOpening = showComposer && adoption !== undefined && activeRepair === undefined && canStart;
   const adoptionFirst = keepChecksFirst && !discoverOpening;
-  const entry = discoverOpening ? (
-    <ExistingRepositoryOpening key={scope} scope={scope} projectName={projectName}
-      adoption={adoption} controller={controller} disabled={disabled} renderComposer={composer} />
-  ) : showComposer ? composer() : migration !== undefined && featureID === undefined && hasUnsavedRequest
-    ? <UnsentFeatureDraft>{composer()}</UnsentFeatureDraft> : null;
-  return { entry, adoptionFirst, options: {
+  const review = discoverOpening && adoption.next_action === "review_service_imports" ? currentServiceImports(adoption) : undefined;
+  const options: AdoptionCardsOptions = {
     hideServiceNotice: discoverOpening || (!keepChecksFirst && canStart && needsServiceChoice(adoption)) || heldService,
     strategyChoiceShown: showComposer && firstRequestStrategyRepository(adoption) !== undefined,
     requestSaved: featureID !== undefined,
     discoverOpening,
     hasUnsavedRequest,
     placement: adoptionFirst ? "above" : "below",
-  } };
+  };
+  const entry = discoverOpening ? (
+    <ExistingRepositoryOpening key={scope} scope={scope} projectName={projectName}
+      adoption={adoption} controller={controller} disabled={disabled} review={review} renderComposer={composer}
+      renderReadiness={review === undefined ? undefined : (importReviewEvidence) =>
+        renderAdoptionPanel({ ...options, importReviewEvidence })} />
+  ) : showComposer ? composer() : migration !== undefined && featureID === undefined && hasUnsavedRequest
+    ? <UnsentFeatureDraft>{composer()}</UnsentFeatureDraft> : null;
+  return { entry, adoptionFirst, adoptionPanel: review === undefined ? renderAdoptionPanel(options) : null };
 }
 
 export interface WorkspaceAdoptionCardsProps {
@@ -200,15 +206,13 @@ export function WorkspaceAdoptionCards({
   const showMigrationPanel = migration !== undefined &&
     !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== undefined ||
       migrationOffersImportReview(migration) || (migration.state === "ready" && migration.migration_commit === undefined)));
-  const openingImportReview = options?.discoverOpening && workspaceAdoption?.next_action === "review_service_imports";
   const standaloneImportReview = migration?.feature_change_id === undefined && migrationOffersImportReview(migration);
-  const importReview = openingImportReview || standaloneImportReview
-    ? currentServiceImports(workspaceAdoption) : undefined;
-  const importReviewEvidence = importReview === undefined ? undefined : (
-    <ServiceBoundaryReview review={importReview} continuingRequest={false} omitHeading={openingImportReview}
+  const importReview = standaloneImportReview ? currentServiceImports(workspaceAdoption) : undefined;
+  const importReviewEvidence = options?.importReviewEvidence ?? (importReview === undefined ? undefined : (
+    <ServiceBoundaryReview review={importReview} continuingRequest={false}
       disabled={disabled} outputOpen={adoption.isOutputOpen(importReview.baseline.op_id)}
       onOpenFiles={adoption.openAffectedFiles} onOpenOutput={adoption.openOutput} />
-  );
+  ));
   // The server's answer to the owner's last Confirm, Stop or Restart stays
   // readable when no panel for that check remains. The saved request page
   // places it before its own next step instead.

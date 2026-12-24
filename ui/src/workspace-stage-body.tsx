@@ -262,13 +262,14 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     }));
     const discover = projectDiscoverEntry({
       scope: draftScope, projectName, workspace, activeRepair, controller: adoption, disabled, composer, hasUnsavedRequest,
+      renderAdoptionPanel,
     });
     return (
       <ProjectHome
         mergeNotice={mergeNotice}
         workspace={workspace}
         adoptionFirst={discover.adoptionFirst}
-        adoptionPanel={renderAdoptionPanel(discover.options)}
+        adoptionPanel={discover.adoptionPanel}
         composer={discover.entry}
         onNavigate={onNavigate}
         build={workspace.tester_check_recovery === undefined || heading !== undefined ? build : <>

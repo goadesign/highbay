@@ -7456,11 +7456,15 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
     return preview?.includes('replace imports that cross service boundaries') && preview.includes('uses the passing test results');
   })()`)) throw new Error("The preview did not describe repairing the reviewed imports and reusing the passing check");
   if ((await evaluate(tab, overview)).migration !== undefined) throw new Error("Previewing the import plan authorized a migration");
-  if (!await evaluate(tab, `(${importOutput}).length === 1`)) throw new Error("Opening the import preview lost or duplicated its check output");
+  if (!await evaluate(tab, `(${importOutput}).length === 1 &&
+    (${importOutput})[0].closest('.adoption-baseline') !== null &&
+    !Array.from(document.querySelectorAll('.discover-return button')).some(button => button.textContent === 'Compare layouts')`)) {
+    throw new Error("The import preview did not provide a single baseline output without a layout detour");
+  }
   await captureBriefScreens(tab, input.capture_directory, "discover-import-migration-preview");
   await setViewport(tab, 1440, 900, false);
   await evaluate(tab, `(${importOutput})[0].click()`);
-  if ((await until(tab, `document.querySelector('[data-baseline-output] h2')?.textContent === 'Service boundary exceptions and test output'`)).timed_out) {
+  if ((await until(tab, `document.querySelector('[data-baseline-output] h2')?.textContent === 'Baseline check output'`)).timed_out) {
     throw new Error("The import preview did not open its passing check output");
   }
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);

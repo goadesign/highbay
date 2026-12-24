@@ -4,6 +4,10 @@
   min-inline-size: 0;
 }
 
+.discover-opening h1:focus:not(:focus-visible) {
+  outline: none;
+}
+
 .discover-repository {
   display: flex;
   flex-wrap: wrap;
