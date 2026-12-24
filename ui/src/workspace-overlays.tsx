@@ -4,6 +4,7 @@ import { PauseBuildDialog, SetAsideDialog, type PausableBuild, type SetAsideSele
 import { BaselineOutputPane } from "./features/project/adoption-panel";
 import { CleanupStoryReportDialog } from "./features/project/migration-panel";
 import { RepairFilePane } from "./features/project/repair-file-pane";
+import { ReviewFilesPane } from "./features/project/review-files-pane";
 import { AffectedFilesPane, affectedFilesKey } from "./features/project/affected-files-pane";
 import { RepairDiffDialog } from "./features/project/test-repair-panel";
 import { CheckedFileSourceContent } from "./features/project/checked-file-source";
@@ -332,6 +333,47 @@ export function WorkspaceOverlays({
   const canSendInspectionQuestion = !disabled && newerProposal === undefined &&
     !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "";
   const evidence = adoption.state.evidence;
+  const finder = evidence !== null && "finder" in evidence ? evidence.finder : undefined;
+  const reviewed = finder === undefined ? undefined : adoption.currentReviewFiles(finder);
+  const backToFiles = finder === undefined ? undefined : () => adoption.backToReviewFiles(finder);
+  const cleanupBack = useRef<HTMLButtonElement>(null);
+  const openFullDiff = finder === undefined || reviewed === undefined ||
+    !adoption.canOpenCandidateDiff(finder.kind, finder.id, finder.commit) ? undefined :
+    (opener: HTMLElement) => {
+      if (finder.kind === "repair") adoption.openRepairDiff(finder.id, opener);
+      else adoption.openCleanupDiff(finder.id, opener);
+    };
+  const update = workspace.test_repair?.reason.type === "dependency_floor";
+  let filePane: React.ReactNode;
+  if (evidence?.kind === "repair_file") {
+    filePane = <RepairFilePane
+      key={JSON.stringify(evidence.file.selected)}
+      file={evidence.file}
+      source={evidence.source}
+      dependencyUpdate={update}
+      disabled={disabled}
+      onClose={backToFiles ?? adoption.closeEvidence}
+      onBackToFiles={backToFiles}
+      onReopen={adoption.reopenCheckedReview}
+      onRetry={adoption.retryCheckedFile}
+      onOpenSource={() => void adoption.openRepairSource()}
+      onBackToComparison={adoption.showRepairComparison}
+      onOpenSavedDiff={adoption.canOpenCandidateDiff("repair", evidence.file.selected.repair_id, evidence.file.selected.candidate_commit)
+        ? (opener) => adoption.openRepairDiff(evidence.file.selected.repair_id, opener)
+        : undefined}
+    />;
+  } else if (evidence?.kind === "cleanup_source") {
+    filePane = <DetailPane key={JSON.stringify(evidence.selected)} place="side" title={displayFilePath(evidence.selected.path)}
+      returnTo={finder === undefined ? "cleanup review" : "files"} onClose={backToFiles ?? adoption.closeEvidence}
+      back={backToFiles === undefined ? undefined : { onClick: backToFiles, ref: cleanupBack }}>
+      <CheckedFileSourceContent read={evidence.source} commit={evidence.baseCommit}
+        versionLabel="Migration version before deletion" disabled={disabled} onReopen={adoption.reopenCheckedReview}
+        onRetry={adoption.retryCheckedFile}
+        onOpenSavedDiff={adoption.canOpenCandidateDiff("cleanup", evidence.selected.cleanup_id, evidence.selected.candidate_commit)
+          ? (opener) => adoption.openCleanupDiff(evidence.selected.cleanup_id, opener)
+          : undefined} />
+    </DetailPane>;
+  }
 
   return (
     <>
@@ -356,40 +398,23 @@ export function WorkspaceOverlays({
           onReturnToOutput={adoption.returnToBaselineOutput}
         />
       ) : null}
-      {evidence?.kind === "repair_file" ? (
-        <RepairFilePane
-          key={JSON.stringify(evidence.file.selected)}
-          file={evidence.file}
-          source={evidence.source}
-          disabled={disabled}
-          onClose={adoption.closeEvidence}
-          onReopen={adoption.reopenCheckedReview}
-          onRetry={adoption.retryCheckedFile}
-          onOpenSource={() => void adoption.openRepairSource()}
-          onBackToComparison={adoption.showRepairComparison}
-          onOpenSavedDiff={adoption.canOpenCandidateDiff("repair", evidence.file.selected.repair_id, evidence.file.selected.candidate_commit)
-            ? () => adoption.openRepairDiff(evidence.file.selected.repair_id)
-            : undefined}
-        />
-      ) : null}
+      {finder === undefined ? filePane : (
+        <ReviewFilesPane key={JSON.stringify([finder.kind, finder.id, finder.commit, finder.checkOpID])}
+          title={finder.kind === "cleanup" ? "Files in the cleanup" : update ? "Files in the update" : "Files in the fix"}
+          returnTo={finder.kind === "cleanup" ? "cleanup review" : "repair review"}
+          files={reviewed?.files()} opener={finder.opener} disabled={disabled}
+          filePane={reviewed === undefined ? undefined : filePane}
+          onClose={adoption.closeEvidence} onReopen={adoption.reopenCheckedReview}
+          onOpenFile={(path) => adoption.openFileFromReview(finder, path)} onOpenDiff={openFullDiff} />
+      )}
       {evidence?.kind === "affected_files" ? (
         <AffectedFilesPane key={affectedFilesKey(evidence.selection)}
           selection={evidence.selection} request={request} disabled={disabled}
           onClose={adoption.closeEvidence} onRecheck={() => void adoption.recheckRepositoryFindings()} />
       ) : null}
-      {evidence?.kind === "cleanup_source" ? (
-        <DetailPane key={JSON.stringify(evidence.selected)} place="side" title={displayFilePath(evidence.selected.path)}
-          returnTo="cleanup review" onClose={adoption.closeEvidence}>
-          <CheckedFileSourceContent read={evidence.source} commit={evidence.baseCommit}
-            versionLabel="Migration version before deletion" disabled={disabled} onReopen={adoption.reopenCheckedReview}
-            onRetry={adoption.retryCheckedFile}
-            onOpenSavedDiff={adoption.canOpenCandidateDiff("cleanup", evidence.selected.cleanup_id, evidence.selected.candidate_commit)
-              ? () => adoption.openCleanupDiff(evidence.selected.cleanup_id)
-              : undefined} />
-        </DetailPane>
-      ) : null}
       <RepairDiffDialog
         diff={diff}
+        dependencyUpdate={update}
         diffProblem={diffProblem}
         canReload={diff.subjectID !== null &&
           (diffProblem !== undefined || adoption.canOpenCandidateDiff(diff.kind, diff.subjectID))}

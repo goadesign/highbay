@@ -12,7 +12,7 @@ interface CheckedFileSourceContentProps {
   disabled: boolean;
   onReopen: () => void;
   onRetry: () => void;
-  onOpenSavedDiff: (() => void) | undefined;
+  onOpenSavedDiff: ((opener: HTMLElement) => void) | undefined;
 }
 
 // CheckedFileSourceContent preserves exact text and identifies the version even
@@ -53,7 +53,8 @@ export function CheckedFileSourceContent({ read, commit, versionLabel, disabled,
           <Button variant="secondary" disabled={disabled} onClick={onRetry}>Try again</Button>
         ) : null}
         {unavailable && onOpenSavedDiff !== undefined ? (
-          <Button variant="secondary" disabled={disabled} onClick={onOpenSavedDiff}>Open saved diff</Button>
+          <Button variant="secondary" disabled={disabled}
+            onClick={(event) => onOpenSavedDiff(event.currentTarget)}>Open saved diff</Button>
         ) : null}
       </div>
     </>

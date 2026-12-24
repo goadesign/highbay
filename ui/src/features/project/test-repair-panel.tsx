@@ -2,9 +2,8 @@
 // approval gate, and paged candidate diff sheet for Discover.
 import React, { useId, useLayoutEffect, useMemo, useRef } from "react";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog } from "../../ui";
-import type { GetTestRepairFileRequest, RepairCheck, TestRepair } from "../../types";
+import type { RepairCheck, TestRepair } from "../../types";
 import { shortCommit, type CheckDetails, type OpenCheckOutput } from "../../domain/adoption";
-import { ReviewFileGroup } from "./review-file-group";
 import { SavedPatch } from "./saved-patch";
 import { CheckedFileSourceContent } from "./checked-file-source";
 import { displayFilePath } from "../../domain/file-paths";
@@ -27,7 +26,6 @@ export interface TestRepairPanelProps {
   pending: "start" | "approve" | "discard" | null;
   error: string | null;
   confirmedKey: string | null;
-  canOpenDiff: boolean;
   diffProblem?: ReviewDiffProblem;
   placement?: "above" | "below";
   attentionTerminal?: RepairAttentionTerminal;
@@ -35,10 +33,9 @@ export interface TestRepairPanelProps {
   onApprove: (repairID: string, candidateCommit: string, checkOpID: string) => void;
   onDiscard: (repairID: string) => void;
   onConfirmChange: (key: string, checked: boolean) => void;
-  onOpenDiff: (repairID: string) => void;
+  onReviewFiles: (repairID: string, opener: HTMLElement) => void;
   onRestoreDiff: (repairID: string, candidateCommit: string, checkOpID: string) => void;
   onReadRestoredDiff: (repairID: string, candidateCommit: string, checkOpID: string) => void;
-  onOpenFile: (selected: GetTestRepairFileRequest) => void;
   onOpenOutput: OpenCheckOutput;
   onOpenBaselineOutput: OpenCheckOutput;
   onRefresh: () => void;
@@ -120,7 +117,6 @@ export function TestRepairPanel({
   pending,
   error,
   confirmedKey,
-  canOpenDiff,
   diffProblem,
   placement = "above",
   attentionTerminal,
@@ -128,10 +124,9 @@ export function TestRepairPanel({
   onApprove,
   onDiscard,
   onConfirmChange,
-  onOpenDiff,
+  onReviewFiles,
   onRestoreDiff,
   onReadRestoredDiff,
-  onOpenFile,
   onOpenOutput,
   onOpenBaselineOutput,
   onRefresh,
@@ -157,6 +152,8 @@ export function TestRepairPanel({
   const status = repairStatusSummary(repair, canApproveNow);
   const showUnavailableReason = repair.state === "ready_for_approval" &&
     repair.approval.type === "unavailable";
+  const approvalReasonVisible = repair.state === "ready_for_approval" &&
+    (diffProblem !== undefined || showUnavailableReason);
   const showResume = repair.worker_action !== "none";
   const showDiscard = canDiscardTestRepair(repair);
   const busy = disabled || pending !== null;
@@ -165,13 +162,9 @@ export function TestRepairPanel({
   const checkingCandidate = candidate?.candidate_check.state === "running";
   const showTopResume = !canApproveNow && showResume;
   const showTopDiscard = !canApproveNow && showDiscard;
-  const showTopActions = startingCheck !== undefined || showTopResume || canOpenDiff || showTopDiscard;
   const totalChangedFiles = candidate?.changed_files.length ?? 0;
-  const openFile = (path: string) => {
-    if (candidate !== undefined) {
-      onOpenFile({ repair_id: repair.repair_id, candidate_commit: candidate.commit, path });
-    }
-  };
+  const canReviewFiles = totalChangedFiles > 0 && repair.state !== "discarding" && repair.state !== "discarded";
+  const showTopActions = startingCheck !== undefined || showTopResume || canReviewFiles || showTopDiscard;
 
   return (
     <section
@@ -188,20 +181,22 @@ export function TestRepairPanel({
             <div className="adoption-meta">
               <span>Branch <code>{repair.target_branch}</code></span>
               {baseShort === undefined ? null : <span>Base <code>{baseShort}</code></span>}
-              {candidateShort === undefined ? null : <span>Candidate <code>{candidateShort}</code></span>}
+              {candidateShort === undefined ? null : (
+                <span>{dependencyUpdate ? "Update commit" : "Repair commit"} <code>{candidateShort}</code></span>
+              )}
               {totalChangedFiles > 0 ? (
                 <span>{totalChangedFiles === 1 ? "1 changed file" : `${totalChangedFiles} changed files`}</span>
               ) : null}
             </div>
           </div>
-          <Badge variant={status.badgeVariant}>{status.badgeLabel}</Badge>
+          {approvalReasonVisible ? null : <Badge variant={status.badgeVariant}>{status.badgeLabel}</Badge>}
         </header>
       ) : (
         <h2 id={headingID} tabIndex={-1}>{underwayCheck.module_path === "." ? "Failing baseline tests"
           : <>Failing tests in <code>{underwayCheck.module_path}</code></>}</h2>
       )}
 
-      {underwayCheck === undefined ? <p className="repair-copy">{status.detail}</p> : (
+      {underwayCheck === undefined ? approvalReasonVisible ? null : <p className="repair-copy">{status.detail}</p> : (
         <p className="repair-copy">Highbay works in a separate copy. Changes reach <code>{repair.target_branch}</code> only if you approve the fix.</p>
       )}
 
@@ -254,14 +249,14 @@ export function TestRepairPanel({
                   : "Resume repair"}
             </Button>
           ) : null}
-          {canOpenDiff ? (
+          {canReviewFiles ? (
             <Button
               variant="secondary"
               disabled={disabled}
               data-checked-diff-action
-              onClick={() => onOpenDiff(repair.repair_id)}
+              onClick={(event) => onReviewFiles(repair.repair_id, event.currentTarget)}
             >
-              View diff
+              Review files
             </Button>
           ) : null}
           {showTopDiscard ? (
@@ -326,25 +321,27 @@ export function TestRepairPanel({
           )}
 
           {partitioned !== null ? (
-            <React.Fragment key={`${repair.repair_id}:${candidate.commit}`}>
+            <>
               {partitioned.tests.length === 0 ? null : (
-                <ReviewFileGroup heading="Changed tests and fixtures" files={partitioned.tests}
-                  tone={hasModifiedOrDeletedTests ? "warning" : "note"}
-                  note={hasModifiedOrDeletedTests
-                    ? "This fix changed or removed existing tests or fixtures. Review the diff and original test results before approving."
-                    : "This fix added new tests or fixtures without modifying existing ones."}
-                  disabled={busy} onOpen={openFile} />
+                <section className="repair-file-group" data-tone={hasModifiedOrDeletedTests ? "warning" : "note"}>
+                  <h3>Changed tests and fixtures ({partitioned.tests.length})</h3>
+                  <p className="repair-copy">{hasModifiedOrDeletedTests
+                    ? "Review the changes and original test results before approving."
+                    : "The original tests and fixtures are unchanged."}</p>
+                </section>
               )}
               {partitioned.manifests.length === 0 ? null : (
-                <ReviewFileGroup heading="Module dependencies changed" files={partitioned.manifests} tone="note"
-                  note="This fix also changed the project's dependency list. Look at the change to make sure the new dependencies are expected."
-                  disabled={busy} onOpen={openFile} />
+                <section className="repair-file-group" data-tone="note">
+                  <h3>Module dependencies changed ({partitioned.manifests.length})</h3>
+                  <p className="repair-copy">Check that the changed dependencies are expected.</p>
+                </section>
               )}
               {partitioned.production.length === 0 ? null : (
-                <ReviewFileGroup heading="Changed production files" files={partitioned.production}
-                  disabled={busy} onOpen={openFile} />
+                <section className="repair-file-group">
+                  <h3>Changed production files ({partitioned.production.length})</h3>
+                </section>
               )}
-            </React.Fragment>
+            </>
           ) : null}
         </div>
       ) : null}
@@ -391,6 +388,7 @@ export function TestRepairPanel({
 
 export interface RepairDiffDialogProps {
   diff: RepairDiffState;
+  dependencyUpdate?: boolean;
   diffProblem?: ReviewDiffProblem;
   canReload: boolean;
   disabled: boolean;
@@ -439,6 +437,7 @@ export function ReviewDiffNotice({ problem, disabled, onRestore, onRead, onRefre
 // Back to all changes returns to that file's heading.
 export function RepairDiffDialog({
   diff,
+  dependencyUpdate = false,
   diffProblem,
   canReload,
   disabled,
@@ -452,6 +451,7 @@ export function RepairDiffDialog({
   onOpenFile,
   onCloseFile,
 }: RepairDiffDialogProps) {
+  const commitLabel = diff.kind === "cleanup" ? "Cleanup commit" : dependencyUpdate ? "Update commit" : "Repair commit";
   const commitShort = shortCommit(diff.candidateCommit ?? undefined);
   const stale = diff.staleCandidate;
   const error = diff.error;
@@ -465,15 +465,20 @@ export function RepairDiffDialog({
   const backRef = useRef<HTMLButtonElement>(null);
   const patchPlace = useRef<{ opener: Element | null; scrollTop: number } | undefined>(undefined);
   const returnReview = useRef<string | null>(null);
+  const returnOpener = useRef<HTMLElement | undefined>(undefined);
   const openPath = diff.source?.file.path;
 
   // A successful restore can replace the button that opened the sheet.
   // Remember the review across close and look up the action it now offers.
   useLayoutEffect(() => {
-    if (diff.open && diff.subjectID !== null) returnReview.current = diff.kind + "-" + diff.subjectID;
-  }, [diff.open, diff.kind, diff.subjectID]);
+    if (diff.open && diff.subjectID !== null) {
+      returnReview.current = diff.kind + "-" + diff.subjectID;
+      returnOpener.current = diff.opener;
+    }
+  }, [diff.open, diff.kind, diff.subjectID, diff.opener]);
 
   function reviewReturnFocus(): HTMLElement | null {
+    if (returnOpener.current?.isConnected) return returnOpener.current;
     const review = returnReview.current;
     if (review === null) return null;
     const card = document.querySelector<HTMLElement>(`[data-checked-review="${CSS.escape(review)}"]`);
@@ -507,7 +512,7 @@ export function RepairDiffDialog({
     if (place.opener instanceof HTMLElement) place.opener.focus({ preventScroll: true });
   }, [openPath]);
 
-  const title = diff.kind === "cleanup" ? "Changes in the cleanup" : "Changes in the fix";
+  const title = diff.kind === "cleanup" ? "Changes in the cleanup" : dependencyUpdate ? "Changes in the update" : "Changes in the fix";
 
   return (
     <ModalDialog
@@ -527,7 +532,7 @@ export function RepairDiffDialog({
     >
       {stale || commitShort === undefined || diff.source !== null ? null : (
         <p className="adoption-output-meta">
-          {diff.kind === "cleanup" ? "Cleanup commit" : "Repair commit"} <code title={diff.candidateCommit ?? undefined}>{commitShort}</code>
+          {commitLabel} <code title={diff.candidateCommit ?? undefined}>{commitShort}</code>
         </p>
       )}
       {stale ? (
@@ -584,7 +589,7 @@ export function RepairDiffDialog({
             }}
             commit={source.file.commit}
             versionLabel={diff.kind === "cleanup" ? "Migration version before deletion"
-              : source.file.deleted ? "Starting version before deletion" : "Checked repair"}
+              : source.file.deleted ? "Starting version before deletion" : dependencyUpdate ? "Checked update" : "Checked repair"}
             onOpenSavedDiff={undefined} />
         </section>
       )}

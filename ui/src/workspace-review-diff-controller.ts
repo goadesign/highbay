@@ -40,16 +40,16 @@ function emptyDiff(): RepairDiffState {
 function candidateDiffVersion(
   kind: RepairDiffState["kind"], subjectID: string,
   repair: TestRepair | undefined, cleanup: LegacyCleanup | undefined,
-): { commit: string; checkOpID: string; available: boolean; settled: boolean; files: () => ReviewedFile[] } | undefined {
+): { commit: string; baseCommit: string; checkOpID: string; available: boolean; settled: boolean; files: () => ReviewedFile[] } | undefined {
   if (kind === "repair" && repair?.repair_id === subjectID && repair.candidate !== undefined &&
       repair.state !== "discarding" && repair.state !== "discarded") {
     const { candidate, base_commit: baseCommit } = repair;
     return {
-      commit: candidate.commit, checkOpID: candidate.candidate_check.op_id, available: repair.diff_available,
+      commit: candidate.commit, baseCommit, checkOpID: candidate.candidate_check.op_id, available: repair.diff_available,
       settled: repair.state === "ready_for_approval" || repair.state === "merged",
       files: () => candidate.changed_files.map((file) => {
         const deleted = file.change === "deleted";
-        return { path: file.path, deleted, commit: deleted ? baseCommit : candidate.commit };
+        return { path: file.path, deleted, commit: deleted ? baseCommit : candidate.commit, change: file.change };
       }),
     };
   }
@@ -57,9 +57,9 @@ function candidateDiffVersion(
       cleanup.state !== "discarding" && cleanup.state !== "discarded") {
     const { candidate, base_commit: baseCommit } = cleanup;
     return {
-      commit: candidate.commit, checkOpID: candidate.module_check.op_id, available: cleanup.diff_available,
+      commit: candidate.commit, baseCommit, checkOpID: candidate.module_check.op_id, available: cleanup.diff_available,
       settled: cleanup.state === "ready_for_approval" || cleanup.state === "merged",
-      files: () => candidate.retired_files.map((path) => ({ path, deleted: true, commit: baseCommit })),
+      files: () => candidate.retired_files.map((path) => ({ path, deleted: true, commit: baseCommit, change: "deleted" })),
     };
   }
   return undefined;
@@ -217,6 +217,7 @@ export function createReviewDiffController(host: ReviewDiffHost) {
     state.diff = {
       ...emptyDiff(), open: true, kind, subjectID, candidateCommit: current.commit,
       checkOpID: current.checkOpID, files: current.files(),
+      opener: state.diff.kind === kind && state.diff.subjectID === subjectID ? state.diff.opener : undefined,
     };
     host.render();
     const result = await host.request("recover_repository_diff", request);
@@ -387,25 +388,26 @@ export function createReviewDiffController(host: ReviewDiffHost) {
     host.render();
   }
 
-  function openRepairDiff(repairID: string) {
-    openCandidateDiff("repair", repairID);
+  function openRepairDiff(repairID: string, opener?: HTMLElement) {
+    openCandidateDiff("repair", repairID, opener);
   }
 
-  function openCleanupDiff(cleanupID: string) {
-    openCandidateDiff("cleanup", cleanupID);
+  function openCleanupDiff(cleanupID: string, opener?: HTMLElement) {
+    openCandidateDiff("cleanup", cleanupID, opener);
   }
 
-  function openCandidateDiff(kind: DiffKind, subjectID: string) {
+  function openCandidateDiff(kind: DiffKind, subjectID: string, opener?: HTMLElement) {
     if (!host.canAct()) return;
     const current = currentCandidateDiff(kind, subjectID);
     if (current === undefined) return;
     if (candidateDiffProblem(kind, subjectID) === undefined) {
+      state.diff = { ...emptyDiff(), opener };
       void readCandidateDiffPage(kind, subjectID, undefined, false);
       return;
     }
     showDiffProblem({
       ...emptyDiff(), open: true, kind, subjectID, candidateCommit: current.commit,
-      checkOpID: current.checkOpID, files: current.files(),
+      checkOpID: current.checkOpID, files: current.files(), opener,
     });
     host.render();
   }
@@ -417,7 +419,7 @@ export function createReviewDiffController(host: ReviewDiffHost) {
 
   function reloadRepairDiff() {
     if (state.diff.subjectID === null) return;
-    openCandidateDiff(state.diff.kind, state.diff.subjectID);
+    openCandidateDiff(state.diff.kind, state.diff.subjectID, state.diff.opener);
   }
 
   // retryRepairDiff repeats the refused page with its original cursor.
@@ -445,6 +447,7 @@ export function createReviewDiffController(host: ReviewDiffHost) {
     openDiffFile,
     closeDiffFile,
     openCleanupDiff,
+    currentCandidateDiff,
     canOpenCandidateDiff,
     candidateDiffProblem,
     restoreCandidateDiff,

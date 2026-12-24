@@ -2475,8 +2475,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const { deliveryRowLabel } = bundleModule("src/domain/adoption.ts");
   const { createAdoptionController } = bundleModule("src/workspace-adoption-controller.ts");
   const { AdoptionPanel } = bundleModule("src/features/project/adoption-panel.tsx");
-  const { TestRepairPanel: RepairPanel, RepairCheckCard, RepairDiffDialog } = bundleModule("src/features/project/test-repair-panel.tsx");
-  const TestRepairPanel = (props) => React.createElement(RepairPanel, { canOpenDiff: props.repair.diff_available, ...props });
+  const { TestRepairPanel, RepairCheckCard, RepairDiffDialog } = bundleModule("src/features/project/test-repair-panel.tsx");
+  const { ReviewFilesPane } = bundleModule("src/features/project/review-files-pane.tsx");
   const { RepairFilePane } = bundleModule("src/features/project/repair-file-pane.tsx");
   const { JSDOM } = uiRequire("jsdom");
 
@@ -2611,8 +2611,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
-    onOpenFile: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -2634,12 +2633,11 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(renderRepair(checkingRepair), /Tests on commit \w+ are running/);
   const checkingUpdate = { ...checkingRepair, reason: { type: "dependency_floor", value: { modules: [] } } };
   const updateHtml = renderRepair(checkingUpdate);
-  assert.match(updateHtml, /View diff/);
+  assert.match(updateHtml, /Update commit.*Review files/);
   assert.doesNotMatch(updateHtml, /Approve and merge fix/);
-  assert.doesNotMatch(renderRepair({ ...checkingUpdate, diff_available: false }), /View diff/);
+  assert.match(renderRepair({ ...checkingUpdate, diff_available: false }), /Review files/);
   assert.doesNotMatch(updateHtml, /Tests in the update|View update test output/);
   assert.match(updateHtml, /evaluates the committed design before running tests/);
-  assert.match(updateHtml, /go\.mod/);
 
   // A published result can identify which tests are running and expose completed output.
   const proofHtml = renderRepair({
@@ -2709,12 +2707,12 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(failedCheckHtml, /aria-label="Packages with failing tests".*TestDiscount/);
   assert.ok(unconfirmedHtml.includes("View fix test output"));
   assert.ok(unconfirmedHtml.includes("View original test output"));
-  assert.ok(unconfirmedHtml.includes("View diff"));
+  assert.ok(unconfirmedHtml.includes("Review files"));
   assertAppearsBefore(
     unconfirmedHtml,
-    "View diff",
+    "Review files",
     "Tests in the fix",
-    "View diff must appear immediately after the review status, before the evidence blocks",
+    "Review files must appear before the evidence blocks",
   );
   assertAppearsBefore(
     unconfirmedHtml,
@@ -2725,19 +2723,6 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(unconfirmedHtml, /<button[^>]*disabled=""[^>]*>Approve and merge fix<\/button>/,
     "Approve must stay disabled until the owner checks deliberate confirmation");
 
-  const groupedReview = JSDOM.fragment(renderRepair({
-    ...readyRepair,
-    candidate: { ...editedTestsCandidate, changed_files: [
-      ...editedTestsCandidate.changed_files,
-      { path: "internal/orders/discount.go", change: "added", category: "production" },
-    ] },
-  }));
-  assert.equal(groupedReview.querySelector(".repair-file-directory").textContent, "internal/orders/");
-  assert.equal(groupedReview.querySelector('button[aria-label="Open internal/orders/price.go"]').textContent, "price.go");
-  assert.equal(groupedReview.querySelector('button[aria-label="Open internal/orders/discount.go"]').textContent, "discount.go");
-  assert.ok(groupedReview.querySelector('[aria-expanded="false"][aria-controls]') === null,
-    "a short category keeps every file directly openable");
-
   const manyChangedTests = Array.from({ length: 2_000 }, (_, index) => ({
     path: `internal/example${index}/status_test.go`, change: "modified", category: "test",
   }));
@@ -2747,11 +2732,18 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   }));
   const largeTestGroup = largeRepair.querySelector('.repair-file-group[data-tone="warning"]');
   assert.match(largeTestGroup.querySelector("h3").textContent, /Changed tests and fixtures.*2,?000/);
-  assert.match(largeTestGroup.textContent, /changed or removed existing tests or fixtures/);
-  assert.equal(largeTestGroup.querySelectorAll('.repair-file-row').length, 5);
-  assert.equal(largeTestGroup.querySelector('.repair-file-row .ui-badge').textContent, "Modified");
-  assert.equal(largeTestGroup.querySelector('button[aria-expanded="false"]').textContent, "Browse files");
+  assert.match(largeTestGroup.textContent, /Review the changes and original test results/);
+  assert.equal(largeRepair.querySelectorAll("[data-file-key]").length, 0);
+  assert.equal(largeRepair.querySelectorAll("[data-checked-diff-action]").length, 1);
   assert.match(largeRepair.textContent, /Approve and merge fix/);
+  const finderMarkup = JSDOM.fragment(renderToStaticMarkup(React.createElement(ReviewFilesPane, {
+    title: "Files in the fix", returnTo: "repair review", files: manyChangedTests, disabled: false,
+    onClose: () => {}, onReopen: () => {}, onOpenFile: () => {},
+  })));
+  assert.match(finderMarkup.querySelector('[role="status"]').textContent, /Files 1–8 of 2,000/);
+  assert.equal(finderMarkup.querySelectorAll("[data-file-key]").length, 8);
+  assert.equal(finderMarkup.querySelector(".file-review-kind").textContent, "Modified");
+  assert.doesNotMatch(finderMarkup.textContent, /View full diff/, "file reads remain reachable when the saved diff is missing");
 
   const confirmedHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
     repair: readyRepair,
@@ -2763,7 +2755,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -2785,7 +2777,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -2803,7 +2795,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -2846,7 +2838,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -2866,7 +2858,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -2885,7 +2877,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -2900,18 +2892,18 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   );
   assertAppearsBefore(
     unavailableHtml,
-    "View diff",
+    "Review files",
     "Tests in the fix",
-    "View diff must appear before retained evidence when approval is unavailable",
+    "Review files must appear before retained evidence when approval is unavailable",
   );
   assertAppearsBefore(
     unavailableHtml,
     "Discard repair",
     "Tests in the fix",
-    "Discard repair must appear alongside View diff before retained evidence when Approve is unavailable",
+    "Discard repair must appear alongside Review files before retained evidence when Approve is unavailable",
   );
 
-  // Interrupted repair with retained candidate evidence puts Resume, View diff,
+  // Interrupted repair with retained candidate evidence puts Resume, Review files,
   // and Discard alongside the status before the retained evidence when the
   // server reports worker_action: "resume".
   const interruptedWithCandidateHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
@@ -2929,7 +2921,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -2941,9 +2933,9 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   );
   assertAppearsBefore(
     interruptedWithCandidateHtml,
-    "View diff",
+    "Review files",
     "Tests in the fix",
-    "View diff must appear alongside Resume repair before retained evidence",
+    "Review files must appear alongside Resume repair before retained evidence",
   );
   assertAppearsBefore(
     interruptedWithCandidateHtml,
@@ -2973,7 +2965,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -2994,7 +2986,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -3011,7 +3003,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -3027,7 +3019,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -3534,8 +3526,10 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const selectedFile = { repair_id: repairID, candidate_commit: candCommitA, path: "internal/orders/price.go" };
   const secondFile = { ...selectedFile, path: "internal/orders/price_test.go" };
   const repairFileReads = [];
+  let visibleRepair = readyRepair;
   const files = createAdoptionController({
     closeReference: () => {},
+    getCheckedReviews: () => ({ repair: visibleRepair, cleanup: undefined }),
     request: (op, payload) => new Promise((resolve) => repairFileReads.push({ op, payload, resolve })),
     refresh: async () => true,
     render: () => {},
@@ -3623,6 +3617,33 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   await settleDiff();
   assert.equal(files.state.evidence.source, undefined, "returning to the comparison ignores a late retry");
 
+  files.openReviewFiles("repair", repairID);
+  const { finder } = files.state.evidence;
+  assert.equal(repairFileReads.length, 9, "opening a finder reads only the paths already in workspace state");
+  files.openFileFromReview(finder, "missing.go");
+  assert.equal(repairFileReads.length, 9);
+  files.openFileFromReview(finder, selectedFile.path);
+  assert.deepEqual(JSON.parse(JSON.stringify(repairFileReads[9].payload)), selectedFile);
+  visibleRepair = { ...readyRepair, message: "An unrelated refresh." };
+  files.reconcileWorkspace(undefined, visibleRepair, undefined);
+  assert.equal(files.state.evidence.finder, finder);
+  repairFileReads[9].resolve({ ok: true, result: comparison });
+  await settleDiff();
+  assert.equal(files.state.evidence.file.status, "ready");
+  const replacedRead = files.openRepairSource();
+  visibleRepair = { ...readyRepair, candidate: { ...editedTestsCandidate,
+    candidate_check: { ...editedTestsCandidate.candidate_check, op_id: "4".repeat(32) },
+  } };
+  files.reconcileWorkspace(undefined, visibleRepair, undefined);
+  repairFileReads[10].resolve({ ok: true, result: {
+    commit: candCommitA, path: selectedFile.path, content: { type: "text", value: entireFile },
+  } });
+  await replacedRead;
+  assert.equal(files.currentReviewFiles(finder), undefined, "a new check replaces the finder even for the same commit");
+  assert.equal(files.state.evidence.file.status, "stale");
+  files.openFileFromReview(finder, selectedFile.path);
+  assert.equal(repairFileReads.length, 11, "a stale finder cannot read against the replacement check");
+
   // Discover links to the Test repair terminal only when the worker needs attention.
   assert.equal(unconfirmedHtml.includes("Open Test repair terminal"), false,
     "quiet running/review repair cards must not add an extra terminal button");
@@ -3637,7 +3658,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onApprove: () => {},
     onDiscard: () => {},
     onConfirmChange: () => {},
-    onOpenDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -3720,12 +3741,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const { createAgentsController } = bundleModule("src/workspace-agents-controller.ts");
   const { BriefComposer } = bundleModule("src/features/brief/brief-composer.tsx");
   const { StrategyChoiceSection } = bundleModule("src/features/project/adoption-panel.tsx");
-  const {
-    RepositoryMigrationPanel: MigrationPanel, CleanupStoryReportDialog,
-  } = bundleModule("src/features/project/migration-panel.tsx");
-  const RepositoryMigrationPanel = (props) => React.createElement(MigrationPanel, {
-    canOpenDiff: props.migration.cleanup?.diff_available === true && props.diffProblem === undefined, ...props,
-  });
+  const { RepositoryMigrationPanel, CleanupStoryReportDialog } = bundleModule("src/features/project/migration-panel.tsx");
+  const { ReviewFilesPane } = bundleModule("src/features/project/review-files-pane.tsx");
   const { WorkspaceAdoptionCards, WorkspaceBriefStage } = bundleModule("src/workspace-adoption-cards.tsx");
   const { WorkspaceStageBody } = bundleModule("src/workspace-stage-body.tsx");
 
@@ -3857,7 +3874,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -3866,7 +3883,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(preCleanupHtml.includes("Clean up legacy code"));
   assert.ok(preCleanupHtml.includes("Keep legacy code"));
 
-  // Ready cleanup with retired tests and workflows puts View diff before evidence,
+  // Ready cleanup with retired tests and workflows puts Review files before evidence,
   // lists both sensitive groups, links to the Story report, and gates Approve on exact commit confirmation.
   const renderCleanupReview = (migration, diffProblem) => renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
     migration,
@@ -3880,7 +3897,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -3916,9 +3933,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ...cleanupMigration, state: "checkout_changed", cleanup: savedCleanup,
   }, retainedDiffProblem);
   assert.match(retainedDiffHtml, /The saved diff for this check is unavailable\.[\s\S]*>Restore diff<\/button>/);
-  assert.doesNotMatch(retainedDiffHtml, />View diff<\/button>/);
+  assert.match(retainedDiffHtml, />Review files<\/button>/);
   const corruptDiffHtml = renderCleanupReview(cleanupMigration, retainedDiffProblem);
-  assert.match(corruptDiffHtml, /Cannot approve/);
+  assert.equal(Array.from(corruptDiffHtml.matchAll(/The saved diff for this check is unavailable\./g)).length, 1);
   assert.doesNotMatch(corruptDiffHtml, /Ready to review|Approve and apply cleanup/);
   await cleanupRecovery.restoreCandidateDiff("cleanup", cleanupID, cleanupCommitA, modOp);
   assert.deepEqual(JSON.parse(JSON.stringify(recoveryCalls)), [
@@ -3931,9 +3948,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ...readyCleanup, state: "checking", approval: { type: "unavailable", value: { reason: "Checks in progress" } },
     candidate: { ...sensitiveCandidate, module_check: { ...sensitiveCandidate.module_check, state: "running" } },
   };
-  assert.match(renderCleanupReview({ ...cleanupMigration, cleanup: runningCleanup }), /View diff/);
-  assert.doesNotMatch(renderCleanupReview({ ...cleanupMigration, cleanup: { ...runningCleanup, diff_available: false } }), /View diff/);
-  assert.ok(unconfirmedCleanupHtml.includes("View diff"));
+  assert.match(renderCleanupReview({ ...cleanupMigration, cleanup: runningCleanup }), /Review files/);
+  assert.match(renderCleanupReview({ ...cleanupMigration, cleanup: { ...runningCleanup, diff_available: false } }), /Review files/);
+  assert.ok(unconfirmedCleanupHtml.includes("Review files"));
   assert.ok(unconfirmedCleanupHtml.includes("View module test output"));
   assert.ok(unconfirmedCleanupHtml.includes("View Story verification report"));
   assert.ok(unconfirmedCleanupHtml.includes("Tests and fixtures to delete"));
@@ -3942,12 +3959,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(unconfirmedCleanupHtml, /Review the retired files and diff before applying the cleanup to main\./);
   assert.equal(Array.from(unconfirmedCleanupHtml.matchAll(/\bReview the (?:retired files|list|diff)\b/g)).length, 1);
   assert.doesNotMatch(unconfirmedCleanupHtml, /Both Go module tests and the accepted migration Story passed/);
-  assert.match(unconfirmedCleanupHtml, /removes pre-migration tests or fixtures/);
-  assert.match(unconfirmedCleanupHtml, /removed workflows and README files should cover only retired legacy code/);
-  assert.match(unconfirmedCleanupHtml, /Only pre-migration files outside protected Golden Path paths can be removed/);
-  for (const file of sensitiveFiles) {
-    assert.ok(unconfirmedCleanupHtml.includes(`aria-label="Open ${file}"`), `the listed deletion ${file} can open its saved source`);
-  }
+  assert.match(unconfirmedCleanupHtml, /The migration Story report records the checks that ran after removal/);
+  assert.match(unconfirmedCleanupHtml, /Check that these files cover only the retired legacy code/);
   const manyRetiredWorkflows = Array.from({ length: 2_000 }, (_, index) => `.github/workflows/example${index}.yaml`);
   const largeCleanup = JSDOM.fragment(renderCleanupReview({
     ...cleanupMigration,
@@ -3955,23 +3968,23 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   }));
   const largeWorkflowGroup = largeCleanup.querySelector('.repair-file-group[data-tone="warning"]');
   assert.match(largeWorkflowGroup.querySelector("h3").textContent, /Workflows and docs to delete.*2,?000/);
-  assert.match(largeWorkflowGroup.textContent, /should cover only retired legacy code/);
-  assert.equal(largeWorkflowGroup.querySelectorAll('.repair-file-row').length, 5);
-  assert.ok(largeWorkflowGroup.querySelector('.repair-file-row .ui-badge') === null,
-    "the retired workflow rows have no modification badge");
-  assert.equal(largeWorkflowGroup.querySelector('button[aria-expanded="false"]').textContent, "Browse files");
+  assert.match(largeWorkflowGroup.textContent, /cover only the retired legacy code/);
+  assert.equal(largeCleanup.querySelectorAll("[data-file-key]").length, 0);
+  assert.equal(largeCleanup.querySelectorAll("[data-checked-diff-action]").length, 1);
   assert.match(largeCleanup.textContent, /Approve and apply cleanup/);
   const significantNames = ["docs/notes one.md", "docs/notes\tone.md", String.raw`docs/notes\tone.md`];
-  const pathLabels = JSDOM.fragment(renderCleanupReview({
-    ...cleanupMigration,
-    cleanup: { ...readyCleanup, candidate: { ...pureCodeCandidate, retired_files: significantNames } },
-  }));
-  assert.deepEqual(Array.from(pathLabels.querySelectorAll(".repair-file-row button"), (row) => row.getAttribute("aria-label")), [
+  const pathLabels = JSDOM.fragment(renderToStaticMarkup(React.createElement(ReviewFilesPane, {
+    title: "Files in the cleanup", returnTo: "cleanup review", disabled: false,
+    files: significantNames.map((path) => ({ path, change: "deleted" })),
+    onClose: () => {}, onReopen: () => {}, onOpenFile: () => {},
+  })));
+  assert.deepEqual(Array.from(pathLabels.querySelectorAll("[data-file-key]"), (row) => row.getAttribute("aria-label")), [
     "Open docs/notes one.md", String.raw`Open docs/notes\tone.md`, String.raw`Open docs/notes\\tone.md`,
   ]);
   const retiredReads = [];
   const retired = createAdoptionController({
     closeReference: () => {},
+    getCheckedReviews: () => ({ repair: undefined, cleanup: readyCleanup }),
     request: (op, payload) => new Promise((resolve) => retiredReads.push({ op, payload, resolve })),
     refresh: async () => true,
     render: () => {},
@@ -4001,11 +4014,23 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     content: { type: "text", value: "package main\n" } } });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(retired.state.evidence.source.file.commit, migrationCommit);
+  retired.openReviewFiles("cleanup", cleanupID);
+  const cleanupFinder = retired.state.evidence.finder;
+  assert.equal(retiredReads.length, 3, "the cleanup finder uses the checked path list");
+  retired.openFileFromReview(cleanupFinder, deletion.path);
+  assert.equal(retiredReads[3].op, "get_legacy_cleanup_file_source");
+  assert.deepEqual(JSON.parse(JSON.stringify(retiredReads[3].payload)), deletion);
+  retiredReads[3].resolve({ ok: true, result: { commit: migrationCommit, path: deletion.path,
+    content: { type: "text", value: "package main\n" } } });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(retired.state.evidence.source.file.commit, migrationCommit);
+  retired.backToReviewFiles(cleanupFinder);
+  assert.equal(retired.state.evidence.finder, cleanupFinder);
   assertAppearsBefore(
     unconfirmedCleanupHtml,
-    "View diff",
+    "Review files",
     "Module tests",
-    "View diff must appear immediately below status, before evidence",
+    "Review files must appear before evidence",
   );
   assertAppearsBefore(
     unconfirmedCleanupHtml,
@@ -4026,7 +4051,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -4053,7 +4078,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -4072,7 +4097,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -4093,7 +4118,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -4114,14 +4139,14 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
     onRefresh: () => {},
   }));
   assert.ok(readmeOnlyCleanupHtml.includes("Workflows and docs to delete"));
-  assert.ok(readmeOnlyCleanupHtml.includes("README-legacy.md"));
+  assert.doesNotMatch(readmeOnlyCleanupHtml, /README-legacy\.md/, "the cleanup card has one route to its paths");
   assert.ok(readmeOnlyCleanupHtml.includes('type="checkbox"'));
   assert.match(readmeOnlyCleanupHtml, /<button[^>]*disabled=""[^>]*>Approve and apply cleanup<\/button>/);
 
@@ -4140,7 +4165,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -4164,7 +4189,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -4187,7 +4212,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -4213,7 +4238,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -4227,7 +4252,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     "checkout_changed must show the branch checkout instruction once alongside Check again");
   assert.ok(movedCheckoutHtml.includes(`<code title="${migrationCommit}">${migrationCommit.slice(0, 7)}</code>`));
   assert.ok(movedCheckoutHtml.includes("Check again"));
-  assert.ok(movedCheckoutHtml.includes("View diff"));
+  assert.ok(movedCheckoutHtml.includes("Review files"));
   assert.equal(movedCheckoutHtml.includes("Approve and apply cleanup"), false);
 
   const restoredFolderMarkup = (cleanup) => renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
@@ -4237,7 +4262,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const blockedApproval = restoredFolderMarkup(readyCleanup);
   assert.match(blockedApproval, /Original folder required[\s\S]*highbay stop[\s\S]*put the original folder back[\s\S]*<code>highbay<\/code>/);
   assert.doesNotMatch(blockedApproval, /Continue this migration on branch|Approve and apply cleanup|Keep legacy code/);
-  assert.ok(blockedApproval.includes("View diff"));
+  assert.ok(blockedApproval.includes("Review files"));
   const blockedDecision = restoredFolderMarkup({ ...readyCleanup, state: "discarded", message: "Retained folder for recovery." });
   assert.ok(blockedDecision.includes("Retained folder for recovery."));
   assert.doesNotMatch(blockedDecision, /Continue this migration on branch|Clean up legacy code|Keep legacy code/);
@@ -5111,7 +5136,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -5256,7 +5281,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -5338,7 +5363,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onApproveCleanup: () => {},
     onDiscardCleanup: () => {},
     onConfirmChange: () => {},
-    onOpenCleanupDiff: () => {},
+    onReviewFiles: () => {},
     onOpenOutput: () => {},
     onOpenStoryReport: () => {},
     onNavigate: () => {},
@@ -20489,7 +20514,6 @@ test("person-facing copy removes internal plumbing words", () => {
 
   const readSource = (relative) => fs.readFileSync(path.join(dirname, relative), "utf8");
   const repairPanel = readSource("src/features/project/test-repair-panel.tsx");
-  assert.ok(repairPanel.includes("This fix also changed the project's dependency list."));
   assert.ok(!repairPanel.includes("Module manifest files changed"));
   const buildDetail = readSource("src/features/build/build-detail.tsx");
   assert.ok(buildDetail.includes("once the updated services are checked."));

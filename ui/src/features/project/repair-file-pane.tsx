@@ -27,21 +27,24 @@ const omissionMessage = {
 interface RepairFilePaneProps {
   file: RepairFileState;
   source: CheckedFileSourceRead | undefined;
+  dependencyUpdate?: boolean;
   disabled: boolean;
   onClose: () => void;
+  onBackToFiles?: () => void;
   onReopen: () => void;
   onRetry: () => void;
   onOpenSource: () => void;
   onBackToComparison: () => void;
-  onOpenSavedDiff: (() => void) | undefined;
+  onOpenSavedDiff: ((opener: HTMLElement) => void) | undefined;
 }
 
 // RepairFilePane keeps the selected path visible while its comparison loads or needs a new review.
-export function RepairFilePane({ file, source, disabled, onClose, onReopen, onRetry,
+export function RepairFilePane({ file, source, dependencyUpdate = false, disabled, onClose, onBackToFiles, onReopen, onRetry,
   onOpenSource, onBackToComparison, onOpenSavedDiff }: RepairFilePaneProps) {
   const comparison = file.status === "ready" ? file.comparison : undefined;
   const showingSource = source !== undefined;
   const deleted = comparison?.change === "deleted";
+  const versionLabel = dependencyUpdate ? "Checked update" : "Checked repair";
   const body = useRef<HTMLDivElement | null>(null);
   const backButton = useRef<HTMLButtonElement | null>(null);
   const fullFileButton = useRef<HTMLButtonElement | null>(null);
@@ -59,13 +62,15 @@ export function RepairFilePane({ file, source, disabled, onClose, onReopen, onRe
   }, [showingSource]);
 
   return (
-    <DetailPane place="side" title={displayFilePath(file.selected.path)} returnTo={showingSource ? "file changes" : "repair review"}
-      bodyRef={body} back={showingSource ? { onClick: onBackToComparison, ref: backButton } : undefined} onClose={onClose}>
+    <DetailPane place="side" title={displayFilePath(file.selected.path)}
+      returnTo={showingSource ? "file changes" : onBackToFiles === undefined ? "repair review" : "files"}
+      bodyRef={body} back={showingSource ? { onClick: onBackToComparison, ref: backButton } :
+        onBackToFiles === undefined ? undefined : { onClick: onBackToFiles, ref: backButton }} onClose={onClose}>
       {source !== undefined ? (
         <CheckedFileSourceContent read={source} disabled={disabled} onReopen={onReopen} onRetry={onRetry}
           onOpenSavedDiff={onOpenSavedDiff}
           commit={deleted ? comparison?.base_commit : comparison?.candidate_commit}
-          versionLabel={deleted ? "Starting version before deletion" : "Checked repair"} />
+          versionLabel={deleted ? "Starting version before deletion" : versionLabel} />
       ) : (
         <>
           {comparison !== undefined ? (
@@ -76,7 +81,7 @@ export function RepairFilePane({ file, source, disabled, onClose, onReopen, onRe
                 {comparison.before_kind === "regular" ? null : ` · ${fileKindLabel[comparison.before_kind]}`}
               </p>
               <p className="adoption-output-meta">
-                Checked repair <code title={comparison.candidate_commit}>{shortCommit(comparison.candidate_commit)}</code>
+                {versionLabel} <code title={comparison.candidate_commit}>{shortCommit(comparison.candidate_commit)}</code>
                 {comparison.after_kind === "regular" ? null : ` · ${fileKindLabel[comparison.after_kind]}`}
               </p>
             </>
@@ -85,7 +90,7 @@ export function RepairFilePane({ file, source, disabled, onClose, onReopen, onRe
             {file.status === "loading" ? <p role="status">Comparing this file…</p> : null}
             {file.status === "stale" ? (
               <>
-                <p role="status">This file no longer belongs to the current repair review.</p>
+                <p role="status">This file no longer belongs to the current review.</p>
                 <Button variant="secondary" disabled={disabled} onClick={onReopen}>Reopen current review</Button>
               </>
             ) : null}
@@ -105,7 +110,8 @@ export function RepairFilePane({ file, source, disabled, onClose, onReopen, onRe
               <Button variant="secondary" disabled={disabled} onClick={onRetry}>Try again</Button>
             ) : null}
             {onOpenSavedDiff !== undefined && (file.status === "unavailable" || comparison?.content.type === "omitted") ? (
-              <Button variant="secondary" disabled={disabled} onClick={onOpenSavedDiff}>Open saved diff</Button>
+              <Button variant="secondary" disabled={disabled}
+                onClick={(event) => onOpenSavedDiff(event.currentTarget)}>Open saved diff</Button>
             ) : null}
           </div>
         </>

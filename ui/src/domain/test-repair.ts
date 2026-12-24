@@ -12,6 +12,7 @@ export interface RepairDiffState {
   subjectID: string | null;
   candidateCommit: string | null;
   checkOpID: string | null;
+  opener?: HTMLElement;
   // moduleDirectory gives the checked module's folder once the first page arrives.
   moduleDirectory: string | null;
   // files are the candidate's saved files the owner can open from the patch.
@@ -59,6 +60,7 @@ export interface ReviewedFile {
   path: string;
   deleted: boolean;
   commit: string;
+  change: RepairFileChange["change"];
 }
 
 // CheckedFileSourceRead stays attached to the selected file while its bytes load.
@@ -378,9 +380,7 @@ export function repairHeadingForBrief(repair: TestRepair): string {
   const update = repair.reason.type === "dependency_floor";
   switch (repair.state) {
     case "ready_for_approval":
-      return repair.approval.type === "available"
-        ? update ? "Review the dependency update before starting" : "Review the baseline test fix before starting"
-        : update ? "Dependency update cannot be approved yet" : "Baseline test fix cannot be approved yet";
+      return update ? "Review the dependency update before starting" : "Review the baseline test fix before starting";
     case "merging":
       return update ? "Applying the dependency update" : "Applying the baseline test fix";
     case "discarding":

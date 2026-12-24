@@ -218,7 +218,6 @@ export function WorkspaceAdoptionCards({
           pending={adoption.state.repair.pending}
           error={adoption.state.repair.error}
           confirmedKey={adoption.state.confirmedRepairKey}
-          canOpenDiff={activeRepair.candidate !== undefined && adoption.canOpenCandidateDiff("repair", activeRepair.repair_id)}
           diffProblem={activeRepair.candidate === undefined ? undefined
             : adoption.candidateDiffProblem("repair", activeRepair.repair_id)}
           placement={options?.placement}
@@ -227,10 +226,9 @@ export function WorkspaceAdoptionCards({
           onApprove={(repairID, candidateCommit, checkOpID) => void adoption.approveTestRepair(repairID, candidateCommit, checkOpID)}
           onDiscard={(repairID) => void adoption.discardTestRepair(repairID)}
           onConfirmChange={adoption.setRepairConfirmed}
-          onOpenDiff={adoption.openRepairDiff}
+          onReviewFiles={(id, opener) => adoption.openReviewFiles("repair", id, opener)}
           onRestoreDiff={(id, commit, check) => void adoption.restoreCandidateDiff("repair", id, commit, check)}
           onReadRestoredDiff={(id, commit, check) => adoption.readRestoredDiff("repair", id, commit, check)}
-          onOpenFile={adoption.openRepairFile}
           onOpenOutput={adoption.openOutput}
           onOpenBaselineOutput={adoption.openBaselineOutput}
           onRefresh={onRefresh}
@@ -243,7 +241,6 @@ export function WorkspaceAdoptionCards({
           pending={adoption.state.cleanup.pending}
           error={adoption.state.cleanup.error}
           confirmedKey={adoption.state.confirmedCleanupKey}
-          canOpenDiff={migration.cleanup?.candidate !== undefined && adoption.canOpenCandidateDiff("cleanup", migration.cleanup.cleanup_id)}
           diffProblem={migration.cleanup?.candidate === undefined ? undefined
             : adoption.candidateDiffProblem("cleanup", migration.cleanup.cleanup_id)}
           failedBaselineCommit={checkoutSetupStep(workspaceAdoption) === "fix_tests" ? workspaceAdoption?.baseline?.commit : undefined}
@@ -274,10 +271,9 @@ export function WorkspaceAdoptionCards({
           onApproveCleanup={(cleanupID, candidateCommit, checkOpID) => void adoption.approveLegacyCleanup(cleanupID, candidateCommit, checkOpID)}
           onDiscardCleanup={(cleanupID) => void adoption.discardLegacyCleanup(cleanupID)}
           onConfirmChange={adoption.setCleanupConfirmed}
-          onOpenCleanupDiff={adoption.openCleanupDiff}
+          onReviewFiles={(id, opener) => adoption.openReviewFiles("cleanup", id, opener)}
           onRestoreCleanupDiff={(id, commit, check) => void adoption.restoreCandidateDiff("cleanup", id, commit, check)}
           onReadRestoredDiff={(id, commit, check) => adoption.readRestoredDiff("cleanup", id, commit, check)}
-          onOpenCleanupSource={(selected, baseCommit) => void adoption.openCleanupSource(selected, baseCommit)}
           onOpenOutput={adoption.openOutput}
           onOpenStoryReport={(runID) => void adoption.openCleanupStoryReport(runID)}
           onRetryArchitect={onRetryArchitect}

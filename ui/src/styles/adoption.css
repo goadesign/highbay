@@ -414,7 +414,6 @@
 }
 
 .repair-failure-list code,
-.repair-file-directory code,
 .repair-file-row code {
   font-family: var(--mono);
   font-size: 12.5px;
@@ -448,19 +447,10 @@
   border-inline-start: 3px solid var(--accent-border);
 }
 
-.repair-file-count {
-  color: var(--muted);
-  font-weight: 400;
-}
-
-.repair-file-results,
 .repair-file-filter {
   display: grid;
   gap: var(--s2);
   min-inline-size: 0;
-}
-
-.repair-file-filter {
   font-size: 13px;
 }
 
@@ -470,24 +460,12 @@
   box-sizing: border-box;
 }
 
-.repair-file-pages {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
-}
-
 .repair-file-list {
   display: grid;
   gap: var(--s1);
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.repair-file-directory {
-  color: var(--muted);
 }
 
 .repair-file-row {
@@ -500,8 +478,7 @@
   border-block-start: 1px solid var(--border);
 }
 
-.repair-file-row:first-child,
-.repair-file-directory + .repair-file-row {
+.repair-file-row:first-child {
   border-block-start: 0;
   padding-block-start: 0;
 }

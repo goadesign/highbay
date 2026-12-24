@@ -191,7 +191,7 @@ func checkTestRepairInBrowser(t *testing.T) {
 	assert.True(t, facts.TestRepair.ReviewShown, "checked candidate did not show separate Candidate tests, Original tests, Changed tests and fixtures, and Module dependencies changed sections")
 	assert.True(t, facts.TestRepair.CandidateOutputOpened, "View candidate test output did not open the candidate test output sheet")
 	assert.True(t, facts.TestRepair.OriginalOutputOpened, "View original test output did not open the original test output sheet")
-	assert.True(t, facts.TestRepair.DiffOpened, "View diff did not open the candidate repair diff sheet")
+	assert.True(t, facts.TestRepair.DiffOpened, "View full diff did not open the candidate repair diff sheet")
 	assert.True(t, facts.TestRepair.ApproveGated, "Approve and merge fix was not gated behind the deliberate confirmation checkbox")
 	assert.True(t, facts.TestRepair.ApprovedAndPassed, "approving the fix did not settle the repair and report Passed baseline tests")
 	assert.Empty(t, facts.TestRepair.Violations, "baseline test repair flow triggered CSP violations")

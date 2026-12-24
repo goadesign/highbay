@@ -52,12 +52,23 @@ function actionState<Step>(): ActionState<Step> {
 export type ServiceFilesSelection =
   Pick<Operations["list_build_working_copy_files"]["request"], "target_id" | "service_key"> & { source: ServiceFilesSource };
 
+// ReviewFilesSelection keeps a file finder attached to one saved repair or cleanup check.
+export interface ReviewFilesSelection {
+  kind: RepairDiffState["kind"];
+  id: string;
+  commit: string;
+  checkOpID: string;
+  opener?: HTMLElement;
+}
+
 // Evidence is the check output or selected file open beside the workspace.
 export type Evidence =
   | { kind: "output"; output: BaselineOutputState; opener: HTMLButtonElement }
   | { kind: "affected_files"; selection: AffectedFilesSelection }
-  | { kind: "repair_file"; file: RepairFileState; source?: CheckedFileSourceRead }
-  | { kind: "cleanup_source"; selected: GetLegacyCleanupFileSourceRequest; baseCommit: string; source: CheckedFileSourceRead }
+  | { kind: "review_files"; finder: ReviewFilesSelection }
+  | { kind: "repair_file"; file: RepairFileState; source?: CheckedFileSourceRead; finder?: ReviewFilesSelection }
+  | { kind: "cleanup_source"; selected: GetLegacyCleanupFileSourceRequest; baseCommit: string;
+      source: CheckedFileSourceRead; finder?: ReviewFilesSelection }
   // service_files belongs to the numbered Build it was opened in: build is
   // that Build's exact started_at text, which only a new numbered Build
   // changes. A successor target of that Build (a dependency update, or a
@@ -384,11 +395,38 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     return host.refresh();
   }
 
+  function openReviewFiles(kind: ReviewFilesSelection["kind"], id: string, opener?: HTMLElement) {
+    if (!host.canAct()) return;
+    const current = reviewDiff.currentCandidateDiff(kind, id);
+    if (current === undefined) return;
+    reviewDiff.clearRepairDiff();
+    showEvidence({ kind: "review_files", finder: { kind, id, commit: current.commit, checkOpID: current.checkOpID, opener } });
+  }
+
+  function currentReviewFiles(finder: ReviewFilesSelection) {
+    const current = reviewDiff.currentCandidateDiff(finder.kind, finder.id);
+    return current?.commit === finder.commit && current.checkOpID === finder.checkOpID ? current : undefined;
+  }
+
+  function openFileFromReview(finder: ReviewFilesSelection, path: string) {
+    const current = currentReviewFiles(finder);
+    if (current === undefined || !current.files().some((file) => file.path === path)) return;
+    if (finder.kind === "repair") {
+      void openRepairFile({ repair_id: finder.id, candidate_commit: finder.commit, path }, finder);
+    } else {
+      void openCleanupSource({ cleanup_id: finder.id, candidate_commit: finder.commit, path }, current.baseCommit, finder);
+    }
+  }
+
+  function backToReviewFiles(finder: ReviewFilesSelection) {
+    showEvidence({ kind: "review_files", finder });
+  }
+
   // openRepairFile requests the selected file against the exact checked commit.
   // A newer selection or workspace refresh can invalidate the request before it returns.
-  async function openRepairFile(selected: GetTestRepairFileRequest) {
+  async function openRepairFile(selected: GetTestRepairFileRequest, finder?: ReviewFilesSelection) {
     if (!host.canAct()) return;
-    showEvidence({ kind: "repair_file", file: { selected, status: "loading" } });
+    showEvidence({ kind: "repair_file", file: { selected, status: "loading" }, finder });
     const seq = evidenceSeq;
     const result = await host.request("get_test_repair_file", selected);
     if (seq !== evidenceSeq) return;
@@ -397,7 +435,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       : result.status === 404 || result.status === 409
         ? { selected, status: "stale" }
         : { selected, status: "unavailable", ...reviewReadFailure(result) };
-    state.evidence = { kind: "repair_file", file };
+    state.evidence = { kind: "repair_file", file, finder };
     host.render();
   }
 
@@ -419,18 +457,20 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     const evidence = state.evidence;
     if (evidence?.kind !== "repair_file") return;
     evidenceSeq += 1;
-    state.evidence = { kind: "repair_file", file: evidence.file };
+    state.evidence = { kind: "repair_file", file: evidence.file, finder: evidence.finder };
     host.render();
   }
 
   // openCleanupSource opens a listed deletion as it appeared at the migration commit.
-  async function openCleanupSource(selected: GetLegacyCleanupFileSourceRequest, baseCommit: string) {
+  async function openCleanupSource(
+    selected: GetLegacyCleanupFileSourceRequest, baseCommit: string, finder?: ReviewFilesSelection,
+  ) {
     if (!host.canAct()) return;
-    showEvidence({ kind: "cleanup_source", selected, baseCommit, source: { status: "loading" } });
+    showEvidence({ kind: "cleanup_source", selected, baseCommit, source: { status: "loading" }, finder });
     const seq = evidenceSeq;
     const result = await host.request("get_legacy_cleanup_file_source", selected);
     if (seq !== evidenceSeq) return;
-    state.evidence = { kind: "cleanup_source", selected, baseCommit, source: checkedSourceRead(result) };
+    state.evidence = { kind: "cleanup_source", selected, baseCommit, source: checkedSourceRead(result), finder };
     host.render();
   }
 
@@ -440,10 +480,10 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     if (evidence?.kind === "repair_file") {
       const read = evidence.source ?? evidence.file;
       if (read.status !== "unavailable" || !read.retryable) return;
-      if (evidence.source === undefined) void openRepairFile(evidence.file.selected);
+      if (evidence.source === undefined) void openRepairFile(evidence.file.selected, evidence.finder);
       else void openRepairSource();
     } else if (evidence?.kind === "cleanup_source" && evidence.source.status === "unavailable" && evidence.source.retryable) {
-      void openCleanupSource(evidence.selected, evidence.baseCommit);
+      void openCleanupSource(evidence.selected, evidence.baseCommit, evidence.finder);
     }
   }
 
@@ -453,12 +493,13 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     const evidence = state.evidence;
     if (evidence?.kind !== "repair_file" || evidence.file.status === "stale") return;
     const { selected } = evidence.file;
-    if (repair?.repair_id === selected.repair_id &&
-        repair.state !== "merged" && repair.state !== "discarding" && repair.state !== "discarded" &&
+    if ((evidence.finder === undefined || currentReviewFiles(evidence.finder) !== undefined) &&
+        repair?.repair_id === selected.repair_id &&
+        repair.state !== "discarding" && repair.state !== "discarded" &&
         repair.candidate?.commit === selected.candidate_commit &&
         repair.candidate.changed_files.some((file) => file.path === selected.path)) return;
     evidenceSeq += 1;
-    state.evidence = { kind: "repair_file", file: { selected, status: "stale" },
+    state.evidence = { kind: "repair_file", file: { selected, status: "stale" }, finder: evidence.finder,
       source: evidence.source === undefined ? undefined : { status: "stale" } };
   }
 
@@ -467,7 +508,8 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     const evidence = state.evidence;
     if (evidence?.kind !== "cleanup_source" || evidence.source.status === "stale") return;
     const { selected } = evidence;
-    if (cleanup?.cleanup_id === selected.cleanup_id && cleanup.base_commit === evidence.baseCommit &&
+    if ((evidence.finder === undefined || currentReviewFiles(evidence.finder) !== undefined) &&
+        cleanup?.cleanup_id === selected.cleanup_id && cleanup.base_commit === evidence.baseCommit &&
         cleanup.state !== "discarding" && cleanup.state !== "discarded" &&
         cleanup.candidate?.commit === selected.candidate_commit &&
         cleanup.candidate.retired_files.includes(selected.path)) return;
@@ -666,6 +708,10 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     openAffectedFiles,
     reconcileWorkspace,
     recheckRepositoryFindings,
+    openReviewFiles,
+    currentReviewFiles,
+    openFileFromReview,
+    backToReviewFiles,
     openRepairFile,
     openServiceFiles,
     reconcileOpenBuild,

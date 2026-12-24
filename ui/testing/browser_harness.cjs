@@ -6459,21 +6459,28 @@ async function runTestRepairScenario(dt, input, facts) {
     const card = document.querySelector('.repair-card');
     const buttons = Array.from(card?.querySelectorAll('button') ?? []);
     return /Tests on commit [a-f0-9]+ are running/.test(card?.querySelector('[data-kind="candidate"]')?.textContent ?? '') &&
-      buttons.some((button) => button.textContent.trim() === 'View diff' && !button.disabled) &&
+      buttons.some((button) => button.textContent.trim() === 'Review files' && !button.disabled) &&
       !buttons.some((button) => button.textContent.trim() === 'Approve and merge fix');
   })()`);
   if (duringCheck.timed_out) throw new Error("The saved patch was not offered during the running repair check: " +
     await evaluate(tab, "document.querySelector('.repair-card')?.innerText"));
-  await evaluate(tab, `Array.from(document.querySelectorAll('.repair-card button'))
-    .find((button) => button.textContent.trim() === 'View diff')?.click()`);
+  await openRepairFiles(tab);
+  await activateLogControl(tab, reviewFilesAction("View full diff"));
   const earlyDiff = await until(tab,
     `Boolean(document.querySelector('#workspace-repair-diff[open]')?.textContent.includes('internal/calc/calc.go'))`);
   if (earlyDiff.timed_out) throw new Error("The running repair's saved patch did not open");
-  await captureBriefScreens(tab, input.capture_directory, "repair-diff-during-check");
+  await captureRepairDiff(tab, input.capture_directory, "repair-diff-during-check");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
   await until(tab, `!document.querySelector('#workspace-repair-diff[open]')`);
+  const finderSearch = `document.querySelector('.dp input[type=search]')`;
+  await evaluate(tab, `(${finderSearch}).focus()`);
+  await tab.dt.send("Input.insertText", { text: "examples/" }, tab.sessionId);
+  if ((await until(tab, `document.querySelector('.dp .file-review-pager [role=status]')?.textContent ===
+    'Matching files 1–8 of 10'`)).timed_out) {
+    throw new Error("The running check did not keep its file finder open after the full diff.");
+  }
   const release = await fetch(input.origin + "/__test/finish-repair-check", { method: "POST" });
   if (!release.ok) throw new Error("finishing the repair check failed: " + release.status);
 
@@ -6487,7 +6494,6 @@ async function runTestRepairScenario(dt, input, facts) {
       text.includes('Changed tests and fixtures') &&
       text.includes('Module dependencies changed') &&
       text.includes('Changed production files') &&
-      card.querySelector('.repair-file-directory')?.textContent === 'internal/calc/' &&
       /Used the original tests from commit [a-f0-9]+[.]/.test(text) &&
       card.querySelector('[aria-label="Packages that could not build"] li') !== null &&
       card.querySelector('[aria-label="Packages with failing tests"] li') !== null &&
@@ -6498,11 +6504,16 @@ async function runTestRepairScenario(dt, input, facts) {
     throw new Error("Repair did not reach Ready to review with separate proof sections: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
+  if (!await evaluate(tab, `document.activeElement === (${finderSearch}) &&
+    (${finderSearch})?.value === 'examples/'`)) {
+    throw new Error("Completing the same check reset the file finder query or focus.");
+  }
+  await closeRepairFiles(tab);
   const targetBranch = await evaluate(tab, "document.querySelector('.repair-card .adoption-meta span:first-child code').textContent");
   const repairFinished = await until(tab,
     `!document.querySelector('#highbay-agents-toggle')?.textContent.includes('Starting')`);
   if (repairFinished.timed_out) throw new Error("The repair terminal still shows Starting after submitting its checked result.");
-  await checkRepairFileFinder(tab);
+  await checkRepairFileFinder(tab, input.capture_directory);
 
   // Reopening an unindexed check goes directly to the same saved log.
   const fixOutput = `Array.from(document.querySelectorAll('.repair-card button'))
@@ -6519,8 +6530,9 @@ async function runTestRepairScenario(dt, input, facts) {
   if ((await until(tab, `${directCheckLog} && document.activeElement === document.querySelector('[data-baseline-output] h2')`)).timed_out) {
     throw new Error("Reopening a direct check did not restore its saved output and heading focus");
   }
-  // A file replaces the open output pane and returns focus to its path when closed.
-  const changedFile = '.repair-file-row button[aria-label="Open internal/calc/calc.go"]';
+  // The finder replaces the open output. Back from a file restores its row.
+  await openRepairFiles(tab);
+  const changedFile = '.dp button[data-file-key="internal/calc/calc.go"]';
   const openChangedFile = `(() => {
     const row = document.querySelector(${JSON.stringify(changedFile)});
     if (!row) throw new Error('The repair did not offer its changed production file.');
@@ -6548,7 +6560,7 @@ async function runTestRepairScenario(dt, input, facts) {
   await captureBriefScreens(tab, input.capture_directory, "repair-file-comparison");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
-  const closeFile = `!document.querySelector('.dp') && document.activeElement?.matches(${JSON.stringify(changedFile)})`;
+  const closeFile = `document.activeElement?.matches(${JSON.stringify(changedFile)})`;
   const openComplete = `Array.from(document.querySelectorAll('.dp .dp-body button'))
     .find((button) => button.textContent.trim() === 'Open complete file')`;
   const fullSource = `Array.from(document.querySelectorAll('.dp pre.source-code [data-line]'))
@@ -6572,13 +6584,13 @@ async function runTestRepairScenario(dt, input, facts) {
   const reopenedFile = await until(tab, `document.activeElement === (${openComplete}) &&
     document.querySelector('.dp pre.source-code')?.textContent.includes('+func Total')`);
   if (reopenedFile.timed_out) throw new Error("Back did not return to the same diff and its complete-file control.");
-  await evaluate(tab, `document.querySelector('.dp button[aria-label="Back to repair review"]').click()`);
+  await evaluate(tab, `document.querySelector('.dp button[aria-label="Back to files"]').click()`);
   const phoneRowFocused = await until(tab, closeFile);
   if (phoneRowFocused.timed_out) throw new Error("Back did not return focus to the selected file on a phone.");
   await setViewport(tab, 1440, 900);
 
   // A file without text keeps its path visible and opens the same saved diff.
-  const binaryFile = '.repair-file-row button[aria-label="Open internal/calc/snapshot.bin"]';
+  const binaryFile = '.dp button[data-file-key="internal/calc/snapshot.bin"]';
   await evaluate(tab, `(() => {
     const opener = document.querySelector(${JSON.stringify(binaryFile)});
     opener.focus();
@@ -6604,9 +6616,9 @@ async function runTestRepairScenario(dt, input, facts) {
     document.activeElement?.closest('.dp') && document.activeElement.textContent === 'Open saved diff'`);
   if (fallbackClosed.timed_out) throw new Error("Escape did not return from the saved diff to the binary file.");
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
-  const binaryRowFocused = await until(tab, `!document.querySelector('.dp') &&
-    document.activeElement?.matches(${JSON.stringify(binaryFile)})`);
+  const binaryRowFocused = await until(tab, `document.activeElement?.matches(${JSON.stringify(binaryFile)})`);
   if (binaryRowFocused.timed_out) throw new Error("Closing the binary file did not restore focus to its row.");
+  await closeRepairFiles(tab);
 
   // Inspect original test output sheet.
   await evaluate(tab,
@@ -6643,8 +6655,8 @@ async function runTestRepairScenario(dt, input, facts) {
   await until(tab, `!document.querySelector('[data-baseline-output] .dp')`);
 
   // Inspect real unified diff sheet and capture light/dark screenshots across viewports.
-  await evaluate(tab,
-    `Array.from(document.querySelectorAll('.repair-card button')).find((b) => b.textContent.trim() === 'View diff')?.click(), true`);
+  await openRepairFiles(tab);
+  await activateLogControl(tab, reviewFilesAction("View full diff"));
   const diffOpened = await until(tab,
     `Boolean(document.querySelector('#workspace-repair-diff[open]')?.textContent.includes('internal/calc/calc.go') &&
       document.querySelector('#workspace-repair-diff[open]')?.textContent.includes('internal/calc/calc_test.go'))`);
@@ -6652,7 +6664,7 @@ async function runTestRepairScenario(dt, input, facts) {
     throw new Error("Repair diff sheet did not show unified diff: " +
       await evaluate(tab, "document.querySelector('#workspace-repair-diff')?.innerText"));
   }
-  await captureBriefScreens(tab, input.capture_directory, "repair-diff-sheet");
+  await captureRepairDiff(tab, input.capture_directory, "repair-diff-sheet");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
   await checkSavedPatchFiles(tab, input.capture_directory);
@@ -6750,6 +6762,19 @@ async function runTestRepairScenario(dt, input, facts) {
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
+// captureRepairDiff waits for the sheet's finite transitions at each viewport.
+async function captureRepairDiff(tab, directory, name) {
+  await captureBriefScreens(tab, directory, name, async () => {
+    await evaluate(tab, "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+    const settled = await until(tab, `document.querySelector('#workspace-repair-diff[open]')
+      ?.getAnimations({ subtree: true }).every(animation =>
+        !(animation.timeline instanceof DocumentTimeline) ||
+        !Number.isFinite(animation.effect?.getComputedTiming().endTime) ||
+        (!animation.pending && animation.playState !== 'running'))`);
+    if (settled.timed_out) throw new Error("The repair diff sheet did not finish opening.");
+  });
+}
+
 // checkRestoredRepairDiff restores the checked patch through the real server.
 // After its reply is interrupted, dismissing and returning to the same repair
 // reads the original patch without asking the server to restore it again.
@@ -6777,21 +6802,26 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
   };
   const patch = `(${sheet})?.querySelector('.saved-patch')?.textContent === ${JSON.stringify(firstPatch)}`;
   const read = action(card, "Read saved diff");
-  const view = action(card, "View diff");
+  const view = action(card, "Review files");
+  const full = reviewFilesAction("View full diff");
   await reload(tab);
-  await wait(`(${card})?.textContent.includes('Cannot approve')`, "The missing diff did not block approval");
+  await wait(`(${card})?.textContent.includes('The saved diff for this check is unavailable.') &&
+    !Array.from((${card})?.querySelectorAll('button') ?? []).some((button) => button.textContent.trim() === 'Approve and merge fix')`,
+    "The missing diff did not block approval");
   await captureBriefScreens(tab, input.capture_directory, "repair-saved-diff-missing");
   await activate(action(card, "Restore diff"));
   await wait(`Boolean(${action(sheet, "Read saved diff")})`, "The interrupted restore did not offer to read the saved diff");
-  await captureBriefScreens(tab, input.capture_directory, "repair-saved-diff-unconfirmed");
+  await captureRepairDiff(tab, input.capture_directory, "repair-saved-diff-unconfirmed");
   await closeTo(read);
   await activate(read);
   await wait(patch, "Reading the restored patch changed the checked comparison");
   await closeTo(view);
-  await activate(view);
+  await openRepairFiles(tab);
+  await activate(full);
   await wait(patch, "Reopening did not read the same first page");
-  await captureBriefScreens(tab, input.capture_directory, "repair-saved-diff-reopened");
-  await closeTo(view);
+  await captureRepairDiff(tab, input.capture_directory, "repair-saved-diff-reopened");
+  await closeTo(full);
+  await closeRepairFiles(tab);
 
   const requests = tab.requests.slice(first).filter(({ url }) => url);
   const path = (request) => new URL(request.url).pathname;
@@ -6812,42 +6842,83 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
   }
 }
 
-// checkRepairFileFinder opens a duplicate basename from the second page of the
-// changed test fixtures and verifies the exact diff and the return position.
-async function checkRepairFileFinder(tab) {
-  const group = `document.querySelector('.repair-file-group[data-tone="warning"]')`;
-  const rows = `(${group}).querySelectorAll('.repair-file-row')`;
-  const filter = `(${group}).querySelector('input[type="search"]')`;
-  const button = (label) => `Array.from((${group}).querySelectorAll('button')).find(b => b.textContent === ${JSON.stringify(label)})`;
-  if (await evaluate(tab, `(${rows}).length !== 5 || !(${group}).querySelector('h3').textContent.includes('(12)')`)) {
-    throw new Error("The changed test fixtures did not show their total and five-file preview");
+function reviewFilesAction(label, root = ".dp") {
+  return `Array.from(document.querySelectorAll(${JSON.stringify(root + " button")}))
+    .find(button => button.textContent.trim() === ${JSON.stringify(label)} && !button.disabled)`;
+}
+
+async function openRepairFiles(tab) {
+  const opener = reviewFilesAction("Review files", ".repair-card");
+  if ((await until(tab, `Boolean(${opener})`)).timed_out) throw new Error("Review files was missing from the repair card.");
+  await activateLogControl(tab, opener);
+  if ((await until(tab, "Boolean(document.querySelector('.dp input[type=search]'))")).timed_out) {
+    throw new Error("Review files did not open the finder.");
   }
-  await evaluate(tab, `(${button('Browse files')}).click()`);
-  if ((await until(tab, `document.activeElement === (${filter}) && (${rows}).length === 8`)).timed_out) {
-    throw new Error("Browse files did not focus the filter and show a bounded page");
-  }
-  await tab.dt.send("Input.insertText", { text: "examples/" }, tab.sessionId);
-  const status = `(${group}).querySelector('[role="status"]').textContent`;
-  if ((await until(tab, `${status} === '1–8 of 10'`)).timed_out) {
-    throw new Error("Filtering by directory did not narrow the files with repeated basenames");
-  }
-  await evaluate(tab, `(${button('Next files')}).click()`);
-  const selected = "internal/calc/testdata/examples/09/case.json";
-  const row = `(${group}).querySelector('button[aria-label="Open ${selected}"]')`;
-  if ((await until(tab, `${status} === '9–10 of 10' && (${row})?.textContent === '${selected}'`)).timed_out) {
-    throw new Error("The second page did not show the full path of the matching file");
-  }
-  await evaluate(tab, `(${row}).click()`);
-  if ((await until(tab, `document.querySelector('.dp h2')?.textContent === '${selected}' &&
-    document.querySelector('.dp pre.source-code')?.textContent.includes('+{"expected":9}')`)).timed_out) {
-    throw new Error("The selected fixture opened a different file's diff");
-  }
+}
+
+async function closeRepairFiles(tab) {
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
-  if ((await until(tab, `!document.querySelector('.dp') && document.activeElement === (${row}) &&
-    (${filter})?.value === 'examples/' && ${status} === '9–10 of 10'`)).timed_out) {
-    throw new Error("Closing the diff lost the selected row, query, or page");
+  if ((await until(tab, `!document.querySelector('.dp') &&
+    document.activeElement === (${reviewFilesAction("Review files", ".repair-card")})`)).timed_out) {
+    throw new Error("Closing the finder did not restore focus to Review files.");
   }
-  await evaluate(tab, `(${button('Show preview')}).click()`);
+}
+
+// checkRepairFileFinder opens the seventeenth path and a filtered duplicate
+// basename by keyboard, then checks the exact comparison and return position.
+async function checkRepairFileFinder(tab, captureDirectory) {
+  const firstRequest = tab.requests.length;
+  const reviewAddress = await evaluate(tab, "location.href");
+  const filter = `document.querySelector('.dp input[type=search]')`;
+  const status = `document.querySelector('.dp .file-review-pager [role=status]')?.textContent`;
+  const row = (path) => `document.querySelector(${JSON.stringify(`.dp button[data-file-key="${path}"]`)})`;
+  const wait = async (condition, message) => {
+    if ((await until(tab, condition)).timed_out) throw new Error(message);
+  };
+  const activate = async (control) => {
+    await wait(`Boolean(${control})`, "The file finder control was missing: " + control);
+    await evaluate(tab, `(${control}).focus()`);
+    await pressEnter(tab);
+  };
+  const compare = (path, text) => `document.querySelector('.dp h2')?.textContent === ${JSON.stringify(path)} &&
+    document.querySelector('.dp pre.source-code')?.textContent.includes(${JSON.stringify(text)})`;
+  const next = reviewFilesAction("Next files");
+
+  await openRepairFiles(tab);
+  await wait(`${status} === 'Files 1–8 of 18'`, "The finder did not show the first eight paths.");
+  await activate(next);
+  await wait(`${status} === 'Files 9–16 of 18'`, "The finder did not show the second page.");
+  await activate(next);
+  const seventeenth = row("orders/price.go");
+  await wait(`${status} === 'Files 17–18 of 18' && Boolean(${seventeenth}) &&
+    document.querySelector('.dp .file-review-rows button[data-file-key]') === (${seventeenth})`,
+    "The seventeenth file was missing.");
+  await captureBriefScreens(tab, captureDirectory, "repair-file-finder-page-three");
+  await setViewport(tab, 390, 844, true);
+  await activate(seventeenth);
+  await wait(compare("orders/price.go", "The orders package inside the orders module."), "File 17 opened a different comparison.");
+  await activate(`document.querySelector('.dp button[aria-label="Back to files"]')`);
+  await wait(`document.activeElement === (${seventeenth}) && ${status} === 'Files 17–18 of 18'`,
+    "Back on the phone lost the seventeenth row or its page.");
+  await captureBriefScreens(tab, captureDirectory, "repair-file-finder-back");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+  await evaluate(tab, `(${filter}).focus()`);
+  await tab.dt.send("Input.insertText", { text: "examples/" }, tab.sessionId);
+  await wait(`${status} === 'Matching files 1–8 of 10'`, "The query did not narrow the files with repeated basenames.");
+  await activate(next);
+  const selected = "internal/calc/testdata/examples/09/case.json";
+  await wait(`${status} === 'Matching files 9–10 of 10' && Boolean(${row(selected)})`, "The second query page lost a path.");
+  await activate(row(selected));
+  await wait(compare(selected, '+{"expected":9}'), "The repeated basename opened a different comparison.");
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  await wait(`document.activeElement === (${row(selected)}) && (${filter})?.value === 'examples/' &&
+    ${status} === 'Matching files 9–10 of 10'`, "Closing the comparison lost the exact row, query, or page.");
+  await closeRepairFiles(tab);
+  assert.equal(await evaluate(tab, "location.href"), reviewAddress);
+  if (tab.requests.slice(firstRequest).some(({ url }) => url && /\/repairs\/[^/]+\/diff$/.test(new URL(url).pathname))) {
+    throw new Error("Finding and comparing a file fetched the full saved diff.");
+  }
 }
 
 // checkSavedPatchFiles opens files from the open repair diff sheet. The

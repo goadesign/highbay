@@ -6136,11 +6136,13 @@ for new work.
 [`get_baseline_test_source`](#get_baseline_test_source) to open the reported
 line and test declaration from the checked commit when the saved run can
 identify them. **Have Highbay fix tests**
-starts an isolated repair via [`start_test_repair`](#start_test_repair), **View
-diff** reads commit-bound diff pages via
-[`get_test_repair_diff`](#get_test_repair_diff), whose file headings open each
-listed file in the same sheet via
-[`get_test_repair_file_source`](#get_test_repair_file_source), and **Approve and merge fix** /
+starts an isolated repair via [`start_test_repair`](#start_test_repair).
+**Review files** opens the saved paths for the checked commit. Selecting a path
+calls [`get_test_repair_file`](#get_test_repair_file) for its comparison.
+**Open complete file** reads its committed source via
+[`get_test_repair_file_source`](#get_test_repair_file_source).
+**View full diff** reads commit-bound diff pages via
+[`get_test_repair_diff`](#get_test_repair_diff). **Approve and merge fix** /
 **Discard repair** use [`approve_test_repair`](#approve_test_repair) and
 [`discard_test_repair`](#discard_test_repair). When `adoption.next_action` is
 `review_service_imports`, **Service boundary exceptions** opens the recorded
@@ -6156,10 +6158,11 @@ an off-path Go module with **Plan a separate migration first**, **Start migratio
 request with `strategy: "migrate_first"`, **Clean up legacy code** / **Keep
 legacy code**
 call [`start_legacy_cleanup`](#start_legacy_cleanup) /
-[`skip_legacy_cleanup`](#skip_legacy_cleanup), **View diff** reads
-[`get_legacy_cleanup_diff`](#get_legacy_cleanup_diff), whose file headings open
-each retired file via
-[`get_legacy_cleanup_file_source`](#get_legacy_cleanup_file_source), **View Story verification
+[`skip_legacy_cleanup`](#skip_legacy_cleanup). **Review files** opens the checked
+list of retired paths. Selecting one reads its source at the migration commit
+via [`get_legacy_cleanup_file_source`](#get_legacy_cleanup_file_source).
+**View full diff** reads [`get_legacy_cleanup_diff`](#get_legacy_cleanup_diff).
+**View Story verification
 report** reads [`get_verification`](#get_verification), and **Approve and apply
 cleanup** / **Discard cleanup** call
 [`approve_legacy_cleanup`](#approve_legacy_cleanup) and
