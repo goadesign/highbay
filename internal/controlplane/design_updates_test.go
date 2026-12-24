@@ -1488,6 +1488,19 @@ func testDeclineTakenAnswer(
 			assert.Equal(t, partial, reopened.DesignUpdates.Items[0])
 			assert.Equal(t, declined.DesignUpdates.Items[1:], reopened.DesignUpdates.Items[1:])
 			assertOwnerAction(true)
+			unreviewed := answers.Choices[last]
+			_, err = cp.AnswerDecisions(owner, &genhighbay.AnswerDecisionsPayload{
+				ChangeID: card.ChangeID, RequestRevision: agreed.RequestRevision,
+				Answers: []*genhighbay.DecisionSubmission{{
+					DecisionKey: unreviewed.DecisionKey,
+					Answer:      genhighbay.NewDecisionChoiceSelectedOption(genhighbay.DecisionChoiceBranchSelectedOption(unreviewed.Answer)),
+				}},
+			})
+			var review *genhighbay.AnswerChangeConflict
+			require.ErrorAs(t, err, &review)
+			assert.Equal(t, queued.UpdateID, review.UpdateID)
+			assert.Equal(t, unreviewed.DecisionKey, review.DecisionKey)
+			assert.Equal(t, new(acceptedOrdinaryAnswer(unreviewed)), review.CurrentAnswer)
 			if !retireReply {
 				first := corrections[0]
 				stale := answers.Choices[first]
@@ -1495,6 +1508,8 @@ func testDeclineTakenAnswer(
 				var conflict *genhighbay.AnswerChangeConflict
 				require.ErrorAs(t, err, &conflict)
 				assert.Equal(t, "answer_changed", conflict.Name)
+				assert.Equal(t, queued.UpdateID, conflict.UpdateID)
+				assert.Equal(t, stale.DecisionKey, conflict.DecisionKey)
 				assert.Equal(t, &genhighbay.AcceptedDecisionAnswer{
 					SeenRevision: agreed.RequestRevision,
 					Choice: genhighbay.NewAcceptedDecisionChoiceSelectedOption(

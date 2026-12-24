@@ -19718,6 +19718,7 @@ func EncodeAnswerDecisionsRequest(encoder func(*http.Request) goahttp.Encoder) f
 // DecodeAnswerDecisionsResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "answer_changed" (type *highbay.AnswerChangeConflict): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
@@ -19772,19 +19773,43 @@ func DecodeAnswerDecisionsResponse(decoder func(*http.Response) goahttp.Decoder,
 			}
 			return nil, NewAnswerDecisionsNotFound(&body)
 		case http.StatusConflict:
-			var (
-				body AnswerDecisionsConflictResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "answer_decisions", err)
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "conflict":
+				var (
+					body AnswerDecisionsConflictResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "answer_decisions", err)
+				}
+				err = ValidateAnswerDecisionsConflictResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "answer_decisions", err)
+				}
+				return nil, NewAnswerDecisionsConflict(&body)
+			case "answer_changed":
+				var (
+					body AnswerDecisionsAnswerChangedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "answer_decisions", err)
+				}
+				err = ValidateAnswerDecisionsAnswerChangedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "answer_decisions", err)
+				}
+				return nil, NewAnswerDecisionsAnswerChanged(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "answer_decisions", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "answer_decisions", resp.StatusCode, string(body))
 			}
-			err = ValidateAnswerDecisionsConflictResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "answer_decisions", err)
-			}
-			return nil, NewAnswerDecisionsConflict(&body)
 		case http.StatusUnprocessableEntity:
 			var (
 				body AnswerDecisionsUnprocessableResponseBody
@@ -32827,6 +32852,54 @@ func unmarshalDecisionAnswerDestinationQueuedResponseBodyToHighbayDecisionAnswer
 	return res
 }
 
+// unmarshalAcceptedDecisionAnswerResponseBodyToHighbayAcceptedDecisionAnswer
+// builds a value of type *highbay.AcceptedDecisionAnswer from a value of type
+// *AcceptedDecisionAnswerResponseBody.
+func unmarshalAcceptedDecisionAnswerResponseBodyToHighbayAcceptedDecisionAnswer(v *AcceptedDecisionAnswerResponseBody) *highbay.AcceptedDecisionAnswer {
+	res := &highbay.AcceptedDecisionAnswer{
+		SeenRevision: *v.SeenRevision,
+	}
+	switch string(v.Choice.Kind()) {
+	case "selected_option":
+		actual, _ := v.Choice.AsSelectedOption()
+		obj := highbay.AcceptedDecisionChoiceBranchSelectedOption(actual)
+
+		u := res.Choice
+		u.SetSelectedOption((highbay.AcceptedDecisionChoiceBranchSelectedOption)(obj))
+		res.Choice = u
+	case "custom_answer":
+		actual, _ := v.Choice.AsCustomAnswer()
+		obj := highbay.AcceptedDecisionChoiceBranchCustomAnswer(actual)
+
+		u := res.Choice
+		u.SetCustomAnswer((highbay.AcceptedDecisionChoiceBranchCustomAnswer)(obj))
+		res.Choice = u
+	case "commitment_action":
+		actual, _ := v.Choice.AsCommitmentAction()
+		obj := highbay.AcceptedDecisionChoiceBranchCommitmentAction(actual)
+
+		u := res.Choice
+		u.SetCommitmentAction((highbay.AcceptedDecisionChoiceBranchCommitmentAction)(obj))
+		res.Choice = u
+	case "question_action":
+		actual, _ := v.Choice.AsQuestionAction()
+		obj := highbay.AcceptedDecisionChoiceBranchQuestionAction(actual)
+
+		u := res.Choice
+		u.SetQuestionAction((highbay.AcceptedDecisionChoiceBranchQuestionAction)(obj))
+		res.Choice = u
+	case "question_answer":
+		actual, _ := v.Choice.AsQuestionAnswer()
+		obj := highbay.AcceptedDecisionChoiceBranchQuestionAnswer(actual)
+
+		u := res.Choice
+		u.SetQuestionAnswer((highbay.AcceptedDecisionChoiceBranchQuestionAnswer)(obj))
+		res.Choice = u
+	}
+
+	return res
+}
+
 // marshalHighbayAcceptedDecisionAnswerToAcceptedDecisionAnswerRequestBody
 // builds a value of type *AcceptedDecisionAnswerRequestBody from a value of
 // type *highbay.AcceptedDecisionAnswer.
@@ -32922,54 +32995,6 @@ func marshalAcceptedDecisionAnswerRequestBodyToHighbayAcceptedDecisionAnswer(v *
 			u.SetQuestionAnswer((highbay.AcceptedDecisionChoiceBranchQuestionAnswer)(obj))
 			res.Choice = u
 		}
-	}
-
-	return res
-}
-
-// unmarshalAcceptedDecisionAnswerResponseBodyToHighbayAcceptedDecisionAnswer
-// builds a value of type *highbay.AcceptedDecisionAnswer from a value of type
-// *AcceptedDecisionAnswerResponseBody.
-func unmarshalAcceptedDecisionAnswerResponseBodyToHighbayAcceptedDecisionAnswer(v *AcceptedDecisionAnswerResponseBody) *highbay.AcceptedDecisionAnswer {
-	res := &highbay.AcceptedDecisionAnswer{
-		SeenRevision: *v.SeenRevision,
-	}
-	switch string(v.Choice.Kind()) {
-	case "selected_option":
-		actual, _ := v.Choice.AsSelectedOption()
-		obj := highbay.AcceptedDecisionChoiceBranchSelectedOption(actual)
-
-		u := res.Choice
-		u.SetSelectedOption((highbay.AcceptedDecisionChoiceBranchSelectedOption)(obj))
-		res.Choice = u
-	case "custom_answer":
-		actual, _ := v.Choice.AsCustomAnswer()
-		obj := highbay.AcceptedDecisionChoiceBranchCustomAnswer(actual)
-
-		u := res.Choice
-		u.SetCustomAnswer((highbay.AcceptedDecisionChoiceBranchCustomAnswer)(obj))
-		res.Choice = u
-	case "commitment_action":
-		actual, _ := v.Choice.AsCommitmentAction()
-		obj := highbay.AcceptedDecisionChoiceBranchCommitmentAction(actual)
-
-		u := res.Choice
-		u.SetCommitmentAction((highbay.AcceptedDecisionChoiceBranchCommitmentAction)(obj))
-		res.Choice = u
-	case "question_action":
-		actual, _ := v.Choice.AsQuestionAction()
-		obj := highbay.AcceptedDecisionChoiceBranchQuestionAction(actual)
-
-		u := res.Choice
-		u.SetQuestionAction((highbay.AcceptedDecisionChoiceBranchQuestionAction)(obj))
-		res.Choice = u
-	case "question_answer":
-		actual, _ := v.Choice.AsQuestionAnswer()
-		obj := highbay.AcceptedDecisionChoiceBranchQuestionAnswer(actual)
-
-		u := res.Choice
-		u.SetQuestionAnswer((highbay.AcceptedDecisionChoiceBranchQuestionAnswer)(obj))
-		res.Choice = u
 	}
 
 	return res

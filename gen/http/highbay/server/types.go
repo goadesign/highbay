@@ -14477,6 +14477,22 @@ type AnswerDecisionsConflictResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// AnswerDecisionsAnswerChangedResponseBody is the type of the "highbay"
+// service "answer_decisions" endpoint HTTP response body for the
+// "answer_changed" error.
+type AnswerDecisionsAnswerChangedResponseBody struct {
+	// Error name.
+	Name string `form:"name" json:"name" xml:"name"`
+	// Why the replacement was refused and what to review before trying again.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Design update whose receipt shows the currently accepted answer.
+	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
+	// Exact Decision to review in the receipt.
+	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
+	// Accepted choice now saved for the addressed Decision.
+	CurrentAnswer *AcceptedDecisionAnswerResponseBody `form:"current_answer" json:"current_answer" xml:"current_answer"`
+}
+
 // AnswerDecisionsUnprocessableResponseBody is the type of the "highbay"
 // service "answer_decisions" endpoint HTTP response body for the
 // "unprocessable" error.
@@ -14577,6 +14593,10 @@ type ChangeDesignAnswerAnswerChangedResponseBody struct {
 	Name string `form:"name" json:"name" xml:"name"`
 	// Why the replacement was refused and what to review before trying again.
 	Message string `form:"message" json:"message" xml:"message"`
+	// Design update whose receipt shows the currently accepted answer.
+	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
+	// Exact Decision to review in the receipt.
+	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
 	// Accepted choice now saved for the addressed Decision.
 	CurrentAnswer *AcceptedDecisionAnswerResponseBody `form:"current_answer" json:"current_answer" xml:"current_answer"`
 }
@@ -56745,6 +56765,21 @@ func NewAnswerDecisionsConflictResponseBody(res *goa.ServiceError) *AnswerDecisi
 	return body
 }
 
+// NewAnswerDecisionsAnswerChangedResponseBody builds the HTTP response body
+// from the result of the "answer_decisions" endpoint of the "highbay" service.
+func NewAnswerDecisionsAnswerChangedResponseBody(res *highbay.AnswerChangeConflict) *AnswerDecisionsAnswerChangedResponseBody {
+	body := &AnswerDecisionsAnswerChangedResponseBody{
+		Name:        res.Name,
+		Message:     res.Message,
+		UpdateID:    res.UpdateID,
+		DecisionKey: res.DecisionKey,
+	}
+	if res.CurrentAnswer != nil {
+		body.CurrentAnswer = marshalHighbayAcceptedDecisionAnswerToAcceptedDecisionAnswerResponseBody(res.CurrentAnswer)
+	}
+	return body
+}
+
 // NewAnswerDecisionsUnprocessableResponseBody builds the HTTP response body
 // from the result of the "answer_decisions" endpoint of the "highbay" service.
 func NewAnswerDecisionsUnprocessableResponseBody(res *goa.ServiceError) *AnswerDecisionsUnprocessableResponseBody {
@@ -56821,8 +56856,10 @@ func NewChangeDesignAnswerAnswerUpdateStartedResponseBody(res *goa.ServiceError)
 // service.
 func NewChangeDesignAnswerAnswerChangedResponseBody(res *highbay.AnswerChangeConflict) *ChangeDesignAnswerAnswerChangedResponseBody {
 	body := &ChangeDesignAnswerAnswerChangedResponseBody{
-		Name:    res.Name,
-		Message: res.Message,
+		Name:        res.Name,
+		Message:     res.Message,
+		UpdateID:    res.UpdateID,
+		DecisionKey: res.DecisionKey,
 	}
 	if res.CurrentAnswer != nil {
 		body.CurrentAnswer = marshalHighbayAcceptedDecisionAnswerToAcceptedDecisionAnswerResponseBody(res.CurrentAnswer)

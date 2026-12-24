@@ -469,7 +469,8 @@ func expectedRequestRefusal(err error) bool {
 	switch failure := requestErrorOwner(err).(type) {
 	case *goa.ServiceError:
 		return !failure.Fault
-	case *genhighbay.CopyOffBranch, *genhighbay.OpenBuildRefusal, *genhighbay.BuildTargetChanged:
+	case *genhighbay.CopyOffBranch, *genhighbay.OpenBuildRefusal, *genhighbay.BuildTargetChanged,
+		*genhighbay.AnswerChangeConflict:
 		return true
 	default:
 		return false

@@ -14477,6 +14477,22 @@ type AnswerDecisionsConflictResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// AnswerDecisionsAnswerChangedResponseBody is the type of the "highbay"
+// service "answer_decisions" endpoint HTTP response body for the
+// "answer_changed" error.
+type AnswerDecisionsAnswerChangedResponseBody struct {
+	// Error name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Why the replacement was refused and what to review before trying again.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Design update whose receipt shows the currently accepted answer.
+	UpdateID *string `form:"update_id,omitempty" json:"update_id,omitempty" xml:"update_id,omitempty"`
+	// Exact Decision to review in the receipt.
+	DecisionKey *string `form:"decision_key,omitempty" json:"decision_key,omitempty" xml:"decision_key,omitempty"`
+	// Accepted choice now saved for the addressed Decision.
+	CurrentAnswer *AcceptedDecisionAnswerResponseBody `form:"current_answer,omitempty" json:"current_answer,omitempty" xml:"current_answer,omitempty"`
+}
+
 // AnswerDecisionsUnprocessableResponseBody is the type of the "highbay"
 // service "answer_decisions" endpoint HTTP response body for the
 // "unprocessable" error.
@@ -14577,6 +14593,10 @@ type ChangeDesignAnswerAnswerChangedResponseBody struct {
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// Why the replacement was refused and what to review before trying again.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Design update whose receipt shows the currently accepted answer.
+	UpdateID *string `form:"update_id,omitempty" json:"update_id,omitempty" xml:"update_id,omitempty"`
+	// Exact Decision to review in the receipt.
+	DecisionKey *string `form:"decision_key,omitempty" json:"decision_key,omitempty" xml:"decision_key,omitempty"`
 	// Accepted choice now saved for the addressed Decision.
 	CurrentAnswer *AcceptedDecisionAnswerResponseBody `form:"current_answer,omitempty" json:"current_answer,omitempty" xml:"current_answer,omitempty"`
 }
@@ -55842,6 +55862,20 @@ func NewAnswerDecisionsConflict(body *AnswerDecisionsConflictResponseBody) *goa.
 	return v
 }
 
+// NewAnswerDecisionsAnswerChanged builds a highbay service answer_decisions
+// endpoint answer_changed error.
+func NewAnswerDecisionsAnswerChanged(body *AnswerDecisionsAnswerChangedResponseBody) *highbay.AnswerChangeConflict {
+	v := &highbay.AnswerChangeConflict{
+		Name:        *body.Name,
+		Message:     *body.Message,
+		UpdateID:    *body.UpdateID,
+		DecisionKey: *body.DecisionKey,
+	}
+	v.CurrentAnswer = unmarshalAcceptedDecisionAnswerResponseBodyToHighbayAcceptedDecisionAnswer(body.CurrentAnswer)
+
+	return v
+}
+
 // NewAnswerDecisionsUnprocessable builds a highbay service answer_decisions
 // endpoint unprocessable error.
 func NewAnswerDecisionsUnprocessable(body *AnswerDecisionsUnprocessableResponseBody) *goa.ServiceError {
@@ -56076,8 +56110,10 @@ func NewChangeDesignAnswerAnswerUpdateStarted(body *ChangeDesignAnswerAnswerUpda
 // change_design_answer endpoint answer_changed error.
 func NewChangeDesignAnswerAnswerChanged(body *ChangeDesignAnswerAnswerChangedResponseBody) *highbay.AnswerChangeConflict {
 	v := &highbay.AnswerChangeConflict{
-		Name:    *body.Name,
-		Message: *body.Message,
+		Name:        *body.Name,
+		Message:     *body.Message,
+		UpdateID:    *body.UpdateID,
+		DecisionKey: *body.DecisionKey,
 	}
 	v.CurrentAnswer = unmarshalAcceptedDecisionAnswerResponseBodyToHighbayAcceptedDecisionAnswer(body.CurrentAnswer)
 
@@ -79658,6 +79694,42 @@ func ValidateAnswerDecisionsConflictResponseBody(body *AnswerDecisionsConflictRe
 	return
 }
 
+// ValidateAnswerDecisionsAnswerChangedResponseBody runs the validations
+// defined on AnswerDecisionsAnswerChangedResponseBody
+func ValidateAnswerDecisionsAnswerChangedResponseBody(body *AnswerDecisionsAnswerChangedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if body.CurrentAnswer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("current_answer", "body"))
+	}
+	if body.UpdateID != nil {
+		if utf8.RuneCountInString(*body.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *body.UpdateID, utf8.RuneCountInString(*body.UpdateID), 1, true))
+		}
+	}
+	if body.DecisionKey != nil {
+		if utf8.RuneCountInString(*body.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *body.DecisionKey, utf8.RuneCountInString(*body.DecisionKey), 1, true))
+		}
+	}
+	if body.CurrentAnswer != nil {
+		if err2 := validateAcceptedDecisionAnswerResponseBody(body.CurrentAnswer, "body.current_answer"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateAnswerDecisionsUnprocessableResponseBody runs the validations
 // defined on AnswerDecisionsUnprocessableResponseBody
 func ValidateAnswerDecisionsUnprocessableResponseBody(body *AnswerDecisionsUnprocessableResponseBody) (err error) {
@@ -79787,8 +79859,24 @@ func ValidateChangeDesignAnswerAnswerChangedResponseBody(body *ChangeDesignAnswe
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
+	if body.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
 	if body.CurrentAnswer == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("current_answer", "body"))
+	}
+	if body.UpdateID != nil {
+		if utf8.RuneCountInString(*body.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *body.UpdateID, utf8.RuneCountInString(*body.UpdateID), 1, true))
+		}
+	}
+	if body.DecisionKey != nil {
+		if utf8.RuneCountInString(*body.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *body.DecisionKey, utf8.RuneCountInString(*body.DecisionKey), 1, true))
+		}
 	}
 	if body.CurrentAnswer != nil {
 		if err2 := validateAcceptedDecisionAnswerResponseBody(body.CurrentAnswer, "body.current_answer"); err2 != nil {

@@ -2478,6 +2478,7 @@ func (c *Client) GetStudioSourceIndex(ctx context.Context, p *StudioSourceSelect
 // service.
 // AnswerDecisions may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card, Decision, or earlier question exists with the given identifiers.
+//   - "answer_changed" (type *AnswerChangeConflict): A saved answer is waiting. Review its receipt before replacing it. No answers from this submission were saved.
 //   - "conflict" (type *goa.ServiceError): The proposal changed, the question belongs to an earlier proposal, or the response is already saved.
 //   - "unprocessable" (type *goa.ServiceError): A decision key is duplicated, or a selected option is not on its decision or has no commitment to authorize.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.

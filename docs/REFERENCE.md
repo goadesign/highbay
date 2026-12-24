@@ -3200,10 +3200,17 @@ implemented in that proposal records a fresh confirmation. Selecting an
 option that still requires structural changes queues a Design update for the
 Architect.
 
+If an answer is already waiting, submitting the same choice on the same
+revision returns its receipt. To replace it, open the saved answer and use
+`change_design_answer`. An answer about a different Decision can still join
+the pending update. To follow up after the Architect takes an answer, submit
+the new choice on the current revision.
+
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | No card or evaluated Decision has the given identifiers. |
 | `forbidden` (`403`) | The card belongs to another owner. |
+| `answer_changed` (`409`) | The Decision has a saved choice waiting for the Architect or for review after a decline. No answers in the submission are saved. The response gives its `update_id`, `decision_key`, and `current_answer`. |
 | `conflict` (`409`) | `request_revision` no longer identifies the current design, or the Decision still needs an answer in an earlier change. |
 | `unprocessable` (`422`) | A Decision key is repeated, the label selects no option, or a finalized option has no declared commitment. |
 
@@ -3226,7 +3233,7 @@ Architect reported as blocked makes the update available again.
 | --- | --- |
 | `not_found` (`404`) | The card, update, or decision was not found in the addressed record. |
 | `forbidden` (`403`) | The card belongs to another owner. |
-| `answer_changed` (`409`) | A different choice has been saved for this Decision. The response includes `current_answer` so the person can review it before trying again. |
+| `answer_changed` (`409`) | A different choice has been saved for this Decision. The response gives its `update_id`, `decision_key`, and `current_answer` so the person can review it before trying again. |
 | `answer_update_started` (`409`) | The Architect is applying the update or has applied it. The person can submit a new answer to the current proposal. |
 | `conflict` (`409`) | The proposal changed, the update ended, or it is waiting for a question or a document conflict to be resolved. |
 | `unprocessable` (`422`) | The replacement option or custom answer is invalid for this proposal. |

@@ -3,12 +3,16 @@ package controlplane
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genhighbayclient "github.com/goadesign/highbay/gen/http/highbay/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	goahttp "goa.design/goa/v3/http"
 )
 
 // TestPendingDecisionAnswersKeepTheirUpdate accepts two picks on one proposal.
@@ -43,23 +47,55 @@ func TestPendingDecisionAnswersKeepTheirUpdate(t *testing.T) {
 		return queued.UpdateID
 	}
 	read := &genhighbay.GetChangePayload{ChangeID: card.ChangeID}
-	updateID := submit("keep_sse_timeline", "Send timeline changes once per minute.")
+	const timeline = "keep_sse_timeline"
+	const firstTimeline = "Send timeline changes once per minute."
+	const correctedTimeline = "Send timeline changes on demand."
+	const laterTimeline = "Send one timeline summary per hour."
+	const rollback = "rollback_gate"
+	const words = "Tell the owner when someone rolls back."
+	updateID := submit(timeline, firstTimeline)
 	first, err := cp.GetChange(user, read)
 	require.NoError(t, err)
 	require.Len(t, first.DesignUpdates.Items, 1)
 	assert.Equal(t, updateID, first.DesignUpdates.Items[0].UpdateID)
-	words := "Tell the owner when someone rolls back."
-	assert.Equal(t, updateID, submit("rollback_gate", words))
-	assert.Equal(t, updateID, submit("rollback_gate", words))
+	// The first Decision in this batch could be saved by itself. The second
+	// belongs to a stale question view and refuses the whole HTTP submission.
+	server := httptest.NewServer(NewHTTPHandler(cp, func(*http.Request) (Principal, error) {
+		return Principal{ID: studioOwner, Kind: CallerUser}, nil
+	}))
+	t.Cleanup(server.Close)
+	client := genhighbayclient.NewClient("http", strings.TrimPrefix(server.URL, "http://"),
+		server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
+	_, err = client.AnswerDecisions()(t.Context(), &genhighbay.AnswerDecisionsPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{
+			{DecisionKey: rollback, Answer: genhighbay.NewDecisionChoiceCustomAnswer(words)},
+			{DecisionKey: timeline, Answer: genhighbay.NewDecisionChoiceCustomAnswer(laterTimeline)},
+		},
+	})
+	var conflict *genhighbay.AnswerChangeConflict
+	require.ErrorAs(t, err, &conflict)
+	assert.Equal(t, "answer_changed", conflict.Name)
+	assert.Equal(t, updateID, conflict.UpdateID)
+	assert.Equal(t, timeline, conflict.DecisionKey)
+	assert.Equal(t, &genhighbay.AcceptedDecisionAnswer{
+		SeenRevision: card.RequestRevision,
+		Choice:       genhighbay.NewAcceptedDecisionChoiceCustomAnswer(firstTimeline),
+	}, conflict.CurrentAnswer)
+	afterConflict, err := cp.GetChange(user, read)
+	require.NoError(t, err)
+	assert.Equal(t, first.DesignUpdates, afterConflict.DesignUpdates)
+	assert.Equal(t, updateID, submit(rollback, words))
+	assert.Equal(t, updateID, submit(rollback, words))
 	changed, err := cp.ChangeDesignAnswer(user, &genhighbay.ChangeDesignAnswerPayload{
 		ChangeID: card.ChangeID, UpdateID: updateID, RequestRevision: card.RequestRevision,
 		PreviousAnswer: &genhighbay.AcceptedDecisionAnswer{
 			SeenRevision: card.RequestRevision,
-			Choice:       genhighbay.NewAcceptedDecisionChoiceCustomAnswer("Send timeline changes once per minute."),
+			Choice:       genhighbay.NewAcceptedDecisionChoiceCustomAnswer(firstTimeline),
 		},
 		Answer: &genhighbay.DecisionSubmission{
-			DecisionKey: "keep_sse_timeline",
-			Answer:      genhighbay.NewDecisionChoiceCustomAnswer("Send timeline changes on demand."),
+			DecisionKey: timeline,
+			Answer:      genhighbay.NewDecisionChoiceCustomAnswer(correctedTimeline),
 		},
 	})
 	require.NoError(t, err)
@@ -71,10 +107,31 @@ func TestPendingDecisionAnswersKeepTheirUpdate(t *testing.T) {
 	input, ok := after.DesignUpdates.Items[0].Input.AsAnswer()
 	require.True(t, ok)
 	require.Len(t, input.Choices, 2)
-	assert.Equal(t, "keep_sse_timeline", input.Choices[0].DecisionKey)
-	assert.Equal(t, "Send timeline changes on demand.", input.Choices[0].Answer)
-	assert.Equal(t, "rollback_gate", input.Choices[1].DecisionKey)
+	assert.Equal(t, timeline, input.Choices[0].DecisionKey)
+	assert.Equal(t, correctedTimeline, input.Choices[0].Answer)
+	assert.Equal(t, rollback, input.Choices[1].DecisionKey)
 	assert.Equal(t, words, input.Choices[1].Answer)
+
+	// Once the Architect takes the first choice, a deliberate follow-up
+	// gets its own receipt. The old choice cannot impersonate a replay.
+	assignment, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	applying, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+	assert.Equal(t, updateID, applying.UpdateID)
+	followUp := submit(timeline, laterTimeline)
+	require.NotEqual(t, updateID, followUp)
+	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{{DecisionKey: timeline,
+			Answer: genhighbay.NewDecisionChoiceCustomAnswer(correctedTimeline)}},
+	})
+	require.ErrorAs(t, err, &conflict)
+	assert.Equal(t, followUp, conflict.UpdateID)
+	assert.Equal(t, &genhighbay.AcceptedDecisionAnswer{
+		SeenRevision: card.RequestRevision,
+		Choice:       genhighbay.NewAcceptedDecisionChoiceCustomAnswer(laterTimeline),
+	}, conflict.CurrentAnswer)
 }
 
 // readDecisionSnapshot reads answer and agreement facts from their owner.

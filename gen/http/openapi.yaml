@@ -2166,7 +2166,7 @@ paths:
             tags:
                 - highbay
             summary: answer_decisions highbay
-            description: Save answers to Story Decisions or responses to changes to earlier Change Card answers on the exact revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.
+            description: Save answers to Story Decisions or responses to changes to earlier Change Card answers on the exact revision the person read. If a different answer still awaits the Architect or the owner's review after a decline, refuse the whole batch and identify the answer to review. Return where each choice was recorded, or the exact Design update that owns the remaining work.
             operationId: highbay#answer_decisions
             parameters:
                 - name: change_id
@@ -2215,17 +2215,18 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The proposal changed, the question belongs to an earlier proposal, or the response is already saved.'
+                    description: |-
+                        answer_changed: A saved answer is waiting. Review its receipt before replacing it. No answers from this submission were saved.
+
+                        conflict: The proposal changed, the question belongs to an earlier proposal, or the response is already saved.
                     schema:
-                        $ref: '#/definitions/HighbayAnswerDecisionsConflictResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: conflict
-                            temporary: false
-                            timeout: false
+                        $ref: '#/definitions/AnswerChangeConflict'
+                        required:
+                            - name
+                            - message
+                            - update_id
+                            - decision_key
+                            - current_answer
                 "422":
                     description: 'unprocessable: A decision key is duplicated, or a selected option is not on its decision or has no commitment to authorize.'
                     schema:
@@ -12241,26 +12242,40 @@ definitions:
         properties:
             current_answer:
                 $ref: '#/definitions/AcceptedDecisionAnswer'
+            decision_key:
+                type: string
+                description: Exact Decision to review in the receipt.
+                example: bl
+                minLength: 1
             message:
                 type: string
                 description: Why the replacement was refused and what to review before trying again.
-                example: Dolor facere et at et et.
+                example: Vitae quia vitae voluptas a non accusantium.
             name:
                 type: string
                 description: Error name.
-                example: Molestiae incidunt tempora et.
-        description: The addressed answer changed after the owner opened its receipt. The update keeps its current choice.
+                example: Voluptatibus qui.
+            update_id:
+                type: string
+                description: Design update whose receipt shows the currently accepted answer.
+                example: flo
+                minLength: 1
+        description: A saved answer must be reviewed before replacing it. The update keeps its current choice.
         example:
             current_answer:
                 choice:
                     type: custom_answer
                     value: "\U000CD6A4"
                 seen_revision: 02f5283726324aae0cdf9f6408182209aee43b3346f31e424a5f00c5d2ebd78d
-            message: Dolor facere et at et et.
-            name: Molestiae incidunt tempora et.
+            decision_key: bl
+            message: Vitae quia vitae voluptas a non accusantium.
+            name: Voluptatibus qui.
+            update_id: flo
         required:
             - name
             - message
+            - update_id
+            - decision_key
             - current_answer
     ApplyUpdateResult:
         title: ApplyUpdateResult

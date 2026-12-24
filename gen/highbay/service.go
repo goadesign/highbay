@@ -901,9 +901,10 @@ type Service interface {
 	// already open in the browser.
 	GetStudioSourceIndex(context.Context, *StudioSourceSelection) (res *StudioSourceIndex, err error)
 	// Save answers to Story Decisions or responses to changes to earlier Change
-	// Card answers on the exact revision the person read. Validate every answer
-	// before writing the Change Card once. Return where each choice was recorded,
-	// or the exact Design update that owns the remaining work.
+	// Card answers on the exact revision the person read. If a different answer
+	// still awaits the Architect or the owner's review after a decline, refuse the
+	// whole batch and identify the answer to review. Return where each choice was
+	// recorded, or the exact Design update that owns the remaining work.
 	AnswerDecisions(context.Context, *AnswerDecisionsPayload) (res *AnswerDecisionsResult, err error)
 	// Replace one accepted answer in its exact Design update on the proposal the
 	// person read if the choice still matches the receipt they opened. Keep the
@@ -1257,13 +1258,17 @@ type AmbiguityQuestion struct {
 	Explanation *string `json:"explanation,omitempty"`
 }
 
-// The addressed answer changed after the owner opened its receipt. The update
-// keeps its current choice.
+// A saved answer must be reviewed before replacing it. The update keeps its
+// current choice.
 type AnswerChangeConflict struct {
 	// Error name.
 	Name string
 	// Why the replacement was refused and what to review before trying again.
 	Message string
+	// Design update whose receipt shows the currently accepted answer.
+	UpdateID string
+	// Exact Decision to review in the receipt.
+	DecisionKey string
 	// Accepted choice now saved for the addressed Decision.
 	CurrentAnswer *AcceptedDecisionAnswer
 }
@@ -10026,7 +10031,7 @@ type WriteBaselineLayoutResult struct {
 
 // Error returns an error description.
 func (e *AnswerChangeConflict) Error() string {
-	return "The addressed answer changed after the owner opened its receipt. The update keeps its current choice."
+	return "A saved answer must be reviewed before replacing it. The update keeps its current choice."
 }
 
 // ErrorName returns the error name.
@@ -11450,6 +11455,10 @@ type jsonAnswerChangeConflictTransport struct {
 	Name *string `json:"name"`
 	// Why the replacement was refused and what to review before trying again.
 	Message *string `json:"message"`
+	// Design update whose receipt shows the currently accepted answer.
+	UpdateID *string `json:"update_id"`
+	// Exact Decision to review in the receipt.
+	DecisionKey *string `json:"decision_key"`
 	// Accepted choice now saved for the addressed Decision.
 	CurrentAnswer *jsonAcceptedDecisionAnswerTransport `json:"current_answer"`
 }
@@ -11465,8 +11474,24 @@ func validatejsonAnswerChangeConflictTransport(value *jsonAnswerChangeConflictTr
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
 	if value.CurrentAnswer == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("current_answer", "body"))
+	}
+	if value.UpdateID != nil {
+		if utf8.RuneCountInString(*value.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *value.UpdateID, utf8.RuneCountInString(*value.UpdateID), 1, true))
+		}
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
 	}
 	if value.CurrentAnswer != nil {
 		if err2 := validatejsonAcceptedDecisionAnswerTransport(value.CurrentAnswer); err2 != nil {
@@ -37273,6 +37298,12 @@ func validateAmbiguityQuestionOriginal(value *AmbiguityQuestion) (err error) {
 func validateAnswerChangeConflictOriginal(value *AnswerChangeConflict) (err error) {
 	if value.CurrentAnswer == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("current_answer", "value"))
+	}
+	if utf8.RuneCountInString(value.UpdateID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.update_id", value.UpdateID, utf8.RuneCountInString(value.UpdateID), 1, true))
+	}
+	if utf8.RuneCountInString(value.DecisionKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.decision_key", value.DecisionKey, utf8.RuneCountInString(value.DecisionKey), 1, true))
 	}
 	if value.CurrentAnswer != nil {
 		if err2 := validateAcceptedDecisionAnswerOriginal(value.CurrentAnswer); err2 != nil {
@@ -65112,8 +65143,10 @@ func EncodeAnswerChangeConflict(in *AnswerChangeConflict) ([]byte, error) {
 	var body *jsonAnswerChangeConflictTransport
 	{
 		body = &jsonAnswerChangeConflictTransport{
-			Name:    &in.Name,
-			Message: &in.Message,
+			Name:        &in.Name,
+			Message:     &in.Message,
+			UpdateID:    &in.UpdateID,
+			DecisionKey: &in.DecisionKey,
 		}
 		body.CurrentAnswer = encodeAcceptedDecisionAnswerToAcceptedDecisionAnswerTransport(in.CurrentAnswer)
 	}
@@ -65145,8 +65178,10 @@ func ValidateAnswerChangeConflictValue(in *AnswerChangeConflict) error {
 	var body *jsonAnswerChangeConflictTransport
 	{
 		body = &jsonAnswerChangeConflictTransport{
-			Name:    &in.Name,
-			Message: &in.Message,
+			Name:        &in.Name,
+			Message:     &in.Message,
+			UpdateID:    &in.UpdateID,
+			DecisionKey: &in.DecisionKey,
 		}
 		body.CurrentAnswer = encodeAcceptedDecisionAnswerToAcceptedDecisionAnswerTransport(in.CurrentAnswer)
 	}
@@ -65182,8 +65217,10 @@ func DecodeAnswerChangeConflict(data []byte) (out *AnswerChangeConflict, err err
 	}
 	{
 		out = &AnswerChangeConflict{
-			Name:    *body.Name,
-			Message: *body.Message,
+			Name:        *body.Name,
+			Message:     *body.Message,
+			UpdateID:    *body.UpdateID,
+			DecisionKey: *body.DecisionKey,
 		}
 		out.CurrentAnswer = decodeAcceptedDecisionAnswerTransportToAcceptedDecisionAnswer(body.CurrentAnswer)
 	}
@@ -148856,6 +148893,13 @@ func validateAnswerChangeConflictJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "decision_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Decision to review in the receipt.",
+			); err != nil {
+				return err
+			}
 		case "message":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -148870,11 +148914,20 @@ func validateAnswerChangeConflictJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "update_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Design update whose receipt shows the currently accepted answer.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"current_answer",
+				"decision_key",
 				"message",
 				"name",
+				"update_id",
 			})
 		}
 	}
@@ -190783,6 +190836,12 @@ func checkAnswerChangeConflictAnswerChangeConflictValue(in *AnswerChangeConflict
 		}
 		if !utf8.ValidString(string(in.Message)) {
 			return generatedJSONChildPath("", "message", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.UpdateID)) {
+			return generatedJSONChildPath("", "update_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.DecisionKey)) {
+			return generatedJSONChildPath("", "decision_key", false), fmt.Errorf("invalid UTF-8")
 		}
 		if suffix, err := checkAcceptedDecisionAnswerAcceptedDecisionAnswerValue(in.CurrentAnswer, active); err != nil {
 			return generatedJSONChildPath("", "current_answer", false) + suffix, err

@@ -432,13 +432,18 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 
 	// 3. Selecting the 2-delta Option ("adds_container audit_sink" + "adds_call commander->audit_sink")
 	// captures the pre-answer expectation and StructuralSnapshot at card1.
-	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
+	_, err = cp.ChangeDesignAnswer(userCtx, &genhighbay.ChangeDesignAnswerPayload{
 		ChangeID:        card1.ChangeID,
 		RequestRevision: card1.RequestRevision,
-		Answers: []*genhighbay.DecisionSubmission{{
+		UpdateID:        cardWithDraft.DesignUpdates.Items[0].UpdateID,
+		PreviousAnswer: &genhighbay.AcceptedDecisionAnswer{
+			SeenRevision: card1.RequestRevision,
+			Choice:       genhighbay.NewAcceptedDecisionChoiceSelectedOption("Two-person hardware key quorum"),
+		},
+		Answer: &genhighbay.DecisionSubmission{
 			DecisionKey: "rollback_gate",
 			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Record confirmed rollbacks in audit_sink"),
-		}},
+		},
 	})
 	require.NoError(t, err)
 	snapPending := readDecisionSnapshot(t, cp, userCtx, card1.ChangeID, card1.RequestRevision)
@@ -450,9 +455,12 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	cp.mu.RUnlock()
 	require.NoError(t, err)
 	require.True(t, found)
-	_, accepted := stored.unfinishedDecisionAnswer("rollback_gate")
-	require.NotNil(t, accepted)
-	_, pending, err := stored.designAnswerState(accepted)
+	queuedUpdate, _ := stored.unfinishedDecisionAnswer("rollback_gate")
+	require.NotNil(t, queuedUpdate)
+	input, ok := queuedUpdate.Item.Input.AsAnswer()
+	require.True(t, ok)
+	require.Len(t, input.Choices, 1)
+	_, pending, err := stored.designAnswerState(input.Choices[0])
 	require.NoError(t, err)
 	require.NotNil(t, pending)
 	assert.Equal(t, evalV1.Structural, pending.Before, "reopening the queued answer uses the exact earlier structural baseline")

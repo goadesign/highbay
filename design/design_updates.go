@@ -117,11 +117,13 @@ var AcceptedDecisionAnswer = Type("AcceptedDecisionAnswer", func() {
 
 // AnswerChangeConflict shows the accepted choice when the owner's edit is stale.
 var AnswerChangeConflict = Type("AnswerChangeConflict", func() {
-	Description("The addressed answer changed after the owner opened its receipt. The update keeps its current choice.")
+	Description("A saved answer must be reviewed before replacing it. The update keeps its current choice.")
 	Attribute("name", String, "Error name.", func() { Meta("struct:error:name") })
 	Attribute("message", String, "Why the replacement was refused and what to review before trying again.")
+	Attribute("update_id", String, "Design update whose receipt shows the currently accepted answer.", func() { MinLength(1) })
+	Attribute("decision_key", String, "Exact Decision to review in the receipt.", func() { MinLength(1) })
 	Attribute("current_answer", AcceptedDecisionAnswer, "Accepted choice now saved for the addressed Decision.")
-	Required("name", "message", "current_answer")
+	Required("name", "message", "update_id", "decision_key", "current_answer")
 })
 
 // RetainQuestionAnswer asks the Architect to restore the earlier answer.

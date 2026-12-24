@@ -818,7 +818,7 @@ func studioMethods() {
 	})
 
 	Method("answer_decisions", func() {
-		Description("Save answers to Story Decisions or responses to changes to earlier Change Card answers on the exact revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.")
+		Description("Save answers to Story Decisions or responses to changes to earlier Change Card answers on the exact revision the person read. If a different answer still awaits the Architect or the owner's review after a decline, refuse the whole batch and identify the answer to review. Return where each choice was recorded, or the exact Design update that owns the remaining work.")
 		Payload(func() {
 			Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
 			Attribute("request_revision", String, "Exact proposal revision the person saw when answering.", func() {
@@ -834,12 +834,14 @@ func studioMethods() {
 			Required("receipts")
 		})
 		Error("not_found", ErrorResult, "No Change Card, Decision, or earlier question exists with the given identifiers.")
+		Error("answer_changed", AnswerChangeConflict, "A saved answer is waiting. Review its receipt before replacing it. No answers from this submission were saved.")
 		Error("conflict", ErrorResult, "The proposal changed, the question belongs to an earlier proposal, or the response is already saved.")
 		Error("unprocessable", ErrorResult, "A decision key is duplicated, or a selected option is not on its decision or has no commitment to authorize.")
 		HTTP(func() {
 			POST("/changes/{change_id}/decisions/answers")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
+			Response("answer_changed", StatusConflict)
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 		})
