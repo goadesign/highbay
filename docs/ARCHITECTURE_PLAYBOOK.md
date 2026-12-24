@@ -1277,7 +1277,11 @@ the command packages recorded in the base commit's `gen/highbay_imports.json`
 and the test program `eval/gen/cmd/<system>-evals` from the tests commit.
 For example, a service whose existing main is in `services/orders-api/cmd/run`
 keeps that command path. A configured evaluator supplies its own build and
-startup commands.
+startup commands. Before Highbay compiles the project's test program, it
+downloads the modules that the base and the test module each require. It
+then loads the agreed design's packages offline in both modules. The run
+fails when a module those packages load has a different version,
+replacement or archive checksum in the test module.
 
 For project-owned commands, the Tester cites the files that define how to
 start the service and proposed dependencies. The owner approves that setup in

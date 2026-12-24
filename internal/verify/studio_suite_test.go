@@ -1,10 +1,15 @@
 // This file tests Studio multi-binary verification preparation and execution:
 // GOWORK=off candidate compilation, stripped ContractFilesClosure parent staging
 // beside eval/, go.work refusal, local replace restrictions, symlink refusal,
-// and multi-binary verification binding.
+// multi-binary verification binding, and the suite's design dependency
+// comparison after each module's own download.
 package verify
 
 import (
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +18,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/mod/module"
+	"golang.org/x/mod/sumdb/dirhash"
+	modzip "golang.org/x/mod/zip"
 )
 
 // studioVerifyProgram is a self-contained Studio eval program that imports
@@ -303,6 +311,59 @@ func TestStudioSuitePrepareIsolationAndMultiBinary(t *testing.T) {
 	})
 }
 
+// TestStudioSuiteModuleCompatibilityUsesOwnDownloads compares the suite with
+// the base as verification does: each module's own download into a fresh
+// module cache, then the offline comparison. The design's module requires a
+// module that provides no loaded package, so neither download fetches its
+// version information.
+func TestStudioSuiteModuleCompatibilityUsesOwnDownloads(t *testing.T) {
+	t.Parallel()
+	proxy := t.TempDir()
+	genSums := make(map[string]string)
+	for _, version := range []string{"v1.0.0", "v1.1.0"} {
+		genSums[version] = writeStudioProxyModule(t, proxy, "example.com/gen", version,
+			"require example.com/unloaded v1.0.0\n", map[string]string{"p/p.go": "package p\n"})
+	}
+	writeStudioProxyModule(t, proxy, "example.com/unloaded", "v1.0.0", "", nil)
+
+	for _, tt := range []struct {
+		name, suiteVersion, wantErr string
+	}{
+		{name: "same version", suiteVersion: "v1.0.0"},
+		{
+			name: "newer suite version", suiteVersion: "v1.1.0",
+			wantErr: `suite resolves design dependency example.com/gen at "v1.1.0#`,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			parent := t.TempDir()
+			suite := filepath.Join(parent, "eval")
+			studioVerifyWriteFile(t, parent, "go.mod", "module example.com/app\n\ngo 1.24\n\nrequire example.com/gen v1.0.0\n")
+			studioVerifyWriteFile(t, parent, "go.sum", genSums["v1.0.0"])
+			studioVerifyWriteFile(t, parent, "design/design.go", "package design\n\nimport _ \"example.com/gen/p\"\n")
+			studioVerifyWriteFile(t, suite, "go.mod", "module example.com/app/eval\n\ngo 1.24\n\nrequire (\n"+
+				"\texample.com/app v0.0.0\n\texample.com/gen "+tt.suiteVersion+"\n)\n\nreplace example.com/app => ..\n")
+			suiteSums := genSums["v1.0.0"]
+			if tt.suiteVersion != "v1.0.0" {
+				suiteSums += genSums[tt.suiteVersion]
+			}
+			studioVerifyWriteFile(t, suite, "go.sum", suiteSums)
+			studioVerifyWriteFile(t, suite, "main.go", "package main\n\nimport _ \"example.com/app/design\"\n\nfunc main() {}\n")
+
+			cache := t.TempDir()
+			baseTC := studioProxyDownload(t, proxy, cache, parent)
+			suiteTC := studioProxyDownload(t, proxy, cache, suite)
+			err := checkStudioSuiteModuleCompatibility(t.Context(), baseTC, suiteTC, parent, suite)
+			if tt.wantErr == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.ErrorContains(t, err, tt.wantErr)
+		})
+	}
+}
+
 // studioVerifyWriteFile writes rel under dir, creating parent directories.
 func studioVerifyWriteFile(t *testing.T, dir, rel, content string) {
 	t.Helper()
@@ -318,4 +379,59 @@ func studioVerifyGit(t *testing.T, repo string, args ...string) string {
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, "git %v: %s", args, out)
 	return string(out)
+}
+
+// writeStudioProxyModule publishes one module version in the file proxy: its
+// manifest and version information, plus an archive when files are given. It
+// returns the go.sum lines that record what it published.
+func writeStudioProxyModule(
+	t *testing.T, proxy, modulePath, version, requires string, files map[string]string,
+) string {
+	t.Helper()
+	dir := filepath.Join(proxy, filepath.FromSlash(modulePath), "@v")
+	manifest := "module " + modulePath + "\n\ngo 1.24\n\n" + requires
+	studioVerifyWriteFile(t, dir, version+".mod", manifest)
+	studioVerifyWriteFile(t, dir, version+".info", fmt.Sprintf(`{"Version":%q,"Time":"2026-01-01T00:00:00Z"}`, version))
+	manifestSum, err := dirhash.Hash1([]string{"go.mod"}, func(string) (io.ReadCloser, error) {
+		return io.NopCloser(strings.NewReader(manifest)), nil
+	})
+	require.NoError(t, err)
+	sums := fmt.Sprintf("%s %s/go.mod %s\n", modulePath, version, manifestSum)
+	if len(files) == 0 {
+		return sums
+	}
+	source := t.TempDir()
+	studioVerifyWriteFile(t, source, "go.mod", manifest)
+	for rel, content := range files {
+		studioVerifyWriteFile(t, source, rel, content)
+	}
+	archive, err := os.Create(filepath.Join(dir, version+".zip"))
+	require.NoError(t, err)
+	zipErr := modzip.CreateFromDir(archive, module.Version{Path: modulePath, Version: version}, source)
+	require.NoError(t, errors.Join(zipErr, archive.Close()))
+	archiveSum, err := dirhash.HashZip(archive.Name(), dirhash.Hash1)
+	require.NoError(t, err)
+	return fmt.Sprintf("%s %s %s\n", modulePath, version, archiveSum) + sums
+}
+
+// studioProxyDownload runs the module's own download from the file proxy into
+// cache, as prepareBuild does with the operator's settings, and returns the
+// toolchain the offline comparison uses.
+func studioProxyDownload(t *testing.T, proxy, cache, dir string) buildToolchain {
+	t.Helper()
+	env := append(os.Environ(),
+		"GOPROXY="+(&url.URL{Scheme: "file", Path: filepath.ToSlash(proxy)}).String(),
+		"GONOPROXY=none", "GOSUMDB=off", "GOMODCACHE="+cache, "GOENV=off", "GOWORK=off", "GOTOOLCHAIN=local",
+		// -modcacherw lets the test's folder cleanup remove the module cache.
+		"GOFLAGS=-modcacherw",
+	)
+	download := exec.CommandContext(t.Context(), "go", "mod", "download")
+	download.Dir, download.Env = dir, env
+	out, err := download.CombinedOutput()
+	require.NoError(t, err, "go mod download: %s", out)
+	goroot := exec.CommandContext(t.Context(), "go", "env", "GOROOT")
+	goroot.Dir, goroot.Env = dir, env
+	out, err = goroot.Output()
+	require.NoError(t, err)
+	return buildToolchain{goroot: strings.TrimSpace(string(out)), modCache: cache}
 }

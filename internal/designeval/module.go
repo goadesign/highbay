@@ -442,9 +442,11 @@ func sameReplacement(a, b listedModule) bool {
 }
 
 // listModulePaths reads the selected versions for the supplied module paths.
-// Patterns make Go expand and validate the complete read-only graph, including
-// manifests and sums for modules whose version metadata we don't need. A
-// pattern may also return a nested module. Callers look up exact paths.
+// Each path is queried as a pattern, so Go loads the module graph in
+// read-only mode and still rejects missing required module checksums and
+// inconsistent version selections. Go requests version metadata only for the
+// modules a pattern matches, which can include a nested module whose path
+// starts with a queried path. Callers look up exact paths.
 func (g goCommand) listModulePaths(
 	ctx context.Context, dir, logPath, firstPath string, otherPaths ...string,
 ) (map[string]listedModule, error) {
