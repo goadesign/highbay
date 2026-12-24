@@ -19302,7 +19302,8 @@ type TestWriterProgressResponseBody struct {
 	// time Highbay reached it.
 	Tests *WrittenTestProgressResponseBody `form:"tests,omitempty" json:"tests,omitempty" xml:"tests,omitempty"`
 	// True once the test writer read this assignment in full with
-	// get_test_writer_assignment.
+	// get_test_writer_assignment. Completing the owner's confirmation of stopped
+	// commands makes the assignment unread again.
 	Read *bool `form:"read,omitempty" json:"read,omitempty" xml:"read,omitempty"`
 	// Number of the test writer's latest report of this build: 0 until its first
 	// report, and one more with each report_tests_finished.
