@@ -699,7 +699,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --dp-side-width: 480px;
     --dp-side-gutter: 24px;
     --dp-overlay-width: 480px;
-    --dp-docked-width: var(--dp-side-width);
     --workspace-project-width: 760px;
     --workspace-wide-width: 1200px;
     --design-tab-inset: clamp(16px, 3cqi, 40px);
@@ -6674,14 +6673,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     width: auto;
   }
   .dp:where([data-place=side]) {
-    width: min(var(--dp-docked-width), 100vw);
+    width: min(var(--dp-side-width), 100vw);
   }
   @media (min-width: 601px) {
-    #highbay-workspace-view:has(> .workspace-main[data-layout=project]) {
-      --dp-docked-width: min(var(--dp-side-width), 50vw);
-    }
     #highbay-workspace-view:has(.dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) {
-      --workspace-pane-w: calc(var(--dp-docked-width) + var(--dp-side-gutter));
+      --workspace-pane-w: calc(var(--dp-side-width) + var(--dp-side-gutter));
     }
     #highbay-workspace-view:has(.dp:is([data-place=side], [data-place=sheet]):not(:root[data-right-slot=agents] .dp)) > .change-header {
       position: sticky;
@@ -94614,8 +94610,6 @@ return observer.observe(document.documentElement), () => observer.disconnect();
 function sideFitsBesideStage() {
 let root = document.documentElement;
 if (root.clientWidth === 0) return !0;
-if (document.querySelector('#highbay-workspace-view > .workspace-main[data-layout="project"]') !== null)
-return window.matchMedia("(min-width: 601px)").matches;
 let tokens = window.getComputedStyle(root), needed = Number.parseFloat(tokens.getPropertyValue("--dp-side-width")) + Number.parseFloat(tokens.getPropertyValue("--dp-side-gutter")) + narrowestStage;
 return root.clientWidth >= needed;
 }

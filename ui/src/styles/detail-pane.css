@@ -112,7 +112,7 @@
 }
 
 .dp:where([data-place="side"]) {
-  width: min(var(--dp-docked-width), 100vw);
+  width: min(var(--dp-side-width), 100vw);
 }
 
 /* Hosts that inset their canvas by the overlay pane read its width
@@ -120,15 +120,10 @@
 /* A side pane docks beside the stage: the pane is fixed to the window,
    wherever its host renders it, and the workspace takes its width and
    gutter from the stage (frame.css), so the stage and its layout rules
-   use the width left beside it and nothing sits under the pane. Discover
-   can use a narrower reader to keep both columns in view. */
+   use the width left beside it and nothing sits under the pane. */
 @media (min-width: 601px) {
-  #highbay-workspace-view:has(> .workspace-main[data-layout="project"]) {
-    --dp-docked-width: min(var(--dp-side-width), 50vw);
-  }
-
   #highbay-workspace-view:has(.dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) {
-    --workspace-pane-w: calc(var(--dp-docked-width) + var(--dp-side-gutter));
+    --workspace-pane-w: calc(var(--dp-side-width) + var(--dp-side-gutter));
   }
 
   /* Keep the whole request stepper visible above a side pane or the

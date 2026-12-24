@@ -330,11 +330,6 @@ function subscribeToUsableWidth(onChange: () => void): () => void {
 function sideFitsBesideStage(): boolean {
   const root = document.documentElement;
   if (root.clientWidth === 0) return true;
-  // Discover can share its stage space with a narrower reader down to the
-  // phone breakpoint. Other stages reserve the standard reader width.
-  if (document.querySelector('#highbay-workspace-view > .workspace-main[data-layout="project"]') !== null) {
-    return window.matchMedia("(min-width: 601px)").matches;
-  }
   const tokens = window.getComputedStyle(root);
   const needed = Number.parseFloat(tokens.getPropertyValue("--dp-side-width")) +
     Number.parseFloat(tokens.getPropertyValue("--dp-side-gutter")) + narrowestStage;

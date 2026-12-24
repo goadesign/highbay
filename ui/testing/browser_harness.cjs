@@ -5180,6 +5180,34 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
       return rows.size === 1 && marker.getBoundingClientRect().right <= innerWidth;
     })()`);
     if (!fits) throw new Error("The combined source marker did not fit on one line at 320 px");
+    const body = `document.querySelector('[data-baseline-output] .dp-body')`;
+    const phonePosition = await evaluate(tab, `(() => {
+      const log = ${output};
+      log.scrollIntoView({ block: 'center', behavior: 'instant' });
+      log.focus({ preventScroll: true });
+      return (${body}).scrollTop;
+    })()`);
+    for (const type of ["keyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key: "End", code: "End", windowsVirtualKeyCode: 35 }, tab.sessionId);
+    }
+    if ((await until(tab, `(() => {
+      const log = ${output};
+      const last = log.querySelector('[data-check-log-end]')?.previousSibling;
+      if (!(last instanceof Text) || document.activeElement !== log || (${body}).scrollTop !== ${phonePosition}) return false;
+      const end = last.data.trimEnd().length;
+      if (end === 0) return false;
+      const range = document.createRange();
+      range.setStart(last, end - 1);
+      range.setEnd(last, end);
+      const glyph = range.getBoundingClientRect();
+      const reading = log.getBoundingClientRect();
+      const pane = (${body}).getBoundingClientRect();
+      return log.scrollHeight - log.clientHeight - log.scrollTop <= 1 &&
+        glyph.left >= reading.left && glyph.right <= reading.right &&
+        glyph.top >= Math.max(reading.top, pane.top) && glyph.bottom <= Math.min(reading.bottom, pane.bottom) + 1;
+    })()`)).timed_out) {
+      throw new Error("The last loaded test output was clipped on a narrow phone after End");
+    }
   }
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
@@ -5271,7 +5299,7 @@ async function checkStartingSourceResize(tab, input, source, capture) {
     const immediate = await evaluate(tab, observe);
     const settled = await until(tab, `(() => {
       const place = ${observe};
-      const measuredWidth = ${placement === "sheet"} ? place.width > place.startingWidth : place.width === place.startingWidth;
+      const measuredWidth = ${placement === "sheet"} ? place.width !== place.startingWidth : place.width === place.startingWidth;
       return place.placement === ${JSON.stringify(placement)} && measuredWidth && place.focus === 'checked source' &&
         place.savedCharacterVisible && Math.abs(place.currentInset - place.savedInset) <= 1;
     })()`);
@@ -5361,7 +5389,7 @@ async function checkWrappedFailureName(tab) {
 async function checkDiscoverReaderFit(tab, selector) {
   await evaluate(tab, `Promise.all(document.querySelector(${JSON.stringify(selector)})
     .getAnimations().map(animation => animation.finished)).then(() => true)`);
-  for (const [width, height] of [[1280, 820], [1920, 1080], [820, 900], [601, 844], [600, 844], [390, 844]]) {
+  for (const [width, height] of [[1280, 820], [1920, 1080], [824, 900], [823, 900], [601, 844], [600, 844], [390, 844]]) {
     await setViewport(tab, width, height, width <= 390);
     const edges = await evaluate(tab, `(() => {
       const stage = document.querySelector('main[data-layout="project"]');
@@ -5371,11 +5399,14 @@ async function checkDiscoverReaderFit(tab, selector) {
       const reader = pane?.getBoundingClientRect();
       return {
         stageLeft: frame?.left, stageRight: frame?.right, paneLeft: reader?.left, paneRight: reader?.right,
-        focused: title === document.activeElement,
+        focused: title === document.activeElement, placement: pane?.dataset.place,
+        stageVisible: stage?.checkVisibility({ visibilityProperty: true }),
       };
     })()`);
-    const fits = width <= 600 ? Math.abs(edges.paneLeft) <= 1 && Math.abs(edges.paneRight - width) <= 1
-      : edges.stageLeft >= -1 && edges.stageRight <= edges.paneLeft - 23 && Math.abs(edges.paneRight - width) <= 1;
+    const fits = width < 824
+      ? edges.placement === "sheet" && !edges.stageVisible && Math.abs(edges.paneLeft) <= 1 && Math.abs(edges.paneRight - width) <= 1
+      : edges.placement === "side" && edges.stageVisible && edges.stageLeft >= -1 &&
+        edges.stageRight <= edges.paneLeft - 23 && Math.abs(edges.paneRight - width) <= 1;
     if (!fits || !edges.focused) {
       throw new Error(`Discover and its open reader did not fit with focus at ${width}px: ${JSON.stringify(edges)}`);
     }
@@ -5798,12 +5829,12 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     return range.getClientRects().length === 1;
   })()`)) throw new Error("The expanded log title did not fit on one line");
   await captureBriefScreens(tab, input.capture_directory, "adoption-output-sheet");
-  await setViewport(tab, 601, 844);
+  await setViewport(tab, 824, 844);
   const collapse = `document.querySelector('[data-baseline-output] button[aria-label="Collapse"]')`;
   if ((await until(tab, `(${collapse})?.focus(), document.activeElement === (${collapse})`)).timed_out) {
     throw new Error("The expanded log did not allow focusing Collapse where the Discover split still fits");
   }
-  await setViewport(tab, 600, 844);
+  await setViewport(tab, 823, 844);
   const expandedHeading = `document.querySelector('[data-baseline-output] .dp[data-place="sheet"] h2')`;
   if ((await until(tab, `document.activeElement === (${expandedHeading})`)).timed_out) {
     throw new Error("Hiding Collapse did not move focus into the expanded log");
@@ -7751,7 +7782,7 @@ async function runMigrationScenario(dt, input, facts) {
   const comparison = await until(tab, `document.querySelector('[aria-label="Compare layouts"]') ||
     Array.from(document.querySelectorAll('h2')).some((heading) => heading.textContent === 'Compare layouts')`);
   if (comparison.timed_out) throw new Error("Compare layouts did not open supporting evidence");
-  await checkDiscoverReaderFit(tab, '.dp[data-place="side"]');
+  await checkDiscoverReaderFit(tab, '.dp[data-detail-pane]');
   await captureBriefScreens(tab, input.capture_directory, "discover-compare-layouts");
   await setViewport(tab, 1440, 900, false);
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
