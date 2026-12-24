@@ -214,7 +214,11 @@ func (c *ControlPlane) setSavedRepositoryScope(
 		// A reply can be lost after the choice was saved and before the worker
 		// started. A repeat can schedule the outstanding work; the notice claim
 		// still admits only one sender.
-		return brief, repositoryBriefQueuedFor(brief, delivery.Commit), nil
+		if brief.Delivery.KeptServiceImports == nil || !repositoryBriefQueuedFor(brief, delivery.Commit) {
+			return brief, false, nil
+		}
+		_, proposed, err := c.cards.load(changeID)
+		return brief, !proposed && err == nil, err
 	}
 	// A new check can require its own decision even when the owner keeps
 	// the same scope. Validate it along with the other explicit choices.

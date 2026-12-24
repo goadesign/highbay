@@ -200,6 +200,7 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 		replaySave bool
 		reopen     bool
 		newCommit  bool
+		proposed   bool
 	}{
 		{name: "already waiting", waiting: true},
 		{name: "first read races the choice"},
@@ -207,10 +208,11 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 		{name: "browser retries after the choice was saved", waiting: true, replaySave: true},
 		{name: "server restarts after the choice was saved", waiting: true, replaySave: true, reopen: true},
 		{name: "waiting Architect resumes after reauthorization on a new commit", waiting: true, newCommit: true},
+		{name: "browser replay after the first proposal", waiting: true, replaySave: true, proposed: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := newHeldBaselineProject(t)
-			_, target, err := p.cp.inspectAdoption(p.user)
+			insp, target, err := p.cp.inspectAdoption(p.user)
 			require.NoError(t, err)
 			findings := []importguard.SourceFinding{{
 				SourceIssue: importguard.SourceIssue{Rule: importguard.RuleUnknownService, File: "main.go"},
@@ -240,7 +242,9 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 				require.NoError(t, err)
 				require.Equal(t, genhighbay.BriefNextActionKindWorkspace, outcomes.NextAction.Action.Kind())
 			}
-			reading, err := p.cp.readAdoption(p.guide)
+			p.cp.workspaceMu.RLock()
+			reading, err := p.cp.inspectedWorkspaceAdoption(insp, target)
+			p.cp.workspaceMu.RUnlock()
 			require.NoError(t, err)
 			require.EqualValues(t, "review_service_imports", reading.adoption.NextAction)
 			choice := &genhighbay.StartSavedRepositoryBriefPayload{
@@ -279,6 +283,21 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 				require.NoError(t, err)
 				require.True(t, changed)
 			}
+			if tc.proposed {
+				saveProposedCardFixture(t, p.cp, brief.Owner, id, original.Brief, &genhighbay.CP1Analysis{
+					Summary: original.Brief, Examples: []*genhighbay.CP1AnalysisExample{{
+						Scenario: "Inspect a healthy service", InputSummary: "The service is running",
+						ExpectedOutcome: "The health page reports healthy", VerificationKind: "deterministic",
+					}},
+				})
+				replayed, err := p.cp.StartSavedRepositoryBrief(p.user, choice)
+				require.NoError(t, err)
+				p.cp.work.wait(checkWork)
+				assert.Equal(t, id, replayed.ChangeID)
+				assert.EqualValues(t, "none", replayed.Action)
+				assert.Zero(t, p.wakes("wake-brief-ready:"+id), "the proposal closes the pending notice")
+				return
+			}
 			if tc.reopen {
 				require.NoError(t, p.cp.Close())
 				p.cp = newControlPlane(t, p.opts)
@@ -298,14 +317,18 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 			assert.Equal(t, choice.Commit, saved.Delivery.Commit)
 			if !tc.waiting {
 				principal, _ := PrincipalFromContext(p.guide)
-				_, current, err := p.cp.readCurrentBrief(p.guide, principal, id, reading, true)
-				require.NoError(t, err)
-				assert.False(t, current, "a read racing the owner's choice must reconsider whether the Architect must wait")
-				_, current, err = p.cp.saveBriefDirection(principal, id, reading, true, func(*briefRecord) (bool, error) {
-					return false, errors.New("an outcomes report cannot use the superseded step")
+				// These calls already inspected the checkout before the owner's
+				// choice was saved. Both must see its current saved readiness.
+				p.cp.workspaceMu.RLock()
+				direction, directionErr := p.cp.saveBriefDirection(principal, id, insp, target, func(brief *briefRecord) (bool, error) {
+					return p.cp.recordBriefDirection(brief, healthOutcomes(id))
 				})
-				require.NoError(t, err)
-				assert.False(t, current)
+				opened, openErr := p.cp.readBriefForRole(p.guide, principal, id, insp, target)
+				p.cp.workspaceMu.RUnlock()
+				require.NoError(t, directionErr)
+				require.NoError(t, openErr)
+				assert.Equal(t, genhighbay.BriefNextActionKindContinueDesign, direction.NextAction.Action.Kind())
+				assert.Equal(t, genhighbay.BriefNextActionKindContinueDesign, opened.NextAction.Action.Kind())
 			}
 			read, err := p.cp.GetBrief(p.guide, &genhighbay.GetBriefPayload{ChangeID: id})
 			require.NoError(t, err)

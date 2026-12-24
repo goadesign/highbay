@@ -33,12 +33,10 @@ type (
 	// ObserveWorkspace supplies repository facts for the bound physical root.
 	ObserveWorkspace func(context.Context, string) (WorkspaceObservation, error)
 
-	// adoptionReading is one first-use readiness reading together with the
-	// operation ID that held the first-use check slot when it was taken. The
-	// adoption is nil once the workspace has an established design.
+	// adoptionReading is one first-use readiness reading. The adoption is
+	// nil once the workspace has an established design.
 	adoptionReading struct {
 		adoption *genhighbay.WorkspaceAdoption
-		slot     string
 		// stop is the owner's stop of a check on the reading's checkout, from
 		// the same saved state, or nil. Discover shows a project blocker in
 		// place of its restart, so the next action alone can hide it.
@@ -287,77 +285,58 @@ func (c *ControlPlane) requirePendingAdoption() error {
 
 // readWorkspaceAdoption returns first-use readiness and the selected baseline outcome.
 func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (*genhighbay.WorkspaceAdoption, error) {
-	reading, err := c.readAdoption(ctx)
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	insp, target, err := c.inspectFirstUseRepository(ctx)
+	if err != nil {
+		return nil, err
+	}
+	reading, err := c.inspectedWorkspaceAdoption(insp, target)
 	return reading.adoption, err
 }
 
-// readAdoption returns first-use readiness with the check slot it was derived
-// from. A caller that acts on it under the card lock compares that slot with
-// the current one (see current) instead of trusting a reading taken before
-// a check finished or started.
-func (c *ControlPlane) readAdoption(ctx context.Context) (adoptionReading, error) {
-	c.workspaceMu.RLock()
-	defer c.workspaceMu.RUnlock()
+// inspectFirstUseRepository reads the checkout before the caller locks the
+// saved checks and requests. An established workspace needs no inspection.
+// The caller holds the workspace read lock across inspection and use.
+func (c *ControlPlane) inspectFirstUseRepository(ctx context.Context) (repoclass.Inspection, adoptionTarget, error) {
 	c.mu.RLock()
 	established, err := c.workspaceHasDesign()
-	active := c.activeAdoptionBaseline
 	c.mu.RUnlock()
 	if err != nil || established {
-		return adoptionReading{slot: active}, err
+		return repoclass.Inspection{}, adoptionTarget{}, err
 	}
-	insp, target, err := c.inspectAdoption(ctx)
-	if err != nil {
-		return adoptionReading{}, err
-	}
-	return c.inspectedWorkspaceAdoption(insp, target)
+	return c.inspectAdoption(ctx)
 }
 
 // inspectedWorkspaceAdoption returns first-use readiness for an inspection the
-// caller already holds, with the saved checks and the running baseline as
-// they are now, and the check slot they were read with. readAdoption reads
-// the checkout for it; a new repository request's reply uses the inspection
-// that admitted it. The caller holds the workspace read lock across the
-// inspection and this call.
+// caller already holds. A new repository request's reply uses the inspection
+// that admitted it. The caller holds the workspace lock across both steps.
 func (c *ControlPlane) inspectedWorkspaceAdoption(
 	insp repoclass.Inspection, target adoptionTarget,
 ) (adoptionReading, error) {
 	c.mu.RLock()
-	active := c.activeAdoptionBaseline
+	defer c.mu.RUnlock()
+	return c.currentInspectedAdoption(insp, target)
+}
+
+// currentInspectedAdoption derives readiness from the saved checks, the check
+// slot and the owner's import choice together. The Architect reads this under
+// the same card lock that records its next step and any notice it is owed.
+func (c *ControlPlane) currentInspectedAdoption(
+	insp repoclass.Inspection, target adoptionTarget,
+) (adoptionReading, error) {
 	if insp.Class == "" {
-		c.mu.RUnlock()
-		return adoptionReading{slot: active}, nil
+		return adoptionReading{}, nil
 	}
 	saved, err := c.reviewedAdoption()
-	c.mu.RUnlock()
 	if err != nil {
 		return adoptionReading{}, err
 	}
-	reading := adoptionReading{adoption: c.adoptionForDesign(insp, target, saved, active), slot: active}
+	reading := adoptionReading{adoption: c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline)}
 	if entry, stopped := c.stoppedCheckOf(saved, target); stopped {
 		reading.stop = &entry
 	}
 	return reading, nil
-}
-
-// current reports whether a first-use reading can still guide the Architect.
-// Every running check holds the slot. A finished check frees it in
-// the card-lock hold that saves its result, or keeps it for the step after it,
-// which frees it in the hold where it lists the requests it notifies. So a
-// request updated while its reading is still current is always seen by the
-// step after the check that reading showed running. An import decision can
-// make a review obsolete while the slot stays free. Read the saved decision
-// before giving the Architect a step that would wait for that review.
-// The caller holds the card lock.
-func (c *ControlPlane) current(reading adoptionReading) (bool, error) {
-	if c.activeAdoptionBaseline != reading.slot {
-		return false, nil
-	}
-	if reading.adoption == nil || reading.adoption.NextAction != "review_service_imports" {
-		return true, nil
-	}
-	saved, err := c.reviewedAdoption()
-	return saved.Baseline != nil && saved.Baseline.OpID == reading.adoption.Baseline.OpID &&
-		saved.ImportDecision == "", err
 }
 
 // checkSlotTarget names the checkout of the first-use check whose operation
