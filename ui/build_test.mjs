@@ -16607,8 +16607,11 @@ test("Project channel and live workspace rows preserve reading and focus", async
     "a window too short for the stage and the panel's height fits the panel to what is left");
   assert.ok(/\.channel-jump\{[^}]*flex:none/.test(css) && !/\.channel-jump\{[^}]*position:absolute/.test(css),
     "Jump to latest is a row under the messages, never a layer over them");
-  assert.equal(css.match(/body:has\(#highbay-workspace-view>\.workspace-activity-panel\)\{[^}]*scroll-padding-block-end:/g)?.length, 2,
-    "body, which scrolls while the Agents box shows, stops focused controls clear of the box at every width");
+  const activityBodyScrollPadding = [...css.matchAll(
+    /body:has\(#highbay-workspace-view>\.workspace-activity-panel\)\{[^}]*scroll-padding-block-end:([^;}]+)/g,
+  )].map(([, value]) => value);
+  assert.deepEqual(activityBodyScrollPadding, ["calc(var(--workspace-activity-h)+var(--s6))"],
+    "the body leaves space for the Agents box and focus outlines at every width");
   assert.equal(/\.agent-you-callout/.test(css), false,
     "deleted .agent-you-callout must not linger in compiled views.html CSS");
   assert.ok(/\.arrival-toast::?before\{[^}]*inline-size:3px[^}]*background:var\(--accent\)/.test(css),
