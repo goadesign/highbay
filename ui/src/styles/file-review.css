@@ -48,14 +48,10 @@
   overflow-wrap: anywhere;
 }
 
-.file-review-name {
+.file-review-row > .ui-link-button .file-review-name {
   text-decoration: underline;
   text-decoration-color: var(--border-strong);
   text-underline-offset: 3px;
-}
-
-.file-review-name[data-non-regular] {
-  text-decoration: none;
 }
 
 .file-review-row > .ui-link-button:hover:not(:disabled) .file-review-name {

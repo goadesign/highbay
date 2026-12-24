@@ -2207,6 +2207,11 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await setViewport(tab, 1440, 900);
   await evaluate(tab, `(${browse}).focus(), (${browse}).click()`);
   await wait(`Boolean(${row})`, "The service's review did not open its working files");
+  await evaluate(tab, `document.querySelector('.dp input[aria-label="Search files"]').focus()`);
+  await tab.dt.send("Input.insertText", { text: "txt" }, tab.sessionId);
+  await pressEnter(tab);
+  await wait(`document.querySelector('.dp .file-review-pager [role="status"]')?.textContent === '20 matching files'`,
+    "The working files did not apply the search before opening a file");
   await evaluate(tab, `(${row}).click()`);
   await wait(`${currentText} === '7\\n' && document.activeElement === (${backToFiles})`,
     "The earlier working file was not open before the check finished");
@@ -2234,6 +2239,15 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await pressEnter(tab);
   await wait(`document.activeElement === (${nextSource}) && !document.querySelector('.dp .build-copy-file-detail')`,
     "Back from the earlier working file did not focus Open checked files");
+  await wait(`(() => {
+    const list = document.querySelector('.dp .file-review-rows');
+    const paths = Array.from(list?.querySelectorAll('li > code.file-review-name') ?? []);
+    return paths.length === 20 && paths.some(path => path.textContent === 'rate.txt') &&
+      paths.every(path => getComputedStyle(path).textDecorationLine === 'none') &&
+      !list.querySelector('button') && !document.querySelector('.dp input[aria-label="Search files"]') &&
+      Array.from(document.querySelectorAll('.dp .build-copy-note')).some(note =>
+        note.textContent === 'Earlier search for txt');
+  })()`, "The earlier list did not retain its paths and search as readable evidence");
   await wait(`(() => {
     const control = (${nextSource});
     const rect = control.getBoundingClientRect();

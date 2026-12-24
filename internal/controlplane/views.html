@@ -2512,13 +2512,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     background: transparent;
     overflow-wrap: anywhere;
   }
-  .file-review-name {
+  .file-review-row > .ui-link-button .file-review-name {
     text-decoration: underline;
     text-decoration-color: var(--border-strong);
     text-underline-offset: 3px;
-  }
-  .file-review-name[data-non-regular] {
-    text-decoration: none;
   }
   .file-review-row > .ui-link-button:hover:not(:disabled) .file-review-name {
     text-decoration-color: currentColor;
@@ -94387,7 +94384,7 @@ parent === "" || sameAsPrevious || sameAsNext ? null : /* @__PURE__ */ (0, impor
 ] });
 return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("li", { className: "file-review-row", children: [
 !sameAsPrevious && sameAsNext ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("code", { className: "file-review-parent file-review-folder", "aria-hidden": "true", children: parent }) : null,
-file2.nonRegular ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("code", { className: "file-review-name", "data-non-regular": !0, children: sameAsPrevious || sameAsNext ? /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(import_jsx_runtime48.Fragment, { children: [
+file2.nonRegular || onOpen === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("code", { className: "file-review-name", "data-non-regular": file2.nonRegular || void 0, children: sameAsPrevious || sameAsNext ? /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(import_jsx_runtime48.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("span", { className: "highbay-visually-hidden", children: parent }),
 basename
 ] }) : file2.name }) : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(
@@ -132686,7 +132683,7 @@ opener.current = event.currentTarget, setMissingPath(void 0);
 /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("div", { hidden: selected !== void 0 || listUnavailable || missingPath !== void 0, children: [
 live === void 0 || live.builder === firstBuilder.current ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { className: "build-copy-note", role: "status", children: "Another Builder now works on this service. The list shows its copy." }),
 live === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(CommittedChangesNote, { committed: live.committed }),
-/* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("form", { className: "build-copy-search", onSubmit: (event) => {
+available ? /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("form", { className: "build-copy-search", onSubmit: (event) => {
 event.preventDefault(), canRead && loadPage(search);
 }, children: [
 /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
@@ -132696,17 +132693,20 @@ ref: searchInput,
 "aria-label": "Search files",
 placeholder: "Find a file",
 maxLength: 512,
-disabled: !available,
 value: search,
 onChange: (event) => setSearch(event.target.value)
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(Button, { type: "submit", variant: "secondary", disabled: !canRead, children: "Search" })
+] }) : page === void 0 || page.query === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("p", { className: "build-copy-note", children: [
+"Earlier search for ",
+/* @__PURE__ */ (0, import_jsx_runtime94.jsx)("code", { children: page.query })
 ] }),
 page === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
 FilesPage,
 {
 page,
+available,
 canRead: canRead && !failure2?.stale,
 loadPage,
 openFile,
@@ -132727,13 +132727,15 @@ failure2 === void 0 || busy ? null : /* @__PURE__ */ (0, import_jsx_runtime94.js
 }
 );
 }
-function FilesPage({ page, canRead, loadPage, openFile, clearSearch }) {
+function FilesPage({ page, available, canRead, loadPage, openFile, clearSearch }) {
 let { listing, position, previous, query } = page, { total, files, next_cursor: nextCursor } = listing.value, lastPosition = previous.at(-1);
 if (files.length === 0)
 return query === "" ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { children: "No changed files." }) : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("p", { children: [
 "No files match this search.",
+available ? /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(import_jsx_runtime94.Fragment, { children: [
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(LinkButton, { variant: "text", disabled: !canRead, onClick: clearSearch, children: "Clear search" })
+] }) : null
 ] });
 let entries = listing.type === "working_copy" ? listing.value.files.map((file2) => ({ key: file2.key, name: file2.name, status: workingCopyStatus(file2) })) : listing.value.files.map((file2) => ({ key: file2.key, name: file2.name, status: changeKind[file2.status] })), end = position.offset + files.length;
 return /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(import_jsx_runtime94.Fragment, { children: [
@@ -132744,7 +132746,7 @@ offset: position.offset,
 shown: files.length,
 total,
 matching: query !== "",
-navigation: previous.length === 0 && nextCursor === void 0 ? void 0 : {
+navigation: !available || previous.length === 0 && nextCursor === void 0 ? void 0 : {
 busy: !canRead,
 onPrevious: lastPosition === void 0 ? void 0 : () => void loadPage(query, lastPosition, previous.slice(0, -1)),
 onNext: nextCursor === void 0 ? void 0 : () => void loadPage(query, { offset: end, cursor: nextCursor }, [...previous, position])
@@ -132757,10 +132759,10 @@ FileReviewRows,
 label: "Changed files",
 files: entries,
 disabled: !canRead,
-onOpen: (key, trigger) => {
+onOpen: available ? (key, trigger) => {
 let chosen = entries.find((entry) => entry.key === key);
 chosen !== void 0 && openFile(chosen.name, key, listing, trigger);
-}
+} : void 0
 }
 )
 ] });

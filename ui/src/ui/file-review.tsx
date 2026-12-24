@@ -20,7 +20,7 @@ export function FileReviewRows({ label, files, disabled, onOpen }: {
   label: string;
   files: readonly FileReviewEntry[];
   disabled: boolean;
-  onOpen: (key: string, opener: HTMLButtonElement) => void;
+  onOpen?: (key: string, opener: HTMLButtonElement) => void;
 }) {
   return <ul className="file-review-rows" aria-label={label}>
     {files.map((file, index) => {
@@ -39,10 +39,12 @@ export function FileReviewRows({ label, files, disabled, onOpen }: {
       return <li className="file-review-row" key={file.key}>
         {!sameAsPrevious && sameAsNext
           ? <code className="file-review-parent file-review-folder" aria-hidden="true">{parent}</code> : null}
-        {file.nonRegular ? <code className="file-review-name" data-non-regular>
-          {sameAsPrevious || sameAsNext
-            ? <><span className="highbay-visually-hidden">{parent}</span>{basename}</> : file.name}
-        </code> : (
+        {file.nonRegular || onOpen === undefined ? (
+          <code className="file-review-name" data-non-regular={file.nonRegular || undefined}>
+            {sameAsPrevious || sameAsNext
+              ? <><span className="highbay-visually-hidden">{parent}</span>{basename}</> : file.name}
+          </code>
+        ) : (
           <LinkButton variant="text" data-file-key={file.key} aria-label={`Open ${file.name}`} disabled={disabled}
             onClick={(event) => onOpen(file.key, event.currentTarget)}>{name}</LinkButton>
         )}

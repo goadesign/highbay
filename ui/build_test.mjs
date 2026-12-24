@@ -21928,13 +21928,15 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
     assert.equal(document.activeElement, currentTab);
     assert.equal(currentTab.textContent, "Earlier working copy");
     assert.equal(button("Refresh") === undefined, true, "a finished service offers no Refresh");
-    assert.equal(button("Search").disabled, true);
-    assert.equal(fileRow.disabled, true);
     assert.equal(requests.length, beforeFinished, "finishing the service starts no file read");
 
     await React.act(async () => document.querySelector('[aria-label="Back to files"]').click());
     const openChecked = button("Open checked files");
     assert.ok(document.activeElement === openChecked, "Back after the check focuses the available checked files action");
+    assert.equal(document.querySelector(".file-review-row > code.file-review-name")?.textContent, "c.go");
+    assert.equal(document.querySelector('.file-review-row button'), null, "earlier paths are readable text");
+    assert.equal(button("Search"), undefined, "searching requires a current file source");
+    assert.equal(button("Next files"), undefined, "an earlier page cannot request another page");
     await React.act(async () => openChecked.click());
     assert.deepEqual(openedSource, checked);
     const checkedSelection = { ...selection, source: openedSource };

@@ -231,15 +231,19 @@ export function ServiceFilesPane({
           <p className="build-copy-note" role="status">Another Builder now works on this service. The list shows its copy.</p>
         )}
         {live === undefined ? null : <CommittedChangesNote committed={live.committed} />}
-        <form className="build-copy-search" onSubmit={(event) => {
-          event.preventDefault();
-          if (canRead) void loadPage(search);
-        }}>
-          <TextInput ref={searchInput} aria-label="Search files" placeholder="Find a file" maxLength={512}
-            disabled={!available} value={search} onChange={(event) => setSearch(event.target.value)} />
-          <Button type="submit" variant="secondary" disabled={!canRead}>Search</Button>
-        </form>
-        {page === undefined ? null : <FilesPage page={page} canRead={canRead && !failure?.stale}
+        {available ? (
+          <form className="build-copy-search" onSubmit={(event) => {
+            event.preventDefault();
+            if (canRead) void loadPage(search);
+          }}>
+            <TextInput ref={searchInput} aria-label="Search files" placeholder="Find a file" maxLength={512}
+              value={search} onChange={(event) => setSearch(event.target.value)} />
+            <Button type="submit" variant="secondary" disabled={!canRead}>Search</Button>
+          </form>
+        ) : page === undefined || page.query === "" ? null : (
+          <p className="build-copy-note">Earlier search for <code>{page.query}</code></p>
+        )}
+        {page === undefined ? null : <FilesPage page={page} available={available} canRead={canRead && !failure?.stale}
           loadPage={loadPage} openFile={openFile} clearSearch={() => {
             setSearch("");
             void loadPage("");
@@ -260,8 +264,9 @@ export function ServiceFilesPane({
 
 // FilesPage presents one bounded page. Its previous positions belong to the
 // same search and source as the page that established them.
-function FilesPage({ page, canRead, loadPage, openFile, clearSearch }: {
+function FilesPage({ page, available, canRead, loadPage, openFile, clearSearch }: {
   page: ListedPage;
+  available: boolean;
   canRead: boolean;
   loadPage: (query: string, position: PagePosition, previous: readonly PagePosition[]) => Promise<void>;
   openFile: (name: string, key: string, listing: FileListing, opener: HTMLButtonElement) => Promise<void>;
@@ -272,8 +277,8 @@ function FilesPage({ page, canRead, loadPage, openFile, clearSearch }: {
   const lastPosition = previous.at(-1);
   if (files.length === 0) {
     return query === "" ? <p>No changed files.</p> : (
-      <p>No files match this search.{" "}
-        <LinkButton variant="text" disabled={!canRead} onClick={clearSearch}>Clear search</LinkButton>
+      <p>No files match this search.
+        {available ? <>{" "}<LinkButton variant="text" disabled={!canRead} onClick={clearSearch}>Clear search</LinkButton></> : null}
       </p>
     );
   }
@@ -283,14 +288,14 @@ function FilesPage({ page, canRead, loadPage, openFile, clearSearch }: {
   const end = position.offset + files.length;
   return <>
     <FileReviewPager offset={position.offset} shown={files.length} total={total} matching={query !== ""}
-      navigation={previous.length === 0 && nextCursor === undefined ? undefined : {
+      navigation={!available || previous.length === 0 && nextCursor === undefined ? undefined : {
         busy: !canRead,
         onPrevious: lastPosition === undefined ? undefined : () => void loadPage(query, lastPosition, previous.slice(0, -1)),
         onNext: nextCursor === undefined ? undefined
           : () => void loadPage(query, { offset: end, cursor: nextCursor }, [...previous, position]),
       }} />
     <FileReviewRows label="Changed files" files={entries} disabled={!canRead}
-      onOpen={(key, trigger) => {
+      onOpen={!available ? undefined : (key, trigger) => {
         const chosen = entries.find((entry) => entry.key === key);
         if (chosen !== undefined) void openFile(chosen.name, key, listing, trigger);
       }} />
