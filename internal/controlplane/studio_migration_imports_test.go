@@ -213,9 +213,13 @@ func TestMigrationSpecificationFollowsSavedIntent(t *testing.T) {
 		require.NoError(t, err)
 		assert.False(t, owed.SkepticHasWork)
 		assert.Empty(t, owed.Unread)
-		_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{ChangeID: id, ReviewedRevision: revision})
-		require.ErrorContains(t, err, "not yet eligible for Skeptic review")
-		_, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+			ChangeID: id, ReviewedRevision: revision, ReviewID: "review_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+			Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+		})
+		assertRefused(t, err, "conflict")
+		require.ErrorContains(t, err, "does not name the assigned review")
+		_, err = confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 			ChangeID: id, RequestRevision: revision, Examples: proposal.Examples, WaiveSkeptic: true,
 		})
 		require.ErrorContains(t, err, "beta")
@@ -283,7 +287,10 @@ func TestMigrationSpecificationFollowsSavedIntent(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, id, review.ChangeID)
 	assert.Equal(t, fixed.RequestRevision, review.ReviewedRevision)
-	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{ChangeID: id, ReviewedRevision: fixed.RequestRevision})
+	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: review.ChangeID, ReviewedRevision: review.ReviewedRevision, ReviewID: review.ReviewID,
+		Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	})
 	require.NoError(t, err)
 	assert.EqualValues(t, 1, launches.Load())
 

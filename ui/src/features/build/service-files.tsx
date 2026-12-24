@@ -263,7 +263,8 @@ export function ServiceFilesPane({
           }}>Browse current files</LinkButton>
         </div>
       )}
-      <div hidden={selected !== undefined || listUnavailable || missingPath !== undefined}>
+      <div className="build-copy-files" data-working-copy={live !== undefined || undefined}
+        hidden={selected !== undefined || listUnavailable || missingPath !== undefined}>
         {live === undefined || live.builder === firstBuilder.current ? null : (
           <p className="build-copy-note" role="status">Another Builder now works on this service. The list shows its copy.</p>
         )}
@@ -402,16 +403,22 @@ function CommittedChangesNote({ committed }: { committed: CommittedChanges }) {
   );
 }
 
-// workingCopyStatus describes the committed and current changes in one row.
+// workingCopyStatus keeps the change kind and its Git version together in each row.
 function workingCopyStatus(file: WorkingCopyFile): string {
-  const uncommitted = [file.index_status, file.worktree_status];
-  const kind = (["D", "A", "T", "M"] as const).find((letter) => uncommitted.includes(letter));
-  return [
-    file.committed_status === " " ? "" : `Committed: ${changeKind[file.committed_status]}`,
-    uncommitted.includes("U") ? "Merge conflict"
-      : uncommitted.includes("?") ? "Uncommitted: Added"
-        : kind === undefined ? "" : `Uncommitted: ${changeKind[kind]}`,
-  ].filter((status) => status !== "").join(" · ");
+  const { committed_status: committed, index_status: index, worktree_status: worktree } = file;
+  const statuses = committed === " " ? [] : [`${changeKind[committed]} · committed`];
+  // Git also encodes unresolved pairs as AA (both added) and DD (both deleted).
+  if (index === "U" || worktree === "U" || (index === worktree && (index === "A" || index === "D"))) {
+    statuses.push("Merge conflict");
+  } else if (index === "?" || worktree === "?") {
+    statuses.push("Untracked");
+  } else if (index === worktree && index !== " ") {
+    statuses.push(`${changeKind[index]} · staged and unstaged`);
+  } else {
+    if (index !== " ") statuses.push(`${changeKind[index]} · staged`);
+    if (worktree !== " ") statuses.push(`${changeKind[worktree]} · unstaged`);
+  }
+  return statuses.join(", ");
 }
 
 // WorkingCopyFileRead shows one current version or comparison at a time.

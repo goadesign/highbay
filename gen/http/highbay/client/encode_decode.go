@@ -18604,6 +18604,7 @@ func (c *Client) BuildReviewVerificationRequest(ctx context.Context, v any) (*ht
 // DecodeReviewVerificationResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "not_implemented" (type *goa.ServiceError): http.StatusNotImplemented
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeReviewVerificationResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -18670,6 +18671,20 @@ func DecodeReviewVerificationResponse(decoder func(*http.Response) goahttp.Decod
 				return nil, goahttp.ErrValidationError("highbay", "review_verification", err)
 			}
 			return nil, NewReviewVerificationNotImplemented(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ReviewVerificationUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "review_verification", err)
+			}
+			err = ValidateReviewVerificationUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "review_verification", err)
+			}
+			return nil, NewReviewVerificationUnavailable(&body)
 		case http.StatusForbidden:
 			var (
 				body ReviewVerificationForbiddenResponseBody
@@ -22618,6 +22633,10 @@ func unmarshalSkepticRecheckResponseBodyToHighbaySkepticRecheck(v *SkepticRechec
 		ReviewedRevision: *v.ReviewedRevision,
 		Outcome:          highbay.SkepticRecheckOutcome(*v.Outcome),
 		Observation:      *v.Observation,
+	}
+	if v.ReviewID != nil {
+		reviewID := highbay.ReviewID(*v.ReviewID)
+		res.ReviewID = &reviewID
 	}
 
 	return res
@@ -31071,6 +31090,14 @@ func unmarshalVerificationReviewResponseBodyToHighbayVerificationReview(v *Verif
 		tv := val
 		res.BinaryDigests[tk] = tv
 	}
+	res.IndependentReviews = make([]*highbay.AgreementIndependentReview, len(v.IndependentReviews))
+	for i, val := range v.IndependentReviews {
+		if val == nil {
+			res.IndependentReviews[i] = nil
+			continue
+		}
+		res.IndependentReviews[i] = unmarshalAgreementIndependentReviewResponseBodyToHighbayAgreementIndependentReview(val)
+	}
 	switch string(v.Approval.Kind()) {
 	case "available":
 		actual, _ := v.Approval.AsAvailable()
@@ -31256,6 +31283,27 @@ func unmarshalTestCoverageNotRecordedResponseBodyToHighbayTestCoverageNotRecorde
 // *RunStoryNotRecordedResponseBody.
 func unmarshalRunStoryNotRecordedResponseBodyToHighbayRunStoryNotRecorded(v *RunStoryNotRecordedResponseBody) *highbay.RunStoryNotRecorded {
 	res := &highbay.RunStoryNotRecorded{}
+
+	return res
+}
+
+// unmarshalAgreementIndependentReviewResponseBodyToHighbayAgreementIndependentReview
+// builds a value of type *highbay.AgreementIndependentReview from a value of
+// type *AgreementIndependentReviewResponseBody.
+func unmarshalAgreementIndependentReviewResponseBodyToHighbayAgreementIndependentReview(v *AgreementIndependentReviewResponseBody) *highbay.AgreementIndependentReview {
+	res := &highbay.AgreementIndependentReview{}
+	res.Agreement = unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(v.Agreement)
+	if v.ReviewAfterAgreement != nil {
+		res.ReviewAfterAgreement = unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(v.ReviewAfterAgreement)
+	}
+	res.FollowupDefects = make([]*highbay.SkepticFinding, len(v.FollowupDefects))
+	for i, val := range v.FollowupDefects {
+		if val == nil {
+			res.FollowupDefects[i] = nil
+			continue
+		}
+		res.FollowupDefects[i] = unmarshalSkepticFindingResponseBodyToHighbaySkepticFinding(val)
+	}
 
 	return res
 }
@@ -31719,6 +31767,10 @@ func unmarshalDecisionAnswerStateResponseBodyToHighbayDecisionAnswerState(v *Dec
 func unmarshalStudioAgreementReadinessResponseBodyToHighbayStudioAgreementReadiness(v *StudioAgreementReadinessResponseBody) *highbay.StudioAgreementReadiness {
 	res := &highbay.StudioAgreementReadiness{
 		State: *v.State,
+	}
+	if v.ReviewID != nil {
+		reviewID := highbay.ReviewID(*v.ReviewID)
+		res.ReviewID = &reviewID
 	}
 	res.Blockers = make([]*highbay.StudioAgreementBlocker, len(v.Blockers))
 	for i, val := range v.Blockers {
@@ -32766,6 +32818,7 @@ func unmarshalDecisionAnswerDestinationQueuedResponseBodyToHighbayDecisionAnswer
 func unmarshalSkepticReviewOwedResponseBodyToHighbaySkepticReviewOwed(v *SkepticReviewOwedResponseBody) *highbay.SkepticReviewOwed {
 	res := &highbay.SkepticReviewOwed{
 		ChangeID:         *v.ChangeID,
+		ReviewID:         highbay.ReviewID(*v.ReviewID),
 		ReviewedRevision: *v.ReviewedRevision,
 		RemainingOwed:    *v.RemainingOwed,
 	}
@@ -32830,6 +32883,7 @@ func unmarshalNoSavedBriefResponseBodyToHighbayNoSavedBrief(v *NoSavedBriefRespo
 func unmarshalSkepticRecheckOwedResponseBodyToHighbaySkepticRecheckOwed(v *SkepticRecheckOwedResponseBody) *highbay.SkepticRecheckOwed {
 	res := &highbay.SkepticRecheckOwed{
 		ChangeID:         *v.ChangeID,
+		ReviewID:         highbay.ReviewID(*v.ReviewID),
 		ReviewedRevision: *v.ReviewedRevision,
 		RemainingOwed:    *v.RemainingOwed,
 		BasedOn:          *v.BasedOn,
@@ -32849,6 +32903,7 @@ func unmarshalSkepticRecheckOwedResponseBodyToHighbaySkepticRecheckOwed(v *Skept
 func unmarshalSkepticEarlyAgreementOwedResponseBodyToHighbaySkepticEarlyAgreementOwed(v *SkepticEarlyAgreementOwedResponseBody) *highbay.SkepticEarlyAgreementOwed {
 	res := &highbay.SkepticEarlyAgreementOwed{
 		ChangeID:         *v.ChangeID,
+		ReviewID:         highbay.ReviewID(*v.ReviewID),
 		ProposalRevision: *v.ProposalRevision,
 		RemainingOwed:    *v.RemainingOwed,
 	}

@@ -82,14 +82,17 @@ func TestStartBuildRefusesUnconfirmedAndStaleRevisions(t *testing.T) {
 }
 
 // TestAddingAnAgreedRevisionReassignsTheOpenBuild reads both assignments,
-// confirms a revision, and adds it to the same numbered build. Retrying Add
-// after the Builder reads the new assignment preserves the read.
+// agrees to a reviewed revision that adds an example, and adds it to the same
+// numbered build. Retrying Add after the Builder reads the new assignment
+// preserves the read.
 func TestAddingAnAgreedRevisionReassignsTheOpenBuild(t *testing.T) {
 	t.Parallel()
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
 		opts.Team.Owner = "alice@example.com"
 	})
 	user := asCaller("alice@example.com", CallerUser)
+	guide := asCaller("alice@example.com", CallerGuide)
+	skeptic := asCaller("alice@example.com", CallerSkeptic)
 	builder := asCaller("alice@example.com", CallerBuilder)
 	tests := asCaller("alice@example.com", CallerTestWriter)
 	first := confirmTwoServiceBuild(t, cp, repo, "chg")
@@ -125,15 +128,45 @@ func TestAddingAnAgreedRevisionReassignsTheOpenBuild(t *testing.T) {
 	close(release)
 	waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
 
+	// The Architect adds an example to the design and proposes it, the
+	// Skeptic reviews that proposal, and the owner agrees to it.
+	files := studioTwoServiceModule(t)
+	const stories = "design/stories/flows.go"
+	const basicPing = "\t\tExample(\"basic_ping\""
+	require.Contains(t, files[stories], basicPing)
+	files[stories] = strings.Replace(files[stories], basicPing, `		Example("second_ping", "A second ping succeeds", func() {
+			Input("hello again")
+			Expect("Alpha recorded the second item")
+			Kind("deterministic")
+		})
+`+basicPing, 1)
+	writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), files)
+	refresh := mustRefreshStory(t, cp, guide)
+	analysis := studioCP1RevisionAnalysis(first.Examples)
+	analysis.Summary = "Record a second ping."
+	analysis.Examples = append(analysis.Examples, &genhighbay.CP1RevisionAnalysisExample{
+		Scenario: "A second ping succeeds", InputSummary: "hello again",
+		ExpectedOutcome: "Alpha recorded the second item", VerificationKind: "deterministic",
+	})
+	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID: "chg", RequestRevision: first.RequestRevision, Prompt: first.Prompt,
+		RevisionNote: analysis.Summary, StoryRefreshOpID: refresh.OpID, Analysis: analysis,
+	})
+	require.NoError(t, err)
+	proposal := revised.ProposedRevision
+	require.NotNil(t, proposal)
+	_, err = submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: "chg", ReviewedRevision: proposal.RequestRevision,
+		Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	})
+	require.NoError(t, err)
 	second, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID: "chg", RequestRevision: first.RequestRevision, Answers: map[string]string{},
-		Examples: append(first.Examples, &genhighbay.AcceptanceExample{
-			ID: "check_02", Scenario: "Refund over the limit", InputSummary: "Order total $50.01",
-			ExpectedOutcome: "Waits for a manager", VerificationKind: "deterministic",
-		}),
+		ChangeID: "chg", RequestRevision: proposal.RequestRevision, Answers: map[string]string{},
+		Examples: proposal.Examples,
 	})
 	require.NoError(t, err)
 	require.NotEqual(t, first.RequestRevision, second.RequestRevision)
+	require.Len(t, second.Examples, len(first.Examples)+1)
 	build = mustStartedBuild(t, cp, user, "chg")
 	assert.Equal(t, first.RequestRevision, build.RequestRevision, "nothing changes the build automatically")
 	assert.False(t, build.InForce, "the build read says the build is for an earlier revision")

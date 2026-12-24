@@ -8867,6 +8867,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         review: {
           approval: { state: "available" },
           binary_digests: {},
+          independent_reviews: [],
           story_context: { state: "not_recorded" },
         },
       },
@@ -10949,6 +10950,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
         story_context: { state: "not_recorded" },
         test_coverage: { state: "not_recorded" },
         binary_digests: [],
+        independent_reviews: [],
         approval: { state: "blocked", reason: "Earlier run." },
       },
     },
@@ -12950,7 +12952,7 @@ test("unread delivery offers recovery on demand for the current idle recipient",
   }
 });
 
-test("early agreement closes when the review finishes or the proposal changes", () => {
+test("early agreement closes when the review finishes or its assignment changes", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
   const React = uiRequire("react");
@@ -12968,20 +12970,20 @@ test("early agreement closes when the review finishes or the proposal changes", 
     { key: "notify", title: "Notify the responder", complete: false, examples: [] },
     { key: "escalate", title: "Escalate an alert", complete: false, examples: [] },
   ];
-  const render = (state, revision, updating = false) => React.act(() => root.render(React.createElement(ProposalAgreement, {
-    state, prominent: true, disabled: false, launchUnavailable: false, updating,
+  const render = ({ state, revision, reviewID, reviewStatus, reviewRecovery, updating = false }) => React.act(() => root.render(React.createElement(ProposalAgreement, {
+    state, reviewID, reviewStatus, reviewRecovery, prominent: true, disabled: false, launchUnavailable: false, updating,
     includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, holdFirst: false,
     coverage: { flows, affectedFlowKeys: new Set(flows.map(({ key }) => key)), changeID: "alerts", revision },
     onNavigate: () => {}, onAgree: () => assert.fail("review transitions must never agree to a proposal"),
   })));
   const dialog = () => host.querySelector("dialog[open]");
   const openEarly = (action) => {
-    const opener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree while the Skeptic reviews");
+    const opener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without review");
     assert.ok(opener, "the active review offers early agreement");
     React.act(() => opener.click());
     assert.ok(dialog());
-    assert.match(dialog().textContent, new RegExp(action + " the build before the Skeptic finishes\\?"));
-    assert.equal(dialog().querySelector("[data-primary-action]").textContent, "Wait for the Skeptic");
+    assert.match(dialog().textContent, new RegExp(action + " the build without a completed review\\?"));
+    assert.equal(dialog().querySelector("[data-primary-action]").textContent, "Back to proposal");
     assert.ok([...dialog().querySelectorAll("button")].some((button) => button.textContent === action + " build"));
     React.act(() => dialog().querySelector("[aria-expanded]").click());
   };
@@ -12993,16 +12995,29 @@ test("early agreement closes when the review finishes or the proposal changes", 
   };
 
   try {
-    render("skeptic_running", "revision-one");
+    render({ state: "skeptic_running", revision: "revision-one", reviewID: "first-review", reviewStatus: "pending" });
+    assert.match(host.textContent, /Review queued/);
+    render({ state: "skeptic_running", revision: "revision-one", reviewID: "first-review", reviewStatus: "running" });
+    assert.match(host.textContent, /Review in progress/);
     openEarly("Start");
-    render("ready", "revision-one");
+    render({ state: "ready", revision: "revision-one", reviewStatus: "reviewed" });
     assertClosed();
+    assert.match(host.textContent, /Review complete/);
 
-    render("skeptic_running", "revision-two", true);
+    render({ state: "skeptic_running", revision: "revision-two", reviewID: "second-review", reviewStatus: "running", updating: true });
     assertClosed();
     openEarly("Update");
-    render("skeptic_running", "revision-three");
+    let startCount = 0;
+    render({ state: "skeptic_running", revision: "revision-two", reviewID: "third-review", reviewStatus: "did_not_run", updating: true,
+      reviewRecovery: { starting: false, error: "Choose a supported coding agent.", start: () => { startCount++; } } });
     assertClosed();
+    assert.match(host.textContent, /The design review couldn’t start/);
+    assert.doesNotMatch(host.textContent, /Review complete/);
+    assert.equal(host.querySelector('[role="alert"]').textContent, "Choose a supported coding agent.");
+    const start = [...host.querySelectorAll("button")].find((button) => button.textContent === "Retry review");
+    assert.equal(start.getAttribute("data-primary-action"), "true");
+    React.act(() => start.click());
+    assert.equal(startCount, 1);
   } finally {
     React.act(() => root.unmount());
     window.close();
@@ -13572,6 +13587,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       story_context: { state: "not_recorded" },
       test_coverage: { state: "not_recorded" },
       binary_digests: [],
+      independent_reviews: [],
       approval: { state: "blocked", reason: "Earlier run." },
     },
   });
@@ -18560,6 +18576,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     review: {
       approval: { state: "available" },
       binary_digests: { refunds: "b".repeat(64) },
+      independent_reviews: [],
       story_context: {
         state: "recorded",
         build_number: 1,
@@ -19142,6 +19159,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     review: {
       approval: { state: "none" },
       binary_digests: {},
+      independent_reviews: [],
       story_context: {
         state: "recorded",
         checked_services: ["catalog", "loans", "notices"],
@@ -20308,6 +20326,7 @@ test("person-facing copy removes internal plumbing words", () => {
     review: {
       approval: { state: "not_recorded" },
       binary_digests: {},
+      independent_reviews: [],
       story_context: {
         state: "recorded",
         changed_flow_keys: [],
@@ -21747,24 +21766,43 @@ test("file path labels keep look-alike names apart in every Build and Discover l
   const texts = (root, selector) => Array.from(root.querySelectorAll(selector), (node) => node.textContent);
 
   // Build: the last check's files, a service's conflicts, and startup sources.
-  const buildHtml = renderToStaticMarkup(React.createElement(labels.BuildView, {
-    heading: "Building", phase: "implementing", preparationSteps: [], services: [], included: [], waiting: [],
+  const review = {
+    id: "review-1", folder: ".highbay/build/orders", checkout: { kind: "on_branch", name: "highbay/build-1/orders" },
+    commit: "f".repeat(40), expected_branch: "highbay/build-1/orders", expected_base: "d".repeat(40),
+    path_count: 7, paths: [plain, trailing], observed_at: "2026-12-22T10:00:00Z",
+  };
+  const buildForReview = (saved, additional = []) => JSDOM.fragment(renderToStaticMarkup(React.createElement(labels.BuildView, {
+    heading: "Building", phase: "implementing", preparationSteps: [],
+    services: [{ id: "orders", title: "Orders", detail: "Building", state: "active", checked: false, active: true, conflicts: [] }],
+    included: [], waiting: [],
     proposals: [], busy: false, onNavigate: () => {},
     copyReviews: {
-      requests: [{
-        review: {
-          id: "review-1", folder: ".highbay/build/orders", checkout: { kind: "on_branch", name: "highbay/build-1/orders" },
-          commit: "f".repeat(40), expected_branch: "highbay/build-1/orders", expected_base: "d".repeat(40),
-          path_count: 2, paths: [plain, trailing], observed_at: "2026-12-22T10:00:00Z",
-        },
-        serviceKey: "orders",
-      }],
+      requests: [{ review: saved, serviceKey: "orders" }, ...additional],
       recheck: () => {},
     },
     onReviewFiles: () => {},
-  }));
-  const build = JSDOM.fragment(buildHtml);
-  assert.deepEqual(texts(build, '[aria-label="Files from the last check"] button'), [plainLabel, trailingLabel]);
+  })));
+  const build = buildForReview(review);
+  const paths = '[aria-label="Files from the last check"]';
+  assert.ok(build.querySelector("[data-copy-review-check]").compareDocumentPosition(build.querySelector(paths)) &
+    dom.window.Node.DOCUMENT_POSITION_FOLLOWING, "the recheck stays above the list of saved paths");
+  assert.deepEqual(Array.from(build.querySelectorAll(`${paths} button`), (node) => node.getAttribute("aria-label")),
+    [`Open ${plainLabel}`, `Open ${trailingLabel}`]);
+  assert.equal(build.querySelector("[data-copy-review-heading]").textContent, "Review the working copy",
+    "an already-correct checkout does not claim a blocked switch");
+  assert.match(build.querySelector("[data-copy-review]").textContent, /2 of 7 paths from the last check/);
+  const empty = buildForReview({ ...review, paths: [], path_count: 0, checkout: { kind: "on_branch", name: "topic" } });
+  assert.equal(empty.querySelector("[data-copy-review-heading]").textContent, "Review the working copy",
+    "an empty check does not claim a blocked switch");
+  const hiddenBranch = buildForReview({ ...review, checkout: { kind: "on_branch", name: "a name that is not shown" } });
+  assert.match(hiddenBranch.querySelector("[data-copy-review]").textContent, /The checked-out branch name is unavailable/);
+  assert.equal(texts(hiddenBranch, "[data-copy-review] button").includes("Copy checked-out branch"), false);
+  assert.equal(texts(hiddenBranch, "[data-copy-review] button").includes("Copy commit"), true);
+  const twoCopies = buildForReview(review, [{ review: { ...review, id: "review-2" }, serviceKey: "shipments" }]);
+  assert.deepEqual(Array.from(twoCopies.querySelectorAll("[data-copy-review-check]"), (node) =>
+    [node.textContent, node.getAttribute("aria-label")]), [
+    ["Check again", "Check again for Orders Builder"], ["Check again", "Check again for Shipments Builder"],
+  ]);
   const conflicts = JSDOM.fragment(renderToStaticMarkup(React.createElement(labels.BuildDetailPane, {
     selectedRow: { kind: "service", key: "service:orders", status: "active", pulse: false }, phase: "implementing",
     services: [{
@@ -21932,6 +21970,7 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
     { builder: "builder", committed: { state: { type: "compared", value: {} } }, files: [
       row("a.go", "M", " ", "M"), row("b.go", "A", " ", " "), row("c.go", " ", "?", "?"),
       row("d.go", " ", "D", " "), row("e.go", " ", "U", "U"), row("f.go", " ", "A", "M"),
+      row("g.go", "M", " ", "D"), row("h.go", " ", "A", "A"), row("i.go", " ", "D", "D"),
     ] },
     { builder: "builder-2", committed: { state: { type: "other_branch", value: { name: "topic" } } }, files: [
       row("c.go", " ", "?", "?"),
@@ -21977,7 +22016,7 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
       ...listing, branch: "highbay/build-1/orders", base: "d".repeat(40), head: "f".repeat(40),
       files: later ? [row("g.go", " ", "?", "?")] : listing.files,
       next_cursor: first || later ? undefined : "next",
-      read_at: "2026-12-22T10:00:00Z", revision: "e".repeat(64), total: first ? 6 : 2, last_check_matches: [],
+      read_at: "2026-12-22T10:00:00Z", revision: "e".repeat(64), total: first ? listing.files.length : 2, last_check_matches: [],
     } };
   };
   // Build passes the same saved selection until the person opens the files again.
@@ -22009,8 +22048,9 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
     assert.deepEqual(requests.map(({ operation, payload }) => [operation, payload.service_key]),
       [["list_build_working_copy_files", "orders"]]);
     assert.deepEqual(texts(".file-review-kind"), [
-      "Committed: Modified · Uncommitted: Modified", "Committed: Added", "Uncommitted: Added",
-      "Uncommitted: Deleted", "Merge conflict", "Uncommitted: Added",
+      "Modified · committed, Modified · unstaged", "Added · committed", "Untracked",
+      "Deleted · staged", "Merge conflict", "Added · staged, Modified · unstaged",
+      "Modified · committed, Deleted · unstaged", "Merge conflict", "Merge conflict",
     ]);
     assert.deepEqual(texts(".build-copy-note"), [], "a compared listing needs no explanation");
     assert.match(document.querySelector(".dp-sub").textContent, /^Read at .+ · Refresh$/);

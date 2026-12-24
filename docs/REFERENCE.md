@@ -2826,19 +2826,28 @@ Decision answers:
 #### `confirm_intent`
 
 `POST /changes/confirm`. **Input:** `change_id`, `request_revision`,
-`answers`, `examples`, `waive_skeptic?` (default `false`). **Output:**
+`answers`, `examples`, `waive_skeptic?` (default `false`), `waive_review_id?`. **Output:**
 `ChangeCard`.
 
 Confirms a waiting card, refines an agreed card, or adopts the proposed
 revision named by `request_revision`. `answers` maps every open card question's
 `id` to exactly one of its `options`, character for character (`{}` when the
-card has none). `examples` requires at least one entry unless the card's
-evaluated design is a system's, whose examples live on Story flows; then it
-may be `[]`. Adopting makes
-the proposed revision the agreed one, records the user in `confirmed_by`, and
-carries over no approval. Changed answers or examples give the card another
-`request_revision` and clear its approval; a submission that changes nothing
-keeps both and returns the approval as [`get_change`](#get_change) does. When an
+card has none). For a Studio change, `examples` must match the saved revision's
+table. It may be `[]` when the examples live on Story flows. If you send a
+different table, Highbay refuses the confirmation with `unprocessable` before
+saving anything. Use **Request a design change** to give the Architect your
+edits. To change a Flow Example, the Architect edits its Story and evaluates
+the draft before saving the new proposal with [`revise_change`](#revise_change).
+The design and coverage checks below still apply to changes to an existing
+design. Use the proposal's saved example table when agreeing after review or
+explicitly waiving the review shown.
+
+For other changes, send at least one example. You can edit or add examples at
+confirmation. Changed answers or examples give the card another
+`request_revision` and clear its approval. A submission that changes nothing
+keeps both and returns the approval as [`get_change`](#get_change) does.
+Adopting makes the proposed revision the agreed one, records the user in
+`confirmed_by`, and carries over no approval. When an
 ambiguity declares `draft_option`, confirming an option that differs from
 `draft_option` is refused with `unprocessable`: that choice requires the Architect
 to update the draft design, Story, examples or preserved behaviors with
@@ -2873,11 +2882,11 @@ for a proposal in `agreement_state`. The state is `ready`,
 | `review_note` | A `needs_decision` review note whose target did not change since the review has no settled Decision addressing it. | `Skeptic finding "<id>" (<title>) requires a decision before Agreement. Ask the Architect to link a Decision, then answer it.` |
 | `evaluation_failed` | The design evaluation failed. | `system design evaluation failed: …` |
 | `evaluation_not_run` | The draft has not been evaluated yet, or its evaluation is running. | `system design has not been evaluated yet; run refresh_story …` or `system design evaluation is currently running; wait for it to finish …` |
-| `defect` | The Architect owes a repair and the Skeptic owes a passed recheck. An open defect keeps the proposal out of **Needs you** while any unanswered questions stay visible. | `The Architect must repair "<title>" and the Skeptic must pass its recheck before Agreement.` |
+| `defect` | The proposal needs a passed recheck. If Highbay has assigned a recheck for this proposal, the Skeptic checks it. Otherwise the Architect repairs it in a revised proposal for the Skeptic. The proposal stays out of **Needs you** while any unanswered questions stay visible. | `The Skeptic needs to recheck "<title>" on this proposal before Agreement.` or `The Architect needs to fix "<title>" in a revised proposal. The Skeptic then rechecks it before Agreement.` |
 | `diagnostic` | The evaluation reported a diagnostic other than `missing_service_doc`. An `unresolved_key` or `missing_c4_edge` on an unfinished flow does not block. | `system design still has unresolved diagnostic [<code>]: <message>; ask your Architect to resolve it and revise the change before confirming Agreement` |
 | `missing_specification` | An affected service is missing its required specification or `@service` anchor, or the required overview is missing or empty. See the [design document policy](POLICIES.md#agreeing-to-a-design). | The diagnostic's own message, such as `service "intake" has no specification file at docs/design/intake.md` |
 | `missing_flow_or_example` | The system declares no Goa service or has no finished flow. With a baseline, a proposal must change a service, a finished flow, or an example on a finished flow. Affected services need coverage as described below. | `at least one Goa service contract must be declared before confirming Agreement`, `at least one Studio Flow must reach a complete outcome before confirming Agreement`, or a message naming the service |
-| `skeptic_running` | No other blocker, and `skeptic_status` is `pending` or `running`. | `Skeptic review is still pending or running; wait for submit_design_review or set waive_skeptic=true (Agree without review)` |
+| `skeptic_running` | No other blocker and this proposal still owes an independent review. | `The current proposal still needs a Skeptic review.` |
 
 When only the written specification for a service changes, an existing
 finished flow that exercises the service supplies coverage. Highbay reruns
@@ -2891,22 +2900,31 @@ waiting card; refining an agreed card has none. When confirming a waiting card
 or adopting a proposal, any card, a system's or not, is also refused while
 the Architect's latest `refresh_story` for it is running or failed.
 
-`waive_skeptic: true` waives a review that is still `pending` or `running`
-and records `skeptic_status:
-waived_while_running`. Review notes that have already landed are never waived.
-When another blocker remains, the call is refused with that blocker's
-message; when the review already finished, it is refused with `Skeptic review
-already finished (<status>); waive_skeptic applies only while Skeptic review
-is pending or running`. Highbay records which proposal the person accepted
-before review finished. The associated build verdict reports that waiver,
-whether the Skeptic has reported, and any observations received after
-agreement. The Architect can address late findings in the next proposal.
+Highbay starts an independent review of a complete proposal. The person can
+continue reading and requesting edits. A saved change to the design, its
+requirements, comparison baseline, or effective Decision choices needs a new
+review. An adjacent summary edit or a proven link to an existing finding can
+reuse the current review when the reviewed inputs are unchanged.
+
+**Agree without review** sets `waive_skeptic: true` and sends the proposal's
+`agreement.review_id` as `waive_review_id`. Highbay refuses a review ID sent
+without an explicit waiver. Omit both fields for ordinary Agreement.
+Highbay records
+`skeptic_status: waived_while_running` for that occurrence, even if the Skeptic
+could not start. If another blocker remains, the call returns that blocker's
+message. If the review already finished, confirm normally. The associated build
+verdict reports the waiver, whether the Skeptic has reported, and any late
+observations. The Architect can address late findings in the next proposal.
+
+After updating an existing project, Highbay starts a new review for a waiting
+proposal whose earlier records cannot establish coverage of its current design.
+An existing Agreement and its findings remain available.
 
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |
-| `conflict` (`409`) | A stale `request_revision`, or refining the agreed revision while a proposed revision waits (the message names **Adopt** and **Decline**). |
-| `unprocessable` (`422`) | The [agreement gate](#agreement-gate) is not met (the first blocker's message); `waive_skeptic` on a revision without a pending or running review, or on a card whose design is not a system's; or one message naming every missing answer, every answer that is not an option or differs from `draft_option`, and every unknown question `id`. |
+| `conflict` (`409`) | A stale `request_revision`, a waiver for a different `review_id`, or an attempt to refine the agreed revision while a proposal waits. |
+| `unprocessable` (`422`) | The [agreement gate](#agreement-gate) is not met (the first blocker's message); `waive_skeptic` when the proposal has no review still owed, including designs outside Studio; or one message naming every missing answer, every answer that is not an option or differs from `draft_option`, and every unknown question `id`. A complete Studio proposal still owes its review when its Skeptic did not start. |
 
 #### `decline_revision`
 
@@ -3285,6 +3303,12 @@ await delivery.
 | `early_agreement_owed` | A waived proposal was agreed before its review finished: inspect `proposal_revision` and submit its review with empty rechecks. |
 | `no_work` | No review is owed right now. `next_actions` is empty: wait for the next assignment notice in Project channel instead of calling again. |
 
+Each owed outcome carries the server-issued `review_id`. Pass it with that
+revision to `get_studio_snapshot` and `read_design_detail`. It selects the
+exact occurrence, including the saved Decision choices and comparison
+baseline of a waived proposal. Only the authenticated Skeptic opens an assigned
+occurrence. The browser and general design readers keep their revision links.
+
 `submit_design_review` returns this same outcome envelope, derived from the
 saved state after the submission (or unchanged on an exact replay), so the
 Skeptic follows its `next_actions` and does the next owed review or recheck at
@@ -3293,7 +3317,9 @@ once instead of waiting for a new notice.
 #### `submit_design_review`
 
 `POST /changes/{change_id}/design-review` or the MCP tool of the same name.
-The Skeptic sends the `change_id` and exact `reviewed_revision` it inspected.
+The Skeptic sends the `change_id`, assigned `review_id` and exact
+`reviewed_revision` it inspected. Existing tool clients that omit the review ID
+must reload the tool contract and read the assignment again.
 The result is the next work outcome described above.
 
 - Each new finding in `findings` names its `target_key`, `kind`, `title` and
@@ -3303,7 +3329,12 @@ The result is the next work outcome described above.
   `failed`) and an `observation`. For a `recheck_owed` outcome, return exactly
   one item for each ID in `defect_ids`. For a `review_owed` or
   `early_agreement_owed` outcome, review the full proposal with an empty
-  `rechecks` array.
+  `rechecks` array. Highbay records the assigned `review_id` on each accepted
+  recheck. For work already in progress with neither ID recorded, Highbay
+  uses the saved assignment sequence and verifies the accepted report against
+  its saved evidence. An Agreement retains the repairs that this evidence
+  proves. If Highbay cannot prove a passed recheck, the finding stays open
+  until the Skeptic verifies it on a current proposal.
 
 | Finding kind | Who acts |
 | --- | --- |
@@ -3312,12 +3343,16 @@ The result is the next work outcome described above.
 | `dissent` | The Architect may record why the proposal keeps its design. The finding does not block Agreement. |
 | `needs_decision` | The Architect links a Decision with `AddressesFinding("<id>")`. The person answers it before Agreement. |
 
-A complete draft can start a full review. When a revised draft changes authored
-design files and has open defects, the Skeptic owes a `recheck_owed` outcome
-for it. That includes changes confined to `docs/design/`. Retrying the same
+A complete draft can start a full review. A draft can need a new review after
+an authored design change, including in `docs/design/`, or a change to an
+effective Decision choice. A repair that passed on an earlier proposal can
+require a recheck before Agreement so the Skeptic verifies it still works in
+the updated design. When the draft owes rechecks, the assignment returns
+`recheck_owed`. Retrying the same
 review returns the saved result with the current work outcome. A stale recheck
-returns `conflict` (`409`). An unknown target, missing recheck, or unexpected
-recheck returns `unprocessable` (`422`).
+or a submission that does not name an assigned review returns `conflict`
+(`409`). An unknown target, missing recheck, or unexpected recheck returns
+`unprocessable` (`422`).
 
 A report on a proposal accepted before review finished is saved with that
 agreement, even when another proposal is waiting. An `early_agreement_owed`
@@ -3326,8 +3361,11 @@ outcome names that waived `proposal_revision`; submit that revision with empty
 late review. A report with zero findings still records completion. Retrying
 the same late report returns the saved evidence. A different report on the
 already completed review returns `conflict` (`409`).
-When another draft was agreed instead, Highbay carries a delayed report on
-the earlier draft into the next proposal.
+When another draft was agreed instead, the result stays with its original
+waived review. A defect that still applies appears in the current Agreement
+with the original reviewed proposal. The Architect can repair it in the next
+proposal, and declining that repair proposal leaves the earlier defect open.
+The new proposal still needs its own review when its review inputs change.
 
 #### `record_dissent_response`
 
@@ -4564,6 +4602,7 @@ Returns the same run status and builder-safe report fields as
 | --- | --- |
 | `story_context.state` | `recorded`, with the accepted build's number, start time and agreed `stories`; or `not_recorded` when the run has no saved Story context. A recorded empty Story remains `recorded`. Later revisions never replace this snapshot. |
 | Recorded context's `mapping.state` | `mapped`, with `required_tests` naming each finished flow's exact generated scenario and hook; or `not_recorded_for_evaluator`, because an operator evaluator records no relation between its tests and Story flows. Unknown mapping does not prove an untested flow. Draft flows remain in the Story and require no test. |
+| `independent_reviews` | Each Agreement the selected run checked that has a waived review receipt or applicable open defects. The entries name the Agreement, its `review_after_agreement` when waived, and any `followup_defects` outside that receipt. Each finding names the original reviewed proposal. The list is empty when there is no such evidence. |
 | `approval.state` | `available`, `blocked` with the owner's `reason`, `recorded` with the current saved approval, or `unverified` with the saved approval and the reason its release artifacts could not be checked. |
 
 `available` observes the same approval requirements the write checks, including
@@ -4576,6 +4615,8 @@ metadata; the shared `get_verification` read retains its existing failure
 behavior. Reading records no approval, merge or deployment and changes no
 assignment or build state. Run IDs and authorization are checked
 by the same owner as `get_verification`; unknown runs return `not_found` (`404`).
+When a selected Agreement's saved review evidence cannot be read, the call
+returns `unavailable` (`503`) and the person can retry before approving.
 
 #### `list_verifications`
 
@@ -4661,7 +4702,7 @@ service.
 
 The project owner calls
 `POST /build/target/{target_id}/working-copy-reviews/{review_id}/check`
-from **Check the copy again** in Build. The identifiers name the target and
+from **Check again** in Build. The identifiers name the target and
 review returned by the workspace. Highbay reads the same Git condition that
 blocked the Builder. It preserves the copy and returns current
 `BuildTargetProgress`. When the condition clears, the review leaves Build
@@ -5176,7 +5217,7 @@ the current agreed revision, including its target and passed run.
 | `in_force` | `true` while that revision is the agreed one, including while a proposed revision waits; `false` when adoption or confirmation changes the agreed `request_revision`. Adopting a refreshed draft with unchanged content can keep it `true`. The build is not redone by itself. |
 | `taking` | How the open build stands with the project folder's branch: `building`, `verification_unreadable` when damage makes the current result unknown, `passed` (with `run_id`, `candidate_commit`, `candidate_branch`, `tests`, and `base_in_branch`), `merged` when Git already holds the passed run, or `dropped` (with `kept_branches`). |
 | `approval` | `none` before approval, `verified` when the recorded approval still has matching evidence, or `evidence_unreadable` when the approval remains on record but its run cannot prove it. |
-| `early_agreement_review` | Present on an in-force build when the person waived its proposal's pending review. `proposal_revision` names the proposal the Skeptic inspected. `reported` indicates the review was submitted. `late_findings` records those observations, with an empty array after a completed review that filed none. The workspace verdict reports this same review. |
+| `early_agreement_review` | The waived review of this build's Agreement, even when a newer Agreement is in force. `proposal_revision` names the proposal the Skeptic inspected. `reported` indicates the review was submitted. `late_findings` records those observations, with an empty array after a completed review that filed none. The workspace verdict reports this same review. Validate reads independent review evidence for all Agreements the selected run checked. |
 | `required_test_count` | Finished flows in the saved Story; `0` means no test was required. It counts entries; it does not judge what the tests assert. |
 | `required_tests` | Required for every caller: one `RequiredTest` per finished flow in the saved build Story, in declaration order (`story`, `flow_key`, `scenario`, `hook`, and `example_ids`, the flow's example IDs, when it declares any); empty when none. Later agreement edits do not replace this list. It names requirements, not a mapping from findings to tests or proof of evaluator coverage. |
 | `base_generation`, `slices` | For a system's build: the current base commit's generation `k` (`highbay/base-<n>-g<k>`), and one entry per affected service (absent for a build that is the Tester's only), described below. |

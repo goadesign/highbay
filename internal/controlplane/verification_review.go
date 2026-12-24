@@ -4,6 +4,8 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -37,6 +39,12 @@ func (c *ControlPlane) ReviewVerification(
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "read run Story context")
 		return nil, errors.New("saved verification Story context could not be read")
+	}
+	independentReviews, err := c.runIndependentReviews(principal, req.StoryContext.Agreements)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "read selected Agreements' review evidence")
+		return nil, genhighbay.MakeUnavailable(errors.New("Highbay could not read the independent review for a request this run checked. Retry before approving the result."))
 	}
 	approval, err := c.reviewRunApproval(ctx, principal, req, state)
 	if err != nil {
@@ -74,8 +82,54 @@ func (c *ControlPlane) ReviewVerification(
 		SuiteCommit: status.SuiteCommit, AcceptedAt: status.AcceptedAt,
 		InputsCurrent: status.InputsCurrent, CandidateBinariesDir: status.CandidateBinariesDir,
 		TestSource: status.TestSource, State: status.State,
-		Review: &genhighbay.VerificationReview{StoryContext: story, Approval: approval, BinaryDigests: digests},
+		Review: &genhighbay.VerificationReview{
+			StoryContext: story, Approval: approval, BinaryDigests: digests, IndependentReviews: independentReviews,
+		},
 	}, nil
+}
+
+// runIndependentReviews joins the run's saved, ordered Agreement references
+// to their review evidence. A newer open Build cannot substitute its Agreements.
+func (c *ControlPlane) runIndependentReviews(
+	principal Principal, agreements []verifyrun.AgreementEvidence,
+) ([]*genhighbay.AgreementIndependentReview, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	result := []*genhighbay.AgreementIndependentReview{}
+	for _, agreement := range agreements {
+		record, err := c.ownedCardWorkflow(principal.ID, agreement.ChangeID)
+		if err != nil {
+			return nil, err
+		}
+		revision, found, err := record.revisionMetadataAt(agreement.RequestRevision)
+		if err != nil {
+			return nil, err
+		}
+		waived := record.agreementEarlyReview(agreement.RequestRevision)
+		var open []*genhighbay.SkepticFinding
+		if found {
+			open = record.unresolvedAgreementDefects(revision)
+		} else if waived != nil || slices.Contains(record.revisionOrder, agreement.RequestRevision) {
+			return nil, fmt.Errorf("read agreement %q of change %q: saved revision is missing", agreement.RequestRevision, agreement.ChangeID)
+		}
+		if waived != nil {
+			open = slices.DeleteFunc(open, func(finding *genhighbay.SkepticFinding) bool {
+				return slices.ContainsFunc(waived.LateFindings, func(late *genhighbay.SkepticFinding) bool {
+					return finding.ID == late.ID
+				})
+			})
+		}
+		if waived != nil || len(open) != 0 {
+			result = append(result, &genhighbay.AgreementIndependentReview{
+				Agreement: &genhighbay.AgreedChangeSummary{
+					ChangeID: agreement.ChangeID, RequestRevision: agreement.RequestRevision, Summary: agreement.Summary,
+				},
+				ReviewAfterAgreement: waived,
+				FollowupDefects:      nonNilSlice(open),
+			})
+		}
+	}
+	return result, nil
 }
 
 // runStoryContext renders only the accepted run's snapshot and owner's exact

@@ -355,15 +355,19 @@ type (
 		// (send_team_message with a revise_answers context); the user confirms the
 		// revision that implements it.
 		Answers map[string]string `json:"answers"`
-		// The complete confirmed example table, including examples you edited or
-		// added; may be empty [] on Studio changes whose concrete examples live on
-		// evaluated Story flows. Keep an existing example's id when you edit it, and
-		// give an example you add a new, unique, non-blank id; ids are saved as sent.
+		// The complete example table. For a Studio change, send the saved revision's
+		// exact table, which may be empty when its examples are on Story flows. To
+		// change it, request a design change and review the revised proposal before
+		// Agreement. For other changes, include any examples you edited or added. Keep
+		// an existing example's id and give a new example a unique, non-blank id.
 		Examples []*AcceptanceExampleTransport `json:"examples"`
 		// When true, Agree without review waives an unstarted or still-running Skeptic
 		// pass and records skeptic_status as waived_while_running; already-landed
 		// needs_decision findings are never waived.
 		WaiveSkeptic *bool `json:"waive_skeptic,omitempty"`
+		// Required with waive_skeptic. The current review_id shown for the proposal
+		// when the person chose Agree without review.
+		WaiveReviewID *ReviewIDTransport `json:"waive_review_id,omitempty"`
 	}
 	// ConfirmIntentResultTransport is the internal JSON transport type for ConfirmIntentResult.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1018,6 +1022,9 @@ type (
 		ChangeID *string `json:"change_id,omitempty"`
 		// Exact saved revision. Omit to read the latest revision of change_id.
 		RequestRevision *string `json:"request_revision,omitempty"`
+		// The Skeptic's assigned review. Supply its change_id and request_revision to
+		// open that occurrence.
+		ReviewID *ReviewIDTransport `json:"review_id,omitempty"`
 	}
 	// GetStudioSnapshotResultTransport is the internal JSON transport type for GetStudioSnapshotResult.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1028,6 +1035,8 @@ type (
 		ChangeID *string `json:"change_id,omitempty"`
 		// Exact saved revision to pass to read_design_detail.
 		RequestRevision *string `json:"request_revision,omitempty"`
+		// Assigned review selected by the Skeptic for these evidence reads.
+		ReviewID *ReviewIDTransport `json:"review_id,omitempty"`
 		// Exact repository HEAD to pass to read_design_detail when reviewing the
 		// current design.
 		HeadCommit *RepositoryCommitTransport `json:"head_commit,omitempty"`
@@ -1531,6 +1540,9 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	ReadDesignDetailPayloadTransport struct {
+		// The Skeptic's assigned review, used with its exact saved revision to read
+		// that occurrence.
+		ReviewID *ReviewIDTransport `json:"review_id,omitempty"`
 		// Browse references in a collection or open one reference to read its content.
 		Selection *DesignEvidenceSelection `json:"selection"`
 		// Select one saved request revision or the current committed repository design.
@@ -1857,7 +1869,8 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	ReviewVerificationResultTransport struct {
-		// Immutable Story evidence and the owner's current approval observation.
+		// Immutable Story evidence, independent review evidence and the owner's
+		// current approval observation.
 		Review *VerificationReviewTransport `json:"review"`
 		// Verification run identifier; get_verification takes it.
 		RunID *string `json:"run_id"`
@@ -2094,6 +2107,8 @@ type (
 	SubmitDesignReviewPayloadTransport struct {
 		// Reviewed Change Card identifier.
 		ChangeID *string `json:"change_id"`
+		// The review_id from the assignment whose proposal was inspected.
+		ReviewID *ReviewIDTransport `json:"review_id"`
 		// Exact request_revision inspected by the Skeptic.
 		ReviewedRevision *string `json:"reviewed_revision"`
 		// New findings from this review. Empty if the review found nothing to record.
@@ -2310,6 +2325,20 @@ type (
 		ChangeID *string `json:"change_id"`
 		// Identifier of the exact saved revision.
 		RequestRevision *string `json:"request_revision"`
+	}
+	// AgreementIndependentReviewTransport is the internal JSON transport type for AgreementIndependentReviewTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AgreementIndependentReviewTransport struct {
+		// The change, revision and summary that the run checked.
+		Agreement *AgreedChangeSummaryTransport `json:"agreement"`
+		// The review waived by this Agreement, including any report received after
+		// adoption.
+		ReviewAfterAgreement *EarlyAgreementReviewTransport `json:"review_after_agreement,omitempty"`
+		// Open defects that apply to this Agreement and do not already appear in its
+		// waived review receipt. Each finding names the original reviewed revision.
+		FollowupDefects []*SkepticFindingTransport `json:"followup_defects"`
 	}
 	// AmbiguityEditTransport is the internal JSON transport type for AmbiguityEditTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4776,6 +4805,11 @@ type (
 	// the public tool type.
 	RetainQuestionAnswerTransport struct {
 	}
+	// ReviewIDTransport is the internal JSON transport type for ReviewIDTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ReviewIDTransport string
 	// RevisedBriefWordingTransport is the internal JSON transport type for RevisedBriefWordingTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -5054,6 +5088,9 @@ type (
 	SkepticEarlyAgreementOwedTransport struct {
 		// Change Card identifier of the agreed design.
 		ChangeID *string `json:"change_id"`
+		// The waived review to open and report against, even when another occurrence
+		// has the same proposal_revision.
+		ReviewID *ReviewIDTransport `json:"review_id"`
 		// Exact request_revision of the waived proposal to open with
 		// get_studio_snapshot and read_design_detail.
 		ProposalRevision *string `json:"proposal_revision"`
@@ -5124,6 +5161,8 @@ type (
 	SkepticRecheckOwedTransport struct {
 		// Change Card identifier of the proposal carrying the repairs.
 		ChangeID *string `json:"change_id"`
+		// The assigned review to open and report against.
+		ReviewID *ReviewIDTransport `json:"review_id"`
 		// Exact request_revision carrying the repairs, inspected with
 		// get_studio_snapshot and read_design_detail and submitted against.
 		ReviewedRevision *string `json:"reviewed_revision"`
@@ -5148,6 +5187,9 @@ type (
 	SkepticRecheckTransport struct {
 		// Proposal revision inspected by the Skeptic.
 		ReviewedRevision *string `json:"reviewed_revision"`
+		// Server-assigned review that accepted this recheck. Older saved rechecks may
+		// lack this identity.
+		ReviewID *ReviewIDTransport `json:"review_id,omitempty"`
 		// Whether the repair addressed the defect.
 		Outcome *SkepticRecheckOutcomeTransport `json:"outcome"`
 		// What the Skeptic verified or what still failed.
@@ -5160,6 +5202,8 @@ type (
 	SkepticReviewOwedTransport struct {
 		// Change Card identifier of the proposal to review.
 		ChangeID *string `json:"change_id"`
+		// The assigned review to open and report against.
+		ReviewID *ReviewIDTransport `json:"review_id"`
 		// Exact request_revision to open with get_studio_snapshot and
 		// read_design_detail and then submit against.
 		ReviewedRevision *string `json:"reviewed_revision"`
@@ -5214,8 +5258,8 @@ type (
 		// The accepted report's writer statements; empty before acceptance or when
 		// none were stated. Highbay did not judge them.
 		CoverageStatements []*TestCoverageStatementTransport `json:"coverage_statements"`
-		// The waiver and later review evidence for this build's agreement, when the
-		// agreement is still in force and the person waived review.
+		// The waiver and later review evidence for the Agreement this build used, even
+		// if a newer Agreement is now in force.
 		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
 		// The current target's recorded approval: none before approval, verified when
 		// the approved verification still supplies its recorded evidence, or
@@ -5996,6 +6040,9 @@ type (
 		// SHA-256 digests of the binaries this run built and exercised, keyed by
 		// binary name. Empty until a report is available.
 		BinaryDigests map[string]string `json:"binary_digests"`
+		// Waived review receipts and open applicable defects for the agreements the
+		// run checked, in target order. Empty when none are recorded.
+		IndependentReviews []*AgreementIndependentReviewTransport `json:"independent_reviews"`
 		// The owner's current observation for this exact report, independent of
 		// inputs_current.
 		Approval *RunApprovalObservation `json:"approval"`

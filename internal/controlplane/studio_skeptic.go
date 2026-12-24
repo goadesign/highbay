@@ -8,12 +8,13 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
-	"reflect"
 	"slices"
 	"strings"
 
+	"go.opentelemetry.io/otel/codes"
 	"goa.design/model/mdl"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -47,65 +48,29 @@ func appendSkepticFindings(
 	return findings, nil
 }
 
-// recordedSkepticReview compares a retry to the original observations and
-// rechecks saved for that revision. The Architect's later response to a
-// dissent does not change what the Skeptic submitted.
-func recordedSkepticReview(
-	findings []*genhighbay.SkepticFinding, review *genhighbay.SubmitDesignReviewPayload,
-) (recorded, matches bool) {
-	var observations []*genhighbay.SkepticFinding
-	checks := make(map[string]*genhighbay.SkepticRecheck)
-	for _, finding := range findings {
-		if finding.ReviewedRevision == review.ReviewedRevision {
-			observations = append(observations, finding)
-		}
-		for _, check := range finding.Rechecks {
-			if check.ReviewedRevision == review.ReviewedRevision {
-				checks[finding.ID] = check
-			}
-		}
-	}
-	recorded = len(observations) > 0 || len(checks) > 0
-	if len(observations) != len(review.Findings) || len(checks) != len(review.Rechecks) {
-		return recorded, false
-	}
-	for i, observation := range review.Findings {
-		saved := observations[i]
-		if saved.TargetKey != observation.TargetKey || saved.Kind != observation.Kind ||
-			saved.Title != observation.Title || saved.SkepticView != observation.SkepticView {
-			return recorded, false
-		}
-	}
-	for _, check := range review.Rechecks {
-		saved, found := checks[check.FindingID]
-		if !found || saved.Outcome != check.Outcome || saved.Observation != check.Observation {
-			return recorded, false
-		}
-		delete(checks, check.FindingID)
-	}
-	return recorded, true
-}
-
 // applySkepticRechecks records a result for each open defect assigned on the
 // current proposal. It operates on the proposal's private write copy.
-func applySkepticRechecks(findings []*genhighbay.SkepticFinding, review *genhighbay.SubmitDesignReviewPayload) error {
+func (record storedChangeCard) applySkepticRechecks(
+	revision storedRevision, findings []*genhighbay.SkepticFinding, review *genhighbay.SubmitDesignReviewPayload,
+) error {
 	open := make(map[string]*genhighbay.SkepticFinding)
-	for _, finding := range findings {
-		if openDefect(finding) {
-			open[finding.ID] = finding
+	for i, observed := range record.skepticFindingsOnRevision(revision, revision.skepticFindings) {
+		if openDefect(observed) {
+			open[observed.ID] = findings[i]
 		}
 	}
 	if len(review.Rechecks) != len(open) {
 		return fmt.Errorf("this proposal needs %d defect recheck results, received %d", len(open), len(review.Rechecks))
 	}
 	for _, result := range review.Rechecks {
-		finding, owed := open[result.FindingID]
-		if !owed {
+		finding := open[result.FindingID]
+		if finding == nil {
 			return fmt.Errorf("defect %q is not awaiting a recheck on this proposal", result.FindingID)
 		}
 		delete(open, result.FindingID)
 		finding.Rechecks = append(finding.Rechecks, &genhighbay.SkepticRecheck{
 			ReviewedRevision: review.ReviewedRevision,
+			ReviewID:         &review.ReviewID,
 			Outcome:          result.Outcome,
 			Observation:      result.Observation,
 		})
@@ -113,11 +78,10 @@ func applySkepticRechecks(findings []*genhighbay.SkepticFinding, review *genhigh
 	return nil
 }
 
-// openDefect reports whether the Skeptic still owes confirmation of a repair.
+// openDefect reports whether the latest applicable verdict confirms a repair.
 func openDefect(finding *genhighbay.SkepticFinding) bool {
-	return finding.Kind == "defect" && !slices.ContainsFunc(finding.Rechecks, func(check *genhighbay.SkepticRecheck) bool {
-		return check.Outcome == "passed"
-	})
+	last := len(finding.Rechecks) - 1
+	return finding.Kind == "defect" && (last < 0 || finding.Rechecks[last].Outcome != "passed")
 }
 
 // recordRevisionOrder appends rev at the end of order after removing any prior
@@ -146,6 +110,25 @@ func skepticFindingNeedsFollowup(finding *genhighbay.SkepticFinding) bool {
 	return openDefect(finding) || needsLink
 }
 
+// skepticFollowupFindings selects the findings the Architect can act on now.
+// A successor can carry a finding while its new review is still owed.
+func (record storedChangeCard) skepticFollowupFindings() []*genhighbay.SkepticFinding {
+	latest := record.latest()
+	findingsOnLatest := record.skepticFindingsOnRevision(latest, latest.skepticFindings)
+	if record.proposed != nil || record.card.Status == StatusNeedsConfirmation {
+		return findingsOnLatest
+	}
+	var defects []*genhighbay.SkepticFinding
+	for _, findings := range [][]*genhighbay.SkepticFinding{findingsOnLatest, record.deferredSkepticFindings} {
+		for _, finding := range findings {
+			if finding.Kind == "defect" {
+				defects = append(defects, finding)
+			}
+		}
+	}
+	return uniqueSkepticFindings(append(defects, record.earlyAgreementReview.Findings...))
+}
+
 // appendSkepticFollowupNotices identifies defects to repair and findings that
 // need the Architect to link a Decision. The original observation or most
 // recent failed recheck identifies the work across proposal changes.
@@ -159,13 +142,22 @@ func appendSkepticFollowupNotices(
 			continue
 		}
 		revision := finding.ReviewedRevision
+		var reviewID string
 		if len(finding.Rechecks) > 0 {
-			revision = finding.Rechecks[len(finding.Rechecks)-1].ReviewedRevision
+			latest := finding.Rechecks[len(finding.Rechecks)-1]
+			revision = latest.ReviewedRevision
+			if latest.ReviewID != nil {
+				reviewID = string(*latest.ReviewID)
+			}
 		}
-		generation, err := assignmentGeneration(struct{ Change, Revision, Finding string }{
+		generation, err := assignmentGeneration(struct {
+			Change, Revision, Finding string
+			Review                    string `json:",omitempty"`
+		}{
 			Change:   changeID,
 			Revision: revision,
 			Finding:  finding.ID,
+			Review:   reviewID,
 		})
 		if err != nil {
 			return nil, err
@@ -291,7 +283,7 @@ func allTargetFingerprints(sysEval *designeval.SystemEvaluation) map[string]stri
 	}
 	for _, dec := range sysEval.Decisions {
 		if dec != nil && dec.Key != "" {
-			fp := jsonFingerprint(dec)
+			fp := jsonFingerprint(decisionWithoutFindingLink(dec))
 			addEntry(dec.Key, "decision/"+dec.FlowKey, fp)
 			if dec.FlowKey != "" {
 				addEntry(dec.FlowKey+"/"+dec.Key, "decision", fp)
@@ -620,45 +612,6 @@ func cloneRevisionTargets(in map[string]map[string]string) map[string]map[string
 	return out
 }
 
-// skepticTriggerChanged reports whether transitioning from before to after
-// altered service boundaries, security/Confirmation rules, or Flow structure
-// (Plan §3.1 trigger 2).
-func skepticTriggerChanged(before, after *designeval.SystemEvaluation) bool {
-	if before == nil || after == nil {
-		return before != after
-	}
-	if !reflect.DeepEqual(before.Structural, after.Structural) {
-		return true
-	}
-	if len(before.Flows) != len(after.Flows) {
-		return true
-	}
-	for i := range before.Flows {
-		bf, af := before.Flows[i], after.Flows[i]
-		if bf == nil || af == nil {
-			if bf != af {
-				return true
-			}
-			continue
-		}
-		if bf.Key != af.Key || bf.Complete != af.Complete ||
-			len(bf.Steps) != len(af.Steps) || len(bf.Branches) != len(af.Branches) {
-			return true
-		}
-		for j := range bf.Steps {
-			bs, as := bf.Steps[j], af.Steps[j]
-			if bs.Key != as.Key || bs.Kind != as.Kind ||
-				bs.RequiresConfirmation != as.RequiresConfirmation ||
-				!slices.Equal(bs.After, as.After) ||
-				derefStr(bs.AreaKey) != derefStr(as.AreaKey) ||
-				derefStr(bs.ByAgent) != derefStr(as.ByAgent) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 // cloneSkepticFindings deep-copies a slice of SkepticFinding pointers.
 func cloneSkepticFindings(in []*genhighbay.SkepticFinding) []*genhighbay.SkepticFinding {
 	if len(in) == 0 {
@@ -733,23 +686,95 @@ func (rev storedRevision) reviewableForSkeptic() bool {
 	return rev.skepticPass.DraftSeq != 0 || rev.evaluation.reviewable(rev.systemEval)
 }
 
+// owesSkepticReview reports whether the open design lacks a proved report of
+// its current pass. A confirmed revision has its own recorded Agreement.
+func (rev storedRevision) owesSkepticReview() bool {
+	if rev.card == nil || rev.card.Status != StatusNeedsConfirmation || !rev.reviewableForSkeptic() {
+		return false
+	}
+	return rev.skepticPass.ReviewID == "" || rev.skepticPass.ReportDigest == ""
+}
+
+// newSkepticPass allocates the durable identity of a review before the card publishes it.
+func newSkepticPass(draftSeq uint64) savedSkepticPass {
+	return savedSkepticPass{ReviewID: "review_" + strings.ToLower(rand.Text()), DraftSeq: draftSeq}
+}
+
+// recoverSkepticPasses binds legacy work before the supervisor can advertise it.
+// Older unconfirmed approvals lack proof of the current review inputs, so they
+// owe a new review. Earlier findings and the agreed revision are preserved.
+func (c *ControlPlane) recoverSkepticPasses() (bool, error) {
+	records, _, err := c.cards.scan()
+	if err != nil {
+		return false, err
+	}
+	records = slices.DeleteFunc(records, func(record storedChangeCard) bool { return record.owner != c.team.Owner })
+	var failures []error
+	for i, record := range records {
+		latest := record.latest()
+		needsPass := latest.owesSkepticReview() && latest.skepticPass.ReviewID == ""
+		waived := &record.earlyAgreementReview
+		needsWaiver := waived.ProposalRevision != "" && waived.ReviewID == ""
+		if !needsPass && !needsWaiver {
+			continue
+		}
+		if needsPass {
+			// Keep the scanned record intact until the new identity is saved.
+			card := *latest.card
+			if record.proposed == nil {
+				record.card = &card
+			} else {
+				latest.card = &card
+				record.proposed = &latest
+			}
+			record.setProposalReview(skepticStatusPending, newSkepticPass(latest.draftSeq))
+		}
+		if needsWaiver {
+			record.earlyAgreementReview = record.identifiedActiveWaiver()
+		}
+		if err := c.cards.saveAt(record, record.savedAt); err != nil {
+			failures = append(failures, err)
+			continue
+		}
+		records[i] = record
+	}
+	return len(deriveSkepticOwed(records)) > 0, errors.Join(failures...)
+}
+
+// resumeSkepticReview gives an existing owed review a listener after reopening
+// the project. The ordinary assignment supervisor delivers the same saved work.
+func (c *ControlPlane) resumeSkepticReview() {
+	ctx, span := c.tracer("highbay/controlplane").Start(c.serverCtx, "highbay.controlplane.resume_skeptic_review")
+	defer span.End()
+	if err := c.team.Service.EnsureSkeptic(ctx); err != nil && ctx.Err() == nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "resume the Skeptic for saved review work")
+	}
+}
+
 // applySkepticTransition records the review owed for the saved revision.
-// Decision validation and specification scope have already been applied.
-func applySkepticTransition(prior storedRevision, next *storedRevision, refreshed, reviewable bool) {
-	basisChanged := prior.card != nil && next.card != nil &&
-		!slices.Equal(changeRevisions(prior.card.BasedOn), changeRevisions(next.card.BasedOn))
+// It compares the effective design after Decision validation and restoration.
+func (c *ControlPlane) applySkepticTransition(ctx context.Context, prior storedRevision, next *storedRevision, reviewable bool) {
+	var reuse bool
+	if reviewable && prior.skepticPass.ReviewID != "" && prior.card.Status == StatusNeedsConfirmation {
+		ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.compare_review_inputs")
+		var err error
+		reuse, err = c.cards.sameSkepticInputs(ctx, prior, *next)
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "compare the saved review inputs")
+		}
+		span.End()
+	}
 	switch {
 	case !reviewable:
 		next.skepticStatus = skepticStatusDidNotRun
-	case prior.skepticStatus == "" || !prior.reviewableForSkeptic() ||
-		refreshed && (basisChanged || skepticTriggerChanged(prior.systemEval, next.systemEval) ||
-			((prior.designCommit != next.designCommit || !maps.Equal(prior.designDeps, next.designDeps)) &&
-				slices.ContainsFunc(next.skepticFindings, openDefect))):
-		next.skepticStatus = skepticStatusPending
-		next.skepticPass = savedSkepticPass{DraftSeq: next.draftSeq}
-	default:
+	case reuse:
 		next.skepticStatus = prior.skepticStatus
 		next.skepticPass = prior.skepticPass
+	default:
+		next.skepticStatus = skepticStatusPending
+		next.skepticPass = newSkepticPass(next.draftSeq)
 	}
 	next.card.SkepticStatus = new(next.skepticStatus)
 }
@@ -809,8 +834,7 @@ func (c *ControlPlane) skepticReviewedStatus(ctx context.Context, owner string) 
 // triggerSkepticIfReady ensures the project's read-only Skeptic role is started
 // whenever changeID holds a complete 4-layer Studio draft awaiting Skeptic
 // review, advancing skeptic_status from "pending" to "running" when started and
-// to "did_not_run" when launch is unavailable so Agreement stays unblocked with
-// a truthful warning.
+// to "did_not_run" when launch is unavailable. The review stays owed in both states.
 func (c *ControlPlane) triggerSkepticIfReady(ctx context.Context, owner, changeID string) (*genhighbay.ChangeCard, bool) {
 	if c.team.Service == nil || c.team.Owner != owner {
 		return nil, false
@@ -825,8 +849,6 @@ func (c *ControlPlane) triggerSkepticIfReady(ctx context.Context, owner, changeI
 	if latest.skepticStatus != skepticStatusPending || !latest.reviewableForSkeptic() {
 		return nil, false
 	}
-	targetRev := latest.card.RequestRevision
-
 	nextStatus := skepticStatusRunning
 	if err := c.team.Service.EnsureSkeptic(ctx); err != nil {
 		nextStatus = skepticStatusDidNotRun
@@ -839,23 +861,17 @@ func (c *ControlPlane) triggerSkepticIfReady(ctx context.Context, owner, changeI
 		return nil, false
 	}
 	curLatest := current.latest()
-	if curLatest.card.RequestRevision != targetRev ||
-		curLatest.skepticPass.DraftSeq != latest.skepticPass.DraftSeq ||
+	if curLatest.skepticPass.ReviewID != latest.skepticPass.ReviewID ||
 		curLatest.skepticStatus != skepticStatusPending {
 		c.mu.Unlock()
 		return nil, false
 	}
-	if current.proposed != nil {
-		current.proposed.skepticStatus = nextStatus
-		current.proposed.card.SkepticStatus = &nextStatus
-	} else {
-		current.skepticStatus = nextStatus
-		current.card.SkepticStatus = &nextStatus
-	}
+	current.setProposalReview(nextStatus, curLatest.skepticPass)
 	if err := c.cards.save(current); err != nil {
 		c.mu.Unlock()
 		return nil, false
 	}
+	notifyAssignmentsChanged(c.cards.assignmentsChanged)
 	c.mu.Unlock()
 	res, err := c.changeResult(ctx, current)
 	if err != nil {

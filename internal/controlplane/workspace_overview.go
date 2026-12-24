@@ -493,9 +493,10 @@ func (c *ControlPlane) proposalRequest(
 			return request, err
 		}
 		diagnostics = agreementDesignDiagnostics(baseline, workflow, serviceChanges, diagnostics)
+		revision.skepticFindings = record.skepticFindingsOnRevision(revision, revision.skepticFindings)
 		readiness := computeAgreementFromWorkflow(
 			revision, workflow, assessment, baseline.workflow, serviceChanges,
-			refreshState, diagnostics, revision.skepticStatus, nil,
+			refreshState, diagnostics, nil,
 		)
 		if readiness.State == "blocked" {
 			return request, nil

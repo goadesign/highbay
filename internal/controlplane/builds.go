@@ -205,6 +205,7 @@ func (c *ControlPlane) changeBuild(
 	if err != nil {
 		return nil, nil, err
 	}
+	build.EarlyAgreementReview = record.agreementEarlyReview(saved.RequestRevision)
 	if build.Taking.Kind() != genhighbay.BuildDispositionKindDropped {
 		build.Approval = c.buildApproval(record, saved)
 	}
@@ -255,26 +256,21 @@ func startedBuild(held heldBuild, taking genhighbay.BuildDisposition) (*genhighb
 	if err != nil {
 		return nil, fmt.Errorf("name the required tests of change %q: %w", held.file.ChangeID, err)
 	}
-	var earlyReview *genhighbay.EarlyAgreementReview
-	if held.inForce {
-		earlyReview = earlyAgreementReviewItem(held.record.earlyAgreementReview)
-	}
 	return &genhighbay.StartedBuild{
-		RequestRevision:      held.file.RequestRevision,
-		StartedAt:            held.file.StartedAt.UTC().Format(time.RFC3339Nano),
-		InForce:              held.inForce,
-		BaseGeneration:       new(held.file.BaseGeneration),
-		Slices:               studioSliceProgressItems(held.file),
-		Builder:              builderProgress(held.file.Builder, held.file.Number),
-		TestWriter:           testWriterProgress(held),
-		RequiredTestCount:    len(required),
-		RequiredTests:        required,
-		Answers:              held.file.Answers,
-		Examples:             held.file.Examples,
-		CoverageStatements:   acceptedCoverageStatements(held),
-		EarlyAgreementReview: earlyReview,
-		Approval:             "none",
-		Taking:               taking,
+		RequestRevision:    held.file.RequestRevision,
+		StartedAt:          held.file.StartedAt.UTC().Format(time.RFC3339Nano),
+		InForce:            held.inForce,
+		BaseGeneration:     new(held.file.BaseGeneration),
+		Slices:             studioSliceProgressItems(held.file),
+		Builder:            builderProgress(held.file.Builder, held.file.Number),
+		TestWriter:         testWriterProgress(held),
+		RequiredTestCount:  len(required),
+		RequiredTests:      required,
+		Answers:            held.file.Answers,
+		Examples:           held.file.Examples,
+		CoverageStatements: acceptedCoverageStatements(held),
+		Approval:           "none",
+		Taking:             taking,
 	}, nil
 }
 

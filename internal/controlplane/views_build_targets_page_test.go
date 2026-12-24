@@ -103,7 +103,7 @@ const selector = '[data-copy-review="' + input.review + '"]';
 const openBuild = link => openPage(origin, {link, search: "?view=build"});
 const openReview = async page => {
   await until(() => page.$(selector)?.textContent.includes("Uncommitted changes block the branch switch"), "Build lost the working copy review");
-  expect(page.text(selector).includes(".highbay-build on topic found 2 files.") &&
+  expect(page.text(selector).includes("2 paths from the last check") &&
     page.text(selector).includes("Commit or stash the changes, including new files, then check again to resume."),
     "the review did not explain the blocking checkout and how to preserve the work");
   page.$("#highbay-needs-you-toggle").click();
@@ -125,7 +125,7 @@ const route = "/build/target/" + input.target + "/working-copy-reviews/" + input
 expect(page.sent("POST", route).length === 0, "opening the review modified it");
 const findFileAction = label => page.$$(".dp button").find(item => item.textContent.trim() === label);
 const lastCheck = name => page.$$(selector + ' [aria-label="Files from the last check"] button')
-  .find(item => item.textContent.trim() === name);
+  .find(item => item.getAttribute("aria-label") === "Open " + name);
 const closeFiles = () => page.$('.dp-head button[aria-label="Close Shipments Builder’s files"]').click();
 const gone = lastCheck("prior/notes.txt");
 expect(gone !== undefined, "the notice lost the name saved by the last check");
@@ -211,7 +211,7 @@ expect(page.$$('.dp [role="tab"]').map(tab => tab.textContent.trim()).join("|") 
 closeFiles();
 await until(() => !page.$(".dp"), "the file pane remained open");
 expect(page.sent("POST", route).length === 0, "reading files modified the review");
-const button = page.$$(selector + " button").find(item => item.textContent.trim() === "Check the copy again");
+const button = page.$$(selector + " button").find(item => item.textContent.trim() === "Check again");
 expect(button !== undefined && !button.disabled, "the saved review had no recheck action");
 button.click();
 await until(() => page.sent("POST", route).length === 1, "the check did not address the shown review");
@@ -237,7 +237,10 @@ func TestViewsPageExplainsHowToPreserveDetachedWork(t *testing.T) {
 	runPageScript(t, startPageServer(t, fixture), map[string]any{}, `
 const page = await openPage(origin, {link: input.link, search: "?view=build"});
 const warning = await until(() => page.$("[data-copy-review]"), "Build did not show the detached copy review");
-expect(warning.textContent.includes(".highbay-build at commit aaaaaaa") &&
+const details = page.$('[data-copy-review] button[aria-expanded]');
+details.click();
+await until(() => details.getAttribute("aria-expanded") === "true", "Folder and branches did not open");
+expect(page.$$("[data-copy-review] .build-copy-location code").some(code => code.textContent === "a".repeat(40)) &&
   warning.textContent.includes("Create a branch and commit, or stash the changes, including new files."),
   "the detached copy did not name its commit and preserve the changes on a branch");
 expect(warning.textContent.includes("stash the changes, including new files"),
@@ -1157,7 +1160,7 @@ func saveBuildPageProposal(t *testing.T, cp *ControlPlane, id, title, key string
 		ChangeID: id, Analysis: analysis, StoryRefreshOpID: &op,
 	})
 	require.NoError(t, err)
-	_, err = cp.SubmitDesignReview(asCaller(pageOwner, CallerSkeptic), &genhighbay.SubmitDesignReviewPayload{
+	_, err = submitDesignReviewFixture(t, cp, asCaller(pageOwner, CallerSkeptic), &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: id, ReviewedRevision: card.RequestRevision,
 		Findings: []*genhighbay.ReportedSkepticFinding{},
 		Rechecks: []*genhighbay.ReportedSkepticRecheck{},

@@ -113,7 +113,7 @@ func BuildConfirmIntentPayload(highbayConfirmIntentBody *string) (*highbay.Confi
 		}
 		err = json.Unmarshal([]byte(*highbayConfirmIntentBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"request_revision\": \"Et quod praesentium.\",\n      \"waive_skeptic\": false\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"request_revision\": \"Et quod praesentium.\",\n      \"waive_review_id\": \"review_zzfyiqx5rzacotkkrchx27jrqz\",\n      \"waive_skeptic\": false\n   }'")
 		}
 		if body.Answers == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
@@ -128,6 +128,9 @@ func BuildConfirmIntentPayload(highbayConfirmIntentBody *string) (*highbay.Confi
 				}
 			}
 		}
+		if body.WaiveReviewID != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.waive_review_id", *body.WaiveReviewID, "^review_[a-z2-7]{26}$"))
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -136,6 +139,10 @@ func BuildConfirmIntentPayload(highbayConfirmIntentBody *string) (*highbay.Confi
 		ChangeID:        body.ChangeID,
 		RequestRevision: body.RequestRevision,
 		WaiveSkeptic:    body.WaiveSkeptic,
+	}
+	if body.WaiveReviewID != nil {
+		waiveReviewID := highbay.ReviewID(*body.WaiveReviewID)
+		v.WaiveReviewID = &waiveReviewID
 	}
 	if body.Answers != nil {
 		v.Answers = make(map[string]string, len(body.Answers))
@@ -4779,7 +4786,7 @@ func BuildSubmitDesignReviewPayload(highbaySubmitDesignReviewBody *string, highb
 		}
 		err = json.Unmarshal([]byte(*highbaySubmitDesignReviewBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"findings\": [\n         {\n            \"kind\": \"defect\",\n            \"skeptic_view\": \"lys\",\n            \"target_key\": \"\U00034097\",\n            \"title\": \"011\"\n         },\n         {\n            \"kind\": \"defect\",\n            \"skeptic_view\": \"lys\",\n            \"target_key\": \"\U00034097\",\n            \"title\": \"011\"\n         },\n         {\n            \"kind\": \"defect\",\n            \"skeptic_view\": \"lys\",\n            \"target_key\": \"\U00034097\",\n            \"title\": \"011\"\n         }\n      ],\n      \"rechecks\": [\n         {\n            \"finding_id\": \"jqx\",\n            \"observation\": \"\U0010092b\",\n            \"outcome\": \"passed\"\n         },\n         {\n            \"finding_id\": \"jqx\",\n            \"observation\": \"\U0010092b\",\n            \"outcome\": \"passed\"\n         }\n      ],\n      \"reviewed_revision\": \"994fdf746705645fe42f047bb03e44a33140e381a51f9c9a341962e0210e1e9b\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"findings\": [\n         {\n            \"kind\": \"defect\",\n            \"skeptic_view\": \"lys\",\n            \"target_key\": \"\U00034097\",\n            \"title\": \"011\"\n         },\n         {\n            \"kind\": \"defect\",\n            \"skeptic_view\": \"lys\",\n            \"target_key\": \"\U00034097\",\n            \"title\": \"011\"\n         },\n         {\n            \"kind\": \"defect\",\n            \"skeptic_view\": \"lys\",\n            \"target_key\": \"\U00034097\",\n            \"title\": \"011\"\n         }\n      ],\n      \"rechecks\": [\n         {\n            \"finding_id\": \"jqx\",\n            \"observation\": \"\U0010092b\",\n            \"outcome\": \"passed\"\n         },\n         {\n            \"finding_id\": \"jqx\",\n            \"observation\": \"\U0010092b\",\n            \"outcome\": \"passed\"\n         }\n      ],\n      \"review_id\": \"review_zzfyiqx5rzacotkkrchx27jrqz\",\n      \"reviewed_revision\": \"994fdf746705645fe42f047bb03e44a33140e381a51f9c9a341962e0210e1e9b\"\n   }'")
 		}
 		if body.Findings == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
@@ -4787,6 +4794,7 @@ func BuildSubmitDesignReviewPayload(highbaySubmitDesignReviewBody *string, highb
 		if body.Rechecks == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
 		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", body.ReviewID, "^review_[a-z2-7]{26}$"))
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", body.ReviewedRevision, "^[0-9a-f]{64}$"))
 		for _, e := range body.Findings {
 			if e == nil {
@@ -4826,6 +4834,7 @@ func BuildSubmitDesignReviewPayload(highbaySubmitDesignReviewBody *string, highb
 		}
 	}
 	v := &highbay.SubmitDesignReviewPayload{
+		ReviewID:         highbay.ReviewID(body.ReviewID),
 		ReviewedRevision: body.ReviewedRevision,
 	}
 	if body.Findings != nil {

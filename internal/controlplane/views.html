@@ -1056,14 +1056,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-weight: 550;
     box-shadow: var(--shadow-card);
   }
-  .ui-button:hover:not(:disabled) {
+  .ui-button:hover:not(:disabled, :where([aria-busy=true][aria-disabled=true])) {
     background-color: var(--surface-2);
   }
   @media (prefers-reduced-motion: no-preference) {
     .ui-button {
       transition: transform 80ms var(--ease-standard);
     }
-    .ui-button:active:not(:disabled) {
+    .ui-button:active:not(:disabled, :where([aria-busy=true][aria-disabled=true])) {
       transform: scale(.985);
     }
   }
@@ -1073,7 +1073,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  .ui-button:disabled {
+  .ui-button:is(:disabled, :where([aria-busy=true][aria-disabled=true])) {
     opacity: .55;
     cursor: not-allowed;
     box-shadow: none;
@@ -1088,11 +1088,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 14.5px;
     font-weight: 600;
   }
-  .ui-button[data-variant=primary]:hover:not(:disabled) {
+  .ui-button[data-variant=primary]:hover:not(:disabled, :where([aria-busy=true][aria-disabled=true])) {
     opacity: .92;
     background-color: var(--accent);
   }
-  .ui-button[data-variant=primary]:disabled {
+  .ui-button[data-variant=primary]:is(:disabled, :where([aria-busy=true][aria-disabled=true])) {
     opacity: 1;
     background-color: var(--surface-2);
     border-color: var(--border-strong);
@@ -9940,13 +9940,34 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin: 0;
     font-size: 1rem;
   }
-  [data-copy-review] > .workspace-actions,
-  [data-copy-review] > .build-conflicts,
   .build-copy-evidence {
     margin-block-start: var(--s3);
   }
-  .build-copy-evidence {
+  .build-copy-evidence,
+  .build-copy-review-lead {
+    display: grid;
+    gap: var(--s2);
     overflow-wrap: anywhere;
+  }
+  .build-copy-evidence p,
+  .build-copy-review-lead p,
+  .build-copy-location,
+  .build-copy-location dd {
+    margin: 0;
+  }
+  .build-copy-location {
+    display: grid;
+    gap: var(--s1);
+    min-inline-size: 0;
+  }
+  .build-copy-evidence > .ui-link-button {
+    justify-self: start;
+  }
+  .build-copy-location dt {
+    font-weight: 600;
+  }
+  .build-copy-files[data-working-copy] .file-review-row:has(.file-review-kind) {
+    grid-template-columns: minmax(0, 1fr) fit-content(48%);
   }
   .build-conflicts {
     margin-block-end: 0;
@@ -10665,6 +10686,39 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: grid;
     gap: 8px;
   }
+  .verification-independent-review,
+  .verification-agreement-review {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--s2);
+  }
+  .verification-independent-review {
+    gap: var(--s3);
+  }
+  .verification-independent-review > h2 {
+    margin: 0;
+    font-size: 17px;
+  }
+  .verification-agreement-review > h3 {
+    margin: 0;
+  }
+  .verification-agreement-review + .verification-agreement-review {
+    border-block-start: 1px solid var(--border);
+    padding-block-start: var(--s3);
+  }
+  .verification-review-label {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .verification-agreement-review .workspace-link,
+  .verification-agreements li .workspace-link {
+    min-block-size: 24px;
+    overflow-wrap: anywhere;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   .verification-progress-card .progress-checklist {
     gap: 0;
   }
@@ -10760,17 +10814,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     align-items: baseline;
     justify-content: space-between;
     gap: var(--s2);
-  }
-  .verification-agreements li .workspace-link {
-    padding: 0;
-    color: var(--text);
-    font-weight: 550;
-  }
-  .verification-agreements li .workspace-link:hover {
-    background: transparent;
-    color: var(--accent);
-    text-decoration: underline;
-    text-underline-offset: 3px;
   }
   .verification-agreements li button {
     flex: none;
@@ -104382,6 +104425,28 @@ type: "string"
 },
 additionalProperties: !1
 },
+AgreementIndependentReview: {
+type: "object",
+required: [
+"agreement",
+"followup_defects"
+],
+properties: {
+agreement: {
+$ref: "#/$defs/AgreedChangeSummary"
+},
+followup_defects: {
+type: "array",
+items: {
+$ref: "#/$defs/SkepticFinding"
+}
+},
+review_after_agreement: {
+$ref: "#/$defs/EarlyAgreementReview"
+}
+},
+additionalProperties: !1
+},
 AmbiguityQuestion: {
 type: "object",
 required: [
@@ -106738,6 +106803,9 @@ $ref: "#/$defs/AcceptanceExample"
 }
 },
 request_revision: {
+type: "string"
+},
+waive_review_id: {
 type: "string"
 },
 waive_skeptic: {
@@ -112701,6 +112769,9 @@ enum: [
 "failed"
 ]
 },
+review_id: {
+type: "string"
+},
 reviewed_revision: {
 type: "string"
 }
@@ -113363,6 +113434,9 @@ type: "array",
 items: {
 $ref: "#/$defs/StudioAgreementBlocker"
 }
+},
+review_id: {
+type: "string"
 },
 state: {
 type: "string",
@@ -117071,7 +117145,8 @@ type: "object",
 required: [
 "story_context",
 "approval",
-"binary_digests"
+"binary_digests",
+"independent_reviews"
 ],
 properties: {
 approval: {
@@ -117249,6 +117324,12 @@ binary_digests: {
 type: "object",
 additionalProperties: {
 type: "string"
+}
+},
+independent_reviews: {
+type: "array",
+items: {
+$ref: "#/$defs/AgreementIndependentReview"
 }
 },
 story_context: {
@@ -126281,6 +126362,103 @@ rowKey
 function filterServiceFailureReasons(reasons, serviceID, flowServices) {
 return reasons.filter((item) => item.service_key !== void 0 ? item.service_key === serviceID : item.flow_key !== void 0 && flowServices?.get(item.flow_key)?.has(serviceID) === !0);
 }
+var unshownBranch = "a name that is not shown";
+function BuilderCopyReview({ review, builder, checkFor, busy, checking, checkRef, onCheck, onOpenPath, onBrowse, actions }) {
+let disclosureID = (0, import_react43.useId)(), [expanded, setExpanded] = (0, import_react43.useState)(!1), [copy, setCopy] = (0, import_react43.useState)(), copyAttempt = (0, import_react43.useRef)(0), { checkout, expected_branch: expectedBranch, commit, paths: paths2, path_count: pathCount } = review, detached = checkout.kind === "detached", checkedOutBranch = detached || checkout.name === unshownBranch ? void 0 : checkout.name, blocked = pathCount > 0 && (detached || checkout.name !== expectedBranch), folder = displayFilePath(review.folder), details2 = [
+{ label: "Working copy folder", value: review.folder, shown: folder, action: "Copy folder" },
+checkedOutBranch === void 0 ? { label: "Checked-out commit", value: commit, shown: commit, action: "Copy commit" } : { label: "Checked-out branch", value: checkedOutBranch, shown: displayFilePath(checkedOutBranch), action: "Copy checked-out branch" },
+{ label: "Build branch", value: expectedBranch, shown: displayFilePath(expectedBranch), action: "Copy Build branch" }
+], recovery = copy?.kind === "manual" ? copy : void 0, checkLabel = checkFor === void 0 ? void 0 : checking ? "Checking the copy for ".concat(checkFor) : "Check again for ".concat(checkFor);
+async function copyValue(label, value, opener) {
+let attempt = ++copyAttempt.current, previousFocus = opener.ownerDocument.activeElement;
+setCopy(void 0);
+let copied = await writeClipboardText(value);
+attempt !== copyAttempt.current || !opener.isConnected || (copied ? setCopy({ kind: "copied", label }) : canFocusCopyRecovery(opener, previousFocus) ? setCopy({ kind: "manual", label, value, opener }) : setCopy({ kind: "failed", label }));
+}
+return /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(Alert, { variant: "warning", "data-copy-review": review.id, children: [
+/* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("div", { className: "build-copy-review-lead", children: [
+/* @__PURE__ */ (0, import_jsx_runtime68.jsx)("h3", { className: "build-copy-review-title", "data-copy-review-heading": "", tabIndex: -1, children: blocked ? "Uncommitted changes block the branch switch" : "Review the working copy" }),
+builder === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("p", { children: [
+builder,
+"\u2019s copy"
+] }),
+blocked ? /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { children: detached ? "Create a branch and commit, or stash the changes, including new files. Then check again to resume." : "Commit or stash the changes, including new files, then check again to resume." }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("div", { className: "workspace-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
+Button,
+{
+ref: checkRef,
+variant: "primary",
+disabled: busy && !checking,
+"aria-disabled": checking || void 0,
+"aria-busy": checking || void 0,
+"aria-label": checkLabel,
+"data-copy-review-check": "",
+onClick: busy || checking ? void 0 : onCheck,
+children: checking ? "Checking\u2026" : "Check again"
+}
+),
+onBrowse === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
+Button,
+{
+variant: "secondary",
+disabled: busy,
+onClick: (event) => onBrowse(event.currentTarget),
+children: "Browse current files"
+}
+),
+actions
+] })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("div", { className: "build-copy-evidence", children: [
+/* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { children: pathCount > paths2.length ? "".concat(paths2.length, " of ").concat(pathCount, " paths from the last check") : "".concat(pathCount, " ").concat(pathCount === 1 ? "path" : "paths", " from the last check") }),
+paths2.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
+FileReviewRows,
+{
+label: "Files from the last check",
+files: paths2.map((path, index2) => ({ key: String(index2), name: displayFilePath(path) })),
+disabled: busy,
+onOpen: onOpenPath === void 0 ? void 0 : (key, opener) => onOpenPath(paths2[Number(key)], opener)
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime68.jsx)(LinkButton, { variant: "text", "aria-controls": disclosureID, "aria-expanded": expanded, onClick: () => {
+copyAttempt.current++, setCopy(void 0), setExpanded(!expanded);
+}, children: "Folder and branches" }),
+/* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("div", { id: disclosureID, hidden: !expanded, children: [
+checkedOutBranch === void 0 && !detached ? /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { children: "The checked-out branch name is unavailable." }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime68.jsx)("dl", { className: "build-copy-location", children: details2.map(({ label, shown: shown2, value, action }) => /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("div", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime68.jsx)("dt", { children: label }),
+/* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("dd", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime68.jsx)("code", { children: shown2 }),
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime68.jsx)(LinkButton, { variant: "text", onClick: (event) => void copyValue(label, value, event.currentTarget), children: action })
+] })
+] }, label)) }),
+copy?.kind === "copied" ? /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("p", { role: "status", children: [
+"Copied ",
+copy.label.toLowerCase(),
+"."
+] }) : null,
+copy?.kind === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("p", { role: "status", children: [
+"Couldn't copy ",
+copy.label.toLowerCase(),
+". Try again."
+] }) : null
+] })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
+CopyRecoveryDialog,
+{
+id: "".concat(disclosureID, "-copy"),
+title: "Copy checkout value",
+label: recovery?.label ?? "Checkout value",
+text: recovery?.value,
+opener: recovery?.opener,
+onClose: () => setCopy(void 0)
+}
+)
+] });
+}
 function BuildDetailPane({
 selectedRow,
 targetID,
@@ -126990,7 +127168,16 @@ recovery,
 controls,
 busy
 }) {
-let [checkingCopy, setCheckingCopy] = (0, import_react45.useState)(), [changeToSetAside, setChangeToSetAside] = (0, import_react45.useState)(), [buildToRebuild, setBuildToRebuild] = (0, import_react45.useState)(), [manualSelection, setManualSelection] = (0, import_react45.useState)(), [focusPinned, setFocusPinned] = (0, import_react45.useState)(), detailRef = (0, import_react45.useRef)(null), detailRequested = (0, import_react45.useRef)(!1), focusedDestination = (0, import_react45.useRef)(void 0), focusedWaitingGroup = (0, import_react45.useRef)(void 0), buildHeading2 = (0, import_react45.useRef)(null), waitingHeading = (0, import_react45.useRef)(null), addWaitingButton = (0, import_react45.useRef)(null), railRef = (0, import_react45.useRef)(null), railLayout = (0, import_react45.useRef)(void 0);
+let [checkingCopy, setCheckingCopy] = (0, import_react45.useState)(), removedFocusedCheck = (0, import_react45.useRef)(void 0), trackCheckingButton = (0, import_react45.useCallback)((button) => {
+if (button !== null)
+return () => {
+if (document.activeElement !== button) return;
+let bounds = button.getBoundingClientRect();
+removedFocusedCheck.current = {
+visible: button.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2))
+};
+};
+}, []), [changeToSetAside, setChangeToSetAside] = (0, import_react45.useState)(), [buildToRebuild, setBuildToRebuild] = (0, import_react45.useState)(), [manualSelection, setManualSelection] = (0, import_react45.useState)(), [focusPinned, setFocusPinned] = (0, import_react45.useState)(), detailRef = (0, import_react45.useRef)(null), detailRequested = (0, import_react45.useRef)(!1), focusedDestination = (0, import_react45.useRef)(void 0), focusedWaitingGroup = (0, import_react45.useRef)(void 0), buildHeading2 = (0, import_react45.useRef)(null), waitingHeading = (0, import_react45.useRef)(null), addWaitingButton = (0, import_react45.useRef)(null), railRef = (0, import_react45.useRef)(null), railLayout = (0, import_react45.useRef)(void 0);
 (0, import_react45.useLayoutEffect)(() => {
 let rail = railRef.current;
 if (rail === null) return;
@@ -127088,9 +127275,10 @@ heading2 != null && (focusedDestination.current = focus2, heading2.scrollIntoVie
 }), (0, import_react45.useLayoutEffect)(() => {
 let detail = detailRef.current;
 if (!busy && checkingCopy !== void 0) {
-if (document.activeElement === document.body) {
-let checked = detail?.querySelector('[data-copy-review="'.concat(checkingCopy, '"] [data-copy-review-check]')), destination2 = checked ?? detail?.querySelector("h2");
-checked === null && destination2?.scrollIntoView?.({ block: "nearest" }), destination2?.focus({ preventScroll: !0 });
+let removed = removedFocusedCheck.current;
+if (removed !== void 0 && focusLeftPage()) {
+let destination2 = detail?.querySelector("h2");
+removed.visible && destination2?.scrollIntoView?.({ block: "nearest" }), destination2?.focus({ preventScroll: !0 });
 }
 setCheckingCopy(void 0);
 }
@@ -127314,71 +127502,30 @@ detailRequested.current = !0, rowFocus.select(key);
 },
 selectedRow?.key
 ),
-copyReviews?.requests.map(({ review, role, serviceKey }) => /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(Alert, { variant: "warning", "data-copy-review": review.id, children: [
-/* @__PURE__ */ (0, import_jsx_runtime69.jsx)("h3", { className: "build-copy-review-title", "data-copy-review-heading": "", tabIndex: -1, children: review.path_count > 0 && (review.checkout.kind === "detached" || review.checkout.name !== review.expected_branch) ? "Uncommitted changes block the branch switch" : "Review the working copy" }),
-/* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("div", { className: "build-copy-evidence", children: [
-/* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("p", { children: [
-selectedRow?.key === "service:".concat(serviceKey) ? "Last check in " : "Last check of the ".concat(serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey), "\u2019s copy in "),
-/* @__PURE__ */ (0, import_jsx_runtime69.jsx)("code", { children: displayFilePath(review.folder) }),
-review.checkout.kind === "on_branch" ? /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(import_jsx_runtime69.Fragment, { children: [
-" on ",
-/* @__PURE__ */ (0, import_jsx_runtime69.jsx)("code", { children: review.checkout.name })
-] }) : /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(import_jsx_runtime69.Fragment, { children: [
-" at commit ",
-/* @__PURE__ */ (0, import_jsx_runtime69.jsx)("code", { children: shortCommit(review.commit) })
-] }),
-" ",
-"found ",
-review.path_count,
-" ",
-review.path_count === 1 ? "file" : "files",
-"."
-] }),
-review.path_count === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("p", { children: review.checkout.kind === "detached" ? "Create a branch and commit, or stash the changes, including new files. Then check again to resume." : "Commit or stash the changes, including new files, then check again to resume." })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("div", { className: "workspace-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
-Button,
+copyReviews?.requests.map(({ review, role, serviceKey }) => {
+let selectedService = selectedRow?.key === "service:".concat(serviceKey), service = services.find(({ id }) => id === serviceKey), source = service === void 0 ? void 0 : serviceFilesSource(service), canOpenPath = source?.type === "working_copy", builder = serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey);
+return /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
+BuilderCopyReview,
 {
-variant: "primary",
-disabled: busy || offline,
-"aria-busy": checkingCopy === review.id || void 0,
-"data-copy-review-check": "",
-onClick: () => {
-setCheckingCopy(review.id), copyReviews.recheck(review.id);
+review,
+builder: selectedService ? void 0 : builder,
+checkFor: copyReviews.requests.length > 1 ? builder : void 0,
+busy: busy || offline,
+checking: checkingCopy === review.id,
+checkRef: checkingCopy === review.id ? trackCheckingButton : void 0,
+onCheck: () => {
+removedFocusedCheck.current = void 0, setCheckingCopy(review.id), copyReviews.recheck(review.id);
 },
-children: checkingCopy === review.id ? "Checking the copy\u2026" : "Check the copy again"
-}
-),
-onReviewFiles === void 0 || review.paths.length > 0 || selectedRow?.key === "service:".concat(serviceKey) ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
-Button,
-{
-variant: "secondary",
-disabled: busy || offline,
-onClick: (event) => onReviewFiles(serviceKey, void 0, event.currentTarget),
-children: "Browse current files"
-}
-),
+onOpenPath: onReviewFiles === void 0 || !canOpenPath ? void 0 : (path, opener) => onReviewFiles(serviceKey, path, opener),
+onBrowse: onReviewFiles === void 0 || selectedService || source === void 0 || canOpenPath && review.paths.length > 0 ? void 0 : (opener) => onReviewFiles(serviceKey, void 0, opener),
+actions: /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(import_jsx_runtime69.Fragment, { children: [
 role === void 0 || workerActions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Button, { variant: "secondary", disabled: busy || offline, onClick: () => workerActions.message(role), children: "Message Builder" }),
 role === void 0 || !role.has_terminal || workerActions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Button, { variant: "secondary", disabled: busy || offline, onClick: (event) => workerActions.terminal(role, event.currentTarget), children: workerActions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal" })
-] }),
-review.paths.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("ul", { className: "build-conflicts", "aria-label": "Files from the last check", children: [
-review.paths.map((path, index2) => /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("li", { children: onReviewFiles === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("code", { children: displayFilePath(path) }) : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
-LinkButton,
-{
-variant: "text",
-disabled: busy || offline,
-onClick: (event) => onReviewFiles(serviceKey, path, event.currentTarget),
-children: /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("code", { children: displayFilePath(path) })
-}
-) }, index2)),
-review.path_count > review.paths.length ? /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("li", { children: [
-"and ",
-review.path_count - review.paths.length,
-" more"
-] }) : null
 ] })
-] }, review.id)),
+},
+review.id
+);
+}),
 recovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(Alert, { variant: "warning", role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("p", { children: recovery.reason }),
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Button, { variant: "primary", disabled: busy, onClick: recovery.recover, children: recovery.action })
@@ -132821,7 +132968,13 @@ missingPath === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("
 opener.current = event.currentTarget, setMissingPath(void 0);
 }, children: "Browse current files" })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("div", { hidden: selected !== void 0 || listUnavailable || missingPath !== void 0, children: [
+/* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(
+"div",
+{
+className: "build-copy-files",
+"data-working-copy": live !== void 0 || void 0,
+hidden: selected !== void 0 || listUnavailable || missingPath !== void 0,
+children: [
 live === void 0 || live.builder === firstBuilder.current ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { className: "build-copy-note", role: "status", children: "Another Builder now works on this service. The list shows its copy." }),
 live === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(CommittedChangesNote, { committed: live.committed }),
 sourceReadable ? /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("form", { className: "build-copy-search", onSubmit: (event) => {
@@ -132856,7 +133009,9 @@ setSearch(""), loadPage("");
 }
 }
 )
-] }),
+]
+}
+),
 showingFile ? /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("section", { className: "build-copy-file-detail", children: [
 /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("code", { children: selected }) }),
 file2?.type === "working_copy" ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(WorkingCopyFileRead, { file: file2.value, earlier: !sourceReadable }) : null,
@@ -132949,11 +133104,8 @@ state.type === "other_branch" ? /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(i
 ] });
 }
 function workingCopyStatus(file2) {
-let uncommitted = [file2.index_status, file2.worktree_status], kind = ["D", "A", "T", "M"].find((letter) => uncommitted.includes(letter));
-return [
-file2.committed_status === " " ? "" : "Committed: ".concat(changeKind[file2.committed_status]),
-uncommitted.includes("U") ? "Merge conflict" : uncommitted.includes("?") ? "Uncommitted: Added" : kind === void 0 ? "" : "Uncommitted: ".concat(changeKind[kind])
-].filter((status) => status !== "").join(" \xB7 ");
+let { committed_status: committed, index_status: index2, worktree_status: worktree } = file2, statuses = committed === " " ? [] : ["".concat(changeKind[committed], " \xB7 committed")];
+return index2 === "U" || worktree === "U" || index2 === worktree && (index2 === "A" || index2 === "D") ? statuses.push("Merge conflict") : index2 === "?" || worktree === "?" ? statuses.push("Untracked") : index2 === worktree && index2 !== " " ? statuses.push("".concat(changeKind[index2], " \xB7 staged and unstaged")) : (index2 !== " " && statuses.push("".concat(changeKind[index2], " \xB7 staged")), worktree !== " " && statuses.push("".concat(changeKind[worktree], " \xB7 unstaged"))), statuses.join(", ");
 }
 function WorkingCopyFileRead({ file: file2, earlier }) {
 let tabs = [{
@@ -137067,6 +137219,9 @@ return blocker === void 0 && (state === "ready" || state === "skeptic_running") 
 function ProposalAgreement(props) {
 let {
 state,
+reviewID,
+reviewStatus,
+reviewRecovery,
 prominent,
 disabled,
 pending,
@@ -137088,9 +137243,9 @@ walkAction,
 moreActions,
 reassurance,
 request
-} = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, [controls, setControls] = (0, import_react77.useState)({ revision, reviewing, early: !1, expanded: !1 });
-(controls.revision !== revision || controls.reviewing !== reviewing) && setControls({ revision, reviewing, early: !1, expanded: !1 });
-let earlyOpen = reviewing && controls.early, [filesPane, setFilesPane] = (0, import_react77.useState)(), blockerID = (0, import_react77.useId)(), coverageID = (0, import_react77.useId)(), flowListID = (0, import_react77.useId)(), earlierIDs = {
+} = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, reviewNote = reviewing ? reviewStatus === "running" ? "Review in progress." : reviewStatus === "pending" ? "Review queued." : reviewStatus === "did_not_run" ? "The design review couldn\u2019t start." : void 0 : ready && (reviewStatus === "reviewed" || reviewStatus === "same_model_family") ? "Review complete." : void 0, recovery = reviewing && reviewStatus === "did_not_run" ? reviewRecovery : void 0, [controls, setControls] = (0, import_react77.useState)({ revision, reviewID, reviewing, early: !1, expanded: !1 });
+(controls.revision !== revision || controls.reviewID !== reviewID || controls.reviewing !== reviewing) && setControls({ revision, reviewID, reviewing, early: !1, expanded: !1 });
+let earlyOpen = reviewing && reviewID !== void 0 && controls.reviewID === reviewID && controls.early, [filesPane, setFilesPane] = (0, import_react77.useState)(), blockerID = (0, import_react77.useId)(), coverageID = (0, import_react77.useId)(), flowListID = (0, import_react77.useId)(), earlierIDs = {
 consequence: (0, import_react77.useId)(),
 agreeFirst: (0, import_react77.useId)(),
 alreadyAgreed: (0, import_react77.useId)(),
@@ -137166,18 +137321,18 @@ disabled: pending === void 0 && (disabled || launchUnavailable),
 "aria-disabled": pending !== void 0 || void 0,
 "aria-describedby": describesAgree,
 onClick: () => {
-pending === void 0 && onAgree(!1);
+pending === void 0 && onAgree();
 },
 children: pending === "saving" ? "Saving agreement\u2026" : pending === "adding" ? "Adding to build\u2026" : updating ? "Agree and update build" : "Agree and build"
 }
-) : reviewing ? /* @__PURE__ */ (0, import_jsx_runtime108.jsx)(
+) : reviewing && reviewID !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime108.jsx)(
 Button,
 {
 variant: "secondary",
 disabled,
 "aria-describedby": describesAgree,
 onClick: () => setControls({ ...controls, early: !0, expanded: !1 }),
-children: "Agree while the Skeptic reviews"
+children: "Agree without review"
 }
 ) : null, agreementAction = preferHold ? hold : agree, alternateAgreement = preferHold ? agree : hold, walkFirst = !prominent && !preferHold;
 if (admission !== void 0) return /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)("div", { className: "proposal-agreement", ref: feedback, tabIndex: -1, children: [
@@ -137205,6 +137360,11 @@ if (agree === null && walkAction === void 0 && moreActions === void 0 && newServ
 let newServices = newServiceCode.filter((placement) => placement.adopted_command_file_count === void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)("div", { className: "proposal-agreement", children: [
 earlyOpen ? null : coverageNote,
+reviewNote === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { className: "proposal-agreement-note", role: "status", children: reviewNote }),
+recovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)(import_jsx_runtime108.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime108.jsx)(Button, { variant: "primary", disabled: disabled || recovery.starting, onClick: recovery.start, children: recovery.starting ? "Retrying review\u2026" : "Retry review" }),
+recovery.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { className: "proposal-agreement-note", role: "alert", children: recovery.error })
+] }),
 pending === void 0 || ready ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { role: "status", children: pending === "saving" ? "Saving agreement\u2026" : "Adding to build\u2026" }),
 reassurance === void 0 || !ready && !reviewing ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { className: "proposal-agreement-note", children: reassurance }),
 ready || reviewing ? earlier : null,
@@ -137255,7 +137415,7 @@ ModalDialog,
 {
 id: "workspace-agree-early",
 open: earlyOpen,
-title: updating ? "Update the build before the Skeptic finishes?" : "Start the build before the Skeptic finishes?",
+title: updating ? "Update the build without a completed review?" : "Start the build without a completed review?",
 onClose: closeEarlyAgreement,
 footer: /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)(import_jsx_runtime108.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime108.jsx)(
@@ -137265,15 +137425,15 @@ variant: "secondary",
 disabled: disabled || launchUnavailable,
 "aria-describedby": describesCoverage,
 onClick: () => {
-closeEarlyAgreement(), onAgree(!0);
+earlyOpen && (closeEarlyAgreement(), onAgree(reviewID));
 },
 children: updating ? "Update build" : "Start build"
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime108.jsx)(Button, { variant: "primary", onClick: closeEarlyAgreement, children: "Wait for the Skeptic" })
+/* @__PURE__ */ (0, import_jsx_runtime108.jsx)(Button, { variant: "primary", onClick: closeEarlyAgreement, children: "Back to proposal" })
 ] }),
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { children: "Review any findings in Validate before you merge. You can pause the build while it runs." }),
+/* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { children: "This accepts the proposal now. If the Skeptic reports findings later, you can read them in Validate." }),
 earlyOpen ? coverageNote : null,
 launchChoices
 ]
@@ -137923,7 +138083,7 @@ let findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement
 renderMessageMarkdown(item.skeptic_view, { softBreak: "space" })
 ] });
 return /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(import_jsx_runtime112.Fragment, { children: [
-findings.length > 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { className: "dp-lead", children: snapshot.skeptic_status === "reviewed" ? "The Skeptic reviewed this proposal and found no issues." : "The Skeptic hasn\u2019t reported on this proposal yet." }),
+findings.length > 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { className: "dp-lead", children: snapshot.skeptic_status === "reviewed" || snapshot.skeptic_status === "same_model_family" ? "The Skeptic reviewed this proposal and found no issues." : "The Skeptic hasn\u2019t reported on this proposal yet." }),
 fixFindings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(import_jsx_runtime112.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("p", { className: "dp-group", children: [
 fixFindings.length,
@@ -139576,7 +139736,48 @@ approval.state === "unverified" ? /* @__PURE__ */ (0, import_jsx_runtime117.jsx)
 ] });
 }
 
-var import_jsx_runtime118 = __toESM(require_jsx_runtime());
+var import_jsx_runtime118 = __toESM(require_jsx_runtime()), reviewFindingLabels = {
+reviewed: "Reviewed",
+defect: "Design defect",
+dissent: "Design concern",
+needs_decision: "Decision requested"
+};
+function AgreementReview({ evidence, agreementLabel, onNavigate }) {
+let late = evidence.review_after_agreement, lateFindings = late?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [];
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("div", { className: "verification-agreement-review", children: [
+agreementLabel === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(
+WorkspaceLink,
+{
+variant: "accent",
+proposalLink: !0,
+address: agreementAddress(evidence.agreement),
+onNavigate,
+children: agreementLabel
+}
+) }),
+late === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(import_jsx_runtime118.Fragment, { children: [
+lateFindings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { className: "verification-review-label", children: "Reviewed after agreement" }),
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Review after agreement", children: late.reported ? lateFindings.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "check", tone: "ok", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: "The independent review finished after you agreed and reported no issues." }) }) : lateFindings.map((finding) => {
+let defect = finding.kind === "defect";
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(LedgerRow, { icon: defect ? "warn" : "info", tone: defect ? "warn" : void 0, children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("strong", { children: [
+reviewFindingLabels[finding.kind],
+" \xB7 ",
+finding.title
+] }),
+renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })
+] }, finding.id);
+}) : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "info", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: "Waiting for the review." }) }) })
+] }),
+evidence.followup_defects.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(import_jsx_runtime118.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { className: "verification-review-label", children: "Open design defects" }),
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Open design defects", children: evidence.followup_defects.map((finding) => /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(LedgerRow, { icon: "warn", tone: "warn", children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("strong", { children: finding.title }),
+renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })
+] }, finding.id)) })
+] })
+] });
+}
 function VerdictView({
 address,
 request,
@@ -139616,11 +139817,17 @@ let activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evid
 { id: "overview", label: "Overview", target: verdictBase }
 ];
 showTryTab && tabs.push({ id: "try", label: "Try it live", target: tryAddress }), tabs.push({ id: "evidence", label: "Evidence & runs", target: evidenceAddress });
-let agreedFlows = verificationAgreedFlows(result), hasMappedFlows = agreedFlows.length > 0 && story.state === "recorded" && story.mapping.state === "mapped", additionalScenarios = hasMappedFlows ? verificationAdditionalScenarios(story.changed_flow_keys, verificationFlows(result)) : [], flowQualifiers = flowTitleQualifiers(agreedFlows, (flow) => flow.flowKey), checkedServices = story.state === "recorded" ? story.checked_services : [], earlierFailures = verificationEarlierFailures(result, history), lateReview = currentNotice?.early_agreement_review, lateFindings = lateReview?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [], blocking = currentNotice?.blocking_defect_proposal, enhancement = currentNotice?.waiting_enhancement, waiting = blocking ?? (enhancement !== void 0 && !deferredProposals.has(changeRevisionKey(enhancement)) ? enhancement : void 0), update = waiting === void 0 ? void 0 : {
+let agreedFlows = verificationAgreedFlows(result), hasMappedFlows = agreedFlows.length > 0 && story.state === "recorded" && story.mapping.state === "mapped", additionalScenarios = hasMappedFlows ? verificationAdditionalScenarios(story.changed_flow_keys, verificationFlows(result)) : [], flowQualifiers = flowTitleQualifiers(agreedFlows, (flow) => flow.flowKey), checkedServices = story.state === "recorded" ? story.checked_services : [], earlierFailures = verificationEarlierFailures(result, history), blocking = currentNotice?.blocking_defect_proposal, enhancement = currentNotice?.waiting_enhancement, waiting = blocking ?? (enhancement !== void 0 && !deferredProposals.has(changeRevisionKey(enhancement)) ? enhancement : void 0), update = waiting === void 0 ? void 0 : {
 kind: "change",
 id: waiting.change_id,
 proposal: { revision: waiting.request_revision }
-}, agreements = merged?.merged_agreements ?? result.agreements, checksSummary = !checksOnly || story.state !== "recorded" ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-record", children: [
+}, agreements = merged?.merged_agreements ?? result.agreements, agreementTitles = result.agreements.map(({ summary }) => summary.trim().replace(/\s+/g, " ")), agreementTitleCounts = /* @__PURE__ */ new Map();
+for (let title of agreementTitles)
+agreementTitleCounts.set(title, (agreementTitleCounts.get(title) ?? 0) + 1);
+let agreementLabels = new Map(result.agreements.map((agreement, index2) => [
+changeRevisionKey(agreement),
+agreementTitleCounts.get(agreementTitles[index2]) === 1 ? agreement.summary : "".concat(agreement.summary, " \xB7 Agreement ").concat(index2 + 1, " of ").concat(result.agreements.length)
+])), checksSummary = !checksOnly || story.state !== "recorded" ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-record", children: [
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h2", { className: "stage-eyebrow", children: "What ran and passed" }),
 result.state.type === "completed" && result.state.value.report.counts.passed > 1 ? /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("p", { className: "overview-status", children: [
 result.state.value.report.counts.passed,
@@ -139731,7 +139938,14 @@ onNavigate
 ) })
 ] });
 }
-return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(WorkspaceStage, { layout: "split", view: "verdict", motionKey, children: [
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(
+WorkspaceStage,
+{
+layout: "split",
+view: "verdict",
+motionKey,
+proposalReadingKey: workspaceURL({ ...address, runID: result.run_id }),
+children: [
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("div", { className: "verdict-split-header", children: tabBar }),
 /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(StageLead, { children: [
 error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
@@ -139861,12 +140075,20 @@ checksOnly ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "
 ] })
 ] }) : null
 ] }),
-lateReview === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-record", "aria-labelledby": "review-after-agreement-title", children: [
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h2", { id: "review-after-agreement-title", className: "stage-eyebrow", children: "Review after agreement" }),
-lateReview.reported ? lateFindings.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Review after agreement", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "check", tone: "ok", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: "The independent review finished after you agreed and reported no issues." }) }) }) : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Issues reported after agreement", children: lateFindings.map((finding) => /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(LedgerRow, { icon: "warn", tone: "warn", children: [
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("strong", { children: finding.title }),
-renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })
-] }, finding.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Review after agreement", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "info", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: "The independent review has yet to report on the design you agreed to." }) }) })
+result.review.independent_reviews.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-independent-review", "aria-labelledby": "independent-review-title", children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h2", { id: "independent-review-title", children: "Independent review" }),
+result.review.independent_reviews.map((evidence) => {
+let key = changeRevisionKey(evidence.agreement);
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(
+AgreementReview,
+{
+evidence,
+onNavigate,
+agreementLabel: result.agreements.length > 1 ? agreementLabels.get(key) ?? evidence.agreement.summary : void 0
+},
+key
+);
+})
 ] }),
 approval.state === "blocked" && passed && (blocking === void 0 || update === void 0) ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { role: "status", children: approval.reason }) : null,
 update === void 0 ? null : blocking !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-update", children: [
@@ -139939,19 +140161,22 @@ repairing ? /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("ul", { className: "
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("li", { children: "This failed result stays on record for comparison." })
 ] }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("div", { className: "verification-agreements", "data-separated": repairing || void 0, children: [
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("ul", { children: agreements.map((agreement) => /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("li", { children: [
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)(WorkspaceLink, { address: agreementAddress(agreement), onNavigate, children: agreement.summary }),
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("ul", { children: agreements.map((agreement) => {
+let key = changeRevisionKey(agreement), label = agreementLabels.get(key) ?? agreement.summary;
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("li", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)(WorkspaceLink, { variant: "accent", proposalLink: !0, address: agreementAddress(agreement), onNavigate, children: label }),
 onSetAside === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(
 Button,
 {
 variant: "ghost",
 disabled: pending,
-"aria-label": "Set aside ".concat(agreement.summary),
+"aria-label": "Set aside ".concat(label),
 onClick: () => onSetAside(agreement),
 children: "Set aside"
 }
 )
-] }, JSON.stringify([agreement.change_id, agreement.request_revision]))) }),
+] }, key);
+}) }),
 /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("p", { className: "verdict-stamp", children: [
 "Check started ",
 verificationTime(result.accepted_at)
@@ -140002,7 +140227,9 @@ review === void 0 ? "Review the new destination before merging." : /* @__PURE__ 
 ] })
 }
 )
-] });
+]
+}
+);
 }
 
 var import_react86 = __toESM(require_react());
@@ -141038,12 +141265,19 @@ checking: agentsState.waitingForInstalledChoices,
 error: agentsState.installedChoicesError,
 onRefresh: () => void agents.refreshInstalledChoices()
 }
-), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, agreement = {
+), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, readiness = design.snapshot.agreement, recoveredReview = readiness?.review_id !== void 0 && team.roles.some((role) => role.role === "skeptic" && (role.availability === "running" || role.availability === "connected")), reviewStatus = design.snapshot.skeptic_status === "did_not_run" && recoveredReview ? "pending" : design.snapshot.skeptic_status, startFailure = agentsState.modelActionFailure, agreement = {
 newServiceCode: design.snapshot.new_service_code.map((placement) => ({
 ...placement,
 title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title ?? placement.service_key
 })),
-state: currentDesign ? design.snapshot.agreement?.state : void 0,
+state: currentDesign ? readiness?.state : void 0,
+reviewID: currentDesign ? readiness?.review_id : void 0,
+reviewStatus: currentDesign ? reviewStatus : void 0,
+reviewRecovery: editableFeedback ? {
+starting: agentsState.pendingModelAction?.kind === "start" && agentsState.pendingModelAction.role === "skeptic",
+error: startFailure?.target.kind === "start" && startFailure.target.role === "skeptic" ? startFailure.message : void 0,
+start: () => void agents.startModelRole("skeptic")
+} : void 0,
 disabled: proposalDisabled || Object.values(waiting2).some((requests) => requests.length > 0),
 pending: agreementPhase,
 admission: buildRecovery === void 0 ? void 0 : {
@@ -141071,7 +141305,7 @@ earlierRequestUpdateWords(waiting2.changed)
 request,
 onNavigate,
 holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
-onAgree: (early) => onAgreeProposal({ ...confirmation, waive_skeptic: early }, addTo, readyPredecessors, pendingPredecessors),
+onAgree: (waivedReviewID) => onAgreeProposal(waivedReviewID === void 0 ? confirmation : { ...confirmation, waive_skeptic: !0, waive_review_id: waivedReviewID }, addTo, readyPredecessors, pendingPredecessors),
 onHold: target === void 0 ? void 0 : () => onAgreeProposal(confirmation, void 0, readyPredecessors, pendingPredecessors)
 };
 if (address.proposal?.design !== void 0)

@@ -121,7 +121,7 @@ func TestDesignChangeRequestHoldsAgreementUntilWithdrawal(t *testing.T) {
 		StoryRefreshOpID: &op, Analysis: studioCP1RevisionAnalysis(card.Examples),
 	})
 	require.ErrorContains(t, err, "no Design update is assigned against that revision")
-	agreed, err := cp.ConfirmIntent(owner, confirmation)
+	agreed, err := confirmStudioFixture(t, cp, owner, confirmation)
 	require.NoError(t, err)
 	assert.Equal(t, StatusConfirmed, agreed.Status)
 	stored, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
@@ -492,7 +492,7 @@ func TestDecliningProposalKeepsChangeRequest(t *testing.T) {
 				ChangeID: "incident-review", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 			})
 			require.NoError(t, err)
-			agreed, err := cp.ConfirmIntent(owner, &genhighbay.ConfirmIntentPayload{
+			agreed, err := confirmStudioFixture(t, cp, owner, &genhighbay.ConfirmIntentPayload{
 				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 				Answers: map[string]string{}, Examples: card.Examples, WaiveSkeptic: true,
 			})

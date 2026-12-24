@@ -764,7 +764,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"take_design_update", "POST", "/changes/change/design-updates/take", ""},
 		{"refresh_design_update", "POST", "/changes/change/design-updates/update-1/refresh", fmt.Sprintf(`{"request_revision":%q}`, revision)},
 		{"report_design_update_attention", "POST", "/changes/change/design-updates/update-1/attention", fmt.Sprintf(`{"request_revision":%q,"attention":{"kind":"cannot_apply","reason":"refused-value"}}`, revision)},
-		{"submit_design_review", "POST", "/changes/change/design-review", fmt.Sprintf(`{"reviewed_revision":%q,"findings":[],"rechecks":[]}`, revision)},
+		{"submit_design_review", "POST", "/changes/change/design-review", fmt.Sprintf(`{"reviewed_revision":%q,"review_id":"review_aaaaaaaaaaaaaaaaaaaaaaaaaa","findings":[],"rechecks":[]}`, revision)},
 		{"record_dissent_response", "POST", "/changes/change/design-review/finding_1/response", fmt.Sprintf(`{"request_revision":%q,"reason":"The design meets the brief."}`, revision)},
 		{"save_diagram_layout", "POST", "/studio/layout", `{"view_key":"containers","view_layout_json":"{}"}`},
 		{"write_baseline_layout", "POST", "/studio/layout/write", ""},

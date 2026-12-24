@@ -665,7 +665,7 @@ func TestBuildsFollowTheAgreedRevision(t *testing.T) {
 
 	later := propose(agreed.RequestRevision)
 	status := derefStr(later.SkepticStatus)
-	_, err = cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
+	_, err = confirmStudioFixture(t, cp, agreedUser, &genhighbay.ConfirmIntentPayload{
 		ChangeID: agreed.ChangeID, RequestRevision: later.RequestRevision,
 		Answers: map[string]string{}, Examples: later.Examples,
 		WaiveSkeptic: status == skepticStatusPending || status == skepticStatusRunning,

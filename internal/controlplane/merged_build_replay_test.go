@@ -101,7 +101,7 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			proposal := revised.ProposedRevision
 			require.NotNil(t, proposal)
 			status := derefStr(proposal.SkepticStatus)
-			followUp, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+			followUp, err := confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 				ChangeID: card.ChangeID, RequestRevision: proposal.RequestRevision,
 				Answers: map[string]string{}, Examples: proposal.Examples,
 				WaiveSkeptic: status == skepticStatusPending || status == skepticStatusRunning,

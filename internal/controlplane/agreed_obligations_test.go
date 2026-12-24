@@ -449,7 +449,7 @@ func TestSavedStudioProposalKeepsAgreementReadersConsistent(t *testing.T) {
 	require.NotNil(t, guideView.ProposedRevision)
 	assert.Empty(t, guideView.ProposedRevision.EarlierExampleReviews)
 
-	confirmed, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
+	confirmed, err := confirmStudioFixture(t, cp, agreedUser, &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: requestRevision,
 		Answers: map[string]string{}, Examples: []*genhighbay.AcceptanceExample{}, WaiveSkeptic: true,
 	})
