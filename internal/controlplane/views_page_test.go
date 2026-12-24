@@ -555,6 +555,22 @@ if (input.keep && !input.fromWork) {
   focused.type(inputField(focused), finalWords);
   await until(() => savedWords(focused, draftKey(laterRevision)) === finalWords, "the focused editor did not save its edit");
   expect(savedWords(focused, latestKey) === undefined, "the focused editor retained the draft it replaced");
+  // A discarded editor's empty value must not shadow a newer draft on the next visit.
+  const focusButton = (label) => focused.$$("main button").find((button) => button.textContent.trim() === label);
+  await control(origin, "reply", { key: "POST " + path, status: 409, body: {
+    name: "answer_changed", message: "Review the saved answer.", update_id: "b".repeat(32), decision_key: "notify_delay",
+    current_answer: { seen_revision: laterRevision, choice: { type: "custom_answer", value: "Use the scheduled delivery time." } },
+  } });
+  focused.$('.ui-question-card button[type=submit]').click();
+  const discard = await until(() => focusButton("Discard draft"), "the refused answer did not open its comparison");
+  focused.win.localStorage.setItem(draftKey(laterRevision), JSON.stringify({ choice: "custom", words: newerWords, question: input.question }));
+  discard.click();
+  await until(() => !focusButton("Review saved answer") && inputField(focused)?.value === "", "discard kept the previous answer editable");
+  focusButton("Back to design").click();
+  await until(() => !focused.$("main[data-question]") && inputField(focused)?.value === newerWords, "the proposal overview lost the newer draft");
+  focused.win.history.back();
+  await until(() => focused.$("main[data-question]") && inputField(focused)?.value === newerWords, "returning to the question hid the newer draft");
+  focused.type(inputField(focused), finalWords);
   focused.$('.ui-question-card button[type=submit]').click();
   await until(() => focused.sent("POST", path).some(request => request.status === 200),
     "the edited answer did not submit");

@@ -121208,17 +121208,19 @@ return { key, value: inMemory?.key === key ? inMemory.value : readProposalAnswer
 function readProposalRevisionDrafts(draftScope, changeID, revision, updateID) {
 return revision === void 0 ? [] : readProposalDrafts(draftScope, changeID, revision).filter((draft) => draft.updateID === void 0 || draft.updateID === updateID);
 }
-var proposalAnswerDiscardFailure = "This browser couldn\u2019t discard your draft.";
+var proposalAnswerDiscardFailure = "This browser couldn\u2019t discard your draft.", proposalAnswerDiscardChanged = "The newer draft is still saved.";
 function proposalAnswerEditTarget(key, draft) {
 return { key, stored: draft.stored ?? draft.unsavedFrom };
 }
-function proposalAnswerDiscardTarget(key, draft) {
+function proposalAnswerSource(key, draft) {
 return draft.earlier ?? proposalAnswerEditTarget(key, draft);
 }
 function editProposalAnswer({ key, stored: shown2 }, answer, question, earlier) {
 let { choice, words, attempt, previous, conflict } = answer, draft = { choice, words, question, attempt, previous, conflict };
-if (!hasProposalAnswerDraft(draft))
-return clearProposalAnswer(earlier ?? { key, stored: shown2 }) === "blocked" ? { ...draft, earlier, saveProblem: "clear_storage", unsavedFrom: shown2 } : draft;
+if (!hasProposalAnswerDraft(draft)) {
+let saveProblem = discardProposalAnswer(earlier ?? { key, stored: shown2 });
+return saveProblem === void 0 ? draft : { ...draft, earlier, saveProblem, unsavedFrom: shown2 };
+}
 try {
 let storage = window.localStorage, current = storage.getItem(key);
 if (current !== null && (current !== shown2 || earlier !== void 0))
@@ -121264,6 +121266,11 @@ return carry?.sourceSaved ? cause + (hasVisibleWords ? " Your draft stays saved 
 }
 function hasProposalAnswerDraft(draft) {
 return draft.words !== "" || draft.attempt !== void 0;
+}
+function discardProposalAnswer(source) {
+let result = clearProposalAnswer(source);
+if (result === "changed") return "clear_changed";
+if (result === "blocked") return "clear_storage";
 }
 function clearProposalAnswer({ key, stored }) {
 if (stored === void 0) return "cleared";
@@ -132101,11 +132108,11 @@ expanded ? "Show fewer" : "Show ".concat(collapsed, " more")
 var import_react60 = __toESM(require_react());
 var import_jsx_runtime86 = __toESM(require_jsx_runtime());
 function UnsentAnswer({ draft, removed, currentRevision, changeID, disabled, onNavigate, onSend }) {
-let questionID = (0, import_react60.useId)(), audienceID = (0, import_react60.useId)(), [state, setState] = (0, import_react60.useState)("idle");
+let questionID = (0, import_react60.useId)(), audienceID = (0, import_react60.useId)(), card = (0, import_react60.useRef)(null), earlierLink = (0, import_react60.useRef)(null), [state, setState] = (0, import_react60.useState)("idle");
 if (state === "discarded") return null;
-let sent = state === "sent", problem = state === "changed" ? "This draft changed elsewhere. Reopen this proposal to see the newer answer." : state === "discard_failed" ? proposalAnswerDiscardFailure : state === "send_failed" ? "Highbay could not send the message. Try again." : typeof state == "object" ? state.message : void 0, discard = () => {
+let sent = state === "sent", replaced = state === "changed", problem = state === "discard_failed" ? proposalAnswerDiscardFailure : state === "send_failed" ? "Highbay could not send the message. Try again." : typeof state == "object" ? state.message : void 0, discard = () => {
 let result = clearProposalAnswer(draft);
-sent ? result !== "blocked" && setState("discarded") : setState(result === "blocked" ? "discard_failed" : result === "changed" ? "changed" : "discarded");
+sent ? result !== "blocked" && setState("discarded") : (result === "changed" && (earlierLink.current ?? card.current)?.focus({ preventScroll: !0 }), setState(result === "blocked" ? "discard_failed" : result === "changed" ? "changed" : "discarded"));
 };
 async function send2() {
 if (disabled || state === "sending" || sent) return;
@@ -132113,24 +132120,26 @@ setState("sending");
 let delivery = await onSend(draft);
 delivery.kind === "sent" ? setState(clearProposalAnswer(draft) === "blocked" ? "sent" : "discarded") : setState(delivery.kind === "delivery_unknown" ? delivery : "send_failed");
 }
-return /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)("section", { className: "proposal-section unsent-answer", "aria-label": "Saved answer draft", children: [
+return /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)("section", { ref: card, tabIndex: -1, className: "proposal-section unsent-answer", "aria-label": "Saved answer draft", children: [
 /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("p", { className: "overview-status", children: removed ? "The Architect removed this question." : "You drafted this answer on an earlier proposal." }),
 draft.question === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("strong", { id: questionID, children: draft.question }),
-/* @__PURE__ */ (0, import_jsx_runtime86.jsx)(UnsentAnswerQuote, { words: draft.words, describedBy: draft.question === void 0 ? void 0 : questionID }),
-sent ? /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("p", { role: "status", children: "Sent to the Architect. This browser couldn\u2019t clear the draft, so it may reappear when you reopen this proposal." }) : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(ProjectChannelAudience, { id: audienceID, notify: "Architect and anyone you @mention" }),
+replaced ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(UnsentAnswerQuote, { words: draft.words, describedBy: draft.question === void 0 ? void 0 : questionID }),
+sent ? /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("p", { role: "status", children: "Sent to the Architect. This browser couldn\u2019t clear the draft, so it may reappear when you reopen this proposal." }) : replaced ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(ProjectChannelAudience, { id: audienceID, notify: "Architect and anyone you @mention" }),
 /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)("div", { className: "workspace-actions", children: [
 draft.revision === currentRevision ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(
 WorkspaceLink,
 {
+ref: earlierLink,
 variant: "quiet",
 address: { kind: "change", id: changeID, proposal: { revision: draft.revision, saved: !0 } },
 onNavigate,
 children: "Read the earlier proposal"
 }
 ),
-sent ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(Button, { variant: "secondary", disabled: disabled || state === "sending", "aria-describedby": audienceID, onClick: () => void send2(), children: state === "sending" ? "Sending\u2026" : "Send as a new message" }),
-/* @__PURE__ */ (0, import_jsx_runtime86.jsx)(Button, { variant: "ghost", disabled: state === "sending", onClick: discard, children: "Discard draft" })
+sent || replaced ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(Button, { variant: "secondary", disabled: disabled || state === "sending", "aria-describedby": audienceID, onClick: () => void send2(), children: state === "sending" ? "Sending\u2026" : "Send as a new message" }),
+replaced ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(Button, { variant: "ghost", disabled: state === "sending", onClick: discard, children: "Discard draft" })
 ] }),
+replaced ? /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("p", { className: "overview-status", role: "status", children: proposalAnswerDiscardChanged }) : null,
 problem === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("p", { className: "workspace-error", role: "alert", children: problem })
 ] });
 }
@@ -139968,7 +139977,7 @@ onChange,
 onOpenChannel,
 onNavigate
 }) {
-let questionID = (0, import_react82.useId)(), editorRef = (0, import_react82.useRef)(null), receiptRef = (0, import_react82.useRef)(null), receiptHeading = (0, import_react82.useRef)(null), editing = editor?.key, draftDialogID = "workspace-receipt-unsent-change", [changesOpen, setChangesOpen] = (0, import_react82.useState)(!1), [draft, setDraft] = (0, import_react82.useState)(), attemptedAnswer = draft?.value.attempt?.answer, shownChoice = attemptedAnswer?.type === "custom_answer" ? void 0 : attemptedAnswer, hasVisibleWords = draft !== void 0 && shownChoice === void 0 && draft.value.words.trim() !== "", saveNotice = draft === void 0 ? void 0 : proposalAnswerSaveNotice(draft.value, "dialog", hasVisibleWords), readError = draft?.check.state === "failed" ? draft.check.message : void 0, hasNotice = saveNotice !== void 0 || readError !== void 0 || draft?.error !== void 0, status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", reviewable = failure2 === void 0 || update === void 0 ? void 0 : reviewableUpdateAnswers(update, decisions), failedChoices = reviewable === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id && reviewable.has(choice.key)), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
+let questionID = (0, import_react82.useId)(), editorRef = (0, import_react82.useRef)(null), receiptRef = (0, import_react82.useRef)(null), receiptHeading = (0, import_react82.useRef)(null), editing = editor?.key, draftDialogID = "workspace-receipt-unsent-change", [changesOpen, setChangesOpen] = (0, import_react82.useState)(!1), [draft, setDraft] = (0, import_react82.useState)(), [keptNewerDraft, setKeptNewerDraft] = (0, import_react82.useState)(), attemptedAnswer = draft?.value.attempt?.answer, shownChoice = attemptedAnswer?.type === "custom_answer" ? void 0 : attemptedAnswer, hasVisibleWords = draft !== void 0 && shownChoice === void 0 && draft.value.words.trim() !== "", saveNotice = draft === void 0 ? void 0 : proposalAnswerSaveNotice(draft.value, "dialog", hasVisibleWords), readError = draft?.check.state === "failed" ? draft.check.message : void 0, hasNotice = saveNotice !== void 0 || readError !== void 0 || draft?.error !== void 0, status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", reviewable = failure2 === void 0 || update === void 0 ? void 0 : reviewableUpdateAnswers(update, decisions), failedChoices = reviewable === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id && reviewable.has(choice.key)), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
 (0, import_react82.useLayoutEffect)(() => {
 let opened = editorRef.current;
 if (opened === null) return;
@@ -139978,6 +139987,7 @@ let target = opened.querySelector(
 revealAnswerEditor(opened, target);
 }, [editing]);
 async function openDraft(choice, storage, saved) {
+setKeptNewerDraft(void 0);
 let opened = {
 choice,
 storage,
@@ -140001,7 +140011,7 @@ let answer = draft.value.attempt?.answer ?? (draft.value.words.trim() === "" ? v
 if (answer === void 0) return;
 let sending = { ...draft, sending: !0, error: void 0 };
 setDraft(sending);
-let attempt = { decision_key: draft.choice.key, answer }, result = await draftActions.send(draft.check.revision, attempt, { key: draft.storage, stored: draft.value.stored });
+let attempt = { decision_key: draft.choice.key, answer }, result = await draftActions.send(draft.check.revision, attempt, proposalAnswerSource(draft.storage, draft.value));
 if (result?.ok)
 setDraft((value) => value === sending ? void 0 : value);
 else if (result !== void 0 && isAnswerChangeConflict(result.body)) {
@@ -140012,7 +140022,7 @@ setDraft((value) => value === sending ? { ...value, sending: !1, error: result?.
 }
 function reviewDraftConflict() {
 if (draft?.value.conflict === void 0 || draft.check.state !== "current") return;
-let conflict = draft.value.conflict, { update_id: updateID, decision_key: key } = conflict, revision = draft.check.revision, storage = proposalDecisionStorageKey(draftScope, changeID, revision, key, updateID), next = carryProposalAnswer(draft.value, { key: draft.storage, stored: draft.value.stored }, storage, conflict, draft.choice.question);
+let conflict = draft.value.conflict, { update_id: updateID, decision_key: key } = conflict, revision = draft.check.revision, storage = proposalDecisionStorageKey(draftScope, changeID, revision, key, updateID), next = carryProposalAnswer(draft.value, proposalAnswerSource(draft.storage, draft.value), storage, conflict, draft.choice.question);
 if (!next.carried) {
 setDraft({ ...draft, error: void 0, value: next.draft });
 return;
@@ -140020,7 +140030,13 @@ return;
 setDraft(void 0), onNavigate({ kind: "change", id: changeID, proposal: { revision, receipt: { kind: "update", updateID } } });
 }
 function discardDraft() {
-draft !== void 0 && (clearProposalAnswer(proposalAnswerDiscardTarget(draft.storage, draft.value)) !== "blocked" ? setDraft(void 0) : setDraft({ ...draft, error: void 0, value: { ...draft.value, carryFailure: void 0, saveProblem: "clear_storage" } }));
+if (draft === void 0) return;
+let saveProblem = discardProposalAnswer(proposalAnswerSource(draft.storage, draft.value));
+if (saveProblem === "clear_storage") {
+setDraft({ ...draft, error: void 0, value: { ...draft.value, carryFailure: void 0, saveProblem } });
+return;
+}
+saveProblem === "clear_changed" && setKeptNewerDraft(draft.storage), setDraft(void 0);
 }
 return /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(
 "section",
@@ -140048,7 +140064,8 @@ return /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("li", { "data-answer-key"
 compact ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("span", { className: "answer-receipt-mark", children: /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(Icon, { name: "check" }) }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("div", { className: "answer-receipt-choice", children: [
 choice.question === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("span", { id: label, children: choice.question }),
-comparing ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("strong", { id: choice.question === void 0 ? label : void 0, children: choice.answer })
+comparing ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("strong", { id: choice.question === void 0 ? label : void 0, children: choice.answer }),
+keptNewerDraft === storage ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { className: "overview-status", role: "status", children: proposalAnswerDiscardChanged }) : null
 ] }),
 editing === choice.key ? null : hasDraft && (waiting || applied !== void 0 || failedChoices.includes(choice)) ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(
 Button,
@@ -140380,8 +140397,8 @@ previewTriggerRef.current?.focus({ preventScroll: !0 }), previewTriggerRef.curre
 function openPreview(option, trigger) {
 activeQuestionKey !== void 0 && (previewOption === option ? closePreview() : (previewTriggerRef.current = trigger, setPreview({ decision: activeQuestionKey, option: option.label })));
 }
-function finishEdit(submittedFrom = null) {
-queueAnswerFocus("row", submittedFrom), setAnswerEdit((current) => current === void 0 || current.scope === editScope && current.key === editingAnswer ? { scope: editScope } : current), setPreview(void 0);
+function finishEdit(submittedFrom = null, keptNewerDraft = !1) {
+queueAnswerFocus("row", submittedFrom), setAnswerEdit((current) => keptNewerDraft || current === void 0 || current.scope === editScope && current.key === editingAnswer ? { scope: editScope, keptNewerDraft } : current), setPreview(void 0);
 }
 function draftChoice(key, shown2, nextDraft, updateID, earlier2) {
 let storage = answerStorage(key, updateID), question = questions.find((item) => item.key === key)?.text ?? shown2.question, saved = editProposalAnswer(proposalAnswerEditTarget(storage, shown2), nextDraft, question, earlier2);
@@ -140404,7 +140421,7 @@ let key = answerStorage(question.key), saved = draftChoice(question.key, exactDr
 question,
 answer,
 nextUnansweredDecisionKey(unanswered, question.key),
-saved.earlier ?? { key, stored: saved.stored }
+proposalAnswerSource(key, saved)
 );
 result?.ok ? forgetDraft(key, saved) : result !== void 0 && !result.ok && isAnswerChangeConflict(result.body) && recordAnswerRefusal(key, saved, result.body);
 }
@@ -140417,28 +140434,27 @@ setInlineDrafts((current) => ({ ...current, [key]: next }));
 finishEdit();
 }
 function discardDraft(key) {
-let source = proposalAnswerDiscardTarget(carriedDraft?.key ?? key, activeDraft), opener = document.activeElement, focusedQuestion = editingAnswer === void 0 && decisionKey === activeQuestionKey ? activeQuestion : void 0, edited = focusedQuestion === void 0 ? void 0 : onDraft({ choice: "", words: "" }, focusedQuestion.text, source);
-if (focusedQuestion === void 0 ? clearProposalAnswer(source) === "blocked" : edited === void 0 || edited.saveProblem !== void 0) {
-let draft2 = {
+let source = proposalAnswerSource(carriedDraft?.key ?? key, activeDraft), opener = document.activeElement, focusedQuestion = editingAnswer === void 0 && decisionKey === activeQuestionKey ? activeQuestion : void 0, discarded = focusedQuestion === void 0 ? void 0 : onDraft({ choice: "", words: "" }, focusedQuestion.text, source), saveProblem = focusedQuestion === void 0 ? discardProposalAnswer(source) : discarded === void 0 ? "clear_storage" : discarded.saveProblem;
+if (saveProblem !== void 0 && saveProblem !== "clear_changed") {
+setInlineDrafts((current) => ({ ...current, [key]: {
 ...activeDraft,
 earlier: carriedDraft === void 0 ? activeDraft.earlier : source,
 carryFailure: void 0,
-saveProblem: "clear_storage"
-};
-setInlineDrafts((current) => ({ ...current, [key]: draft2 }));
+saveProblem
+} }));
 return;
 }
-forgetDraft(key, activeDraft), finishEdit(opener), editingAnswer === void 0 && focusQuestionAfterDiscard(questionIdentity, opener);
+forgetDraft(key, activeDraft), finishEdit(opener, saveProblem === "clear_changed"), editingAnswer === void 0 && focusQuestionAfterDiscard(questionIdentity, opener);
 }
 async function saveEditedAnswer(against) {
 if (disabled || attempted === void 0 || activeQuestion === void 0 || editingAnswer === void 0 || editingUpdate !== void 0 && against === void 0) return;
 let submittedFrom = document.activeElement?.closest(".answer-receipt-editor") != null ? document.activeElement : null;
 openEdit !== void 0 && setAnswerEdit(openEdit);
-let key = answerStorage(editingAnswer, editingUpdate), saved = draftChoice(editingAnswer, exactDraft, { ...activeDraft, attempt: attempted, previous: against }, editingUpdate), submitted = { key, stored: saved.stored }, result = editingUpdate === void 0 || laterAnswer !== void 0 ? await onAnswer(activeQuestion, attempted.answer, void 0, submitted) : against === void 0 ? void 0 : await onChangeAnswer(editingUpdate, against, attempted, submitted);
+let key = answerStorage(editingAnswer, editingUpdate), saved = draftChoice(editingAnswer, exactDraft, { ...activeDraft, attempt: attempted, previous: against }, editingUpdate), submitted = proposalAnswerSource(key, saved), result = editingUpdate === void 0 || laterAnswer !== void 0 ? await onAnswer(activeQuestion, attempted.answer, void 0, submitted) : against === void 0 ? void 0 : await onChangeAnswer(editingUpdate, against, attempted, submitted);
 result?.ok ? (forgetDraft(key, saved), finishEdit(submittedFrom)) : result !== void 0 && !result.ok && (isAnswerChangeConflict(result.body) ? (queueAnswerFocus("comparison", submittedFrom), recordAnswerRefusal(key, saved, result.body), setAnswerEdit((current) => current?.scope !== editScope || current.key !== editingAnswer ? current : { ...current, error: void 0, later: void 0 })) : setAnswerEdit((current) => current?.scope !== editScope || current.key !== editingAnswer ? current : result.body?.name === "answer_update_started" ? { ...current, later: attempted, error: void 0 } : { ...current, error: result.message }));
 }
 function reviewSavedAnswer(conflict) {
-let { decision_key: key, update_id: updateID } = conflict, nextReceipt = { kind: "update", updateID }, editorKey = answerStorage(key, editingUpdate), source = { key: carriedDraft?.key ?? activeDraft.earlier?.key ?? editorKey, stored: activeDraft.stored }, draft2 = { ...activeDraft, earlier: carriedDraft === void 0 ? activeDraft.earlier : source }, destination = answerStorage(key, updateID), next = carryProposalAnswer(draft2, source, destination, conflict, activeQuestion?.text);
+let { decision_key: key, update_id: updateID } = conflict, nextReceipt = { kind: "update", updateID }, editorKey = answerStorage(key, editingUpdate), source = proposalAnswerSource(carriedDraft?.key ?? editorKey, activeDraft), draft2 = { ...activeDraft, earlier: carriedDraft === void 0 ? activeDraft.earlier : source }, destination = answerStorage(key, updateID), next = carryProposalAnswer(draft2, source, destination, conflict, activeQuestion?.text);
 if (!next.carried) {
 setInlineDrafts((current) => ({ ...current, [editorKey]: next.draft }));
 return;
@@ -140717,6 +140733,7 @@ kind
 ) : null;
 }, statusNotices = /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(import_jsx_runtime113.Fragment, { children: [
 savedReceipt === null ? updateNotice : void 0,
+openEdit?.keptNewerDraft ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "overview-status", role: "status", children: proposalAnswerDiscardChanged }) : null,
 snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "overview-status", children: "Showing the last evaluated design." }) : null,
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
 /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(EarlierCorrectionDrafts, { scope: draftScope, changeID, current: version2 }, changeID),
@@ -143884,7 +143901,7 @@ return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.d
 let { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
 getAddress: () => address,
 setAddress: (next) => {
-visit2++, verdictSetAside = void 0, currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design"), adoption.followAddress(workspaceURL(address), workspaceURL(next), showsOpenBuild(next, workspace?.open_build)), address = next;
+visit2++, verdictSetAside = void 0, answerDraft?.value.saveProblem === "clear_changed" && (answerDraft = null), currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design"), adoption.followAddress(workspaceURL(address), workspaceURL(next), showsOpenBuild(next, workspace?.open_build)), address = next;
 },
 setSelected: (content) => {
 selected = content;

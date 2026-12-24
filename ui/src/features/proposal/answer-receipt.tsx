@@ -3,8 +3,8 @@ import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { designChangePosition, formatChangedDocTitle } from "../../domain/design-path";
 import type { AnswerReceiptAddress, WorkspaceAddress } from "../../domain/journey";
 import {
-  carryProposalAnswer, clearProposalAnswer, editProposalAnswer, hasProposalAnswerDraft, proposalAnswerDiscardTarget, proposalAnswerEditTarget,
-  proposalAnswerSaveNotice, proposalDecisionStorageKey, readProposalAnswer, saveProposalAnswerComparison,
+  carryProposalAnswer, discardProposalAnswer, editProposalAnswer, hasProposalAnswerDraft, proposalAnswerEditTarget, proposalAnswerSource,
+  proposalAnswerDiscardChanged, proposalAnswerSaveNotice, proposalDecisionStorageKey, readProposalAnswer, saveProposalAnswerComparison,
   type StoredProposalAnswer, type SubmittedAnswerDraft,
 } from "../../domain/proposal-answer-storage";
 import type { Outcome } from "../../transport";
@@ -310,6 +310,7 @@ export function AnswerReceipt({
   const draftDialogID = "workspace-receipt-unsent-change";
   const [changesOpen, setChangesOpen] = useState(false);
   const [draft, setDraft] = useState<OpenReceiptDraft>();
+  const [keptNewerDraft, setKeptNewerDraft] = useState<string>();
   const attemptedAnswer = draft?.value.attempt?.answer;
   const shownChoice = attemptedAnswer?.type === "custom_answer" ? undefined : attemptedAnswer;
   const hasVisibleWords = draft !== undefined && shownChoice === undefined && draft.value.words.trim() !== "";
@@ -340,6 +341,7 @@ export function AnswerReceipt({
   }, [editing]);
 
   async function openDraft(choice: ReceiptChoice, storage: string, saved: StoredProposalAnswer) {
+    setKeptNewerDraft(undefined);
     const opened: OpenReceiptDraft = { choice, storage, value: saved,
       check: { state: draftActions === undefined ? "unavailable" : "checking" }, sending: false };
     setDraft(opened);
@@ -365,7 +367,7 @@ export function AnswerReceipt({
     const sending = { ...draft, sending: true, error: undefined };
     setDraft(sending);
     const attempt = { decision_key: draft.choice.key, answer };
-    const result = await draftActions.send(draft.check.revision, attempt, { key: draft.storage, stored: draft.value.stored });
+    const result = await draftActions.send(draft.check.revision, attempt, proposalAnswerSource(draft.storage, draft.value));
     if (result?.ok) {
       setDraft((value) => value === sending ? undefined : value);
     } else if (result !== undefined && isAnswerChangeConflict(result.body)) {
@@ -382,7 +384,7 @@ export function AnswerReceipt({
     const { update_id: updateID, decision_key: key } = conflict;
     const revision = draft.check.revision;
     const storage = proposalDecisionStorageKey(draftScope, changeID, revision, key, updateID);
-    const next = carryProposalAnswer(draft.value, { key: draft.storage, stored: draft.value.stored }, storage, conflict, draft.choice.question);
+    const next = carryProposalAnswer(draft.value, proposalAnswerSource(draft.storage, draft.value), storage, conflict, draft.choice.question);
     if (!next.carried) {
       setDraft({ ...draft, error: undefined, value: next.draft });
       return;
@@ -393,8 +395,13 @@ export function AnswerReceipt({
 
   function discardDraft() {
     if (draft === undefined) return;
-    if (clearProposalAnswer(proposalAnswerDiscardTarget(draft.storage, draft.value)) !== "blocked") setDraft(undefined);
-    else setDraft({ ...draft, error: undefined, value: { ...draft.value, carryFailure: undefined, saveProblem: "clear_storage" } });
+    const saveProblem = discardProposalAnswer(proposalAnswerSource(draft.storage, draft.value));
+    if (saveProblem === "clear_storage") {
+      setDraft({ ...draft, error: undefined, value: { ...draft.value, carryFailure: undefined, saveProblem } });
+      return;
+    }
+    if (saveProblem === "clear_changed") setKeptNewerDraft(draft.storage);
+    setDraft(undefined);
   }
 
   return (
@@ -427,6 +434,7 @@ export function AnswerReceipt({
               <div className="answer-receipt-choice">
                 {choice.question === undefined ? null : <span id={label}>{choice.question}</span>}
                 {comparing ? null : <strong id={choice.question === undefined ? label : undefined}>{choice.answer}</strong>}
+                {keptNewerDraft === storage ? <p className="overview-status" role="status">{proposalAnswerDiscardChanged}</p> : null}
               </div>
               {editing === choice.key ? null : hasDraft && (waiting || applied !== undefined || failedChoices.includes(choice)) ? (
                 <Button variant="ghost" disabled={applied === undefined && disabled}

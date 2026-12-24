@@ -9560,7 +9560,7 @@ test("a failed answer draft clear warns about saved words returning", () => {
 
 test("discard targets the last observed answer after a refused write or clear", () => {
   const stored = new Map();
-  const { clearProposalAnswer, editProposalAnswer, proposalAnswerDiscardTarget, readProposalAnswer } =
+  const { discardProposalAnswer, editProposalAnswer, proposalAnswerSource, readProposalAnswer } =
     bundleChannelModule("src/domain/proposal-answer-storage.ts", stored);
   const key = "proposal-answer";
   const words = (text) => ({ choice: "custom", words: text });
@@ -9570,7 +9570,7 @@ test("discard targets the last observed answer after a refused write or clear", 
   const failedWrite = editProposalAnswer({ key, stored: initial.stored }, words("My attempted edit."));
   assert.equal(failedWrite.saveProblem, "storage");
   stored.set = Map.prototype.set;
-  assert.equal(clearProposalAnswer(proposalAnswerDiscardTarget(key, failedWrite)), "cleared");
+  assert.equal(discardProposalAnswer(proposalAnswerSource(key, failedWrite)), undefined);
   assert.equal(readProposalAnswer(key).words, "", "discard removes the exact earlier saved words after a failed write");
 
   const previous = editProposalAnswer({ key }, words("A draft to clear."));
@@ -9578,13 +9578,13 @@ test("discard targets the last observed answer after a refused write or clear", 
   const failedClear = editProposalAnswer({ key, stored: previous.stored }, empty);
   assert.equal(failedClear.saveProblem, "clear_storage");
   stored.delete = Map.prototype.delete;
-  assert.equal(clearProposalAnswer(proposalAnswerDiscardTarget(key, failedClear)), "cleared");
+  assert.equal(discardProposalAnswer(proposalAnswerSource(key, failedClear)), undefined);
   assert.equal(readProposalAnswer(key).words, "", "discard retries removal even once the field is empty");
 
   const shown = editProposalAnswer({ key }, words("The text the editor opened."));
   const newer = editProposalAnswer({ key, stored: shown.stored }, words("Newer words from a different tab."));
   const stale = editProposalAnswer({ key, stored: shown.stored }, words("An unsaved edit on the old text."));
-  assert.equal(clearProposalAnswer(proposalAnswerDiscardTarget(key, stale)), "changed");
+  assert.equal(discardProposalAnswer(proposalAnswerSource(key, stale)), "clear_changed");
   assert.equal(readProposalAnswer(key).stored, newer.stored, "discard cannot remove a replacement saved by another tab");
 });
 
@@ -9674,10 +9674,26 @@ test("an occupied saved answer gives one History recovery message and allows an 
     await click("Close");
     assert.equal(JSON.parse(storage.getItem(address("applied"))).words, draft.words, "closing keeps the staged choice and words");
     await click("Unsent change · Open");
+    const storageType = window.Storage.prototype;
+    const remove = storageType.removeItem;
+    try {
+      storageType.removeItem = () => { throw new Error("Browser blocked draft removal"); };
+      await click("Discard draft");
+      assert.match(document.querySelector("dialog").textContent, /This browser couldn’t discard your draft/);
+      assert.equal(JSON.parse(storage.getItem(address("applied"))).words, draft.words);
+    } finally {
+      storageType.removeItem = remove;
+    }
     storage.setItem(address("applied"), JSON.stringify({ choice: "custom", words: "Newer draft from another tab." }));
     await click("Discard draft");
     assert.equal(JSON.parse(storage.getItem(address("applied"))).words, "Newer draft from another tab.");
     assert.equal(JSON.parse(storage.getItem(address("waiting"))).words, "Another draft.");
+    assert.equal(document.querySelector("dialog .answer-receipt-draft-body"), null, "the discarded words and Send action close");
+    assert.match(document.querySelector(".answer-receipt-choice [role=status]")?.textContent ?? "", /The newer draft is still saved/);
+    await click("Unsent change · Open");
+    assert.equal(document.querySelector('dialog textarea[aria-label="Unsent answer"]').value, "Newer draft from another tab.");
+    assert.equal(document.querySelector(".answer-receipt-choice [role=status]"), null, "opening the newer draft clears the notice");
+    await click("Close");
     storage.setItem(address("applied"), JSON.stringify(draft));
     await renderReceipt();
     await click("Unsent change · Open");
@@ -9697,6 +9713,116 @@ test("an occupied saved answer gives one History recovery message and allows an 
     assert.deepEqual(JSON.parse(storage.getItem(address("waiting"))).attempt, draft.attempt);
   } finally {
     await React.act(() => root.unmount());
+    Object.assign(globalThis, previous);
+    window.close();
+  }
+});
+
+test("the proposal editor settles only the observed draft when a write is refused", async (t) => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views", pretendToBeVisual: true });
+  const { document, localStorage: storage } = window;
+  window.HTMLCanvasElement.prototype.getContext = () => null;
+  const runtime = { window, document, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+    MutationObserver: window.MutationObserver, getComputedStyle: window.getComputedStyle, IS_REACT_ACT_ENVIRONMENT: true };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const { ProposalView } = bundleChannelModule("src/features/proposal/proposal-view.tsx", new Map(), runtime);
+  const { clearProposalAnswer, proposalDecisionStorageKey } = bundleChannelModule("src/domain/proposal-answer-storage.ts", new Map(), runtime);
+  const address = (revision, update) => proposalDecisionStorageKey("project", "change", revision, "when", update);
+  const prompt = "When should the notice go out?";
+  const original = JSON.stringify({ choice: "custom", words: "Keep the notice until noon.", question: prompt });
+  const replacement = JSON.stringify({ choice: "custom", words: "The other tab changed the text.", question: prompt });
+  const conflict = { name: "answer_changed", message: "Review the saved answer.", update_id: "waiting", decision_key: "when",
+    current_answer: { seen_revision: "current", choice: { type: "custom_answer", value: "Immediately" } } };
+  const route = { kind: "change", id: "change", proposal: { revision: "current" } };
+  const noop = () => {};
+  const storageType = window.Storage.prototype;
+  const store = storageType.setItem;
+  try {
+    for (const [name, earlier, otherTab] of [
+      ["review moves the earlier draft once", true],
+      ["review preserves another tab's earlier draft", true, "replace after send"],
+      ["an answer refusal never restores a cleared draft", true, "clear after send"],
+      ["confirmed send clears the previously observed draft", false],
+      ["confirmed send preserves a replacement already present", false, "replace before send"],
+      ["confirmed send preserves a replacement saved in flight", false, "replace after send"],
+    ]) {
+      await t.test(name, async () => {
+        storage.clear();
+        const source = address(earlier ? "earlier" : "current");
+        storage.setItem(source, original);
+        const visits = [];
+        const sent = [];
+        const root = createRoot(document.getElementById("root"));
+        async function click(label) {
+          const button = Array.from(document.querySelectorAll("button")).find((item) => item.textContent.trim() === label);
+          assert.ok(button && !button.disabled, label);
+          await React.act(() => button.click());
+        }
+        try {
+          const props = {
+            draftScope: "project", showEarlierDrafts: true, changeID: "change", draft: { choice: "", words: "" },
+            revision: { summary: "Dispatch notices", status: "needs_confirmation", request_revision: "current",
+              earlier_answer_reviews: [], question_carries: [], ambiguities: [] },
+            snapshot: { decisions: [{ key: "when", prompt, assessment: openDecisionAssessment, options: [] }], decision_answers: [],
+              decision_removals: [], flows: [], skeptic_findings: [], diagnostics: [], changes: [] },
+            designUpdates: [], questionsToAnswer: new Set(["when"]), activeNote: null,
+            agreement: { state: "blocked", prominent: false, disabled: true, updating: false,
+              includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
+              coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "change", revision: "current" } },
+            walkFlows: [], overviewAddress: route,
+            designAddress: () => route, onNavigate: (next) => visits.push(next), onToggleReview: noop,
+            onAnswer: async (_question, answer, _next, submitted) => {
+              sent.push(answer.value);
+              storageType.setItem = store;
+              if (otherTab === "replace after send") storage.setItem(source, replacement);
+              if (otherTab === "clear after send") storage.removeItem(source);
+              if (earlier) return { ok: false, body: conflict };
+              clearProposalAnswer(submitted);
+              return { ok: true, result: {} };
+            },
+          };
+          await React.act(() => root.render(React.createElement(ProposalView, props)));
+          const field = document.querySelector('textarea[aria-label="Your answer"]');
+          assert.equal(field?.value, JSON.parse(original).words);
+          if (otherTab === "replace before send") storage.setItem(source, replacement);
+          else storageType.setItem = () => { throw new Error("Browser blocked writing the draft"); };
+          const sentWords = earlier ? field.value : "Send the notice tomorrow.";
+          if (!earlier) {
+            const { set } = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value");
+            field.attachEvent = () => {};
+            field.detachEvent = () => {};
+            await React.act(() => {
+              field.focus();
+              set.call(field, sentWords);
+              field.dispatchEvent(new window.Event("input", { bubbles: true }));
+              field.dispatchEvent(new window.KeyboardEvent("keyup", { bubbles: true }));
+            });
+            const warning = otherTab === "replace before send" ? /This draft changed elsewhere/ : /This browser couldn’t save this draft/;
+            assert.match(document.querySelector(".ui-question-box [role=alert]").textContent, warning);
+          }
+          await click("Send");
+          assert.deepEqual(sent, [sentWords]);
+          if (earlier) {
+            assert.equal(storage.getItem(address("current")), null, "the refusal cannot write to the current draft slot");
+            assert.equal(storage.getItem(source), otherTab === "replace after send" ? replacement
+              : otherTab === "clear after send" ? null : original, "the refusal leaves the earlier draft alone");
+            await click("Review saved answer");
+            assert.equal(visits[0]?.proposal.receipt.updateID, "waiting");
+            assert.equal(JSON.parse(storage.getItem(address("current", "waiting"))).words, sent[0]);
+          }
+          assert.equal(storage.getItem(source), otherTab?.startsWith("replace") ? replacement : null);
+        } finally {
+          storageType.setItem = store;
+          await React.act(() => root.unmount());
+        }
+      });
+    }
+  } finally {
     Object.assign(globalThis, previous);
     window.close();
   }

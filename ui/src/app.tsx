@@ -202,6 +202,7 @@ function openWorkspace(
     setAddress: (next) => {
       visit++;
       verdictSetAside = undefined;
+      if (answerDraft?.value.saveProblem === "clear_changed") answerDraft = null;
       currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design");
       adoption.followAddress(workspaceURL(address), workspaceURL(next), showsOpenBuild(next, workspace?.open_build));
       address = next;
@@ -224,7 +225,6 @@ function openWorkspace(
     render: () => render(),
     refresh: () => { void refresh(); },
   });
-
   async function refresh(preserveStage = false, scope: "address" | "workspace" = "address"): Promise<boolean> {
     if (!sessionCtrl.isActive()) return false;
     const session = sessionCtrl.state.session;

@@ -13,8 +13,8 @@ import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath } from "../../domain/design-path";
 import { changeRevisionKey, type AnswerReceiptAddress, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
 import {
-  carryProposalAnswer, clearProposalAnswer, editProposalAnswer, hasProposalAnswerDraft, proposalAnswerDiscardTarget, proposalAnswerEditTarget,
-  proposalAnswerSaveNotice, proposalDecisionStorageKey, readProposalAnswer, saveProposalAnswerComparison,
+  carryProposalAnswer, discardProposalAnswer, editProposalAnswer, hasProposalAnswerDraft, proposalAnswerEditTarget, proposalAnswerSource,
+  proposalAnswerDiscardChanged, proposalAnswerSaveNotice, proposalDecisionStorageKey, readProposalAnswer, saveProposalAnswerComparison,
   type ProposalAnswerDraft, type ProposalAnswerEdit, type StoredProposalAnswer, type SubmittedAnswerDraft,
 } from "../../domain/proposal-answer-storage";
 import { agreementBlockerPersonText, formatBranchLabel } from "../../domain/roles";
@@ -49,6 +49,7 @@ interface AnswerEdit {
   previous?: AcceptedDecisionAnswer;
   later?: DecisionSubmission;
   error?: string;
+  keptNewerDraft?: boolean;
 }
 
 interface ProposalViewProps {
@@ -429,10 +430,10 @@ export function ProposalView({
       setPreview({ decision: activeQuestionKey, option: option.label });
     }
   }
-  function finishEdit(submittedFrom: Element | null = null) {
+  function finishEdit(submittedFrom: Element | null = null, keptNewerDraft = false) {
     queueAnswerFocus("row", submittedFrom);
-    setAnswerEdit((current) => current === undefined || current.scope === editScope && current.key === editingAnswer
-      ? { scope: editScope } : current);
+    setAnswerEdit((current) => keptNewerDraft || current === undefined || current.scope === editScope && current.key === editingAnswer
+      ? { scope: editScope, keptNewerDraft } : current);
     setPreview(undefined);
   }
   function draftChoice(
@@ -448,7 +449,6 @@ export function ProposalView({
     const next = saveProposalAnswerComparison(key, saved, conflict);
     setInlineDrafts((current) => finishInlineAnswer(current, key, saved, next));
   }
-  // Forget only the exact edit the workspace cleared.
   function forgetDraft(key: string, actedOn: StoredProposalAnswer) {
     setInlineDrafts((current) => finishInlineAnswer(current, key, actedOn));
   }
@@ -461,7 +461,7 @@ export function ProposalView({
     const key = answerStorage(question.key);
     const saved = draftChoice(question.key, exactDraft, { ...activeDraft, attempt }, undefined, carriedDraft ?? exactDraft.earlier);
     const result = await onAnswer(question, answer, nextUnansweredDecisionKey(unanswered, question.key),
-      saved.earlier ?? { key, stored: saved.stored });
+      proposalAnswerSource(key, saved));
     if (result?.ok) forgetDraft(key, saved);
     else if (result !== undefined && !result.ok && isAnswerChangeConflict(result.body)) {
       recordAnswerRefusal(key, saved, result.body);
@@ -490,20 +490,20 @@ export function ProposalView({
     }
     finishEdit();
   }
-
   function discardDraft(key: string) {
-    const source = proposalAnswerDiscardTarget(carriedDraft?.key ?? key, activeDraft);
+    const source = proposalAnswerSource(carriedDraft?.key ?? key, activeDraft);
     const opener = document.activeElement;
     const focusedQuestion = editingAnswer === undefined && decisionKey === activeQuestionKey ? activeQuestion : undefined;
-    const edited = focusedQuestion === undefined ? undefined : onDraft({ choice: "", words: "" }, focusedQuestion.text, source);
-    if (focusedQuestion === undefined ? clearProposalAnswer(source) === "blocked" : edited === undefined || edited.saveProblem !== undefined) {
-      const draft = { ...activeDraft, earlier: carriedDraft === undefined ? activeDraft.earlier : source,
-        carryFailure: undefined, saveProblem: "clear_storage" } satisfies StoredProposalAnswer;
-      setInlineDrafts((current) => ({ ...current, [key]: draft }));
+    const discarded = focusedQuestion === undefined ? undefined : onDraft({ choice: "", words: "" }, focusedQuestion.text, source);
+    const saveProblem = focusedQuestion === undefined ? discardProposalAnswer(source)
+      : discarded === undefined ? "clear_storage" : discarded.saveProblem;
+    if (saveProblem !== undefined && saveProblem !== "clear_changed") {
+      setInlineDrafts((current) => ({ ...current, [key]: { ...activeDraft,
+        earlier: carriedDraft === undefined ? activeDraft.earlier : source, carryFailure: undefined, saveProblem } }));
       return;
     }
     forgetDraft(key, activeDraft);
-    finishEdit(opener);
+    finishEdit(opener, saveProblem === "clear_changed");
     if (editingAnswer === undefined) focusQuestionAfterDiscard(questionIdentity, opener);
   }
 
@@ -514,7 +514,7 @@ export function ProposalView({
     if (openEdit !== undefined) setAnswerEdit(openEdit);
     const key = answerStorage(editingAnswer, editingUpdate);
     const saved = draftChoice(editingAnswer, exactDraft, { ...activeDraft, attempt: attempted, previous: against }, editingUpdate);
-    const submitted = { key, stored: saved.stored };
+    const submitted = proposalAnswerSource(key, saved);
     const result = editingUpdate === undefined || laterAnswer !== undefined
       ? await onAnswer(activeQuestion, attempted.answer, undefined, submitted)
       : against === undefined ? undefined : await onChangeAnswer(editingUpdate, against, attempted, submitted);
@@ -539,7 +539,7 @@ export function ProposalView({
     const { decision_key: key, update_id: updateID } = conflict;
     const nextReceipt: AnswerReceiptAddress = { kind: "update", updateID };
     const editorKey = answerStorage(key, editingUpdate);
-    const source = { key: carriedDraft?.key ?? activeDraft.earlier?.key ?? editorKey, stored: activeDraft.stored };
+    const source = proposalAnswerSource(carriedDraft?.key ?? editorKey, activeDraft);
     const draft = { ...activeDraft, earlier: carriedDraft === undefined ? activeDraft.earlier : source };
     const destination = answerStorage(key, updateID);
     const next = carryProposalAnswer(draft, source, destination, conflict, activeQuestion?.text);
@@ -750,6 +750,7 @@ export function ProposalView({
 
   const statusNotices = <>
     {savedReceipt === null ? updateNotice : undefined}
+    {openEdit?.keptNewerDraft ? <p className="overview-status" role="status">{proposalAnswerDiscardChanged}</p> : null}
     {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
     <EarlierCorrectionDrafts key={changeID} scope={draftScope} changeID={changeID} current={version} />

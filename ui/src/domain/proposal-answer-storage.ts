@@ -62,16 +62,19 @@ export interface StoredProposalAnswer extends QuestionDraft {
   saveProblem?: ProposalAnswerSaveProblem;
   // carryFailure records why the editor could not open the saved answer with this draft.
   carryFailure?: { reason: "changed" | "storage"; sourceSaved: boolean };
-  // unsavedFrom is the value the editor saw before the write failed.
-  // It can authorize another edit, but never a submission result or cleanup.
+  // unsavedFrom is the value the editor saw before the write failed. A later
+  // deliberate action can compare it. An asynchronous refusal cannot save it.
   unsavedFrom?: string;
 }
 
 export type ProposalAnswerEdit = QuestionDraft & Pick<StoredProposalAnswer, "attempt" | "previous" | "conflict">;
-export type ProposalAnswerSaveProblem = "changed" | "storage" | "clear_storage";
+export type ProposalAnswerSaveProblem = "changed" | "storage" | "clear_storage" | "clear_changed";
 
 // proposalAnswerDiscardFailure explains why the draft stayed visible after Discard draft.
 export const proposalAnswerDiscardFailure = "This browser couldn’t discard your draft.";
+
+// proposalAnswerDiscardChanged explains how to find a replacement left by a discard.
+export const proposalAnswerDiscardChanged = "The newer draft is still saved.";
 
 // SubmittedAnswerDraft identifies the value before the person acted on it.
 export type SubmittedAnswerDraft = Pick<ProposalAnswerDraft, "key" | "stored">;
@@ -81,8 +84,9 @@ export function proposalAnswerEditTarget(key: string, draft: StoredProposalAnswe
   return { key, stored: draft.stored ?? draft.unsavedFrom };
 }
 
-// proposalAnswerDiscardTarget identifies the last saved value the editor saw, including a carried draft.
-export function proposalAnswerDiscardTarget(key: string, draft: StoredProposalAnswer): SubmittedAnswerDraft {
+// proposalAnswerSource keeps the last observed value with its key when the
+// person sends, moves, or discards a draft. The storage owner checks both.
+export function proposalAnswerSource(key: string, draft: StoredProposalAnswer): SubmittedAnswerDraft {
   return draft.earlier ?? proposalAnswerEditTarget(key, draft);
 }
 
@@ -97,8 +101,8 @@ export function editProposalAnswer(
   const { choice, words, attempt, previous, conflict } = answer;
   const draft = { choice, words, question, attempt, previous, conflict };
   if (!hasProposalAnswerDraft(draft)) {
-    const source = earlier ?? { key, stored: shown };
-    return clearProposalAnswer(source) === "blocked" ? { ...draft, earlier, saveProblem: "clear_storage", unsavedFrom: shown } : draft;
+    const saveProblem = discardProposalAnswer(earlier ?? { key, stored: shown });
+    return saveProblem === undefined ? draft : { ...draft, earlier, saveProblem, unsavedFrom: shown };
   }
   try {
     const storage = window.localStorage;
@@ -170,6 +174,15 @@ export function proposalAnswerSaveNotice(
 // hasProposalAnswerDraft includes an attempted option as well as typed words.
 export function hasProposalAnswerDraft(draft: StoredProposalAnswer): boolean {
   return draft.words !== "" || draft.attempt !== undefined;
+}
+
+// discardProposalAnswer gives the editor a reason when its observed draft
+// could not be cleared. An independently saved replacement stays available.
+export function discardProposalAnswer(source: SubmittedAnswerDraft): "clear_storage" | "clear_changed" | undefined {
+  const result = clearProposalAnswer(source);
+  if (result === "changed") return "clear_changed";
+  if (result === "blocked") return "clear_storage";
+  return undefined;
 }
 
 // clearProposalAnswer clears the observed value, leaves a replacement in place,

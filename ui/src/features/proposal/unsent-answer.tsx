@@ -1,7 +1,8 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button, ProjectChannelAudience, WorkspaceLink } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
-import { clearProposalAnswer, proposalAnswerDiscardFailure, type ProposalAnswerDraft } from "../../domain/proposal-answer-storage";
+import { clearProposalAnswer, proposalAnswerDiscardChanged, proposalAnswerDiscardFailure,
+  type ProposalAnswerDraft } from "../../domain/proposal-answer-storage";
 
 type EarlierDraftDelivery =
   | { kind: "sent" }
@@ -22,11 +23,13 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
 }) {
   const questionID = useId();
   const audienceID = useId();
+  const card = useRef<HTMLElement>(null);
+  const earlierLink = useRef<HTMLAnchorElement>(null);
   const [state, setState] = useState<EarlierDraftState>("idle");
   if (state === "discarded") return null;
   const sent = state === "sent";
-  const problem = state === "changed" ? "This draft changed elsewhere. Reopen this proposal to see the newer answer."
-    : state === "discard_failed" ? proposalAnswerDiscardFailure
+  const replaced = state === "changed";
+  const problem = state === "discard_failed" ? proposalAnswerDiscardFailure
       : state === "send_failed" ? "Highbay could not send the message. Try again."
         : typeof state === "object" ? state.message : undefined;
   const discard = () => {
@@ -34,6 +37,7 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
     if (sent) {
       if (result !== "blocked") setState("discarded");
     } else {
+      if (result === "changed") (earlierLink.current ?? card.current)?.focus({ preventScroll: true });
       setState(result === "blocked" ? "discard_failed" : result === "changed" ? "changed" : "discarded");
     }
   };
@@ -46,21 +50,22 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
     } else setState(delivery.kind === "delivery_unknown" ? delivery : "send_failed");
   }
   return (
-    <section className="proposal-section unsent-answer" aria-label="Saved answer draft">
+    <section ref={card} tabIndex={-1} className="proposal-section unsent-answer" aria-label="Saved answer draft">
       <p className="overview-status">{removed ? "The Architect removed this question." : "You drafted this answer on an earlier proposal."}</p>
       {draft.question === undefined ? null : <strong id={questionID}>{draft.question}</strong>}
-      <UnsentAnswerQuote words={draft.words} describedBy={draft.question === undefined ? undefined : questionID} />
+      {replaced ? null : <UnsentAnswerQuote words={draft.words} describedBy={draft.question === undefined ? undefined : questionID} />}
       {sent ? <p role="status">Sent to the Architect. This browser couldn’t clear the draft, so it may reappear when you reopen this proposal.</p>
-        : <ProjectChannelAudience id={audienceID} notify="Architect and anyone you @mention" />}
+        : replaced ? null : <ProjectChannelAudience id={audienceID} notify="Architect and anyone you @mention" />}
       <div className="workspace-actions">
-        {draft.revision === currentRevision ? null : <WorkspaceLink variant="quiet"
+        {draft.revision === currentRevision ? null : <WorkspaceLink ref={earlierLink} variant="quiet"
           address={{ kind: "change", id: changeID, proposal: { revision: draft.revision, saved: true } }}
           onNavigate={onNavigate}>Read the earlier proposal</WorkspaceLink>}
-        {sent ? null : <Button variant="secondary" disabled={disabled || state === "sending"} aria-describedby={audienceID} onClick={() => void send()}>
+        {sent || replaced ? null : <Button variant="secondary" disabled={disabled || state === "sending"} aria-describedby={audienceID} onClick={() => void send()}>
           {state === "sending" ? "Sending…" : "Send as a new message"}
         </Button>}
-        <Button variant="ghost" disabled={state === "sending"} onClick={discard}>Discard draft</Button>
+        {replaced ? null : <Button variant="ghost" disabled={state === "sending"} onClick={discard}>Discard draft</Button>}
       </div>
+      {replaced ? <p className="overview-status" role="status">{proposalAnswerDiscardChanged}</p> : null}
       {problem === undefined ? null : <p className="workspace-error" role="alert">{problem}</p>}
     </section>
   );
