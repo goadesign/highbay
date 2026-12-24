@@ -109,6 +109,8 @@ outside().dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bu
 await until(() => row(input.missingPath) && !row(input.refundsPath), "the rule did not go directly to its affected file");
 open(row(input.missingPath));
 await until(() => page.$('.dp [role="alert"]') && button("Try again"), "the unavailable file did not show a specific failure");
+expect(page.$('.dp [role="alert"]').textContent === "Highbay could not read this file from the checked commit.",
+  "the read failure is not the server's complete sentence");
 expect(!page.$(".source-code"), "the missing file showed another file’s text");
 page.$('button[aria-label="Back to affected files"]').click();
 await until(() => page.doc.activeElement === row(input.missingPath), "Back lost the selected rule and file");

@@ -218,13 +218,13 @@ function AffectedSource({ path, selection, request, disabled, recovery, recovery
   if (state.ok) return "version" in state.result
     ? <RepositoryFindingSource file={state.result} /> : <ServiceImportSource file={state.result} />;
   const stale = staleEvidence(state);
-  return <>
+  return <div className="adoption-file-content">
     <p className="workspace-error" role="alert">{state.message}</p>
     <Button variant="secondary" disabled={disabled} onClick={stale ? recovery : () => {
       setState(undefined);
       setAttempt(attempt + 1);
     }}>{stale ? recoveryLabel : "Try again"}</Button>
-  </>;
+  </div>;
 }
 
 // readPage translates the two owner-authorized HTTP results to the same list

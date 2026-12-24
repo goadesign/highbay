@@ -128178,7 +128178,7 @@ controller.signal.aborted || (!result.ok && staleEvidence(result) && onStale(res
 }, [attempt, onStale, path, request, selection]), state === void 0) return /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("p", { role: "status", children: "Loading file\u2026" });
 if (state.ok) return "version" in state.result ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(RepositoryFindingSource, { file: state.result }) : /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(ServiceImportSource, { file: state.result });
 let stale = staleEvidence(state);
-return /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(import_jsx_runtime77.Fragment, { children: [
+return /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "adoption-file-content", children: [
 /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("p", { className: "workspace-error", role: "alert", children: state.message }),
 /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "secondary", disabled, onClick: stale ? recovery : () => {
 setState(void 0), setAttempt(attempt + 1);

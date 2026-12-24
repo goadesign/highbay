@@ -114,7 +114,7 @@ func (c *ControlPlane) GetServiceImportFile(
 		return nil, ctx.Err()
 	}
 	if err != nil {
-		refusal := errors.New("the file could not be read from the checked commit")
+		refusal := errors.New("Highbay could not read this file from the checked commit.")
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "read checked service import file")
 		return nil, genhighbay.MakeUnavailable(refusal)

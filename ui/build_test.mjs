@@ -21365,7 +21365,7 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     assert.equal(document.activeElement === opener, true, "Close returns to the Discover action");
     await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, props)));
     await React.act(async () => fileRows()[2].click());
-    assert.match(document.querySelector('.dp-body > [role="alert"]').textContent, /replaced while reading/);
+    assert.match(document.querySelector('.dp-body > .adoption-file-content > [role="alert"]').textContent, /replaced while reading/);
     await React.act(async () => document.querySelector('button[aria-label="Back to affected files"]').click());
     assert.deepEqual(pagePaths(), [], "a stale file read invalidates its parent list");
     assert.equal(document.activeElement === button("Check again"), true, "Back focuses the recovery action for the replaced list");
