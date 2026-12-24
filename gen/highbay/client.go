@@ -962,7 +962,7 @@ func (c *Client) RestartTeamRole(ctx context.Context, p *RestartTeamRolePayload)
 // CreateTerminalTicket calls the "create_terminal_ticket" endpoint of the
 // "highbay" service.
 // CreateTerminalTicket may return the following errors:
-//   - "terminal_unavailable" (type *goa.ServiceError): The requested role has no live herdr-core terminal to attach.
+//   - "terminal_unavailable" (type *goa.ServiceError): The requested role has no live herdr-core terminal to attach, or more than one live terminal carries the agent's labels.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) CreateTerminalTicket(ctx context.Context, p *CreateTerminalTicketPayload) (res *TerminalTicketResult, err error) {
@@ -977,7 +977,7 @@ func (c *Client) CreateTerminalTicket(ctx context.Context, p *CreateTerminalTick
 // AttachRoleTerminal calls the "attach_role_terminal" endpoint of the
 // "highbay" service.
 // AttachRoleTerminal may return the following errors:
-//   - "terminal_unavailable" (type *goa.ServiceError): The requested role has no live herdr-core terminal to attach.
+//   - "terminal_unavailable" (type *goa.ServiceError): The requested role has no live herdr-core terminal to attach, or more than one live terminal carries the agent's labels.
 //   - "unprocessable" (type *goa.ServiceError): The supplied terminal ticket is expired, invalid, or already consumed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
