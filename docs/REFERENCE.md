@@ -1584,10 +1584,11 @@ For an acceptance-test check, Project and Build show the operation, build and
 report number from `tester_check_recovery` in `get_workspace`. Use **How to
 check** to identify the commands on the machine running Highbay. Confirm once
 they have ended. Highbay records the confirmation before releasing the Tester
-copy. A storage failure returns `fault` (`500`). If Project or Build still
-shows the check, confirm it again. If the warning says the Tester's working
-copy is available again, the Tester can send a fresh report. A computer restart before
-the final save reaches disk can bring back the confirmation step. If someone
+copy. Once cleanup finishes, the current Tester's assignment becomes unread
+again. The Tester receives the complete assignment and sends a fresh report
+when ready. A storage failure returns `fault` (`500`). If Project or Build still
+shows the check, confirm it again. A computer restart before the final save
+reaches disk can bring back the confirmation step. If someone
 else operates the computer running Highbay, share the build, report, start
 time, and operation ID from **How to check** and ask them to verify the
 commands ended. If the earlier Build was closed, start a Build with a Tester
@@ -5172,8 +5173,9 @@ even during shutdown. The earlier operation still holds the Tester copy if
 the verdict could not be saved or another report or Build replaced it. An
 automatic retry can reuse the copy once Highbay has established that the
 earlier commands stopped. Otherwise the owner uses
-[Confirm commands stopped](#confirm_check_stopped), then asks the Tester for
-a fresh report.
+[Confirm commands stopped](#confirm_check_stopped). After cleanup, Highbay
+offers the current Tester their assignment again. The Tester submits a fresh
+report to start the next check.
 
 Highbay never shows the output of the dependency download, which may hold
 proxy settings, so it decides whose failure a failed download is from what it
@@ -5376,7 +5378,7 @@ when it joins.
 
 | `work.state` | Meaning |
 | --- | --- |
-| `assigned` | New assignment material in `work.assignment`. `next_actions`: `report_tests_finished`, `report_progress`. |
+| `assigned` | The complete assignment in `work.assignment`, including when the owner has confirmed a stopped check and cleanup has finished. `next_actions`: `report_tests_finished`, `report_progress`. |
 | `findings` | The assignment material again, with `progress` `needs_changes` and the findings text. Same `next_actions` as `assigned`. |
 | `reported` | Highbay recorded the latest report and is checking it. `next_actions` is empty. |
 | `accepted` | The check accepted the tests: `commit` and `checked_at`. `next_actions`: `report_progress`. |
@@ -5433,7 +5435,9 @@ uses the local output record to identify obsolete files.
 Highbay marks the cycle read when its material or verdict is ready and the
 call is still open. If the Tester disconnects during preparation, Highbay
 can finish preparing the copy and save the verdict. The next read can still
-receive that result. `get_test_writer_assignment` refuses when the material steps
+receive that result. After a stopped check is confirmed and cleanup finishes,
+the reissued assignment stays available on subsequent reads until the Tester
+submits a report. `get_test_writer_assignment` refuses when the material steps
 fail: `copy_off_branch` (`409`), `working_copy_busy` (`409`) or
 `working_folder_missing` (`409`). No work, a dropped build and a replaced
 cycle are outcomes (`no_work`, `dropped`, `replaced`), not errors.
@@ -5481,7 +5485,7 @@ server can see the report and checks it once it can save its admission.
 | --- | --- |
 | `invalid_coverage` (`400`) | A statement repeats a scenario or reference, names no requirement, or names a question/example outside that scenario's candidate IDs in the assignment. Nothing is saved. |
 | `no_build` (`409`) | The open build was dropped. |
-| `assignment_unread` (`409`) | The Tester has not read the open build's assignment; call `get_test_writer_assignment` first. |
+| `assignment_unread` (`409`) | The current assignment still needs a read, or this report began before the assignment was reissued. Call `get_test_writer_assignment`, then report again. |
 | `copy_off_branch` (`409`) | `.highbay-tests` is not on `highbay/tests-<n>` or has a Git operation in progress. |
 | `working_folder_missing` (`409`) | The Tester's working folder in `.highbay-tests` is missing or not a directory. |
 | `conflict` (`409`) | The assignment is for another revision, the project uses stored verification settings, or an earlier Tester check still needs owner confirmation or cleanup. |

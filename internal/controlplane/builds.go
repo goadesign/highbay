@@ -76,6 +76,12 @@ const (
 	// testsCouldNotRun is the test writer's state after a check could not run
 	// for a cause the test writer cannot fix.
 	testsCouldNotRun = "could_not_run"
+	// testsAwaitingCheckCleanup records a stopped report after the owner
+	// confirmed that the earlier commands ended, while cleanup is in progress.
+	testsAwaitingCheckCleanup = "awaiting_check_cleanup"
+	// testsReadyToResubmit keeps the stopped verdict and gives the Tester the
+	// assignment again once the operation no longer owns its working copy.
+	testsReadyToResubmit = "ready_to_resubmit"
 	// maxCheckReason and maxCheckStep bound, in characters, the reason and
 	// the user's step of testsCouldNotRun, as the design's TestsCouldNotRun
 	// declares.
@@ -349,8 +355,6 @@ func (c *ControlPlane) builderBranchHead(ctx context.Context, saved buildFile) (
 // testWriterProgress converts the test writer's saved assignment and the
 // build's report number. A build that uses an existing suite or a configured
 // evaluator reads not_used.
-// decodeBuild accepted only the five saved states below, each with exactly
-// its fields.
 func testWriterProgress(held heldBuild) *genhighbay.TestWriterProgress {
 	saved := held.file.TestWriter
 	var tests genhighbay.WrittenTestProgress
@@ -368,10 +372,10 @@ func testWriterProgress(held heldBuild) *genhighbay.TestWriterProgress {
 		})
 	case saved.State == testsAccepted:
 		tests = genhighbay.NewWrittenTestProgressAccepted(acceptedTests(saved))
-	case saved.State == testsCouldNotRun:
+	case saved.verdictState() == testsCouldNotRun:
 		tests = genhighbay.NewWrittenTestProgressCouldNotRun(&genhighbay.TestsCouldNotRun{
 			Reason:    saved.Reason,
-			Step:      saved.Step,
+			Step:      saved.recoveryStep(),
 			CheckedAt: verdictTime(saved.CheckedAt),
 		})
 	}

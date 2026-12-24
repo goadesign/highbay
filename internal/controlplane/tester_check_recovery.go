@@ -243,12 +243,12 @@ func (c *ControlPlane) confirmTesterCheckStopped(ctx context.Context, id string)
 		if current := state.Current; current != nil {
 			switch {
 			case current.TestWriter.State == testsReported:
-				current.TestWriter.State = testsCouldNotRun
+				current.TestWriter.State = testsAwaitingCheckCleanup
 				current.TestWriter.CheckedAt = time.Now().UTC()
 				current.TestWriter.Reason = "Highbay had no saved verdict for this report when the owner confirmed the earlier commands ended."
-				current.TestWriter.Step = stepTesterReportAgain
 			case current.TestWriter.State == testsCouldNotRun && reportIdentityOf(*current) == op.Report:
-				current.TestWriter.Step = stepTesterReportAgain
+				current.TestWriter.State = testsAwaitingCheckCleanup
+				current.TestWriter.Step = ""
 			}
 		}
 	}
@@ -276,6 +276,11 @@ func (c *ControlPlane) confirmTesterCheckStopped(ctx context.Context, id string)
 // already saved, so a crash can only restore an operation safe to retire.
 func (c *ControlPlane) retireTesterConfirmation(ctx context.Context, state projectBuilds) error {
 	state.TesterCheck = nil
+	if current := state.Current; current != nil && current.TestWriter.State == testsAwaitingCheckCleanup {
+		current.TestWriter.State = testsReadyToResubmit
+		current.TestWriter.Read = false
+		current.TestWriter.OutcomeRead = false
+	}
 	err := c.cards.saveProjectBuilds(state)
 	if err == nil {
 		return nil
@@ -288,21 +293,22 @@ func (c *ControlPlane) retireTesterConfirmation(ctx context.Context, state proje
 	return testerConfirmationError(ctx, err)
 }
 
-// finishConfirmedTesterAdmission checks that cleanup can survive a restart
-// before a fresh report removes the confirmed operation from the build record.
-func (c *ControlPlane) finishConfirmedTesterAdmission(op *testerCheckOperation) error {
-	lock, held, err := lockCheckOperation(c.testerCheckDir(op.ID))
-	if held || err != nil {
-		return errors.Join(errTesterCheckHeld, err)
+// deriveTesterCleanupAssignment recognizes a stopped report the owner already
+// settled while the confirmed operation still holds cleanup. The installed
+// server recorded the report-again step before removing evidence, for either
+// the checked report or a later report queued against the same target.
+func (build *buildFile) deriveTesterCleanupAssignment(op *testerCheckOperation) {
+	if op == nil || !op.Confirmed || op.BuildNumber != build.Number ||
+		build.TestWriter.State != testsCouldNotRun || build.TestWriter.Step != stepTesterReportAgain {
+		return
 	}
-	if lock == nil {
-		return nil
+	report := op.Report
+	report.Report = build.ReportNumber
+	if build.ReportNumber < op.Report.Report || reportIdentityOf(*build) != report {
+		return
 	}
-	active, err := activeCheckEvidence(lock)
-	if active || err != nil {
-		return errors.Join(errTesterCheckHeld, err, releaseCheckLock(lock))
-	}
-	return errors.Join(c.cards.syncBuildDir(lock), releaseCheckLock(lock))
+	build.TestWriter.State = testsAwaitingCheckCleanup
+	build.TestWriter.Step = ""
 }
 
 // testerConfirmationError keeps filesystem details in the server trace and
