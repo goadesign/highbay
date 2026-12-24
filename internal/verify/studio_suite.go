@@ -365,8 +365,12 @@ func studioAuthoredDesignPatterns(stagedParentDir string) ([]string, error) {
 
 // studioGoListEnv builds a workspace-disabled, offline Go environment for
 // read-only package loads using tc's resolved toolchain and module cache.
+// GOPROXY=off alone still lets Go fetch a module that the operator's
+// GOPRIVATE or GONOPROXY names directly with Git, so GONOPROXY=none sends
+// every module to the disabled proxy.
 func studioGoListEnv(tc buildToolchain) []string {
-	env := gitenv.WithoutRedirects(os.Environ(), "GOROOT", "GOMODCACHE", "GOPROXY", "GOENV", "GOWORK", "GOFLAGS", "GOTOOLCHAIN", "CGO_ENABLED")
+	env := gitenv.WithoutRedirects(os.Environ(),
+		"GOROOT", "GOMODCACHE", "GOPROXY", "GONOPROXY", "GOENV", "GOWORK", "GOFLAGS", "GOTOOLCHAIN", "CGO_ENABLED")
 	return append(env,
 		"GOROOT="+tc.goroot,
 		"GOMODCACHE="+tc.modCache,
@@ -376,6 +380,7 @@ func studioGoListEnv(tc buildToolchain) []string {
 		"CGO_ENABLED=0",
 		"GOFLAGS=-mod=readonly",
 		"GOPROXY=off",
+		"GONOPROXY=none",
 	)
 }
 
