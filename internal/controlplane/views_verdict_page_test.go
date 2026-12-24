@@ -315,7 +315,7 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 			}, `
 let page = await openPage(origin, { link: input.link });
 const review = () => page.$('section[aria-labelledby="independent-review-title"]');
-const pending = "The independent review has yet to report on the design you agreed to.";
+const pending = "Waiting for the review.";
 const address = "/views?change=" + input.change + "&verdict=passed-build";
 await until(() => page.$('main a[href="' + address + '"]'), "the project did not link to the passing run");
 const requests = await until(() => page.$('#highbay-needs-you-toggle'), "the workspace did not open");
@@ -404,7 +404,11 @@ page.close();
 // normal waiting read when a non-primary Agreement gets a late report.
 func TestViewsPageVerdictRefreshesReviewForAnotherAgreement(t *testing.T) {
 	cp, proposal, other := agreementBeforeReviewFixture(t, pageOwner)
-	primaryProposal := saveProposedCardFixture(t, cp, pageOwner, "primary-verification-agreement", "Save the alert acknowledgement.", studioCP1Analysis())
+	primaryAnalysis := studioCP1Analysis()
+	primaryAnalysis.Summary = "Save the alert acknowledgement."
+	primaryProposal := saveProposedCardFixture(
+		t, cp, pageOwner, "primary-verification-agreement", primaryAnalysis.Summary, primaryAnalysis,
+	)
 	primary, err := cp.ConfirmIntent(asCaller(pageOwner, CallerUser), &genhighbay.ConfirmIntentPayload{
 		ChangeID: primaryProposal.ChangeID, RequestRevision: primaryProposal.RequestRevision,
 		Examples: primaryProposal.Examples, Answers: map[string]string{},
@@ -435,17 +439,23 @@ func TestViewsPageVerdictRefreshesReviewForAnotherAgreement(t *testing.T) {
 const search = "?change=" + input.primary + "&verdict=passed-build";
 const page = await openPage(origin, { link: input.link, search });
 const review = () => page.$('section[aria-labelledby="independent-review-title"]');
-const pending = "The independent review has yet to report on the design you agreed to.";
+const pending = "Waiting for the review.";
 await until(() => review()?.textContent.includes(pending), "the selected run lost its second Agreement's pending review");
+const pendingLink = review().querySelector("h3 a");
+expect(pendingLink?.textContent.trim() === input.otherSummary, "the Agreement link is missing from the pending review");
+pendingLink.focus();
 const countReads = () => page.requests.filter((item) => item.path.endsWith("/verifications/passed-build/review")).length;
 const before = countReads();
 await control(origin, "act", { key: "report-on-other-agreement" });
 await until(() => review()?.textContent.includes(input.findingTitle), "the open result missed the second Agreement's report");
 expect(!review().textContent.includes(pending), "the old pending review remained");
-const source = review().querySelector("a");
+expect(review().textContent.includes("Reviewed after agreement") && review().textContent.includes("Design defect"),
+  "the finding did not explain that it came from a review completed after Agreement");
+const source = review().querySelector("h3 a");
 expect(source?.textContent.trim() === input.otherSummary &&
   source.search === "?change=" + input.other + "&revision=" + input.otherRevision + "&version=saved",
   "the review linked to a different Agreement than the run checked");
+expect(page.win.document.activeElement === source, "the late review moved focus away from the Agreement link");
 expect(countReads() === before + 1, "the late report did not refresh the exact run once");
 expect(page.win.location.search === search, "the refresh changed the selected run");
 page.close();

@@ -350,6 +350,43 @@
   display: grid;
   gap: 8px;
 }
+
+.verification-independent-review,
+.verification-agreement-review {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--s2);
+}
+
+.verification-independent-review { gap: var(--s3); }
+
+.verification-independent-review > h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.verification-agreement-review > h3 { margin: 0; }
+
+.verification-agreement-review + .verification-agreement-review {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: var(--s3);
+}
+
+.verification-review-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.verification-agreement-review .workspace-link,
+.verification-agreements li .workspace-link {
+  min-block-size: 24px;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .verification-progress-card .progress-checklist {
   gap: 0;
 }
@@ -430,17 +467,6 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--s2);
-}
-.verification-agreements li .workspace-link {
-  padding: 0;
-  color: var(--text);
-  font-weight: 550;
-}
-.verification-agreements li .workspace-link:hover {
-  background: transparent;
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .verification-agreements li button {
   flex: none;

@@ -10665,6 +10665,39 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: grid;
     gap: 8px;
   }
+  .verification-independent-review,
+  .verification-agreement-review {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--s2);
+  }
+  .verification-independent-review {
+    gap: var(--s3);
+  }
+  .verification-independent-review > h2 {
+    margin: 0;
+    font-size: 17px;
+  }
+  .verification-agreement-review > h3 {
+    margin: 0;
+  }
+  .verification-agreement-review + .verification-agreement-review {
+    border-block-start: 1px solid var(--border);
+    padding-block-start: var(--s3);
+  }
+  .verification-review-label {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .verification-agreement-review .workspace-link,
+  .verification-agreements li .workspace-link {
+    min-block-size: 24px;
+    overflow-wrap: anywhere;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   .verification-progress-card .progress-checklist {
     gap: 0;
   }
@@ -10760,17 +10793,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     align-items: baseline;
     justify-content: space-between;
     gap: var(--s2);
-  }
-  .verification-agreements li .workspace-link {
-    padding: 0;
-    color: var(--text);
-    font-weight: 550;
-  }
-  .verification-agreements li .workspace-link:hover {
-    background: transparent;
-    color: var(--accent);
-    text-decoration: underline;
-    text-underline-offset: 3px;
   }
   .verification-agreements li button {
     flex: none;
@@ -139622,23 +139644,46 @@ approval.state === "unverified" ? /* @__PURE__ */ (0, import_jsx_runtime117.jsx)
 ] });
 }
 
-var import_jsx_runtime118 = __toESM(require_jsx_runtime());
-function AgreementReview({ evidence, showAgreement, onNavigate }) {
+var import_jsx_runtime118 = __toESM(require_jsx_runtime()), reviewFindingLabels = {
+reviewed: "Reviewed",
+defect: "Design defect",
+dissent: "Design concern",
+needs_decision: "Decision requested"
+};
+function AgreementReview({ evidence, agreementLabel, onNavigate }) {
 let late = evidence.review_after_agreement, lateFindings = late?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [];
-return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(import_jsx_runtime118.Fragment, { children: [
-showAgreement ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(WorkspaceLink, { address: agreementAddress(evidence.agreement), onNavigate, children: evidence.agreement.summary }) }) : null,
-late === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Review after agreement", children: late.reported ? lateFindings.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "check", tone: "ok", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: "The independent review finished after you agreed and reported no issues." }) }) : lateFindings.map((finding) => /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(LedgerRow, { icon: "warn", tone: "warn", children: [
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("div", { className: "verification-agreement-review", children: [
+agreementLabel === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(
+WorkspaceLink,
+{
+variant: "accent",
+proposalLink: !0,
+address: agreementAddress(evidence.agreement),
+onNavigate,
+children: agreementLabel
+}
+) }),
+late === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(import_jsx_runtime118.Fragment, { children: [
+lateFindings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { className: "verification-review-label", children: "Reviewed after agreement" }),
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Review after agreement", children: late.reported ? lateFindings.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "check", tone: "ok", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: "The independent review finished after you agreed and reported no issues." }) }) : lateFindings.map((finding) => {
+let defect = finding.kind === "defect";
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(LedgerRow, { icon: defect ? "warn" : "info", tone: defect ? "warn" : void 0, children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("strong", { children: [
+reviewFindingLabels[finding.kind],
+" \xB7 ",
+finding.title
+] }),
+renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })
+] }, finding.id);
+}) : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "info", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: "Waiting for the review." }) }) })
+] }),
+evidence.followup_defects.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(import_jsx_runtime118.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { className: "verification-review-label", children: "Open design defects" }),
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Open design defects", children: evidence.followup_defects.map((finding) => /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(LedgerRow, { icon: "warn", tone: "warn", children: [
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("strong", { children: finding.title }),
 renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })
-] }, finding.id)) : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "info", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: "The independent review has yet to report on the design you agreed to." }) }) }),
-evidence.followup_defects.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Design defects awaiting a fix", children: evidence.followup_defects.map((finding) => /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(LedgerRow, { icon: "warn", tone: "warn", children: [
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("strong", { children: finding.title }),
-renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" }),
-/* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("small", { children: [
-"Reported on proposal ",
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("code", { children: finding.reviewed_revision.slice(0, 8) })
-] })
 ] }, finding.id)) })
+] })
 ] });
 }
 function VerdictView({
@@ -139684,7 +139729,13 @@ let agreedFlows = verificationAgreedFlows(result), hasMappedFlows = agreedFlows.
 kind: "change",
 id: waiting.change_id,
 proposal: { revision: waiting.request_revision }
-}, agreements = merged?.merged_agreements ?? result.agreements, checksSummary = !checksOnly || story.state !== "recorded" ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-record", children: [
+}, agreements = merged?.merged_agreements ?? result.agreements, agreementTitles = result.agreements.map(({ summary }) => summary.trim().replace(/\s+/g, " ")), agreementTitleCounts = /* @__PURE__ */ new Map();
+for (let title of agreementTitles)
+agreementTitleCounts.set(title, (agreementTitleCounts.get(title) ?? 0) + 1);
+let agreementLabels = new Map(result.agreements.map((agreement, index2) => [
+changeRevisionKey(agreement),
+agreementTitleCounts.get(agreementTitles[index2]) === 1 ? agreement.summary : "".concat(agreement.summary, " \xB7 Agreement ").concat(index2 + 1, " of ").concat(result.agreements.length)
+])), checksSummary = !checksOnly || story.state !== "recorded" ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-record", children: [
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h2", { className: "stage-eyebrow", children: "What ran and passed" }),
 result.state.type === "completed" && result.state.value.report.counts.passed > 1 ? /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("p", { className: "overview-status", children: [
 result.state.value.report.counts.passed,
@@ -139795,7 +139846,14 @@ onNavigate
 ) })
 ] });
 }
-return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(WorkspaceStage, { layout: "split", view: "verdict", motionKey, children: [
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(
+WorkspaceStage,
+{
+layout: "split",
+view: "verdict",
+motionKey,
+proposalReadingKey: workspaceURL({ ...address, runID: result.run_id }),
+children: [
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("div", { className: "verdict-split-header", children: tabBar }),
 /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(StageLead, { children: [
 error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
@@ -139925,17 +139983,20 @@ checksOnly ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "
 ] })
 ] }) : null
 ] }),
-result.review.independent_reviews.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-record", "aria-labelledby": "independent-review-title", children: [
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h2", { id: "independent-review-title", className: "stage-eyebrow", children: "Independent review" }),
-result.review.independent_reviews.map((evidence) => /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(
+result.review.independent_reviews.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-independent-review", "aria-labelledby": "independent-review-title", children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h2", { id: "independent-review-title", children: "Independent review" }),
+result.review.independent_reviews.map((evidence) => {
+let key = changeRevisionKey(evidence.agreement);
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(
 AgreementReview,
 {
 evidence,
-showAgreement: result.agreements.length > 1,
-onNavigate
+onNavigate,
+agreementLabel: result.agreements.length > 1 ? agreementLabels.get(key) ?? evidence.agreement.summary : void 0
 },
-changeRevisionKey(evidence.agreement)
-))
+key
+);
+})
 ] }),
 approval.state === "blocked" && passed && (blocking === void 0 || update === void 0) ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { role: "status", children: approval.reason }) : null,
 update === void 0 ? null : blocking !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-update", children: [
@@ -140008,19 +140069,22 @@ repairing ? /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("ul", { className: "
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("li", { children: "This failed result stays on record for comparison." })
 ] }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("div", { className: "verification-agreements", "data-separated": repairing || void 0, children: [
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("ul", { children: agreements.map((agreement) => /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("li", { children: [
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)(WorkspaceLink, { address: agreementAddress(agreement), onNavigate, children: agreement.summary }),
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("ul", { children: agreements.map((agreement) => {
+let key = changeRevisionKey(agreement), label = agreementLabels.get(key) ?? agreement.summary;
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("li", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)(WorkspaceLink, { variant: "accent", proposalLink: !0, address: agreementAddress(agreement), onNavigate, children: label }),
 onSetAside === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(
 Button,
 {
 variant: "ghost",
 disabled: pending,
-"aria-label": "Set aside ".concat(agreement.summary),
+"aria-label": "Set aside ".concat(label),
 onClick: () => onSetAside(agreement),
 children: "Set aside"
 }
 )
-] }, JSON.stringify([agreement.change_id, agreement.request_revision]))) }),
+] }, key);
+}) }),
 /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("p", { className: "verdict-stamp", children: [
 "Check started ",
 verificationTime(result.accepted_at)
@@ -140071,7 +140135,9 @@ review === void 0 ? "Review the new destination before merging." : /* @__PURE__ 
 ] })
 }
 )
-] });
+]
+}
+);
 }
 
 var import_react86 = __toESM(require_react());
