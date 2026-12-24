@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -154,22 +155,35 @@ func TestSavedDependencyCheckResumesOnlyWhenItsGoCommandsStopped(t *testing.T) {
 // TestDependencyCheckWhoseGoCommandsMayStillRunWaitsForThePerson verifies
 // that a check whose helper ended while the check's folder still says its Go
 // commands may be running saves cleanup_failed and keeps the slot, even while
-// the server shuts down or after the checkout moved, so no check starts until
-// the owner confirms.
+// the server shuts down, after the checkout moved or when the save is
+// published but not flushed, so no check starts until the owner confirms.
+// Nothing retries a published save: the owner's confirmation alone frees the
+// slot, and a later pass could free the slot of the check the owner started
+// next.
 func TestDependencyCheckWhoseGoCommandsMayStillRunWaitsForThePerson(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		before func(t *testing.T, s *savedDependencyCheck)
+		// flushErr is what the check's finish returns: nil, or the flush
+		// failure of a published save.
+		flushErr error
 	}{
 		{name: "while serving", before: func(*testing.T, *savedDependencyCheck) {}},
 		{name: "while the server shuts down", before: func(_ *testing.T, s *savedDependencyCheck) { s.cp.cancelServer() }},
 		{name: "after the checkout moved", before: func(t *testing.T, s *savedDependencyCheck) { s.advance(t) }},
+		{name: "whose save is not flushed", before: func(t *testing.T, s *savedDependencyCheck) {
+			// A retry left scheduled would still wait when the checks settle.
+			s.cp.dependencyRecoveryRetry = time.Hour
+			failAdoptionFlushes(t, s.cp, everyAdoption)
+		}, flushErr: syscall.EIO},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newCrashedDependencyCheck(t)
 			tc.before(t, &s)
 
-			require.NoError(t, s.cp.finishAdoptionDependencyCheck(s.user, s.insp, s.pending))
+			err := s.cp.finishAdoptionDependencyCheck(s.user, s.insp, s.pending)
+			require.ErrorIs(t, err, tc.flushErr)
+			settleChecks(t, s.cp)
 			stuck := s.pending
 			stuck.State = "cleanup_failed"
 			assert.Equal(t, stuck, *s.load(t).Dependencies)
@@ -180,10 +194,63 @@ func TestDependencyCheckWhoseGoCommandsMayStillRunWaitsForThePerson(t *testing.T
 }
 
 // TestUnconfirmedDependencyCheckIsSavedOnceStorageRecovers covers a check
-// whose cleanup_failed save fails: it keeps the slot and reads as running,
-// and once the card store accepts writes again the running server saves it
-// and asks for the owner's confirmation, without a restart.
+// whose cleanup_failed save is refused before it is published: it keeps the
+// slot and reads as running, and once the card store accepts writes again the
+// running server saves it and asks for the owner's confirmation, without a
+// restart. A save that is published but not flushed settles the check as a
+// flushed one does, also when startup found the check: the owner can confirm
+// from then on, so no later pass may act on the slot.
 func TestUnconfirmedDependencyCheckIsSavedOnceStorageRecovers(t *testing.T) {
+	t.Run("while serving", testUnconfirmedDependencyCheckSavedWhileServing)
+	for _, check := range []string{"dependency check", "baseline"} {
+		t.Run("a "+check+" found at startup and saved without a flush", func(t *testing.T) {
+			s := newSavedDependencyCheck(t, func() *exec.Cmd {
+				t.Error("a check started while the saved check's Go commands may still run")
+				return exec.Command("false")
+			})
+			op := s.pending.OpID
+			if check == "baseline" {
+				saved := s.load(t)
+				op = newOperationID()
+				saved.Dependencies, saved.BaselineTarget, saved.BaselineStartedAt = nil, s.target, dependencyCheckStart
+				saved.Baseline = &genhighbay.BaselineCheck{
+					OpID: op, Commit: s.target.Commit, ModulePath: s.target.Module, State: "running",
+				}
+				require.NoError(t, s.cp.cards.saveAdoption(saved))
+			}
+			running := s.load(t)
+			markOperationActive(t, filepath.Join(s.cp.checkWorkDir, op))
+			// A folder at the staging path refuses each repository setup save
+			// before its rename, and no retry falls due during the test.
+			staging := filepath.Join(s.cp.cards.dir, adoptionStaging)
+			require.NoError(t, os.Mkdir(staging, 0o700))
+			s.opts.checkRecoveryRetry = time.Hour
+			s.restart(t)
+			assert.Equal(t, running, s.load(t), "the check still reads as running")
+			assert.Equal(t, op, s.slot())
+
+			// The next pass's save is published but not flushed.
+			restore := failAdoptionFlushes(t, s.cp, everyAdoption)
+			require.NoError(t, os.Remove(staging))
+			settled, err := s.cp.settleSavedDependencyCheck()
+			restore()
+			assert.ErrorIs(t, err, syscall.EIO)
+			assert.True(t, settled, "the owner's confirmation alone frees the slot")
+			assert.Equal(t, op, s.slot())
+			overview, err := s.cp.GetWorkspace(s.user)
+			require.NoError(t, err)
+			assert.EqualValues(t, "confirm_check_stopped", overview.Adoption.NextAction)
+			if assert.NotNil(t, overview.Adoption.UnconfirmedCheck) {
+				assert.Equal(t, op, overview.Adoption.UnconfirmedCheck.OpID)
+			}
+		})
+	}
+}
+
+// testUnconfirmedDependencyCheckSavedWhileServing refuses the cleanup_failed
+// save of a check that ends while the server runs, then lets the card store
+// accept writes again.
+func testUnconfirmedDependencyCheckSavedWhileServing(t *testing.T) {
 	s := newCrashedDependencyCheck(t)
 	require.NoError(t, os.Chmod(s.opts.CardsDir, 0o500))
 	t.Cleanup(func() { assert.NoError(t, os.Chmod(s.opts.CardsDir, 0o700)) })

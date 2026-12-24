@@ -265,9 +265,11 @@ func (c *ControlPlane) finishBaselineCheck(
 	err = c.saveBaselineOutcome(accepted, outcome)
 	if err != nil {
 		otel.Handle(err)
-		if reason := outcome.FailureReason; reason != nil && *reason == "cleanup_failed" {
+		if reason := outcome.FailureReason; !savePublished(err) && reason != nil && *reason == "cleanup_failed" {
 			// The check keeps the slot; saving it is retried until the
-			// owner can be asked to confirm.
+			// owner can be asked to confirm. A published save, flushed or
+			// not, already asks, and the owner's confirmation alone frees
+			// the slot.
 			c.work.start(checkWork, func() { c.awaitSavedDependencyCheck(true) })
 		}
 	}

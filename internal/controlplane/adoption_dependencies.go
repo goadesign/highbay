@@ -294,9 +294,11 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 	}
 	// The owner's stop ends the operation, never the save of its outcome.
 	err = c.saveAdoptionDependencyResult(context.WithoutCancel(ctx), check)
-	if err != nil && check.State == "cleanup_failed" {
+	if !savePublished(err) && check.State == "cleanup_failed" {
 		// The check keeps the slot; saving it is retried until the owner
-		// can be asked to confirm.
+		// can be asked to confirm. A published save, flushed or not, already
+		// asks: the owner's confirmation alone frees the slot, so nothing
+		// may act on it later.
 		c.work.start(checkWork, func() { c.awaitSavedDependencyCheck(true) })
 	}
 	if !savePublished(err) {
@@ -423,12 +425,15 @@ func (c *ControlPlane) awaitSavedDependencyCheck(failed bool) {
 //     so no check starts beside the saved one's commands.
 //   - A helper still holds a check saved as running (checking for the
 //     dependency check): the slot is its op.
-//   - Saving a check as cleanup_failed failed: the slot is its op.
+//   - Saving a check as cleanup_failed was refused before the save was
+//     published: the slot is its op.
 //
 // Otherwise it reports true:
 //   - A cleanup_failed check holds the slot until the owner confirms.
 //   - A check saved as running whose folder keeps its active marker or
-//     cannot be read is saved as cleanup_failed and holds the slot.
+//     cannot be read is saved as cleanup_failed and holds the slot, also
+//     when that published save could not be flushed: the owner can confirm
+//     it from then on, so no later pass may act on the slot.
 //   - A baseline saved as running whose folder is idle shows as interrupted.
 //     A later pass that found its helper holding the folder frees the slot,
 //     and the requests on the current checkout take their turn.
@@ -486,10 +491,10 @@ func (c *ControlPlane) settleSavedDependencyCheck() (settled bool, err error) {
 		c.activeAdoptionBaseline = baseline.OpID
 	case checkState == checkOperationUnconfirmed:
 		saveErr := c.saveUnconfirmedDependencyCheck(saved, *check)
-		settled, err = saveErr == nil, errors.Join(err, saveErr)
+		settled, err = savePublished(saveErr), errors.Join(err, saveErr)
 	case baselineState == checkOperationUnconfirmed:
 		saveErr := c.saveUnconfirmedBaseline(saved)
-		settled, err = saveErr == nil, errors.Join(err, saveErr)
+		settled, err = savePublished(saveErr), errors.Join(err, saveErr)
 	case check != nil && check.State == "checking":
 		// Its folder is idle. The error, if any, says only that scratch
 		// remains.

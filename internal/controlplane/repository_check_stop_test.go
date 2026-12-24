@@ -526,11 +526,12 @@ func TestUnconfirmedBaselineWaitsForTheOwner(t *testing.T) {
 
 // TestKilledBaselineHelperWaitsForTheOwner kills the helper of the
 // baseline the owner started while go test runs, so the Go command outlives
-// it. The baseline is saved as interrupted with cleanup_failed and keeps its
-// files and the check slot: Discover asks the owner to confirm that its
-// commands ended, on its commit, on a later commit and after a restart, and
-// no check starts meanwhile. The owner's confirmation removes the files and
-// offers the tests again.
+// it. The baseline is saved as interrupted with cleanup_failed, a save that
+// is published but not flushed, and keeps its files and the check slot:
+// Discover asks the owner to confirm that its commands ended, on its commit,
+// on a later commit and after a restart, and no check starts meanwhile.
+// Nothing retries the published save, so the owner's confirmation alone
+// removes the files, frees the slot and offers the tests again.
 func TestKilledBaselineHelperWaitsForTheOwner(t *testing.T) {
 	repo := realTempDir(t)
 	writeTree(t, repo, map[string]string{
@@ -544,9 +545,12 @@ func TestKilledBaselineHelperWaitsForTheOwner(t *testing.T) {
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
 		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		// A retry left scheduled would still wait when the checks settle.
+		checkRecoveryRetry: time.Hour,
 	}
 	cp := newControlPlane(t, opts)
 	killed := killCheckHelperDuringGo(t, cp, checkGo, "test")
+	restore := failAdoptionFlushes(t, cp, unconfirmedBaseline)
 	owner := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	slot := func(cp *ControlPlane) string {
 		cp.mu.Lock()
@@ -571,6 +575,7 @@ func TestKilledBaselineHelperWaitsForTheOwner(t *testing.T) {
 		require.FailNow(t, "the baseline's go test never started")
 	}
 	settleChecks(t, cp)
+	restore()
 	saved, err := cp.cards.loadAdoption()
 	require.NoError(t, err)
 	message, _ := stopUnconfirmed(errCheckCommandsMayRun, "baseline check")
