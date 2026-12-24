@@ -30,11 +30,9 @@ type (
 	// whose files Highbay has not verified are removed. Its verdict waits:
 	// startCheckHelper returns it in place of the helper's answer, and the
 	// baseline saves that answer as cleanup_pending or cleanup_unverified.
-	// Every other caller handles it as the error it was before: the helper's
-	// own error when it had one, otherwise the files it could not remove.
+	// Other callers receive the original helper error or a public cleanup
+	// message. The server traces the raw recovery details before returning it.
 	checkFilesKept struct {
-		// opID is the check's operation ID.
-		opID string
 		// result is the helper's answer when cause is nil.
 		result checkHelperResult
 		// cause is why the check has no answer: the helper's error, or why
@@ -42,9 +40,6 @@ type (
 		cause error
 		// cleanup is checkFilesPending or checkFilesUnverified.
 		cleanup checkCleanup
-		// detail says why the removal was not verified. It can name the
-		// check's folder, so it goes on the trace and never to rest.
-		detail error
 	}
 
 	// CheckOperations is what recovery found in a project's check operation
@@ -135,12 +130,12 @@ func RecoverCheckOperations(cardsDir string) (CheckOperations, error) {
 	return recoverCheckOperations(cardsDir, func(string) bool { return false })
 }
 
-// Error states why the check's answer was not used.
+// Error describes the cleanup without reporting internal recovery paths.
 func (k *checkFilesKept) Error() string {
 	if k.cause != nil {
 		return k.cause.Error()
 	}
-	return fmt.Sprintf("check %s could not remove its files: %v", k.opID, k.detail)
+	return "Highbay could not verify removal of the check's temporary files."
 }
 
 // Unwrap returns the helper's own error, so callers keep reading its service

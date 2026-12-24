@@ -102,6 +102,9 @@ const (
 	// with the check's temporary folder moved aside and nothing at its
 	// name, so the server's recovery finds the receipt but not the folder.
 	checkScratchFaultMoved = "moved"
+	// checkScratchFaultOwnerRemoved leaves an owned, nonempty directory whose
+	// missing owner record prevents the server from removing its contents.
+	checkScratchFaultOwnerRemoved = "owner record removed"
 	// checkScratchMovedSuffix ends the name the replaced and moved faults
 	// move the check's own temporary folder to.
 	checkScratchMovedSuffix = ".moved"
@@ -528,12 +531,15 @@ func failCheckScratchRemoval(lock *os.File, fault string) error {
 		if err := unix.Unlinkat(fd, checkScratchFile, 0); err != nil {
 			return err
 		}
-	case checkScratchFaultMoved, checkScratchFaultReplaced:
+	case checkScratchFaultMoved, checkScratchFaultReplaced, checkScratchFaultOwnerRemoved:
 		parent, err := abspath.Eval(tempLinkRoot)
 		if err != nil {
 			return err
 		}
 		dir := filepath.Join(parent, checkScratchLeaf(filepath.Base(lock.Name())))
+		if fault == checkScratchFaultOwnerRemoved {
+			return errors.Join(os.Remove(filepath.Join(dir, checkScratchOwner)), fmt.Errorf("%s: %s", checkScratchFault, dir))
+		}
 		if err := os.Rename(dir, dir+checkScratchMovedSuffix); err != nil {
 			return err
 		}

@@ -163,6 +163,8 @@ func TestHelperResultStandsOnceItsFilesAreRecovered(t *testing.T) {
 			opDir := filepath.Join(cp.checkWorkDir, id)
 			held := func(cleanup checkCleanup) {
 				t.Helper()
+				require.ErrorContains(t, err, "could not verify removal")
+				assert.NotContains(t, err.Error(), checkScratchFault)
 				var kept *checkFilesKept
 				require.ErrorAs(t, err, &kept)
 				assert.Equal(t, cleanup, kept.cleanup)
@@ -172,7 +174,6 @@ func TestHelperResultStandsOnceItsFilesAreRecovered(t *testing.T) {
 			}
 			switch fault {
 			case checkScratchFaultReceiptRemoved:
-				require.ErrorContains(t, err, "could not remove its files: "+checkScratchFault)
 				held(checkFilesUnverified)
 				assert.DirExists(t, scratch, "the files the helper left remain")
 				for _, receipt := range checkReceiptFiles[claimedCheckReceipt:] {
@@ -180,7 +181,6 @@ func TestHelperResultStandsOnceItsFilesAreRecovered(t *testing.T) {
 				}
 				return
 			case checkScratchFaultMoved:
-				require.ErrorContains(t, err, "could not remove its files: "+checkScratchFault)
 				held(checkFilesUnverified)
 				assert.NoDirExists(t, scratch, "nothing took the folder's name")
 				assert.DirExists(t, filepath.Join(scratch+checkScratchMovedSuffix, "src"), "the check's own files remain")
@@ -188,7 +188,6 @@ func TestHelperResultStandsOnceItsFilesAreRecovered(t *testing.T) {
 				assert.NoFileExists(t, filepath.Join(opDir, checkScratchFile))
 				return
 			case checkScratchFaultReplaced:
-				require.ErrorContains(t, err, "no longer matches its receipt")
 				held(checkFilesPending)
 				owner, readErr := os.ReadFile(filepath.Join(scratch, checkScratchOwner))
 				require.NoError(t, readErr, "the other operation's folder remains")

@@ -772,6 +772,10 @@ func checkFailureSummary(operation context.Context, err error, timeout time.Dura
 	if err == nil || expectedRequestRefusal(err) {
 		return ""
 	}
+	var kept *checkFilesKept
+	if errors.As(err, &kept) && kept.cause == nil {
+		return kept.Error()
+	}
 	switch {
 	case errors.Is(context.Cause(operation), errCheckTimeLimit):
 		return fmt.Sprintf("Stopped at its time limit of %s. Call it again; a first run may download modules.", timeout)

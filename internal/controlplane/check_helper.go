@@ -684,6 +684,19 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 	lock = nil
 	result, err := c.startCheckHelper(ctx, spec, helperLock, op)
 	if err != nil {
+		var kept *checkFilesKept
+		if errors.As(err, &kept) && kept.cause == nil {
+			switch {
+			case kept.result.Check != nil:
+				verdict := "The project check did not pass."
+				if kept.result.Check.Passed {
+					verdict = "The project check passed."
+				}
+				return result, fmt.Errorf("%s %w\nThis result cannot advance the build. Call check_project again to start a fresh check.", verdict, err)
+			case kept.result.Update != nil:
+				return result, fmt.Errorf("No Studio dependency changes were applied by this operation. %w\nCall update_dependencies again to start a fresh operation.", err)
+			}
+		}
 		return result, err
 	}
 	if result.Check != nil {
@@ -893,7 +906,7 @@ func (c *ControlPlane) startCheckHelper(
 		recoveryErr = errors.Join(errors.New(result.CleanupError), recoveryErr)
 	}
 	if cleanup != checkFilesRemoved {
-		kept := &checkFilesKept{opID: spec.OpID, cause: cause, cleanup: cleanup, detail: recoveryErr}
+		kept := &checkFilesKept{cause: cause, cleanup: cleanup}
 		if cause == nil {
 			kept.result = result
 		}
