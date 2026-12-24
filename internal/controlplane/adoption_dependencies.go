@@ -329,9 +329,9 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 		check.State = "failed"
 		check.Message += " " + unverifiedCheckCleanup + " Design needs a fresh dependency check."
 	}
-	if c.serverCtx.Err() != nil && check.State != "cleanup_failed" {
-		// Startup resumes the saved authorization if the server stopped
-		// mid-check, once the check's folder says its Go commands stopped.
+	if c.serverCtx.Err() != nil && check.State != "cleanup_failed" && !needsFreshCheck {
+		// Startup resumes an interrupted check. A returned verdict whose
+		// cleanup could not be verified still needs to reach Discover.
 		return c.serverCtx.Err()
 	}
 	// The owner's stop ends the operation, never the save of its outcome.
