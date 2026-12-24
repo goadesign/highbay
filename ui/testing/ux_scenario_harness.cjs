@@ -244,6 +244,7 @@ async function openTab(dt, browserContextId) {
     lastTeamStatus: undefined,
     lastTeamFailure: undefined,
     decisionAnswerRequests: 0,
+    answerEditRequests: 0,
     terminalLineRequests: 0,
     allCSPViolations: [],
     seenCSPKeys: new Set(),
@@ -271,6 +272,8 @@ async function openTab(dt, browserContextId) {
           tab.lastTeamFailure = undefined;
         } else if (u.pathname.endsWith("/decisions/answers") && message.params.request.method === "POST") {
           tab.decisionAnswerRequests++;
+        } else if (u.pathname.includes("/design-updates/") && u.pathname.endsWith("/answer") && message.params.request.method === "POST") {
+          tab.answerEditRequests++;
         } else if (u.pathname.startsWith("/team/agents/") && u.pathname.endsWith("/terminal-output")) {
           tab.terminalLineRequests++;
         }
@@ -8150,18 +8153,27 @@ async function typeAnswerDraft(tab, words) {
 
 // changeTakenAnswer requires explicit permission to send a second update.
 async function changeTakenAnswer(tab) {
+  const action = (label) => `[...document.querySelectorAll(".answer-receipt-editor .workspace-actions button")]
+    .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
   const url = await evaluate(tab, "location.href");
   const first = await evaluate(tab, 'document.querySelector(".answer-receipt").dataset.answerUpdate');
   const before = tab.decisionAnswerRequests;
+  const editsBefore = tab.answerEditRequests;
   await evaluate(tab, 'document.querySelector(".answer-receipt button").click()');
   const editor = await until(tab, 'document.querySelectorAll(".ui-question-pick").length === 2');
   if (editor.timed_out) throw new Error("answer-receipt: the accepted answer could not be changed");
   await evaluate(tab, 'document.querySelectorAll(".ui-question-pick")[1].click()');
-  const offer = await until(tab, 'document.querySelector(".answer-receipt-confirm")?.innerText.includes("A change will apply after it finishes")');
-  if (offer.timed_out || tab.decisionAnswerRequests !== before) {
+  const staged = await until(tab, `(${action("Save answer")})?.matches(":enabled")`);
+  if (staged.timed_out || tab.decisionAnswerRequests !== before || tab.answerEditRequests !== editsBefore) {
+    throw new Error("answer-receipt: choosing a replacement must stage it without posting");
+  }
+  await evaluate(tab, `(${action("Save answer")}).click()`);
+  const offer = await until(tab, `(${action("Send as a new answer")})?.matches(":enabled") &&
+    document.querySelector(".answer-receipt-editor")?.innerText.includes("The Architect has started on these answers.")`);
+  if (offer.timed_out || tab.decisionAnswerRequests !== before || tab.answerEditRequests !== editsBefore + 1) {
     throw new Error("answer-receipt: an already-taken update must wait for the person's confirmation before sending again");
   }
-  await evaluate(tab, 'document.querySelector(".answer-receipt-confirm button").click()');
+  await evaluate(tab, `(${action("Send as a new answer")}).click()`);
   const second = await until(tab, `(() => {
     const receipt = document.querySelector(".answer-receipt");
     return receipt?.dataset.answerUpdate && receipt.dataset.answerUpdate !== ${JSON.stringify(first)} &&
@@ -8184,8 +8196,9 @@ async function changeTakenAnswer(tab) {
   if (originalEditor.timed_out || await evaluate(tab, 'document.querySelector(".ui-question-card textarea").value') !== "") {
     throw new Error("answer-receipt: the later update's draft leaked into the original update");
   }
-  const priorValue = await evaluate(tab, 'document.querySelector(".ui-question-current")?.innerText');
-  if (priorValue !== "Current answer · One full day") {
+  const originalSelection = await evaluate(tab,
+    'document.querySelector(".answer-receipt-editor .ui-question-pick[aria-pressed=true] strong")?.textContent');
+  if (originalSelection !== "One full day") {
     throw new Error("answer-receipt: the original editor showed the other update's answer");
   }
   await navigate(tab, laterURL);
@@ -8201,8 +8214,8 @@ async function changeTakenAnswer(tab) {
   const editOriginal = await until(tab, 'document.querySelector(".ui-question-card textarea") !== null');
   if (editOriginal.timed_out) throw new Error("answer-receipt: the original editor did not open");
   await typeAnswerDraft(tab, "Check how long the original hold lasts.");
-  await evaluate(tab, 'document.querySelector(".ui-question-skip button").click()');
-  const closed = await until(tab, '!document.querySelector(".ui-question-card")');
+  await evaluate(tab, `(${action("Cancel")}).click()`);
+  const closed = await until(tab, '!document.querySelector(".answer-receipt-editor")');
   if (closed.timed_out) throw new Error("answer-receipt: closing the editor kept it open");
 }
 
