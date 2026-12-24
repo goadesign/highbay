@@ -111183,7 +111183,9 @@ step: {
 type: "string",
 enum: [
 "source",
-"modules"
+"modules",
+"dependency_source",
+"dependencies"
 ]
 }
 },
@@ -122070,21 +122072,32 @@ case "restart_check":
 return heldDesign(restartableCheck(adoption)?.check === "dependencies" ? "dependencies" : "baseline");
 }
 }
+function runningCheckFor(adoption, opID) {
+let running = adoption?.running_check;
+return running?.op_id === opID ? running : void 0;
+}
 function stoppableCheck(adoption) {
 switch (adoption?.next_action) {
 case "checking_design_dependencies": {
-let check2 = adoption.dependency_check;
-return check2?.state === "running" ? { opID: check2.op_id, check: "dependencies" } : void 0;
+let check2 = adoption.dependency_check, running = runningCheckFor(adoption, check2?.op_id);
+return check2?.state === "running" && running?.progress.type === "preparing" ? { opID: check2.op_id, check: "dependencies" } : void 0;
 }
 case "wait_for_baseline":
-return adoption.baseline?.state === "running" && adoption.running_check?.progress.type !== "unobserved" ? { opID: adoption.baseline.op_id, check: "baseline" } : void 0;
+return adoption.baseline?.state === "running" && runningCheckFor(adoption, adoption.baseline.op_id)?.progress.type !== "unobserved" ? { opID: adoption.baseline.op_id, check: "baseline" } : void 0;
 }
 }
 function runningCheckStatus({ progress }, lastHeard = !1) {
 let heard = lastHeard ? " when last heard" : "";
 switch (progress.type) {
-case "preparing":
-return "".concat(progress.value.step === "source" ? "Copying the committed module" : "Downloading Go modules").concat(heard, ".");
+case "preparing": {
+let steps = {
+source: "Copying the committed module",
+modules: "Downloading Go modules",
+dependency_source: "Preparing the repository for the dependency check",
+dependencies: "Checking Go dependencies"
+};
+return "".concat(steps[progress.value.step]).concat(heard, ".");
+}
 case "testing": {
 let { finished, failed } = progress.value;
 if (finished === 0)
@@ -122096,7 +122109,7 @@ case "unobserved":
 return "Started before this Highbay server started.";
 }
 }
-var unobservedCheckDetail = "This server can't follow or stop it. Highbay shows its outcome once the check's files are released.";
+var unobservedCheckDetail = "This server can\u2019t follow or stop it. Discover updates once the check\u2019s files are released.";
 function restartableCheck(adoption) {
 return adoption?.next_action === "restart_check" ? checkoutStoppedCheck(adoption) : void 0;
 }
@@ -122328,14 +122341,16 @@ detail: recovery.summary.text,
 stale: !1
 };
 switch (baseline.state) {
-case "running":
+case "running": {
+let running = runningCheckFor(adoption, baseline.op_id);
 return {
 badgeVariant: "accent",
 badgeLabel: "Running",
 heading: "Baseline tests",
-detail: adoption.running_check === void 0 ? "These tests show which failures were already present before your change." : runningCheckStatus(adoption.running_check),
+detail: running === void 0 ? "These tests show which failures were already present before your change." : runningCheckStatus(running),
 stale: !1
 };
+}
 case "stopping":
 return {
 badgeVariant: "accent",
@@ -125213,15 +125228,63 @@ outputRef: output2
 ] });
 }
 
-var import_react39 = __toESM(require_react());
-var import_jsx_runtime62 = __toESM(require_jsx_runtime()), checkActionLabels = {
+var import_react40 = __toESM(require_react());
+
+var import_react39 = __toESM(require_react()), staleAfterMS = 1e4, contact, staleTimer, listeners2 = /* @__PURE__ */ new Set();
+function confirmServerContact(shown2, answered = shown2?.version, now = Date.now()) {
+shown2 === null || shown2.version !== answered || (clearTimeout(staleTimer), contact = { opID: shown2.adoption?.running_check?.op_id, at: now, state: "recent" }, staleTimer = setTimeout(markStale, staleAfterMS), publish2());
+}
+function loseServerContact() {
+clearTimeout(staleTimer), staleTimer = void 0, !(contact === void 0 || contact.state === "reconnecting") && (contact = { ...contact, state: "reconnecting" }, publish2());
+}
+function useServerContact() {
+return (0, import_react39.useSyncExternalStore)(subscribe3, () => contact, () => {
+});
+}
+function contactTime(at4) {
+return new Date(at4).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+}
+function markStale() {
+staleTimer = void 0, contact?.state === "recent" && (contact = { ...contact, state: "stale" }, publish2());
+}
+function subscribe3(listener) {
+return listeners2.add(listener), () => listeners2.delete(listener);
+}
+function publish2() {
+for (let listener of listeners2) listener();
+}
+
+var import_jsx_runtime62 = __toESM(require_jsx_runtime());
+function RunningCheckBadge({ running }) {
+switch (checkContact(useServerContact(), running)?.state) {
+case "reconnecting":
+return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "warning", children: "Reconnecting" });
+case "stale":
+return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "outline", children: "No recent update" });
+default:
+return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "accent", children: "Running" });
+}
+}
+function RunningCheckNotice({ running, id, outdated, holds }) {
+let contact2 = checkContact(useServerContact(), running), reconnecting = contact2?.state === "reconnecting", progress = running === void 0 ? void 0 : runningCheckStatus(running, reconnecting), unobserved = running?.progress.type === "unobserved", wait = reconnecting ? unobserved ? "Reconnecting to Highbay." : "Stop is available after reconnecting." : contact2?.state === "stale" ? "Waiting for an update from Highbay." : unobserved ? unobservedCheckDetail : void 0, status = outdated ?? [progress, wait].filter(Boolean).join(" "), contactLine = contact2 === void 0 ? void 0 : "".concat(contact2.state === "recent" ? "Contact" : "Last contact", " with Highbay ").concat(contactTime(contact2.at)), observation = [outdated === void 0 ? void 0 : progress, contactLine].filter(Boolean).join(" ");
+return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)(import_jsx_runtime62.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { id, className: "adoption-baseline-copy", role: running === void 0 ? "status" : void 0, tabIndex: -1, children: status }),
+observation === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", children: observation }),
+holds === void 0 || reconnecting ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", children: holds })
+] });
+}
+function checkContact(contact2, running) {
+return running !== void 0 && contact2?.opID === running.op_id ? contact2 : void 0;
+}
+
+var import_jsx_runtime63 = __toESM(require_jsx_runtime()), checkActionLabels = {
 dependencies: { stop: "Stop dependency check", restart: "Restart dependency check" },
 baseline: { stop: "Stop tests", restart: "Restart tests" }
 };
 function RepositoryCheckButtons({ stop, restart, controls, disabled, describedBy }) {
 let { changeFor, onStop, onRestart, takeRestartFocus } = controls, stopping = stop === void 0 ? void 0 : changeFor(stop.opID)?.pending, restarting = restart === void 0 ? void 0 : changeFor(restart.opID)?.pending;
-return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)(import_jsx_runtime62.Fragment, { children: [
-stop === void 0 || onStop === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(
+return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)(import_jsx_runtime63.Fragment, { children: [
+stop === void 0 || onStop === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
 Button,
 {
 variant: "secondary",
@@ -125231,7 +125294,7 @@ onClick: () => onStop(stop),
 children: stopping === "stop" ? "Stopping\u2026" : checkActionLabels[stop.check].stop
 }
 ),
-restart === void 0 || onRestart === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(
+restart === void 0 || onRestart === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
 Button,
 {
 ref: (button) => {
@@ -125249,13 +125312,21 @@ children: restarting === "restart" ? "Restarting\u2026" : checkActionLabels[rest
 ] });
 }
 function DependencyCheckSection({ adoption, openRequest, controls, disabled }) {
-let noticeID = (0, import_react39.useId)(), stoppable = controls.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = controls.onRestart === void 0 ? void 0 : restartableCheck(adoption), stop = stoppable?.check === "dependencies" ? stoppable : void 0, restart = restartable?.check === "dependencies" ? restartable : void 0;
+let noticeID = (0, import_react40.useId)(), stoppable = controls.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = controls.onRestart === void 0 ? void 0 : restartableCheck(adoption), stop = stoppable?.check === "dependencies" ? stoppable : void 0, restart = restartable?.check === "dependencies" ? restartable : void 0;
 if (!(adoption.next_action === "checking_design_dependencies" && controls.onStop !== void 0) && restart === void 0) return null;
-let held = restart !== void 0 || adoption.dependency_check?.state === "stopping", shown2 = stop ?? restart, error62 = shown2 === void 0 ? null : controls.changeFor(shown2.opID)?.error ?? null, notice = held ? heldDesign("dependencies", openRequest) : [designStartNotice(adoption), stop === void 0 ? void 0 : stopHoldsDesign("dependencies")].filter(Boolean).join(" ");
-return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("div", { className: "adoption-baseline", "aria-label": "Design dependency check", children: [
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", id: noticeID, role: "status", tabIndex: -1, children: notice }),
-error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
-stop === void 0 && restart === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(
+let observation = runningCheckFor(adoption, adoption.dependency_check?.op_id), held = restart !== void 0 || adoption.dependency_check?.state === "stopping", shown2 = stop ?? restart, error62 = shown2 === void 0 ? null : controls.changeFor(shown2.opID)?.error ?? null, notice = held ? heldDesign("dependencies", openRequest) : designStartNotice(adoption);
+return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-baseline", "aria-label": "Design dependency check", children: [
+/* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
+RunningCheckNotice,
+{
+running: observation,
+id: noticeID,
+outdated: observation === void 0 ? notice : void 0,
+holds: stop === void 0 ? void 0 : stopHoldsDesign("dependencies")
+}
+),
+error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
+stop === void 0 && restart === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
 RepositoryCheckButtons,
 {
 stop,
@@ -125268,10 +125339,10 @@ describedBy: noticeID
 ] });
 }
 
-var import_react40 = __toESM(require_react());
-var import_jsx_runtime63 = __toESM(require_jsx_runtime());
+var import_react41 = __toESM(require_react());
+var import_jsx_runtime64 = __toESM(require_jsx_runtime());
 function useRepositoryRecheck(onRefresh) {
-let [check2, setCheck] = (0, import_react40.useState)();
+let [check2, setCheck] = (0, import_react41.useState)();
 function recheck(from) {
 let pending = { from, read: !1 };
 setCheck(pending), onRefresh().then((shown2) => setCheck((current) => current !== pending ? current : shown2 ? { from, read: !0 } : void 0));
@@ -125297,85 +125368,38 @@ return;
 }
 }
 function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, hasUnsavedRequest, onRefresh, renderFindingFiles }) {
-let headingID2 = (0, import_react40.useId)(), { check: check2, recheck } = useRepositoryRecheck(onRefresh), { repository } = adoption, commitShort = shortCommit(repository.commit), fixes = blockers.map((finding) => blockerFix(finding.code, repository.source)), single = blockers.length === 1, singleFix = fixes[0], heading = single ? singleFix === void 0 ? blockers[0].title : "".concat(singleFix.action, " to continue") : "Fix these to continue", Heading = inFeatureBrief ? "h2" : "h1", needsCommitReminder = fixes.every((fix) => fix?.needsCommitReminder === !0), relatedFindings = repository.findings.filter(({ severity, files }) => severity === "warning" && files.type === "listed"), checking = check2?.read === !1, stillBlocked = check2?.read === !0 && check2.from !== adoption && check2.from.repository.commit === repository.commit;
-return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("section", { className: "adoption-blockers", "aria-labelledby": headingID2, children: [
-repository.module_path === void 0 && commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-meta", children: [
-repository.module_path === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("code", { children: repository.module_path }),
-commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("span", { children: [
+let headingID2 = (0, import_react41.useId)(), { check: check2, recheck } = useRepositoryRecheck(onRefresh), { repository } = adoption, commitShort = shortCommit(repository.commit), fixes = blockers.map((finding) => blockerFix(finding.code, repository.source)), single = blockers.length === 1, singleFix = fixes[0], heading = single ? singleFix === void 0 ? blockers[0].title : "".concat(singleFix.action, " to continue") : "Fix these to continue", Heading = inFeatureBrief ? "h2" : "h1", needsCommitReminder = fixes.every((fix) => fix?.needsCommitReminder === !0), relatedFindings = repository.findings.filter(({ severity, files }) => severity === "warning" && files.type === "listed"), checking = check2?.read === !1, stillBlocked = check2?.read === !0 && check2.from !== adoption && check2.from.repository.commit === repository.commit;
+return /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("section", { className: "adoption-blockers", "aria-labelledby": headingID2, children: [
+repository.module_path === void 0 && commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div", { className: "adoption-meta", children: [
+repository.module_path === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("code", { children: repository.module_path }),
+commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("span", { children: [
 "Commit ",
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("code", { children: commitShort })
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("code", { children: commitShort })
 ] })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Heading, { id: headingID2, children: heading }),
-single ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(BlockerEvidence, { finding: blockers[0], renderFindingFiles }) : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("ul", { className: "adoption-blocker-list", children: blockers.map((finding, index2) => /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("li", { children: [
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("h3", { children: fixes[index2]?.action ?? finding.title }),
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)(BlockerEvidence, { finding, renderFindingFiles })
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Heading, { id: headingID2, children: heading }),
+single ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(BlockerEvidence, { finding: blockers[0], renderFindingFiles }) : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("ul", { className: "adoption-blocker-list", children: blockers.map((finding, index2) => /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("li", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("h3", { children: fixes[index2]?.action ?? finding.title }),
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)(BlockerEvidence, { finding, renderFindingFiles })
 ] }, finding.code)) }),
-needsCommitReminder ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { children: single ? "Commit the fix, then check again." : "Commit the fixes, then check again." }) : null,
-hasUnsavedRequest ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { children: "Your draft will be here when you can continue." }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Button, { variant: "primary", disabled: disabled || checking, onClick: () => recheck(adoption), children: checking ? "Checking\u2026" : "Check again" }),
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "adoption-blocker-status", role: "status", children: stillBlocked ? commitShort === void 0 ? "The repository still has no commit." : "Commit ".concat(commitShort, " still has ").concat(single ? "this problem" : "these problems", ".") : null })
+needsCommitReminder ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { children: single ? "Commit the fix, then check again." : "Commit the fixes, then check again." }) : null,
+hasUnsavedRequest ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { children: "Your draft will be here when you can continue." }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div", { className: "adoption-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Button, { variant: "primary", disabled: disabled || checking, onClick: () => recheck(adoption), children: checking ? "Checking\u2026" : "Check again" }),
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "adoption-blocker-status", role: "status", children: stillBlocked ? commitShort === void 0 ? "The repository still has no commit." : "Commit ".concat(commitShort, " still has ").concat(single ? "this problem" : "these problems", ".") : null })
 ] }),
-relatedFindings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("ul", { className: "adoption-findings", "aria-label": "Other repository findings", children: relatedFindings.map((finding) => /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("li", { className: "adoption-finding", "data-severity": "warning", children: [
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("strong", { children: finding.title }),
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "adoption-finding-detail", children: finding.detail }),
+relatedFindings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("ul", { className: "adoption-findings", "aria-label": "Other repository findings", children: relatedFindings.map((finding) => /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("li", { className: "adoption-finding", "data-severity": "warning", children: [
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("strong", { children: finding.title }),
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "adoption-finding-detail", children: finding.detail }),
 finding.files.type === "listed" ? renderFindingFiles(finding.files.value, finding.title) : null
 ] }, finding.code)) })
 ] });
 }
 function BlockerEvidence({ finding, renderFindingFiles }) {
-return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)(import_jsx_runtime63.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "adoption-blocker-evidence", children: finding.detail }),
+return /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(import_jsx_runtime64.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "adoption-blocker-evidence", children: finding.detail }),
 finding.files.type === "listed" ? renderFindingFiles(finding.files.value, finding.title) : null
 ] });
-}
-
-var import_react41 = __toESM(require_react()), staleAfterMS = 1e4, contact, staleTimer, listeners2 = /* @__PURE__ */ new Set();
-function confirmServerContact(shown2, answered = shown2?.version, now = Date.now()) {
-shown2 === null || shown2.version !== answered || (clearTimeout(staleTimer), contact = { opID: shown2.adoption?.running_check?.op_id, at: now, state: "recent" }, staleTimer = setTimeout(markStale, staleAfterMS), publish2());
-}
-function loseServerContact() {
-clearTimeout(staleTimer), staleTimer = void 0, !(contact === void 0 || contact.state === "reconnecting") && (contact = { ...contact, state: "reconnecting" }, publish2());
-}
-function useServerContact() {
-return (0, import_react41.useSyncExternalStore)(subscribe3, () => contact, () => {
-});
-}
-function contactTime(at4) {
-return new Date(at4).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
-}
-function markStale() {
-staleTimer = void 0, contact?.state === "recent" && (contact = { ...contact, state: "stale" }, publish2());
-}
-function subscribe3(listener) {
-return listeners2.add(listener), () => listeners2.delete(listener);
-}
-function publish2() {
-for (let listener of listeners2) listener();
-}
-
-var import_jsx_runtime64 = __toESM(require_jsx_runtime());
-function RunningCheckBadge({ running }) {
-switch (checkContact(useServerContact(), running)?.state) {
-case "reconnecting":
-return /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Badge, { variant: "warning", children: "Reconnecting" });
-case "stale":
-return /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Badge, { variant: "outline", children: "No recent update" });
-default:
-return /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Badge, { variant: "accent", children: "Running" });
-}
-}
-function RunningCheckNotice({ running, id, outdated, holds }) {
-let contact2 = checkContact(useServerContact(), running), reconnecting = contact2?.state === "reconnecting", progress = runningCheckStatus(running, reconnecting), unobserved = running.progress.type === "unobserved", wait = reconnecting ? unobserved ? "Reconnecting to Highbay." : "Stop is available after reconnecting." : contact2?.state === "stale" ? "Waiting for an update from Highbay." : unobserved ? unobservedCheckDetail : void 0, status = outdated ?? [progress, wait].filter(Boolean).join(" "), contactLine = contact2 === void 0 ? void 0 : "".concat(contact2.state === "recent" ? "Contact" : "Last contact", " with Highbay ").concat(contactTime(contact2.at)), observation = [outdated === void 0 ? void 0 : progress, contactLine].filter(Boolean).join(" ");
-return /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(import_jsx_runtime64.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { id, className: "adoption-baseline-copy", tabIndex: -1, children: status }),
-observation === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "adoption-baseline-copy", children: observation }),
-holds === void 0 || reconnecting ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "adoption-baseline-copy", children: holds })
-] });
-}
-function checkContact(contact2, running) {
-return contact2?.opID === running.op_id ? contact2 : void 0;
 }
 
 var import_jsx_runtime65 = __toESM(require_jsx_runtime());
@@ -125462,7 +125486,7 @@ onRefresh,
 renderFindingFiles
 }
 );
-let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, checkDetails = baselineRecovery(baseline), incompleteCheck = next !== "wait_for_repository_check" && checkDetails !== void 0 && !summary?.stale, diagnosticExcerpt2 = incompleteCheck && checkDetails.summary.kind === "diagnostic" ? checkDetails.summary.text : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", stoppable = checkControls?.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = checkControls?.onRestart === void 0 ? void 0 : restartableCheck(adoption), stopBaseline = stoppable?.check === "baseline" ? stoppable : void 0, restartBaseline = restartable?.check === "baseline" ? restartable : void 0, shownBaseline = stopBaseline ?? restartBaseline, baselineChangeError = shownBaseline === void 0 ? null : checkControls?.changeFor(shownBaseline.opID)?.error ?? null, optionalOpeningTest = discoverOpening && canRunFirstBaseline(adoption), firstCommitTest = !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineHeld = restartBaseline !== void 0 || !summary?.stale && baseline?.state === "stopping", runningCheck = summary === void 0 ? void 0 : adoption.running_check, currentRun = runningCheck !== void 0 && adoption.repository_check_wait === void 0 && !summary?.stale, baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, incompleteCheck ? void 0 : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : baselineHeld ? heldDesign("baseline", openRequest) : stopBaseline === void 0 ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" "), baselineButtonLabel = startingBaseline ? "Starting check\u2026" : incompleteCheck ? "Retry check" : summary?.stale ? "Check commit ".concat(commitShort) : optionalOpeningTest ? "Run tests now" : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
+let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, checkDetails = baselineRecovery(baseline), incompleteCheck = next !== "wait_for_repository_check" && checkDetails !== void 0 && !summary?.stale, diagnosticExcerpt2 = incompleteCheck && checkDetails.summary.kind === "diagnostic" ? checkDetails.summary.text : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", stoppable = checkControls?.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = checkControls?.onRestart === void 0 ? void 0 : restartableCheck(adoption), stopBaseline = stoppable?.check === "baseline" ? stoppable : void 0, restartBaseline = restartable?.check === "baseline" ? restartable : void 0, shownBaseline = stopBaseline ?? restartBaseline, baselineChangeError = shownBaseline === void 0 ? null : checkControls?.changeFor(shownBaseline.opID)?.error ?? null, optionalOpeningTest = discoverOpening && canRunFirstBaseline(adoption), firstCommitTest = !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineHeld = restartBaseline !== void 0 || !summary?.stale && baseline?.state === "stopping", runningCheck = summary === void 0 ? void 0 : runningCheckFor(adoption, baseline?.op_id), currentRun = runningCheck !== void 0 && adoption.repository_check_wait === void 0 && !summary?.stale, baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, incompleteCheck ? void 0 : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : baselineHeld ? heldDesign("baseline", openRequest) : stopBaseline === void 0 ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" "), baselineButtonLabel = startingBaseline ? "Starting check\u2026" : incompleteCheck ? "Retry check" : summary?.stale ? "Check commit ".concat(commitShort) : optionalOpeningTest ? "Run tests now" : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
 Button,
 {
 variant: primaryBaselineAction ? "primary" : "secondary",
@@ -129187,7 +129211,14 @@ approvalReasonVisible && serviceCheck === void 0 ? null : /* @__PURE__ */ (0, im
 approvalReasonVisible && serviceCheck === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "repair-copy", children: serviceCheck?.summary ?? status.detail }),
 cleanup?.state === "discarded" && cleanup.message !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "repair-copy repair-discard-notice", children: cleanup.message }) : null,
 serviceCheck?.failure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "workspace-error", role: "alert", children: serviceCheck.failure }),
-serviceCheck?.notice !== void 0 && (showServiceAction || checkingDesign) ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "repair-copy", id: serviceNoticeID, children: serviceCheck.notice }) : null,
+serviceCheck?.running !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
+RunningCheckNotice,
+{
+running: serviceCheck.running,
+id: serviceNoticeID,
+holds: showStop ? stopHoldsDesign("dependencies") : void 0
+}
+) : serviceCheck?.notice !== void 0 && (showServiceAction || checkingDesign) ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "repair-copy", id: serviceNoticeID, children: serviceCheck.notice }) : null,
 serviceCheck?.retryError !== void 0 && serviceCheck.retryError !== null ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "workspace-error", role: "alert", children: serviceCheck.retryError }) : null,
 showStop && serviceCheck.stopError !== void 0 && serviceCheck.stopError !== null ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "workspace-error", role: "alert", children: serviceCheck.stopError }) : null,
 showCheckoutMoved ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Alert, { variant: "warning", children: /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)("div", { className: "repair-alert-row", children: [
@@ -129255,7 +129286,7 @@ showStop && serviceCheck.onStop !== void 0 ? /* @__PURE__ */ (0, import_jsx_runt
 Button,
 {
 variant: "secondary",
-"aria-describedby": serviceCheck.notice === void 0 ? void 0 : serviceNoticeID,
+"aria-describedby": serviceCheck.running === void 0 && serviceCheck.notice === void 0 ? void 0 : serviceNoticeID,
 disabled: busy || serviceCheck.stopping === !0,
 onClick: serviceCheck.onStop,
 children: serviceCheck.stopping === !0 ? "Stopping\u2026" : "Stop dependency check"
@@ -131860,7 +131891,7 @@ let open2 = finished && run !== void 0 ? {
 label: "Open",
 onClick: () => onNavigate({ kind: "verdict", id: run.change_id, runID: run.run_id })
 } : void 0;
-return [describeOperation(actor.value, open2, run?.run_id, workspace.adoption?.running_check)];
+return [describeOperation(actor.value, open2, run?.run_id, runningCheckFor(workspace.adoption, workspace.adoption?.baseline?.op_id))];
 });
 return presented.length === 0 ? [] : [{ id, title: onPage ? void 0 : title, onPage, presented }];
 });
@@ -134726,6 +134757,7 @@ action: migrationCheckAction,
 summary: migrationCheckAction === "check_design_dependencies" || migrationCheckAction === "checking_design_dependencies" || migrationCheckAction === "retry_design_dependencies" ? migration.feature_change_id === void 0 ? "Highbay checks the design dependencies before planning the migration." : "Your request stays saved while Highbay checks its design dependencies." : migration.feature_change_id === void 0 ? "Tests passed on commit ".concat(checkedCommit, ". Highbay checks service boundaries before planning the migration.") : "Tests passed on commit ".concat(checkedCommit, ". Your request stays saved while you check its service boundaries."),
 failure: dependencyCheckFailure(migrationCheck) ?? migrationCheck.import_check_failure?.message,
 notice: designStartNotice(migrationCheck, { commit: checkedCommit }),
+running: migrationPresentsCheck ? runningCheckFor(migrationCheck, migrationCheck.dependency_check?.op_id) : void 0,
 starting: migration.feature_change_id === void 0 ? adoption.state.migration.pending === "resume" : startingSavedBrief,
 retryError: startSavedBriefMessage,
 onRetry: onRetryServiceCheck,

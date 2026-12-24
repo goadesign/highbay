@@ -5886,14 +5886,17 @@ type ReportedSkepticRecheck struct {
 	Observation string
 }
 
-// The check is preparing the committed module before go test starts.
+// Highbay is checking the selected commit's dependencies or preparing its
+// module for tests.
 type RepositoryCheckPreparation struct {
 	// The preparation the check reported last.
 	Step RepositoryCheckStep
 }
 
 // source: Highbay copies the committed module and reads its service imports.
-// modules: Go downloads the module's dependencies.
+// modules: Go downloads the module's dependencies. dependency_source: Highbay
+// prepares the checked repository for dependency resolution. dependencies:
+// Highbay checks the selected commit's Go dependency graph.
 type RepositoryCheckStep string
 
 // The selected checkout offers a check or a new repair once Highbay settles
@@ -9196,7 +9199,7 @@ type UndoDesignUpdatePayload struct {
 }
 
 // The check started before this server started, so this server can neither
-// follow nor stop it. Highbay shows the check's outcome once its files are
+// follow nor stop it. Discover updates once the earlier check's files are
 // released.
 type UnobservedRepositoryCheck struct {
 }
@@ -9834,8 +9837,9 @@ type WorkspaceAdoption struct {
 	Repository *RepositoryInspection
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheck
-	// What Highbay observes of the running baseline, named by its operation ID.
-	// Present exactly when baseline.state is running.
+	// What Highbay observes of the running baseline or design dependency check,
+	// named by its operation ID. Present when that check is shown as running,
+	// including while an earlier helper still holds it.
 	RunningCheck *RunningRepositoryCheck
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
@@ -23818,8 +23822,8 @@ func validatejsonRepositoryCheckPreparationTransport(value *jsonRepositoryCheckP
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
 	}
 	if value.Step != nil {
-		if !(string(*value.Step) == "source" || string(*value.Step) == "modules") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules"}))
+		if !(string(*value.Step) == "source" || string(*value.Step) == "modules" || string(*value.Step) == "dependency_source" || string(*value.Step) == "dependencies") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules", "dependency_source", "dependencies"}))
 		}
 	}
 	return err
@@ -23830,8 +23834,8 @@ type jsonRepositoryCheckStepTransport string
 
 // validatejsonRepositoryCheckStepTransport checks decoded JSON before it becomes a service value.
 func validatejsonRepositoryCheckStepTransport(value jsonRepositoryCheckStepTransport) (err error) {
-	if !(string(value) == "source" || string(value) == "modules") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules"}))
+	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules", "dependency_source", "dependencies"}))
 	}
 	return err
 }
@@ -35432,8 +35436,9 @@ type jsonWorkspaceAdoptionTransport struct {
 	Repository *jsonRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *jsonBaselineCheckTransport `json:"baseline,omitempty"`
-	// What Highbay observes of the running baseline, named by its operation ID.
-	// Present exactly when baseline.state is running.
+	// What Highbay observes of the running baseline or design dependency check,
+	// named by its operation ID. Present when that check is shown as running,
+	// including while an earlier helper still holds it.
 	RunningCheck *jsonRunningRepositoryCheckTransport `json:"running_check,omitempty"`
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
@@ -37639,8 +37644,8 @@ func validateRunningRepositoryCheckOriginal(value *RunningRepositoryCheck) (err 
 
 // validateRepositoryCheckPreparationOriginal checks the original typed value before JSON conversion.
 func validateRepositoryCheckPreparationOriginal(value *RepositoryCheckPreparation) (err error) {
-	if !(string(value.Step) == "source" || string(value.Step) == "modules") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.step", string(value.Step), []any{"source", "modules"}))
+	if !(string(value.Step) == "source" || string(value.Step) == "modules" || string(value.Step) == "dependency_source" || string(value.Step) == "dependencies") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.step", string(value.Step), []any{"source", "modules", "dependency_source", "dependencies"}))
 	}
 	return err
 }
@@ -43772,8 +43777,8 @@ func validateReportedSkepticRecheckOriginal(value *ReportedSkepticRecheck) (err 
 
 // validateRepositoryCheckStepOriginal checks the original typed value before JSON conversion.
 func validateRepositoryCheckStepOriginal(value RepositoryCheckStep) (err error) {
-	if !(string(value) == "source" || string(value) == "modules") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"source", "modules"}))
+	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"source", "modules", "dependency_source", "dependencies"}))
 	}
 	return err
 }
@@ -149480,7 +149485,7 @@ func validateArchitectBriefJSONValue2(path string, value any, description string
 		case "running_check":
 			if err := validateArchitectBriefJSONValue16(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What Highbay observes of the running baseline, named by its operation ID. Present exactly when baseline.state is running.",
+				typed[key], "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it.",
 			); err != nil {
 				return err
 			}
@@ -150499,7 +150504,7 @@ func validateArchitectBriefJSONValue17(path string, value any, description strin
 	}
 	switch discriminator {
 	case "preparing":
-		return validateArchitectBriefJSONValue18(generatedJSONChildPath(path, "value", false), branch, "The check is preparing the module. stop_repository_check can stop it.")
+		return validateArchitectBriefJSONValue18(generatedJSONChildPath(path, "value", false), branch, "The current server is checking design dependencies or preparing the module for tests. stop_repository_check can stop it.")
 	case "testing":
 		return validateArchitectBriefJSONValue19(generatedJSONChildPath(path, "value", false), branch, "go test is running. stop_repository_check can stop it.")
 	case "unobserved":

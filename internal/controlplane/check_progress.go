@@ -1,7 +1,7 @@
 // This file carries what a running check reports before its result: the
 // helper writes progress records ahead of its one result record on stdout,
 // highbay serve reads them as they arrive, and the workspace shows the latest
-// one for the running baseline. Progress lives only in memory: no record of
+// one for the running repository check. Progress lives only in memory: no record of
 // it is saved, and a restarted server observes nothing of an earlier run.
 package controlplane
 
@@ -85,11 +85,11 @@ type (
 		closed bool
 	}
 
-	// runningCheckObservation is the latest progress of the baseline this
+	// runningCheckObservation is the latest progress of the first-use check this
 	// server's runner holds, keyed by its operation ID so a record from an
 	// earlier operation cannot describe a later one.
 	runningCheckObservation struct {
-		// opID is the operation ID of the observed baseline.
+		// opID is the operation ID of the observed check.
 		opID string
 		// progress is what the check reported last.
 		progress checkHelperProgress
@@ -104,6 +104,10 @@ const (
 	checkStepModules = "modules"
 	// checkStepTests is the helper's go test run.
 	checkStepTests = "tests"
+	// checkStepDependencySource prepares the verified repository for the helper.
+	checkStepDependencySource = "dependency_source"
+	// checkStepDependencies checks the selected commit's dependency graph.
+	checkStepDependencies = "dependencies"
 	// checkProgressInterval is the least time between two package-count
 	// records, which bounds how often a running check changes the workspace.
 	checkProgressInterval = 5 * time.Second
@@ -294,13 +298,13 @@ func (p checkHelperProgress) view() genhighbay.RepositoryCheckProgress {
 	})
 }
 
-// beginRunningCheck starts observing the baseline opID at its source step.
+// beginRunningCheck starts observing the operation at its first preparation step.
 // The caller holds mu and has saved the check as running.
-func (c *ControlPlane) beginRunningCheck(opID string) {
-	c.runningCheck.Store(&runningCheckObservation{opID: opID, progress: checkHelperProgress{Step: checkStepSource}})
+func (c *ControlPlane) beginRunningCheck(opID, step string) {
+	c.runningCheck.Store(&runningCheckObservation{opID: opID, progress: checkHelperProgress{Step: step}})
 }
 
-// observeCheckProgress records progress for the baseline opID while it is
+// observeCheckProgress records progress for opID while it is
 // the observed one. A record that arrives after the check settled, or that
 // belongs to an earlier operation, changes nothing. It never blocks, so the
 // helper's stdout keeps draining.
@@ -314,7 +318,7 @@ func (c *ControlPlane) observeCheckProgress(opID string, progress checkHelperPro
 	}
 }
 
-// endRunningCheck stops observing the baseline opID. The caller holds mu
+// endRunningCheck stops observing opID. The caller holds mu
 // while it settles that check.
 func (c *ControlPlane) endRunningCheck(opID string) {
 	if current := c.runningCheck.Load(); current != nil && current.opID == opID {
@@ -322,19 +326,11 @@ func (c *ControlPlane) endRunningCheck(opID string) {
 	}
 }
 
-// followsBaseline reports whether a runner of this server runs the baseline
-// opID, from its acceptance until its outcome is saved. A baseline an earlier
-// server started, whose files a process may still hold, has no runner here.
-func (c *ControlPlane) followsBaseline(opID string) bool {
-	observed := c.runningCheck.Load()
-	return observed != nil && observed.opID == opID
-}
-
 // runningCheckProgress returns the progress the workspace shows for the
-// running baseline opID: what its runner in this server reported last, or
-// unobserved when no runner here follows it.
+// running opID. A check the current server can stop has a live observation.
+// The caller holds mu so the stop handle and projected progress agree.
 func (c *ControlPlane) runningCheckProgress(opID string) genhighbay.RepositoryCheckProgress {
-	if observed := c.runningCheck.Load(); observed != nil && observed.opID == opID {
+	if observed := c.runningCheck.Load(); c.canStopRepositoryCheck(opID) && observed != nil && observed.opID == opID {
 		return observed.progress.view()
 	}
 	return genhighbay.NewRepositoryCheckProgressUnobserved(&genhighbay.UnobservedRepositoryCheck{})

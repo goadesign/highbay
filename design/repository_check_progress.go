@@ -3,16 +3,15 @@ package design
 
 import . "goa.design/goa/v3/dsl"
 
-// RepositoryCheckStep names the preparation a repository check reports before
-// its Go tests start.
+// RepositoryCheckStep names work a running repository check reports outside Go tests.
 var RepositoryCheckStep = Type("RepositoryCheckStep", String, func() {
-	Description("source: Highbay copies the committed module and reads its service imports. modules: Go downloads the module's dependencies.")
-	Enum("source", "modules")
+	Description("source: Highbay copies the committed module and reads its service imports. modules: Go downloads the module's dependencies. dependency_source: Highbay prepares the checked repository for dependency resolution. dependencies: Highbay checks the selected commit's Go dependency graph.")
+	Enum("source", "modules", "dependency_source", "dependencies")
 })
 
-// RepositoryCheckPreparation is a running check that has not started go test.
+// RepositoryCheckPreparation reports a dependency check or preparation for tests.
 var RepositoryCheckPreparation = Type("RepositoryCheckPreparation", func() {
-	Description("The check is preparing the committed module before go test starts.")
+	Description("Highbay is checking the selected commit's dependencies or preparing its module for tests.")
 	Attribute("step", RepositoryCheckStep, "The preparation the check reported last.")
 	Required("step")
 })
@@ -30,7 +29,7 @@ var GoTestPackages = Type("GoTestPackages", func() {
 // UnobservedRepositoryCheck is a running check whose files a process this
 // server did not start still holds.
 var UnobservedRepositoryCheck = Type("UnobservedRepositoryCheck", func() {
-	Description("The check started before this server started, so this server can neither follow nor stop it. Highbay shows the check's outcome once its files are released.")
+	Description("The check started before this server started, so this server can neither follow nor stop it. Discover updates once the earlier check's files are released.")
 })
 
 // RunningRepositoryCheck is what Highbay observes of the repository check it
@@ -40,7 +39,7 @@ var RunningRepositoryCheck = Type("RunningRepositoryCheck", func() {
 	Attribute("op_id", String, "Operation ID of the running check this observation describes.")
 	OneOf("progress", "What the check reported last, or that Highbay cannot observe it.", func() {
 		TypeName("RepositoryCheckProgress")
-		Attribute("preparing", RepositoryCheckPreparation, "The check is preparing the module. stop_repository_check can stop it.")
+		Attribute("preparing", RepositoryCheckPreparation, "The current server is checking design dependencies or preparing the module for tests. stop_repository_check can stop it.")
 		Attribute("testing", GoTestPackages, "go test is running. stop_repository_check can stop it.")
 		Attribute("unobserved", UnobservedRepositoryCheck, "stop_repository_check refuses this check.")
 	})

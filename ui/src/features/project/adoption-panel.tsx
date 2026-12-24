@@ -10,7 +10,7 @@ import {
   adoptionReadinessBadge, baselineRecovery, baselineSummary, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
   findingBadge, hasServiceCheck, isGoRepositoryClass,
   heldDesign, repositoryBlockers, repositoryCheckWaitDetail, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck,
-  shortCommit, stopHoldsDesign, stoppableCheck,
+  runningCheckFor, shortCommit, stopHoldsDesign, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
   type BoundaryChoice, type BoundaryReview, type OpenCheckOutput, type OpenRequestCheck,
 } from "../../domain/adoption";
@@ -205,7 +205,7 @@ export function AdoptionPanel({
   // its own commit the notice says what the check reported; a check another
   // step waits for, or one on an earlier commit, keeps the card's detail and
   // reports its progress beside the contact time.
-  const runningCheck = summary === undefined ? undefined : adoption.running_check;
+  const runningCheck = summary === undefined ? undefined : runningCheckFor(adoption, baseline?.op_id);
   const currentRun = runningCheck !== undefined && adoption.repository_check_wait === undefined && !summary?.stale;
   const baselineDetail = firstCommitTest ? undefined : canRunBaseline
     ? [summary?.detail, incompleteCheck ? undefined : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ")

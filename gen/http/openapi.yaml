@@ -12693,7 +12693,7 @@ definitions:
                     progress:
                         type: preparing
                         value:
-                            step: source
+                            step: dependency_source
                 service_imports:
                     groups:
                         - count: 1240408091808089644
@@ -13620,7 +13620,7 @@ definitions:
                     progress:
                         type: preparing
                         value:
-                            step: source
+                            step: dependency_source
                 service_imports:
                     groups:
                         - count: 1240408091808089644
@@ -59048,13 +59048,15 @@ definitions:
             step:
                 type: string
                 description: The preparation the check reported last.
-                example: source
+                example: dependency_source
                 enum:
                     - source
                     - modules
-        description: The check is preparing the committed module before go test starts.
+                    - dependency_source
+                    - dependencies
+        description: Highbay is checking the selected commit's dependencies or preparing its module for tests.
         example:
-            step: source
+            step: dependency_source
         required:
             - step
     RepositoryCheckWait:
@@ -60758,7 +60760,7 @@ definitions:
                 example:
                     type: preparing
                     value:
-                        step: source
+                        step: dependency_source
                 anyOf:
                     - type: object
                       properties:
@@ -60799,7 +60801,7 @@ definitions:
             progress:
                 type: preparing
                 value:
-                    step: source
+                    step: dependency_source
         required:
             - op_id
             - progress
@@ -81210,7 +81212,7 @@ definitions:
     UnobservedRepositoryCheck:
         title: UnobservedRepositoryCheck
         type: object
-        description: The check started before this server started, so this server can neither follow nor stop it. Highbay shows the check's outcome once its files are released.
+        description: The check started before this server started, so this server can neither follow nor stop it. Discover updates once the earlier check's files are released.
         example: {}
     UnreadableRun:
         title: UnreadableRun
@@ -85937,7 +85939,7 @@ definitions:
                 progress:
                     type: preparing
                     value:
-                        step: source
+                        step: dependency_source
             service_imports:
                 groups:
                     - count: 1240408091808089644
@@ -87005,7 +87007,7 @@ definitions:
                     progress:
                         type: preparing
                         value:
-                            step: source
+                            step: dependency_source
                 service_imports:
                     groups:
                         - count: 1240408091808089644

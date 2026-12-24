@@ -321,6 +321,12 @@ export interface CheckAction<Step> {
   error: string | null;
 }
 
+// runningCheckFor attaches progress only to the check it describes.
+export function runningCheckFor(adoption: WorkspaceAdoption | undefined, opID: string | undefined): RunningRepositoryCheck | undefined {
+  const running = adoption?.running_check;
+  return running?.op_id === opID ? running : undefined;
+}
+
 // stoppableCheck returns the check the owner can stop now, while Highbay
 // still runs it. Every view that offers Stop asks this function, so the button
 // appears only beside the running check and never outlives the server's stop
@@ -329,11 +335,13 @@ export function stoppableCheck(adoption: WorkspaceAdoption | undefined): Reposit
   switch (adoption?.next_action) {
     case "checking_design_dependencies": {
       const check = adoption.dependency_check;
-      return check?.state === "running" ? { opID: check.op_id, check: "dependencies" } : undefined;
+      const running = runningCheckFor(adoption, check?.op_id);
+      return check?.state === "running" && running?.progress.type === "preparing"
+        ? { opID: check.op_id, check: "dependencies" } : undefined;
     }
     case "wait_for_baseline":
       // Highbay cannot stop a check no runner of this server follows.
-      return adoption.baseline?.state === "running" && adoption.running_check?.progress.type !== "unobserved"
+      return adoption.baseline?.state === "running" && runningCheckFor(adoption, adoption.baseline.op_id)?.progress.type !== "unobserved"
         ? { opID: adoption.baseline.op_id, check: "baseline" } : undefined;
   }
 }
@@ -346,8 +354,15 @@ export function stoppableCheck(adoption: WorkspaceAdoption | undefined): Reposit
 export function runningCheckStatus({ progress }: RunningRepositoryCheck, lastHeard = false): string {
   const heard = lastHeard ? " when last heard" : "";
   switch (progress.type) {
-    case "preparing":
-      return `${progress.value.step === "source" ? "Copying the committed module" : "Downloading Go modules"}${heard}.`;
+    case "preparing": {
+      const steps = {
+        source: "Copying the committed module",
+        modules: "Downloading Go modules",
+        dependency_source: "Preparing the repository for the dependency check",
+        dependencies: "Checking Go dependencies",
+      } satisfies Record<typeof progress.value.step, string>;
+      return `${steps[progress.value.step]}${heard}.`;
+    }
     case "testing": {
       const { finished, failed } = progress.value;
       if (finished === 0) {
@@ -363,8 +378,7 @@ export function runningCheckStatus({ progress }: RunningRepositoryCheck, lastHea
 
 // unobservedCheckDetail explains a running check no runner of this server
 // follows, which Stop cannot reach.
-export const unobservedCheckDetail = "This server can't follow or stop it. Highbay shows its outcome once the " +
-  "check's files are released.";
+export const unobservedCheckDetail = "This server can’t follow or stop it. Discover updates once the check’s files are released.";
 
 // restartableCheck returns the check the owner stopped on the checked-out
 // commit, which only its restart starts again.
@@ -705,16 +719,18 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
     };
   }
   switch (baseline.state) {
-    case "running":
+    case "running": {
+      const running = runningCheckFor(adoption, baseline.op_id);
       return {
         badgeVariant: "accent",
         badgeLabel: "Running",
         heading: "Baseline tests",
-        detail: adoption.running_check === undefined
+        detail: running === undefined
           ? "These tests show which failures were already present before your change."
-          : runningCheckStatus(adoption.running_check),
+          : runningCheckStatus(running),
         stale: false,
       };
+    }
     case "stopping":
       return {
         badgeVariant: "accent",

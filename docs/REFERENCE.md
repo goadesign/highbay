@@ -1679,9 +1679,9 @@ outcome replaces that outcome; once the outcome is saved, the stop returns
 
 Anyone but the project owner gets `forbidden` (`403`). An `op_id` of a check
 that finished, is already stopping, or was replaced returns `conflict`
-(`409`). So does a baseline that `adoption.running_check` marks
-`unobserved`; its message says Highbay shows the outcome once the check's
-files are released. The call returns `unavailable` (`503`) during shutdown, and `fault`
+(`409`). So does a check that `adoption.running_check` marks `unobserved`.
+Discover updates once the earlier check releases its files. The call returns
+`unavailable` (`503`) during shutdown, and `fault`
 (`500`) when Highbay records the stop but cannot flush it; see
 [`confirm_check_stopped`](#confirm_check_stopped).
 
@@ -2467,11 +2467,13 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `target_branch`, `target_branch_commit`, `initializing_phase`, `adoption`,
 `test_repair`, `migration`, and `current_design_source`.
 
-While the baseline runs, `adoption.running_check` names its `op_id` and
+While a baseline or design dependency check runs, `adoption.running_check` names its `op_id` and
 what Highbay observed of it in `progress`:
 
 - `preparing`, with `step` `source` while Highbay copies the committed
-  module and `modules` while Go downloads its modules.
+  module and `modules` while Go downloads its modules. A design dependency
+  check reports `dependency_source` while Highbay prepares the checked
+  repository and `dependencies` while it checks the selected Go module graph.
 - `testing`, with the `finished` and `failed` package counts Go reported so
   far. Counts arrive at most every five seconds.
 - `unobserved` when the check started before this server started. This
@@ -2480,7 +2482,7 @@ what Highbay observed of it in `progress`:
 Highbay keeps this progress in memory and never saves it. A change in it
 changes the workspace version, so an open
 [`wait_for_changes`](#wait_for_changes) returns. The field is absent once
-the check's outcome is saved.
+the check stops reporting as running.
 
 The workspace includes the cause of an incomplete baseline when Highbay
 recorded it. `time_limit` means an `interrupted` check reached its deadline.

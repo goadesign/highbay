@@ -4,7 +4,7 @@ import {
   agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
   describeActivitySubject, questionActivitySubject, selectActivityRows,
 } from "./domain/activity";
-import { runningCheckStatus } from "./domain/adoption";
+import { runningCheckFor, runningCheckStatus } from "./domain/adoption";
 import { teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import { matchesStart } from "./domain/launch-choices";
@@ -236,7 +236,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         label: "Open",
         onClick: () => onNavigate({ kind: "verdict", id: run.change_id, runID: run.run_id }),
       } : undefined;
-      return [describeOperation(actor.value, open, run?.run_id, workspace.adoption?.running_check)];
+      return [describeOperation(actor.value, open, run?.run_id, runningCheckFor(workspace.adoption, workspace.adoption?.baseline?.op_id))];
     });
     return presented.length === 0 ? [] : [{ id, title: onPage ? undefined : title, onPage, presented }];
   });

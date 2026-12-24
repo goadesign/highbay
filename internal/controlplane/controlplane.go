@@ -494,7 +494,7 @@ type (
 		// it is nil while no check runs and while a finished check keeps the
 		// slot. Guarded by mu.
 		stopActiveCheck context.CancelCauseFunc
-		// runningCheck is the latest progress of the baseline this server's
+		// runningCheck is the latest progress of the first-use check this server's
 		// runner holds, nil while none runs. Its runner's stdout reader
 		// replaces it without mu, so that reader never waits on a lock while
 		// the helper writes; acceptance sets it and settling clears it under

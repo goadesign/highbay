@@ -1099,7 +1099,7 @@ export interface ReportedAgentActivity {
 }
 
 export interface RepositoryCheckPreparation {
-  step: "source" | "modules";
+  step: "source" | "modules" | "dependency_source" | "dependencies";
 }
 
 export interface RepositoryCheckWait {
@@ -11119,7 +11119,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "source",
-          "modules"
+          "modules",
+          "dependency_source",
+          "dependencies"
         ]
       }
     },

@@ -5026,8 +5026,8 @@ func ValidateBeginChangeResultRepositoryCheckPreparationTransport(value *BeginCh
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
 	}
 	if value.Step != nil {
-		if !(string(*value.Step) == "source" || string(*value.Step) == "modules") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules"}))
+		if !(string(*value.Step) == "source" || string(*value.Step) == "modules" || string(*value.Step) == "dependency_source" || string(*value.Step) == "dependencies") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules", "dependency_source", "dependencies"}))
 		}
 	}
 	return err
@@ -5038,8 +5038,8 @@ type BeginChangeResultRepositoryCheckStepTransport string
 
 // ValidateBeginChangeResultRepositoryCheckStepTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultRepositoryCheckStepTransport(value BeginChangeResultRepositoryCheckStepTransport) (err error) {
-	if !(string(value) == "source" || string(value) == "modules") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules"}))
+	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules", "dependency_source", "dependencies"}))
 	}
 	return err
 }
@@ -5705,8 +5705,9 @@ type BeginChangeResultWorkspaceAdoptionTransport struct {
 	Repository *BeginChangeResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BeginChangeResultBaselineCheckTransport `json:"baseline,omitempty"`
-	// What Highbay observes of the running baseline, named by its operation ID.
-	// Present exactly when baseline.state is running.
+	// What Highbay observes of the running baseline or design dependency check,
+	// named by its operation ID. Present when that check is shown as running,
+	// including while an earlier helper still holds it.
 	RunningCheck *BeginChangeResultRunningRepositoryCheckTransport `json:"running_check,omitempty"`
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
@@ -6670,8 +6671,8 @@ func ValidateBeginMigrationChangeResultRepositoryCheckPreparationTransport(value
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
 	}
 	if value.Step != nil {
-		if !(string(*value.Step) == "source" || string(*value.Step) == "modules") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules"}))
+		if !(string(*value.Step) == "source" || string(*value.Step) == "modules" || string(*value.Step) == "dependency_source" || string(*value.Step) == "dependencies") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules", "dependency_source", "dependencies"}))
 		}
 	}
 	return err
@@ -6682,8 +6683,8 @@ type BeginMigrationChangeResultRepositoryCheckStepTransport string
 
 // ValidateBeginMigrationChangeResultRepositoryCheckStepTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultRepositoryCheckStepTransport(value BeginMigrationChangeResultRepositoryCheckStepTransport) (err error) {
-	if !(string(value) == "source" || string(value) == "modules") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules"}))
+	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules", "dependency_source", "dependencies"}))
 	}
 	return err
 }
@@ -7349,8 +7350,9 @@ type BeginMigrationChangeResultWorkspaceAdoptionTransport struct {
 	Repository *BeginMigrationChangeResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BeginMigrationChangeResultBaselineCheckTransport `json:"baseline,omitempty"`
-	// What Highbay observes of the running baseline, named by its operation ID.
-	// Present exactly when baseline.state is running.
+	// What Highbay observes of the running baseline or design dependency check,
+	// named by its operation ID. Present when that check is shown as running,
+	// including while an earlier helper still holds it.
 	RunningCheck *BeginMigrationChangeResultRunningRepositoryCheckTransport `json:"running_check,omitempty"`
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
@@ -15108,8 +15110,8 @@ func ValidateGetBriefResultRepositoryCheckPreparationTransport(value *GetBriefRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
 	}
 	if value.Step != nil {
-		if !(string(*value.Step) == "source" || string(*value.Step) == "modules") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules"}))
+		if !(string(*value.Step) == "source" || string(*value.Step) == "modules" || string(*value.Step) == "dependency_source" || string(*value.Step) == "dependencies") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules", "dependency_source", "dependencies"}))
 		}
 	}
 	return err
@@ -15120,8 +15122,8 @@ type GetBriefResultRepositoryCheckStepTransport string
 
 // ValidateGetBriefResultRepositoryCheckStepTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultRepositoryCheckStepTransport(value GetBriefResultRepositoryCheckStepTransport) (err error) {
-	if !(string(value) == "source" || string(value) == "modules") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules"}))
+	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules", "dependency_source", "dependencies"}))
 	}
 	return err
 }
@@ -16006,8 +16008,9 @@ type GetBriefResultWorkspaceAdoptionTransport struct {
 	Repository *GetBriefResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *GetBriefResultBaselineCheckTransport `json:"baseline,omitempty"`
-	// What Highbay observes of the running baseline, named by its operation ID.
-	// Present exactly when baseline.state is running.
+	// What Highbay observes of the running baseline or design dependency check,
+	// named by its operation ID. Present when that check is shown as running,
+	// including while an earlier helper still holds it.
 	RunningCheck *GetBriefResultRunningRepositoryCheckTransport `json:"running_check,omitempty"`
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.

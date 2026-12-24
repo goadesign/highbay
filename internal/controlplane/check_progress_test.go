@@ -187,23 +187,23 @@ func TestCheckProgressReporter(t *testing.T) {
 	})
 }
 
-// TestObserveCheckProgress checks that progress describes only the baseline
+// TestObserveCheckProgress checks that progress describes only the operation
 // it belongs to and ends with it.
 func TestObserveCheckProgress(t *testing.T) {
 	c := &ControlPlane{}
 	tests := checkHelperProgress{Step: checkStepTests, Packages: &goTestPackageCounts{Finished: 4}}
 	c.observeCheckProgress("a", tests)
 	assert.Nil(t, c.runningCheck.Load(), "no progress before the check is accepted")
-	assert.False(t, c.followsBaseline("a"))
+	assert.False(t, c.canStopRepositoryCheck("a"))
 
-	c.beginRunningCheck("a")
-	assert.True(t, c.followsBaseline("a"))
+	c.activeAdoptionBaseline, c.stopActiveCheck = "a", func(error) {}
+	c.beginRunningCheck("a", checkStepSource)
+	assert.True(t, c.canStopRepositoryCheck("a"))
 	preparing, ok := c.runningCheckProgress("a").AsPreparing()
 	require.True(t, ok)
 	assert.EqualValues(t, checkStepSource, preparing.Step)
 
 	c.observeCheckProgress("b", tests)
-	assert.False(t, c.followsBaseline("b"), "another operation's progress replaced the observed one")
 	_, ok = c.runningCheckProgress("a").AsPreparing()
 	assert.True(t, ok, "another operation's progress changed this one")
 	c.observeCheckProgress("a", tests)
@@ -214,7 +214,8 @@ func TestObserveCheckProgress(t *testing.T) {
 	assert.True(t, ok, "another operation is not followed")
 
 	c.endRunningCheck("b")
-	assert.True(t, c.followsBaseline("a"), "ending another operation keeps this one")
+	_, ok = c.runningCheckProgress("a").AsTesting()
+	assert.True(t, ok, "ending another operation keeps this one")
 	c.endRunningCheck("a")
 	c.observeCheckProgress("a", tests)
 	assert.Nil(t, c.runningCheck.Load(), "progress after the outcome is dropped")

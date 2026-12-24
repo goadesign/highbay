@@ -631,7 +631,7 @@ paths:
                                         progress:
                                             type: preparing
                                             value:
-                                                step: source
+                                                step: dependency_source
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -1711,7 +1711,7 @@ paths:
                                         progress:
                                             type: preparing
                                             value:
-                                                step: source
+                                                step: dependency_source
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -9636,7 +9636,7 @@ paths:
                                         progress:
                                             type: preparing
                                             value:
-                                                step: source
+                                                step: dependency_source
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -14963,7 +14963,7 @@ paths:
                                         progress:
                                             type: preparing
                                             value:
-                                                step: source
+                                                step: dependency_source
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -15866,7 +15866,7 @@ paths:
                                         progress:
                                             type: preparing
                                             value:
-                                                step: source
+                                                step: dependency_source
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -19207,7 +19207,7 @@ paths:
                                         progress:
                                             type: preparing
                                             value:
-                                                step: source
+                                                step: dependency_source
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -35708,7 +35708,7 @@ paths:
                                         progress:
                                             type: preparing
                                             value:
-                                                step: source
+                                                step: dependency_source
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -38605,7 +38605,7 @@ components:
                         progress:
                             type: preparing
                             value:
-                                step: source
+                                step: dependency_source
                     service_imports:
                         groups:
                             - count: 1240408091808089644
@@ -39621,7 +39621,7 @@ components:
                         progress:
                             type: preparing
                             value:
-                                step: source
+                                step: dependency_source
                     service_imports:
                         groups:
                             - count: 1240408091808089644
@@ -57217,18 +57217,20 @@ components:
             properties:
                 step:
                     $ref: '#/components/schemas/RepositoryCheckStep'
-            description: The check is preparing the committed module before go test starts.
+            description: Highbay is checking the selected commit's dependencies or preparing its module for tests.
             example:
-                step: source
+                step: dependency_source
             required:
                 - step
         RepositoryCheckStep:
             type: string
-            description: 'source: Highbay copies the committed module and reads its service imports. modules: Go downloads the module''s dependencies.'
-            example: source
+            description: 'source: Highbay copies the committed module and reads its service imports. modules: Go downloads the module''s dependencies. dependency_source: Highbay prepares the checked repository for dependency resolution. dependencies: Highbay checks the selected commit''s Go dependency graph.'
+            example: dependency_source
             enum:
                 - source
                 - modules
+                - dependency_source
+                - dependencies
         RepositoryCheckWait:
             type: object
             properties:
@@ -58964,7 +58966,7 @@ components:
                     example:
                         type: preparing
                         value:
-                            step: source
+                            step: dependency_source
                     anyOf:
                         - type: object
                           properties:
@@ -59005,7 +59007,7 @@ components:
                 progress:
                     type: preparing
                     value:
-                        step: source
+                        step: dependency_source
             required:
                 - op_id
                 - progress
@@ -81390,7 +81392,7 @@ components:
                 - idempotency_key
         UnobservedRepositoryCheck:
             type: object
-            description: The check started before this server started, so this server can neither follow nor stop it. Highbay shows the check's outcome once its files are released.
+            description: The check started before this server started, so this server can neither follow nor stop it. Discover updates once the earlier check's files are released.
             example: {}
         UnreadableRun:
             type: object
@@ -86596,7 +86598,7 @@ components:
                     progress:
                         type: preparing
                         value:
-                            step: source
+                            step: dependency_source
                 service_imports:
                     groups:
                         - count: 1240408091808089644
@@ -87682,7 +87684,7 @@ components:
                         progress:
                             type: preparing
                             value:
-                                step: source
+                                step: dependency_source
                     service_imports:
                         groups:
                             - count: 1240408091808089644

@@ -4,8 +4,8 @@ import React, { useId, useRef } from "react";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { ReviewDiffProblem } from "../../domain/test-repair";
-import type { RepositoryMigration } from "../../types";
-import { shortCommit, type AdoptionBadgeVariant, type CheckDetails, type OpenCheckOutput, type serviceCheckStep } from "../../domain/adoption";
+import type { RepositoryMigration, RunningRepositoryCheck } from "../../types";
+import { shortCommit, stopHoldsDesign, type AdoptionBadgeVariant, type CheckDetails, type OpenCheckOutput, type serviceCheckStep } from "../../domain/adoption";
 import {
   canDiscardLegacyCleanup, cleanupConfirmationKey, cleanupConfirmationLabel,
   cleanupStatusSummary, cleanupStoryCheckSummary,
@@ -18,6 +18,7 @@ import {
 } from "../../domain/roles";
 import { RepairCheckCard, ReviewDiffNotice, type RepairAttentionTerminal } from "./test-repair-panel";
 import { useFocusOnRemoval } from "./review-focus";
+import { RunningCheckNotice } from "./running-check-status";
 
 export interface MigrationServiceCheckState {
   label: string;
@@ -26,6 +27,7 @@ export interface MigrationServiceCheckState {
   summary: string;
   failure?: string;
   notice?: string;
+  running?: RunningRepositoryCheck;
   starting?: boolean;
   retryError?: string | null;
   onRetry?: () => void;
@@ -207,7 +209,10 @@ export function RepositoryMigrationPanel({
         <p className="workspace-error" role="alert">{serviceCheck.failure}</p>
       )}
 
-      {serviceCheck?.notice !== undefined && (showServiceAction || checkingDesign) ? (
+      {serviceCheck?.running !== undefined ? (
+        <RunningCheckNotice running={serviceCheck.running} id={serviceNoticeID}
+          holds={showStop ? stopHoldsDesign("dependencies") : undefined} />
+      ) : serviceCheck?.notice !== undefined && (showServiceAction || checkingDesign) ? (
         <p className="repair-copy" id={serviceNoticeID}>{serviceCheck.notice}</p>
       ) : null}
 
@@ -298,7 +303,7 @@ export function RepositoryMigrationPanel({
           {showStop && serviceCheck.onStop !== undefined ? (
             <Button
               variant="secondary"
-              aria-describedby={serviceCheck.notice === undefined ? undefined : serviceNoticeID}
+              aria-describedby={serviceCheck.running === undefined && serviceCheck.notice === undefined ? undefined : serviceNoticeID}
               disabled={busy || serviceCheck.stopping === true}
               onClick={serviceCheck.onStop}
             >

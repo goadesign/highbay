@@ -240,7 +240,7 @@ func (c *ControlPlane) startBaselineCheck(
 	}
 	operation, stop := context.WithCancelCause(context.WithoutCancel(ctx))
 	c.activeAdoptionBaseline, c.stopActiveCheck = result.OpID, stop
-	c.beginRunningCheck(result.OpID)
+	c.beginRunningCheck(result.OpID, checkStepSource)
 	c.work.begin(checkWork)
 	go func() {
 		defer stop(nil)

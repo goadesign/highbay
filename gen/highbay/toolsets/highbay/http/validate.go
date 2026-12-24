@@ -8184,8 +8184,8 @@ func ValidateRepositoryCheckPreparationTransport(body *RepositoryCheckPreparatio
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
 	}
 	if body.Step != nil {
-		if !(string(*body.Step) == "source" || string(*body.Step) == "modules") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*body.Step), []any{"source", "modules"}))
+		if !(string(*body.Step) == "source" || string(*body.Step) == "modules" || string(*body.Step) == "dependency_source" || string(*body.Step) == "dependencies") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*body.Step), []any{"source", "modules", "dependency_source", "dependencies"}))
 		}
 	}
 	return
@@ -8193,8 +8193,8 @@ func ValidateRepositoryCheckPreparationTransport(body *RepositoryCheckPreparatio
 
 // ValidateRepositoryCheckStepTransport runs the validations defined on RepositoryCheckStepTransport.
 func ValidateRepositoryCheckStepTransport(body RepositoryCheckStepTransport) (err error) {
-	if !(string(body) == "source" || string(body) == "modules") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"source", "modules"}))
+	if !(string(body) == "source" || string(body) == "modules" || string(body) == "dependency_source" || string(body) == "dependencies") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"source", "modules", "dependency_source", "dependencies"}))
 	}
 	return
 }

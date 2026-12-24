@@ -6276,8 +6276,9 @@ type (
 		Repository *RepositoryInspectionTransport `json:"repository"`
 		// Latest baseline attempt, which can describe an earlier commit.
 		Baseline *BaselineCheckTransport `json:"baseline,omitempty"`
-		// What Highbay observes of the running baseline, named by its operation ID.
-		// Present exactly when baseline.state is running.
+		// What Highbay observes of the running baseline or design dependency check,
+		// named by its operation ID. Present when that check is shown as running,
+		// including while an earlier helper still holds it.
 		RunningCheck *RunningRepositoryCheckTransport `json:"running_check,omitempty"`
 		// Earlier failed baseline on the same commit when the owner starts a fresh
 		// check. Its operation ID still opens the original logs and test source.

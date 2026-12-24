@@ -18686,8 +18686,9 @@ type WorkspaceAdoptionResponseBody struct {
 	Repository *RepositoryInspectionResponseBody `form:"repository,omitempty" json:"repository,omitempty" xml:"repository,omitempty"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
-	// What Highbay observes of the running baseline, named by its operation ID.
-	// Present exactly when baseline.state is running.
+	// What Highbay observes of the running baseline or design dependency check,
+	// named by its operation ID. Present when that check is shown as running,
+	// including while an earlier helper still holds it.
 	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
@@ -94329,8 +94330,8 @@ func ValidateRepositoryCheckPreparationResponseBody(body *RepositoryCheckPrepara
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
 	}
 	if body.Step != nil {
-		if !(*body.Step == "source" || *body.Step == "modules") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *body.Step, []any{"source", "modules"}))
+		if !(*body.Step == "source" || *body.Step == "modules" || *body.Step == "dependency_source" || *body.Step == "dependencies") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *body.Step, []any{"source", "modules", "dependency_source", "dependencies"}))
 		}
 	}
 	return
@@ -94344,8 +94345,8 @@ func validateRepositoryCheckPreparationResponseBody(body *RepositoryCheckPrepara
 		err = goa.MergeErrors(err, goa.MissingFieldError("step", path))
 	}
 	if body.Step != nil {
-		if !(*body.Step == "source" || *body.Step == "modules") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".step", *body.Step, []any{"source", "modules"}))
+		if !(*body.Step == "source" || *body.Step == "modules" || *body.Step == "dependency_source" || *body.Step == "dependencies") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".step", *body.Step, []any{"source", "modules", "dependency_source", "dependencies"}))
 		}
 	}
 	return

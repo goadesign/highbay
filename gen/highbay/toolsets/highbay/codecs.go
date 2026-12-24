@@ -7565,7 +7565,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check")},
 		JSONType:    "object",
-		Description: "What Highbay observes of the running baseline, named by its operation ID. Present exactly when baseline.state is running.",
+		Description: "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("op_id")},
@@ -7589,7 +7589,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The check is preparing the module. stop_repository_check can stop it.",
+		Description: "The current server is checking design dependencies or preparing the module for tests. stop_repository_check can stop it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -9305,7 +9305,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check")},
 		JSONType:    "object",
-		Description: "What Highbay observes of the running baseline, named by its operation ID. Present exactly when baseline.state is running.",
+		Description: "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("op_id")},
@@ -9329,7 +9329,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The check is preparing the module. stop_repository_check can stop it.",
+		Description: "The current server is checking design dependencies or preparing the module for tests. stop_repository_check can stop it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -18558,7 +18558,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check")},
 		JSONType:    "object",
-		Description: "What Highbay observes of the running baseline, named by its operation ID. Present exactly when baseline.state is running.",
+		Description: "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("op_id")},
@@ -18582,7 +18582,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The check is preparing the module. stop_repository_check can stop it.",
+		Description: "The current server is checking design dependencies or preparing the module for tests. stop_repository_check can stop it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -85592,7 +85592,7 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 		case "running_check":
 			if err := validateBeginChangeResultRunningRepositoryCheckTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What Highbay observes of the running baseline, named by its operation ID. Present exactly when baseline.state is running.",
+				typed[key], "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it.",
 			); err != nil {
 				return err
 			}
@@ -86527,7 +86527,7 @@ func validateBeginChangeResultRunningRepositoryCheckTransportProgressJSONValue(p
 	}
 	switch discriminator {
 	case "preparing":
-		return validateBeginChangeResultRepositoryCheckPreparationTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The check is preparing the module. stop_repository_check can stop it.")
+		return validateBeginChangeResultRepositoryCheckPreparationTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The current server is checking design dependencies or preparing the module for tests. stop_repository_check can stop it.")
 	case "testing":
 		return validateBeginChangeResultGoTestPackagesTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "go test is running. stop_repository_check can stop it.")
 	case "unobserved":

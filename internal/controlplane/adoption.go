@@ -495,6 +495,9 @@ func (c *ControlPlane) designReadiness(
 		switch result.State {
 		case "checking":
 			state.DependencyCheck = &genhighbay.DependencyCheck{OpID: result.OpID, Commit: target.Commit, State: "running"}
+			state.RunningCheck = &genhighbay.RunningRepositoryCheck{
+				OpID: result.OpID, Progress: c.runningCheckProgress(result.OpID),
+			}
 		case "passed":
 			state.DependencyCheck = &genhighbay.DependencyCheck{OpID: result.OpID, Commit: target.Commit, State: "passed"}
 		}
