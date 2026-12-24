@@ -38,6 +38,7 @@ interface SourcePlace extends TextPlace {
   source: HTMLElement;
   width: number;
   height: number;
+  scrollTop: number;
 }
 
 // preservePaneSource follows the source visible in a single-file pane. A tab
@@ -48,10 +49,10 @@ export function preservePaneSource(pane: HTMLElement): () => void {
   const sourceContains = (place: SourcePlace) => pane.contains(place.source) && place.source.clientWidth > 0 &&
     !place.line.collapsed && place.source.contains(place.line.commonAncestorContainer);
   const remember = () => {
-    // A native clamp can dispatch scroll before ResizeObserver restores the fragment.
-    // A terminal can cover the pane without removing the measured text.
+    // Keep the same character through layout and the scroll it causes.
+    // After a real scroll, sample the newly visible source instead.
     if (reading !== null && sourceContains(reading) &&
-        (!sameSize(reading) || getComputedStyle(pane).visibility !== "visible")) return;
+        (!sameSize(reading) || pane.scrollTop === reading.scrollTop || getComputedStyle(pane).visibility !== "visible")) return;
     reading = null;
     if (pane.scrollTop <= 0) return;
     const viewport = pane.getBoundingClientRect();
@@ -60,7 +61,7 @@ export function preservePaneSource(pane: HTMLElement): () => void {
     if (place === null) return;
     const source = place.line.startContainer.parentElement?.closest("pre.source-code");
     if (!(source instanceof HTMLElement) || !pane.contains(source)) return;
-    reading = { ...place, source, width: source.clientWidth, height: pane.clientHeight };
+    reading = { ...place, source, width: source.clientWidth, height: pane.clientHeight, scrollTop: pane.scrollTop };
   };
   const resized = () => {
     if (reading !== null && sourceContains(reading) && !sameSize(reading)) {
@@ -68,6 +69,7 @@ export function preservePaneSource(pane: HTMLElement): () => void {
       restoreTextPlace(reading, pane, top, bottom);
       reading.width = reading.source.clientWidth;
       reading.height = pane.clientHeight;
+      reading.scrollTop = pane.scrollTop;
     }
     remember();
   };

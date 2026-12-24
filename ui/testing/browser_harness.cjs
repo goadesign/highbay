@@ -7018,13 +7018,18 @@ async function checkFindingSourceResize(tab) {
   if ((await until(tab, `(${code})?.closest('.dp').dataset.place === 'side'`)).timed_out) {
     throw new Error("The committed workspace source did not open beside Discover.");
   }
-  await evaluate(tab, `(() => {
+  const positioned = await evaluate(tab, `(() => {
     ${setup}
-    const line = source.querySelector('[data-line="30"]').getBoundingClientRect();
-    pane.scrollTop += line.top - pane.getBoundingClientRect().top;
-    return true;
+    const line = document.createRange();
+    line.selectNodeContents(source.querySelector('[data-line="30"]'));
+    const [first, ...fragments] = line.getClientRects();
+    const continued = fragments.find((fragment) => fragment.width > 1 && fragment.top > first.top + 1);
+    if (continued === undefined) return false;
+    pane.scrollTop += continued.top - pane.getBoundingClientRect().top;
+    return new Promise(resolve => requestAnimationFrame(() => resolve(true)));
   })()`);
-  const saved = await until(tab, `(() => {
+  if (!positioned) throw new Error("The committed source fixture did not wrap the reader's starting line.");
+  const readPlace = `(() => {
     ${setup}
     const frame = pane.getBoundingClientRect();
     const caret = document.caretPositionFromPoint(frame.left + pane.clientWidth / 2, frame.top + 5);
@@ -7034,10 +7039,11 @@ async function checkFindingSourceResize(tab) {
     line.setStart(caret.offsetNode, offset);
     line.setEnd(caret.offsetNode, offset + 1);
     window.__findingSourcePlace = { line, inset: line.getBoundingClientRect().top - frame.top };
-    return pane.scrollTop > 0;
-  })()`);
+    return caret.offsetNode.parentElement?.closest('[data-line]')?.dataset.line;
+  })()`;
+  const saved = await until(tab, `${readPlace} === '30'`);
   if (saved.timed_out) throw new Error("The committed file did not have visible scrolled source text.");
-  try {
+  async function checkRoundTrip() {
     for (const [width, place] of [[823, "sheet"], [824, "side"]]) {
       await setViewport(tab, width, 844);
       const retained = await until(tab, `(() => {
@@ -7046,8 +7052,33 @@ async function checkFindingSourceResize(tab) {
         return pane.closest('.dp').dataset.place === ${JSON.stringify(place)} && source.contains(line.startContainer) &&
           Math.abs(line.getBoundingClientRect().top - pane.getBoundingClientRect().top - inset) <= 1;
       })()`);
-      if (retained.timed_out) throw new Error(`The committed file lost its visible source going to the ${place}.`);
+      if (retained.timed_out) {
+        const position = await evaluate(tab, `(() => {
+          ${setup}
+          const { line, inset } = window.__findingSourcePlace;
+          return { character: line.toString(), startingInset: inset, scrollTop: pane.scrollTop,
+            inset: line.getBoundingClientRect().top - pane.getBoundingClientRect().top };
+        })()`);
+        throw new Error(`The committed file lost its visible source going to the ${place}: ${JSON.stringify(position)}.`);
+      }
     }
+  }
+  try {
+    await checkRoundTrip();
+    const scroll = await evaluate(tab, `(() => {
+      ${setup}
+      const frame = pane.getBoundingClientRect();
+      return { x: frame.left + pane.clientWidth / 2, y: frame.top + pane.clientHeight / 2, top: pane.scrollTop };
+    })()`);
+    await tab.dt.send("Input.dispatchMouseEvent", {
+      type: "mouseWheel", x: scroll.x, y: scroll.y, deltaX: 0, deltaY: 150,
+    }, tab.sessionId);
+    const moved = await until(tab, `Math.abs((${code}).closest('.dp-body').scrollTop - ${scroll.top + 150}) <= 1`);
+    const newLine = await evaluate(tab, readPlace);
+    if (moved.timed_out || typeof newLine !== "string" || newLine === "30") {
+      throw new Error("Scrolling did not establish a new reading position in the committed file.");
+    }
+    await checkRoundTrip();
   } finally {
     await evaluate(tab, "delete window.__findingSourcePlace, true");
   }
