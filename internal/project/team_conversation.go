@@ -803,15 +803,14 @@ func (s *Server) startDesignRole(
 	if availability != "stopped" {
 		if availability == "running" && firstTask != nil && firstTask.key.Kind != "" {
 			var liveCount int
-			// A delayed wake can find its first task already in the launch prompt.
-			// Once that turn ends, the label cannot stand in for the new notice.
-			launchOnly := firstTask.key.Kind == controlplane.ArchitectBrief || firstTask.key.Kind == controlplane.ArchitectDesignUpdate
 			for _, terminal := range terminals {
 				if terminal.Labels[labelManaged] != "true" || !hc.RoleRunning(terminal, s.team.dependencies.Shell) {
 					continue
 				}
-				carrying := parseLaunchTaskKey(terminal.Labels[labelLaunchTask]) == firstTask.key &&
-					(!launchOnly || terminal.Turn == 0)
+				// A delayed wake can find its task already in the launch prompt.
+				// Once that first turn ends, the label cannot stand in for a new
+				// notice of the same task, such as the owner's retry.
+				carrying := parseLaunchTaskKey(terminal.Labels[labelLaunchTask]) == firstTask.key && terminal.Turn == 0
 				if carrying {
 					return true, nil, nil
 				}
