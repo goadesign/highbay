@@ -576,7 +576,7 @@ design. A Builder's unfinished files stay in its working copy until it can take
 the new assignment.
 
 Select **Review files** in a service's Build row. While a Builder works, the
-list distinguishes committed and uncommitted changes. Open a file for its
+list distinguishes committed, staged, unstaged, and untracked changes. Open a file for its
 **Current** text, or use **Committed**, **Staged**, and **Unstaged** to read
 each available comparison. Select **Refresh** to read the copy again. If
 the copy is on another branch or is missing the commit the service started
@@ -587,18 +587,19 @@ Open a file and choose **Diff**, **Before**, or **After**. If a check finishes
 while you're reading the working files, the pane keeps your place and offers
 **Open checked files**. Search by path or move between pages in either list.
 
-If a Builder's copy holds uncommitted changes that need review, **Build** and
-**Needs you** show the last completed check. Open a path in the warning to read
-that exact current file. If Highbay cannot match it to one file, choose
-**Browse current files** to inspect the copy. The service’s **Review files**
-button opens the whole list. In the working copy named by the warning, commit
-the changes on a branch you want to keep or stash them, including new files.
+If a Builder's copy holds uncommitted changes that need review, **Needs you**
+opens the saved warning in **Build**. The warning shows the paths from the last
+completed check. Open a path to read that exact current file. If Highbay cannot
+match it to one file, choose **Browse current files** to inspect the copy. The
+service’s **Review files** button opens the whole list. Open **Folder and branches**
+to see or copy the exact working copy folder and branch names. In that folder,
+commit the changes on a branch you want to keep or stash them, including new files.
 If the copy is detached, create a branch before committing. You can open the
 Builder’s terminal from the warning if it is available.
-Select **Check the copy again** to recheck the working copy. If Git is busy,
+Select **Check again** in the warning to recheck the working copy. If Git is busy,
 Highbay shows the operation or lock and keeps the previous review visible.
-Highbay notifies the Builder when its assignment can resume. The service's files stay available
-from its row after the review clears.
+Highbay notifies the Builder when its assignment can resume. The service’s files
+stay available from its row after the review clears.
 
 ### What a build adds
 
@@ -679,10 +680,12 @@ all changed files. Open a file and choose **Diff**, **Before**, or **After**.
 accepted written tests and any diagram or design records the merge generates.
 
 **Independent review** shows waivers and unresolved design defects for the
-Agreements this result checked. A defect from an earlier review can still
-apply when the current design uses the same service or flow. The finding
-names the proposal the Skeptic inspected. A report that arrives while
-**Validate** is open appears on that result without running verification again.
+Agreements this result checked. **Reviewed after agreement** identifies
+findings from a report submitted after you agreed. **Open design defects**
+can include a defect from an earlier review that applies to the same service
+or flow. When a result covers several Agreements, select a title to open its
+saved agreed design. A report that arrives while **Validate** is open appears
+on that result without running verification again.
 
 **Approve and merge** records approval of that run and merges the reviewed result.
 If you can still merge an earlier result, **Review changes** opens its own

@@ -420,14 +420,40 @@
   font-size: 1rem;
 }
 
-[data-copy-review] > .workspace-actions,
-[data-copy-review] > .build-conflicts,
 .build-copy-evidence {
   margin-block-start: var(--s3);
 }
 
-.build-copy-evidence {
+.build-copy-evidence,
+.build-copy-review-lead {
+  display: grid;
+  gap: var(--s2);
   overflow-wrap: anywhere;
+}
+
+.build-copy-evidence p,
+.build-copy-review-lead p,
+.build-copy-location,
+.build-copy-location dd {
+  margin: 0;
+}
+
+.build-copy-location {
+  display: grid;
+  gap: var(--s1);
+  min-inline-size: 0;
+}
+
+.build-copy-evidence > .ui-link-button {
+  justify-self: start;
+}
+
+.build-copy-location dt {
+  font-weight: 600;
+}
+
+.build-copy-files[data-working-copy] .file-review-row:has(.file-review-kind) {
+  grid-template-columns: minmax(0, 1fr) fit-content(48%);
 }
 
 .build-conflicts {

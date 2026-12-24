@@ -2137,7 +2137,7 @@ func (c *Client) CheckBuildWorkingCopy(ctx context.Context, p *CheckBuildWorking
 //   - "not_found" (type *goa.ServiceError): The target has no such service, or the Builder's registered working copy is missing.
 //   - "service_not_in_progress" (type *goa.ServiceError): No Builder is working on the service in this target: its work is queued or finished.
 //   - "target_changed" (type *BuildTargetChanged): The target is no longer the newest one accepted into the build.
-//   - "working_copy_busy" (type *goa.ServiceError): Highbay is using the Builder's copy for another operation. The owner can refresh when it finishes.
+//   - "working_copy_busy" (type *goa.ServiceError): The Builder’s files are busy. Try again in a moment.
 //   - "conflict" (type *goa.ServiceError): The service's Builder or its copy changed while Highbay read it, or the continuation belongs to an earlier listing. The owner can reopen the current list.
 //   - "unprocessable" (type *goa.ServiceError): The continuation does not apply to this search or service.
 //   - "unavailable" (type *goa.ServiceError): Highbay could not read the working copy or its commits.
@@ -2159,7 +2159,7 @@ func (c *Client) ListBuildWorkingCopyFiles(ctx context.Context, p *ListBuildWork
 //   - "service_not_in_progress" (type *goa.ServiceError): No Builder is working on the service in this target: its work is queued or finished.
 //   - "working_copy_file_missing" (type *goa.ServiceError): The selected path is absent from the current listing.
 //   - "target_changed" (type *BuildTargetChanged): The target is no longer the newest one accepted into the build.
-//   - "working_copy_busy" (type *goa.ServiceError): Highbay is using the Builder's copy for another operation. The owner can refresh when it finishes.
+//   - "working_copy_busy" (type *goa.ServiceError): The Builder’s files are busy. Try again in a moment.
 //   - "conflict" (type *goa.ServiceError): The listing, the selected file, or the service's Builder or its copy changed. The owner can reopen the current list.
 //   - "unprocessable" (type *goa.ServiceError): The supplied file identity does not address a file.
 //   - "unavailable" (type *goa.ServiceError): Highbay could not read the current file, its Git entries or its commits.

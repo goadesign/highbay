@@ -4959,7 +4959,7 @@ paths:
 
                         target_changed: The target is no longer the newest one accepted into the build.
 
-                        working_copy_busy: Highbay is using the Builder's copy for another operation. The owner can refresh when it finishes.
+                        working_copy_busy: The Builder’s files are busy. Try again in a moment.
 
                         conflict: The listing, the selected file, or the service's Builder or its copy changed. The owner can reopen the current list.
                     content:
@@ -5158,7 +5158,7 @@ paths:
 
                         target_changed: The target is no longer the newest one accepted into the build.
 
-                        working_copy_busy: Highbay is using the Builder's copy for another operation. The owner can refresh when it finishes.
+                        working_copy_busy: The Builder’s files are busy. Try again in a moment.
 
                         conflict: The service's Builder or its copy changed while Highbay read it, or the continuation belongs to an earlier listing. The owner can reopen the current list.
                     content:
