@@ -102,9 +102,9 @@ func declaredTestModuleDirs(data string) ([]string, error) {
 	return dirs, nil
 }
 
-// declaredTestModuleFiles checks every local replacement in the declared
-// manifests and in the selected root manifest if a fixture replaces it. The
-// root's bytes come from the same commit as the declaration.
+// declaredTestModuleFiles validates each fixture's local replacements and
+// collects its regular manifests. A fixture can also refer to the selected
+// root's manifests from the same commit as the declaration.
 func declaredTestModuleFiles(
 	reader *gitread.BlobReader, dirs []string, entries map[string]baselineFile,
 ) ([]baselineFile, error) {
@@ -114,10 +114,23 @@ func declaredTestModuleFiles(
 	}
 	var files []baselineFile
 	for i := 0; i < len(dirs); i++ {
-		manifest := path.Join(dirs[i], "go.mod")
+		dir := dirs[i]
+		manifest := path.Join(dir, "go.mod")
 		entry := entries[manifest]
 		if !regularManifest(entry) {
 			return nil, fmt.Errorf("%w requires a regular committed %s", errTestModuleDeclaration, manifest)
+		}
+		files = append(files, entry)
+		if sum, exists := entries[path.Join(dir, "go.sum")]; exists {
+			if !regularManifest(sum) {
+				return nil, fmt.Errorf("%w requires %s to be a regular committed file", errTestModuleDeclaration, sum.name)
+			}
+			files = append(files, sum)
+		}
+		// The selected root is a dependency here. Go uses the fixture's
+		// replacements when it prepares that fixture as the main module.
+		if dir == "." {
+			continue
 		}
 		data, err := readGitBlobByID(reader, entry.oid)
 		if err != nil {
@@ -127,19 +140,12 @@ func declaredTestModuleFiles(
 		if err != nil {
 			return nil, fmt.Errorf("%w: %s", errTestModuleDeclaration, err)
 		}
-		files = append(files, entry)
-		if sum, exists := entries[path.Join(dirs[i], "go.sum")]; exists {
-			if !regularManifest(sum) {
-				return nil, fmt.Errorf("%w requires %s to be a regular committed file", errTestModuleDeclaration, sum.name)
-			}
-			files = append(files, sum)
-		}
 		for _, replacement := range mod.Replace {
 			if replacement.New.Version != "" {
 				continue
 			}
 			name := replacement.New.Path
-			target := path.Join(dirs[i], name)
+			target := path.Join(dir, name)
 			if path.IsAbs(name) || strings.ContainsAny(name, `\:`) || (target != "." && !allowed[target]) {
 				return nil, fmt.Errorf("%w: %s replaces %s with %q; use a declared directory or the selected module root",
 					errTestModuleDeclaration, manifest, replacement.Old.Path, name)

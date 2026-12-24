@@ -1473,11 +1473,12 @@ with the copied input before writing the new manifests.
 
 For [declared test modules](REFERENCE.md#prepare-separate-go-modules-used-by-tests),
 the check exports the authorized Git blobs into a manifest directory beside
-the test source. It validates the local replacement paths before starting
-Go with the developer's download settings. Test Repair and Legacy cleanup
-use the starting commit for that manifest directory. The normal root
-download still uses the actual test tree, and test processes use the
-shared Go cache with downloads disabled.
+the test source. It validates each fixture's local replacements and includes
+the selected root's manifests when a fixture refers to it. Go runs each
+download with the fixture as the main module and with the developer's
+download settings. Test Repair and Legacy cleanup use the starting commit
+for that manifest directory. The normal root download uses the actual test
+tree, and test processes use the shared Go cache with downloads disabled.
 
 A native check keeps its operation lock, capped output, source references
 and diffs in the Highbay project data. It prefers a short physical execution

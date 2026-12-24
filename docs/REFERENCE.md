@@ -1536,10 +1536,13 @@ beside the selected module's `go.mod`. List each fixture directory on its own
 line, for example `testdata/starter`. Use exact relative paths with forward
 slashes. Each directory must contain a committed `go.mod`. Commit its
 `go.sum` when the fixture has one. The declaration and manifests must be
-regular files. A local `replace` in a fixture or its replacement manifests
-must resolve to another listed fixture directory or to the selected module
-root. For example, `replace example.com/shop => ..` in `testdata/starter/eval`
-can refer to `testdata/starter` when both directories are listed.
+regular files. A local `replace` in a listed fixture's `go.mod` must resolve
+to another listed fixture directory or to the selected module root. For
+example, `replace example.com/shop => ..` in `testdata/starter/eval` can refer
+to `testdata/starter` when both directories are listed. If a fixture refers to
+the selected module root, Highbay includes the root's committed manifests.
+Go applies each module's own replacements when running in that module as the
+main module.
 
 Highbay downloads the dependencies selected by each listed manifest and
 loads the module graph metadata before running the selected module's tests

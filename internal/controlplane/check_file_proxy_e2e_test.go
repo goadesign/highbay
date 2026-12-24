@@ -151,17 +151,28 @@ func TestPrivateModule(t *testing.T) {
 		cache := setFileProxyCache(t)
 		repo := realTempDir(t)
 		const fixtureDir = "testdata/fixture"
+		// The root uses its local copy of labels. The fixture imports the root
+		// and selects the proxy version of labels in its own module graph.
 		writeTree(t, repo, map[string]string{
-			"go.mod": "module example.test/shop\n\ngo 1.24\n",
+			"go.mod": "module example.test/shop\n\ngo 1.24\n\nrequire " + dependency + " " + version + "\n" +
+				"replace " + dependency + " => ./local\n",
+			"shop.go":         "package shop\nconst Name = \"shop\"\n",
+			"local/go.mod":    manifest,
+			"local/labels.go": "package labels\nconst Name = \"root replacement\"\n",
 			"shop_test.go": `package shop
 import (
 	"os"
 	"os/exec"
 	"testing"
+
+	"example.test/labels"
 )
 func TestFixture(t *testing.T) {
 	if os.Getenv("GOPROXY") != "off" || os.Getenv("GOPRIVATE") != "" {
 		t.Fatal("expected offline Go without private module settings")
+	}
+	if labels.Name != "root replacement" {
+		t.Fatalf("root loaded labels from %q", labels.Name)
 	}
 	output, err := exec.Command("go", "-C", "testdata/fixture", "test", "./...").CombinedOutput()
 	if err != nil {
@@ -169,10 +180,23 @@ func TestFixture(t *testing.T) {
 	}
 }
 `,
-			fixtureDir + "/go.mod": "module example.test/fixture\n\ngo 1.24\n\nrequire " + dependency + " " + version + "\n",
+			fixtureDir + "/go.mod": "module example.test/fixture\n\ngo 1.24\n\nrequire " + dependency + " " + version + "\n" +
+				"require example.test/shop v0.0.0\nreplace example.test/shop => ../..\n",
 			fixtureDir + "/go.sum": dependency + " " + version + " " + zipSum + "\n" +
 				dependency + " " + version + "/go.mod " + modSum + "\n",
-			fixtureDir + "/fixture_test.go": "package fixture\nimport _ \"" + dependency + "\"\n",
+			fixtureDir + "/fixture_test.go": `package fixture
+import (
+	"testing"
+
+	"example.test/labels"
+	"example.test/shop"
+)
+func TestFixtureModules(t *testing.T) {
+	if shop.Name != "shop" || labels.Name != "local" {
+		t.Fatalf("fixture loaded shop %q and labels %q", shop.Name, labels.Name)
+	}
+}
+`,
 		})
 		require.NoError(t, initCommittedFixtureGit(repo))
 		check := func() *baselineOutcome {

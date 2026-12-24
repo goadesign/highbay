@@ -38,13 +38,12 @@ func TestBaselineRefusesInvalidTestModules(t *testing.T) {
 			message: `fixture/go.mod replaces example.test/other with "../../other"`,
 		},
 		{
-			name: "undeclared replacement through the selected root", declaration: "fixture\n",
+			name: "undeclared fixture replacement", declaration: "fixture\n",
 			files: map[string]string{
-				"fixture/go.mod": "module example.test/fixture\nreplace example.test/selected => ..\n",
-				"go.mod":         "module example.test/selected\nreplace example.test/other => ./other\n",
+				"fixture/go.mod": "module example.test/fixture\nreplace example.test/other => ../other\n",
 				"other/go.mod":   "module example.test/other\n",
 			},
-			message: `go.mod replaces example.test/other with "./other"`,
+			message: `fixture/go.mod replaces example.test/other with "../other"`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
