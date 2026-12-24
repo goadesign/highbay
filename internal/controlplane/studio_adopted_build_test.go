@@ -532,6 +532,7 @@ func TestBuildLocationError(t *testing.T) {
 // TestBuildAdoptedServiceKeepsExistingMain runs real contract generation and
 // Build. Verification is configured so this test stops at Builder delivery.
 func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
+	t.Parallel()
 	repo, cp, files, manifests, project := adoptedStudioBuildProject(t)
 	files["docs/design/alpha.md"] += "\nReport an accepted ping in the service dashboard.\n"
 	const model = "diagram/model/model.go"
@@ -738,6 +739,7 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 // TestBuildAdoptedProjectAddsNewService follows a hand-committed contract
 // through Refresh, Agreement, and a project-owned Builder command.
 func TestBuildAdoptedProjectAddsNewService(t *testing.T) {
+	t.Parallel()
 	repo, cp, baseline, _, _ := adoptedStudioBuildProject(t)
 	files := buildMinimalStudioDesign([]string{"alpha", "beta", "gamma"})
 	delete(files, "services/alpha/design/design.go")
@@ -877,6 +879,7 @@ func main() { var _ contracts.Service = gamma.Service{} }
 // TestAdoptedProposalRejectsUnlinkedExistingService exercises both a usable
 // baseline and the authored design recovered after baseline evaluation fails.
 func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
+	t.Parallel()
 
 	repo, cp, files, manifests, project := adoptedStudioBuildProject(t)
 	evaluated, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{

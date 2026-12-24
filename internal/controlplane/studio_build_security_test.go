@@ -423,6 +423,7 @@ func waitForStudioGitMarker(ctx context.Context, marker string) error {
 //     populated, preserves its prior commits on the slice branch, and invalidates
 //     superseded g0 verification plans in verificationInputsCurrent.
 func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
+	t.Parallel()
 
 	const platform = "example.com/studiobuild/platform"
 	const platformDir = "services/s1/platform"
@@ -698,6 +699,7 @@ func TestStudioBuildReadyTriggerVerification(t *testing.T) {
 //     without modifying the stale mock or sealing the slice; and
 //   - regenerating via generate_code causes check_project to pass and seal.
 func TestStudioSliceGenerateCodeRefreshesExternalMocksOnly(t *testing.T) {
+	t.Parallel()
 
 	daemon := newFakeCheckGo(t)
 

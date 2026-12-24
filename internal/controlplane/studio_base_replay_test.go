@@ -70,6 +70,7 @@ func TestUpdateDependenciesKeepsStoppedBase(t *testing.T) {
 // dependencies while the user drops the build. The older caller must stop at
 // the saved drop decision, before it can publish a new base or update a copy.
 func TestStudioDropWhileResolvingDependencies(t *testing.T) {
+	t.Parallel()
 
 	resolving, resume := make(chan error, 1), make(chan struct{})
 	release := sync.OnceFunc(func() { close(resume) })

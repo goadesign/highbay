@@ -28,6 +28,7 @@ import (
 // Each Builder still has to repair its own service on an isolated branch.
 // The final Go command is supplied by a fixture. Git assembly and import checks are real.
 func TestStudioBuildMigrationRepairsEachService(t *testing.T) {
+	t.Parallel()
 
 	checkGo := newFakeCheckGo(t)
 
@@ -140,6 +141,7 @@ func TestStudioBuildMigrationRepairsEachService(t *testing.T) {
 // specification on the original and sibling branches, without counting
 // migration repairs as work on the sibling branch.
 func TestMigrationSpecificationFollowsSavedIntent(t *testing.T) {
+	t.Parallel()
 	var reopen Options
 	repo, tracker, cp := newStudioBuildHarness(t, func(opts *Options) { reopen = *opts })
 	var launches atomic.Int32
