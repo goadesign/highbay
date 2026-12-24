@@ -448,6 +448,9 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 		QuestionID: decision,
 		Prompt:     "Where should we send a receipt?",
 	}, openedQuestion)
+	status, err := cp.ProjectStatus(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "A design update needs your decision.", status.Attention, "the status names the reopened Decision Needs you lists")
 
 	const reply = "Also notify the requester's supervisor."
 	answer.RequestRevision = applied.RequestRevision
@@ -462,6 +465,9 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	work, ok = assignment.Work.AsApplying()
 	require.True(t, ok)
 	assert.Equal(t, waiting.UpdateID, work.UpdateID)
+	status, err = cp.ProjectStatus(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, status.Attention, "the resumed update waits on the Architect")
 	acceptedInput, err := os.ReadFile(work.AcceptedInputPath)
 	require.NoError(t, err)
 	assert.Contains(t, string(acceptedInput), reply)
@@ -477,6 +483,18 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	)
 	_, err = cp.ReportDesignUpdateAttention(guide, pause)
 	require.NoError(t, err)
+	postponed, err := cp.DeferProposal(user, &genhighbay.ChangeRevision{
+		ChangeID: agreed.ChangeID, RequestRevision: applied.RequestRevision,
+	})
+	require.NoError(t, err)
+	assert.True(t, slices.ContainsFunc(postponed.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
+		update, ok := item.Request.AsDesignUpdate()
+		return ok && update.UpdateID == waiting.UpdateID
+	}), "Needs you keeps the update while the review is postponed")
+	status, err = cp.ProjectStatus(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "A design update needs your decision.", status.Attention,
+		"an update that cannot apply asks the owner even while the review is postponed")
 	const newWords = "Use the requester’s account."
 	answer.Answers[0].Answer = genhighbay.NewDecisionChoiceCustomAnswer(newWords)
 	later, err := cp.AnswerDecisions(user, answer)
@@ -509,6 +527,9 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	require.Len(t, saved.DesignUpdates.Items, 4)
 	assert.Equal(t, laterDestination.UpdateID, saved.DesignUpdates.Items[3].UpdateID)
 	assert.Equal(t, genhighbay.DesignUpdateStateKindPending, saved.DesignUpdates.Items[3].Status.Kind())
+	status, err = cp.ProjectStatus(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, status.Attention, "applying and queued updates wait on the Architect")
 }
 
 // TestOwnWordsDecisionHandoffAndStarterBaselineReadiness proves that a blank
@@ -527,6 +548,14 @@ func TestOwnWordsDecisionHandoffAndStarterBaselineReadiness(t *testing.T) {
 	user := asCaller(studioOwner, CallerUser)
 	guide := asCaller(studioOwner, CallerGuide)
 	skeptic := asCaller(studioOwner, CallerSkeptic)
+	// statusAttention reads what the project status asks of the owner beside
+	// each workspace read, which must agree with Needs you.
+	statusAttention := func() string {
+		t.Helper()
+		status, err := cp.ProjectStatus(t.Context())
+		require.NoError(t, err)
+		return status.Attention
+	}
 
 	// Commit a starter with no complete flows and the command ownership that
 	// init_project publishes before the first proposal.
@@ -605,6 +634,7 @@ var _ = Story("starter", func() {
 	q0, ok := wsInitial.Waiting[0].Request.AsQuestion()
 	require.True(t, ok)
 	assert.Equal(t, decision, q0.DecisionKey)
+	assert.Equal(t, "Answer the proposal’s questions.", statusAttention())
 
 	// Person answers in their own words: while queued for the Architect, nothing waits on the person.
 	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
@@ -620,6 +650,7 @@ var _ = Story("starter", func() {
 	require.NoError(t, err)
 	assert.Empty(t, wsQueued.ReadyProposals)
 	assert.Empty(t, wsQueued.Waiting, "queued own-words answer waits on the Architect, not the person")
+	assert.Empty(t, statusAttention(), "the status asks nothing while the Architect owes the update")
 
 	// Architect applies the queued answer with a finalized NoStructuralChange option + Commitment.
 	assignment, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: proposed.ChangeID})
@@ -692,6 +723,7 @@ var _ = Story("starter", func() {
 	qUpdated, ok := wsUpdated.Waiting[0].Request.AsQuestion()
 	require.True(t, ok)
 	assert.Equal(t, decision, qUpdated.DecisionKey)
+	assert.Equal(t, "Answer the proposal’s questions.", statusAttention())
 
 	// Confirming the finalized NoStructuralChange option confirms immediately;
 	// with zero open questions or blockers left, the proposal is ready to walk or agree.
@@ -714,6 +746,7 @@ var _ = Story("starter", func() {
 	require.NoError(t, err)
 	require.Len(t, wsSkepticRunning.ReadyProposals, 1)
 	require.Len(t, wsSkepticRunning.Waiting, 1)
+	assert.Equal(t, "Review and confirm the change.", statusAttention())
 
 	// Once Skeptic review completes cleanly, the proposal enters ReadyProposals and Waiting.
 	_, err = submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{
@@ -865,7 +898,6 @@ var _ = Story("starter", func() {
 		t.Context(),
 		[]storedChangeCard{agreed1Rec, omittedRec},
 		buildsSnap,
-		nil,
 		provSnap,
 	)
 	cp.mu.RUnlock()
@@ -898,7 +930,6 @@ var _ = Story("starter", func() {
 		t.Context(),
 		[]storedChangeCard{agreed1Rec, interveningRec},
 		buildsSnap,
-		nil,
 		provSnap,
 	)
 	cp.mu.RUnlock()
@@ -952,7 +983,6 @@ var _ = Story("starter", func() {
 		t.Context(),
 		[]storedChangeCard{agreed1Rec, heldRec, twoMergeSuccessorRec},
 		twoMergesBuilds,
-		nil,
 		provSnap,
 	)
 	cp.mu.RUnlock()
@@ -988,14 +1018,12 @@ var _ = Story("starter", func() {
 		t.Context(),
 		[]storedChangeCard{agreed1Rec, heldRec, outOfOrderRec},
 		twoMergesBuilds,
-		nil,
 		provSnap,
 	)
 	earlierSeqPlacements, earlierSeqErr := cp.projectAgreements(
 		t.Context(),
 		[]storedChangeCard{agreed1Rec, earlierSeqRec},
 		buildsSnap,
-		nil,
 		provSnap,
 	)
 	cp.mu.RUnlock()
@@ -1272,6 +1300,21 @@ func testDeclineTakenAnswer(
 	assert.NoDirExists(t, taken.InputDirectory)
 	assert.Equal(t, edit, declined.DesignUpdates.Items[1])
 	assert.Equal(t, agreedReview, fixtureReviewID(t, cp, card.ChangeID, agreed.RequestRevision))
+	assertOwnerAction := func(want bool) {
+		t.Helper()
+		workspace, err := cp.GetWorkspace(owner)
+		require.NoError(t, err)
+		listed := slices.ContainsFunc(workspace.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
+			update, ok := item.Request.AsDesignUpdate()
+			return ok && update.ChangeID == card.ChangeID && update.UpdateID == queued.UpdateID
+		})
+		assert.Equal(t, want, listed, "Needs you lists only an answer that requires the person's action")
+		status, err := cp.ProjectStatus(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, want, status.Attention == "A design update needs your decision.",
+			"ProjectStatus uses the same owner action as Needs you")
+	}
+	assertOwnerAction(wantState == genhighbay.DesignUpdateStateKindNeedsAttention)
 	restored, err := cp.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
 	require.NoError(t, err)
 	notice := findAnswerByKey(restored.DecisionAnswers, noticeKey)
@@ -1332,6 +1375,7 @@ func testDeclineTakenAnswer(
 	next, ok := assignment.Work.AsApplying()
 	require.True(t, ok)
 	assert.Equal(t, agreed.RequestRevision, next.RequestRevision)
+	assertOwnerAction(false)
 	if wantState == genhighbay.DesignUpdateStateKindPending || correct {
 		assert.Equal(t, queued.UpdateID, next.UpdateID)
 		assert.NotEqual(t, taken.InputDirectory, next.InputDirectory)

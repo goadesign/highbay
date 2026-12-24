@@ -28,11 +28,12 @@ type mergedBuildTarget struct {
 
 // projectAgreements lists waiting work in design order. Ready is the leading
 // segment of Waiting, in the same order, and stops at the first order blocker.
+// A current build in state is open: callers pass the record through
+// withObservedMerge, so a merge Git already shows counts only its target.
 func (c *ControlPlane) projectAgreements(
 	ctx context.Context,
 	records []storedChangeCard,
 	state projectBuilds,
-	held *genhighbay.StartedBuild,
 	provenance madeFromRecord,
 ) (agreementPlacements, error) {
 	groups := agreementPlacements{
@@ -70,14 +71,7 @@ func (c *ControlPlane) projectAgreements(
 			for _, accepted := range target.Agreements {
 				member[accepted] = struct{}{}
 			}
-			if held != nil && held.Taking.Kind() == genhighbay.BuildDispositionKindMerged {
-				mergedTargets = append(mergedTargets, mergedBuildTarget{
-					projectCommit: target.ProjectCommit,
-					agreements:    target.Agreements,
-				})
-			} else {
-				members = target.Agreements
-			}
+			members = target.Agreements
 		}
 		if count := len(state.Current.Targets); count > 0 {
 			visible = append(visible, state.Current.Targets[count-1].Agreements...)

@@ -4,6 +4,7 @@ package controlplane
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -54,6 +55,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 			name            string
 			role            *genhighbay.TeamRoleState
 			paused          bool
+			briefMissing    bool
 			restarting      bool
 			wantKind        string
 			wantBlockerKind string
@@ -150,6 +152,17 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 				role:   &genhighbay.TeamRoleState{Role: "test_writer", Handle: "t1", HasTerminal: true, TerminalManaged: true, State: "error", Attention: "none", Assignment: "unread"},
 				paused: true,
 			},
+			{
+				// GetWorkspace shows no open build for a change whose original
+				// brief is unreadable, so the pause quiets the worker only on
+				// the build's own progress.
+				name:         "paused build of an unreadable change leaves worker attention on the workspace and status",
+				role:         &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "permission", Assignment: "unread"},
+				paused:       true,
+				briefMissing: true,
+				wantKind:     "permission",
+				wantStatus:   "The Builder needs your attention.",
+			},
 		}
 
 		for _, tc := range cases {
@@ -162,6 +175,11 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 					},
 				}
 				cp, rec, build, targetID := newOpenBuildControlPlane(t, tc.paused, team)
+				if tc.briefMissing {
+					require.NoError(t, os.Remove(filepath.Join(
+						cp.cards.dir, briefsDirectory, briefDirectoryName(rec.card.ChangeID), briefManifest,
+					)))
+				}
 				if tc.restarting {
 					team.RestartingWorkers = map[string]genhighbay.BuildTargetID{tc.role.Handle: targetID}
 					cp.team.Service.(*teamServiceFixture).restartingWorkers = team.RestartingWorkers
