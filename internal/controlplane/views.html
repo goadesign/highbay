@@ -120402,6 +120402,11 @@ file2,
 function* savedUpdateAnswers(update) {
 update.input.kind === "answer" && (yield* update.input.choices), update.reply !== void 0 && (yield update.reply);
 }
+function reviewableUpdateAnswers(update, decisions) {
+if (update.status.state !== "needs_attention" || update.status.attention.kind !== "cannot_apply") return /* @__PURE__ */ new Set();
+let keys = new Set(decisions.filter(({ assessment: { standing } }) => standing.kind !== "decide_in_predecessor" && standing.kind !== "settled_in_predecessor").map(({ key }) => key));
+return new Set(Array.from(savedUpdateAnswers(update), ({ decision_key }) => decision_key).filter((key) => keys.has(key)));
+}
 function proposalDecisionStorageKey(draftScope, changeID, revision, decisionKey, updateID) {
 let parts = [changeID, revision, decisionKey];
 return updateID !== void 0 && parts.push(updateID), draftKey(draftScope, "proposal-answer:") + JSON.stringify(parts);
@@ -120758,7 +120763,14 @@ subjectError: { message: "This link points to a design version that Highbay coul
 }
 return { kind: "ok", subjectError: { message } };
 }
-let revision = requested === published.request_revision ? published : requested === card.request_revision ? card : void 0, deferral = workspaceProposal?.request_revision === requested ? workspaceProposal.deferral : void 0, questionsToAnswer = new Set(deferral?.question_keys ?? latest.waiting.flatMap(({ request: request2 }) => request2.type === "question" && request2.value.change_id === current.id && request2.value.request_revision === requested ? [request2.value.decision_key] : [])), nextSelected = revision === void 0 ? { brief: briefRead.result, card, earlierDesign: resolved } : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== void 0 } }, followAddress = pinEarlierDesign ? { ...current, proposal: { ...opened, saved: !0 } } : changed && !opened.saved ? followProposal(current, published, resolved) : void 0;
+let revision = requested === published.request_revision ? published : requested === card.request_revision ? card : void 0, deferral = workspaceProposal?.request_revision === requested ? workspaceProposal.deferral : void 0, questionsToAnswer = new Set(deferral?.question_keys ?? latest.waiting.flatMap(({ request: request2 }) => request2.type === "question" && request2.value.change_id === current.id && request2.value.request_revision === requested ? [request2.value.decision_key] : [])), nextSelected = revision === void 0 ? { brief: briefRead.result, card, earlierDesign: resolved } : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== void 0 } }, target = opened?.design?.kind === "document" && opened.design.file === void 0 && opened.design.section === void 0 && opened.design.repositoryCommit === void 0 ? opened.design.update : void 0, update = target === void 0 ? void 0 : card.design_updates?.items.find(({ update_id }) => update_id === target);
+if (opened?.saved !== !0 && requested === published.request_revision && update !== void 0 && reviewableUpdateAnswers(update, resolved.decisions).size > 0)
+return { kind: "ok", selected: nextSelected, subjectError: null, followAddress: {
+kind: "change",
+id: current.id,
+proposal: { revision: requested, receipt: { kind: "update", updateID: update.update_id } }
+} };
+let followAddress = pinEarlierDesign ? { ...current, proposal: { ...opened, saved: !0 } } : changed && !opened.saved ? followProposal(current, published, resolved) : void 0;
 return { kind: "ok", selected: nextSelected, subjectError: null, followAddress };
 }
 function stageKeyFor(stage) {
@@ -130297,7 +130309,7 @@ withdrawal !== null && !controls.disabled && (withdrawing.current = null, docume
 let focused = focusedControl.current;
 focused === null || document.activeElement !== document.body || (focused.isConnected ? focused : heading.current)?.focus({ preventScroll: !0 });
 }, [controls.disabled, current]);
-let request = input2.kind === "change_request" ? input2 : void 0, canCancel = status.state === "pending" || request !== void 0 && status.state === "applying" || status.state === "needs_attention" && status.attention.kind !== "conflict", path = input2.kind === "document_edit" ? input2.path : void 0, title = path !== void 0 ? formatUpdatePath(path) : input2.kind === "resolve_removal" || input2.kind === "resolve_question_answer" ? "Earlier choice" : input2.kind === "resolve_example_review" ? "Earlier example" : input2.kind === "resolve_preserved_review" ? "Earlier preserved behavior" : input2.kind === "answer" ? "Changed answer" : input2.kind === "restore" ? "Restore a design" : request !== void 0 ? request.subject_title : "Undo an update", original = request === void 0 || item.base.from.kind !== "revision" ? void 0 : item.base.from.request_revision, subjectWalk = request === void 0 ? void 0 : requestWalk(request.subject.target), originalAddress = original === void 0 ? void 0 : {
+let request = input2.kind === "change_request" ? input2 : void 0, canCancel = status.state === "pending" || request !== void 0 && status.state === "applying" || status.state === "needs_attention" && status.attention.kind !== "conflict", canReviewAnswers = controls.decisions !== void 0 && reviewableUpdateAnswers(item, controls.decisions).size > 0, path = input2.kind === "document_edit" ? input2.path : void 0, title = path !== void 0 ? formatUpdatePath(path) : input2.kind === "resolve_removal" || input2.kind === "resolve_question_answer" ? "Earlier choice" : input2.kind === "resolve_example_review" ? "Earlier example" : input2.kind === "resolve_preserved_review" ? "Earlier preserved behavior" : input2.kind === "answer" ? "Changed answer" : input2.kind === "restore" ? "Restore a design" : request !== void 0 ? request.subject_title : "Undo an update", original = request === void 0 || item.base.from.kind !== "revision" ? void 0 : item.base.from.request_revision, subjectWalk = request === void 0 ? void 0 : requestWalk(request.subject.target), originalAddress = original === void 0 ? void 0 : {
 kind: "change",
 id: controls.changeID,
 proposal: subjectWalk === void 0 ? { revision: original, saved: !0, design: { kind: "overview" } } : { revision: original, saved: !0, walk: subjectWalk }
@@ -130305,8 +130317,8 @@ proposal: subjectWalk === void 0 ? { revision: original, saved: !0, design: { ki
 kind: "change",
 id: controls.changeID,
 proposal: request === void 0 ? { revision, saved: !0, design: { kind: "document", file: path } } : { revision, saved: !0, design: { kind: "overview" } }
-}), viewVersion = controls.onViewVersion ?? controls.onNavigate, viewRequestVersion = (next) => {
-controls.onViewRequestVersion === void 0 ? controls.onNavigate(next) : controls.onViewRequestVersion(next, id);
+}), viewVersion = controls.onViewVersion ?? controls.onNavigate, openUpdateLink = (next) => {
+controls.onOpenUpdateLink === void 0 ? controls.onNavigate(next) : controls.onOpenUpdateLink(next, id);
 }, subjectLabel = request?.flow_title === void 0 ? title : "".concat(title, " in ").concat(request.flow_title), outside = source === "outside_file", showTextToggle = input2.kind === "document_edit", showAppliedActions = status.state === "applied" && input2.kind !== "resolve_question_answer", showActions = showTextToggle || canCancel || showAppliedActions;
 return /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(
 "article",
@@ -130338,7 +130350,7 @@ WorkspaceLink,
 variant: "accent",
 address: originalAddress,
 label: "View original ".concat(subjectLabel),
-onNavigate: viewRequestVersion,
+onNavigate: openUpdateLink,
 children: title
 }
 ) }),
@@ -130403,6 +130415,10 @@ children: change.title
 ] }) }) : null,
 showActions ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { className: "he-acts", children: [
 showTextToggle ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(LinkButton, { variant: "text", "aria-expanded": readText, onClick: () => setReadText(!readText), children: readText ? "Hide saved text" : "Read saved text" }) : null,
+canReviewAnswers ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(WorkspaceLink, { variant: "accent", address: { kind: "change", id: controls.changeID, proposal: {
+revision: controls.revision,
+receipt: { kind: "update", updateID: id }
+} }, onNavigate: openUpdateLink, children: "Review answers" }) : null,
 canCancel ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
 Button,
 {
@@ -130421,7 +130437,7 @@ WorkspaceLink,
 {
 variant: "accent",
 address: address(status.request_revision),
-onNavigate: request === void 0 ? viewVersion : viewRequestVersion,
+onNavigate: request === void 0 ? viewVersion : openUpdateLink,
 children: request === void 0 ? "View this version" : "View resulting version"
 }
 ),
@@ -131688,6 +131704,7 @@ DesignUpdates,
 changeID: card.change_id,
 revision: latestRevision,
 updates: changeUpdates,
+decisions: selected?.design?.snapshot.request_revision === latestRevision ? selected.design.snapshot.decisions : void 0,
 open: openedUpdates !== null || addressedUpdate !== void 0,
 selected: selectedUpdate,
 disabled: disabled || companionState.designUpdatePending,
@@ -131707,7 +131724,7 @@ onNavigate: (next) => {
 companionState.openDesignUpdates = null, onNavigate(next, selected);
 },
 onViewVersion: (next) => onNavigate(next, selected),
-onViewRequestVersion: (next, updateID) => {
+onOpenUpdateLink: (next, updateID) => {
 companionState.openDesignUpdates = null, onNavigate(next, selected, { designUpdateReturn: { changeID: card.change_id, updateID } });
 },
 address,
@@ -137916,6 +137933,7 @@ draftScope,
 changeID,
 update,
 choices,
+decisions = [],
 compact,
 disabled,
 editing,
@@ -137925,7 +137943,7 @@ onOpenChannel,
 onOpenUpdate,
 onNavigate
 }) {
-let narrow = useNarrowViewport(), [draft, setDraft] = (0, import_react79.useState)(), status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], linkSlots = narrow ? 2 : 3, visibleLinks = links.length > linkSlots ? links.slice(0, linkSlots - 1) : links, remaining = links.length - visibleLinks.length, failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", failedChoices = failure2 === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
+let narrow = useNarrowViewport(), [draft, setDraft] = (0, import_react79.useState)(), status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], linkSlots = narrow ? 2 : 3, visibleLinks = links.length > linkSlots ? links.slice(0, linkSlots - 1) : links, remaining = links.length - visibleLinks.length, failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", reviewable = failure2 === void 0 || update === void 0 ? void 0 : reviewableUpdateAnswers(update, decisions), failedChoices = reviewable === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id && reviewable.has(choice.key)), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
 async function openDraft(choice, storage, saved) {
 let opened = { choice, storage, words: saved.words, stored: saved.stored, loading: draftActions !== void 0, sending: !1 };
 setDraft(opened);
@@ -138289,6 +138307,7 @@ draftScope,
 changeID,
 update: receiptUpdate,
 choices: [...receiptChoices.values()],
+decisions: snapshot.decisions,
 compact: nextQuestion !== void 0,
 disabled,
 editing: editingAnswer,

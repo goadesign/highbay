@@ -4,12 +4,12 @@
 // behind it; viewing an earlier version keeps the pane open beside that
 // version until the person goes back or opens the current one.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { DesignChangeSubject, Operations, DesignUpdate, DesignUpdates as SavedDesignUpdates } from "../../types";
+import type { DesignChangeSubject, Operations, DesignUpdate, DesignUpdates as SavedDesignUpdates, RevisionDecision } from "../../types";
 import { designChangePosition } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { needsYouLabel } from "../../domain/roles";
 import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
-import { decisionRemovalLabel } from "../../workspace-route";
+import { decisionRemovalLabel, reviewableUpdateAnswers } from "../../workspace-route";
 import { Button, DetailPane, LinkButton, WorkspaceLink, renderMessageMarkdown } from "../../ui";
 
 type ConflictChoice = Operations["resolve_design_update"]["request"]["resolution"];
@@ -18,6 +18,7 @@ interface DesignUpdatesProps {
   changeID: string;
   revision: string;
   updates: SavedDesignUpdates;
+  decisions?: readonly RevisionDecision[];
   open: boolean;
   selected?: string;
   disabled: boolean;
@@ -27,8 +28,8 @@ interface DesignUpdatesProps {
   // onViewVersion opens an earlier version while keeping this pane open
   // beside it; when omitted, viewing navigates like any other link.
   onViewVersion?: (next: WorkspaceAddress) => void;
-  // A request links to a separate page and restores its row on Back.
-  onViewRequestVersion?: (next: WorkspaceAddress, updateID: string) => void;
+  // A linked design or answer receipt restores this update's row on Back.
+  onOpenUpdateLink?: (next: WorkspaceAddress, updateID: string) => void;
   // address is the stage address behind the pane. Viewing a version is
   // the one navigation that keeps the pane open; any other address
   // change calls onForceClose so the pane never lingers over the next
@@ -190,6 +191,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   const request = input.kind === "change_request" ? input : undefined;
   const canCancel = status.state === "pending" || (request !== undefined && status.state === "applying") ||
     (status.state === "needs_attention" && status.attention.kind !== "conflict");
+  const canReviewAnswers = controls.decisions !== undefined && reviewableUpdateAnswers(item, controls.decisions).size > 0;
   const path = input.kind === "document_edit" ? input.path : undefined;
   const title = path !== undefined ? formatUpdatePath(path)
     : input.kind === "resolve_removal" || input.kind === "resolve_question_answer" ? "Earlier choice"
@@ -212,9 +214,9 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
       : { revision, saved: true, design: { kind: "overview" } },
   });
   const viewVersion = controls.onViewVersion ?? controls.onNavigate;
-  const viewRequestVersion = (next: WorkspaceAddress) => {
-    if (controls.onViewRequestVersion === undefined) controls.onNavigate(next);
-    else controls.onViewRequestVersion(next, id);
+  const openUpdateLink = (next: WorkspaceAddress) => {
+    if (controls.onOpenUpdateLink === undefined) controls.onNavigate(next);
+    else controls.onOpenUpdateLink(next, id);
   };
   const subjectLabel = request?.flow_title === undefined ? title : `${title} in ${request.flow_title}`;
   const outside = source === "outside_file";
@@ -233,7 +235,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
           <div className="he-subject">
             <b>{originalAddress === undefined ? title : (
               <WorkspaceLink variant="accent" address={originalAddress}
-                label={`View original ${subjectLabel}`} onNavigate={viewRequestVersion}>{title}</WorkspaceLink>
+                label={`View original ${subjectLabel}`} onNavigate={openUpdateLink}>{title}</WorkspaceLink>
             )}</b>
             {request.flow_title === undefined ? null : <p className="he-meta">{request.flow_title}</p>}
           </div>
@@ -308,6 +310,11 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
               {readText ? "Hide saved text" : "Read saved text"}
             </LinkButton>
           ) : null}
+          {canReviewAnswers ? (
+            <WorkspaceLink variant="accent" address={{ kind: "change", id: controls.changeID, proposal: {
+              revision: controls.revision, receipt: { kind: "update", updateID: id },
+            } }} onNavigate={openUpdateLink}>Review answers</WorkspaceLink>
+          ) : null}
           {canCancel ? (
             <Button variant="secondary" disabled={controls.disabled}
               aria-label={request === undefined ? undefined : `Withdraw request for ${subjectLabel}`}
@@ -323,7 +330,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
           {!showAppliedActions ? null : (
             <>
               <WorkspaceLink variant="accent" address={address(status.request_revision)}
-                onNavigate={request === undefined ? viewVersion : viewRequestVersion}>
+                onNavigate={request === undefined ? viewVersion : openUpdateLink}>
                 {request === undefined ? "View this version" : "View resulting version"}
               </WorkspaceLink>
               <Button variant="ghost" disabled={controls.disabled} onClick={() => controls.onUndo(id)}>Undo</Button>

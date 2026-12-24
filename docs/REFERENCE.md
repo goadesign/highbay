@@ -3212,8 +3212,10 @@ Architect.
 `POST /changes/{change_id}/design-updates/{update_id}/answer`, the user only.
 Pass the revision on screen and an `answer` naming an existing decision in the
 update with its replacement choice. Highbay returns the update with the same
-ID and the replacement in its original position. A replacement also makes a
-failed answer update available for the Architect to take again.
+ID and the replacement in its original position. After a decline, the update
+names the choices that still need review and returns to the Architect only
+after the person has reviewed each one. A correction to an answer the
+Architect reported as blocked makes the update available again.
 
 | Refusal | When |
 | --- | --- |
@@ -3233,14 +3235,20 @@ opens a fresh copy after accepting newer words.
 
 Highbay announces the first pending update on each change. Taking it keeps
 the same work owed until the Architect applies it or asks the person for
-input. When the person responds to an update that waits for them, Highbay
+input. When the person resolves an update that waits for them, Highbay
 announces the work again. If the person declines a proposal while the
-Architect is applying its answers, History keeps the words they submitted.
-An update that answers only the declined proposal ends there. If all the
-answers were given on the design the person kept, Highbay assigns them again.
-When an update contains answers from different proposals, History identifies
-the choices to review. The [team reminder rules](#team-supervision) apply before
-and after the Architect takes the update.
+Architect is applying a change request, the request can return to the
+Architect when its subject still exists. Otherwise it waits for the person.
+
+Declining a proposal also ends any answer update containing only choices made
+on that proposal. History keeps the saved words. For a mixed update, answers
+to Decisions absent from the kept design appear in History as **Not applied**.
+Other answers stay on the original receipt. Highbay names the choices to
+review on the kept design and saves each correction in place. Once that review
+is complete, the Architect receives the update. Answers already given on that
+design can proceed without another correction. The
+[team reminder rules](#team-supervision) apply before and after the Architect
+takes the update.
 
 The Architect calls `take_design_update` and receives the prepared source,
 accepted input and the exact assignment: the update's `update_id`, the

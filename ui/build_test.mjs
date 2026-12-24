@@ -16611,6 +16611,43 @@ test("Project channel and live workspace rows preserve reading and focus", async
         "when Cancel update disappears, focus stays in that update");
     });
 
+    await t.test("History links a blocked answer to the same receipt on the kept design", () => {
+      const { DesignUpdates } = bundleModule("src/features/inspect/design-updates.tsx", domGlobals);
+      const update = {
+        update_id: "answer-1", source: "answer", accepted_at: new Date(now).toISOString(),
+        base: { from: { kind: "revision", request_revision: "declined-revision" } },
+        input: { kind: "answer", choices: [{ decision_key: "notice", answer: "Use the banner",
+          selection: "selected_option", seen_revision: "declined-revision" }] },
+        status: { state: "needs_attention", attention: { kind: "cannot_apply", reason: "Review the saved choice." } },
+      };
+      const retired = {
+        ...update, update_id: "answer-2", status: { state: "not_applied" },
+        input: { kind: "answer", choices: [{ decision_key: "dashboard", answer: "Show delivery times",
+          selection: "custom_answer", seen_revision: "declined-revision" }] },
+      };
+      let destination;
+      React.act(() => root.render(React.createElement(DesignUpdates, {
+        key: "answer-review", changeID: "chg-1", revision: "kept-revision", updates: { items: [update, retired] },
+        decisions: [{ key: "notice", assessment: { standing: { kind: "local" } } }],
+        open: true, disabled: false, error: null, onClose() {}, onNavigate() {},
+        onOpenUpdateLink(next, id) { destination = { next, id }; },
+        onCancel() {}, onResolve() {}, onUndo() {}, onRestore() {},
+      })));
+      const row = (id) => host.querySelector("#design-update-" + id).closest("article");
+      const review = row(update.update_id).querySelector("a");
+      assert.equal(review?.textContent, "Review answers");
+      const href = new URL(review.href);
+      assert.equal(href.searchParams.get("revision"), "kept-revision");
+      assert.equal(href.searchParams.get("answer-update"), update.update_id);
+      React.act(() => review.click());
+      assert.equal(destination?.id, update.update_id);
+      assert.deepEqual(structuredClone(destination.next), { kind: "change", id: "chg-1", proposal: {
+        revision: "kept-revision", receipt: { kind: "update", updateID: update.update_id },
+      } });
+      assert.match(row(retired.update_id).textContent, /Not applied.*Show delivery times/);
+      assert.equal(row(retired.update_id).querySelector("a, button"), null);
+    });
+
     await t.test("a requested change keeps the owner's words and follows the outcome of withdrawal", () => {
       const { DesignUpdates } = bundleModule("src/features/inspect/design-updates.tsx", domGlobals);
       const request = {

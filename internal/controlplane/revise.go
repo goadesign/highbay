@@ -663,6 +663,8 @@ func (c *ControlPlane) declineRevision(
 	// The recorded answers and proposal-only revision tracking belonged to the declined proposal.
 	record.answers = nil
 	var retired []*savedDesignUpdate
+	var withHistory []savedDesignUpdate
+	nextUncopied := 0
 	for i := range record.designUpdates {
 		update := &record.designUpdates[i]
 		if request, ok := update.Item.Input.AsChangeRequest(); ok {
@@ -688,7 +690,8 @@ func (c *ControlPlane) declineRevision(
 			continue
 		}
 		kind := update.Item.Input.Kind()
-		answerOnDeclined := kind == genhighbay.DesignUpdateEditKindAnswer && update.AppliedFrom == declinedRev
+		answerOnDeclined := kind == genhighbay.DesignUpdateEditKindAnswer &&
+			(update.AppliedFrom == declinedRev || update.answersOn(declinedRev))
 		if !cardOnlyDesignUpdate(kind) && !answerOnDeclined {
 			continue
 		}
@@ -697,12 +700,21 @@ func (c *ControlPlane) declineRevision(
 			genhighbay.DesignUpdateStateKindNeedsAttention:
 			previous := *update
 			if answerOnDeclined {
-				update.retireDeclinedAnswer(declinedRev, record.card.RequestRevision)
+				if history := update.retireDeclinedAnswer(declinedRev, agreed); history != nil {
+					// Group the retired words after their original receipt in
+					// acceptance order. Existing update IDs keep their position.
+					withHistory = append(withHistory, record.designUpdates[nextUncopied:i+1]...)
+					withHistory = append(withHistory, *history)
+					nextUncopied = i + 1
+				}
 			} else {
 				update.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
 			}
 			retired = append(retired, &previous)
 		}
+	}
+	if nextUncopied != 0 {
+		record.designUpdates = append(withHistory, record.designUpdates[nextUncopied:]...)
 	}
 	if declinedRev != record.card.RequestRevision && declinedRev != record.earlyAgreementReview.ProposalRevision {
 		delete(record.revisionTargets, declinedRev)

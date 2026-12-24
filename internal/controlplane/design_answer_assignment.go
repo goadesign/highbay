@@ -74,26 +74,106 @@ func (u savedDesignUpdate) answersSeenOn(revision string) bool {
 	return true
 }
 
-// retireDeclinedAnswer ends the obsolete assignment without altering its saved
-// choices. Only answers whose context survived can go back to the Architect.
-func (u *savedDesignUpdate) retireDeclinedAnswer(declined, restored string) {
-	switch {
-	case u.answersSeenOn(declined):
-		u.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
-	case u.answersSeenOn(restored):
-		u.AppliedFrom = ""
-		u.returnToQueue()
-	default:
-		var stale []string
-		for answer := range u.effectiveAnswers() {
-			if answer.SeenRevision != restored {
-				stale = append(stale, fmt.Sprintf("%q", answer.Answer))
-			}
+// answersOn reports whether the receipt includes an effective answer to the
+// named revision, even when the Architect has never taken it.
+func (u savedDesignUpdate) answersOn(revision string) bool {
+	for answer := range u.effectiveAnswers() {
+		if answer.SeenRevision == revision {
+			return true
 		}
-		u.Item.Status = genhighbay.NewDesignUpdateStateNeedsAttention(&genhighbay.DesignUpdateAttention{
-			Attention: genhighbay.NewDesignUpdateObstacleCannotApply(&genhighbay.DesignUpdateObstacleBranchCannotApply{
-				Reason: fmt.Sprintf("Review these saved choices (%s). Their proposal is no longer open. Change the affected answer on the current design or cancel this update and submit your choices again.", strings.Join(stale, ", ")),
-			}),
-		})
 	}
+	return false
+}
+
+// retireDeclinedAnswer releases any old assignment. Decisions absent from the
+// kept design end in History, while usable answers stay on the same receipt.
+func (u *savedDesignUpdate) retireDeclinedAnswer(declined string, restored storedRevision) *savedDesignUpdate {
+	u.AppliedFrom = ""
+	if u.answersSeenOn(declined) {
+		u.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
+		return nil
+	}
+	if u.answersSeenOn(restored.card.RequestRevision) {
+		u.returnToQueue()
+		return nil
+	}
+
+	var decisions []*genhighbay.StudioDecision
+	if restored.systemEval != nil {
+		decisions = restored.systemEval.Decisions
+	}
+	absent := make(map[string]bool)
+	for answer := range u.effectiveAnswers() {
+		if findDecision(decisions, answer.DecisionKey) == nil {
+			absent[answer.DecisionKey] = true
+		}
+	}
+	if len(absent) == 0 {
+		u.reviewAnswersOn(restored.card.RequestRevision, "")
+		return nil
+	}
+
+	input, _ := u.Item.Input.AsAnswer()
+	var kept, ended []*genhighbay.DesignAnswer
+	for _, answer := range input.Choices {
+		if absent[answer.DecisionKey] {
+			ended = append(ended, answer)
+		} else {
+			kept = append(kept, answer)
+		}
+	}
+	keptReply := u.Item.Reply
+	var endedReply *genhighbay.DesignAnswer
+	if keptReply != nil && absent[keptReply.DecisionKey] {
+		endedReply, keptReply = keptReply, nil
+	}
+	if len(kept) == 0 && keptReply == nil {
+		u.Item.Status = genhighbay.NewDesignUpdateStateNotApplied(&genhighbay.DesignUpdateNotApplied{})
+		return nil
+	}
+
+	// The history entry records the original acceptance time. It never becomes
+	// queued work or receives a new delivery to the Architect.
+	historyID := newOperationID()
+	history := &savedDesignUpdate{
+		Item: genhighbay.DesignUpdate{
+			UpdateID: historyID, AcceptedAt: u.Item.AcceptedAt, Source: u.Item.Source, Base: u.Item.Base,
+			Status: genhighbay.NewDesignUpdateStateNotApplied(&genhighbay.DesignUpdateNotApplied{}),
+		},
+		RetryKey: "retired-answer-" + historyID,
+	}
+	setGroupedAnswers(&history.Item, ended, endedReply)
+	setGroupedAnswers(&u.Item, kept, keptReply)
+	u.reviewAnswersOn(restored.card.RequestRevision, " Answers to Decisions missing from this design are in History.")
+	return history
+}
+
+// setGroupedAnswers preserves a reply's override. A group containing only
+// the reply stores it as its first answer, so a saved group is never empty.
+func setGroupedAnswers(item *genhighbay.DesignUpdate, choices []*genhighbay.DesignAnswer, reply *genhighbay.DesignAnswer) {
+	if len(choices) == 0 {
+		choices, reply = []*genhighbay.DesignAnswer{reply}, nil
+	}
+	item.Input = genhighbay.NewDesignUpdateEditAnswer(&genhighbay.DesignUpdateEditBranchAnswer{Choices: choices})
+	item.Reply = reply
+}
+
+// reviewAnswersOn saves the remaining owner action for the current design or
+// gives the Architect a new assignment when no choice requires review.
+func (u *savedDesignUpdate) reviewAnswersOn(revision, historyNotice string) {
+	var stale []string
+	for answer := range u.effectiveAnswers() {
+		if answer.SeenRevision != revision {
+			stale = append(stale, fmt.Sprintf("%q", answer.Answer))
+		}
+	}
+	if len(stale) == 0 {
+		u.returnToQueue()
+		return
+	}
+	u.Item.Status = genhighbay.NewDesignUpdateStateNeedsAttention(&genhighbay.DesignUpdateAttention{
+		Attention: genhighbay.NewDesignUpdateObstacleCannotApply(&genhighbay.DesignUpdateObstacleBranchCannotApply{
+			Reason: fmt.Sprintf("Review these saved choices on the current design (%s).%s", strings.Join(stale, ", "), historyNotice),
+		}),
+	})
 }

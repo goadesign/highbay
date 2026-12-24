@@ -193,6 +193,17 @@ export function* savedUpdateAnswers(update: DesignUpdate) {
   if (update.reply !== undefined) yield update.reply;
 }
 
+// reviewableUpdateAnswers gives the receipt and its links the same set of
+// saved choices that can be edited on the design being read.
+export function reviewableUpdateAnswers(
+  update: DesignUpdate, decisions: readonly StudioSnapshot["decisions"][number][],
+): ReadonlySet<string> {
+  if (update.status.state !== "needs_attention" || update.status.attention.kind !== "cannot_apply") return new Set();
+  const keys = new Set(decisions.filter(({ assessment: { standing } }) =>
+    standing.kind !== "decide_in_predecessor" && standing.kind !== "settled_in_predecessor").map(({ key }) => key));
+  return new Set(Array.from(savedUpdateAnswers(update), ({ decision_key }) => decision_key).filter((key) => keys.has(key)));
+}
+
 // proposalDecisionStorageKey ties unfinished answers to one exact change,
 // revision, decision, and the addressed update when changing a saved answer.
 export function proposalDecisionStorageKey(
@@ -898,6 +909,17 @@ export async function readSelectedChange(
   const nextSelected: SelectedChangeContent = revision === undefined
     ? { brief: briefRead.result, card, earlierDesign: resolved }
     : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== undefined } };
+  // Needs you points to the addressed update. The same Change Card and
+  // live design reads tell whether its next action opens the answer receipt.
+  const target = opened?.design?.kind === "document" && opened.design.file === undefined &&
+    opened.design.section === undefined && opened.design.repositoryCommit === undefined ? opened.design.update : undefined;
+  const update = target === undefined ? undefined : card.design_updates?.items.find(({ update_id }) => update_id === target);
+  if (opened?.saved !== true && requested === published.request_revision && update !== undefined &&
+      reviewableUpdateAnswers(update, resolved.decisions).size > 0) {
+    return { kind: "ok", selected: nextSelected, subjectError: null, followAddress: {
+      kind: "change", id: current.id, proposal: { revision: requested, receipt: { kind: "update", updateID: update.update_id } },
+    } };
+  }
   const followAddress = pinEarlierDesign
     ? { ...current, proposal: { ...opened, saved: true } } satisfies WorkspaceAddress
     : changed && !opened.saved ? followProposal(current, published, resolved) : undefined;

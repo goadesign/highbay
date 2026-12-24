@@ -1865,7 +1865,12 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	guideCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "guide-1", Kind: CallerGuide})
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
 
-	op1 := seedStudioRefreshOp(t, cp, studioOwner, "21111111111111111111111111111111", "batch-v1", baseStudioSystemEval())
+	evaluation := baseStudioSystemEval()
+	evaluation.Decisions = append(evaluation.Decisions, &genhighbay.StudioDecision{
+		Key: "notice_location", FlowKey: evaluation.Flows[0].Key, Prompt: "Where should the notices appear?",
+		Options: []*genhighbay.StudioDecisionOption{{Label: "Keep notices in the ledger", Draft: true}},
+	})
+	op1 := seedStudioRefreshOp(t, cp, studioOwner, "21111111111111111111111111111111", "batch-v1", evaluation)
 	card, err := proposeWithBriefFixture(t, cp, guideCtx, "Batch decision commit verification", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-batch-decisions",
 		StoryRefreshOpID: &op1,
@@ -1956,6 +1961,10 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 				DecisionKey: "rollback_gate",
 				Answer:      genhighbay.NewDecisionChoiceSelectedOption("Record confirmed rollbacks in audit_sink"),
 			},
+			{
+				DecisionKey: "notice_location",
+				Answer:      genhighbay.NewDecisionChoiceSelectedOption("Keep notices in the ledger"),
+			},
 		},
 	})
 	require.NoError(t, err)
@@ -2036,6 +2045,34 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 		})
 		require.NoError(t, err)
 	}
+
+	// The person's correction resumes an Architect-reported block even after
+	// another proposal becomes current. Other choices retain their own revision.
+	op2 := seedStudioRefreshOp(t, cp, studioOwner, "21111111111111111111111111111112", "batch-v2", evaluation)
+	current, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+		RevisionNote: "Refresh the rollout review.", StoryRefreshOpID: &op2,
+		Analysis: studioCP1RevisionAnalysis(card.Examples),
+	})
+	require.NoError(t, err)
+	require.NotEqual(t, card.RequestRevision, current.RequestRevision)
+	corrected, err := cp.ChangeDesignAnswer(userCtx, &genhighbay.ChangeDesignAnswerPayload{
+		ChangeID: card.ChangeID, UpdateID: applying.UpdateID, RequestRevision: current.RequestRevision,
+		Answer: &genhighbay.DecisionSubmission{
+			DecisionKey: "rollback_gate",
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Two-person hardware key quorum"),
+		},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, applying.UpdateID, corrected.UpdateID)
+	assert.Equal(t, genhighbay.DesignUpdateStateKindPending, corrected.Status.Kind())
+	choices, ok := corrected.Input.AsAnswer()
+	require.True(t, ok)
+	require.Len(t, choices.Choices, 2)
+	assert.Equal(t, current.RequestRevision, choices.Choices[0].SeenRevision)
+	assert.Equal(t, "notice_location", choices.Choices[1].DecisionKey)
+	assert.Equal(t, "Keep notices in the ledger", choices.Choices[1].Answer)
+	assert.Equal(t, card.RequestRevision, choices.Choices[1].SeenRevision)
 }
 
 // TestStudioProposalAndRevisionRejectAnalysisAmbiguities proves the documented

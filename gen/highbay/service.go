@@ -906,10 +906,12 @@ type Service interface {
 	// or the exact Design update that owns the remaining work.
 	AnswerDecisions(context.Context, *AnswerDecisionsPayload) (res *AnswerDecisionsResult, err error)
 	// Replace one accepted answer in its exact Design update on the proposal the
-	// person read. Keep the update ID and the other choices in order. A
-	// replacement on an update the Architect could not apply readies that update
-	// for another attempt. If the Architect is applying the update or already
-	// applied it, return a refusal without changing it.
+	// person read. Keep the update ID and the other choices in order. After the
+	// person declines a proposal, return the update to the Architect once all
+	// remaining choices have been reviewed on the current design. A correction to
+	// an answer the Architect reported as blocked resumes the assignment. If the
+	// Architect is applying the update or already applied it, return a refusal
+	// without changing it.
 	ChangeDesignAnswer(context.Context, *ChangeDesignAnswerPayload) (res *DesignUpdate, err error)
 	// Render one diagram from the owner's exact agreed revision, including an
 	// earlier agreement. Spatial views use the saved arrangement and flow views
@@ -3453,7 +3455,9 @@ type DesignUpdateEditBranchUndo struct {
 	TargetUpdateID string
 }
 
-// The person kept the Architect's version and ended the update.
+// The input had no effect on the kept design. The person kept the Architect's
+// version of an overlapping edit, or declined a proposal whose decisions are
+// absent from the kept design.
 type DesignUpdateNotApplied struct {
 }
 

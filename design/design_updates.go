@@ -68,9 +68,9 @@ var DesignUpdateApplying = Type("DesignUpdateApplying", func() {
 	Description("The Architect is applying the edit in an isolated draft.")
 })
 
-// DesignUpdateNotApplied indicates that the person kept the Architect's version.
+// DesignUpdateNotApplied retains an input that had no effect on the kept design.
 var DesignUpdateNotApplied = Type("DesignUpdateNotApplied", func() {
-	Description("The person kept the Architect's version and ended the update.")
+	Description("The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.")
 })
 
 // DesignUpdateCancelled indicates that a saved update ended without a revision.

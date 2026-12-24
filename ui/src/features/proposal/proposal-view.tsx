@@ -441,7 +441,7 @@ export function ProposalView({
   }
   const savedReceipt = receiptChoices.size === 0 ? null : (
     <>
-      <AnswerReceipt draftScope={draftScope} key={receiptUpdate?.update_id} changeID={changeID} update={receiptUpdate} choices={[...receiptChoices.values()]}
+      <AnswerReceipt draftScope={draftScope} key={receiptUpdate?.update_id} changeID={changeID} update={receiptUpdate} choices={[...receiptChoices.values()]} decisions={snapshot.decisions}
         compact={nextQuestion !== undefined} disabled={disabled} editing={editingAnswer}
         draftActions={receiptDrafts}
         onChange={(key) => {

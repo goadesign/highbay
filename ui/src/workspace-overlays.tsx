@@ -414,6 +414,7 @@ export function WorkspaceOverlays({
           changeID={card.change_id}
           revision={latestRevision}
           updates={changeUpdates}
+          decisions={selected?.design?.snapshot.request_revision === latestRevision ? selected.design.snapshot.decisions : undefined}
           open={openedUpdates !== null || addressedUpdate !== undefined}
           selected={selectedUpdate}
           disabled={disabled || companionState.designUpdatePending}
@@ -433,7 +434,7 @@ export function WorkspaceOverlays({
           }}
           onNavigate={(next) => { companionState.openDesignUpdates = null; onNavigate(next, selected); }}
           onViewVersion={(next) => onNavigate(next, selected)}
-          onViewRequestVersion={(next, updateID) => {
+          onOpenUpdateLink={(next, updateID) => {
             companionState.openDesignUpdates = null;
             onNavigate(next, selected, { designUpdateReturn: { changeID: card.change_id, updateID } });
           }}

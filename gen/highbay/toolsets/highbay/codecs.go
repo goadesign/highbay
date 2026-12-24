@@ -7094,7 +7094,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person kept the Architect's version and ended the update.",
+		Description: "The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -14393,7 +14393,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person kept the Architect's version and ended the update.",
+		Description: "The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -17858,7 +17858,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person kept the Architect's version and ended the update.",
+		Description: "The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -34584,7 +34584,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person kept the Architect's version and ended the update.",
+		Description: "The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -45140,7 +45140,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person kept the Architect's version and ended the update.",
+		Description: "The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -58678,7 +58678,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
-		Description: "The person kept the Architect's version and ended the update.",
+		Description: "The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},

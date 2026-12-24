@@ -2754,7 +2754,7 @@ paths:
             tags:
                 - highbay
             summary: change_design_answer highbay
-            description: Replace one accepted answer in its exact Design update on the proposal the person read. Keep the update ID and the other choices in order. A replacement on an update the Architect could not apply readies that update for another attempt. If the Architect is applying the update or already applied it, return a refusal without changing it.
+            description: Replace one accepted answer in its exact Design update on the proposal the person read. Keep the update ID and the other choices in order. After the person declines a proposal, return the update to the Architect once all remaining choices have been reviewed on the current design. A correction to an answer the Architect reported as blocked resumes the assignment. If the Architect is applying the update or already applied it, return a refusal without changing it.
             operationId: highbay#change_design_answer
             parameters:
                 - name: change_id

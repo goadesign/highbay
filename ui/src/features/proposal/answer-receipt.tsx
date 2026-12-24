@@ -7,7 +7,7 @@ import type { AnswerDecisionsResponseBody, DecisionSubmission, DesignUpdate, Stu
 import { Button, Icon, ModalDialog, Textarea, WorkspaceLink, renderMessageMarkdown, useNarrowViewport } from "../../ui";
 import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
 import {
-  decisionRemovalLabel, proposalDecisionStorageKey, readProposalAnswer, savedUpdateAnswers, saveProposalAnswer,
+  decisionRemovalLabel, proposalDecisionStorageKey, readProposalAnswer, reviewableUpdateAnswers, savedUpdateAnswers, saveProposalAnswer,
   type StoredProposalAnswer, type SubmittedAnswerDraft,
 } from "../../workspace-route";
 
@@ -93,6 +93,7 @@ interface AnswerReceiptProps {
   changeID: string;
   update?: DesignUpdate;
   choices: readonly ReceiptChoice[];
+  decisions?: StudioSnapshot["decisions"];
   compact: boolean;
   disabled: boolean;
   editing?: string;
@@ -105,7 +106,7 @@ interface AnswerReceiptProps {
 
 // AnswerReceipt shows accepted words and results after the question is sent.
 export function AnswerReceipt({
-  draftScope, changeID, update, choices, compact, disabled, editing, draftActions, onChange, onOpenChannel, onOpenUpdate, onNavigate,
+  draftScope, changeID, update, choices, decisions = [], compact, disabled, editing, draftActions, onChange, onOpenChannel, onOpenUpdate, onNavigate,
 }: AnswerReceiptProps) {
   const narrow = useNarrowViewport();
   const [draft, setDraft] = useState<{
@@ -122,7 +123,9 @@ export function AnswerReceipt({
   const failure = status?.state === "needs_attention" && status.attention.kind === "cannot_apply"
     ? status.attention.reason : undefined;
   const canChange = status === undefined || status.state === "pending" || status.state === "applying";
-  const failedChoices = failure === undefined ? [] : choices.filter((choice) => choice.updateID === update?.update_id);
+  const reviewable = failure === undefined || update === undefined ? undefined : reviewableUpdateAnswers(update, decisions);
+  const failedChoices = reviewable === undefined ? [] : choices.filter((choice) =>
+    choice.updateID === update?.update_id && reviewable.has(choice.key));
   const singleFailure = failedChoices.length === 1 ? failedChoices[0] : undefined;
 
   async function openDraft(choice: ReceiptChoice, storage: string, saved: StoredProposalAnswer) {
