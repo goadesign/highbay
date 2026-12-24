@@ -1471,6 +1471,14 @@ files directly into a private execution directory. Checks of a live Builder
 tree copy the held directory. Dependency updates compare the live manifests
 with the copied input before writing the new manifests.
 
+For [declared test modules](REFERENCE.md#prepare-separate-go-modules-used-by-tests),
+the check exports the authorized Git blobs into a manifest directory beside
+the test source. It validates the local replacement paths before starting
+Go with the developer's download settings. Test Repair and Legacy cleanup
+use the starting commit for that manifest directory. The normal root
+download still uses the actual test tree, and test processes use the
+shared Go cache with downloads disabled.
+
 A native check keeps its operation lock, capped output, source references
 and diffs in the Highbay project data. It prefers a short physical execution
 directory on the same executable volume outside the source grant, so a

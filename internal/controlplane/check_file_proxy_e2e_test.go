@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/mod/module"
 	"golang.org/x/mod/sumdb/dirhash"
@@ -55,21 +56,7 @@ func TestCheckWithLocalModuleProxy(t *testing.T) {
 	t.Setenv("GOPRIVATE", "example.test")
 	t.Setenv("GONOPROXY", "none")
 	t.Setenv("GONOSUMDB", "example.test")
-	// Go makes downloaded module directories read-only. Make only this
-	// fixture's cache writable again before TempDir removes it.
-	cache := t.TempDir()
-	t.Setenv("GOMODCACHE", cache)
-	t.Cleanup(func() {
-		require.NoError(t, filepath.WalkDir(cache, func(path string, entry fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if entry.IsDir() {
-				return os.Chmod(path, 0o700)
-			}
-			return nil
-		}))
-	})
+	setFileProxyCache(t)
 	cp := newControlPlane(t, Options{
 		CardsDir:    filepath.Join(realTempDir(t), "project data, one"),
 		CheckHelper: testCheckHelper(t), CheckTimeout: 3 * time.Minute,
@@ -159,4 +146,74 @@ func TestPrivateModule(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, proof.Repair)
 	require.Equal(t, "passed", proof.Repair.State, proof.Repair.Message)
+
+	t.Run("committed test module warms a cold cache", func(t *testing.T) {
+		cache := setFileProxyCache(t)
+		repo := realTempDir(t)
+		const fixtureDir = "testdata/fixture"
+		writeTree(t, repo, map[string]string{
+			"go.mod": "module example.test/shop\n\ngo 1.24\n",
+			"shop_test.go": `package shop
+import (
+	"os"
+	"os/exec"
+	"testing"
+)
+func TestFixture(t *testing.T) {
+	if os.Getenv("GOPROXY") != "off" || os.Getenv("GOPRIVATE") != "" {
+		t.Fatal("expected offline Go without private module settings")
+	}
+	output, err := exec.Command("go", "-C", "testdata/fixture", "test", "./...").CombinedOutput()
+	if err != nil {
+		t.Fatalf("run fixture tests: %v\n%s", err, output)
+	}
+}
+`,
+			fixtureDir + "/go.mod": "module example.test/fixture\n\ngo 1.24\n\nrequire " + dependency + " " + version + "\n",
+			fixtureDir + "/go.sum": dependency + " " + version + " " + zipSum + "\n" +
+				dependency + " " + version + "/go.mod " + modSum + "\n",
+			fixtureDir + "/fixture_test.go": "package fixture\nimport _ \"" + dependency + "\"\n",
+		})
+		require.NoError(t, initCommittedFixtureGit(repo))
+		check := func() *baselineOutcome {
+			commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+			result, err := cp.runBaselineHelper(t.Context(), genhighbay.BaselineCheck{
+				OpID: newOperationID(), Commit: commit,
+			}, repo, "")
+			require.NoError(t, err)
+			return result
+		}
+		cold := check()
+		require.Equal(t, "tests_failed", cold.State, cold.Message)
+		require.Contains(t, cold.Message, "module lookup disabled by GOPROXY=off")
+		zipPath := filepath.Join(cache, "cache", "download", dependency, "@v", version+".zip")
+		require.NoFileExists(t, zipPath)
+
+		writeTree(t, repo, map[string]string{testModuleList: fixtureDir + "\n"})
+		adoptionTestGit(t, repo, "add", testModuleList)
+		adoptionTestGit(t, repo, "commit", "-m", "Declare the test fixture module")
+		prepared := check()
+		require.Equal(t, "passed", prepared.State, prepared.Message)
+		require.FileExists(t, zipPath)
+	})
+}
+
+// setFileProxyCache gives a native check a fresh module cache. Go makes
+// downloaded directories read-only, so restore permissions before cleanup.
+func setFileProxyCache(t *testing.T) string {
+	t.Helper()
+	cache := t.TempDir()
+	t.Setenv("GOMODCACHE", cache)
+	t.Cleanup(func() {
+		require.NoError(t, filepath.WalkDir(cache, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if entry.IsDir() {
+				return os.Chmod(path, 0o700)
+			}
+			return nil
+		}))
+	})
+	return cache
 }

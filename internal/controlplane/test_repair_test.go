@@ -158,7 +158,14 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	repo := realTempDir(t)
 	module := filepath.Join(repo, "backend")
 	require.NoError(t, os.MkdirAll(filepath.Join(module, "testdata"), 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(module, "go.mod"), []byte("module example.com/service\n\ngo 1.27\n"), 0o600))
+	const baseManifest = "module example.com/service\n\ngo 1.27\n"
+	const candidateManifest = baseManifest + "\n// Candidate module manifest.\n"
+	const fixtureDir = "testdata/fixture"
+	const fixtureManifest = "module example.com/fixture\n\ngo 1.27\nreplace example.com/service => ../..\n"
+	writeTree(t, module, map[string]string{
+		"go.mod": baseManifest, testModuleList: fixtureDir + "\n",
+		fixtureDir + "/go.mod": fixtureManifest,
+	})
 	require.NoError(t, os.WriteFile(filepath.Join(module, "service.go"), []byte("package service\n"), 0o600))
 	const startingTest = "package service\nimport \"testing\"\nfunc TestStartingBehavior(t *testing.T) {}\n"
 	require.NoError(t, os.WriteFile(filepath.Join(module, "starting_test.go"), []byte(startingTest), 0o600))
@@ -176,7 +183,8 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Initial repository")
 	earlier := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/service.go", "backend/starting_test.go", "backend/testdata/starting.txt",
-		"backend/tools/go.mod", "backend/tools/tool.go", "backend/"+importguard.InventoryPath, "backend/"+serviceFile)
+		"backend/tools/go.mod", "backend/tools/tool.go", "backend/"+importguard.InventoryPath, "backend/"+serviceFile,
+		"backend/"+testModuleList, "backend/"+fixtureDir+"/go.mod")
 	adoptionTestGit(t, repo, "commit", "-m", "Starting Go module")
 	base := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 
@@ -185,9 +193,27 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	var originalProof atomic.Int32
 	var unchangedTests atomic.Bool
 	var repairRuns atomic.Int32
+	var candidateDownloads, fixtureMetadataDownloads atomic.Int32
 	proxy := realTempDir(t)
 	t.Setenv("GOPROXY", "file://"+proxy)
 	daemon.setOnRun(func(command *checkGoCommand) (string, string, int) {
+		if filepath.Base(command.Dir) == "fixture" {
+			assert.Contains(t, command.Env, "GOPROXY=file://"+proxy)
+			assert.Equal(t, filepath.Join(filepath.Dir(command.source()), testModuleManifests, fixtureDir), command.Dir)
+			rootMod, rootErr := os.ReadFile(filepath.Join(command.Dir, "..", "..", "go.mod"))
+			retainedMod, fixtureErr := os.ReadFile(filepath.Join(command.Dir, "go.mod"))
+			assert.NoError(t, rootErr)
+			assert.NoError(t, fixtureErr)
+			assert.Equal(t, baseManifest, string(rootMod))
+			assert.Equal(t, fixtureManifest, string(retainedMod))
+			if command.Args[0] == "list" {
+				assert.Equal(t, []string{"list", "-mod=readonly", "-m", "-json", "all"}, command.Args)
+				fixtureMetadataDownloads.Add(1)
+				return "fixture module graph JSON\n", "fixture module metadata diagnostic\n", 0
+			}
+			assert.Equal(t, []string{"mod", "download"}, command.Args)
+			return "", "", 0
+		}
 		if command.Args[0] != "mod" {
 			assert.Contains(t, command.Env, "GOPROXY=off")
 		}
@@ -197,6 +223,11 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 			assert.Contains(t, command.Env, "GOPROXY=file://"+proxy)
 			assert.NotEqual(t, command.source(), command.Dir)
 			assert.FileExists(t, filepath.Join(command.Dir, "go.mod"))
+			manifest, err := os.ReadFile(filepath.Join(command.Dir, "go.mod"))
+			assert.NoError(t, err)
+			if string(manifest) == candidateManifest {
+				candidateDownloads.Add(1)
+			}
 			return "", "", 0
 		case "list":
 			module := filepath.Base(command.Dir)
@@ -390,8 +421,10 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	_, err = cp.CheckTestRepair(worker)
 	require.ErrorContains(t, err, "outside the selected module")
 	adoptionTestGit(t, worktree, "rm", "outside.txt")
-	writeTree(t, assignment.Folder, map[string]string{"service.go": "package service\n\nconst repaired = true\n"})
-	adoptionTestGit(t, worktree, "add", "backend/service.go")
+	writeTree(t, assignment.Folder, map[string]string{
+		"service.go": "package service\n\nconst repaired = true\n", "go.mod": candidateManifest,
+	})
+	adoptionTestGit(t, worktree, "add", "backend/service.go", "backend/go.mod")
 	adoptionTestGit(t, worktree, "commit", "--amend", "-m", "Repair production only")
 	unchangedTests.Store(true)
 	originalProof.Store(1)
@@ -428,6 +461,8 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	assert.Equal(t, genhighbay.TestRepairState("ready_for_approval"), shared.TestRepair.State)
 	assert.Equal(t, shared.TestRepair.Candidate.CandidateCheck.OpID, shared.TestRepair.Candidate.OriginalTestProof.OpID)
 	assert.EqualValues(t, 1, repairRuns.Load(), "identical inputs require one actual test invocation")
+	assert.Positive(t, candidateDownloads.Load())
+	assert.Positive(t, fixtureMetadataDownloads.Load())
 	// Reading the checked candidate again starts no check.
 	holdCheckSlot(newOperationID())
 	again, err := cp.CheckTestRepair(worker)
@@ -447,6 +482,8 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Contains(t, sharedOutput.Text, "example.com/service")
+	assert.Contains(t, sharedOutput.Text, "fixture module metadata diagnostic")
+	assert.NotContains(t, sharedOutput.Text, "fixture module graph JSON")
 	unchangedTests.Store(false)
 
 	adoptionTestGit(t, worktree, "rm", "backend/starting_test.go", "backend/testdata/starting.txt")

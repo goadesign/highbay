@@ -326,6 +326,8 @@ func settleBaselineOutcome(ctx context.Context, outcome *baselineOutcome, err er
 		failure.FailureReason = new(genhighbay.BaselineFailureReason("time_limit"))
 	case cause != nil:
 		failure.State = "interrupted"
+	case errors.Is(err, errTestModuleDeclaration):
+		failure.FailureReason = new(genhighbay.BaselineFailureReason("dependency_preparation"))
 	}
 	return failure
 }
@@ -393,10 +395,16 @@ func (c *ControlPlane) runBaselineHelper(
 	var unparsable error
 	op, lock, _, err := c.stageExportedModuleCheck(accepted.OpID, func(snapshot string, evidence *os.Root) (string, error) {
 		commit := string(accepted.Commit)
-		if err := exportBaselineModule(prepare, repo, prefix, commit, snapshot); err != nil {
+		files, err := listBaselineFiles(prepare, repo, prefix, commit)
+		if err != nil {
 			return "", err
 		}
-		var err error
+		if err := stageDeclaredTestModules(prepare, repo, snapshot, files); err != nil {
+			return "", err
+		}
+		if err := exportBaselineFiles(prepare, repo, files, snapshot); err != nil {
+			return "", err
+		}
 		if unparsable, err = captureServiceImports(prepare, snapshot, evidence); err != nil {
 			return "", err
 		}
@@ -528,6 +536,13 @@ func (op *checkOperation) checkBaseline(
 	}
 	cancelPreparation()
 	local = ctx
+	fixtureSetup, ok, err := op.prepareDeclaredTestModules(ctx)
+	if err != nil {
+		return nil, op.finish(err)
+	}
+	if !ok {
+		return op.baselineResult("setup_failed", &fixtureSetup)
+	}
 	setup, ok, err := op.runGoCommand(ctx, ".", "download", manifest, "mod", "download")
 	if err != nil {
 		return nil, op.finish(err)

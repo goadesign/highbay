@@ -24,6 +24,13 @@ func (c *ControlPlane) checkLegacyCandidate(ctx context.Context, feature briefRe
 		if err := captureRepositoryDiff(work, migration.Repo, string(cleanup.Base), commit, evidence); err != nil {
 			return "", err
 		}
+		files, err := listBaselineFiles(work, migration.Repo, migration.Prefix, string(cleanup.Base))
+		if err != nil {
+			return "", err
+		}
+		if err := stageDeclaredTestModules(work, migration.Repo, dir, files); err != nil {
+			return "", err
+		}
 		if err := exportBaselineModule(work, migration.Repo, migration.Prefix, commit, dir); err != nil {
 			return "", err
 		}

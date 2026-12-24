@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -151,6 +152,11 @@ func (op *checkOperation) runGoCommand(
 		output = op.out
 	}
 	cmd.Stdout, cmd.Stderr = output, output
+	if step == downloadModuleMetadata {
+		// Go emits the whole graph as JSON, but this check consumes only the
+		// cache entries, exit status and diagnostics.
+		cmd.Stdout = io.Discard
+	}
 
 	fmt.Fprintf(op.out, "==> %s %s: go %s\n", step, mod, strings.Join(args, " "))
 	start := op.out.size()
@@ -187,7 +193,7 @@ func (op *checkOperation) goEnv(dir, step string) []string {
 		"GOPROXY=off", "GONOPROXY=none", "GOSUMDB=off", "GOAUTH=off",
 	)
 	switch step {
-	case "download", "resolve", "tidy":
+	case "download", downloadModuleMetadata, "resolve", "tidy":
 		env = append(env, op.goTool.ResolveEnv...)
 	}
 	return env
