@@ -219,6 +219,36 @@ func TestWakeArchitect(t *testing.T) {
 	}
 }
 
+// TestWakeArchitectAfterFirstTurn proves a delayed initial wake recognizes
+// the launch during its first turn, and later tasks can reach that terminal.
+func TestWakeArchitectAfterFirstTurn(t *testing.T) {
+	server, fakes := teamServer(t)
+	ctx := userContext(server.state)
+	first := controlplane.ArchitectTask{Kind: controlplane.ArchitectBrief, ChangeID: "change-1"}
+	require.NoError(t, server.WakeArchitect(ctx, first, nil))
+	require.Len(t, fakes.core.runs, 1)
+	terminal, found := fakes.core.record("t1")
+	require.True(t, found)
+	terminal.Status, terminal.Reported = &hc.Status{State: "working"}, true
+	fakes.core.add(terminal)
+	observeCore(t, server, fakes)
+	require.NoError(t, server.WakeArchitect(ctx, first, nil))
+	assert.Empty(t, fakes.chorus.posted(), "the running first turn already carries the launch task")
+
+	ready := first
+	ready.Kind = controlplane.ArchitectBriefReady
+	require.NoError(t, server.WakeArchitect(ctx, ready, nil))
+	terminal.Turn, terminal.Status = 1, &hc.Status{State: "done"}
+	fakes.core.add(terminal)
+	observeCore(t, server, fakes)
+	require.NoError(t, server.WakeArchitect(ctx, first, nil))
+	posts := fakes.chorus.posted()
+	require.Len(t, posts, 2)
+	assert.Contains(t, posts[0].Text, "The repository checks for change `change-1` passed.")
+	assert.Contains(t, posts[1].Text, "Call get_brief for change `change-1`.")
+	assert.Len(t, fakes.core.runs, 1, "both tasks reach the existing terminal")
+}
+
 // TestReplaceArchitectRecoversUnopenedBrief proves the replacement receives
 // the previously launched request only while it remains unopened.
 func TestReplaceArchitectRecoversUnopenedBrief(t *testing.T) {

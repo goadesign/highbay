@@ -196,8 +196,10 @@ func (c *ControlPlane) readBriefForRole(
 ) (*genhighbay.ArchitectBrief, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if owner && !c.current(reading) {
-		return nil, false, nil
+	if owner {
+		if current, err := c.current(reading); !current || err != nil {
+			return nil, false, err
+		}
 	}
 	brief, found, err := c.cards.loadBrief(changeID)
 	if err != nil {
@@ -343,8 +345,10 @@ func (c *ControlPlane) saveBriefDirection(
 ) (*genhighbay.BriefDirectionStatus, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if owner && !c.current(reading) {
-		return nil, false, nil
+	if owner {
+		if current, err := c.current(reading); !current || err != nil {
+			return nil, false, err
+		}
 	}
 	brief, found, err := c.cards.loadBrief(changeID)
 	if err != nil {

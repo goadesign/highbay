@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/repoclass"
 )
 
@@ -186,6 +187,142 @@ func TestStartedRequestReachesArchitectWhileChecksRun(t *testing.T) {
 		assert.Equal(t, 1, p.wakes("wake:"+recovered))
 		assert.Equal(t, 1, p.wakes("wake:"+started))
 	})
+}
+
+// TestKeepingServiceImportsResumesSavedBrief uses a passing import report and
+// an early delivery. The choice keeps the original submission and wakes only
+// an Architect who was told to wait, even if the request has to be replayed.
+func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		waiting    bool
+		failSave   bool
+		replaySave bool
+		reopen     bool
+		newCommit  bool
+	}{
+		{name: "already waiting", waiting: true},
+		{name: "first read races the choice"},
+		{name: "browser retries after the choice failed to save", waiting: true, failSave: true},
+		{name: "browser retries after the choice was saved", waiting: true, replaySave: true},
+		{name: "server restarts after the choice was saved", waiting: true, replaySave: true, reopen: true},
+		{name: "waiting Architect resumes after reauthorization on a new commit", waiting: true, newCommit: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := newHeldBaselineProject(t)
+			_, target, err := p.cp.inspectAdoption(p.user)
+			require.NoError(t, err)
+			findings := []importguard.SourceFinding{{
+				SourceIssue: importguard.SourceIssue{Rule: importguard.RuleUnknownService, File: "main.go"},
+				Message:     "Go file outside a declared service",
+			}}
+			opID := saveServiceImportCheck(t, p.cp, target, findings)
+			original := &genhighbay.StartRepositoryBriefPayload{
+				SubmissionKey: "38b5d787-5acf-43ee-b9eb-759913f93bab",
+				Brief:         "Add a health page.", Commit: p.commit,
+				Service:  genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
+				Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
+			}
+			id := briefIdentity(p.cp.team.Owner, "browser", original.SubmissionKey, 0)
+			delivery := queuedRepositoryDelivery(original.Commit, original.Service)
+			delivery.Strategy, delivery.State, delivery.Resume = original.Strategy, "sent", "checking"
+			brief := briefRecord{
+				ChangeID: id, Owner: p.cp.team.Owner, SubmissionKey: original.SubmissionKey,
+				Brief: original.Brief, SubmittedAt: time.Now().UTC(), Attachments: []briefAttachment{},
+				Delivery: delivery,
+			}
+			if tc.waiting {
+				brief.ArchitectReadAt = &brief.SubmittedAt
+			}
+			require.NoError(t, p.cp.cards.saveBrief(brief, nil))
+			if tc.waiting {
+				outcomes, err := p.cp.RecordBriefOutcomes(p.guide, healthOutcomes(id))
+				require.NoError(t, err)
+				require.Equal(t, genhighbay.BriefNextActionKindWorkspace, outcomes.NextAction.Action.Kind())
+			}
+			reading, err := p.cp.readAdoption(p.guide)
+			require.NoError(t, err)
+			require.EqualValues(t, "review_service_imports", reading.adoption.NextAction)
+			choice := &genhighbay.StartSavedRepositoryBriefPayload{
+				ChangeID: id, Commit: p.commit, Service: original.Service,
+				Strategy: new(genhighbay.RepositoryStrategy("leave_as_is")), ImportCheckOpID: &opID,
+			}
+			wantRead := formatBriefRead(brief)
+			if tc.failSave {
+				if os.Geteuid() == 0 {
+					t.Skip("the directory needs to be unwritable")
+				}
+				dir := filepath.Join(p.cp.cards.dir, briefsDirectory, briefDirectoryName(id))
+				require.NoError(t, os.Chmod(dir, 0o500))
+				_, err := p.cp.StartSavedRepositoryBrief(p.user, choice)
+				require.NoError(t, os.Chmod(dir, 0o700))
+				require.ErrorContains(t, err, "stage brief manifest")
+				assert.Equal(t, original.Strategy, p.read(t, id).Delivery.Strategy)
+				assert.Zero(t, p.wakes("wake-brief-ready:"+id))
+			}
+			if tc.newCommit {
+				adoptionTestGit(t, p.opts.WorkspaceDir, "commit", "--allow-empty", "-m", "New repository scope")
+				_, next, err := p.cp.inspectAdoption(p.user)
+				require.NoError(t, err)
+				require.NotEqual(t, p.commit, next.Commit)
+				choice.Commit = next.Commit
+				opID = saveServiceImportCheck(t, p.cp, next, findings)
+				wantRead = nil
+			}
+			if tc.replaySave {
+				// Simulate an acceptance saved before the worker was scheduled.
+				chosen := queuedRepositoryDelivery(choice.Commit, choice.Service)
+				chosen.Strategy = choice.Strategy
+				p.cp.workspaceMu.RLock()
+				_, changed, err := p.cp.setSavedRepositoryScope(p.user, id, chosen, &opID)
+				p.cp.workspaceMu.RUnlock()
+				require.NoError(t, err)
+				require.True(t, changed)
+			}
+			if tc.reopen {
+				require.NoError(t, p.cp.Close())
+				p.cp = newControlPlane(t, p.opts)
+			} else {
+				_, err := p.cp.StartSavedRepositoryBrief(p.user, choice)
+				require.NoError(t, err)
+			}
+			p.cp.work.wait(checkWork)
+			assert.Zero(t, p.wakes("wake:"+id), "keeping the existing imports cannot dispatch a second first notice")
+			wantFollowups := 0
+			if tc.waiting {
+				wantFollowups = 1
+			}
+			assert.Equal(t, wantFollowups, p.wakes("wake-brief-ready:"+id))
+			saved := p.read(t, id)
+			assert.Equal(t, wantRead, saved.ArchitectReadAt)
+			assert.Equal(t, choice.Commit, saved.Delivery.Commit)
+			if !tc.waiting {
+				principal, _ := PrincipalFromContext(p.guide)
+				_, current, err := p.cp.readCurrentBrief(p.guide, principal, id, reading, true)
+				require.NoError(t, err)
+				assert.False(t, current, "a read racing the owner's choice must reconsider whether the Architect must wait")
+				_, current, err = p.cp.saveBriefDirection(principal, id, reading, true, func(*briefRecord) (bool, error) {
+					return false, errors.New("an outcomes report cannot use the superseded step")
+				})
+				require.NoError(t, err)
+				assert.False(t, current)
+			}
+			read, err := p.cp.GetBrief(p.guide, &genhighbay.GetBriefPayload{ChangeID: id})
+			require.NoError(t, err)
+			assert.Equal(t, genhighbay.BriefNextActionKindContinueDesign, read.NextAction.Action.Kind())
+			assert.Equal(t, choice.Strategy, read.RepositoryScope.Strategy)
+			replayed, err := p.cp.StartRepositoryBrief(p.user, original)
+			require.NoError(t, err)
+			assert.Equal(t, id, replayed.ChangeID)
+			original.Strategy = choice.Strategy
+			_, err = p.cp.StartRepositoryBrief(p.user, original)
+			require.ErrorContains(t, err, "already saved different input")
+			_, err = p.cp.StartSavedRepositoryBrief(p.user, choice)
+			require.NoError(t, err)
+			p.cp.work.wait(checkWork)
+			assert.Equal(t, wantFollowups, p.wakes("wake-brief-ready:"+id))
+		})
+	}
 }
 
 // newHeldBaselineProject commits a plain Go service and opens a project

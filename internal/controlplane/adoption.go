@@ -339,15 +339,25 @@ func (c *ControlPlane) inspectedWorkspaceAdoption(
 	return reading, nil
 }
 
-// current reports whether the first-use check slot is unchanged since the
-// reading. Every running check holds the slot. A finished check frees it in
+// current reports whether a first-use reading can still guide the Architect.
+// Every running check holds the slot. A finished check frees it in
 // the card-lock hold that saves its result, or keeps it for the step after it,
 // which frees it in the hold where it lists the requests it notifies. So a
 // request updated while its reading is still current is always seen by the
-// step after the check that reading showed running. The caller holds the
-// card lock.
-func (c *ControlPlane) current(reading adoptionReading) bool {
-	return c.activeAdoptionBaseline == reading.slot
+// step after the check that reading showed running. An import decision can
+// make a review obsolete while the slot stays free. Read the saved decision
+// before giving the Architect a step that would wait for that review.
+// The caller holds the card lock.
+func (c *ControlPlane) current(reading adoptionReading) (bool, error) {
+	if c.activeAdoptionBaseline != reading.slot {
+		return false, nil
+	}
+	if reading.adoption == nil || reading.adoption.NextAction != "review_service_imports" {
+		return true, nil
+	}
+	saved, err := c.reviewedAdoption()
+	return saved.Baseline != nil && saved.Baseline.OpID == reading.adoption.Baseline.OpID &&
+		saved.ImportDecision == "", err
 }
 
 // checkSlotTarget names the checkout of the first-use check whose operation

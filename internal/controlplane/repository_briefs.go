@@ -208,7 +208,13 @@ func (c *ControlPlane) setSavedRepositoryScope(
 		if saved.Baseline == nil || saved.Baseline.OpID != *importCheck || saved.Baseline.State != "passed" {
 			return brief, false, genhighbay.MakeConflict(errors.New(serviceImportReviewChanged))
 		}
-		return brief, false, c.requireCurrentAdoption(ctx, saved.BaselineTarget)
+		if err := c.requireCurrentAdoption(ctx, saved.BaselineTarget); err != nil {
+			return brief, false, err
+		}
+		// A reply can be lost after the choice was saved and before the worker
+		// started. A repeat can schedule the outstanding work; the notice claim
+		// still admits only one sender.
+		return brief, repositoryBriefQueuedFor(brief, delivery.Commit), nil
 	}
 	// A new check can require its own decision even when the owner keeps
 	// the same scope. Validate it along with the other explicit choices.
@@ -217,6 +223,7 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	} else if proposed {
 		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this request already has a Change Card; open it in the workspace"))
 	}
+	keepDelivery := false
 	switch {
 	case leaving:
 		if err := c.leaveHeldMigration(ctx, brief, delivery, importCheck); err != nil {
@@ -249,17 +256,26 @@ func (c *ControlPlane) setSavedRepositoryScope(
 			}
 			return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this brief already started with a different repository scope"))
 		}
-		if importCheck != nil && (sameScope || adoption.PreviousBaseline != nil) && brief.Delivery != nil &&
-			brief.Delivery.Commit == delivery.Commit && brief.Delivery.State != "queued" {
-			if delivery.Migration != nil || !reflect.DeepEqual(brief.Delivery.Service, delivery.Service) {
+		prior := brief.Delivery
+		if prior != nil && prior.Commit == delivery.Commit {
+			sameService := reflect.DeepEqual(prior.Service, delivery.Service)
+			if importCheck != nil && (sameScope || adoption.PreviousBaseline != nil) && prior.State != "queued" &&
+				(delivery.Migration != nil || !sameService) {
 				return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this request already has an authorized service and delivery"))
 			}
-			// A review may allow later design work, but cannot send a
-			// previously delivered or explicitly retryable request again.
-			delivery.State, delivery.Resume, delivery.DesignTarget =
-				brief.Delivery.State, brief.Delivery.Resume, brief.Delivery.DesignTarget
-			brief.Delivery = delivery
-			return brief, true, c.saveAcceptedRepositoryScope(brief)
+			sameTarget := delivery.DesignTarget == nil && prior.DesignTarget == nil ||
+				delivery.DesignTarget != nil && c.checksRequestCheckout(brief, *delivery.DesignTarget)
+			keepDelivery = delivery.KeptServiceImports != nil && prior.Migration == nil && sameService && sameTarget
+		}
+		if keepDelivery {
+			// Keeping the imports resolves a check on the existing request.
+			// Preserve its first notice and any readiness notice still owed.
+			delivery.State, delivery.Resume = prior.State, prior.Resume
+		} else if prior != nil && prior.Migration == nil && delivery.Migration == nil &&
+			(brief.ArchitectReadAt != nil || prior.Resume == "owed") {
+			// The Architect holds the saved request. When its new scope is
+			// ready, the Architect needs to read it again on that checkout.
+			delivery.State, delivery.Resume = "sent", "owed"
 		}
 	}
 	if brief.OriginalSubmission == nil && brief.SubmissionKey != brief.ChangeID {
@@ -269,7 +285,9 @@ func (c *ControlPlane) setSavedRepositoryScope(
 		}
 	}
 	brief.Delivery = delivery
-	brief.ArchitectReadAt = nil
+	if !keepDelivery {
+		brief.ArchitectReadAt = nil
+	}
 	return brief, true, c.saveAcceptedRepositoryScope(brief)
 }
 
@@ -409,6 +427,10 @@ func (c *ControlPlane) briefNextAction(
 	brief briefRecord, adoption *genhighbay.WorkspaceAdoption, migration *genhighbay.RepositoryMigration,
 ) genhighbay.BriefAction {
 	delivery := brief.Delivery
+	if delivery != nil && delivery.Resume == "sending" {
+		// A claimed notice still names the current scope until the post settles.
+		return "none"
+	}
 	if migration != nil && migration.State == migrationOriginalFolderRequired {
 		return "none"
 	}
