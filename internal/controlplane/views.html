@@ -125216,6 +125216,7 @@ startingRepair = !1,
 repairError = null,
 primaryBaselineAction = !1,
 discoverOpening = !1,
+importReviewEvidence,
 showBoundaryReviewBadge = !0,
 hideServiceNotice = !1,
 strategyChoiceShown = !1,
@@ -125366,7 +125367,7 @@ controls: checkControls,
 disabled
 }
 ),
-showBaseline && (!firstCommitTest || baselineError !== null) ? /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div", { className: "adoption-baseline", "data-recovery": compactRecovery || void 0, children: [
+importReviewEvidence ?? (showBaseline && (!firstCommitTest || baselineError !== null) ? /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div", { className: "adoption-baseline", "data-recovery": compactRecovery || void 0, children: [
 compactRecovery ? /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("p", { id: baselineNoticeID, className: "adoption-baseline-copy", tabIndex: -1, children: [
 baseline === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(import_jsx_runtime64.Fragment, { children: [
 "Checked commit ",
@@ -125432,7 +125433,7 @@ children: startingBaseline ? "Starting check\u2026" : "Rerun tests"
 ),
 next === "resolve_findings" ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Button, { variant: "secondary", disabled, onClick: onRefresh, children: "Check again" }) : null
 ] })
-] }) : next === "resolve_findings" ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Button, { variant: "secondary", disabled, onClick: onRefresh, children: "Check again" }) }) : null,
+] }) : next === "resolve_findings" ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Button, { variant: "secondary", disabled, onClick: onRefresh, children: "Check again" }) }) : null),
 compactRecovery ? repositoryFindings : null
 ]
 }
@@ -134091,19 +134092,7 @@ migrationLabel,
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("span", { children: migrationDetail })
 ] }) : null
-] }),
-review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(
-ServiceBoundaryReview,
-{
-review,
-continuingRequest: !1,
-omitHeading: !0,
-disabled,
-outputOpen: controller.isOutputOpen(review.baseline.op_id),
-onOpenFiles: controller.openAffectedFiles,
-onOpenOutput: controller.openOutput
-}
-)
+] })
 ] }) : view === "feature" ? renderComposer(review?.baseline.op_id) : /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("section", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("h1", { tabIndex: -1, children: review === void 0 ? migrationLabel : "Plan service import fixes" }),
 /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("div", { className: "discover-preview", children: [
@@ -134442,7 +134431,18 @@ onOpenTerminal,
 onNavigate,
 onRefresh
 }) {
-let activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, startingCheck = repairStartingBaseline(activeRepair), repairShowsCurrentOutput = startingCheck !== void 0 && startingCheck.op_id === workspaceAdoption?.baseline?.op_id, previous = workspaceAdoption?.previous_baseline, showEarlierOutput = !options?.inFeatureBrief && previous !== void 0 && previous.op_id !== startingCheck?.op_id, discardedNotice = discardedRepairNotice(testRepair), underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== void 0, migrationCheckAction = migration === void 0 ? void 0 : serviceCheckStep(workspaceAdoption, migration), unconfirmedCheck = workspaceAdoption?.unconfirmed_check, confirmation = unconfirmedCheck === void 0 ? void 0 : adoption.confirmationFor(unconfirmedCheck.op_id), showAdoptionPanel = unconfirmedCheck === void 0 && !underway && workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption) && !(migration !== void 0 && migrationCheckAction === void 0 && hasServiceCheck(workspaceAdoption)) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && checkoutSetupStep(workspaceAdoption) === "prepare_dependency_update"), migrationCheck = migrationCheckAction !== void 0 ? workspaceAdoption : void 0, showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== void 0 || migrationOffersImportReview(migration) || migration.state === "ready" && migration.migration_commit === void 0)), standaloneImportReview = migration !== void 0 && migration.feature_change_id === void 0 && migrationOffersImportReview(migration) ? currentServiceImports(workspaceAdoption) : void 0, checkNotice = options?.inFeatureBrief ? null : adoption.checkNotice();
+let activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, startingCheck = repairStartingBaseline(activeRepair), repairShowsCurrentOutput = startingCheck !== void 0 && startingCheck.op_id === workspaceAdoption?.baseline?.op_id, previous = workspaceAdoption?.previous_baseline, showEarlierOutput = !options?.inFeatureBrief && previous !== void 0 && previous.op_id !== startingCheck?.op_id, discardedNotice = discardedRepairNotice(testRepair), underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== void 0, migrationCheckAction = migration === void 0 ? void 0 : serviceCheckStep(workspaceAdoption, migration), unconfirmedCheck = workspaceAdoption?.unconfirmed_check, confirmation = unconfirmedCheck === void 0 ? void 0 : adoption.confirmationFor(unconfirmedCheck.op_id), showAdoptionPanel = unconfirmedCheck === void 0 && !underway && workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption) && !(migration !== void 0 && migrationCheckAction === void 0 && hasServiceCheck(workspaceAdoption)) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && checkoutSetupStep(workspaceAdoption) === "prepare_dependency_update"), migrationCheck = migrationCheckAction !== void 0 ? workspaceAdoption : void 0, showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== void 0 || migrationOffersImportReview(migration) || migration.state === "ready" && migration.migration_commit === void 0)), openingImportReview = options?.discoverOpening && workspaceAdoption?.next_action === "review_service_imports", standaloneImportReview = migration?.feature_change_id === void 0 && migrationOffersImportReview(migration), importReview = openingImportReview || standaloneImportReview ? currentServiceImports(workspaceAdoption) : void 0, importReviewEvidence = importReview === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
+ServiceBoundaryReview,
+{
+review: importReview,
+continuingRequest: !1,
+omitHeading: openingImportReview,
+disabled,
+outputOpen: adoption.isOutputOpen(importReview.baseline.op_id),
+onOpenFiles: adoption.openAffectedFiles,
+onOpenOutput: adoption.openOutput
+}
+), checkNotice = options?.inFeatureBrief ? null : adoption.checkNotice();
 if (checkNotice === null && unconfirmedCheck === void 0 && !showAdoptionPanel && activeRepair === void 0 && !showMigrationPanel && discardedNotice === void 0 && !showEarlierOutput) return null;
 let repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal), evidence = adoption.state.evidence, cleanupAttention = workerAttentionTerminal(roles, roleAttention, "legacy_cleanup", "Legacy cleanup", onOpenTerminal), serviceCheckCommit = workspaceAdoption?.repository.commit, serviceCheckBrief = workspaceAdoption !== void 0 && hasServiceCheck(workspaceAdoption) && serviceCheckCommit !== void 0 ? designing?.find((item) => item.state !== "proposal" && item.delivery?.commit === serviceCheckCommit && (migration === void 0 || item.change_id === migration.feature_change_id)) : void 0, onRetryServiceCheck = onStartSavedBrief !== void 0 && serviceCheckCommit !== void 0 && (serviceCheckBrief !== void 0 ? serviceCheckBrief.action === "start" : migration !== void 0) ? () => {
 let id = serviceCheckBrief?.change_id ?? migration?.feature_change_id;
@@ -134533,17 +134533,6 @@ onNavigate,
 onRefresh
 }
 ) : null,
-standaloneImportReview === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
-ServiceBoundaryReview,
-{
-review: standaloneImportReview,
-continuingRequest: !1,
-disabled,
-outputOpen: adoption.isOutputOpen(standaloneImportReview.baseline.op_id),
-onOpenFiles: adoption.openAffectedFiles,
-onOpenOutput: adoption.openOutput
-}
-),
 unconfirmedCheck === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
 UnconfirmedCheckNotice,
 {
@@ -134580,6 +134569,7 @@ startingRepair: adoption.state.repair.pending === "start",
 repairError: adoption.state.repair.error,
 primaryBaselineAction,
 discoverOpening: options?.discoverOpening,
+importReviewEvidence,
 showBoundaryReviewBadge: migration === void 0,
 hideServiceNotice: options?.hideServiceNotice,
 strategyChoiceShown: options?.strategyChoiceShown,
@@ -134612,7 +134602,7 @@ opener
 }
 )
 }
-) : null,
+) : importReviewEvidence,
 showEarlierOutput ? /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
 LinkButton,
 {

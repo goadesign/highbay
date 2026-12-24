@@ -200,8 +200,15 @@ export function WorkspaceAdoptionCards({
   const showMigrationPanel = migration !== undefined &&
     !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== undefined ||
       migrationOffersImportReview(migration) || (migration.state === "ready" && migration.migration_commit === undefined)));
-  const standaloneImportReview = migration !== undefined && migration.feature_change_id === undefined && migrationOffersImportReview(migration)
+  const openingImportReview = options?.discoverOpening && workspaceAdoption?.next_action === "review_service_imports";
+  const standaloneImportReview = migration?.feature_change_id === undefined && migrationOffersImportReview(migration);
+  const importReview = openingImportReview || standaloneImportReview
     ? currentServiceImports(workspaceAdoption) : undefined;
+  const importReviewEvidence = importReview === undefined ? undefined : (
+    <ServiceBoundaryReview review={importReview} continuingRequest={false} omitHeading={openingImportReview}
+      disabled={disabled} outputOpen={adoption.isOutputOpen(importReview.baseline.op_id)}
+      onOpenFiles={adoption.openAffectedFiles} onOpenOutput={adoption.openOutput} />
+  );
   // The server's answer to the owner's last Confirm, Stop or Restart stays
   // readable when no panel for that check remains. The saved request page
   // places it before its own next step instead.
@@ -333,9 +340,6 @@ export function WorkspaceAdoptionCards({
           onRefresh={onRefresh}
         />
       )}
-      {standaloneImportReview === undefined ? null : <ServiceBoundaryReview review={standaloneImportReview} continuingRequest={false}
-        disabled={disabled} outputOpen={adoption.isOutputOpen(standaloneImportReview.baseline.op_id)}
-        onOpenFiles={adoption.openAffectedFiles} onOpenOutput={adoption.openOutput} />}
       {unconfirmedCheck === undefined ? null : (
         <UnconfirmedCheckNotice
           key={unconfirmedCheck.op_id}
@@ -370,6 +374,7 @@ export function WorkspaceAdoptionCards({
           repairError={adoption.state.repair.error}
           primaryBaselineAction={primaryBaselineAction}
           discoverOpening={options?.discoverOpening}
+          importReviewEvidence={importReviewEvidence}
           showBoundaryReviewBadge={migration === undefined}
           hideServiceNotice={options?.hideServiceNotice}
           strategyChoiceShown={options?.strategyChoiceShown}
@@ -397,7 +402,7 @@ export function WorkspaceAdoptionCards({
             />
           )}
         />
-      ) : null}
+      ) : importReviewEvidence}
       {showEarlierOutput ? (
         <LinkButton variant="text" disabled={disabled} aria-pressed={adoption.isOutputOpen(previous.op_id)}
           onClick={(event) => adoption.openBaselineOutput(previous.op_id, "Earlier baseline tests failed", event.currentTarget)}>

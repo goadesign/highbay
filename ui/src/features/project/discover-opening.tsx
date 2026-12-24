@@ -5,7 +5,7 @@ import { currentServiceImports, needsServiceChoice, resolveServiceSelection, sho
 import type { WorkspaceAdoption } from "../../types";
 import type { AdoptionController } from "../../workspace-adoption-controller";
 import { Button, DetailPane, Icon, LinkButton } from "../../ui";
-import { ServiceBoundaryReview, ServiceChoiceSection } from "./adoption-panel";
+import { ServiceChoiceSection } from "./adoption-panel";
 
 // DiscoverGoal selects the inputs shown before the owner authorizes work.
 type DiscoverGoal = "start" | "feature" | "migration";
@@ -134,9 +134,6 @@ export function ExistingRepositoryOpening({
               <span>{migrationDetail}</span>
             </Button> : null}
           </div>
-          {review === undefined ? null : <ServiceBoundaryReview review={review} continuingRequest={false} omitHeading
-            disabled={disabled} outputOpen={controller.isOutputOpen(review.baseline.op_id)}
-            onOpenFiles={controller.openAffectedFiles} onOpenOutput={controller.openOutput} />}
         </section>
       ) : view === "feature" ? renderComposer(review?.baseline.op_id) : (
         <section>

@@ -45,6 +45,8 @@ interface AdoptionPanelProps {
   repairError?: string | null;
   primaryBaselineAction?: boolean;
   discoverOpening?: boolean;
+  // importReviewEvidence replaces the separate baseline summary for the result the owner is reviewing.
+  importReviewEvidence?: React.ReactNode;
   showBoundaryReviewBadge?: boolean;
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
@@ -123,6 +125,7 @@ export function AdoptionPanel({
   repairError = null,
   primaryBaselineAction = false,
   discoverOpening = false,
+  importReviewEvidence,
   showBoundaryReviewBadge = true,
   hideServiceNotice = false,
   strategyChoiceShown = false,
@@ -351,7 +354,7 @@ export function AdoptionPanel({
         />
       )}
 
-      {showBaseline && (!firstCommitTest || baselineError !== null) ? (
+      {importReviewEvidence ?? (showBaseline && (!firstCommitTest || baselineError !== null) ? (
         <div className="adoption-baseline" data-recovery={compactRecovery || undefined}>
           {compactRecovery ? (
             <p id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
@@ -432,7 +435,7 @@ export function AdoptionPanel({
             Check again
           </Button>
         </div>
-      ) : null}
+      ) : null)}
       {compactRecovery ? repositoryFindings : null}
     </section>
   );

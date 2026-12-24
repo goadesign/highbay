@@ -7442,6 +7442,12 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
         visible: await evaluate(tab, "document.querySelector('main')?.innerText.slice(0, 800)") }));
   }
   const before = settled.value;
+  const importOutput = `Array.from(document.querySelectorAll('main button')).filter(button =>
+    button.textContent.trim() === 'View check output' && button.getClientRects().length > 0)`;
+  if (!await evaluate(tab, `(${importOutput}).length === 1 &&
+    (${importOutput})[0].closest('.adoption-boundary-review') !== null && !document.querySelector('.adoption-baseline')`)) {
+    throw new Error("Discover did not show the reviewed check's output once, with its import evidence");
+  }
   await captureBriefScreens(tab, input.capture_directory, "discover-import-review");
   await setViewport(tab, 1440, 900, false);
   await evaluate(tab, `(${fixImports}).click()`);
@@ -7450,8 +7456,17 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
     return preview?.includes('replace imports that cross service boundaries') && preview.includes('uses the passing test results');
   })()`)) throw new Error("The preview did not describe repairing the reviewed imports and reusing the passing check");
   if ((await evaluate(tab, overview)).migration !== undefined) throw new Error("Previewing the import plan authorized a migration");
+  if (!await evaluate(tab, `(${importOutput}).length === 1`)) throw new Error("Opening the import preview lost or duplicated its check output");
   await captureBriefScreens(tab, input.capture_directory, "discover-import-migration-preview");
   await setViewport(tab, 1440, 900, false);
+  await evaluate(tab, `(${importOutput})[0].click()`);
+  if ((await until(tab, `document.querySelector('[data-baseline-output] h2')?.textContent === 'Service boundary exceptions and test output'`)).timed_out) {
+    throw new Error("The import preview did not open its passing check output");
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  if ((await until(tab, `document.activeElement === (${importOutput})[0]`)).timed_out) {
+    throw new Error("Closing the passing check output did not return to its opener");
+  }
   await evaluate(tab, `(${button("Start planning import fixes")}).click()`);
   if ((await until(tab, `Boolean(${button("Stop migration")})`)).timed_out) throw new Error("The import plan did not offer Stop migration");
   const after = await evaluate(tab, overview);
