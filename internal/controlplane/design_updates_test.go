@@ -716,7 +716,7 @@ var _ = Story("starter", func() {
 	require.Len(t, wsSkepticRunning.Waiting, 1)
 
 	// Once Skeptic review completes cleanly, the proposal enters ReadyProposals and Waiting.
-	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+	_, err = submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{
 		ChangeID:         revised.ChangeID,
 		ReviewedRevision: revised.RequestRevision,
 		Findings: []*genhighbay.ReportedSkepticFinding{{
@@ -806,7 +806,17 @@ var _ = Story("starter", func() {
 	require.NoError(t, err)
 	assert.Empty(t, heldCard.BasedOn)
 
-	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+		ChangeID:        heldCard.ChangeID,
+		RequestRevision: heldCard.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: decision,
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Both teams"),
+		}},
+	})
+	require.NoError(t, err)
+
+	_, err = submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{
 		ChangeID:         heldCard.ChangeID,
 		ReviewedRevision: heldCard.RequestRevision,
 		Findings: []*genhighbay.ReportedSkepticFinding{{
@@ -816,16 +826,6 @@ var _ = Story("starter", func() {
 			SkepticView: "Verified merged receipt routing stays intact.",
 		}},
 		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
-	})
-	require.NoError(t, err)
-
-	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
-		ChangeID:        heldCard.ChangeID,
-		RequestRevision: heldCard.RequestRevision,
-		Answers: []*genhighbay.DecisionSubmission{{
-			DecisionKey: decision,
-			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Both teams"),
-		}},
 	})
 	require.NoError(t, err)
 
@@ -1072,7 +1072,17 @@ var _ = Story("starter", func() {
 	require.NotNil(t, snapFollow.BaseCommit)
 	assert.Equal(t, c1, *snapFollow.BaseCommit, "post-merge update_draft advances baselineCommit to c1")
 
-	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+		ChangeID:        followCard.ChangeID,
+		RequestRevision: followCard.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: decision,
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Both teams"),
+		}},
+	})
+	require.NoError(t, err)
+
+	_, err = submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{
 		ChangeID:         followCard.ChangeID,
 		ReviewedRevision: followCard.RequestRevision,
 		Findings: []*genhighbay.ReportedSkepticFinding{{
@@ -1082,16 +1092,6 @@ var _ = Story("starter", func() {
 			SkepticView: "Verified updated example expectation.",
 		}},
 		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
-	})
-	require.NoError(t, err)
-
-	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
-		ChangeID:        followCard.ChangeID,
-		RequestRevision: followCard.RequestRevision,
-		Answers: []*genhighbay.DecisionSubmission{{
-			DecisionKey: decision,
-			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Both teams"),
-		}},
 	})
 	require.NoError(t, err)
 

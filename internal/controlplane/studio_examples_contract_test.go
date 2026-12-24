@@ -101,7 +101,7 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 
 	// 3. Studio confirm_intent rejects nil Examples (matching HTTP/MCP Required)
 	// and accepts explicit empty examples: [] (waiving pending Skeptic).
-	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	_, err = confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        revised.ChangeID,
 		RequestRevision: revised.RequestRevision,
 		Answers:         map[string]string{},
@@ -110,7 +110,7 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	})
 	require.ErrorContains(t, err, "examples is required")
 
-	confirmed, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	confirmed, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        revised.ChangeID,
 		RequestRevision: revised.RequestRevision,
 		Answers:         map[string]string{},
@@ -428,13 +428,33 @@ func TestLegacyCardStillRequiresAtLeastOneExample(t *testing.T) {
 }
 
 // TestStudioExamplesTransitionsAndValidation verifies Legacy->Studio and
-// Studio->Legacy revision transitions, proposal adoption with empty examples,
-// blank/duplicate flow ExampleIDs rejection, and zero-service Studio agreement
-// rejection.
+// Studio->Legacy revision transitions, example changes through reviewed
+// proposals, blank/duplicate flow ExampleIDs rejection, and zero-service
+// Studio agreement rejection.
 func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	userCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+	skepticCtx := asCaller("alice@example.com", CallerSkeptic)
+	agreeReviewed := func(changeID, revision string, examples []*genhighbay.AcceptanceExample) *genhighbay.ChangeCard {
+		t.Helper()
+		outcome, err := cp.GetSkepticAssignment(skepticCtx)
+		require.NoError(t, err)
+		review, ok := outcome.Work.AsReviewOwed()
+		require.True(t, ok)
+		require.Equal(t, changeID, review.ChangeID)
+		require.Equal(t, revision, review.ReviewedRevision)
+		_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
+			ChangeID: changeID, ReviewedRevision: revision, ReviewID: review.ReviewID,
+			Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+		})
+		require.NoError(t, err)
+		agreed, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+			ChangeID: changeID, RequestRevision: revision, Answers: map[string]string{}, Examples: examples,
+		})
+		require.NoError(t, err)
+		return agreed
+	}
 
 	// 1. Legacy card transitions to Studio via story_refresh_op_id and retires
 	// check_01, then transitions back to a legacy refresh where examples: [] is
@@ -519,14 +539,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 
 	// Confirm, propose a Studio revision adding a Flow Example beside the
 	// confirmed card, and adopt it with empty card-level examples [].
-	confirmed, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
-		ChangeID:        toStudio.ChangeID,
-		RequestRevision: toStudio.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        []*genhighbay.AcceptanceExample{},
-		WaiveSkeptic:    true,
-	})
-	require.NoError(t, err)
+	confirmed := agreeReviewed(toStudio.ChangeID, toStudio.RequestRevision, toStudio.Examples)
 	sysEval2 := baseStudioSystemEval()
 	sysEval2.Decisions = []*genhighbay.StudioDecision{}
 	sysEval2.Flows[0].Examples = append(sysEval2.Flows[0].Examples, &genhighbay.StudioFlowExample{
@@ -559,53 +572,85 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotNil(t, proposedBeside.ProposedRevision)
-	adopted, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
-		ChangeID:        confirmed.ChangeID,
-		RequestRevision: proposedBeside.ProposedRevision.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        []*genhighbay.AcceptanceExample{},
-		WaiveSkeptic:    true,
-	})
-	require.NoError(t, err)
+	adopted := agreeReviewed(confirmed.ChangeID, proposedBeside.ProposedRevision.RequestRevision, proposedBeside.ProposedRevision.Examples)
 	assert.Empty(t, adopted.Examples)
 	assert.Nil(t, adopted.ProposedRevision)
 
-	// Refining an already-confirmed Studio card with empty examples (unchanged
-	// no-op, adding a card example, and clearing it back to []) also succeeds.
+	// The owner can confirm the saved table again, but editing it at Agreement
+	// does not change the proposal or the accepted examples.
 	unchangedConfirm, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        adopted.ChangeID,
 		RequestRevision: adopted.RequestRevision,
 		Answers:         map[string]string{},
 		Examples:        []*genhighbay.AcceptanceExample{},
-		WaiveSkeptic:    true,
 	})
 	require.NoError(t, err)
 	assert.Empty(t, unchangedConfirm.Examples)
 
-	withAddedExample, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	const extraScenario = "Critical alert opens a response"
+	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        unchangedConfirm.ChangeID,
 		RequestRevision: unchangedConfirm.RequestRevision,
 		Answers:         map[string]string{},
 		Examples: []*genhighbay.AcceptanceExample{{
 			ID:               "extra_check",
-			Scenario:         "Temporary check",
-			InputSummary:     "Input",
-			ExpectedOutcome:  "Outcome",
+			Scenario:         extraScenario,
+			InputSummary:     "Critical alert",
+			ExpectedOutcome:  "Pages the responder and records the page",
 			VerificationKind: "deterministic",
 		}},
-		WaiveSkeptic: true,
 	})
+	require.ErrorContains(t, err, "the submitted examples differ from the saved Studio design")
+	unchanged, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: adopted.ChangeID})
 	require.NoError(t, err)
-	require.Len(t, withAddedExample.Examples, 1)
+	assert.Equal(t, adopted.RequestRevision, unchanged.RequestRevision)
+	assert.Equal(t, adopted.Status, unchanged.Status)
+	assert.Empty(t, unchanged.Examples)
+	assert.Nil(t, unchanged.ProposedRevision)
 
-	clearedConfirm, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
-		ChangeID:        withAddedExample.ChangeID,
-		RequestRevision: withAddedExample.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        []*genhighbay.AcceptanceExample{},
-		WaiveSkeptic:    true,
+	// The Architect adds the card example through a revised design, then
+	// retires it when the same coverage lives in the finished Flow.
+	reviseExamples := func(
+		previous *genhighbay.ChangeCard, tag, expect string, analysis *genhighbay.CP1RevisionAnalysis,
+	) *genhighbay.ChangeCard {
+		t.Helper()
+		evaluation := baseStudioSystemEval()
+		evaluation.Decisions = []*genhighbay.StudioDecision{}
+		evaluation.Flows[0].Examples = append(evaluation.Flows[0].Examples, &genhighbay.StudioFlowExample{
+			Key: "escalated_alert", Title: "Escalated alert", Input: "severity=critical", Expect: expect,
+		})
+		evaluation.Stories = sysEval2.Stories
+		op := seedStudioRefreshOp(t, cp, "alice@example.com", "op-trans-"+tag, tag, evaluation)
+		revised, err := cp.ReviseChange(userCtx, &genhighbay.ReviseChangePayload{
+			ChangeID: previous.ChangeID, RequestRevision: previous.RequestRevision, Prompt: previous.Prompt,
+			RevisionNote: analysis.Summary, StoryRefreshOpID: &op, Analysis: analysis,
+		})
+		require.NoError(t, err)
+		require.NotNil(t, revised.ProposedRevision)
+		revised = acceptAllObligations(t, cp, userCtx, previous.ChangeID)
+		proposal := revised.ProposedRevision
+		require.NotNil(t, proposal)
+		return agreeReviewed(revised.ChangeID, proposal.RequestRevision, proposal.Examples)
+	}
+	withAddedExample := reviseExamples(adopted, "add-example", "pages responder and records the page", &genhighbay.CP1RevisionAnalysis{
+		Summary: "Record the page sent after a critical alert.",
+		Examples: []*genhighbay.CP1RevisionAnalysisExample{{
+			Scenario: extraScenario, InputSummary: "Critical alert",
+			ExpectedOutcome: "Pages the responder and records the page", VerificationKind: "deterministic",
+		}},
+		QuestionEdits: []*genhighbay.AmbiguityEdit{}, RemovedExampleIds: []string{},
+		PreservedBehaviors: []string{},
 	})
-	require.NoError(t, err)
+	require.Len(t, withAddedExample.Examples, 1)
+	assert.Equal(t, extraScenario, withAddedExample.Examples[0].Scenario)
+	clearedConfirm := reviseExamples(
+		withAddedExample, "clear-example", "pages responder and verifies the recorded page",
+		&genhighbay.CP1RevisionAnalysis{
+			Summary:  "Check the recorded page in the finished flow.",
+			Examples: []*genhighbay.CP1RevisionAnalysisExample{}, QuestionEdits: []*genhighbay.AmbiguityEdit{},
+			RemovedExampleIds: []string{withAddedExample.Examples[0].ID}, PreservedBehaviors: []string{},
+		},
+	)
 	assert.Empty(t, clearedConfirm.Examples)
 
 	// 2. Studio card with zero ServiceContracts is blocked at Agreement so
@@ -625,7 +670,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	_, err = confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        zeroCard.ChangeID,
 		RequestRevision: zeroCard.RequestRevision,
 		Answers:         map[string]string{},

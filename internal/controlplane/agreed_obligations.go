@@ -513,6 +513,9 @@ func recordedExample(agreed *genhighbay.ChangeCard, example *genhighbay.Acceptan
 // sameExample reports whether two acceptance examples carry identical text
 // under the same ID.
 func sameExample(a, b *genhighbay.AcceptanceExample) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
 	return a.ID == b.ID && a.Scenario == b.Scenario && a.InputSummary == b.InputSummary &&
 		a.ExpectedOutcome == b.ExpectedOutcome && a.VerificationKind == b.VerificationKind
 }

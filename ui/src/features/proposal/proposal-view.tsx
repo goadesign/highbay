@@ -127,7 +127,7 @@ export function ReviewRecordContent({ snapshot, onOpenLinkedQuestion }: {
     <>
       {findings.length > 0 ? null : (
         <p className="dp-lead">
-          {snapshot.skeptic_status === "reviewed"
+          {snapshot.skeptic_status === "reviewed" || snapshot.skeptic_status === "same_model_family"
             ? "The Skeptic reviewed this proposal and found no issues."
             : "The Skeptic hasn’t reported on this proposal yet."}
         </p>

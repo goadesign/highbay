@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/verify"
@@ -26,10 +27,11 @@ import (
 // mergedDesignEvidence holds the approved facts the repository can retain.
 // The branch and report read are separate from the agreed design and review.
 type mergedDesignEvidence struct {
-	run         verifyrun.Run
-	projectBase string
-	revisions   []storedRevision
-	localPaths  *regexp.Regexp
+	run               verifyrun.Run
+	projectBase       string
+	revisions         []storedRevision
+	unresolvedDefects []*genhighbay.SkepticFinding
+	localPaths        *regexp.Regexp
 }
 
 // mergedDesignEvidence reads the exact saved revisions of the selected target.
@@ -61,9 +63,8 @@ func (c *ControlPlane) mergedDesignEvidence(
 		if !exists {
 			return mergedDesignEvidence{}, fmt.Errorf("the merged agreement %q is missing its approved revision", agreement.ChangeID)
 		}
-		if record.agreedRevision() == agreement.RequestRevision {
-			revision.skepticFindings = slices.Concat(revision.skepticFindings, record.earlyAgreementReview.Findings)
-		}
+		evidence.unresolvedDefects = append(evidence.unresolvedDefects, record.unresolvedAgreementDefects(revision)...)
+		revision.skepticFindings = record.skepticFindingsOnRevision(revision, record.agreementSkepticFindings(revision))
 		evidence.revisions = append(evidence.revisions, revision)
 	}
 	return evidence, nil
@@ -269,11 +270,21 @@ func renderMergedDesign(
 		writeDesignEvidenceList(&review, "### What verification proved", descriptions)
 	}
 	review.WriteString("\n### Independent review\n")
-	var fixed, kept, other, assumptions []string
+	var fixed, kept, unresolved, other, assumptions []string
+	open := make(map[string]bool, len(evidence.unresolvedDefects))
+	for _, finding := range evidence.unresolvedDefects {
+		title := safe(finding.Title)
+		if title == "" || open[finding.ID] {
+			continue
+		}
+		open[finding.ID] = true
+		unresolved = append(unresolved, fmt.Sprintf("%s. %s (Reported on proposal `%.8s`.)",
+			title, safe(finding.SkepticView), finding.ReviewedRevision))
+	}
 	for _, revision := range evidence.revisions {
 		for _, finding := range revision.skepticFindings {
 			title := safe(finding.Title)
-			if title == "" {
+			if title == "" || open[finding.ID] {
 				continue
 			}
 			switch {
@@ -302,6 +313,7 @@ func renderMergedDesign(
 	}
 	writeDesignEvidenceList(&review, "#### Fixed and rechecked", fixed)
 	writeDesignEvidenceList(&review, "#### Kept as designed", kept)
+	writeDesignEvidenceList(&review, "#### Unresolved design defects", unresolved)
 	writeDesignEvidenceList(&review, "#### Other observations", other)
 
 	markdown := string(original)

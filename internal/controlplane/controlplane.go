@@ -278,6 +278,8 @@ type (
 		skepticPass savedSkepticPass
 		// earlyAgreementReview tracks the waived review of this agreement.
 		earlyAgreementReview savedEarlyAgreementReview
+		// waivedReviewHistory holds displaced waivers by their review ID.
+		waivedReviewHistory map[string]savedEarlyAgreementReview
 		// skepticFindings holds the server-owned Skeptic findings on the revision in force.
 		skepticFindings []*genhighbay.SkepticFinding
 		// deferredSkepticFindings carries late findings on superseded drafts
@@ -844,7 +846,14 @@ func newWithWorkspaceGitTimeout(
 		span.SetStatus(codes.Error, "recover merge reviews")
 		span.End()
 	}
-	cp.startTeamSupervisor()
+	resumeReview, err := cp.recoverSkepticPasses()
+	if err != nil {
+		_, span := cp.tracer("highbay/controlplane").Start(cp.serverCtx, "highbay.controlplane.recover_skeptic_passes")
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "recover Skeptic passes")
+		span.End()
+	}
+	cp.startTeamSupervisor(resumeReview)
 	cp.startReportChecker()
 	if err := cp.resumeSavedBuildSetup(); err != nil {
 		return nil, errors.Join(err, cp.Close())
@@ -1163,7 +1172,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	if snapshot.systemEval != nil {
 		draftSeq = c.nextDraftSeqLocked()
 		if reviewable {
-			skepticPass.DraftSeq = draftSeq
+			skepticPass = newSkepticPass(draftSeq)
 			revTargets = map[string]map[string]string{rev: allTargetFingerprints(snapshot.systemEval)}
 		}
 		revOrder = []string{rev}

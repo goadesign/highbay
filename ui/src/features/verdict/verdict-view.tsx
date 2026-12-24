@@ -2,10 +2,10 @@
 // Try it live, and Evidence & runs — keeping Approve and merge clear above the fold.
 import React, { useRef, useState } from "react";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
-import { changeRevisionKey, type VerdictAddress, type VerdictTab, type WorkspaceAddress } from "../../domain/journey";
+import { changeRevisionKey, workspaceURL, type VerdictAddress, type VerdictTab, type WorkspaceAddress } from "../../domain/journey";
 import type {
-  AgreedChangeSummary, BuildVerificationList, LiveTargetStatus, MergedBranch,
-  MergeReview, ModelConnection, Operations, VerificationReviewResult, WorkspaceVerdict,
+  AgreedChangeSummary, AgreementIndependentReview, BuildVerificationList, LiveTargetStatus, MergedBranch,
+  MergeReview, ModelConnection, Operations, SkepticFinding, VerificationReviewResult, WorkspaceVerdict,
 } from "../../types";
 import {
   Badge, BuildScopeCard, Button, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, ProgressChecklist, StageLead, StageRail,
@@ -71,6 +71,64 @@ interface VerdictViewProps {
   onSetAside?: (agreement: AgreedChangeSummary) => void;
   pending: boolean;
   error?: string;
+}
+
+const reviewFindingLabels: Record<SkepticFinding["kind"], string> = {
+  reviewed: "Reviewed",
+  defect: "Design defect",
+  dissent: "Design concern",
+  needs_decision: "Decision requested",
+};
+
+// AgreementReview shows only evidence for an Agreement the selected run checked.
+function AgreementReview({ evidence, agreementLabel, onNavigate }: {
+  evidence: AgreementIndependentReview;
+  agreementLabel: string | undefined;
+  onNavigate: (address: WorkspaceAddress) => void;
+}) {
+  const late = evidence.review_after_agreement;
+  const lateFindings = late?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [];
+  return (
+    <div className="verification-agreement-review">
+      {agreementLabel === undefined ? null : <h3><WorkspaceLink variant="accent" proposalLink
+        address={agreementAddress(evidence.agreement)} onNavigate={onNavigate}>
+        {agreementLabel}
+      </WorkspaceLink></h3>}
+      {late === undefined ? null : (
+        <>
+          {lateFindings.length === 0 ? null : <p className="verification-review-label">Reviewed after agreement</p>}
+          <Ledger label="Review after agreement">
+            {!late.reported ? (
+              <LedgerRow icon="info"><p>Waiting for the review.</p></LedgerRow>
+            ) : lateFindings.length === 0 ? (
+              <LedgerRow icon="check" tone="ok"><p>The independent review finished after you agreed and reported no issues.</p></LedgerRow>
+            ) : lateFindings.map((finding) => {
+              const defect = finding.kind === "defect";
+              return (
+                <LedgerRow key={finding.id} icon={defect ? "warn" : "info"} tone={defect ? "warn" : undefined}>
+                  <strong>{reviewFindingLabels[finding.kind]} · {finding.title}</strong>
+                  {renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })}
+                </LedgerRow>
+              );
+            })}
+          </Ledger>
+        </>
+      )}
+      {evidence.followup_defects.length === 0 ? null : (
+        <>
+          <p className="verification-review-label">Open design defects</p>
+          <Ledger label="Open design defects">
+            {evidence.followup_defects.map((finding) => (
+              <LedgerRow key={finding.id} icon="warn" tone="warn">
+                <strong>{finding.title}</strong>
+                {renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })}
+              </LedgerRow>
+            ))}
+          </Ledger>
+        </>
+      )}
+    </div>
+  );
 }
 
 // VerdictView renders the three-tab Validate stage (Overview, Try it live, Evidence & runs)
@@ -148,8 +206,6 @@ export function VerdictView({
   const flowQualifiers = flowTitleQualifiers(agreedFlows, (flow) => flow.flowKey);
   const checkedServices = story.state === "recorded" ? story.checked_services : [];
   const earlierFailures = verificationEarlierFailures(result, history);
-  const lateReview = currentNotice?.early_agreement_review;
-  const lateFindings = lateReview?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [];
   const blocking = currentNotice?.blocking_defect_proposal;
   const enhancement = currentNotice?.waiting_enhancement;
   const waiting = blocking ?? (enhancement !== undefined && !deferredProposals.has(changeRevisionKey(enhancement))
@@ -158,6 +214,16 @@ export function VerdictView({
     kind: "change", id: waiting.change_id, proposal: { revision: waiting.request_revision },
   };
   const agreements = merged?.merged_agreements ?? result.agreements;
+  const agreementTitles = result.agreements.map(({ summary }) => summary.trim().replace(/\s+/g, " "));
+  const agreementTitleCounts = new Map<string, number>();
+  for (const title of agreementTitles) {
+    agreementTitleCounts.set(title, (agreementTitleCounts.get(title) ?? 0) + 1);
+  }
+  const agreementLabels = new Map(result.agreements.map((agreement, index) => [
+    changeRevisionKey(agreement),
+    agreementTitleCounts.get(agreementTitles[index]) === 1 ? agreement.summary
+      : `${agreement.summary} · Agreement ${index + 1} of ${result.agreements.length}`,
+  ]));
   const checksSummary = !checksOnly || story.state !== "recorded" ? null : (
     <section className="verification-record">
       <h2 className="stage-eyebrow">What ran and passed</h2>
@@ -297,7 +363,8 @@ export function VerdictView({
   }
 
   return (
-    <WorkspaceStage layout="split" view="verdict" motionKey={motionKey}>
+    <WorkspaceStage layout="split" view="verdict" motionKey={motionKey}
+      proposalReadingKey={workspaceURL({ ...address, runID: result.run_id })}>
       <div className="verdict-split-header">
         {tabBar}
       </div>
@@ -473,27 +540,16 @@ export function VerdictView({
               </>
             )}
 
-            {lateReview === undefined ? null : (
-              <section className="verification-record" aria-labelledby="review-after-agreement-title">
-                <h2 id="review-after-agreement-title" className="stage-eyebrow">Review after agreement</h2>
-                {!lateReview.reported ? (
-                  <Ledger label="Review after agreement">
-                    <LedgerRow icon="info"><p>The independent review has yet to report on the design you agreed to.</p></LedgerRow>
-                  </Ledger>
-                ) : lateFindings.length === 0 ? (
-                  <Ledger label="Review after agreement">
-                    <LedgerRow icon="check" tone="ok"><p>The independent review finished after you agreed and reported no issues.</p></LedgerRow>
-                  </Ledger>
-                ) : (
-                  <Ledger label="Issues reported after agreement">
-                    {lateFindings.map((finding) => (
-                      <LedgerRow key={finding.id} icon="warn" tone="warn">
-                        <strong>{finding.title}</strong>
-                        {renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })}
-                      </LedgerRow>
-                    ))}
-                  </Ledger>
-                )}
+            {result.review.independent_reviews.length === 0 ? null : (
+              <section className="verification-independent-review" aria-labelledby="independent-review-title">
+                <h2 id="independent-review-title">Independent review</h2>
+                {result.review.independent_reviews.map((evidence) => {
+                  const key = changeRevisionKey(evidence.agreement);
+                  return (
+                    <AgreementReview key={key} evidence={evidence} onNavigate={onNavigate}
+                      agreementLabel={result.agreements.length > 1 ? agreementLabels.get(key) ?? evidence.agreement.summary : undefined} />
+                  );
+                })}
               </section>
             )}
 
@@ -590,21 +646,25 @@ export function VerdictView({
         ) : null}
         <div className="verification-agreements" data-separated={repairing || undefined}>
           <ul>
-            {agreements.map((agreement) => (
-              <li key={JSON.stringify([agreement.change_id, agreement.request_revision])}>
-                <WorkspaceLink address={agreementAddress(agreement)} onNavigate={onNavigate}>{agreement.summary}</WorkspaceLink>
-                {onSetAside === undefined ? null : (
-                  <Button
-                    variant="ghost"
-                    disabled={pending}
-                    aria-label={`Set aside ${agreement.summary}`}
-                    onClick={() => onSetAside(agreement)}
-                  >
-                    Set aside
-                  </Button>
-                )}
-              </li>
-            ))}
+            {agreements.map((agreement) => {
+              const key = changeRevisionKey(agreement);
+              const label = agreementLabels.get(key) ?? agreement.summary;
+              return (
+                <li key={key}>
+                  <WorkspaceLink variant="accent" proposalLink address={agreementAddress(agreement)} onNavigate={onNavigate}>{label}</WorkspaceLink>
+                  {onSetAside === undefined ? null : (
+                    <Button
+                      variant="ghost"
+                      disabled={pending}
+                      aria-label={`Set aside ${label}`}
+                      onClick={() => onSetAside(agreement)}
+                    >
+                      Set aside
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           <p className="verdict-stamp">Check started {verificationTime(result.accepted_at)}</p>
         </div>

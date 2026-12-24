@@ -13,6 +13,68 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
+// TestConfirmIntentRequiresAnExplicitReviewWaiver verifies both waiver fields
+// must name the same owner action before any Agreement is saved.
+func TestConfirmIntentRequiresAnExplicitReviewWaiver(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
+	guide, skeptic, user := asCaller(studioOwner, CallerGuide), asCaller(studioOwner, CallerSkeptic), asCaller(studioOwner, CallerUser)
+	design := baseStudioSystemEval()
+	design.Decisions = nil
+	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("a", 32), "approval", design)
+	card, err := proposeWithBriefFixture(t, cp, guide, "Require approval before rollback.", &genhighbay.ProposeChangePayload{
+		ChangeID: "explicit-review-waiver", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	id := fixtureReviewID(t, cp, card.ChangeID, card.RequestRevision)
+	mismatch := genhighbay.ReviewID("review_bbbbbbbbbbbbbbbbbbbbbbbbbb")
+	refuse := func(proposal *genhighbay.ChangeCard, waive bool, review *genhighbay.ReviewID, code, message string) {
+		t.Helper()
+		before := savedFile(t, cp, proposal.ChangeID)
+		_, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+			ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision, Examples: proposal.Examples,
+			Answers: map[string]string{}, WaiveSkeptic: waive, WaiveReviewID: review,
+		})
+		assertRefused(t, err, code)
+		require.ErrorContains(t, err, message)
+		require.Equal(t, before, savedFile(t, cp, proposal.ChangeID))
+	}
+	refuse(card, true, nil, "conflict", "requested waiver does not match")
+	refuse(card, true, &mismatch, "conflict", "requested waiver does not match")
+	refuse(card, false, &id, "unprocessable", "waive_review_id requires an explicit waiver")
+
+	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: card.ChangeID, ReviewedRevision: card.RequestRevision, ReviewID: id,
+		Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	})
+	require.NoError(t, err)
+	refuse(card, true, nil, "unprocessable", "Skeptic review already finished")
+	refuse(card, false, &id, "unprocessable", "waive_review_id requires an explicit waiver")
+	refuse(card, false, &mismatch, "unprocessable", "waive_review_id requires an explicit waiver")
+	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		Answers: map[string]string{}, Examples: card.Examples,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, StatusConfirmed, agreed.Status)
+	assert.Nil(t, agreed.EarlyAgreementReview)
+
+	legacy := saveProposedCardFixture(t, cp, studioOwner, "legacy-waiver", "Define retry behavior.", studioCP1Analysis())
+	refuse(legacy, true, &id, "unprocessable", "only to System Studio revisions")
+	refuse(legacy, false, &id, "unprocessable", "waive_review_id requires an explicit waiver")
+	confirmedLegacy, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: legacy.ChangeID, RequestRevision: legacy.RequestRevision,
+		Answers: map[string]string{}, Examples: legacy.Examples,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, StatusConfirmed, confirmedLegacy.Status)
+	assert.Nil(t, confirmedLegacy.EarlyAgreementReview)
+
+	_, waived := waiveStudioAgreementFixture(t, cp, studioOwner)
+	require.NotNil(t, waived.EarlyAgreementReview)
+	assert.Equal(t, skepticStatusWaivedWhileRunning, derefStr(waived.SkepticStatus))
+}
+
 // TestEarlyAgreementVerdictKeepsTheLateFinding proves a different proposal
 // can carry a defect without owning the original build's verdict evidence.
 func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
@@ -35,6 +97,7 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 		held.record = loadMetadataRecord(t, cp, agreed.ChangeID)
 		view, err := startedBuild(held, taking)
 		require.NoError(t, err)
+		view.EarlyAgreementReview = held.record.agreementEarlyReview(view.RequestRevision)
 		overview := &genhighbay.WorkspaceOverview{}
 		open := &genhighbay.OpenBuildSummary{
 			ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, StartedAt: view.StartedAt,
@@ -80,13 +143,13 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 		}},
 		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
-	late, err := cp.SubmitDesignReview(skeptic, report)
+	late, err := submitDesignReviewFixture(t, cp, skeptic, report)
 	require.NoError(t, err)
-	_, lateNoWork := late.Work.AsNoWork()
-	assert.True(t, lateNoWork, "the waived_while_running successor owes the Skeptic nothing yet; its carried defect is follow-up work for the Architect")
+	_, recheckOwed := late.Work.AsRecheckOwed()
+	assert.True(t, recheckOwed, "the newer proposal still owes its own review and the new defect needs a recheck")
 	work, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
-	require.Len(t, work.Unread, 1, "the Architect learns about the repair on the waiting proposal")
+	require.Len(t, work.Unread, 2, "the Architect learns about the repair and the Skeptic still owes a review")
 	assert.Equal(t, NoticeSkepticFollowup, work.Unread[0].NoticeKind)
 	after := verdict()
 	assert.True(t, after.EarlyAgreementReview.Reported)
@@ -107,9 +170,10 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, savedFindings, studio.SkepticFindings)
-	replayed, err := cp.SubmitDesignReview(skeptic, report)
+	replayed, err := submitDesignReviewFixture(t, cp, skeptic, report)
 	require.NoError(t, err)
-	assert.Equal(t, late.Work, replayed.Work)
+	_, noWork := replayed.Work.AsNoWork()
+	assert.True(t, noWork, "declining the successor ends its separate review")
 	assert.Equal(t, after, verdict())
 	replacement, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
@@ -120,10 +184,6 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 	require.Len(t, replacement.ProposedRevision.SkepticFindings, 1)
 	assert.Equal(t, savedFindings[0].ID, replacement.ProposedRevision.SkepticFindings[0].ID)
 
-	held.inForce = false
-	replaced, err := startedBuild(held, taking)
-	require.NoError(t, err)
-	assert.Nil(t, replaced.EarlyAgreementReview)
 }
 
 // TestEarlyAgreementReviewStaysOffAReplacementAgreement checks that a later
@@ -131,6 +191,7 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	t.Parallel()
 	cp, proposal, agreed := agreementBeforeReviewFixture(t, studioOwner)
+	firstReviewID := fixtureReviewID(t, cp, proposal.ChangeID, proposal.RequestRevision)
 	guide := asCaller(studioOwner, CallerGuide)
 	skeptic := asCaller(studioOwner, CallerSkeptic)
 	user := asCaller(studioOwner, CallerUser)
@@ -150,7 +211,7 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 		ChangeID: agreed.ChangeID, ReviewedRevision: next.ProposedRevision.RequestRevision,
 		Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
-	_, err = cp.SubmitDesignReview(skeptic, report)
+	_, err = submitDesignReviewFixture(t, cp, skeptic, report)
 	require.NoError(t, err)
 	replacement, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: agreed.ChangeID, RequestRevision: next.ProposedRevision.RequestRevision,
@@ -160,28 +221,49 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	require.NotEqual(t, agreed.RequestRevision, replacement.RequestRevision)
 	assert.Nil(t, replacement.EarlyAgreementReview)
 
-	// The late report may inform a future proposal. It cannot become review
-	// evidence for the different agreement now in force.
+	// The late report describes the old flow. The replacement can carry it
+	// for the Architect to investigate, while the waiver stays with the old Build.
 	report.ReviewedRevision = proposal.RequestRevision
+	report.ReviewID = firstReviewID
 	report.Findings = []*genhighbay.ReportedSkepticFinding{{
-		TargetKey: "autonomous_mitigation", Kind: "defect", Title: "Queued approval might expire",
+		TargetKey: design.Flows[0].Key, Kind: "defect", Title: "Queued approval might expire",
 		SkepticView: "The earlier design checked before queueing and did not check again before dispatch.",
 	}}
-	_, err = cp.SubmitDesignReview(skeptic, report)
+	_, err = submitDesignReviewFixture(t, cp, skeptic, report)
 	require.NoError(t, err)
 	current, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: replacement.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, replacement.RequestRevision, current.RequestRevision)
 	assert.Nil(t, current.EarlyAgreementReview)
-	assert.Empty(t, current.SkepticFindings)
+	require.Len(t, current.SkepticFindings, 1)
+	assert.True(t, current.SkepticFindings[0].StaleTarget)
+	assert.Equal(t, proposal.RequestRevision, current.SkepticFindings[0].ReviewedRevision)
 
+	require.NoError(t, initCommittedFixtureGit(cp.currentWorkspaceDir()))
 	record := loadMetadataRecord(t, cp, replacement.ChangeID)
-	file := buildFile{ChangeID: replacement.ChangeID, RequestRevision: replacement.RequestRevision, StartedAt: time.Now()}
-	view, err := startedBuild(heldBuild{file: file, record: record, inForce: buildInForce(file, record)},
-		genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{RunID: "replacement-passed"}))
-	require.NoError(t, err)
+	file := buildFile{
+		ChangeID: replacement.ChangeID, RequestRevision: replacement.RequestRevision, StartedAt: time.Now(),
+		Roles: buildRolesBuilderAndTestWriter, Number: 1,
+	}
+	readBuild := func() *genhighbay.StartedBuild {
+		t.Helper()
+		view, _, err := cp.changeBuild(user, record, file, true, false)
+		require.NoError(t, err)
+		started, ok := view.Build.AsStarted()
+		require.True(t, ok)
+		return started
+	}
+	view := readBuild()
 	require.True(t, view.InForce)
 	assert.Nil(t, view.EarlyAgreementReview)
+	assert.Empty(t, record.unresolvedAgreementDefects(record.revisionInForce()))
+
+	file.RequestRevision = agreed.RequestRevision
+	old := readBuild()
+	assert.False(t, old.InForce)
+	require.NotNil(t, old.EarlyAgreementReview)
+	assert.Equal(t, proposal.RequestRevision, old.EarlyAgreementReview.ProposalRevision)
+	assert.Equal(t, current.SkepticFindings[0].ID, old.EarlyAgreementReview.LateFindings[0].ID)
 }
 
 // TestEarlyAgreementEmptyReviewReportsCompletion proves an accepted empty
@@ -210,27 +292,25 @@ func TestEarlyAgreementEmptyReviewReportsCompletion(t *testing.T) {
 		Findings: []*genhighbay.ReportedSkepticFinding{},
 		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
-	saved, err := cp.SubmitDesignReview(skeptic, report)
+	saved, err := submitDesignReviewFixture(t, cp, skeptic, report)
 	require.NoError(t, err)
 	_, savedNoWork := saved.Work.AsNoWork()
 	assert.True(t, savedNoWork, "the declined successor leaves no further Skeptic work")
 	record := loadMetadataRecord(t, cp, agreed.ChangeID)
-	view, err := startedBuild(heldBuild{record: record, inForce: true},
-		genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{RunID: "passing-build"}))
-	require.NoError(t, err)
-	require.NotNil(t, view.EarlyAgreementReview)
-	assert.True(t, view.EarlyAgreementReview.Reported)
-	assert.Empty(t, view.EarlyAgreementReview.LateFindings)
+	receipt := record.agreementEarlyReview(agreed.RequestRevision)
+	require.NotNil(t, receipt)
+	assert.True(t, receipt.Reported)
+	assert.Empty(t, receipt.LateFindings)
 
 	before, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
-	retry, err := cp.SubmitDesignReview(skeptic, report)
+	retry, err := submitDesignReviewFixture(t, cp, skeptic, report)
 	require.NoError(t, err)
 	assert.Equal(t, saved, retry)
 	report.Findings = []*genhighbay.ReportedSkepticFinding{{
 		TargetKey: "commander", Kind: "reviewed", Title: "Approval checked", SkepticView: "Approval was checked.",
 	}}
-	_, err = cp.SubmitDesignReview(skeptic, report)
+	_, err = submitDesignReviewFixture(t, cp, skeptic, report)
 	var svcErr *goa.ServiceError
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "conflict", svcErr.GoaErrorName())
@@ -273,10 +353,10 @@ func TestSkepticCompletesWaivedReviewBeforeReplacement(t *testing.T) {
 		}},
 		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
-	_, err = cp.SubmitDesignReview(skeptic, report)
+	_, err = submitDesignReviewFixture(t, cp, skeptic, report)
 	require.ErrorContains(t, err, early.ProposalRevision)
 	report.ReviewedRevision = *snapshot.RequestRevision
-	_, err = cp.SubmitDesignReview(skeptic, report)
+	_, err = submitDesignReviewFixture(t, cp, skeptic, report)
 	require.NoError(t, err)
 	after, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
@@ -303,6 +383,7 @@ func TestLateReviewOfSupersededProposalReachesNextDraft(t *testing.T) {
 		StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
+	firstReview := fixtureReviewID(t, cp, first.ChangeID, first.RequestRevision)
 	revised := studioCP1RevisionAnalysis(first.Examples)
 	revised.Summary = "Check approval before sending the rollback command."
 	revisedDesign := baseStudioSystemEval()
@@ -321,7 +402,7 @@ func TestLateReviewOfSupersededProposalReachesNextDraft(t *testing.T) {
 		Findings: []*genhighbay.ReportedSkepticFinding{},
 		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
-	_, err = cp.SubmitDesignReview(skeptic, report)
+	_, err = submitDesignReviewFixture(t, cp, skeptic, report)
 	require.NoError(t, err)
 	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: second.ChangeID, RequestRevision: second.RequestRevision,
@@ -331,18 +412,22 @@ func TestLateReviewOfSupersededProposalReachesNextDraft(t *testing.T) {
 	require.Nil(t, agreed.EarlyAgreementReview)
 
 	report.ReviewedRevision = first.RequestRevision
+	report.ReviewID = firstReview
 	report.Findings = []*genhighbay.ReportedSkepticFinding{{
 		TargetKey: target.Key, Kind: "defect", Title: "A queued rollback needs a fresh approval check",
 		SkepticView: "Approval can expire before the queued rollback is sent.",
 	}}
-	delayed, err := cp.SubmitDesignReview(skeptic, report)
+	delayed, err := submitDesignReviewFixture(t, cp, skeptic, report)
 	require.NoError(t, err)
 	_, delayedNoWork := delayed.Work.AsNoWork()
-	assert.True(t, delayedNoWork, "the deferred finding waits for the next proposal")
+	assert.True(t, delayedNoWork, "a recheck requires a proposal")
 	current, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
 	require.NoError(t, err)
 	assert.Nil(t, current.EarlyAgreementReview)
-	assert.Empty(t, current.SkepticFindings)
+	require.Len(t, current.SkepticFindings, 1)
+	finding := current.SkepticFindings[0]
+	assert.True(t, finding.StaleTarget)
+	assert.Equal(t, first.RequestRevision, finding.ReviewedRevision)
 
 	next, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
@@ -351,9 +436,80 @@ func TestLateReviewOfSupersededProposalReachesNextDraft(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, next.ProposedRevision)
 	require.Len(t, next.ProposedRevision.SkepticFindings, 1)
-	assert.NotEmpty(t, next.ProposedRevision.SkepticFindings[0].ID)
-	assert.Equal(t, first.RequestRevision, next.ProposedRevision.SkepticFindings[0].ReviewedRevision)
-	assert.True(t, next.ProposedRevision.SkepticFindings[0].StaleTarget)
+	assert.Equal(t, finding, next.ProposedRevision.SkepticFindings[0])
+	check, err := cp.GetSkepticAssignment(skeptic)
+	require.NoError(t, err)
+	recheck, owed := check.Work.AsRecheckOwed()
+	require.True(t, owed)
+	require.Equal(t, []string{finding.ID}, recheck.DefectIds)
+	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: recheck.ChangeID, ReviewedRevision: recheck.ReviewedRevision, ReviewID: recheck.ReviewID,
+		Findings: []*genhighbay.ReportedSkepticFinding{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{{
+			FindingID: finding.ID, Outcome: "passed", Observation: "The queued command checks approval again before dispatch.",
+		}},
+	})
+	require.NoError(t, err)
+	declined, err := cp.DeclineRevision(user, &genhighbay.DeclineRevisionPayload{
+		ChangeID: agreed.ChangeID, RequestRevision: next.ProposedRevision.RequestRevision,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, agreed.RequestRevision, declined.RequestRevision)
+	require.Len(t, declined.SkepticFindings, 1)
+	assert.Equal(t, finding, declined.SkepticFindings[0])
+	notices, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	var repair []AssignmentGeneration
+	for _, notice := range notices.Unread {
+		if notice.Role == "guide" && notice.NoticeKind == NoticeSkepticFollowup && notice.ChangeID == agreed.ChangeID {
+			repair = append(repair, notice)
+		}
+	}
+	require.Len(t, repair, 1, "declining the repair proposal leaves the earlier defect owed once")
+
+	replayed, err := cp.SubmitDesignReview(skeptic, report)
+	require.NoError(t, err)
+	_, stillNoRecheck := replayed.Work.AsNoWork()
+	assert.True(t, stillNoRecheck, "a replay creates no recheck before the Architect proposes")
+}
+
+// TestReopeningLegacyWaiverKeepsItsAcceptedReport verifies that assigning an
+// identity at startup preserves the waived proposal and its accepted findings.
+func TestReopeningLegacyWaiverKeepsItsAcceptedReport(t *testing.T) {
+	t.Parallel()
+	cp, proposal, agreed := agreementBeforeReviewFixture(t, studioOwner)
+	skeptic := asCaller(studioOwner, CallerSkeptic)
+	report := &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision,
+		Findings: []*genhighbay.ReportedSkepticFinding{{
+			TargetKey: "commander", Kind: "defect", Title: "Queued rollback can reuse expired approval",
+			SkepticView: "The receiver checks approval expiry before it queues the rollback.",
+		}},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	}
+	_, err := submitDesignReviewFixture(t, cp, skeptic, report)
+	require.NoError(t, err)
+	record := loadMetadataRecord(t, cp, agreed.ChangeID)
+	legacy := record.earlyAgreementReview
+	legacy.ReviewID, legacy.AgreedRevision, legacy.DraftSeq, legacy.Evidence = "", "", 0, nil
+	record.earlyAgreementReview = legacy
+	saveMetadataRecord(t, cp, record)
+
+	opts := Options{CardsDir: cp.cards.dir, WorkspaceDir: cp.currentWorkspaceDir(), Team: &TeamBinding{
+		Owner: studioOwner, Service: &teamServiceFixture{},
+	}}
+	require.NoError(t, cp.Close())
+	reopened := pageControlPlane(t, opts)
+	recovered := loadMetadataRecord(t, reopened, agreed.ChangeID).earlyAgreementReview
+	require.NotEmpty(t, recovered.ReviewID)
+	assert.Equal(t, agreed.RequestRevision, recovered.AgreedRevision)
+	assert.Equal(t, proposal.RequestRevision, recovered.ProposalRevision)
+	assert.Equal(t, legacy.ReportDigest, recovered.ReportDigest)
+	assert.Equal(t, legacy.Findings, recovered.Findings)
+
+	report.ReviewID = genhighbay.ReviewID(recovered.ReviewID)
+	_, err = reopened.SubmitDesignReview(skeptic, report)
+	require.NoError(t, err)
 }
 
 // agreementBeforeReviewFixture saves a complete proposal and accepts it while
@@ -363,6 +519,16 @@ func agreementBeforeReviewFixture(
 ) (*ControlPlane, *genhighbay.ChangeCard, *genhighbay.ChangeCard) {
 	t.Helper()
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: owner, Service: &teamServiceFixture{}}})
+	proposal, agreed := waiveStudioAgreementFixture(t, cp, owner)
+	return cp, proposal, agreed
+}
+
+// waiveStudioAgreementFixture adopts a Studio proposal while its assigned
+// Skeptic review is still pending in the caller's project.
+func waiveStudioAgreementFixture(
+	t *testing.T, cp *ControlPlane, owner string,
+) (*genhighbay.ChangeCard, *genhighbay.ChangeCard) {
+	t.Helper()
 	guide := asCaller(owner, CallerGuide)
 	user := asCaller(owner, CallerUser)
 	design := baseStudioSystemEval()
@@ -373,7 +539,7 @@ func agreementBeforeReviewFixture(
 		StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
-	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+	agreed, err := confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision,
 		Answers: map[string]string{}, Examples: proposal.Examples, WaiveSkeptic: true,
 	})
@@ -381,5 +547,5 @@ func agreementBeforeReviewFixture(
 	require.NotEqual(t, proposal.RequestRevision, agreed.RequestRevision)
 	require.NotNil(t, agreed.EarlyAgreementReview)
 	assert.Equal(t, proposal.RequestRevision, agreed.EarlyAgreementReview.ProposalRevision)
-	return cp, proposal, agreed
+	return proposal, agreed
 }

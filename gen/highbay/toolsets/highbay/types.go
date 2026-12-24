@@ -298,15 +298,19 @@ type (
 		// (send_team_message with a revise_answers context); the user confirms the
 		// revision that implements it.
 		Answers map[string]string
-		// The complete confirmed example table, including examples you edited or
-		// added; may be empty [] on Studio changes whose concrete examples live on
-		// evaluated Story flows. Keep an existing example's id when you edit it, and
-		// give an example you add a new, unique, non-blank id; ids are saved as sent.
+		// The complete example table. For a Studio change, send the saved revision's
+		// exact table, which may be empty when its examples are on Story flows. To
+		// change it, request a design change and review the revised proposal before
+		// Agreement. For other changes, include any examples you edited or added. Keep
+		// an existing example's id and give a new example a unique, non-blank id.
 		Examples []*AcceptanceExample
 		// When true, Agree without review waives an unstarted or still-running Skeptic
 		// pass and records skeptic_status as waived_while_running; already-landed
 		// needs_decision findings are never waived.
 		WaiveSkeptic bool
+		// Required with waive_skeptic. The current review_id shown for the proposal
+		// when the person chose Agree without review.
+		WaiveReviewID *ReviewID
 	}
 	// ConfirmIntentResult defines the JSON result for the highbay.confirm_intent tool.
 	ConfirmIntentResult = struct {
@@ -883,6 +887,9 @@ type (
 		ChangeID *string
 		// Exact saved revision. Omit to read the latest revision of change_id.
 		RequestRevision *string
+		// The Skeptic's assigned review. Supply its change_id and request_revision to
+		// open that occurrence.
+		ReviewID *ReviewID
 	}
 	// GetStudioSnapshotResult defines the JSON result for the highbay.get_studio_snapshot tool.
 	GetStudioSnapshotResult = struct {
@@ -890,6 +897,8 @@ type (
 		ChangeID *string
 		// Exact saved revision to pass to read_design_detail.
 		RequestRevision *string
+		// Assigned review selected by the Skeptic for these evidence reads.
+		ReviewID *ReviewID
 		// Exact repository HEAD to pass to read_design_detail when reviewing the
 		// current design.
 		HeadCommit *RepositoryCommit
@@ -1318,6 +1327,9 @@ type (
 	}
 	// ReadDesignDetailPayload defines the JSON payload for the highbay.read_design_detail tool.
 	ReadDesignDetailPayload = struct {
+		// The Skeptic's assigned review, used with its exact saved revision to read
+		// that occurrence.
+		ReviewID *ReviewID
 		// Browse references in a collection or open one reference to read its content.
 		Selection DesignEvidenceSelection
 		// Select one saved request revision or the current committed repository design.
@@ -1587,7 +1599,8 @@ type (
 	}
 	// ReviewVerificationResult defines the JSON result for the highbay.review_verification tool.
 	ReviewVerificationResult = struct {
-		// Immutable Story evidence and the owner's current approval observation.
+		// Immutable Story evidence, independent review evidence and the owner's
+		// current approval observation.
 		Review *VerificationReview
 		// Verification run identifier; get_verification takes it.
 		RunID string
@@ -1803,6 +1816,8 @@ type (
 	SubmitDesignReviewPayload = struct {
 		// Reviewed Change Card identifier.
 		ChangeID string
+		// The review_id from the assignment whose proposal was inspected.
+		ReviewID ReviewID
 		// Exact request_revision inspected by the Skeptic.
 		ReviewedRevision string
 		// New findings from this review. Empty if the review found nothing to record.
@@ -1971,6 +1986,17 @@ type (
 		ChangeID string
 		// Identifier of the exact saved revision.
 		RequestRevision string
+	}
+	// AgreementIndependentReview is a nested type used by the generated JSON contract.
+	AgreementIndependentReview = struct {
+		// The change, revision and summary that the run checked.
+		Agreement *AgreedChangeSummary
+		// The review waived by this Agreement, including any report received after
+		// adoption.
+		ReviewAfterAgreement *EarlyAgreementReview
+		// Open defects that apply to this Agreement and do not already appear in its
+		// waived review receipt. Each finding names the original reviewed revision.
+		FollowupDefects []*SkepticFinding
 	}
 	// AmbiguityEdit is a nested type used by the generated JSON contract.
 	AmbiguityEdit = struct {
@@ -3840,6 +3866,8 @@ type (
 	// RetainQuestionAnswer is a nested type used by the generated JSON contract.
 	RetainQuestionAnswer = struct {
 	}
+	// ReviewID is a nested type used by the generated JSON contract.
+	ReviewID = string
 	// RevisedBriefWording is a nested type used by the generated JSON contract.
 	RevisedBriefWording = struct {
 		// The new wording in the saved direction.
@@ -4043,6 +4071,9 @@ type (
 	SkepticEarlyAgreementOwed = struct {
 		// Change Card identifier of the agreed design.
 		ChangeID string
+		// The waived review to open and report against, even when another occurrence
+		// has the same proposal_revision.
+		ReviewID ReviewID
 		// Exact request_revision of the waived proposal to open with
 		// get_studio_snapshot and read_design_detail.
 		ProposalRevision string
@@ -4093,6 +4124,9 @@ type (
 	SkepticRecheck = struct {
 		// Proposal revision inspected by the Skeptic.
 		ReviewedRevision string
+		// Server-assigned review that accepted this recheck. Older saved rechecks may
+		// lack this identity.
+		ReviewID *ReviewID
 		// Whether the repair addressed the defect.
 		Outcome SkepticRecheckOutcome
 		// What the Skeptic verified or what still failed.
@@ -4104,6 +4138,8 @@ type (
 	SkepticRecheckOwed = struct {
 		// Change Card identifier of the proposal carrying the repairs.
 		ChangeID string
+		// The assigned review to open and report against.
+		ReviewID ReviewID
 		// Exact request_revision carrying the repairs, inspected with
 		// get_studio_snapshot and read_design_detail and submitted against.
 		ReviewedRevision string
@@ -4125,6 +4161,8 @@ type (
 	SkepticReviewOwed = struct {
 		// Change Card identifier of the proposal to review.
 		ChangeID string
+		// The assigned review to open and report against.
+		ReviewID ReviewID
 		// Exact request_revision to open with get_studio_snapshot and
 		// read_design_detail and then submit against.
 		ReviewedRevision string
@@ -4176,8 +4214,8 @@ type (
 		// The accepted report's writer statements; empty before acceptance or when
 		// none were stated. Highbay did not judge them.
 		CoverageStatements []*TestCoverageStatement
-		// The waiver and later review evidence for this build's agreement, when the
-		// agreement is still in force and the person waived review.
+		// The waiver and later review evidence for the Agreement this build used, even
+		// if a newer Agreement is now in force.
 		EarlyAgreementReview *EarlyAgreementReview
 		// The current target's recorded approval: none before approval, verified when
 		// the approved verification still supplies its recorded evidence, or
@@ -4772,6 +4810,9 @@ type (
 		// SHA-256 digests of the binaries this run built and exercised, keyed by
 		// binary name. Empty until a report is available.
 		BinaryDigests map[string]string
+		// Waived review receipts and open applicable defects for the agreements the
+		// run checked, in target order. Empty when none are recorded.
+		IndependentReviews []*AgreementIndependentReview
 		// The owner's current observation for this exact report, independent of
 		// inputs_current.
 		Approval RunApprovalObservation

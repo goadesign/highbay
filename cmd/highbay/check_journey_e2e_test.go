@@ -108,8 +108,10 @@ func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
 		&bearerDoer{client: srv.Client(), token: "test-token"},
 		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	user := &genhighbay.Client{
-		ConfirmIntentEndpoint: userTransport.ConfirmIntent(), AddToBuildEndpoint: userTransport.AddToBuild(),
-		GetBuildEndpoint: userTransport.GetBuild(),
+		ConfirmIntentEndpoint:     userTransport.ConfirmIntent(),
+		AddToBuildEndpoint:        userTransport.AddToBuild(),
+		GetBuildEndpoint:          userTransport.GetBuild(),
+		GetStudioSnapshotEndpoint: userTransport.GetStudioSnapshot(),
 	}
 
 	assignment := journeyBuild(t, client, user)
@@ -212,9 +214,14 @@ func journeyBuild(
 	require.NoError(t, err)
 	confirmCtx, cancelConfirm := context.WithTimeout(t.Context(), journeyCallTimeout)
 	defer cancelConfirm()
+	reviewID := studioWaiverReviewID(t, confirmCtx, user.GetStudioSnapshot, proposed)
 	confirmed, err := user.ConfirmIntent(confirmCtx, &genhighbay.ConfirmIntentPayload{
-		ChangeID: proposed.ChangeID, RequestRevision: proposed.RequestRevision,
-		Answers: map[string]string{}, Examples: proposed.Examples, WaiveSkeptic: true,
+		ChangeID:        proposed.ChangeID,
+		RequestRevision: proposed.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        proposed.Examples,
+		WaiveSkeptic:    true,
+		WaiveReviewID:   reviewID,
 	})
 	require.NoError(t, err)
 	buildCtx, cancelBuild := context.WithTimeout(t.Context(), journeyCallTimeout)

@@ -257,7 +257,7 @@ func TestStudioAgreementGatePersonDiagnostics(t *testing.T) {
 	readiness := computeAgreementFromWorkflow(
 		base, workflow, revisionDecisionAssessment{}, baselineWorkflow,
 		[]designeval.ServiceChange{{ServiceKey: "intake"}},
-		storyRefreshStateSucceeded, filtered, skepticStatusDidNotRun, nil,
+		storyRefreshStateSucceeded, filtered, nil,
 	)
 	require.Equal(t, "blocked", readiness.State)
 	var specTargets []string

@@ -42,18 +42,6 @@ type (
 		file *os.File
 	}
 
-	// savedEarlyAgreementReview links the agreed revision to the review that
-	// was still pending when the person accepted the proposal.
-	savedEarlyAgreementReview struct {
-		// ProposalRevision is the exact request revision the Skeptic reviewed.
-		ProposalRevision string `json:"proposal_revision"`
-		// ReportDigest is empty until the late report arrives, including a
-		// report with no findings.
-		ReportDigest string `json:"report_digest,omitempty"`
-		// Findings is the evidence received in that report.
-		Findings []*genhighbay.SkepticFinding `json:"findings,omitempty"`
-	}
-
 	// unreadableChangeFile identifies a saved record within the store and why it failed to load.
 	unreadableChangeFile struct {
 		name string
@@ -201,6 +189,8 @@ type (
 		SkepticPass savedSkepticPass `json:"skeptic_pass,omitzero"`
 		// EarlyAgreementReview is the waived review for the agreed revision.
 		EarlyAgreementReview savedEarlyAgreementReview `json:"early_agreement_review,omitzero"`
+		// WaivedReviewHistory holds past waived occurrences keyed by review ID.
+		WaivedReviewHistory map[string]savedEarlyAgreementReview `json:"waived_review_history,omitempty"`
 		// SkepticFindings holds the server-owned Skeptic findings on the revision in force.
 		SkepticFindings []*genhighbay.SkepticFinding `json:"skeptic_findings,omitempty"`
 		// DeferredSkepticFindings carries late findings on superseded drafts
@@ -575,6 +565,11 @@ func decodeRevision(
 // publishes the new card; an error syncing the directory after it means the
 // new card is in place but may not survive a crash, and the error says so.
 func (s *cardStore) save(record storedChangeCard) error {
+	return s.saveAt(record, time.Now().UTC())
+}
+
+// saveAt keeps the original edit time when rebinding a legacy review at startup.
+func (s *cardStore) saveAt(record storedChangeCard, savedAt time.Time) error {
 	if s.lock == nil {
 		return errCardsClosed
 	}
@@ -612,6 +607,7 @@ func (s *cardStore) save(record storedChangeCard) error {
 		SkepticStatus:           record.skepticStatus,
 		SkepticPass:             record.skepticPass,
 		EarlyAgreementReview:    record.earlyAgreementReview,
+		WaivedReviewHistory:     record.waivedReviewHistory,
 		SkepticFindings:         cloneSkepticFindings(record.skepticFindings),
 		DeferredSkepticFindings: cloneSkepticFindings(record.deferredSkepticFindings),
 		DecisionAnswers:         cloneDecisionAnswers(record.decisionAnswers),
@@ -625,7 +621,7 @@ func (s *cardStore) save(record storedChangeCard) error {
 		DesignUpdates:           record.designUpdates,
 		DesignHistory:           record.designHistory,
 		EditableDocuments:       record.editableDocuments,
-		SavedAt:                 time.Now().UTC(),
+		SavedAt:                 savedAt,
 	}
 	if latest := record.latest().card; latest.Status == StatusNeedsConfirmation && latest.RequestRevision == record.deferredProposalRevision {
 		file.DeferredProposalRevision = record.deferredProposalRevision

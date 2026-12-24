@@ -10686,6 +10686,39 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: grid;
     gap: 8px;
   }
+  .verification-independent-review,
+  .verification-agreement-review {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--s2);
+  }
+  .verification-independent-review {
+    gap: var(--s3);
+  }
+  .verification-independent-review > h2 {
+    margin: 0;
+    font-size: 17px;
+  }
+  .verification-agreement-review > h3 {
+    margin: 0;
+  }
+  .verification-agreement-review + .verification-agreement-review {
+    border-block-start: 1px solid var(--border);
+    padding-block-start: var(--s3);
+  }
+  .verification-review-label {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .verification-agreement-review .workspace-link,
+  .verification-agreements li .workspace-link {
+    min-block-size: 24px;
+    overflow-wrap: anywhere;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   .verification-progress-card .progress-checklist {
     gap: 0;
   }
@@ -10781,17 +10814,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     align-items: baseline;
     justify-content: space-between;
     gap: var(--s2);
-  }
-  .verification-agreements li .workspace-link {
-    padding: 0;
-    color: var(--text);
-    font-weight: 550;
-  }
-  .verification-agreements li .workspace-link:hover {
-    background: transparent;
-    color: var(--accent);
-    text-decoration: underline;
-    text-underline-offset: 3px;
   }
   .verification-agreements li button {
     flex: none;
@@ -104403,6 +104425,28 @@ type: "string"
 },
 additionalProperties: !1
 },
+AgreementIndependentReview: {
+type: "object",
+required: [
+"agreement",
+"followup_defects"
+],
+properties: {
+agreement: {
+$ref: "#/$defs/AgreedChangeSummary"
+},
+followup_defects: {
+type: "array",
+items: {
+$ref: "#/$defs/SkepticFinding"
+}
+},
+review_after_agreement: {
+$ref: "#/$defs/EarlyAgreementReview"
+}
+},
+additionalProperties: !1
+},
 AmbiguityQuestion: {
 type: "object",
 required: [
@@ -106759,6 +106803,9 @@ $ref: "#/$defs/AcceptanceExample"
 }
 },
 request_revision: {
+type: "string"
+},
+waive_review_id: {
 type: "string"
 },
 waive_skeptic: {
@@ -112722,6 +112769,9 @@ enum: [
 "failed"
 ]
 },
+review_id: {
+type: "string"
+},
 reviewed_revision: {
 type: "string"
 }
@@ -113384,6 +113434,9 @@ type: "array",
 items: {
 $ref: "#/$defs/StudioAgreementBlocker"
 }
+},
+review_id: {
+type: "string"
 },
 state: {
 type: "string",
@@ -117092,7 +117145,8 @@ type: "object",
 required: [
 "story_context",
 "approval",
-"binary_digests"
+"binary_digests",
+"independent_reviews"
 ],
 properties: {
 approval: {
@@ -117270,6 +117324,12 @@ binary_digests: {
 type: "object",
 additionalProperties: {
 type: "string"
+}
+},
+independent_reviews: {
+type: "array",
+items: {
+$ref: "#/$defs/AgreementIndependentReview"
 }
 },
 story_context: {
@@ -137159,6 +137219,9 @@ return blocker === void 0 && (state === "ready" || state === "skeptic_running") 
 function ProposalAgreement(props) {
 let {
 state,
+reviewID,
+reviewStatus,
+reviewRecovery,
 prominent,
 disabled,
 pending,
@@ -137180,9 +137243,9 @@ walkAction,
 moreActions,
 reassurance,
 request
-} = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, [controls, setControls] = (0, import_react77.useState)({ revision, reviewing, early: !1, expanded: !1 });
-(controls.revision !== revision || controls.reviewing !== reviewing) && setControls({ revision, reviewing, early: !1, expanded: !1 });
-let earlyOpen = reviewing && controls.early, [filesPane, setFilesPane] = (0, import_react77.useState)(), blockerID = (0, import_react77.useId)(), coverageID = (0, import_react77.useId)(), flowListID = (0, import_react77.useId)(), earlierIDs = {
+} = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, reviewNote = reviewing ? reviewStatus === "running" ? "Review in progress." : reviewStatus === "pending" ? "Review queued." : reviewStatus === "did_not_run" ? "The design review couldn\u2019t start." : void 0 : ready && (reviewStatus === "reviewed" || reviewStatus === "same_model_family") ? "Review complete." : void 0, recovery = reviewing && reviewStatus === "did_not_run" ? reviewRecovery : void 0, [controls, setControls] = (0, import_react77.useState)({ revision, reviewID, reviewing, early: !1, expanded: !1 });
+(controls.revision !== revision || controls.reviewID !== reviewID || controls.reviewing !== reviewing) && setControls({ revision, reviewID, reviewing, early: !1, expanded: !1 });
+let earlyOpen = reviewing && reviewID !== void 0 && controls.reviewID === reviewID && controls.early, [filesPane, setFilesPane] = (0, import_react77.useState)(), blockerID = (0, import_react77.useId)(), coverageID = (0, import_react77.useId)(), flowListID = (0, import_react77.useId)(), earlierIDs = {
 consequence: (0, import_react77.useId)(),
 agreeFirst: (0, import_react77.useId)(),
 alreadyAgreed: (0, import_react77.useId)(),
@@ -137258,18 +137321,18 @@ disabled: pending === void 0 && (disabled || launchUnavailable),
 "aria-disabled": pending !== void 0 || void 0,
 "aria-describedby": describesAgree,
 onClick: () => {
-pending === void 0 && onAgree(!1);
+pending === void 0 && onAgree();
 },
 children: pending === "saving" ? "Saving agreement\u2026" : pending === "adding" ? "Adding to build\u2026" : updating ? "Agree and update build" : "Agree and build"
 }
-) : reviewing ? /* @__PURE__ */ (0, import_jsx_runtime108.jsx)(
+) : reviewing && reviewID !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime108.jsx)(
 Button,
 {
 variant: "secondary",
 disabled,
 "aria-describedby": describesAgree,
 onClick: () => setControls({ ...controls, early: !0, expanded: !1 }),
-children: "Agree while the Skeptic reviews"
+children: "Agree without review"
 }
 ) : null, agreementAction = preferHold ? hold : agree, alternateAgreement = preferHold ? agree : hold, walkFirst = !prominent && !preferHold;
 if (admission !== void 0) return /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)("div", { className: "proposal-agreement", ref: feedback, tabIndex: -1, children: [
@@ -137297,6 +137360,11 @@ if (agree === null && walkAction === void 0 && moreActions === void 0 && newServ
 let newServices = newServiceCode.filter((placement) => placement.adopted_command_file_count === void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)("div", { className: "proposal-agreement", children: [
 earlyOpen ? null : coverageNote,
+reviewNote === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { className: "proposal-agreement-note", role: "status", children: reviewNote }),
+recovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)(import_jsx_runtime108.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime108.jsx)(Button, { variant: "primary", disabled: disabled || recovery.starting, onClick: recovery.start, children: recovery.starting ? "Retrying review\u2026" : "Retry review" }),
+recovery.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { className: "proposal-agreement-note", role: "alert", children: recovery.error })
+] }),
 pending === void 0 || ready ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { role: "status", children: pending === "saving" ? "Saving agreement\u2026" : "Adding to build\u2026" }),
 reassurance === void 0 || !ready && !reviewing ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { className: "proposal-agreement-note", children: reassurance }),
 ready || reviewing ? earlier : null,
@@ -137347,7 +137415,7 @@ ModalDialog,
 {
 id: "workspace-agree-early",
 open: earlyOpen,
-title: updating ? "Update the build before the Skeptic finishes?" : "Start the build before the Skeptic finishes?",
+title: updating ? "Update the build without a completed review?" : "Start the build without a completed review?",
 onClose: closeEarlyAgreement,
 footer: /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)(import_jsx_runtime108.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime108.jsx)(
@@ -137357,15 +137425,15 @@ variant: "secondary",
 disabled: disabled || launchUnavailable,
 "aria-describedby": describesCoverage,
 onClick: () => {
-closeEarlyAgreement(), onAgree(!0);
+earlyOpen && (closeEarlyAgreement(), onAgree(reviewID));
 },
 children: updating ? "Update build" : "Start build"
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime108.jsx)(Button, { variant: "primary", onClick: closeEarlyAgreement, children: "Wait for the Skeptic" })
+/* @__PURE__ */ (0, import_jsx_runtime108.jsx)(Button, { variant: "primary", onClick: closeEarlyAgreement, children: "Back to proposal" })
 ] }),
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { children: "Review any findings in Validate before you merge. You can pause the build while it runs." }),
+/* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { children: "This accepts the proposal now. If the Skeptic reports findings later, you can read them in Validate." }),
 earlyOpen ? coverageNote : null,
 launchChoices
 ]
@@ -138015,7 +138083,7 @@ let findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement
 renderMessageMarkdown(item.skeptic_view, { softBreak: "space" })
 ] });
 return /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(import_jsx_runtime112.Fragment, { children: [
-findings.length > 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { className: "dp-lead", children: snapshot.skeptic_status === "reviewed" ? "The Skeptic reviewed this proposal and found no issues." : "The Skeptic hasn\u2019t reported on this proposal yet." }),
+findings.length > 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { className: "dp-lead", children: snapshot.skeptic_status === "reviewed" || snapshot.skeptic_status === "same_model_family" ? "The Skeptic reviewed this proposal and found no issues." : "The Skeptic hasn\u2019t reported on this proposal yet." }),
 fixFindings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(import_jsx_runtime112.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("p", { className: "dp-group", children: [
 fixFindings.length,
@@ -139668,7 +139736,48 @@ approval.state === "unverified" ? /* @__PURE__ */ (0, import_jsx_runtime117.jsx)
 ] });
 }
 
-var import_jsx_runtime118 = __toESM(require_jsx_runtime());
+var import_jsx_runtime118 = __toESM(require_jsx_runtime()), reviewFindingLabels = {
+reviewed: "Reviewed",
+defect: "Design defect",
+dissent: "Design concern",
+needs_decision: "Decision requested"
+};
+function AgreementReview({ evidence, agreementLabel, onNavigate }) {
+let late = evidence.review_after_agreement, lateFindings = late?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [];
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("div", { className: "verification-agreement-review", children: [
+agreementLabel === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(
+WorkspaceLink,
+{
+variant: "accent",
+proposalLink: !0,
+address: agreementAddress(evidence.agreement),
+onNavigate,
+children: agreementLabel
+}
+) }),
+late === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(import_jsx_runtime118.Fragment, { children: [
+lateFindings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { className: "verification-review-label", children: "Reviewed after agreement" }),
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Review after agreement", children: late.reported ? lateFindings.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "check", tone: "ok", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: "The independent review finished after you agreed and reported no issues." }) }) : lateFindings.map((finding) => {
+let defect = finding.kind === "defect";
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(LedgerRow, { icon: defect ? "warn" : "info", tone: defect ? "warn" : void 0, children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("strong", { children: [
+reviewFindingLabels[finding.kind],
+" \xB7 ",
+finding.title
+] }),
+renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })
+] }, finding.id);
+}) : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "info", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: "Waiting for the review." }) }) })
+] }),
+evidence.followup_defects.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(import_jsx_runtime118.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { className: "verification-review-label", children: "Open design defects" }),
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Open design defects", children: evidence.followup_defects.map((finding) => /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(LedgerRow, { icon: "warn", tone: "warn", children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("strong", { children: finding.title }),
+renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })
+] }, finding.id)) })
+] })
+] });
+}
 function VerdictView({
 address,
 request,
@@ -139708,11 +139817,17 @@ let activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evid
 { id: "overview", label: "Overview", target: verdictBase }
 ];
 showTryTab && tabs.push({ id: "try", label: "Try it live", target: tryAddress }), tabs.push({ id: "evidence", label: "Evidence & runs", target: evidenceAddress });
-let agreedFlows = verificationAgreedFlows(result), hasMappedFlows = agreedFlows.length > 0 && story.state === "recorded" && story.mapping.state === "mapped", additionalScenarios = hasMappedFlows ? verificationAdditionalScenarios(story.changed_flow_keys, verificationFlows(result)) : [], flowQualifiers = flowTitleQualifiers(agreedFlows, (flow) => flow.flowKey), checkedServices = story.state === "recorded" ? story.checked_services : [], earlierFailures = verificationEarlierFailures(result, history), lateReview = currentNotice?.early_agreement_review, lateFindings = lateReview?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [], blocking = currentNotice?.blocking_defect_proposal, enhancement = currentNotice?.waiting_enhancement, waiting = blocking ?? (enhancement !== void 0 && !deferredProposals.has(changeRevisionKey(enhancement)) ? enhancement : void 0), update = waiting === void 0 ? void 0 : {
+let agreedFlows = verificationAgreedFlows(result), hasMappedFlows = agreedFlows.length > 0 && story.state === "recorded" && story.mapping.state === "mapped", additionalScenarios = hasMappedFlows ? verificationAdditionalScenarios(story.changed_flow_keys, verificationFlows(result)) : [], flowQualifiers = flowTitleQualifiers(agreedFlows, (flow) => flow.flowKey), checkedServices = story.state === "recorded" ? story.checked_services : [], earlierFailures = verificationEarlierFailures(result, history), blocking = currentNotice?.blocking_defect_proposal, enhancement = currentNotice?.waiting_enhancement, waiting = blocking ?? (enhancement !== void 0 && !deferredProposals.has(changeRevisionKey(enhancement)) ? enhancement : void 0), update = waiting === void 0 ? void 0 : {
 kind: "change",
 id: waiting.change_id,
 proposal: { revision: waiting.request_revision }
-}, agreements = merged?.merged_agreements ?? result.agreements, checksSummary = !checksOnly || story.state !== "recorded" ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-record", children: [
+}, agreements = merged?.merged_agreements ?? result.agreements, agreementTitles = result.agreements.map(({ summary }) => summary.trim().replace(/\s+/g, " ")), agreementTitleCounts = /* @__PURE__ */ new Map();
+for (let title of agreementTitles)
+agreementTitleCounts.set(title, (agreementTitleCounts.get(title) ?? 0) + 1);
+let agreementLabels = new Map(result.agreements.map((agreement, index2) => [
+changeRevisionKey(agreement),
+agreementTitleCounts.get(agreementTitles[index2]) === 1 ? agreement.summary : "".concat(agreement.summary, " \xB7 Agreement ").concat(index2 + 1, " of ").concat(result.agreements.length)
+])), checksSummary = !checksOnly || story.state !== "recorded" ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-record", children: [
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h2", { className: "stage-eyebrow", children: "What ran and passed" }),
 result.state.type === "completed" && result.state.value.report.counts.passed > 1 ? /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("p", { className: "overview-status", children: [
 result.state.value.report.counts.passed,
@@ -139823,7 +139938,14 @@ onNavigate
 ) })
 ] });
 }
-return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(WorkspaceStage, { layout: "split", view: "verdict", motionKey, children: [
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(
+WorkspaceStage,
+{
+layout: "split",
+view: "verdict",
+motionKey,
+proposalReadingKey: workspaceURL({ ...address, runID: result.run_id }),
+children: [
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("div", { className: "verdict-split-header", children: tabBar }),
 /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(StageLead, { children: [
 error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
@@ -139953,12 +140075,20 @@ checksOnly ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "
 ] })
 ] }) : null
 ] }),
-lateReview === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-record", "aria-labelledby": "review-after-agreement-title", children: [
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h2", { id: "review-after-agreement-title", className: "stage-eyebrow", children: "Review after agreement" }),
-lateReview.reported ? lateFindings.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Review after agreement", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "check", tone: "ok", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: "The independent review finished after you agreed and reported no issues." }) }) }) : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Issues reported after agreement", children: lateFindings.map((finding) => /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(LedgerRow, { icon: "warn", tone: "warn", children: [
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("strong", { children: finding.title }),
-renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })
-] }, finding.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Ledger, { label: "Review after agreement", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(LedgerRow, { icon: "info", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { children: "The independent review has yet to report on the design you agreed to." }) }) })
+result.review.independent_reviews.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-independent-review", "aria-labelledby": "independent-review-title", children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("h2", { id: "independent-review-title", children: "Independent review" }),
+result.review.independent_reviews.map((evidence) => {
+let key = changeRevisionKey(evidence.agreement);
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(
+AgreementReview,
+{
+evidence,
+onNavigate,
+agreementLabel: result.agreements.length > 1 ? agreementLabels.get(key) ?? evidence.agreement.summary : void 0
+},
+key
+);
+})
 ] }),
 approval.state === "blocked" && passed && (blocking === void 0 || update === void 0) ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { role: "status", children: approval.reason }) : null,
 update === void 0 ? null : blocking !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "verification-update", children: [
@@ -140031,19 +140161,22 @@ repairing ? /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("ul", { className: "
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("li", { children: "This failed result stays on record for comparison." })
 ] }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("div", { className: "verification-agreements", "data-separated": repairing || void 0, children: [
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("ul", { children: agreements.map((agreement) => /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("li", { children: [
-/* @__PURE__ */ (0, import_jsx_runtime118.jsx)(WorkspaceLink, { address: agreementAddress(agreement), onNavigate, children: agreement.summary }),
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)("ul", { children: agreements.map((agreement) => {
+let key = changeRevisionKey(agreement), label = agreementLabels.get(key) ?? agreement.summary;
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("li", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime118.jsx)(WorkspaceLink, { variant: "accent", proposalLink: !0, address: agreementAddress(agreement), onNavigate, children: label }),
 onSetAside === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(
 Button,
 {
 variant: "ghost",
 disabled: pending,
-"aria-label": "Set aside ".concat(agreement.summary),
+"aria-label": "Set aside ".concat(label),
 onClick: () => onSetAside(agreement),
 children: "Set aside"
 }
 )
-] }, JSON.stringify([agreement.change_id, agreement.request_revision]))) }),
+] }, key);
+}) }),
 /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("p", { className: "verdict-stamp", children: [
 "Check started ",
 verificationTime(result.accepted_at)
@@ -140094,7 +140227,9 @@ review === void 0 ? "Review the new destination before merging." : /* @__PURE__ 
 ] })
 }
 )
-] });
+]
+}
+);
 }
 
 var import_react86 = __toESM(require_react());
@@ -141130,12 +141265,19 @@ checking: agentsState.waitingForInstalledChoices,
 error: agentsState.installedChoicesError,
 onRefresh: () => void agents.refreshInstalledChoices()
 }
-), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, agreement = {
+), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, readiness = design.snapshot.agreement, recoveredReview = readiness?.review_id !== void 0 && team.roles.some((role) => role.role === "skeptic" && (role.availability === "running" || role.availability === "connected")), reviewStatus = design.snapshot.skeptic_status === "did_not_run" && recoveredReview ? "pending" : design.snapshot.skeptic_status, startFailure = agentsState.modelActionFailure, agreement = {
 newServiceCode: design.snapshot.new_service_code.map((placement) => ({
 ...placement,
 title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title ?? placement.service_key
 })),
-state: currentDesign ? design.snapshot.agreement?.state : void 0,
+state: currentDesign ? readiness?.state : void 0,
+reviewID: currentDesign ? readiness?.review_id : void 0,
+reviewStatus: currentDesign ? reviewStatus : void 0,
+reviewRecovery: editableFeedback ? {
+starting: agentsState.pendingModelAction?.kind === "start" && agentsState.pendingModelAction.role === "skeptic",
+error: startFailure?.target.kind === "start" && startFailure.target.role === "skeptic" ? startFailure.message : void 0,
+start: () => void agents.startModelRole("skeptic")
+} : void 0,
 disabled: proposalDisabled || Object.values(waiting2).some((requests) => requests.length > 0),
 pending: agreementPhase,
 admission: buildRecovery === void 0 ? void 0 : {
@@ -141163,7 +141305,7 @@ earlierRequestUpdateWords(waiting2.changed)
 request,
 onNavigate,
 holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
-onAgree: (early) => onAgreeProposal({ ...confirmation, waive_skeptic: early }, addTo, readyPredecessors, pendingPredecessors),
+onAgree: (waivedReviewID) => onAgreeProposal(waivedReviewID === void 0 ? confirmation : { ...confirmation, waive_skeptic: !0, waive_review_id: waivedReviewID }, addTo, readyPredecessors, pendingPredecessors),
 onHold: target === void 0 ? void 0 : () => onAgreeProposal(confirmation, void 0, readyPredecessors, pendingPredecessors)
 };
 if (address.proposal?.design !== void 0)
