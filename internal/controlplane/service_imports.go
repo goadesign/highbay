@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -25,6 +26,18 @@ type (
 	serviceImportScan struct {
 		Outcome  importScanOutcome           `json:"outcome"`
 		Findings []importguard.SourceFinding `json:"findings,omitempty"`
+		// Generation protects evaluation files until the commands are known
+		// stopped. A completed scan and a generation never coexist.
+		Generation *serviceImportGeneration `json:"generation,omitempty"`
+	}
+
+	// serviceImportGeneration binds a possibly running check to its passed
+	// baseline's operation directory. Its target comes from that baseline.
+	serviceImportGeneration struct {
+		// StartedAt gives the owner the earliest time its commands could start.
+		StartedAt time.Time `json:"started_at"`
+		// Confirmed records the owner's decision before temporary files are removed.
+		Confirmed bool `json:"confirmed,omitempty"`
 	}
 )
 
@@ -135,6 +148,9 @@ func readServiceImportsAt(fd int) (serviceImportScan, error) {
 	if err := decodeObject(data, &scan); err != nil {
 		return serviceImportScan{}, fmt.Errorf("read checked service imports: %w", err)
 	}
+	if scan.Generation != nil && (scan.Outcome != needsDesignInventory || scan.Generation.StartedAt.IsZero()) {
+		return serviceImportScan{}, errors.New("saved service import generation has an invalid outcome or start time")
+	}
 	switch scan.Outcome {
 	case importsChecked:
 		return scan, nil
@@ -144,6 +160,15 @@ func readServiceImportsAt(fd int) (serviceImportScan, error) {
 		}
 	}
 	return serviceImportScan{}, errors.New("saved service import evidence has an invalid outcome")
+}
+
+// saveLocked persists scan in the exact operation directory the caller holds.
+func (scan serviceImportScan) saveLocked(lock *os.File) error {
+	evidence, err := openCheckEvidence(lock)
+	if err != nil {
+		return err
+	}
+	return errors.Join(scan.save(evidence), evidence.Close())
 }
 
 // save publishes the completed scan atomically in the open operation directory.

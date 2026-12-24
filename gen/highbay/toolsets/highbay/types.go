@@ -3107,9 +3107,9 @@ type (
 	}
 	// EarlierRepositoryCheck is a nested type used by the generated JSON contract.
 	EarlierRepositoryCheck = struct {
-		// Which check holds the slot: dependencies for the design dependency check, or
-		// baseline for the baseline check, while its tests run or, after they pass,
-		// while Highbay checks the committed design.
+		// Which check holds the slot: dependencies selects Go modules, baseline runs
+		// the module's tests, and service_imports checks the committed design's
+		// service boundaries after its tests pass.
 		Check string
 		// Exact commit read by the earlier check.
 		Commit RepositoryCommit
@@ -4620,9 +4620,9 @@ type (
 	UnconfirmedCheck = struct {
 		// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
 		OpID string
-		// Which check it was: dependencies, the design dependency check that downloads
-		// and selects modules, or baseline, the check that downloads modules and runs
-		// the module's tests.
+		// Which check it was: dependencies selects Go modules, baseline runs the
+		// module's tests, and service_imports runs the committed design to check
+		// service boundaries.
 		Check string
 		// Exact commit the check read.
 		Commit RepositoryCommit

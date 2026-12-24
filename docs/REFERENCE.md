@@ -1519,9 +1519,9 @@ field says whether [`start_repository_brief`](#start_repository_brief) saves
 a request for the current checkout while it waits. It depends on the blocked
 step: it is false when that step itself refuses a new request, as
 `prepare_dependency_update` does, or while an earlier baseline's tests run.
-A baseline whose tests passed can keep the check slot while Highbay checks
-the committed design. Once a check needs the owner's confirmation, Discover
-presents that step instead.
+If the earlier baseline passed and Highbay is checking the committed design,
+the reason names the service boundary check that now holds the slot. Once a
+check needs the owner's confirmation, Discover presents that step instead.
 If setup fails because Go cannot fetch a private module, see
 [Using a local Go module proxy](#local-go-proxy).
 If the project has a saved failure on the same module and commit but its
@@ -1550,12 +1550,13 @@ rerun waits for an explicit owner action.
 
 `POST /workspace/adoption/checks/{op_id}/confirm-stopped`, the project owner.
 A design dependency check and the baseline tests run Go in a check helper.
-When the project server restarts and finds that the helper started Go but
-cannot confirm that Go and the programs it started have exited, or when a
-check's own stop cannot confirm it, the check becomes unconfirmed. On every
-checkout, `adoption.next_action` is then `confirm_check_stopped`, and
+A service boundary check runs Go in a private copy of the committed design
+when the commit has no generated service inventory. Discover offers
+confirmation after one of these checks loses its operation lock and Highbay
+cannot confirm that its commands exited. On every checkout,
+`adoption.next_action` is then `confirm_check_stopped` and
 `adoption.unconfirmed_check` names the check: `op_id`, `check`
-(`dependencies` or `baseline`), `commit`, `module_path`, and `started_at`. Its
+(`dependencies`, `baseline`, or `service_imports`), `commit`, `module_path`, and `started_at`. Its
 `accepts_requests` says whether
 [`start_repository_brief`](#start_repository_brief) can save a new request on
 the current checkout to wait for the confirmation. Until the owner confirms,
@@ -1563,17 +1564,32 @@ Highbay starts no other repository check in the project. Saving words and an
 established project's other work stay available.
 
 Once you have checked that those commands ended, send the check's `op_id`.
-Highbay removes the check's temporary files and saves it as a check that did
-not finish. On its checkout, `adoption.next_action` becomes
-`retry_design_dependencies` for a dependency check, which you retry from the
-saved request, or `run_baseline` for the baseline tests, saved as
-`interrupted` with `failure_reason` `cleanup_confirmed`. Only you start that
+Highbay removes the check's temporary files and records the need for a
+retry. On its checkout, `adoption.next_action` becomes
+`retry_design_dependencies` for a dependency check or `run_baseline` for
+baseline tests, saved as `interrupted` with `failure_reason`
+`cleanup_confirmed`. A service boundary check keeps its passing baseline
+and offers `retry_service_imports` on the saved request. Only you start that
 check again, with the retry Discover offers: a request saved on that checkout
 waits for it, also after a restart. A check you had
 [stopped](#stop_repository_check) stays stopped: its step is `restart_check`.
-A request saved on another current checkout then takes its next step. The
-project keeps one saved result of each check, so the wait lasts until a check
-on another checkout replaces it. The response is empty (`204 No Content`).
+After confirmation of a dependency check or baseline, a request saved on
+another current checkout takes its next step. For a service boundary check,
+confirmation completes cleanup and leaves repository checks to their own
+actions. The response is empty (`204 No Content`).
+
+For an acceptance-test check, Project and Build show the operation, build and
+report number from `tester_check_recovery` in `get_workspace`. Use **How to
+check** to identify the commands on the machine running Highbay. Confirm once
+they have ended. Highbay records the confirmation before releasing the Tester
+copy. A storage failure returns `fault` (`500`). If Project or Build still
+shows the check, confirm it again. If the warning says the Tester's working
+copy is available again, the Tester can send a fresh report. A computer restart before
+the final save reaches disk can bring back the confirmation step. If someone
+else operates the computer running Highbay, share the build, report, start
+time, and operation ID from **How to check** and ask them to verify the
+commands ended. If the earlier Build was closed, start a Build with a Tester
+before asking for a report.
 
 Anyone but the project owner gets `forbidden` (`403`). The call returns
 `conflict` (`409`) and removes nothing when no check with this `op_id` waits
@@ -1591,24 +1607,24 @@ permission error asks you to restore read access for the user running
 Highbay. A file that does not decode says so instead.
 
 If Highbay records your confirmation or stop but cannot flush that save to
-disk, the call still takes effect: a confirmation frees the slot and Discover
-offers the check's retry, and a stop ends the check's commands. It returns
-`fault` (`500`), saying that a restart of the computer can undo it; only a
-restart before Highbay saves again can. A new check whose save is not flushed
-runs no Go command:
+disk, the action still takes effect. Confirming a repository check frees its
+slot and Discover offers the check's retry. Stopping a check ends its commands.
+The action returns `fault` (`500`) and explains what took effect and what a
+computer restart before the next save can undo. Discover and the Tester's
+Project and Build views keep that answer through live workspace refreshes
+until you take another check action or start a new page session.
+
+A new repository check whose save is not flushed runs no Go command.
 [`run_baseline_check`](#run_baseline_check),
 [`rerun_baseline_check`](#rerun_baseline_check) and
 [`retry_repository_check`](#retry_repository_check) return `fault` (`500`)
-naming the check that did not start. Discover then shows the baseline as
-`interrupted` with `run_baseline`, or the dependency check with
-`check_design_dependencies`, and you start it again. Each answer says what
-took effect and what to do next, without the folder or the disk's error.
-Discover keeps it on the page through refreshes, after the check's own panel
-is gone, until your next action on a repository check or a new sign-in. The
-server trace records the error, also for a check a saved request starts. A
-dependency or baseline check's verdict that is recorded but not flushed counts
-as recorded: requests waiting for it take their next step. A save that fails
-before Highbay records it changes nothing and returns its error.
+naming the check that did not start. Discover offers `run_baseline` for the
+interrupted baseline or `check_design_dependencies` for the dependency check.
+The server trace records the disk error, including when a saved request
+started the check. When Highbay records a dependency or baseline verdict or
+publishes a ready service boundary result, requests waiting for that result
+take their next step even if flushing it fails. A save that fails before
+Highbay records it leaves the previous state in place.
 
 #### `stop_repository_check`
 
@@ -2474,6 +2490,7 @@ project. It shows its ordinary reconnect state for a lost connection.
   `checking_service_imports` means the server is checking the committed design.
   On `retry_service_imports`, `import_check_failure.message` explains why the
   check stopped. Retry from the [saved request](#start_saved_repository_brief).
+  **Refresh repository status** reads the latest checkout and saved result.
   When Highbay finds existing violations on the current `repository.commit`,
   `service_imports` gives `total` and `groups` (each
   `ServiceImportGroup` carrying `policy`, `count`, `file`, and `detail` for the
@@ -5089,15 +5106,14 @@ against the build's saved Story:
    - `could_not_run`: a cause the Tester cannot fix, with the user's
      step.
 
-When Highbay cannot confirm that a report's Go commands stopped, it keeps the
-files they may still use and saves `could_not_run` for that report, even
-during shutdown. The person running Highbay checks that the commands ended
-before the Tester reports again: Highbay does not hold that next report, and
-checks it as usual. If saving the verdict also fails, the server trace
-records both failures and the report stays `reported`, so a check already
-queued or a server restart checks it again. That check prepares and builds
-the test module, which can run `go mod download`, while the earlier commands
-may still run.
+When Highbay cannot confirm that a report's commands stopped, it keeps the
+files they may still use and tries to save `could_not_run` for that report,
+even during shutdown. The earlier operation still holds the Tester copy if
+the verdict could not be saved or another report or Build replaced it. An
+automatic retry can reuse the copy once Highbay has established that the
+earlier commands stopped. Otherwise the owner uses
+[Confirm commands stopped](#confirm_check_stopped), then asks the Tester for
+a fresh report.
 
 Highbay never shows the output of the dependency download, which may hold
 proxy settings, so it decides whose failure a failed download is from what it
@@ -5395,8 +5411,11 @@ independent of later revisions, builds or reports; old runs and configured
 evaluators without this evidence say **Not stated**. Existing test acceptance
 and approval requirements remain in force.
 
-Records `reported` from any state, raises `report` by one, clears an earlier
+Records `reported` for an accepted report, raises `report` by one, clears an earlier
 verdict, returns at once and wakes the report checker.
+If the server reports that it recorded a report but could not confirm disk
+durability, read the current Tester work before sending another report. The
+server can see the report and checks it once it can save its admission.
 
 | Refusal | When |
 | --- | --- |
@@ -5405,7 +5424,7 @@ verdict, returns at once and wakes the report checker.
 | `assignment_unread` (`409`) | The Tester has not read the open build's assignment; call `get_test_writer_assignment` first. |
 | `copy_off_branch` (`409`) | `.highbay-tests` is not on `highbay/tests-<n>` or has a Git operation in progress. |
 | `working_folder_missing` (`409`) | The Tester's working folder in `.highbay-tests` is missing or not a directory. |
-| `conflict` (`409`) | Another revision than the assignment's, or the project stores verification settings and uses no Tester. |
+| `conflict` (`409`) | The assignment is for another revision, the project uses stored verification settings, or an earlier Tester check still needs owner confirmation or cleanup. |
 | `not_found` (`404`) | No usable test assignment for this change. |
 
 ---

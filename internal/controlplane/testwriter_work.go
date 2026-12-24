@@ -336,6 +336,13 @@ func (c *ControlPlane) testWriterWork(
 					replacementChangeID: current.ChangeID, replacementRevision: current.RequestRevision,
 				}
 			}
+			if cycle.state == testsReported || cycle.state == testsAssigned || cycle.state == testsNeedChanges {
+				if status, _ := c.testerCheckState(state.TesterCheck); status == checkOperationUnconfirmed {
+					return testWriterWorkSnapshot{
+						kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: errTesterCheckHeld.Error(),
+					}
+				}
+			}
 			return cycle.work(current.workerWaitReason())
 		}
 		if hasFinished && finished.inFlightUnread() {
