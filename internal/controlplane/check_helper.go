@@ -257,9 +257,9 @@ func RunCheckHelper(
 		// The operation's end stopped the read only if the resolver's error
 		// carries the cause it ended with; a genuine failure never does.
 		canceled := errors.Is(err, context.Cause(prepare))
-		closeErr := op.closeLive()
-		_, scratchErr := removeOperationScratch(dir)
-		cleanupErr := errors.Join(closeErr, scratchErr)
+		// Leave the cleanup receipt for the server, as for a completed check.
+		closeErr, tempErr, scratchErr := op.release()
+		cleanupErr := errors.Join(closeErr, tempErr, scratchErr)
 		if canceled {
 			err = errors.Join(
 				fmt.Errorf("check was canceled while reading the local Go settings: %w", context.Cause(prepare)),
